@@ -8,10 +8,7 @@ from rulepack.config.project_paths import find_config_path, find_git_root
 from rulepack.config.settings import PathSource, ProjectConfig, ResolvedConfig, Source
 
 # Keys whose values are paths (or lists of paths) relative to the config file.
-PATH_KEYS = {
-    "sgconfig",
-    "importlinter",
-}
+PATH_KEYS = {"sgconfig"}
 # Tables kept whole: their keys are names the user chose, not config keys.
 OPAQUE_KEYS = {"sources", "pack_overrides.severity"}
 LOCK_FILE_NAME = "rulepack.lock"

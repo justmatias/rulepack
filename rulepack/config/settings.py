@@ -61,7 +61,6 @@ class ProjectConfig(StrictModel):
     sources: dict[str, PackSource] = {}
     pack_overrides: PackOverrides = PackOverrides()
     sgconfig: Path = Path("lint/sgconfig.yml")
-    importlinter: Path = Path(".importlinter")
     scan: ScanSettings = ScanSettings()
     hooks: HookSettings = HookSettings()
     changed: ChangedSettings = ChangedSettings()

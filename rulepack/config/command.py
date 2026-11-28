@@ -47,18 +47,12 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     parser.add_argument("--sgconfig", type=Path)
-    parser.add_argument("--importlinter", type=Path)
     parser.add_argument(
         "--json", action="store_true", help="Print the resolved config as JSON."
     )
     arguments = parser.parse_args(argv)
 
-    description = describe(
-        resolve_config({
-            "sgconfig": arguments.sgconfig,
-            "importlinter": arguments.importlinter,
-        })
-    )
+    description = describe(resolve_config({"sgconfig": arguments.sgconfig}))
     if arguments.json:
         sys.stdout.write(json.dumps(description, indent=2) + "\n")
         return 0

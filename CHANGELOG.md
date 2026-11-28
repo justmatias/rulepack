@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.12.0 (2026-11-28)
+
+### Documentation
+
+- Add the community health files and move maintainer notes
+  ([#38](https://github.com/justmatias/rulepack/pull/38),
+  [`a536156`](https://github.com/justmatias/rulepack/commit/a5361568c13f14c29f31349685c41cd13d2bb044))
+
+
 ## v0.11.0 (2026-11-28)
 
 ### Bug Fixes

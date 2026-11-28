@@ -3,4 +3,3 @@
   hooks:
     - id: rulepack-lint
     - id: rulepack-rules
-    - id: rulepack-imports

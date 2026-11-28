@@ -10,7 +10,6 @@ build/
 dist/
 
 # Tooling
-.import_linter_cache/
 
 # Local agent settings
 .claude/settings.local.json

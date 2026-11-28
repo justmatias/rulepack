@@ -20,9 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     parser = argparse.ArgumentParser(
         prog="rulepack",
-        description=(
-            "Run ast-grep and import-linter checks from shared, versioned rule packs."
-        ),
+        description="Run ast-grep checks from shared, versioned rule packs.",
         epilog="Run 'rulepack <command> --help' for what each command does.",
     )
     parser.add_argument(
