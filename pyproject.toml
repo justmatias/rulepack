@@ -137,8 +137,8 @@ branch = "main"
 commit_message = "chore(release): release version {version}"
 major_on_zero = false
 version_toml = ["pyproject.toml:project.version"]
-# The install commands in README.md pin `rulepack@v<version>`.
-version_variables = ["README.md:rulepack:tf"]
+# README.md pins `rulepack@v<version>` and the pre-commit `rev: v<version>`.
+version_variables = ["README.md:rulepack:tf", "README.md:rev:tf"]
 build_command = "uv lock --upgrade-package rulepack && git add uv.lock"
 
 [tool.semantic_release.branches.main]

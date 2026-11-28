@@ -6,6 +6,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 
 | Command | What it does |
 | --- | --- |
+| `rulepack --version` | Prints the installed version. |
 | `rulepack init` | Scaffolds the layout (below). |
 | `rulepack lint` | Runs the checks (below). |
 | `rulepack packs lock` | Pins every git source in `rulepack.lock` and fetches it. Pins whose `git` and `ref` still match the config are kept. |
@@ -44,7 +45,7 @@ rulepack lint [--changed [--base-ref REF] [--staged] | --files FILE ...]
 | `test` | `ast-grep test --skip-snapshot-tests` on the repo's rule tests and the selected packs' | there are no local checks and no selected packs, or no rule test files |
 | `scan` | `ast-grep scan` with the repo's checks and the selected packs', skipping the `[scan].exclude` globs | there are no local checks and no selected packs, or `--changed` or `--files` selected no file |
 
-- **Modes.** By default the scan covers the whole repo and warnings don't fail. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files) and passes `--error`, so warnings fail on new or touched code. `--files` scans exactly the given files with `--error` (for pre-commit).
+- **Modes.** By default the scan covers the whole repo and warnings don't fail. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files) and passes `--error`, so warnings fail on new or touched code. `--files` scans the given files with `--error` (for pre-commit), keeping only those that exist, have an extension in `[scan].extensions` (`.py` by default) and match no `[scan].exclude` glob.
 - **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
 - **All steps run**, even after a failure. The exit code is 1 if any failed, 2 for a usage, config, lock or git error. `--json` prints `{step: {ok, skipped, findings}}`.
 - **Tools.** ast-grep comes from the environment rulepack runs in.
@@ -108,7 +109,7 @@ Each check is `<checks_dir>/<id>.yml`, and its tests are the rule test files in 
 | `rulepack-lint` | `rulepack lint --only scan --files` on the staged files | every commit |
 | `rulepack-rules` | `rulepack lint --only test` | a staged `.yml` or `.yaml` file |
 
-Both run at the pre-commit stage.
+Neither declares a stage, so both run at every stage the repo installs. Set `default_stages: [pre-commit]` in `.pre-commit-config.yaml` to keep them out of the commit-msg stage.
 
 ## GitHub Action
 

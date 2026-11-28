@@ -91,19 +91,20 @@ Commit `.rulepack.toml` and `rulepack.lock` together. `rulepack lint` never writ
 ```yaml
 repos:
   - repo: https://github.com/justmatias/rulepack
-    rev: vX.Y.Z   # a release tag; init writes the installed version
+    rev: v0.12.0   # a release tag; init writes the installed version
     hooks:
       - id: rulepack-lint    # ast-grep scan of the staged files; warnings fail too
       - id: rulepack-rules   # the rule tests, when a YAML file changes
 ```
 
-Then install the hooks:
+Then install pre-commit, if you don't have it, and the hooks:
 
 ```bash
+uv tool install pre-commit
 pre-commit install
 ```
 
-Both hooks run at the pre-commit stage. rulepack ships no commit-msg hook. The first run fetches the locked commits into the cache, so it needs network access once.
+rulepack ships no commit-msg hook. Its hooks declare no stage, so they run at every stage you install: if you also install commit-msg hooks, add `default_stages: [pre-commit]` at the top of the config so they run only at the pre-commit stage. The first run fetches the locked commits into the cache, so it needs network access once.
 
 ### 5. Run in CI
 
@@ -127,7 +128,7 @@ jobs:
 
 Inputs: `mode` (`full`, `changed` or `both`; the default is `both` on pull requests and `full` otherwise), `base-ref` (default `origin/<the pull request's base branch>`), `rulepack-version` (default the action's own ref), `python-version` and `working-directory`.
 
-On other CI providers, call the CLI directly:
+On other CI providers, call the CLI directly. The changed-files scan needs the base branch and the history back to the merge base, so check out the full history and fetch the target branch:
 
 ```bash
 uvx --from git+https://github.com/justmatias/rulepack@v0.12.0 rulepack lint
@@ -161,14 +162,10 @@ uvx --from git+https://github.com/justmatias/rulepack@v0.12.0 rulepack lint --ch
 
 rulepack replaces mstack v6's `mstack lint` and its bundled packs. mstack now publishes those packs as a source.
 
-1. Rename `.mstack.toml` to `.rulepack.toml`. rulepack ignores `.mstack.toml`.
-2. Prefix each pack with its source, and declare the source:
+1. Rename `.mstack.toml` to `.rulepack.toml` (or copy it, if you keep mstack v6 hooks, as in step 5). rulepack ignores `.mstack.toml`.
+2. Prefix each pack with its source, and declare the source. A v6 selection such as `packs = ["python-core", "testing"]` becomes:
 
    ```toml
-   # Before, in .mstack.toml
-   packs = ["python-core", "testing"]
-
-   # After, in .rulepack.toml
    packs = ["mstack/python-core", "mstack/testing"]
 
    [sources.mstack]
@@ -179,7 +176,7 @@ rulepack replaces mstack v6's `mstack lint` and its bundled packs. mstack now pu
    mstack's `git` pack held prose only and has no checks, so drop it.
 3. Keep `sgconfig`, `[scan]`, `[hooks]`, `[changed]` and `[pack_overrides]`. Set `sgconfig = "lint-rules/sgconfig.yml"` if the repo kept mstack's default path, because rulepack's default is `lint/sgconfig.yml`. Delete the keys rulepack does not read (`rules_dir`, `importlinter`, `pre_commit_config`, `[domain_check]` and `[commits]`): unknown keys are an error.
 4. Run `rulepack packs lock`, then `rulepack lint`, and commit the config and `rulepack.lock`.
-5. In `.pre-commit-config.yaml`, replace `mstack-lint` and `mstack-rules` with `rulepack-lint` and `rulepack-rules` from the entry in [step 4](#4-run-on-every-commit-with-pre-commit). For `mstack-imports`, use import-linter's own pre-commit hook. `mstack-exceptions`, `mstack-domain-check` and `mstack-commit-msg` have no rulepack counterpart: keep them from mstack v6, or drop them.
+5. In `.pre-commit-config.yaml`, replace `mstack-lint` and `mstack-rules` with `rulepack-lint` and `rulepack-rules` from the entry in [step 4](#4-run-on-every-commit-with-pre-commit). For `mstack-imports`, use import-linter's own pre-commit hook, which needs the project importable in the hook's environment. `mstack-exceptions`, `mstack-domain-check` and `mstack-commit-msg` have no rulepack counterpart: drop them, or keep them from mstack v6 together with a `.mstack.toml` that holds their settings (such as `[commits]` and `[domain_check]`).
 
 ## Reference
 
