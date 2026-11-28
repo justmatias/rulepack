@@ -224,8 +224,8 @@ def select_files(config: ResolvedConfig, paths: list[Path]) -> list[Path]:
     )
 
 
-def build_run(arguments: argparse.Namespace) -> LintRun:
-    config = resolve_config()
+def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintRun:
+    config = resolve_config(start=start)
     if arguments.files is not None:
         return LintRun(
             config=config,
@@ -313,10 +313,10 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     return arguments
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
     arguments = parse_arguments(argv)
     try:
-        run = build_run(arguments)
+        run = build_run(arguments, start)
         steps = select_steps(arguments.only, arguments.skip)
         packs = load_packs(run.config) if {"test", "scan"} & set(steps) else []
         with contextlib.ExitStack() as stack:

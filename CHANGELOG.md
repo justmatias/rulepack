@@ -2,6 +2,24 @@
 
 <!-- version list -->
 
+## v0.11.0 (2026-11-28)
+
+### Bug Fixes
+
+- **init**: Lock the requested sources at the repository root
+  ([`e91dfbb`](https://github.com/justmatias/rulepack/commit/e91dfbbbf300ed36562fcde95cc8f84ed818f0d1))
+
+### Features
+
+- **init**: Declare and lock pack sources with --source
+  ([`9cf8823`](https://github.com/justmatias/rulepack/commit/9cf882323a80a898e77e1fdbe17313ba15a02977))
+
+### Refactoring
+
+- **init**: Count source names in a single pass
+  ([`b878d7a`](https://github.com/justmatias/rulepack/commit/b878d7ac4286ba676d8a213eef39ce45e74f884d))
+
+
 ## v0.10.0 (2026-11-28)
 
 ### Bug Fixes

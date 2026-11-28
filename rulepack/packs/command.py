@@ -2,6 +2,7 @@ import argparse
 import json
 import logging
 import sys
+from pathlib import Path
 
 from rulepack.config import (
     ConfigError,
@@ -86,9 +87,9 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
     arguments = parse_arguments(argv)
-    config = resolve_config()
+    config = resolve_config(start=start)
     if arguments.command == "list":
         described = describe_sources(config)
         if arguments.json:

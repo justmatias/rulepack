@@ -27,13 +27,13 @@ uvx rulepack --version
 Until the first PyPI release is available, install from the GitHub release tag:
 
 ```bash
-uv tool install git+https://github.com/justmatias/rulepack@v0.10.0
+uv tool install git+https://github.com/justmatias/rulepack@v0.11.0
 ```
 
 Or run it without installing:
 
 ```bash
-uvx --from git+https://github.com/justmatias/rulepack@v0.10.0 rulepack --version
+uvx --from git+https://github.com/justmatias/rulepack@v0.11.0 rulepack --version
 ```
 
 ## Usage
@@ -107,7 +107,7 @@ steps:
   - uses: actions/checkout@v7
     with:
       fetch-depth: 0
-  - uses: justmatias/rulepack@v0.10.0
+  - uses: justmatias/rulepack@v0.11.0
 ```
 
 Inputs: `mode` (`full`, `changed` or `both`), `base-ref`, `rulepack-version`, `python-version` and `working-directory`. Every release moves the `v<major>` tag. On other CI providers, run `uvx --from git+https://github.com/justmatias/rulepack@<tag> rulepack lint`, and on merge requests the same with `--changed --base-ref origin/<base branch>`.
@@ -140,52 +140,9 @@ path = "../team-rules"
 
 Local sources resolve relative to the config file and need no lock entry.
 
-## Development
+## Contributing
 
-```bash
-uv sync                     # dev dependencies
-uv run pre-commit install   # installs the pre-commit and the commit-msg hooks
-uv run poe lint             # every pre-commit hook on every file
-uv run poe test             # pytest
-```
-
-Planned work lives in [`docs/specs/`](docs/specs/README.md).
-
-## Releasing
-
-Pull requests are squash-merged, so the PR title becomes the commit on `main` and decides the bump: `feat` is a minor bump, `fix` and `perf` a patch, and `!` a major bump once past `1.0` (during `0.x` it bumps the minor version). Other types release nothing.
-
-`release-prepare.yml` commits the bump, `CHANGELOG.md`, `uv.lock` and the tags in this README to the PR branch, so the release is reviewed with the change. After the merge, the `versioning` job in `ci.yml` tags the version, creates the GitHub release and moves the `v<major>` tag.
-
-## Maintaining
-
-GitHub settings, applied with `gh`:
-
-- **Public**, so branch rulesets work on the free plan and consumers can install the CLI and its hooks without a token.
-- **Squash merge only.** The squash commit title is the PR title (`COMMIT_OR_PR_TITLE`), and head branches are deleted on merge:
-
-  ```bash
-  gh api -X PATCH repos/justmatias/rulepack \
-    -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
-    -f squash_merge_commit_title=COMMIT_OR_PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES \
-    -F delete_branch_on_merge=true
-  ```
-
-- **A `main` ruleset**: no deletion, no force push, and changes only through a pull request merged with squash:
-
-  ```bash
-  gh api -X POST repos/justmatias/rulepack/rulesets --input - <<'EOF'
-  {"name": "main", "target": "branch", "enforcement": "active",
-   "conditions": {"ref_name": {"include": ["refs/heads/main"], "exclude": []}},
-   "rules": [{"type": "deletion"}, {"type": "non_fast_forward"},
-     {"type": "pull_request", "parameters": {"allowed_merge_methods": ["squash"],
-       "required_approving_review_count": 0, "dismiss_stale_reviews_on_push": false,
-       "require_code_owner_review": false, "require_last_push_approval": false,
-       "required_review_thread_resolution": false}}]}
-  EOF
-  ```
-
-- **A `GH_TOKEN` secret**: a fine-grained token with contents write access on this repo only. `release-prepare.yml` and `pre-commit-autoupdate.yml` push with it, because a push made with `GITHUB_TOKEN` does not start CI on the pushed commit.
+Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](.github/CONTRIBUTING.md) covers the setup, the checks to run and how a pull request title decides the release. Report security problems privately, as [SECURITY.md](.github/SECURITY.md) describes, and follow the [Code of Conduct](.github/CODE_OF_CONDUCT.md).
 
 ## License
 
