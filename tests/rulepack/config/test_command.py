@@ -9,19 +9,15 @@ def test_config_command_reports_sources_when_flags_and_file_are_set(
 ):
     completed = run_rulepack(
         "config",
-        "--importlinter",
-        "checks/.importlinter",
+        "--sgconfig",
+        "other/sgconfig.yml",
         "--json",
         working_directory=git_repository,
     )
 
     settings = json.loads(completed.stdout)["settings"]
     assert completed.returncode == 0, completed.stderr
-    assert settings["sgconfig"] == {"value": "checks/sgconfig.yml", "source": "file"}
-    assert settings["importlinter"] == {
-        "value": "checks/.importlinter",
-        "source": "flag",
-    }
+    assert settings["sgconfig"] == {"value": "other/sgconfig.yml", "source": "flag"}
     assert settings["scan.exclude"] == {"value": [], "source": "default"}
 
 

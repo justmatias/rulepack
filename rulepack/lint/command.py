@@ -69,9 +69,7 @@ def find_tool(name: str) -> str:
     )
 
 
-def run_tool(
-    command: list[str], run: LintRun, environment: dict[str, str] | None = None
-) -> subprocess.CompletedProcess:
+def run_tool(command: list[str], run: LintRun) -> subprocess.CompletedProcess:
     logger.debug("lint: %s", " ".join(command))
     return subprocess.run(
         command,
@@ -81,7 +79,6 @@ def run_tool(
         encoding="utf-8",
         errors="replace",
         check=False,
-        env=environment,
     )
 
 
@@ -183,50 +180,9 @@ def run_scan_step(run: LintRun) -> StepResult:
     return StepResult(ok=completed.returncode == 0, findings=findings)
 
 
-def find_project_lint_imports(root: Path) -> list[str] | None:
-    """The repo's own lint-imports, when its uv environment provides one."""
-    lock_file = root / "uv.lock"
-    uv = shutil.which("uv")
-    if (
-        uv
-        and lock_file.is_file()
-        and 'name = "import-linter"' in lock_file.read_text(encoding="utf-8")
-    ):
-        return [uv, "run", "--frozen", "lint-imports"]
-    return None
-
-
-def build_bundled_lint_imports_environment(root: Path) -> dict[str, str]:
-    """Puts the repo on PYTHONPATH so the bundled lint-imports can import it."""
-    python_path = [str(root), str(root / "src"), os.environ.get("PYTHONPATH", "")]
-    return {
-        **os.environ,
-        "PYTHONPATH": os.pathsep.join(path for path in python_path if path),
-    }
-
-
-def run_imports_step(run: LintRun) -> StepResult:
-    importlinter = run.config.values.importlinter
-    if not importlinter.is_file():
-        return StepResult(ok=True, skipped=f"no {importlinter.name}")
-    root = run.config.root
-    project_command = find_project_lint_imports(root)
-    if project_command:
-        logger.info("lint: imports uses the project's lint-imports (uv run)")
-        command, environment = project_command, None
-    else:
-        logger.info("lint: imports uses the lint-imports bundled with rulepack")
-        command = [find_tool("lint-imports")]
-        environment = build_bundled_lint_imports_environment(root)
-    is_default_config = importlinter.resolve() == (root / ".importlinter").resolve()
-    config_arguments = [] if is_default_config else ["--config", str(importlinter)]
-    return build_step_result(run_tool([*command, *config_arguments], run, environment))
-
-
 STEP_FUNCTIONS: dict[str, Callable[[LintRun], StepResult]] = {
     "test": run_test_step,
     "scan": run_scan_step,
-    "imports": run_imports_step,
 }
 STEPS = tuple(STEP_FUNCTIONS)
 
@@ -318,8 +274,8 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="rulepack lint",
         description=(
-            "Run every check in order: ast-grep rule tests, the ast-grep scan "
-            "and import-linter. All steps run; the exit code is 1 if any failed."
+            "Run every check in order: the ast-grep rule tests, then the ast-grep "
+            "scan. All steps run; the exit code is 1 if any failed."
         ),
     )
     selection = parser.add_mutually_exclusive_group()

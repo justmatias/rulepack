@@ -80,44 +80,15 @@ def test_files_scan_fails_when_file_has_a_warning(
 
 
 def test_lint_runs_given_steps_when_only_is_set(run_lint):
-    _, report = run_lint("--only", "scan", "imports")
+    _, report = run_lint("--only", "scan")
 
-    assert list(report) == ["scan", "imports"]
+    assert list(report) == ["scan"]
 
 
 def test_lint_leaves_out_given_steps_when_skip_is_set(run_lint):
-    _, report = run_lint("--skip", "test", "scan")
+    _, report = run_lint("--skip", "test")
 
-    assert list(report) == ["imports"]
-
-
-def test_imports_is_skipped_when_importlinter_is_missing(run_lint, lint_sandbox: Path):
-    (lint_sandbox / ".importlinter").unlink(missing_ok=True)
-
-    _, report = run_lint("--only", "imports")
-
-    assert report["imports"] == {
-        "ok": True,
-        "skipped": "no .importlinter",
-        "findings": [],
-    }
-
-
-def test_imports_passes_when_the_contract_is_kept(run_lint, write_import_contract):
-    write_import_contract(core_imports_adapters=False)
-
-    exit_code, report = run_lint("--only", "imports")
-
-    assert exit_code == 0, report
-
-
-def test_imports_fails_when_the_contract_is_broken(run_lint, write_import_contract):
-    write_import_contract(core_imports_adapters=True)
-
-    exit_code, report = run_lint("--only", "imports")
-
-    assert exit_code == 1
-    assert any("core-is-pure BROKEN" in line for line in report["imports"]["findings"])
+    assert list(report) == ["scan"]
 
 
 def test_lint_fails_when_base_ref_is_given_without_changed(

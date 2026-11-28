@@ -1,17 +1,16 @@
 [project]
 name = "rulepack"
 version = "0.10.0"
-description = "Run ast-grep and import-linter checks from shared, versioned rule packs in any repo."
+description = "Run ast-grep checks from shared, versioned rule packs in any repo."
 readme = "README.md"
 license = { text = "MIT" }
 authors = [
   { name = "Matias Gimenez", email = "matiasgimenez.dev@gmail.com" },
 ]
 requires-python = ">=3.12"
-# ast-grep and import-linter ship with the CLI, so `rulepack lint` works in any repo.
+# ast-grep ships with the CLI, so `rulepack lint` works in any repo.
 dependencies = [
     "ast-grep-cli>=0.51",
-    "import-linter>=2.17",
     "pydantic>=2",
     "pyyaml>=6",
     "tomli-w>=1",

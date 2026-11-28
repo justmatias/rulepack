@@ -58,14 +58,10 @@ def test_config_fails_when_key_is_unknown(
 
 @pytest.mark.usefixtures("_write_sgconfig_config", "_change_to_git_repository")
 def test_flag_overrides_file_when_both_set_a_key(git_repository: Path):
-    config = resolve_config({
-        "sgconfig": Path("other/sgconfig.yml"),
-        "importlinter": None,
-    })
+    config = resolve_config({"sgconfig": Path("other/sgconfig.yml")})
 
     assert config.values.sgconfig == git_repository / "other/sgconfig.yml"
     assert config.sources["sgconfig"] == "flag"
-    assert config.sources["importlinter"] == "default"
 
 
 @pytest.mark.usefixtures("_write_sgconfig_config")

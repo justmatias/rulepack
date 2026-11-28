@@ -38,27 +38,3 @@ def run_lint(run_rulepack, lint_sandbox: Path):
         return completed.returncode, json.loads(completed.stdout)
 
     return run
-
-
-@pytest.fixture
-def write_import_contract(lint_sandbox: Path):
-    """A package whose core imports its adapters, and a contract forbidding it."""
-
-    def write(core_imports_adapters: bool) -> None:
-        package = lint_sandbox / "app"
-        (package / "core").mkdir(parents=True)
-        (package / "adapters").mkdir()
-        for directory in (package, package / "core", package / "adapters"):
-            (directory / "__init__.py").write_text("", encoding="utf-8")
-        source = "from app.adapters import store\n" if core_imports_adapters else ""
-        (package / "core" / "logic.py").write_text(source, encoding="utf-8")
-        (package / "adapters" / "store.py").write_text("", encoding="utf-8")
-        (lint_sandbox / ".importlinter").write_text(
-            "[importlinter]\nroot_package = app\n\n"
-            "[importlinter:contract:core-is-pure]\nname = core-is-pure\n"
-            "type = forbidden\nsource_modules = app.core\n"
-            "forbidden_modules = app.adapters\n",
-            encoding="utf-8",
-        )
-
-    return write

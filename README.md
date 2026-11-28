@@ -1,6 +1,6 @@
 # rulepack
 
-Run ast-grep and import-linter checks from shared, versioned rule packs in any repo.
+Run ast-grep checks from shared, versioned rule packs in any repo.
 
 **Status: shared source pinning is available.** Use `rulepack packs` to pin and inspect Git and local sources. Running their checks is the next step in [pack-sources](docs/specs/pack-sources.md). Repos that rely on mstack's bundled checks can keep using mstack `v6.x` in the meantime.
 
@@ -63,11 +63,10 @@ rulepack lint [--changed [--base-ref REF] [--staged] | --files FILE ...]
 | --- | --- | --- |
 | `test` | `ast-grep test -c <sgconfig> --skip-snapshot-tests` | there is no sgconfig at the default path, or its `testConfigs` hold no test files |
 | `scan` | `ast-grep scan -c <sgconfig>`, skipping the `[scan].exclude` globs | there is no sgconfig at the default path, or `--changed` or `--files` selected no file |
-| `imports` | `lint-imports` | there is no `.importlinter` (the configured `importlinter`) |
 
 - **Modes.** By default the scan covers the whole repo and warnings don't fail. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files) and passes `--error`, so warnings fail on new or touched code. `--files` scans exactly the given files with `--error` (for pre-commit).
 - **All steps run**, even after a failure. The exit code is 1 if any failed, 2 for a usage, config or git error. `--json` prints `{step: {ok, skipped, findings}}`.
-- **Tools.** ast-grep and lint-imports come from the environment rulepack runs in. A repo whose `uv.lock` lists import-linter runs its own (`uv run --frozen lint-imports`), because the contracts need the project importable.
+- **Tools.** ast-grep comes from the environment rulepack runs in.
 
 ### Configuration
 
@@ -75,7 +74,6 @@ Every command reads an optional `.rulepack.toml`, found by walking up from the c
 
 ```toml
 sgconfig = "lint/sgconfig.yml"   # ast-grep config; a missing default means no local checks
-importlinter = ".importlinter"   # optional; skipped when missing
 
 [scan]
 exclude = []                     # globs every scan skips
@@ -98,10 +96,7 @@ repos:
     hooks:
       - id: rulepack-lint      # ast-grep scan of the staged files; warnings fail too
       - id: rulepack-rules     # rule tests, when a rule or its test changes
-      - id: rulepack-imports   # .importlinter contracts
 ```
-
-`rulepack-imports` needs the project importable: list its third-party packages under the hook's `additional_dependencies`, or run `rulepack lint --only imports` from the project's environment instead.
 
 ### GitHub Actions
 
