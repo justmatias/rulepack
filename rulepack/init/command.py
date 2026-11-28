@@ -1,7 +1,6 @@
 import argparse
 import importlib.metadata
 import importlib.resources
-import json
 import logging
 import re
 import sys
@@ -9,10 +8,12 @@ import tomllib
 from pathlib import Path
 from typing import Literal
 
+import tomli_w
 import yaml
 
-from rulepack.config import CONFIG_FILE_NAME, StrictModel
+from rulepack.config import CONFIG_FILE_NAME, GitSource, StrictModel, resolve_config
 from rulepack.config.project_paths import find_git_root
+from rulepack.config.resolve import LOCK_FILE_NAME
 from rulepack.lint.command import main as run_lint
 from rulepack.packs.command import main as run_packs
 
@@ -34,10 +35,8 @@ class InitError(Exception):
     pass
 
 
-class SourceArgument(StrictModel):
+class SourceArgument(GitSource):
     name: str
-    git: str
-    ref: str
 
 
 class PlannedFile(StrictModel):
@@ -84,14 +83,13 @@ def render_sources(sources: list[SourceArgument]) -> str:
     """An empty `packs` selection and a `[sources]` table per source."""
     if not sources:
         return ""
-    tables = "".join(
-        f"\n[sources.{source.name}]\ngit = {json.dumps(source.git)}\n"
-        f"ref = {json.dumps(source.ref)}\n"
-        for source in sources
-    )
+    source_tables = {
+        source.name: source.model_dump(exclude={"name"}) for source in sources
+    }
     return (
         '# Select packs as "<source>/<pack>"; `rulepack packs list` shows them.\n'
-        f"packs = []\n{tables}\n"
+        + tomli_w.dumps({"packs": [], "sources": source_tables})
+        + "\n"
     )
 
 
@@ -245,6 +243,16 @@ def find_existing_layout(root: Path) -> Path | None:
 def build_plan(root: Path, arguments: argparse.Namespace) -> list[PlannedFile]:
     plan: list[PlannedFile] = []
     if existing := find_existing_layout(root):
+        if arguments.source:
+            configured_sources = resolve_config(start=root).values.sources
+            for source in arguments.source:
+                if configured_sources.get(source.name) != GitSource(
+                    git=source.git, ref=source.ref
+                ):
+                    raise InitError(
+                        f"--source {source.name!r} does not match the existing layout. "
+                        f"Declare the source in {CONFIG_FILE_NAME} and run 'rulepack packs lock'."
+                    )
         logger.info(
             "init: %s already exists; the layout is left as it is, only missing "
             "optional pieces are added",
@@ -306,8 +314,8 @@ def parse_relative_folder(value: str) -> str:
 
 def parse_source_argument(value: str) -> SourceArgument:
     name, separator, location = value.partition("=")
-    git, at, ref = location.rpartition("@")
-    if not (separator and at and git and ref) or not re.fullmatch(
+    git, ref_separator, ref = location.rpartition("@")
+    if not (separator and ref_separator and git and ref) or not re.fullmatch(
         r"[A-Za-z0-9_-]+", name
     ):
         raise argparse.ArgumentTypeError(
@@ -360,7 +368,7 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         metavar="NAME=URL@REF",
         help=(
             "Declare a pack source in the new .rulepack.toml and lock it in "
-            "rulepack.lock. Repeatable."
+            "rulepack.lock. Repeatable. The final @ separates the URL and ref."
         ),
     )
     parser.add_argument(
@@ -394,23 +402,25 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     logger.info("init: plan for %s", root)
     show_plan(plan, root)
-    has_files_to_write = any(planned.action != "exists, skipped" for planned in plan)
-    if not has_files_to_write and not arguments.source:
+    if arguments.source:
+        logger.info("  %-16s %s", "lock sources", LOCK_FILE_NAME)
+    if not arguments.source and all(
+        planned.action == "exists, skipped" for planned in plan
+    ):
         logger.info("init: nothing to write")
         return 0
     if arguments.dry_run:
         logger.info("init: dry run, nothing written")
         return 0
-    if has_files_to_write:
-        if not arguments.yes and not ask_yes_no("Write these files?"):
-            logger.info("init: nothing written")
-            return 1
-        write_plan(plan)
+    if not arguments.yes and not ask_yes_no("Write these files?"):
+        logger.info("init: nothing written")
+        return 1
+    write_plan(plan)
     if arguments.source:
         # `packs lock` keeps pins it already has, so a rerun after a failed fetch
         # finishes the lock instead of skipping it.
         logger.info("init: locking the sources in rulepack.lock")
-        if run_packs(["lock"]) != 0:
-            return 1
+        if lock_status := run_packs(["lock"], start=root):
+            return lock_status
     logger.info("init: done; running rulepack lint on the new layout")
-    return run_lint([])
+    return run_lint([], start=root) if arguments.source else run_lint([])
