@@ -88,7 +88,7 @@ def test_lint_runs_given_steps_when_only_is_set(run_lint):
 def test_lint_leaves_out_given_steps_when_skip_is_set(run_lint):
     _, report = run_lint("--skip", "test")
 
-    assert list(report) == ["scan"]
+    assert list(report) == ["scan", "packs"]
 
 
 def test_lint_fails_when_base_ref_is_given_without_changed(

@@ -16,6 +16,8 @@ class Manifest(StrictModel):
     checks_dir: Path = Path("lint/rules")
     tests_dir: Path = Path("lint/rule-tests")
     packs: dict[str, ManifestPack] = Field(default_factory=dict)
+    # Checks in checks_dir that no pack ships on purpose; lint warns about the rest.
+    private: list[str] = Field(default_factory=list)
 
 
 def resolve_inside(root: Path, relative: Path, field_label: str) -> Path:

@@ -44,6 +44,7 @@ rulepack lint [--changed [--base-ref REF] [--staged] | --files FILE ...]
 | --- | --- | --- |
 | `test` | `ast-grep test --skip-snapshot-tests` on the repo's rule tests and the selected packs' | there are no local checks and no selected packs, or no rule test files |
 | `scan` | `ast-grep scan` with the repo's checks and the selected packs', skipping the `[scan].exclude` globs | there are no local checks and no selected packs, or `--changed` or `--files` selected no file |
+| `packs` | loads the repo's own `packs.toml` the way a consumer does: fails when a listed check has no `<id>.yml` or its `id:` differs from the file name, and warns about a check in `checks_dir` that no pack lists and `private` does not name | the repo root has no `packs.toml` |
 
 - **Modes.** By default the scan covers the whole repo and warnings don't fail. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files) and passes `--error`, so warnings fail on new or touched code. `--files` scans the given files with `--error` (for pre-commit), keeping only those that exist, have an extension in `[scan].extensions` (`.py` by default) and match no `[scan].exclude` glob.
 - **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
@@ -91,6 +92,7 @@ A source is a git repo or a folder with a `packs.toml` at its root:
 # Optional. These are the defaults.
 checks_dir = "lint/rules"
 tests_dir = "lint/rule-tests"
+private = []                     # checks in checks_dir that no pack ships on purpose
 
 [packs.python-core]
 checks = ["no-bare-except", "no-swallowed-exception"]
