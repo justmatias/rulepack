@@ -2,149 +2,188 @@
 
 Run ast-grep checks from shared, versioned rule packs in any repo.
 
-**Status: shared rule packs are available.** Use `rulepack packs` to pin and inspect sources and `rulepack lint` to run the selected checks.
-
 ## Why
 
-Agents write more of the code now, and reviewing it means correcting the same preferences again and again: a naming habit, a test layout, an import boundary. If an agent writes the code and you review it, it should write the code the way you would.
+Agents write more of the code now, and reviewing it means correcting the same preferences again and again: a naming habit, a test layout, an exception style. If an agent writes the code and you review it, it should write the code the way you would.
 
-Prose rules in Markdown help, but an agent follows them only some of the time. rulepack turns those preferences into static, deterministic checks wherever a check can express them, so a broken rule fails the same way every time and the agent fixes it before you see the diff. Packs make the rules portable: write them once, version them, and select them from any repo.
+Prose rules in Markdown help, but an agent follows them only some of the time. rulepack turns those preferences into static, deterministic checks wherever a check can express them, so a broken rule fails the same way every time and the agent fixes it before you see the diff. Packs make the rules portable: write the checks once in a source repo, version them, and select them from any repo. Each repo pins the commit it runs in a lockfile, so a check changes only when the repo updates the pin.
 
-## Install
+## Integrate rulepack in your repository
 
-You need [`uv`](https://docs.astral.sh/uv/). Once the first release is available on [PyPI](https://pypi.org/project/rulepack/), install the CLI with:
+This guide adds shared packs to a repo, runs them on every commit through pre-commit and on every pull request in CI. The examples use the packs [mstack](https://github.com/justmatias/mstack) publishes; any repo or folder with a `packs.toml` works the same way.
+
+### 1. Install the CLI
+
+You need [`uv`](https://docs.astral.sh/uv/) and git.
 
 ```bash
 uv tool install rulepack
+rulepack --version
 ```
 
-To run it without installing:
+Or run any command without installing, with `uvx rulepack <command>`.
+
+### 2. Set up in one step
+
+From the repo root:
 
 ```bash
-uvx rulepack --version
+rulepack init --source mstack=https://github.com/justmatias/mstack@v8.1.0 --pre-commit --ci github
 ```
 
-Until the first PyPI release is available, install from the GitHub release tag:
+`--source NAME=URL@REF` names a pack source, a git repo at a tag, branch or commit (the last `@` separates the URL and the ref). Repeat it for more sources. `init` shows the plan and asks before it writes (`--yes` skips the question, `--dry-run` writes nothing). It never overwrites a file, so a second run changes nothing. It writes:
 
-```bash
-uv tool install git+https://github.com/justmatias/rulepack@v0.12.0
-```
-
-Or run it without installing:
-
-```bash
-uvx --from git+https://github.com/justmatias/rulepack@v0.12.0 rulepack --version
-```
-
-## Usage
-
-Scaffold the layout in a repo, then lint it:
-
-```bash
-rulepack init --pre-commit --ci github --poe   # shows the plan and asks first
-rulepack lint
-```
-
-| Command | What it does |
+| File | What it holds |
 | --- | --- |
-| `rulepack init` | Writes `.rulepack.toml`, and with `--checks-dir DIR` an ast-grep sgconfig with empty `rules/` and `rule-tests/` for the repo's own checks. `--pre-commit`, `--ci github` and `--poe` add the hooks, the workflow and the poe tasks (in `pyproject.toml`, or `poe_tasks.toml` when there is none). It shows the plan, asks first (`--yes` skips, `--dry-run` writes nothing) and never overwrites a file, so a second run changes nothing. |
-| `rulepack lint` | Runs the checks below. |
-| `rulepack config` | Prints the resolved config and where each value comes from (`--json` for JSON). |
-| `rulepack hook post-edit`, `rulepack hook stop` | Agent hooks (below). |
+| `.rulepack.toml` | The config: an empty `packs` list and a `[sources.mstack]` table. |
+| `rulepack.lock` | The commit each git source's ref resolved to. `init` fetches it into the cache. |
+| `.pre-commit-config.yaml` | The rulepack hooks, pinned to the installed version. An existing file gets a new entry in `repos:`. |
+| `.github/workflows/rulepack.yml` | A workflow that runs the rulepack action on pushes to `main` and on pull requests. |
 
-### `rulepack lint`
+Two more flags:
 
-```text
-rulepack lint [--changed [--base-ref REF] [--staged] | --files FILE ...]
-              [--only STEP ...] [--skip STEP ...] [--json]
+- `--checks-dir lint` also writes `lint/sgconfig.yml` with empty `rules/` and `rule-tests/`, for checks the repo keeps itself. They run next to the packs' checks, and a local check replaces a pack check with the same ID.
+- `--poe` adds `lint-rules` and `lint-rules-changed` [poe](https://poethepoet.natn.io/) tasks, to `pyproject.toml` or, without one, `poe_tasks.toml`.
+
+### 3. Select packs
+
+List what the sources offer:
+
+```console
+$ rulepack packs list
+mstack: https://github.com/justmatias/mstack@v8.1.0 (7ed440b6faad0dc8f1fc88640b6bb466b650e768)
+  mstack/python-core: no-bare-except, no-isort-off, no-manual-init-boilerplate, ...
+  mstack/testing: conftest-has-only-fixtures, no-broad-pytest-raises, ...
 ```
 
-| Step | Runs | Skipped when |
-| --- | --- | --- |
-| `test` | `ast-grep test -c <sgconfig> --skip-snapshot-tests` | there is no sgconfig at the default path, or its `testConfigs` hold no test files |
-| `scan` | `ast-grep scan -c <sgconfig>`, skipping the `[scan].exclude` globs | there is no sgconfig at the default path, or `--changed` or `--files` selected no file |
-
-- **Modes.** By default the scan covers the whole repo and warnings don't fail. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files) and passes `--error`, so warnings fail on new or touched code. `--files` scans exactly the given files with `--error` (for pre-commit).
-- **All steps run**, even after a failure. The exit code is 1 if any failed, 2 for a usage, config or git error. `--json` prints `{step: {ok, skipped, findings}}`.
-- **Tools.** ast-grep comes from the environment rulepack runs in.
-
-### Configuration
-
-Every command reads an optional `.rulepack.toml`, found by walking up from the current directory to the git root. A flag wins over the file, and the file over the defaults. Paths are relative to the file. Unknown keys are an error. rulepack ignores `.mstack.toml`.
-
-```toml
-sgconfig = "lint/sgconfig.yml"   # ast-grep config; a missing default means no local checks
-
-[scan]
-exclude = []                     # globs every scan skips
-extensions = [".py"]             # what --changed, --files and the hooks scan
-
-[hooks]
-enabled = true
-timeout = 10.0                   # seconds per agent hook run
-
-[changed]
-base_ref = "origin/main"
-```
-
-### pre-commit
-
-```yaml
-repos:
-  - repo: https://github.com/justmatias/rulepack
-    rev: vX.Y.Z   # a release tag
-    hooks:
-      - id: rulepack-lint      # ast-grep scan of the staged files; warnings fail too
-      - id: rulepack-rules     # rule tests, when a rule or its test changes
-```
-
-### GitHub Actions
-
-The action runs the full scan, and on pull requests also the changed-files scan, where warnings fail. Check out with the full history so the base branch exists:
-
-```yaml
-steps:
-  - uses: actions/checkout@v7
-    with:
-      fetch-depth: 0
-  - uses: justmatias/rulepack@v0.12.0
-```
-
-Inputs: `mode` (`full`, `changed` or `both`), `base-ref`, `rulepack-version`, `python-version` and `working-directory`. Every release moves the `v<major>` tag. On other CI providers, run `uvx --from git+https://github.com/justmatias/rulepack@<tag> rulepack lint`, and on merge requests the same with `--changed --base-ref origin/<base branch>`.
-
-### Agent hooks
-
-`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex or Cursor hook payload on stdin. They run only in repos with `.rulepack.toml`. Post-edit scans the edited files; stop scans the changed files, and reports the same findings only once per session. A run that times out or fails logs a warning and lets the agent continue. Set `[hooks] enabled = false` to turn them off for a repo.
-
-## Pack sources
-
-Declare a Git repository or a local folder in `.rulepack.toml`. Each source
-contains a `packs.toml` manifest that lists its packs and checks.
+Select packs as `<source>/<pack>` in `.rulepack.toml`:
 
 ```toml
 packs = ["mstack/python-core", "mstack/testing"]
 
 [sources.mstack]
 git = "https://github.com/justmatias/mstack"
-ref = "v7.4.0"
-
-[sources.team]
-path = "../team-rules"
+ref = "v8.1.0"
 ```
 
-- Run `rulepack packs lock` to pin and fetch Git sources. Commit the generated
-  `rulepack.lock` alongside the config. Running it again keeps existing pins
-  whose URL and ref still match.
-- Run `rulepack packs update` to refresh every Git pin, or
-  `rulepack packs update mstack` to refresh only the named source.
-- Run `rulepack packs list` to see each source's packs, checks, and locked commit.
-  Add `--json` for scripts.
-- Run `rulepack init --source NAME=URL@REF` to declare and lock a Git source during setup.
+Then run every check on the whole repo:
 
-Local sources resolve relative to the config file and need no lock entry.
-`rulepack lint` runs the selected packs' checks and rule tests alongside the repo's own.
-A local check takes precedence over a pack check with the same ID. Duplicate IDs
-across selected packs are an error. Use `[pack_overrides]` to set `disable` or `severity`.
+```bash
+rulepack lint
+```
+
+Commit `.rulepack.toml` and `rulepack.lock` together. `rulepack lint` never writes the lock: it fails and tells you to run `rulepack packs lock` when a git source is missing from the lock or its `git` or `ref` no longer matches the config.
+
+- **Add a source.** Add a `[sources.<name>]` table, then run `rulepack packs lock`. It pins the new source and keeps the existing pins. A source is either a git repo (`git` and `ref`) or a local folder (`path`, relative to the config file). Path sources are not locked.
+- **Update a pin.** Change `ref` and run `rulepack packs lock`, or keep the ref and run `rulepack packs update` (every source) or `rulepack packs update mstack` (one) to re-resolve a branch or a moved tag.
+- **Adjust a check.** Turn one off or change its severity without leaving the pack:
+
+  ```toml
+  [pack_overrides]
+  disable = ["no-module-docstring"]
+  severity = { no-sleep-in-tests = "warning" }
+  ```
+
+### 4. Run on every commit with pre-commit
+
+`rulepack init --pre-commit` adds this entry. pre-commit installs rulepack at that tag in its own environment, so the repo needs nothing else:
+
+```yaml
+repos:
+  - repo: https://github.com/justmatias/rulepack
+    rev: vX.Y.Z   # a release tag; init writes the installed version
+    hooks:
+      - id: rulepack-lint    # ast-grep scan of the staged files; warnings fail too
+      - id: rulepack-rules   # the rule tests, when a YAML file changes
+```
+
+Then install the hooks:
+
+```bash
+pre-commit install
+```
+
+Both hooks run at the pre-commit stage. rulepack ships no commit-msg hook. The first run fetches the locked commits into the cache, so it needs network access once.
+
+### 5. Run in CI
+
+`rulepack init --ci github` writes this workflow (shortened here). The action runs the full scan, and on pull requests also the scan of the changed files, where warnings fail too. It needs the full history to find the base branch:
+
+```yaml
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: justmatias/rulepack@v0.12.0
+```
+
+Inputs: `mode` (`full`, `changed` or `both`; the default is `both` on pull requests and `full` otherwise), `base-ref` (default `origin/<the pull request's base branch>`), `rulepack-version` (default the action's own ref), `python-version` and `working-directory`.
+
+On other CI providers, call the CLI directly:
+
+```bash
+uvx --from git+https://github.com/justmatias/rulepack@v0.12.0 rulepack lint
+# On a merge request, also scan the changed files with warnings failing:
+uvx --from git+https://github.com/justmatias/rulepack@v0.12.0 rulepack lint --changed --base-ref origin/main
+```
+
+### 6. Check agent edits as they happen
+
+`rulepack hook post-edit` scans the files an agent just edited, and `rulepack hook stop` scans the changed files when the agent stops. Both read a Claude Code, Codex or Cursor hook payload on stdin and report findings so the agent fixes them in the same session. In Claude Code, add them to `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      { "matcher": "Edit|MultiEdit|Write", "hooks": [{ "type": "command", "command": "rulepack hook post-edit" }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "rulepack hook stop" }] }
+    ]
+  }
+}
+```
+
+- They run only in repos with a `.rulepack.toml`, and `[hooks] enabled = false` turns them off for a repo.
+- Stop reports the same findings only once per session.
+- A run that fails or takes longer than `[hooks] timeout` (10 seconds by default) logs a warning and lets the agent continue.
+- Hooks read the pack sources from the cache. When a locked commit is not cached yet, the hook fetches it within that time budget, so run `rulepack packs lock` once after cloning to fill the cache up front.
+
+### 7. Migrate from mstack v6
+
+rulepack replaces mstack v6's `mstack lint` and its bundled packs. mstack now publishes those packs as a source.
+
+1. Rename `.mstack.toml` to `.rulepack.toml`. rulepack ignores `.mstack.toml`.
+2. Prefix each pack with its source, and declare the source:
+
+   ```toml
+   # Before, in .mstack.toml
+   packs = ["python-core", "testing"]
+
+   # After, in .rulepack.toml
+   packs = ["mstack/python-core", "mstack/testing"]
+
+   [sources.mstack]
+   git = "https://github.com/justmatias/mstack"
+   ref = "v8.1.0"
+   ```
+
+   mstack's `git` pack held prose only and has no checks, so drop it.
+3. Keep `sgconfig`, `[scan]`, `[hooks]`, `[changed]` and `[pack_overrides]`. Set `sgconfig = "lint-rules/sgconfig.yml"` if the repo kept mstack's default path, because rulepack's default is `lint/sgconfig.yml`. Delete the keys rulepack does not read (`rules_dir`, `importlinter`, `pre_commit_config`, `[domain_check]` and `[commits]`): unknown keys are an error.
+4. Run `rulepack packs lock`, then `rulepack lint`, and commit the config and `rulepack.lock`.
+5. In `.pre-commit-config.yaml`, replace `mstack-lint` and `mstack-rules` with `rulepack-lint` and `rulepack-rules` from the entry in [step 4](#4-run-on-every-commit-with-pre-commit). For `mstack-imports`, use import-linter's own pre-commit hook. `mstack-exceptions`, `mstack-domain-check` and `mstack-commit-msg` have no rulepack counterpart: keep them from mstack v6, or drop them.
+
+## Reference
+
+[docs/reference.md](docs/reference.md) lists every command, flag and configuration key.
 
 ## Contributing
 
