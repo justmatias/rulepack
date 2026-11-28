@@ -5,6 +5,7 @@ import logging
 import re
 import sys
 import tomllib
+from collections import Counter
 from pathlib import Path
 from typing import Literal
 
@@ -378,8 +379,8 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         "--yes", action="store_true", help="Write without asking for confirmation."
     )
     arguments = parser.parse_args(argv)
-    names = [source.name for source in arguments.source]
-    if duplicates := sorted({name for name in names if names.count(name) > 1}):
+    name_counts = Counter(source.name for source in arguments.source)
+    if duplicates := sorted(name for name, count in name_counts.items() if count > 1):
         parser.error(f"--source names must be unique: {', '.join(duplicates)}")
     return arguments
 
