@@ -32,6 +32,13 @@ def source_url(tmp_path: Path, source_work: Path) -> str:
 
 
 @pytest.fixture
+def fresh_repository(tmp_path: Path) -> Path:
+    repository = tmp_path / "fresh"
+    repository.mkdir()
+    return init_git_repository(repository)
+
+
+@pytest.fixture
 def consumer(tmp_path: Path, source_url: str) -> Path:
     """A git repo with a bare except, selecting team/python-core from a git source."""
     repository = tmp_path / "consumer"
