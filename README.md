@@ -2,7 +2,7 @@
 
 Run ast-grep checks from shared, versioned rule packs in any repo.
 
-**Status: shared source pinning is available.** Use `rulepack packs` to pin and inspect Git and local sources. Running their checks is the next step in [pack-sources](docs/specs/pack-sources.md). Repos that rely on mstack's bundled checks can keep using mstack `v6.x` in the meantime.
+**Status: shared rule packs are available.** Use `rulepack packs` to pin and inspect sources and `rulepack lint` to run the selected checks.
 
 ## Why
 
@@ -122,6 +122,8 @@ Declare a Git repository or a local folder in `.rulepack.toml`. Each source
 contains a `packs.toml` manifest that lists its packs and checks.
 
 ```toml
+packs = ["mstack/python-core", "mstack/testing"]
+
 [sources.mstack]
 git = "https://github.com/justmatias/mstack"
 ref = "v7.4.0"
@@ -137,8 +139,12 @@ path = "../team-rules"
   `rulepack packs update mstack` to refresh only the named source.
 - Run `rulepack packs list` to see each source's packs, checks, and locked commit.
   Add `--json` for scripts.
+- Run `rulepack init --source NAME=URL@REF` to declare and lock a Git source during setup.
 
 Local sources resolve relative to the config file and need no lock entry.
+`rulepack lint` runs the selected packs' checks and rule tests alongside the repo's own.
+A local check takes precedence over a pack check with the same ID. Duplicate IDs
+across selected packs are an error. Use `[pack_overrides]` to set `disable` or `severity`.
 
 ## Contributing
 
