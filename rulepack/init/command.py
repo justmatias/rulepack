@@ -5,14 +5,18 @@ import logging
 import re
 import sys
 import tomllib
+from collections import Counter
 from pathlib import Path
 from typing import Literal
 
+import tomli_w
 import yaml
 
-from rulepack.config import CONFIG_FILE_NAME, StrictModel
+from rulepack.config import CONFIG_FILE_NAME, GitSource, StrictModel, resolve_config
 from rulepack.config.project_paths import find_git_root
+from rulepack.config.resolve import LOCK_FILE_NAME
 from rulepack.lint.command import main as run_lint
+from rulepack.packs.command import main as run_packs
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +34,10 @@ LIST_ITEM = re.compile(r"^(?P<indent>\s*)-\s")
 
 class InitError(Exception):
     pass
+
+
+class SourceArgument(GitSource):
+    name: str
 
 
 class PlannedFile(StrictModel):
@@ -72,12 +80,32 @@ def plan_new_file(path: Path, content: str) -> PlannedFile:
     return PlannedFile(path=path, action="create", content=content)
 
 
-def plan_layout(root: Path, checks_dir: str | None) -> list[PlannedFile]:
+def render_sources(sources: list[SourceArgument]) -> str:
+    """An empty `packs` selection and a `[sources]` table per source."""
+    if not sources:
+        return ""
+    source_tables = {
+        source.name: source.model_dump(exclude={"name"}) for source in sources
+    }
+    return (
+        '# Select packs as "<source>/<pack>"; `rulepack packs list` shows them.\n'
+        + tomli_w.dumps({"packs": [], "sources": source_tables})
+        + "\n"
+    )
+
+
+def plan_layout(
+    root: Path, checks_dir: str | None, sources: list[SourceArgument]
+) -> list[PlannedFile]:
     """The config, plus a local checks folder when the repo keeps its own checks."""
     local_checks = f'sgconfig = "{checks_dir}/sgconfig.yml"\n\n' if checks_dir else ""
     config = plan_new_file(
         root / CONFIG_FILE_NAME,
-        render_template("rulepack.toml", local_checks=local_checks),
+        render_template(
+            "rulepack.toml",
+            sources=render_sources(sources),
+            local_checks=local_checks,
+        ),
     )
     if checks_dir is None:
         return [config]
@@ -216,13 +244,23 @@ def find_existing_layout(root: Path) -> Path | None:
 def build_plan(root: Path, arguments: argparse.Namespace) -> list[PlannedFile]:
     plan: list[PlannedFile] = []
     if existing := find_existing_layout(root):
+        if arguments.source:
+            configured_sources = resolve_config(start=root).values.sources
+            for source in arguments.source:
+                if configured_sources.get(source.name) != GitSource(
+                    git=source.git, ref=source.ref
+                ):
+                    raise InitError(
+                        f"--source {source.name!r} does not match the existing layout. "
+                        f"Declare the source in {CONFIG_FILE_NAME} and run 'rulepack packs lock'."
+                    )
         logger.info(
             "init: %s already exists; the layout is left as it is, only missing "
             "optional pieces are added",
             existing.relative_to(root),
         )
     else:
-        plan.extend(plan_layout(root, choose_checks_dir(arguments)))
+        plan.extend(plan_layout(root, choose_checks_dir(arguments), arguments.source))
     version = read_rulepack_version()
     if arguments.pre_commit:
         plan.append(plan_pre_commit(root, version))
@@ -275,6 +313,19 @@ def parse_relative_folder(value: str) -> str:
     return path.as_posix()
 
 
+def parse_source_argument(value: str) -> SourceArgument:
+    name, separator, location = value.partition("=")
+    git, ref_separator, ref = location.rpartition("@")
+    if not (separator and ref_separator and git and ref) or not re.fullmatch(
+        r"[A-Za-z0-9_-]+", name
+    ):
+        raise argparse.ArgumentTypeError(
+            f"'{value}' must look like <name>=<git url>@<ref>, "
+            "with a name of letters, digits, '-' or '_'"
+        )
+    return SourceArgument(name=name, git=git, ref=ref)
+
+
 def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="rulepack init",
@@ -311,12 +362,27 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         ),
     )
     parser.add_argument(
+        "--source",
+        type=parse_source_argument,
+        action="append",
+        default=[],
+        metavar="NAME=URL@REF",
+        help=(
+            "Declare a pack source in the new .rulepack.toml and lock it in "
+            "rulepack.lock. Repeatable. The final @ separates the URL and ref."
+        ),
+    )
+    parser.add_argument(
         "--dry-run", action="store_true", help="Print the plan and write nothing."
     )
     parser.add_argument(
         "--yes", action="store_true", help="Write without asking for confirmation."
     )
-    return parser.parse_args(argv)
+    arguments = parser.parse_args(argv)
+    name_counts = Counter(source.name for source in arguments.source)
+    if duplicates := sorted(name for name, count in name_counts.items() if count > 1):
+        parser.error(f"--source names must be unique: {', '.join(duplicates)}")
+    return arguments
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -337,7 +403,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     logger.info("init: plan for %s", root)
     show_plan(plan, root)
-    if all(planned.action == "exists, skipped" for planned in plan):
+    if arguments.source:
+        logger.info("  %-16s %s", "lock sources", LOCK_FILE_NAME)
+    if not arguments.source and all(
+        planned.action == "exists, skipped" for planned in plan
+    ):
         logger.info("init: nothing to write")
         return 0
     if arguments.dry_run:
@@ -347,5 +417,11 @@ def main(argv: list[str] | None = None) -> int:
         logger.info("init: nothing written")
         return 1
     write_plan(plan)
+    if arguments.source:
+        # `packs lock` keeps pins it already has, so a rerun after a failed fetch
+        # finishes the lock instead of skipping it.
+        logger.info("init: locking the sources in rulepack.lock")
+        if lock_status := run_packs(["lock"], start=root):
+            return lock_status
     logger.info("init: done; running rulepack lint on the new layout")
-    return run_lint([])
+    return run_lint([], start=root) if arguments.source else run_lint([])
