@@ -42,7 +42,7 @@ rulepack init --source mstack=https://github.com/justmatias/mstack@v8.1.0 --pre-
 
 Two more flags:
 
-- `--checks-dir lint` also writes `lint/sgconfig.yml` with empty `rules/` and `rule-tests/`, for checks the repo keeps itself. They run next to the packs' checks, and a local check replaces a pack check with the same ID.
+- `--checks-dir lint` also writes `lint/sgconfig.yml` with empty `rules/` and `rule-tests/`, for checks the repo keeps itself. They run next to the packs' checks, and a local check replaces a pack check with the same ID. Without the flag, `init` at a terminal asks whether to keep the repo's own checks in `lint/`.
 - `--poe` adds `lint-rules` and `lint-rules-changed` [poe](https://poethepoet.natn.io/) tasks, to `pyproject.toml` or, without one, `poe_tasks.toml`.
 
 ### 3. Select packs

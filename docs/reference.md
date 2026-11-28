@@ -25,7 +25,7 @@ rulepack init [--checks-dir DIR] [--pre-commit] [--ci github] [--poe]
 | Flag | Writes |
 | --- | --- |
 | (always) | `.rulepack.toml` |
-| `--checks-dir DIR` | `DIR/sgconfig.yml` with empty `DIR/rules/` and `DIR/rule-tests/`, for the repo's own checks, and `sgconfig = "DIR/sgconfig.yml"` in the config. |
+| `--checks-dir DIR` | `DIR/sgconfig.yml` with empty `DIR/rules/` and `DIR/rule-tests/`, for the repo's own checks, and `sgconfig = "DIR/sgconfig.yml"` in the config. Without the flag, a person at a terminal is asked whether to keep the repo's own checks in `lint/`; `--yes`, `--dry-run` and a non-terminal stdin skip the question and write no checks folder. |
 | `--source NAME=URL@REF` | A `[sources.NAME]` table and an empty `packs` list in the config, then `rulepack.lock`. Repeatable. The final `@` separates the URL and the ref. |
 | `--pre-commit` | The rulepack entry in `.pre-commit-config.yaml`, pinned to the installed version. An existing file gets the entry appended to `repos:`, unless it already names rulepack. |
 | `--ci github` | `.github/workflows/rulepack.yml`, which runs the rulepack action. |
