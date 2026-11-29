@@ -16,9 +16,12 @@ import yaml
 from pydantic import Field
 
 from rulepack.config import ConfigError, ResolvedConfig, StrictModel, resolve_config
-from rulepack.lint.changed_files import ChangedFilesError, list_changed_files
-from rulepack.lint.merged_sgconfig import write_merged_sgconfig
+from rulepack.packs.manifest import MANIFEST_FILE_NAME
 from rulepack.packs.sources import load_packs
+
+from .changed_files import ChangedFilesError, list_changed_files
+from .merged_sgconfig import write_merged_sgconfig
+from .source_packs import check_source_packs
 
 logger = logging.getLogger(__name__)
 
@@ -180,9 +183,27 @@ def run_scan_step(run: LintRun) -> StepResult:
     return StepResult(ok=completed.returncode == 0, findings=findings)
 
 
+def run_packs_step(run: LintRun) -> StepResult:
+    if not (run.config.root / MANIFEST_FILE_NAME).is_file():
+        return StepResult(ok=True, skipped=f"no {MANIFEST_FILE_NAME}")
+    source_packs = check_source_packs(run.config.root)
+    for error in source_packs.errors:
+        logger.error("lint: packs: %s", error)
+    for warning in source_packs.warnings:
+        logger.warning("lint: packs: warning: %s", warning)
+    return StepResult(
+        ok=not source_packs.errors,
+        findings=[
+            *source_packs.errors,
+            *(f"warning: {warning}" for warning in source_packs.warnings),
+        ],
+    )
+
+
 STEP_FUNCTIONS: dict[str, Callable[[LintRun], StepResult]] = {
     "test": run_test_step,
     "scan": run_scan_step,
+    "packs": run_packs_step,
 }
 STEPS = tuple(STEP_FUNCTIONS)
 
@@ -274,8 +295,9 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="rulepack lint",
         description=(
-            "Run every check in order: the ast-grep rule tests, then the ast-grep "
-            "scan. All steps run; the exit code is 1 if any failed."
+            "Run every check in order: the ast-grep rule tests, the ast-grep scan, "
+            "then the repo's own packs.toml. All steps run; the exit code is 1 if "
+            "any failed."
         ),
     )
     selection = parser.add_mutually_exclusive_group()

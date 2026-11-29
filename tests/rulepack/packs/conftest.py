@@ -6,7 +6,13 @@ import pytest
 
 from rulepack.packs.fetch import retry_after_making_writable
 from tests.rulepack.helpers import init_git_repository, run_git
-from tests.rulepack.packs.helpers import publish_source, write_consumer, write_source
+
+from .helpers import (
+    SAMPLE_CHECKS,
+    publish_source,
+    write_consumer,
+    write_source,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -172,3 +178,59 @@ def plain_scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> 
         encoding="utf-8",
     )
     return check_id
+
+
+@pytest.fixture
+def lint_source_packs(run_rulepack, source_work: Path):
+    def run() -> tuple[int, dict]:
+        completed = run_rulepack(
+            "lint", "--only", "packs", "--json", working_directory=source_work
+        )
+        return completed.returncode, json.loads(completed.stdout)["packs"]
+
+    return run
+
+
+@pytest.fixture
+def _list_missing_check(source_work: Path) -> None:
+    write_source(source_work, {"python-core": ["no-bare-except"], "core": []})
+    manifest = source_work / "packs.toml"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace(
+            "checks = []", 'checks = ["typo-check"]'
+        ),
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _rename_check_id(source_work: Path) -> None:
+    check = source_work / "lint" / "rules" / "no-bare-except.yml"
+    check.write_text(
+        check.read_text(encoding="utf-8").replace(
+            "id: no-bare-except", "id: renamed-check"
+        ),
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _add_unlisted_check(source_work: Path) -> None:
+    shutil.copy(
+        SAMPLE_CHECKS / "rules" / "no-isort-off.yml", source_work / "lint" / "rules"
+    )
+
+
+@pytest.fixture
+def _mark_unlisted_check_private(
+    _add_unlisted_check: None,  # pylint: disable=unused-argument  # the check exists first
+    source_work: Path,
+) -> None:
+    write_source(
+        source_work, {"python-core": ["no-bare-except"]}, 'private = ["no-isort-off"]\n'
+    )
+
+
+@pytest.fixture
+def _remove_manifest(source_work: Path) -> None:
+    (source_work / "packs.toml").unlink()
