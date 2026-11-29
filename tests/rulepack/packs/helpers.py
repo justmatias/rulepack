@@ -21,6 +21,9 @@ def write_source(root: Path, packs: dict[str, list[str]], manifest: str = "") ->
     """A source folder: a packs.toml and the sample checks and tests it lists."""
     (root / "lint" / "rules").mkdir(parents=True, exist_ok=True)
     (root / "lint" / "rule-tests").mkdir(parents=True, exist_ok=True)
+    (root / "lint" / "sgconfig.yml").write_bytes(
+        (SAMPLE_CHECKS / "sgconfig.yml").read_bytes()
+    )
     tables = "".join(
         f"\n[packs.{name}]\nchecks = {checks!r}\n".replace("'", '"')
         for name, checks in packs.items()

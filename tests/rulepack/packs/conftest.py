@@ -177,6 +177,11 @@ def plain_scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> 
         ),
         encoding="utf-8",
     )
+    manifest = source_work / "packs.toml"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace("sample-error", check_id),
+        encoding="utf-8",
+    )
     return check_id
 
 
@@ -204,14 +209,9 @@ def _list_missing_check(source_work: Path) -> None:
 
 
 @pytest.fixture
-def _rename_check_id(source_work: Path) -> None:
+def _rename_check_file(source_work: Path) -> None:
     check = source_work / "lint" / "rules" / "sample-error.yml"
-    check.write_text(
-        check.read_text(encoding="utf-8").replace(
-            "id: sample-error", "id: renamed-check"
-        ),
-        encoding="utf-8",
-    )
+    check.rename(check.with_name("different.yaml"))
 
 
 @pytest.fixture

@@ -78,6 +78,46 @@ def test_lint_scans_with_a_path_source_when_the_folder_is_not_a_git_repo(
     assert not (path_consumer / "rulepack.lock").exists()
 
 
+def test_lint_runs_pack_tests_when_source_sgconfig_uses_custom_directories(
+    path_consumer: Path, source_work: Path, run_rulepack
+):
+    checks = source_work / "lint"
+    checks.rename(source_work / "custom")
+    checks = source_work / "custom"
+    (source_work / ".rulepack.toml").write_text(
+        'sgconfig = "custom/config.yml"\n', encoding="utf-8"
+    )
+    (checks / "config.yml").write_text(
+        "ruleDirs: [empty, rules]\ntestConfigs: [{testDir: empty}, {testDir: rule-tests}]\n",
+        encoding="utf-8",
+    )
+    (checks / "empty").mkdir()
+    rule = checks / "rules" / "sample-error.yml"
+    rule.rename(rule.with_name("different.yaml"))
+    case = checks / "rule-tests" / "sample-error-test.yml"
+    case.write_text("id: sample-error\ninvalid: ['pass']\n", encoding="utf-8")
+
+    completed = run_rulepack(
+        "lint", "--only", "test", "--json", working_directory=path_consumer
+    )
+
+    assert completed.returncode == 1, completed.stderr
+    result = json.loads(completed.stdout)["test"]
+    assert result["ok"] is False
+    assert any("sample-error" in finding for finding in result["findings"])
+
+
+def test_lint_rejects_the_manifest_when_a_pack_lists_the_same_check_twice(
+    path_consumer: Path, source_work: Path, run_rulepack
+):
+    write_source(source_work, {"python-core": ["sample-error", "sample-error"]})
+
+    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert "lists check 'sample-error' twice" in completed.stderr
+
+
 def test_lint_fails_with_the_lock_message_when_the_lock_is_missing(
     consumer: Path, run_rulepack
 ):

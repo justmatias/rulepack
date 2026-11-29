@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.packs import fetch
-from tests.rulepack.packs.helpers import read_head_commit, write_source
+from tests.rulepack.packs.helpers import read_head_commit
 
 
 def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
@@ -130,17 +130,17 @@ def test_list_reads_a_path_source_when_it_has_no_lock_entry(
     assert not (path_consumer / "rulepack.lock").exists()
 
 
-def test_list_rejects_the_manifest_when_a_path_escapes_the_source(
+def test_lint_rejects_the_rule_directory_when_it_escapes_the_source(
     path_consumer: Path, source_work: Path, run_rulepack
 ):
-    write_source(
-        source_work, {"python-core": ["sample-error"]}, 'checks_dir = "../outside"\n'
+    (source_work / "lint" / "sgconfig.yml").write_text(
+        "ruleDirs: [../../outside]\n", encoding="utf-8"
     )
 
-    completed = run_rulepack("packs", "list", working_directory=path_consumer)
+    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
 
     assert completed.returncode == 2
-    assert "checks_dir escapes the source" in completed.stderr
+    assert "ruleDir escapes the source" in completed.stderr
 
 
 def test_fetch_clone_keeps_the_other_clone_when_a_parallel_run_finished_first(
