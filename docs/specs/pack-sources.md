@@ -25,7 +25,7 @@ A repo lists one or more **sources**, git repos or local folders, and selects pa
 checks = ["no-bare-except", "no-swallowed-exception"]
 ```
 
-Rulepack finds checks by YAML ID in the source sgconfig's `ruleDirs` and their tests in `testConfigs`. The source's root `.rulepack.toml` selects the sgconfig, which defaults to `lint/sgconfig.yml`. The config and discovered paths must resolve inside the source root. A pack lists checks only. Its prose is verified by `rulepack coverage` in the source repo, and a consumer's coverage checks only the consumer's own prose. A consumer's prose may name a pack check in `enforced-by:`, and coverage resolves that ID against the selected packs.
+Rulepack finds checks by YAML ID in the source sgconfig's `ruleDirs` and their tests in `testConfigs`. The source's root `.rulepack.toml` locates them as it does for lint: `sgconfig` when set, else `<checks_dir>/sgconfig.yml`, else the conventional `<checks_dir>/rules` and `<checks_dir>/rule-tests` (`checks_dir` defaults to `lint`). The config and discovered paths must resolve inside the source root. A pack lists checks only. Its prose is verified by `rulepack coverage` in the source repo, and a consumer's coverage checks only the consumer's own prose. A consumer's prose may name a pack check in `enforced-by:`, and coverage resolves that ID against the selected packs.
 
 **Consumer config.**
 

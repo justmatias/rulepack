@@ -215,6 +215,24 @@ def _rename_check_file(source_work: Path) -> None:
 
 
 @pytest.fixture
+def _move_source_checks_to_custom_folder(source_work: Path) -> None:
+    (source_work / "lint").rename(source_work / "custom")
+    (source_work / ".rulepack.toml").write_text(
+        'checks_dir = "custom"\n', encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
+    outside = tmp_path / "outside.yml"
+    outside.write_text("ruleDirs: [rules]", encoding="utf-8")
+    try:
+        (source_work / "lint" / "sgconfig.yml").symlink_to(outside)
+    except OSError:
+        pytest.skip(reason="this system cannot create symlinks")
+
+
+@pytest.fixture
 def _add_unlisted_check(source_work: Path) -> None:
     shutil.copy(
         SAMPLE_CHECKS / "rules" / "sample-warning.yml", source_work / "lint" / "rules"

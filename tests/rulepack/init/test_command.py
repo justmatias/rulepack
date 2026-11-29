@@ -23,7 +23,7 @@ def test_init_writes_only_a_config_that_passes_lint_when_checks_dir_is_not_given
 
     assert completed.returncode == 0, completed.stderr
     assert list(read_tree(git_repository)) == [".rulepack.toml"]
-    assert "sgconfig" not in (git_repository / ".rulepack.toml").read_text()
+    assert "checks_dir" not in (git_repository / ".rulepack.toml").read_text()
 
 
 def test_init_creates_local_checks_that_pass_lint_when_checks_dir_is_given(
@@ -36,7 +36,6 @@ def test_init_creates_local_checks_that_pass_lint_when_checks_dir_is_given(
         ".rulepack.toml",
         "lint/rule-tests/.gitkeep",
         "lint/rules/.gitkeep",
-        "lint/sgconfig.yml",
     ]
     assert "lint: scan OK" in completed.stderr
 
@@ -45,8 +44,8 @@ def test_init_writes_checks_folder_to_config_when_it_is_given(run_init, git_repo
     run_init("--yes", "--checks-dir", "checks")
 
     config = (git_repository / ".rulepack.toml").read_text(encoding="utf-8")
-    assert 'sgconfig = "checks/sgconfig.yml"' in config
-    assert (git_repository / "checks" / "sgconfig.yml").is_file()
+    assert 'checks_dir = "checks"' in config
+    assert (git_repository / "checks" / "rules").is_dir()
 
 
 def test_init_changes_nothing_when_run_twice(run_init, git_repository):
@@ -184,7 +183,7 @@ def test_init_creates_local_checks_when_terminal_user_keeps_checks_here(
     exit_code = run_init_in_terminal(answers="y\ny\n")
 
     assert exit_code == 0
-    assert (git_repository / "lint" / "sgconfig.yml").is_file()
+    assert (git_repository / "lint" / "rules").is_dir()
 
 
 def test_init_writes_only_config_when_terminal_user_keeps_checks_elsewhere(

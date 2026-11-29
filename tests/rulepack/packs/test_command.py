@@ -143,6 +143,16 @@ def test_lint_rejects_the_rule_directory_when_it_escapes_the_source(
     assert "ruleDir escapes the source" in completed.stderr
 
 
+@pytest.mark.usefixtures("_link_source_sgconfig_outside")
+def test_lint_rejects_the_source_sgconfig_when_it_links_outside_the_source(
+    path_consumer: Path, run_rulepack
+):
+    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert "sgconfig escapes the source" in completed.stderr
+
+
 def test_fetch_clone_keeps_the_other_clone_when_a_parallel_run_finished_first(
     source_url: str, source_work: Path, monkeypatch: pytest.MonkeyPatch
 ):

@@ -107,6 +107,16 @@ def test_lint_runs_pack_tests_when_source_sgconfig_uses_custom_directories(
     assert any("sample-error" in finding for finding in result["findings"])
 
 
+@pytest.mark.usefixtures("_move_source_checks_to_custom_folder")
+def test_lint_runs_pack_checks_when_source_sets_checks_dir_without_sgconfig(
+    path_consumer: Path, scan
+):
+    exit_code, report = scan(path_consumer)
+
+    assert exit_code == 1
+    assert report["scan"]["findings"][0]["rule"] == "sample-error"
+
+
 def test_lint_rejects_the_manifest_when_a_pack_lists_the_same_check_twice(
     path_consumer: Path, source_work: Path, run_rulepack
 ):

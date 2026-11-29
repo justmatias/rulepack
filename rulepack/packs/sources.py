@@ -16,7 +16,13 @@ from rulepack.config.resolve import read_toml
 from rulepack.packs.fetch import fetch_commit, resolve_ref
 from rulepack.packs.lock import Lock, LockEntry, read_lock
 from rulepack.packs.manifest import Manifest, load_manifest, resolve_inside
-from rulepack.sgconfig import list_rule_yaml, read_rule_documents, read_sgconfig
+from rulepack.sgconfig import (
+    build_conventional_sgconfig,
+    find_sgconfig,
+    list_rule_yaml,
+    read_rule_documents,
+    read_sgconfig,
+)
 
 LOCK_COMMAND = "run `rulepack packs lock`"
 
@@ -42,42 +48,64 @@ class SourceSgconfig(BaseModel):
     test_configs: list[SourceTestConfig] | None = Field(None, alias="testConfigs")
 
 
-def find_source_sgconfig(root: Path) -> Path | None:
+def read_source_path(settings: dict[str, Any], key: str, origin: Path) -> Path | None:
+    try:
+        return TypeAdapter(Path | None).validate_python(settings.get(key))
+    except ValidationError as error:
+        raise ConfigError(f"{origin}: invalid {key} path") from error
+
+
+class SourceLayout(StrictModel):
+    # The folder the sgconfig's relative paths start from.
+    base: Path
+    sgconfig: SourceSgconfig
+
+
+def read_source_layout(root: Path) -> SourceLayout:
+    """The source's ast-grep config, found the way `rulepack lint` finds it there."""
     config_file = resolve_inside(root, Path(CONFIG_FILE_NAME), CONFIG_FILE_NAME)
     settings = read_toml(config_file) if config_file.is_file() else {}
-    try:
-        relative_path = TypeAdapter(Path).validate_python(
-            settings.get("sgconfig", ProjectConfig().sgconfig)
+    selected = read_source_path(settings, "sgconfig", config_file)
+    if selected is None:
+        checks_dir = resolve_inside(
+            root,
+            read_source_path(settings, "checks_dir", config_file)
+            or ProjectConfig().checks_dir,
+            "checks_dir",
         )
-    except ValidationError as error:
-        raise ConfigError(f"{config_file}: invalid sgconfig path") from error
-    path = resolve_inside(root, relative_path, "sgconfig")
-    if path.is_file():
-        return path
-    if "sgconfig" in settings:
+        selected = find_sgconfig(checks_dir, None)
+        if selected is None:
+            conventional = build_conventional_sgconfig(
+                checks_dir, required="checks_dir" in settings
+            )
+            return SourceLayout(
+                base=checks_dir, sgconfig=SourceSgconfig.model_validate(conventional)
+            )
+    # Resolved before reading: a symlink must not lead out of the source.
+    path = resolve_inside(root, selected, "sgconfig")
+    if not path.is_file():
         raise ConfigError(f"no ast-grep config at {path}")
-    return None
+    try:
+        sgconfig = SourceSgconfig.model_validate(read_sgconfig(path))
+    except ValidationError as error:
+        raise ConfigError(f"{path}: {error}") from error
+    return SourceLayout(base=path.parent, sgconfig=sgconfig)
 
 
 def discover_source_checks(root: Path) -> SourceChecks:
-    config_path = find_source_sgconfig(root)
-    if config_path is None:
-        return SourceChecks(checks={}, test_directories=())
-    try:
-        layout = SourceSgconfig.model_validate(read_sgconfig(config_path))
-    except ValidationError as error:
-        raise ConfigError(f"{config_path}: {error}") from error
+    layout = read_source_layout(root)
+    sgconfig = layout.sgconfig
     test_directories = tuple(
         dict.fromkeys(
-            resolve_inside(root, config_path.parent / entry.test_dir, "testDir")
-            for entry in layout.test_configs or []
+            resolve_inside(root, layout.base / entry.test_dir, "testDir")
+            for entry in sgconfig.test_configs or []
         )
     )
     files = dict.fromkeys(
         resolve_inside(root, path, "rule file")
-        for directory in layout.rule_directories
+        for directory in sgconfig.rule_directories
         for path in list_rule_yaml(
-            resolve_inside(root, config_path.parent / directory, "ruleDir")
+            resolve_inside(root, layout.base / directory, "ruleDir")
         )
     )
     checks: dict[str, dict[str, Any]] = {}

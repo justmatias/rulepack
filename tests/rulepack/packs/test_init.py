@@ -88,7 +88,7 @@ def test_init_writes_valid_toml_when_the_ref_contains_astral_unicode(
     assert lock["sources"]["team"]["ref"] == ref
 
 
-def test_init_keeps_sgconfig_at_the_top_level_when_checks_and_sources_are_given(
+def test_init_keeps_checks_dir_at_the_top_level_when_checks_and_sources_are_given(
     fresh_repository: Path, source_url: str, run_rulepack
 ):
     completed = run_rulepack(
@@ -99,7 +99,7 @@ def test_init_keeps_sgconfig_at_the_top_level_when_checks_and_sources_are_given(
 
     config = tomllib.loads((fresh_repository / ".rulepack.toml").read_text())
     assert completed.returncode == 0, completed.stderr
-    assert config["sgconfig"] == "lint/sgconfig.yml"
+    assert config["checks_dir"] == "lint"
     assert set(config["sources"]["team"]) == {"git", "ref"}
 
 

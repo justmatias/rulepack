@@ -188,7 +188,7 @@ def test_ast_grep_steps_are_skipped_when_repo_has_no_local_checks(
 
     assert completed.returncode == 0, completed.stderr
     skipped = {step["skipped"] for step in json.loads(completed.stdout).values()}
-    assert skipped == {"no local checks at lint/sgconfig.yml"}
+    assert skipped == {"no local checks in lint/"}
 
 
 def test_lint_fails_when_configured_sgconfig_is_missing(
@@ -200,5 +200,38 @@ def test_lint_fails_when_configured_sgconfig_is_missing(
         "lint", "--json", "--only", "scan", working_directory=git_repository
     )
 
-    assert completed.returncode == 1
-    assert "no ast-grep config" in completed.stdout
+    assert completed.returncode == 2
+    assert "no ast-grep config at" in completed.stderr
+
+
+def test_lint_fails_when_configured_checks_dir_is_missing(
+    run_rulepack, git_repository: Path, write_config
+):
+    write_config('checks_dir = "checks"\n')
+
+    completed = run_rulepack("lint", "--only", "scan", working_directory=git_repository)
+
+    assert completed.returncode == 2
+    assert "no checks at" in completed.stderr
+
+
+@pytest.mark.usefixtures("_move_checks_to_custom_folder")
+def test_lint_runs_checks_and_rule_tests_when_checks_dir_is_custom(
+    run_lint, lint_sandbox: Path, sample_error_file: Path
+):
+    shutil.copy(sample_error_file, lint_sandbox / "valid" / "zz_scan_target.py")
+
+    exit_code, report = run_lint("--only", "test", "scan")
+
+    assert exit_code == 1
+    assert (report["test"]["ok"], report["test"]["skipped"]) == (True, None)
+    assert {finding["rule"] for finding in report["scan"]["findings"]} == {
+        "sample-error"
+    }
+
+
+@pytest.mark.usefixtures("_write_sgconfig_without_tests_to_checks_dir")
+def test_lint_uses_checks_dir_sgconfig_when_it_exists(run_lint):
+    _, report = run_lint("--only", "test")
+
+    assert report["test"]["skipped"] == "the sgconfig has no rule tests"

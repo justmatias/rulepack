@@ -68,3 +68,36 @@ def read_sgconfig(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ConfigError(f"{path}: the ast-grep config must be a mapping")
     return data
+
+
+def find_sgconfig(checks_dir: Path, override: Path | None) -> Path | None:
+    """`override` when set, else `<checks_dir>/sgconfig.yml` when it exists."""
+    if override is None:
+        default = checks_dir / "sgconfig.yml"
+        return default if default.is_file() else None
+    if not override.is_file():
+        raise ConfigError(
+            f"no ast-grep config at {override} (fix sgconfig in .rulepack.toml)"
+        )
+    return override
+
+
+def build_conventional_sgconfig(checks_dir: Path, *, required: bool) -> dict[str, Any]:
+    """Checks in `<checks_dir>/rules`, tests in `<checks_dir>/rule-tests`, absolute.
+
+    Empty when there is no rules folder, unless `required`: a `checks_dir` the
+    config sets must hold one.
+    """
+    rules = checks_dir / "rules"
+    if not rules.is_dir():
+        if not required:
+            return {}
+        raise ConfigError(
+            f"no checks at {rules} (fix checks_dir in .rulepack.toml, or add "
+            "the folder)"
+        )
+    data: dict[str, Any] = {"ruleDirs": [str(rules)]}
+    tests = checks_dir / "rule-tests"
+    if tests.is_dir():
+        data["testConfigs"] = [{"testDir": str(tests)}]
+    return data

@@ -8,7 +8,7 @@ from rulepack.config.project_paths import find_config_path, find_git_root
 from rulepack.config.settings import PathSource, ProjectConfig, ResolvedConfig, Source
 
 # Keys whose values are paths (or lists of paths) relative to the config file.
-PATH_KEYS = {"sgconfig", "fixtures.invalid"}
+PATH_KEYS = {"checks_dir", "sgconfig", "fixtures.invalid"}
 # Tables kept whole: their keys are names the user chose, not config keys.
 OPAQUE_KEYS = {"sources", "pack_overrides.severity"}
 LOCK_FILE_NAME = "rulepack.lock"
@@ -87,9 +87,9 @@ def resolve_config(
     sources: dict[str, Source] = dict.fromkeys(merged, "default")
     merged.update(file_values)
     sources.update(dict.fromkeys(file_values, "file"))
-    for key in merged:
-        if key in PATH_KEYS:
-            merged[key] = absolute(merged[key], root)
+    for key, value in merged.items():
+        if key in PATH_KEYS and value is not None:
+            merged[key] = absolute(value, root)
     for key, value in (overrides or {}).items():
         if value is None:
             continue

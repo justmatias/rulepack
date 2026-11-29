@@ -98,7 +98,7 @@ def plan_layout(
     root: Path, checks_dir: str | None, sources: list[SourceArgument]
 ) -> list[PlannedFile]:
     """The config, plus a local checks folder when the repo keeps its own checks."""
-    local_checks = f'sgconfig = "{checks_dir}/sgconfig.yml"\n\n' if checks_dir else ""
+    local_checks = f'checks_dir = "{checks_dir}"\n\n' if checks_dir else ""
     config = plan_new_file(
         root / CONFIG_FILE_NAME,
         render_template(
@@ -112,7 +112,6 @@ def plan_layout(
     checks = root / checks_dir
     return [
         config,
-        plan_new_file(checks / "sgconfig.yml", render_template("sgconfig.yml")),
         plan_new_file(checks / "rules" / ".gitkeep", ""),
         plan_new_file(checks / "rule-tests" / ".gitkeep", ""),
     ]
@@ -331,7 +330,7 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         prog="rulepack init",
         description=(
             "Scaffold the rules-as-checks layout: .rulepack.toml, and with "
-            "--checks-dir an ast-grep sgconfig with empty rules/ and rule-tests/. "
+            "--checks-dir empty rules/ and rule-tests/ folders for the repo's checks. "
             "Shows the plan and waits for confirmation; never overwrites a file."
         ),
     )

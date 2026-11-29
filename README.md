@@ -42,7 +42,7 @@ rulepack init --source mstack=https://github.com/justmatias/mstack@v8.1.0 --pre-
 
 Two more flags:
 
-- `--checks-dir lint` also writes `lint/sgconfig.yml` with empty `rules/` and `rule-tests/`, for checks the repo keeps itself. They run next to the packs' checks, and a local check replaces a pack check with the same ID. Without the flag, `init` at a terminal asks whether to keep the repo's own checks in `lint/`.
+- `--checks-dir lint` also creates empty `lint/rules/` and `lint/rule-tests/`, for checks the repo keeps itself. They run next to the packs' checks, and a local check replaces a pack check with the same ID. Without the flag, `init` at a terminal asks whether to keep the repo's own checks in `lint/`.
 - `--poe` adds `lint-rules` and `lint-rules-changed` [poe](https://poethepoet.natn.io/) tasks, to `pyproject.toml` or, without one, `poe_tasks.toml`.
 
 ### 3. Select packs
@@ -174,7 +174,7 @@ rulepack replaces mstack v6's `mstack lint` and its bundled packs. mstack now pu
    ```
 
    mstack's `git` pack held prose only and has no checks, so drop it.
-3. Keep `sgconfig`, `[scan]`, `[hooks]`, `[changed]` and `[pack_overrides]`. Set `sgconfig = "lint-rules/sgconfig.yml"` if the repo kept mstack's default path, because rulepack's default is `lint/sgconfig.yml`. Delete the keys rulepack does not read (`rules_dir`, `importlinter`, `pre_commit_config`, `[domain_check]` and `[commits]`): unknown keys are an error.
+3. Keep `[scan]`, `[hooks]`, `[changed]` and `[pack_overrides]`. Replace `sgconfig` with `checks_dir`, the folder that holds `rules/` and `rule-tests/` (`checks_dir = "lint-rules"` if the repo kept mstack's default path, because rulepack's default is `lint`), and delete that folder's `sgconfig.yml` unless it sets more than `ruleDirs: [rules]` and `testConfigs: [{testDir: rule-tests}]`. Delete the keys rulepack does not read (`rules_dir`, `importlinter`, `pre_commit_config`, `[domain_check]` and `[commits]`): unknown keys are an error.
 4. Run `rulepack packs lock`, then `rulepack lint`, and commit the config and `rulepack.lock`.
 5. In `.pre-commit-config.yaml`, replace `mstack-lint` and `mstack-rules` with `rulepack-lint` and `rulepack-rules` from the entry in [step 4](#4-run-on-every-commit-with-pre-commit). For `mstack-imports`, use import-linter's own pre-commit hook, which needs the project importable in the hook's environment. `mstack-exceptions`, `mstack-domain-check` and `mstack-commit-msg` have no rulepack counterpart: drop them, or keep them from mstack v6 together with a `.mstack.toml` that holds their settings (such as `[commits]` and `[domain_check]`).
 
