@@ -210,9 +210,9 @@ def run_scan_step(run: LintRun) -> StepResult:
 
 def run_fixtures_step(run: LintRun) -> StepResult:
     """Scan the invalid fixtures, which must break at least one check."""
-    if not run.config.values.fixtures.invalid:
-        return StepResult(ok=True, skipped="no [fixtures].invalid paths")
     fixtures = list_relative_fixtures(run.config)
+    if not fixtures:
+        return StepResult(ok=True, skipped="no [fixtures].invalid paths")
     if missing := [
         fixture for fixture in fixtures if not (run.config.root / fixture).exists()
     ]:

@@ -48,24 +48,29 @@ def _clean_invalid_fixtures(lint_sandbox: Path) -> None:
 
 
 @pytest.fixture
-def _declare_missing_fixture(lint_sandbox: Path) -> None:
-    config = lint_sandbox / ".rulepack.toml"
-    content = config.read_text(encoding="utf-8")
-    config.write_text(
-        content.replace('invalid = ["invalid"]', 'invalid = ["missing"]'),
-        encoding="utf-8",
-    )
+def declare_invalid_fixture(lint_sandbox: Path):
+    """Point the sandbox's [fixtures].invalid at one other path."""
+
+    def declare(name: str) -> None:
+        config = lint_sandbox / ".rulepack.toml"
+        content = config.read_text(encoding="utf-8")
+        config.write_text(
+            content.replace('invalid = ["invalid"]', f'invalid = ["{name}"]'),
+            encoding="utf-8",
+        )
+
+    return declare
 
 
 @pytest.fixture
-def _declare_root_fixture(lint_sandbox: Path, sample_error_file: Path) -> None:
+def _declare_missing_fixture(declare_invalid_fixture) -> None:
+    declare_invalid_fixture("missing")
+
+
+@pytest.fixture
+def _declare_root_fixture(
+    lint_sandbox: Path, sample_error_file: Path, declare_invalid_fixture
+) -> None:
     """A fixture at the root that shares its name with a file under invalid/."""
     shutil.copy(sample_error_file, lint_sandbox / sample_error_file.name)
-    config = lint_sandbox / ".rulepack.toml"
-    content = config.read_text(encoding="utf-8")
-    config.write_text(
-        content.replace(
-            'invalid = ["invalid"]', f'invalid = ["{sample_error_file.name}"]'
-        ),
-        encoding="utf-8",
-    )
+    declare_invalid_fixture(sample_error_file.name)

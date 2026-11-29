@@ -135,6 +135,30 @@ def test_fixtures_is_skipped_when_no_invalid_paths_are_declared(
     assert report["fixtures"]["skipped"] == "no [fixtures].invalid paths"
 
 
+@pytest.mark.usefixtures("_declare_root_fixture")
+def test_scan_still_reports_namesake_when_root_file_is_a_fixture(run_lint):
+    _, report = run_lint("--only", "scan")
+
+    files = {Path(finding["file"]).as_posix() for finding in report["scan"]["findings"]}
+    assert "invalid/sample_error.py" in files
+    assert "sample_error.py" not in files
+
+
+def test_fixtures_fails_when_repo_has_no_checks(
+    run_rulepack, git_repository: Path, write_config
+):
+    (git_repository / "invalid").mkdir()
+    write_config('[fixtures]\ninvalid = ["invalid"]\n')
+
+    completed = run_rulepack(
+        "lint", "--json", "--only", "fixtures", working_directory=git_repository
+    )
+
+    assert completed.returncode == 1
+    [finding] = json.loads(completed.stdout)["fixtures"]["findings"]
+    assert finding.startswith("no check can fire on the invalid fixtures")
+
+
 def test_lint_fails_when_base_ref_is_given_without_changed(
     run_rulepack, lint_sandbox: Path
 ):
@@ -178,27 +202,3 @@ def test_lint_fails_when_configured_sgconfig_is_missing(
 
     assert completed.returncode == 1
     assert "no ast-grep config" in completed.stdout
-
-
-@pytest.mark.usefixtures("_declare_root_fixture")
-def test_scan_still_reports_namesake_when_root_file_is_a_fixture(run_lint):
-    _, report = run_lint("--only", "scan")
-
-    files = {Path(finding["file"]).as_posix() for finding in report["scan"]["findings"]}
-    assert "invalid/sample_error.py" in files
-    assert "sample_error.py" not in files
-
-
-def test_fixtures_fails_when_repo_has_no_checks(
-    run_rulepack, git_repository: Path, write_config
-):
-    (git_repository / "invalid").mkdir()
-    write_config('[fixtures]\ninvalid = ["invalid"]\n')
-
-    completed = run_rulepack(
-        "lint", "--json", "--only", "fixtures", working_directory=git_repository
-    )
-
-    assert completed.returncode == 1
-    [finding] = json.loads(completed.stdout)["fixtures"]["findings"]
-    assert finding.startswith("no check can fire on the invalid fixtures")
