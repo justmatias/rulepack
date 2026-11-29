@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v0.13.1 (2026-11-29)
+
+### Bug Fixes
+
+- **packs**: Discover checks through the source sgconfig
+  ([`b3fbe16`](https://github.com/justmatias/rulepack/commit/b3fbe1636c68c604d7c805f2ae304b0761e13af4))
+
+### Testing
+
+- Shrink the sample repo to two neutral checks
+  ([#44](https://github.com/justmatias/rulepack/pull/44),
+  [`ac12c27`](https://github.com/justmatias/rulepack/commit/ac12c27c40c256798cbdd22a40822c24dec08e7a))
+
+
 ## v0.13.0 (2026-11-29)
 
 ### Build System
