@@ -1,4 +1,5 @@
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -38,3 +39,38 @@ def run_lint(run_rulepack, lint_sandbox: Path):
         return completed.returncode, json.loads(completed.stdout)
 
     return run
+
+
+@pytest.fixture
+def _clean_invalid_fixtures(lint_sandbox: Path) -> None:
+    for path in (lint_sandbox / "invalid").rglob("*.py"):
+        path.write_text("x = 1\n", encoding="utf-8")
+
+
+@pytest.fixture
+def declare_invalid_fixture(lint_sandbox: Path):
+    """Point the sandbox's [fixtures].invalid at one other path."""
+
+    def declare(name: str) -> None:
+        config = lint_sandbox / ".rulepack.toml"
+        content = config.read_text(encoding="utf-8")
+        config.write_text(
+            content.replace('invalid = ["invalid"]', f'invalid = ["{name}"]'),
+            encoding="utf-8",
+        )
+
+    return declare
+
+
+@pytest.fixture
+def _declare_missing_fixture(declare_invalid_fixture) -> None:
+    declare_invalid_fixture("missing")
+
+
+@pytest.fixture
+def _declare_root_fixture(
+    lint_sandbox: Path, sample_error_file: Path, declare_invalid_fixture
+) -> None:
+    """A fixture at the root that shares its name with a file under invalid/."""
+    shutil.copy(sample_error_file, lint_sandbox / sample_error_file.name)
+    declare_invalid_fixture(sample_error_file.name)

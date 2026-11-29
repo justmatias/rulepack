@@ -6,6 +6,7 @@ packs = ["mstack/python-core", "mstack/testing"]
 git = "https://github.com/justmatias/mstack"
 ref = "v7.4.0"
 
-[scan]
-# tests/fixtures/ breaks the checks on purpose.
-exclude = ["tests/fixtures/**"]
+[fixtures]
+# tests/fixtures/invalid/ breaks the checks on purpose: the scan skips it, and the
+# fixtures step fails if no check fires on it.
+invalid = ["tests/fixtures/invalid"]

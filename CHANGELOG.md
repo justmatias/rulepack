@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v0.14.0 (2026-11-29)
+
+### Features
+
+- **lint**: Declare invalid fixtures once and check that they fail
+  ([`700caec`](https://github.com/justmatias/rulepack/commit/700caecfd85611d5d03a37f1568316260350dd2e))
+
+### Refactoring
+
+- **lint**: Share one config rewrite across the fixtures tests
+  ([`ab03307`](https://github.com/justmatias/rulepack/commit/ab0330724069c1cc9dc1e275fc4940fb866ec2a6))
+
+
 ## v0.13.1 (2026-11-29)
 
 ### Bug Fixes

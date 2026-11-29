@@ -72,12 +72,14 @@ def find_tool(name: str) -> str:
     )
 
 
-def run_tool(command: list[str], run: LintRun) -> subprocess.CompletedProcess:
+def run_tool(
+    command: list[str], root: Path, *, capture_output: bool
+) -> subprocess.CompletedProcess:
     logger.debug("lint: %s", " ".join(command))
     return subprocess.run(
         command,
-        cwd=run.config.root,
-        capture_output=run.json_output,
+        cwd=root,
+        capture_output=capture_output,
         text=True,
         encoding="utf-8",
         errors="replace",
@@ -139,7 +141,12 @@ def run_test_step(run: LintRun) -> StepResult:
     if not has_rule_tests(sgconfig):
         return StepResult(ok=True, skipped="the sgconfig has no rule tests")
     command = [find_tool("ast-grep"), "test", "-c", str(sgconfig)]
-    return build_step_result(run_tool([*command, "--skip-snapshot-tests"], run))
+    completed = run_tool(
+        [*command, "--skip-snapshot-tests"],
+        run.config.root,
+        capture_output=run.json_output,
+    )
+    return build_step_result(completed)
 
 
 def parse_scan_finding(line: str) -> ScanFinding:
@@ -153,9 +160,23 @@ def parse_scan_finding(line: str) -> ScanFinding:
     )
 
 
+def list_relative_fixtures(config: ResolvedConfig) -> list[str]:
+    return [
+        Path(os.path.relpath(path, config.root)).as_posix()
+        for path in config.values.fixtures.invalid
+    ]
+
+
 def build_scan_arguments(run: LintRun) -> list[str]:
     if run.mode == "full":
-        excludes = [f"!{pattern}" for pattern in run.config.values.scan.exclude]
+        # A leading slash anchors a fixture to the root, so it hides no namesake.
+        fixture_globs = [
+            f"/{fixture}" for fixture in list_relative_fixtures(run.config)
+        ]
+        excludes = [
+            f"!{pattern}"
+            for pattern in (*run.config.values.scan.exclude, *fixture_globs)
+        ]
         return [argument for glob in excludes for argument in ("--globs", glob)] + ["."]
     return [
         "--error",
@@ -172,7 +193,11 @@ def run_scan_step(run: LintRun) -> StepResult:
     command = [find_tool("ast-grep"), "scan", "-c", str(sgconfig)]
     if run.json_output:
         command.append("--json=stream")
-    completed = run_tool([*command, *build_scan_arguments(run)], run)
+    completed = run_tool(
+        [*command, *build_scan_arguments(run)],
+        run.config.root,
+        capture_output=run.json_output,
+    )
     if not run.json_output:
         return build_step_result(completed)
     findings: list[ScanFinding | str] = [
@@ -181,6 +206,35 @@ def run_scan_step(run: LintRun) -> StepResult:
     if completed.returncode and not findings:
         findings = [*collect_output_lines(completed)]
     return StepResult(ok=completed.returncode == 0, findings=findings)
+
+
+def run_fixtures_step(run: LintRun) -> StepResult:
+    """Scan the invalid fixtures, which must break at least one check."""
+    fixtures = list_relative_fixtures(run.config)
+    if not fixtures:
+        return StepResult(ok=True, skipped="no [fixtures].invalid paths")
+    if missing := [
+        fixture for fixture in fixtures if not (run.config.root / fixture).exists()
+    ]:
+        raise LintError(f"[fixtures].invalid paths not found: {', '.join(missing)}")
+    sgconfig = find_sgconfig(run)
+    if sgconfig is None:
+        raise LintError(
+            f"no check can fire on the invalid fixtures: "
+            f"{describe_missing_local_checks(run)} and no selected packs"
+        )
+    command = [find_tool("ast-grep"), "scan", "-c", str(sgconfig), "--json=stream"]
+    completed = run_tool([*command, *fixtures], run.config.root, capture_output=True)
+    if completed.stdout.strip():
+        return StepResult(ok=True)
+    findings = (
+        collect_output_lines(completed)
+        if completed.returncode
+        else [f"no check fired on the invalid fixtures: {', '.join(fixtures)}"]
+    )
+    for finding in findings:
+        logger.error("lint: fixtures: %s", finding)
+    return StepResult(ok=False, findings=[*findings])
 
 
 def run_packs_step(run: LintRun) -> StepResult:
@@ -203,6 +257,7 @@ def run_packs_step(run: LintRun) -> StepResult:
 STEP_FUNCTIONS: dict[str, Callable[[LintRun], StepResult]] = {
     "test": run_test_step,
     "scan": run_scan_step,
+    "fixtures": run_fixtures_step,
     "packs": run_packs_step,
 }
 STEPS = tuple(STEP_FUNCTIONS)
@@ -225,11 +280,20 @@ def select_steps(only: list[str] | None, skip: list[str] | None) -> list[str]:
     ]
 
 
-def is_excluded(path: Path, root: Path, exclude_globs: list[str]) -> bool:
+def is_excluded(path: Path, config: ResolvedConfig) -> bool:
+    """Whether the path matches a `[scan].exclude` glob or is an invalid fixture."""
+    root = config.root.resolve()
+    if any(
+        path.is_relative_to(fixture.resolve())
+        for fixture in config.values.fixtures.invalid
+    ):
+        return True
     if not path.is_relative_to(root):
         return False
     relative = path.relative_to(root).as_posix()
-    return any(fnmatch.fnmatch(relative, pattern) for pattern in exclude_globs)
+    return any(
+        fnmatch.fnmatch(relative, pattern) for pattern in config.values.scan.exclude
+    )
 
 
 def select_files(config: ResolvedConfig, paths: list[Path]) -> list[Path]:
@@ -241,7 +305,7 @@ def select_files(config: ResolvedConfig, paths: list[Path]) -> list[Path]:
         for path in files
         if path.is_file()
         and path.suffix in extensions
-        and not is_excluded(path, config.root.resolve(), config.values.scan.exclude)
+        and not is_excluded(path, config)
     )
 
 
@@ -296,8 +360,8 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         prog="rulepack lint",
         description=(
             "Run every check in order: the ast-grep rule tests, the ast-grep scan, "
-            "then the repo's own packs.toml. All steps run; the exit code is 1 if "
-            "any failed."
+            "a scan of the invalid fixtures, then the repo's own packs.toml. All "
+            "steps run; the exit code is 1 if any failed."
         ),
     )
     selection = parser.add_mutually_exclusive_group()
@@ -340,7 +404,9 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
     try:
         run = build_run(arguments, start)
         steps = select_steps(arguments.only, arguments.skip)
-        packs = load_packs(run.config) if {"test", "scan"} & set(steps) else []
+        packs = (
+            load_packs(run.config) if {"test", "scan", "fixtures"} & set(steps) else []
+        )
         with contextlib.ExitStack() as stack:
             if packs:
                 merged = stack.enter_context(
