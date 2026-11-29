@@ -1,0 +1,128 @@
+# Reference
+
+Every command, flag and configuration key. To add rulepack to a repo, start with the [integration guide](../README.md#integrate-rulepack-in-your-repository).
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `rulepack --version` | Prints the installed version. |
+| `rulepack init` | Scaffolds the layout (below). |
+| `rulepack lint` | Runs the checks (below). |
+| `rulepack packs lock` | Pins every git source in `rulepack.lock` and fetches it. Pins whose `git` and `ref` still match the config are kept. |
+| `rulepack packs update [SOURCE ...]` | Re-resolves the refs of the named git sources (default: all) and rewrites their pins. |
+| `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
+| `rulepack config [--sgconfig PATH] [--json]` | Prints the resolved config and where each value comes from. |
+| `rulepack hook post-edit`, `rulepack hook stop` | Agent hooks (below). |
+
+### `rulepack init`
+
+```text
+rulepack init [--checks-dir DIR] [--pre-commit] [--ci github] [--poe]
+              [--source NAME=URL@REF ...] [--dry-run] [--yes]
+```
+
+| Flag | Writes |
+| --- | --- |
+| (always) | `.rulepack.toml` |
+| `--checks-dir DIR` | `DIR/sgconfig.yml` with empty `DIR/rules/` and `DIR/rule-tests/`, for the repo's own checks, and `sgconfig = "DIR/sgconfig.yml"` in the config. Without the flag, a person at a terminal is asked whether to keep the repo's own checks in `lint/`; `--yes`, `--dry-run` and a non-terminal stdin skip the question and write no checks folder. |
+| `--source NAME=URL@REF` | A `[sources.NAME]` table and an empty `packs` list in the config, then `rulepack.lock`. Repeatable. The final `@` separates the URL and the ref. |
+| `--pre-commit` | The rulepack entry in `.pre-commit-config.yaml`, pinned to the installed version. An existing file gets the entry appended to `repos:`, unless it already names rulepack. |
+| `--ci github` | `.github/workflows/rulepack.yml`, which runs the rulepack action. |
+| `--poe` | `lint-rules` and `lint-rules-changed` poe tasks in `pyproject.toml`, or in `poe_tasks.toml` when the repo has no `pyproject.toml`. |
+
+`init` shows the plan and asks first: `--yes` skips the question and `--dry-run` writes nothing. It never overwrites a file, so a second run changes nothing. After writing, it runs `rulepack lint` on the new layout.
+
+### `rulepack lint`
+
+```text
+rulepack lint [--changed [--base-ref REF] [--staged] | --files FILE ...]
+              [--only STEP ...] [--skip STEP ...] [--json]
+```
+
+| Step | Runs | Skipped when |
+| --- | --- | --- |
+| `test` | `ast-grep test --skip-snapshot-tests` on the repo's rule tests and the selected packs' | there are no local checks and no selected packs, or no rule test files |
+| `scan` | `ast-grep scan` with the repo's checks and the selected packs', skipping the `[scan].exclude` globs | there are no local checks and no selected packs, or `--changed` or `--files` selected no file |
+
+- **Modes.** By default the scan covers the whole repo and warnings don't fail. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files) and passes `--error`, so warnings fail on new or touched code. `--files` scans the given files with `--error` (for pre-commit), keeping only those that exist, have an extension in `[scan].extensions` (`.py` by default) and match no `[scan].exclude` glob.
+- **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
+- **All steps run**, even after a failure. The exit code is 1 if any failed, 2 for a usage, config, lock or git error. `--json` prints `{step: {ok, skipped, findings}}`.
+- **Tools.** ast-grep comes from the environment rulepack runs in.
+
+## Configuration
+
+Every command reads an optional `.rulepack.toml`, found by walking up from the current directory to the git root. A flag wins over the file, and the file over the defaults. Paths are relative to the file. Unknown keys are an error. rulepack ignores `.mstack.toml`.
+
+```toml
+packs = []                       # "<source>/<pack>" names from [sources]
+sgconfig = "lint/sgconfig.yml"   # the repo's own ast-grep checks; a missing default means none
+
+[sources.mstack]                 # a git source: a tag, branch or commit
+git = "https://github.com/justmatias/mstack"
+ref = "v8.1.0"
+
+[sources.team]                   # a path source, never locked
+path = "../team-rules"
+
+[pack_overrides]
+disable = []                     # pack check IDs to skip
+severity = {}                    # check ID = "error" | "warning" | "info" | "hint"
+
+[scan]
+exclude = []                     # globs every scan skips
+extensions = [".py"]             # what --changed, --files and the hooks scan
+
+[hooks]
+enabled = true
+timeout = 10.0                   # seconds per agent hook run
+
+[changed]
+base_ref = "origin/main"
+```
+
+`[pack_overrides]` naming a check no selected pack defines is an error.
+
+## Pack sources
+
+A source is a git repo or a folder with a `packs.toml` at its root:
+
+```toml
+# Optional. These are the defaults.
+checks_dir = "lint/rules"
+tests_dir = "lint/rule-tests"
+
+[packs.python-core]
+checks = ["no-bare-except", "no-swallowed-exception"]
+```
+
+Each check is `<checks_dir>/<id>.yml`, and its tests are the rule test files in `tests_dir`. Every path must resolve inside the source.
+
+**The lock.** `rulepack.lock`, next to `.rulepack.toml`, records each git source's `git`, `ref` and the `commit` it resolved to. Commit it. `rulepack lint` never writes it, and fails with a message to run `rulepack packs lock` when a selected git source is missing from it or its `git` or `ref` differs from the config.
+
+**The cache.** Locked commits are extracted to `$XDG_CACHE_HOME/rulepack/sources/` (default `~/.cache/rulepack/sources/`), one folder per source URL and commit. A fetch writes to a temporary folder and renames it into place, so an interrupted fetch leaves nothing partial. git's own credentials cover private sources.
+
+## pre-commit hooks
+
+| Hook | Runs | When |
+| --- | --- | --- |
+| `rulepack-lint` | `rulepack lint --only scan --files` on the staged files | every commit |
+| `rulepack-rules` | `rulepack lint --only test` | a staged `.yml` or `.yaml` file |
+
+Neither declares a stage, so both run at every stage the repo installs. Set `default_stages: [pre-commit]` in `.pre-commit-config.yaml` to keep them out of the commit-msg stage.
+
+## GitHub Action
+
+| Input | Default |
+| --- | --- |
+| `mode` | `both` on `pull_request`, `full` otherwise. `full` runs `rulepack lint`, `changed` runs `rulepack lint --changed --base-ref <base-ref>`, `both` runs the two. |
+| `base-ref` | `origin/<the pull request's base branch>`. Required for `changed` and `both` outside pull requests. |
+| `rulepack-version` | The action's own ref, so the CLI and the action match. |
+| `python-version` | `3.12` |
+| `working-directory` | `.` |
+
+Every release moves the `v<major>` tag.
+
+## Agent hooks
+
+`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex or Cursor hook payload on stdin. They run only in repos with `.rulepack.toml`. Post-edit scans the edited files; stop scans the changed files, and reports the same findings only once per session. Findings exit 2, which the agent shows to the model. A run that times out after `[hooks] timeout` seconds or fails logs a warning and lets the agent continue. A locked commit missing from the cache is fetched within that time. Set `[hooks] enabled = false` to turn them off for a repo.
