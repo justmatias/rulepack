@@ -15,6 +15,12 @@ class ScanSettings(StrictModel):
     extensions: list[str] = [".py"]
 
 
+class FixtureSettings(StrictModel):
+    # Folders or files of code that must break the checks: every scan skips them,
+    # and the `fixtures` lint step fails if they produce no findings.
+    invalid: list[Path] = []
+
+
 class ChangedSettings(StrictModel):
     base_ref: str = "origin/main"
 
@@ -62,6 +68,7 @@ class ProjectConfig(StrictModel):
     pack_overrides: PackOverrides = PackOverrides()
     sgconfig: Path = Path("lint/sgconfig.yml")
     scan: ScanSettings = ScanSettings()
+    fixtures: FixtureSettings = FixtureSettings()
     hooks: HookSettings = HookSettings()
     changed: ChangedSettings = ChangedSettings()
 

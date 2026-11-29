@@ -4,6 +4,8 @@ import sys
 import sysconfig
 from pathlib import Path
 
+import pytest
+
 from rulepack.lint.command import STEPS, find_tool
 from tests.rulepack.helpers import run_git
 
@@ -88,7 +90,49 @@ def test_lint_runs_given_steps_when_only_is_set(run_lint):
 def test_lint_leaves_out_given_steps_when_skip_is_set(run_lint):
     _, report = run_lint("--skip", "test")
 
-    assert list(report) == ["scan", "packs"]
+    assert list(report) == ["scan", "fixtures", "packs"]
+
+
+def test_files_skips_scan_when_file_is_an_invalid_fixture(
+    run_lint, sample_error_file: Path, sample_repository: Path
+):
+    relative = sample_error_file.relative_to(sample_repository).as_posix()
+
+    _, report = run_lint("--only", "scan", "--files", relative)
+
+    assert report["scan"]["skipped"] == "no changed files to scan"
+
+
+@pytest.mark.usefixtures("_clean_invalid_fixtures")
+def test_fixtures_fails_when_no_check_fires_on_invalid_fixtures(run_lint):
+    exit_code, report = run_lint("--only", "fixtures")
+
+    assert exit_code == 1
+    assert report["fixtures"]["findings"] == [
+        "no check fired on the invalid fixtures: invalid"
+    ]
+
+
+@pytest.mark.usefixtures("_declare_missing_fixture")
+def test_fixtures_fails_when_invalid_path_is_missing(run_lint):
+    exit_code, report = run_lint("--only", "fixtures")
+
+    assert exit_code == 1
+    assert report["fixtures"]["findings"] == [
+        "[fixtures].invalid paths not found: missing"
+    ]
+
+
+def test_fixtures_is_skipped_when_no_invalid_paths_are_declared(
+    run_rulepack, git_repository: Path
+):
+    completed = run_rulepack(
+        "lint", "--json", "--only", "fixtures", working_directory=git_repository
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    report = json.loads(completed.stdout)
+    assert report["fixtures"]["skipped"] == "no [fixtures].invalid paths"
 
 
 def test_lint_fails_when_base_ref_is_given_without_changed(
@@ -134,3 +178,27 @@ def test_lint_fails_when_configured_sgconfig_is_missing(
 
     assert completed.returncode == 1
     assert "no ast-grep config" in completed.stdout
+
+
+@pytest.mark.usefixtures("_declare_root_fixture")
+def test_scan_still_reports_namesake_when_root_file_is_a_fixture(run_lint):
+    _, report = run_lint("--only", "scan")
+
+    files = {Path(finding["file"]).as_posix() for finding in report["scan"]["findings"]}
+    assert "invalid/sample_error.py" in files
+    assert "sample_error.py" not in files
+
+
+def test_fixtures_fails_when_repo_has_no_checks(
+    run_rulepack, git_repository: Path, write_config
+):
+    (git_repository / "invalid").mkdir()
+    write_config('[fixtures]\ninvalid = ["invalid"]\n')
+
+    completed = run_rulepack(
+        "lint", "--json", "--only", "fixtures", working_directory=git_repository
+    )
+
+    assert completed.returncode == 1
+    [finding] = json.loads(completed.stdout)["fixtures"]["findings"]
+    assert finding.startswith("no check can fire on the invalid fixtures")

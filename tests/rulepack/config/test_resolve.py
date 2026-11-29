@@ -28,6 +28,17 @@ def test_config_reads_rulepack_toml_when_it_exists(git_repository: Path, write_c
     assert config.sources["scan.extensions"] == "default"
 
 
+def test_invalid_fixtures_resolve_against_config_file_when_they_are_relative(
+    git_repository: Path, write_config
+):
+    (git_repository / "sub").mkdir()
+    write_config('[fixtures]\ninvalid = ["fixtures/invalid"]\n', "sub/.rulepack.toml")
+
+    config = resolve_config(start=git_repository / "sub")
+
+    assert config.values.fixtures.invalid == [git_repository / "sub/fixtures/invalid"]
+
+
 def test_pyproject_table_is_ignored_when_no_rulepack_toml(
     git_repository: Path, write_config
 ):
