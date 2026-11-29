@@ -19,14 +19,14 @@ def feature_repository(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def bare_except_file(sample_repository: Path) -> Path:
-    return sample_repository / "invalid" / "error-handling" / "bare_except.py"
+def sample_error_file(sample_repository: Path) -> Path:
+    return sample_repository / "invalid" / "sample_error.py"
 
 
 @pytest.fixture
-def manual_init_file(sample_repository: Path) -> Path:
-    """Breaks no-manual-init-boilerplate, a warning the full scan tolerates."""
-    return sample_repository / "invalid" / "python-models" / "manual_init.py"
+def sample_warning_file(sample_repository: Path) -> Path:
+    """Breaks sample-warning, which the full scan tolerates."""
+    return sample_repository / "invalid" / "sample_warning.py"
 
 
 @pytest.fixture

@@ -25,25 +25,25 @@ def test_json_reports_ok_skipped_and_findings_when_lint_runs(run_lint):
 
 
 def test_scan_fails_when_file_is_invalid(
-    run_lint, lint_sandbox: Path, bare_except_file: Path
+    run_lint, lint_sandbox: Path, sample_error_file: Path
 ):
-    shutil.copy(bare_except_file, lint_sandbox / "valid" / "zz_scan_target.py")
+    shutil.copy(sample_error_file, lint_sandbox / "valid" / "zz_scan_target.py")
 
     exit_code, report = run_lint()
 
     assert exit_code == 1
     assert not report["scan"]["ok"]
     assert {finding["rule"] for finding in report["scan"]["findings"]} == {
-        "no-bare-except"
+        "sample-error"
     }
     assert all(report[step]["ok"] for step in STEPS if step != "scan")
 
 
 def test_changed_fails_when_file_has_a_warning_the_full_scan_tolerates(
-    run_lint, lint_sandbox: Path, manual_init_file: Path
+    run_lint, lint_sandbox: Path, sample_warning_file: Path
 ):
     run_git(lint_sandbox, "checkout", "--quiet", "-b", "feature")
-    shutil.copy(manual_init_file, lint_sandbox / "valid" / "models.py")
+    shutil.copy(sample_warning_file, lint_sandbox / "valid" / "greeting.py")
 
     full_exit_code, full = run_lint("--only", "scan")
     changed_exit_code, changed = run_lint("--only", "scan", "--changed")
@@ -67,15 +67,15 @@ def test_files_skips_scan_when_extension_is_not_scanned(run_lint, lint_sandbox: 
 
 
 def test_files_scan_fails_when_file_has_a_warning(
-    run_lint, lint_sandbox: Path, manual_init_file: Path
+    run_lint, lint_sandbox: Path, sample_warning_file: Path
 ):
-    shutil.copy(manual_init_file, lint_sandbox / "models.py")
+    shutil.copy(sample_warning_file, lint_sandbox / "models.py")
 
     exit_code, report = run_lint("--only", "scan", "--files", "models.py")
 
     assert exit_code == 1
     assert {finding["rule"] for finding in report["scan"]["findings"]} == {
-        "no-manual-init-boilerplate"
+        "sample-warning"
     }
 
 

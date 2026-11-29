@@ -13,14 +13,14 @@ def test_lint_fails_when_a_git_pack_check_finds_a_violation(locked_consumer, sca
 
     assert exit_code == 1
     assert [finding["rule"] for finding in report["scan"]["findings"]] == [
-        "no-bare-except"
+        "sample-error"
     ]
 
 
 def test_lint_passes_when_the_pack_check_is_disabled(
     locked_consumer, append_config, scan
 ):
-    append_config('\n[pack_overrides]\ndisable = ["no-bare-except"]\n')
+    append_config('\n[pack_overrides]\ndisable = ["sample-error"]\n')
 
     exit_code, report = scan(locked_consumer)
 
@@ -30,7 +30,7 @@ def test_lint_passes_when_the_pack_check_is_disabled(
 def test_lint_applies_the_severity_override_when_one_is_set(
     locked_consumer, append_config, scan
 ):
-    append_config('\n[pack_overrides]\nseverity = { no-bare-except = "warning" }\n')
+    append_config('\n[pack_overrides]\nseverity = { sample-error = "warning" }\n')
 
     exit_code, report = scan(locked_consumer)
 
@@ -74,7 +74,7 @@ def test_lint_scans_with_a_path_source_when_the_folder_is_not_a_git_repo(
     exit_code, report = scan(path_consumer)
 
     assert exit_code == 1
-    assert report["scan"]["findings"][0]["rule"] == "no-bare-except"
+    assert report["scan"]["findings"][0]["rule"] == "sample-error"
     assert not (path_consumer / "rulepack.lock").exists()
 
 
@@ -120,7 +120,7 @@ def test_lint_fails_when_a_selected_pack_is_not_in_the_source(
 def test_lint_names_both_packs_when_two_packs_define_the_same_check(
     tmp_path: Path, path_consumer: Path, run_rulepack
 ):
-    write_source(tmp_path / "other", {"errors": ["no-bare-except"]})
+    write_source(tmp_path / "other", {"errors": ["sample-error"]})
     config = path_consumer / ".rulepack.toml"
     config.write_text(
         config.read_text().replace(
@@ -145,16 +145,14 @@ def test_lint_uses_the_repo_check_when_it_has_a_pack_check_id(
     )
 
     assert completed.returncode == 0, completed.stderr
-    assert "the repo's check no-bare-except replaces the pack check" in (
-        completed.stderr
-    )
+    assert "the repo's check sample-error replaces the pack check" in completed.stderr
 
 
 def test_lint_fetches_the_locked_commits_when_the_cache_is_cold(
     tmp_path: Path, locked_consumer: Path, cache_directory: Path, run_rulepack, scan
 ):
     second = tmp_path / "second"
-    write_source(second, {"errors": ["no-swallowed-exception"]})
+    write_source(second, {"errors": ["sample-warning"]})
     url = publish_source(second, tmp_path / "second.git")
     config = locked_consumer / ".rulepack.toml"
     config.write_text(
@@ -172,7 +170,7 @@ def test_lint_fetches_the_locked_commits_when_the_cache_is_cold(
 
     assert exit_code == 1
     assert {finding["rule"] for finding in report["scan"]["findings"]} == {
-        "no-bare-except"
+        "sample-error"
     }
     assert len(list(cache_directory.iterdir())) == 2
 
@@ -211,7 +209,7 @@ def test_lint_names_the_file_when_a_pack_rule_has_no_id(
     completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
 
     assert completed.returncode == 2
-    assert "no-bare-except.yml has a rule with no id" in completed.stderr
+    assert "sample-error.yml has a rule with no id" in completed.stderr
 
 
 @pytest.mark.usefixtures("_break_pack_rule_tests")
@@ -219,7 +217,7 @@ def test_lint_scans_when_the_pack_rule_tests_are_broken(path_consumer: Path, sca
     exit_code, report = scan(path_consumer)
 
     assert exit_code == 1
-    assert report["scan"]["findings"][0]["rule"] == "no-bare-except"
+    assert report["scan"]["findings"][0]["rule"] == "sample-error"
 
 
 @pytest.mark.usefixtures("_write_pack_rule_test_as_a_list")
@@ -229,7 +227,7 @@ def test_lint_names_the_file_when_a_pack_rule_test_is_not_a_mapping(
     completed = run_rulepack("lint", "--only", "test", working_directory=path_consumer)
 
     assert completed.returncode == 2
-    assert "no-bare-except-test.yml: every rule test must be a mapping" in (
+    assert "sample-error-test.yml: every rule test must be a mapping" in (
         completed.stderr
     )
 
@@ -237,13 +235,13 @@ def test_lint_names_the_file_when_a_pack_rule_test_is_not_a_mapping(
 def test_lint_names_the_file_when_a_pack_rule_test_id_is_a_list(
     path_consumer: Path, source_work: Path, run_rulepack
 ):
-    test = source_work / "lint" / "rule-tests" / "no-bare-except-test.yml"
-    test.write_text("id: [no-bare-except]\n", encoding="utf-8")
+    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
+    test.write_text("id: [sample-error]\n", encoding="utf-8")
 
     completed = run_rulepack("lint", "--only", "test", working_directory=path_consumer)
 
     assert completed.returncode == 2
-    assert "no-bare-except-test.yml: every rule test needs a string id" in (
+    assert "sample-error-test.yml: every rule test needs a string id" in (
         completed.stderr
     )
 
@@ -252,7 +250,7 @@ def test_lint_runs_pack_rule_tests_when_the_filename_differs_from_the_id(
     path_consumer: Path, source_work: Path, run_rulepack
 ):
     tests = source_work / "lint" / "rule-tests"
-    (tests / "no-bare-except-test.yml").rename(tests / "bare-except-cases.yaml")
+    (tests / "sample-error-test.yml").rename(tests / "bare-except-cases.yaml")
 
     completed = run_rulepack(
         "lint", "--only", "test", "--json", working_directory=path_consumer
@@ -280,10 +278,10 @@ def test_lint_runs_a_pack_check_when_only_a_hidden_local_check_matches_its_id(
     (lint_directory / "sgconfig.yml").write_text(
         "ruleDirs: [rules]\n", encoding="utf-8"
     )
-    check = source_work / "lint" / "rules" / "no-bare-except.yml"
+    check = source_work / "lint" / "rules" / "sample-error.yml"
     (hidden / check.name).write_bytes(check.read_bytes())
 
     exit_code, report = scan(path_consumer)
 
     assert exit_code == 1
-    assert report["scan"]["findings"][0]["rule"] == "no-bare-except"
+    assert report["scan"]["findings"][0]["rule"] == "sample-error"

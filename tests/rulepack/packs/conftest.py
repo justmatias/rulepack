@@ -28,7 +28,7 @@ def cache_directory(tmp_path: Path) -> Path:
 @pytest.fixture
 def source_work(tmp_path: Path) -> Path:
     work = tmp_path / "source"
-    write_source(work, {"python-core": ["no-bare-except"]})
+    write_source(work, {"python-core": ["sample-error"]})
     return work
 
 
@@ -130,12 +130,12 @@ def append_config(locked_consumer: Path):
 
 @pytest.fixture
 def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
-    """The repo's own no-bare-except, which never matches."""
+    """The repo's own sample-error, which never matches."""
     checks = locked_consumer / "lint"
     (checks / "rules").mkdir(parents=True)
     (checks / "sgconfig.yml").write_text("ruleDirs: [rules]\n", encoding="utf-8")
     (checks / "rules" / "local.yml").write_text(
-        "id: no-bare-except\nlanguage: Python\nseverity: error\n"
+        "id: sample-error\nlanguage: Python\nseverity: error\n"
         "message: Local rule\nrule: {pattern: never_called()}\n",
         encoding="utf-8",
     )
@@ -143,7 +143,7 @@ def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
 
 @pytest.fixture(
     params=[
-        lambda text: text.replace("id: no-bare-except\n", ""),
+        lambda text: text.replace("id: sample-error\n", ""),
         lambda text: text + "---\n{}\n",
     ],
     ids=["missing-id", "empty-rule"],
@@ -151,29 +151,29 @@ def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
 def _write_pack_rule_without_id(
     request: pytest.FixtureRequest, source_work: Path
 ) -> None:
-    check = source_work / "lint" / "rules" / "no-bare-except.yml"
+    check = source_work / "lint" / "rules" / "sample-error.yml"
     check.write_text(request.param(check.read_text()), encoding="utf-8")
 
 
 @pytest.fixture
 def _break_pack_rule_tests(source_work: Path) -> None:
-    test = source_work / "lint" / "rule-tests" / "no-bare-except-test.yml"
+    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
     test.write_text("id: [unclosed\n", encoding="utf-8")
 
 
 @pytest.fixture
 def _write_pack_rule_test_as_a_list(source_work: Path) -> None:
-    test = source_work / "lint" / "rule-tests" / "no-bare-except-test.yml"
-    test.write_text("- id: no-bare-except\n", encoding="utf-8")
+    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
+    test.write_text("- id: sample-error\n", encoding="utf-8")
 
 
 @pytest.fixture(params=["on", "0123", "false"])
 def plain_scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
     check_id = request.param
-    check = source_work / "lint" / "rules" / "no-bare-except.yml"
+    check = source_work / "lint" / "rules" / "sample-error.yml"
     check.write_text(
         check.read_text(encoding="utf-8").replace(
-            "id: no-bare-except", f"id: {check_id}"
+            "id: sample-error", f"id: {check_id}"
         ),
         encoding="utf-8",
     )
@@ -193,7 +193,7 @@ def lint_source_packs(run_rulepack, source_work: Path):
 
 @pytest.fixture
 def _list_missing_check(source_work: Path) -> None:
-    write_source(source_work, {"python-core": ["no-bare-except"], "core": []})
+    write_source(source_work, {"python-core": ["sample-error"], "core": []})
     manifest = source_work / "packs.toml"
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
@@ -205,10 +205,10 @@ def _list_missing_check(source_work: Path) -> None:
 
 @pytest.fixture
 def _rename_check_id(source_work: Path) -> None:
-    check = source_work / "lint" / "rules" / "no-bare-except.yml"
+    check = source_work / "lint" / "rules" / "sample-error.yml"
     check.write_text(
         check.read_text(encoding="utf-8").replace(
-            "id: no-bare-except", "id: renamed-check"
+            "id: sample-error", "id: renamed-check"
         ),
         encoding="utf-8",
     )
@@ -217,7 +217,7 @@ def _rename_check_id(source_work: Path) -> None:
 @pytest.fixture
 def _add_unlisted_check(source_work: Path) -> None:
     shutil.copy(
-        SAMPLE_CHECKS / "rules" / "no-isort-off.yml", source_work / "lint" / "rules"
+        SAMPLE_CHECKS / "rules" / "sample-warning.yml", source_work / "lint" / "rules"
     )
 
 
@@ -227,7 +227,7 @@ def _mark_unlisted_check_private(
     source_work: Path,
 ) -> None:
     write_source(
-        source_work, {"python-core": ["no-bare-except"]}, 'private = ["no-isort-off"]\n'
+        source_work, {"python-core": ["sample-error"]}, 'private = ["sample-warning"]\n'
     )
 
 

@@ -1,0 +1,15 @@
+id: sample-error
+valid:
+  - |
+    try:
+        do_work()
+    except ValueError:
+        pass
+invalid:
+  # Same code as invalid/sample_error.py
+  - |
+    def do_work(callback):
+        try:
+            return callback()
+        except:
+            return None
