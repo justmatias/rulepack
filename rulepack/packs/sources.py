@@ -1,15 +1,22 @@
 from pathlib import Path
+from typing import Any
+
+from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from rulepack.config import (
+    CONFIG_FILE_NAME,
     ConfigError,
     GitSource,
     PackSource,
+    ProjectConfig,
     ResolvedConfig,
     StrictModel,
 )
+from rulepack.config.resolve import read_toml
 from rulepack.packs.fetch import fetch_commit, resolve_ref
 from rulepack.packs.lock import Lock, LockEntry, read_lock
-from rulepack.packs.manifest import Manifest, load_manifest
+from rulepack.packs.manifest import Manifest, load_manifest, resolve_inside
+from rulepack.sgconfig import list_rule_yaml, read_rule_documents, read_sgconfig
 
 LOCK_COMMAND = "run `rulepack packs lock`"
 
@@ -17,8 +24,74 @@ LOCK_COMMAND = "run `rulepack packs lock`"
 class Pack(StrictModel):
     source: str
     name: str
-    checks: list[Path]
-    tests_dir: Path
+    checks: dict[str, dict[str, Any]]
+    test_directories: tuple[Path, ...]
+
+
+class SourceChecks(StrictModel):
+    checks: dict[str, dict[str, Any]]
+    test_directories: tuple[Path, ...]
+
+
+class SourceTestConfig(BaseModel):
+    test_dir: Path = Field(alias="testDir")
+
+
+class SourceSgconfig(BaseModel):
+    rule_directories: list[Path] = Field(default_factory=list, alias="ruleDirs")
+    test_configs: list[SourceTestConfig] | None = Field(None, alias="testConfigs")
+
+
+def find_source_sgconfig(root: Path) -> Path | None:
+    config_file = resolve_inside(root, Path(CONFIG_FILE_NAME), CONFIG_FILE_NAME)
+    settings = read_toml(config_file) if config_file.is_file() else {}
+    try:
+        relative_path = TypeAdapter(Path).validate_python(
+            settings.get("sgconfig", ProjectConfig().sgconfig)
+        )
+    except ValidationError as error:
+        raise ConfigError(f"{config_file}: invalid sgconfig path") from error
+    path = resolve_inside(root, relative_path, "sgconfig")
+    if path.is_file():
+        return path
+    if "sgconfig" in settings:
+        raise ConfigError(f"no ast-grep config at {path}")
+    return None
+
+
+def discover_source_checks(root: Path) -> SourceChecks:
+    config_path = find_source_sgconfig(root)
+    if config_path is None:
+        return SourceChecks(checks={}, test_directories=())
+    try:
+        layout = SourceSgconfig.model_validate(read_sgconfig(config_path))
+    except ValidationError as error:
+        raise ConfigError(f"{config_path}: {error}") from error
+    test_directories = tuple(
+        dict.fromkeys(
+            resolve_inside(root, config_path.parent / entry.test_dir, "testDir")
+            for entry in layout.test_configs or []
+        )
+    )
+    files = dict.fromkeys(
+        resolve_inside(root, path, "rule file")
+        for directory in layout.rule_directories
+        for path in list_rule_yaml(
+            resolve_inside(root, config_path.parent / directory, "ruleDir")
+        )
+    )
+    checks: dict[str, dict[str, Any]] = {}
+    for path in files:
+        for document in read_rule_documents(path):
+            if document is None:
+                continue
+            check_id = document.get("id") if isinstance(document, dict) else None
+            if not isinstance(check_id, str) or not check_id:
+                raise ConfigError(f"{path} has a rule with no id")
+            if check_id in checks:
+                raise ConfigError(f"{path}: duplicate check id {check_id!r}")
+            checks[check_id] = document
+    return SourceChecks(checks=checks, test_directories=test_directories)
 
 
 def find_locked_entry(name: str, source: GitSource, lock: Lock) -> LockEntry:
@@ -70,16 +143,24 @@ def lock_sources(
     return lock
 
 
-def build_pack(source: str, name: str, manifest: Manifest) -> Pack:
+def build_pack(
+    source: str, name: str, manifest: Manifest, discovered: SourceChecks
+) -> Pack:
     if name not in manifest.packs:
         raise ConfigError(f"source {source!r} has no pack {name!r}")
-    checks = [
-        manifest.checks_dir / f"{check}.yml" for check in manifest.packs[name].checks
-    ]
-    for path in checks:
-        if not path.is_file():
-            raise ConfigError(f"pack '{source}/{name}' is missing {path}")
-    return Pack(source=source, name=name, checks=checks, tests_dir=manifest.tests_dir)
+    checks: dict[str, dict[str, Any]] = {}
+    for check_id in manifest.packs[name].checks:
+        if check_id in checks:
+            raise ConfigError(f"pack '{source}/{name}' lists check {check_id!r} twice")
+        if check_id not in discovered.checks:
+            raise ConfigError(f"pack '{source}/{name}' is missing check {check_id!r}")
+        checks[check_id] = discovered.checks[check_id]
+    return Pack(
+        source=source,
+        name=name,
+        checks=checks,
+        test_directories=discovered.test_directories,
+    )
 
 
 def group_selected_packs(config: ResolvedConfig) -> dict[str, list[str]]:
@@ -105,5 +186,6 @@ def load_packs(config: ResolvedConfig) -> list[Pack]:
     for source, names in by_source.items():
         resolved = resolve_source(source, config.values.sources[source], lock)
         manifest = load_manifest(resolved.root)
-        packs.extend(build_pack(source, name, manifest) for name in names)
+        discovered = discover_source_checks(resolved.root)
+        packs.extend(build_pack(source, name, manifest, discovered) for name in names)
     return packs

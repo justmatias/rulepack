@@ -1,6 +1,5 @@
 import contextlib
 import logging
-import re
 import tempfile
 from collections.abc import Generator
 from pathlib import Path
@@ -11,6 +10,7 @@ import yaml
 from rulepack.config import ConfigError, PackOverrides, ResolvedConfig, StrictModel
 from rulepack.packs.manifest import resolve_inside
 from rulepack.packs.sources import Pack
+from rulepack.sgconfig import list_rule_yaml, read_rule_documents, read_sgconfig
 
 logger = logging.getLogger(__name__)
 
@@ -19,71 +19,14 @@ class PackCheck(StrictModel):
     # `<source>/<pack>`, to name both packs when two define one id.
     pack: str
     document: dict[str, Any]
-    tests_dir: Path
-
-
-# ast-grep reads YAML 1.2, where plain `on` and dates are strings.
-AST_GREP_RESOLVERS = {
-    initial: [
-        (tag, pattern)
-        for tag, pattern in resolvers
-        if tag not in {"tag:yaml.org,2002:bool", "tag:yaml.org,2002:timestamp"}
-    ]
-    for initial, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
-}
-for initial in "tTfF":
-    AST_GREP_RESOLVERS[initial].append((
-        "tag:yaml.org,2002:bool",
-        re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"),
-    ))
-
-
-@contextlib.contextmanager
-def open_ast_grep_yaml(path: Path) -> Generator[yaml.SafeLoader, None, None]:
-    loader = yaml.SafeLoader(path.read_text(encoding="utf-8"))
-    loader.yaml_implicit_resolvers = AST_GREP_RESOLVERS
-    try:
-        yield loader
-    finally:
-        loader.dispose()
-
-
-def read_rule_documents(path: Path) -> Generator[Any, None, None]:
-    with open_ast_grep_yaml(path) as loader:
-        while loader.check_node():
-            node = loader.get_node()
-            if isinstance(node, yaml.MappingNode):
-                for key, value in node.value:
-                    if (
-                        isinstance(key, yaml.ScalarNode)
-                        and key.value == "id"
-                        and isinstance(value, yaml.ScalarNode)
-                        and value.tag != "tag:yaml.org,2002:null"
-                    ):
-                        value.tag = "tag:yaml.org,2002:str"
-            yield loader.construct_document(node)
-
-
-def list_rule_yaml(directory: Path) -> list[Path]:
-    return sorted(
-        path
-        for path in directory.rglob("*")
-        if path.suffix in {".yml", ".yaml"}
-        and not any(part.startswith(".") for part in path.relative_to(directory).parts)
-        and path.is_file()
-    )
+    test_directories: tuple[Path, ...]
 
 
 def read_local_sgconfig(path: Path | None) -> dict[str, Any]:
     """The repo's sgconfig with absolute paths, or an empty one when it has none."""
     if path is None:
         return {}
-    with open_ast_grep_yaml(path) as loader:
-        data = loader.get_single_data()
-    if data is None:
-        return {}
-    if not isinstance(data, dict):
-        raise ConfigError(f"{path}: the ast-grep config must be a mapping")
+    data = read_sgconfig(path)
     for key in ("ruleDirs", "utilDirs"):
         if key in data:
             data[key] = [str(path.parent / directory) for directory in data[key]]
@@ -109,23 +52,17 @@ def collect_pack_checks(packs: list[Pack]) -> dict[str, PackCheck]:
     checks: dict[str, PackCheck] = {}
     for pack in packs:
         qualified = f"{pack.source}/{pack.name}"
-        for path in pack.checks:
-            for document in read_rule_documents(path):
-                if document is None:
-                    continue
-                check_id = document.get("id") if isinstance(document, dict) else None
-                if not isinstance(check_id, str) or not check_id:
-                    raise ConfigError(
-                        f"pack {qualified!r}: {path} has a rule with no id"
-                    )
-                if check_id in checks:
-                    raise ConfigError(
-                        f"check {check_id!r} is in pack {checks[check_id].pack!r} "
-                        f"and in pack {qualified!r}; select only one of them"
-                    )
-                checks[check_id] = PackCheck(
-                    pack=qualified, document=document, tests_dir=pack.tests_dir
+        for check_id, document in pack.checks.items():
+            if check_id in checks:
+                raise ConfigError(
+                    f"check {check_id!r} is in pack {checks[check_id].pack!r} "
+                    f"and in pack {qualified!r}; select only one of them"
                 )
+            checks[check_id] = PackCheck(
+                pack=qualified,
+                document=document,
+                test_directories=pack.test_directories,
+            )
     return checks
 
 
@@ -164,9 +101,8 @@ def write_pack_tests(
     directory.mkdir()
     check_ids_by_directory: dict[Path, set[str]] = {}
     for check_id in selected:
-        check_ids_by_directory.setdefault(checks[check_id].tests_dir, set()).add(
-            check_id
-        )
+        for test_directory in checks[check_id].test_directories:
+            check_ids_by_directory.setdefault(test_directory, set()).add(check_id)
     index = 0
     for tests_dir, check_ids in sorted(check_ids_by_directory.items()):
         for path in list_rule_yaml(tests_dir):

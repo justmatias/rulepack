@@ -1,7 +1,7 @@
 import pytest
 
 
-def test_source_lint_passes_when_every_check_is_listed_and_named(lint_source_packs):
+def test_source_lint_passes_when_every_check_is_listed(lint_source_packs):
     exit_code, result = lint_source_packs()
 
     assert (exit_code, result) == (0, {"ok": True, "skipped": None, "findings": []})
@@ -15,19 +15,16 @@ def test_source_lint_fails_naming_the_check_when_a_listed_check_has_no_file(
 
     assert (exit_code, result["ok"]) == (1, False)
     assert "pack 'source/core' is missing" in result["findings"][0]
-    assert "typo-check.yml" in result["findings"][0]
+    assert "typo-check" in result["findings"][0]
 
 
-@pytest.mark.usefixtures("_rename_check_id")
-def test_source_lint_fails_when_a_check_id_differs_from_its_file_name(
+@pytest.mark.usefixtures("_rename_check_file")
+def test_source_lint_passes_when_the_file_name_differs_from_the_check_id(
     lint_source_packs,
 ):
     exit_code, result = lint_source_packs()
 
-    assert (exit_code, result["ok"]) == (1, False)
-    assert result["findings"][0].endswith(
-        "has renamed-check, but the file is named 'sample-error'"
-    )
+    assert (exit_code, result["findings"]) == (0, [])
 
 
 @pytest.mark.usefixtures("_add_unlisted_check")
