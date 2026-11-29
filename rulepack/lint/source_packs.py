@@ -3,9 +3,10 @@ from pathlib import Path
 from pydantic import Field
 
 from rulepack.config import ConfigError, StrictModel
-from rulepack.lint.merged_sgconfig import list_rule_yaml, read_rule_documents
 from rulepack.packs.manifest import Manifest, load_manifest
 from rulepack.packs.sources import build_pack
+
+from .merged_sgconfig import list_rule_yaml, read_rule_documents
 
 
 class SourcePacksReport(StrictModel):

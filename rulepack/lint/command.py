@@ -16,11 +16,12 @@ import yaml
 from pydantic import Field
 
 from rulepack.config import ConfigError, ResolvedConfig, StrictModel, resolve_config
-from rulepack.lint.changed_files import ChangedFilesError, list_changed_files
-from rulepack.lint.merged_sgconfig import write_merged_sgconfig
-from rulepack.lint.source_packs import check_source_packs
 from rulepack.packs.manifest import MANIFEST_FILE_NAME
 from rulepack.packs.sources import load_packs
+
+from .changed_files import ChangedFilesError, list_changed_files
+from .merged_sgconfig import write_merged_sgconfig
+from .source_packs import check_source_packs
 
 logger = logging.getLogger(__name__)
 

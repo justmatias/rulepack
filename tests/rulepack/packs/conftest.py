@@ -6,7 +6,8 @@ import pytest
 
 from rulepack.packs.fetch import retry_after_making_writable
 from tests.rulepack.helpers import init_git_repository, run_git
-from tests.rulepack.packs.helpers import (
+
+from .helpers import (
     SAMPLE_CHECKS,
     publish_source,
     write_consumer,
