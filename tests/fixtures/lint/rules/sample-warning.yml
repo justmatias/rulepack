@@ -1,0 +1,6 @@
+id: sample-warning
+language: Python
+severity: warning
+message: "Sample warning check: log instead of calling print()"
+rule:
+  pattern: print($$$ARGS)

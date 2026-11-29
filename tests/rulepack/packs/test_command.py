@@ -82,7 +82,7 @@ def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(
 
     team = json.loads(completed.stdout)["team"]
     assert team["commit"] == read_head_commit(source_work)
-    assert team["packs"] == {"python-core": ["no-bare-except"]}
+    assert team["packs"] == {"python-core": ["sample-error"]}
 
 
 def test_list_fails_with_the_lock_message_when_the_source_is_not_locked(
@@ -134,7 +134,7 @@ def test_list_rejects_the_manifest_when_a_path_escapes_the_source(
     path_consumer: Path, source_work: Path, run_rulepack
 ):
     write_source(
-        source_work, {"python-core": ["no-bare-except"]}, 'checks_dir = "../outside"\n'
+        source_work, {"python-core": ["sample-error"]}, 'checks_dir = "../outside"\n'
     )
 
     completed = run_rulepack("packs", "list", working_directory=path_consumer)

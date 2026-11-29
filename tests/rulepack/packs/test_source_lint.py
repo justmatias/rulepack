@@ -26,7 +26,7 @@ def test_source_lint_fails_when_a_check_id_differs_from_its_file_name(
 
     assert (exit_code, result["ok"]) == (1, False)
     assert result["findings"][0].endswith(
-        "has renamed-check, but the file is named 'no-bare-except'"
+        "has renamed-check, but the file is named 'sample-error'"
     )
 
 
@@ -38,7 +38,7 @@ def test_source_lint_warns_without_failing_when_a_check_is_in_no_pack(
 
     assert (exit_code, result["ok"]) == (0, True)
     assert result["findings"] == [
-        "warning: check 'no-isort-off' is in no pack; list it in a pack or in `private`"
+        "warning: check 'sample-warning' is in no pack; list it in a pack or in `private`"
     ]
 
 

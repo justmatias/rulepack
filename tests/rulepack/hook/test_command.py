@@ -13,14 +13,14 @@ def test_post_edit_reports_finding_when_file_violates_rule(lint_sandbox, run_hoo
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
     assert result.returncode == 2
-    assert "target.py:3: no-bare-except" in result.stderr
+    assert "target.py:3: sample-error" in result.stderr
 
 
 def test_post_edit_checks_only_edited_file_when_other_file_has_exception(
     lint_sandbox, run_hook, bare_except_source
 ):
     (lint_sandbox / "other.py").write_text(
-        "# ast-grep-ignore: no-bare-except\n" + bare_except_source, encoding="utf-8"
+        "# ast-grep-ignore: sample-error\n" + bare_except_source, encoding="utf-8"
     )
     (lint_sandbox / "target.py").write_text("value = 1\n", encoding="utf-8")
 
@@ -88,7 +88,7 @@ def test_stop_reports_finding_when_changed_file_violates_rule(lint_sandbox, run_
     result = run_hook(lint_sandbox, "stop", session_id="one")
 
     assert result.returncode == 2
-    assert "no-bare-except" in result.stderr
+    assert "sample-error" in result.stderr
 
 
 @pytest.mark.usefixtures("violating_target")
@@ -121,7 +121,7 @@ def test_post_edit_reports_finding_when_cursor_supplies_workspace_root(
     )
 
     assert result.returncode == 2
-    assert "no-bare-except" in result.stderr
+    assert "sample-error" in result.stderr
 
 
 @pytest.mark.usefixtures("violating_target")
@@ -133,7 +133,7 @@ def test_post_edit_uses_installed_cli_when_repo_has_matching_module(
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
     assert result.returncode == 2
-    assert "no-bare-except" in result.stderr
+    assert "sample-error" in result.stderr
 
 
 def test_post_edit_is_silent_when_nested_repo_has_no_config(
@@ -164,7 +164,7 @@ def test_stop_scans_tracked_edit_when_default_base_is_missing(
     result = run_hook(lint_sandbox, "stop", session_id="one")
 
     assert result.returncode == 2
-    assert "no-bare-except" in result.stderr
+    assert "sample-error" in result.stderr
 
 
 def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
@@ -197,8 +197,8 @@ def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
     )
 
     assert result.returncode == 2
-    assert "first.py:3: no-bare-except" in result.stderr
-    assert "renamed file.py:3: no-bare-except" in result.stderr
+    assert "first.py:3: sample-error" in result.stderr
+    assert "renamed file.py:3: sample-error" in result.stderr
     assert "context.py" not in result.stderr
 
 
@@ -233,4 +233,4 @@ def test_post_edit_reports_finding_when_codex_patch_header_has_padding(
     )
 
     assert result.returncode == 2
-    assert "target.py:3: no-bare-except" in result.stderr
+    assert "target.py:3: sample-error" in result.stderr
