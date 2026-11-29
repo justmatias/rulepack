@@ -2,6 +2,48 @@
 
 <!-- version list -->
 
+## v0.13.0 (2026-11-29)
+
+### Build System
+
+- Lint this repo through the mstack source ([#32](https://github.com/justmatias/rulepack/pull/32),
+  [`67b8c4d`](https://github.com/justmatias/rulepack/commit/67b8c4d4150400964983a6ac50e96a26b08808ec))
+
+- Lint this repo with mstack's published packs
+  ([#32](https://github.com/justmatias/rulepack/pull/32),
+  [`67b8c4d`](https://github.com/justmatias/rulepack/commit/67b8c4d4150400964983a6ac50e96a26b08808ec))
+
+### Documentation
+
+- Describe the checks folder question rulepack init asks
+  ([#42](https://github.com/justmatias/rulepack/pull/42),
+  [`8051fff`](https://github.com/justmatias/rulepack/commit/8051fff7ff93d171ed8c0347ce36b963cbcbdebf))
+
+- Lead the README with a guide to integrating rulepack
+  ([#42](https://github.com/justmatias/rulepack/pull/42),
+  [`8051fff`](https://github.com/justmatias/rulepack/commit/8051fff7ff93d171ed8c0347ce36b963cbcbdebf))
+
+- Pin the README's pre-commit rev and close the guide's gaps
+  ([#42](https://github.com/justmatias/rulepack/pull/42),
+  [`8051fff`](https://github.com/justmatias/rulepack/commit/8051fff7ff93d171ed8c0347ce36b963cbcbdebf))
+
+### Features
+
+- **lint**: Validate a source's own packs.toml
+  ([`a03d124`](https://github.com/justmatias/rulepack/commit/a03d12424c6278677f303e546d7ed79b04a984ee))
+
+### Refactoring
+
+- **lint**: Import sibling modules relatively
+  ([`90adb77`](https://github.com/justmatias/rulepack/commit/90adb7716a9c92615b846a5cd0eb9f47ccc7e9b7))
+
+### Testing
+
+- Parametrize the unknown-key cases through a fixture
+  ([#32](https://github.com/justmatias/rulepack/pull/32),
+  [`67b8c4d`](https://github.com/justmatias/rulepack/commit/67b8c4d4150400964983a6ac50e96a26b08808ec))
+
+
 ## v0.12.0 (2026-11-28)
 
 ### Documentation
