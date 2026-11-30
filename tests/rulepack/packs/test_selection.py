@@ -1,0 +1,157 @@
+import tomllib
+
+from tests.rulepack.packs.helpers import publish_source, write_source
+
+
+def test_round_trip_preserves_config_when_managing_pack_selection(
+    fresh_repository, tmp_path, source_work, run_rulepack
+):
+    write_source(source_work, {"python-core": ["sample-error"], "extra": []})
+    source_url = publish_source(source_work, tmp_path / "source.git")
+    config = fresh_repository / ".rulepack.toml"
+    config.write_text(
+        "# Team config\n[scan]\nexclude = [] # Keep this\n", encoding="utf-8"
+    )
+    lock = fresh_repository / "rulepack.lock"
+    arguments = [
+        "team/python-core",
+        "team/extra",
+        "--source",
+        f"team={source_url}@main",
+    ]
+
+    added = run_rulepack("packs", "add", *arguments, working_directory=fresh_repository)
+    assert added.returncode == 0, added.stderr
+    original = config.read_bytes(), lock.read_bytes()
+    assert tomllib.loads(original[0].decode())["packs"] == [
+        "team/python-core",
+        "team/extra",
+    ]
+    assert b"# Team config" in original[0]
+    assert b"exclude = [] # Keep this" in original[0]
+
+    repeated = run_rulepack(
+        "packs", "add", *arguments, working_directory=fresh_repository
+    )
+    assert repeated.returncode == 0, repeated.stderr
+    assert (config.read_bytes(), lock.read_bytes()) == original
+
+    removed = run_rulepack(
+        "packs", "remove", "team/extra", working_directory=fresh_repository
+    )
+    assert removed.returncode == 0, removed.stderr
+    assert lock.read_bytes() == original[1]
+    assert tomllib.loads(config.read_text())["packs"] == ["team/python-core"]
+
+    removed = run_rulepack(
+        "packs", "remove", "team/python-core", working_directory=fresh_repository
+    )
+    assert removed.returncode == 0, removed.stderr
+    final_config = tomllib.loads(config.read_text())
+    assert final_config["packs"] == []
+    assert final_config.get("sources", {}) == {}
+    assert final_config["scan"] == {"exclude": []}
+    assert tomllib.loads(lock.read_text()) == {"sources": {}}
+
+
+def test_add_preserves_files_when_a_pack_does_not_exist(locked_consumer, run_rulepack):
+    config = locked_consumer / ".rulepack.toml"
+    lock = locked_consumer / "rulepack.lock"
+    original = config.read_bytes(), lock.read_bytes()
+    result = run_rulepack(
+        "packs", "add", "team/missing", working_directory=locked_consumer
+    )
+
+    assert result.returncode == 2
+    assert "has no pack 'missing'" in result.stderr
+    assert (config.read_bytes(), lock.read_bytes()) == original
+
+
+def test_add_preserves_files_when_the_source_conflicts(
+    locked_consumer, source_url, run_rulepack
+):
+    config = locked_consumer / ".rulepack.toml"
+    lock = locked_consumer / "rulepack.lock"
+    original = config.read_bytes(), lock.read_bytes()
+    result = run_rulepack(
+        "packs",
+        "add",
+        "team/python-core",
+        "--source",
+        f"team={source_url}@other",
+        working_directory=locked_consumer,
+    )
+
+    assert result.returncode == 2
+    assert "already configured differently" in result.stderr
+    assert (config.read_bytes(), lock.read_bytes()) == original
+
+
+def test_add_lists_packs_without_saving_when_only_a_source_is_given(
+    fresh_repository, source_url, run_rulepack
+):
+    result = run_rulepack(
+        "packs",
+        "add",
+        "--source",
+        f"team={source_url}@main",
+        working_directory=fresh_repository,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "team/python-core: sample-error" in result.stdout
+    assert not (fresh_repository / ".rulepack.toml").exists()
+    assert not (fresh_repository / "rulepack.lock").exists()
+
+
+def test_init_selects_the_requested_pack_when_a_source_is_given(
+    fresh_repository, source_url, run_rulepack
+):
+    result = run_rulepack(
+        "init",
+        "--yes",
+        "--source",
+        f"team={source_url}@main",
+        "--pack",
+        "team/python-core",
+        working_directory=fresh_repository,
+    )
+
+    assert result.returncode == 0, result.stderr
+    config = tomllib.loads((fresh_repository / ".rulepack.toml").read_text())
+    assert config["packs"] == ["team/python-core"]
+    assert "[sources.team]" in (fresh_repository / "rulepack.lock").read_text()
+
+
+def test_add_keeps_packs_at_top_level_when_existing_sources_use_dotted_keys(
+    fresh_repository, source_url, run_rulepack
+):
+    path = fresh_repository / ".rulepack.toml"
+    path.write_text(
+        'sources.local.path = "rules" # Keep this\n'
+        'sources.other.path = "more-rules"\n'
+        "scan.exclude = []\n",
+        encoding="utf-8",
+    )
+
+    result = run_rulepack(
+        "packs",
+        "add",
+        "team/python-core",
+        "--source",
+        f"team={source_url}@main",
+        working_directory=fresh_repository,
+    )
+
+    assert result.returncode == 0, result.stderr
+    text = path.read_text(encoding="utf-8")
+    assert 'sources.local.path = "rules" # Keep this' in text
+    assert tomllib.loads(text) == {
+        "packs": ["team/python-core"],
+        "sources": {
+            "local": {"path": "rules"},
+            "other": {"path": "more-rules"},
+            "team": {"git": source_url, "ref": "main"},
+        },
+        "scan": {"exclude": []},
+    }

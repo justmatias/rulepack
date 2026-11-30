@@ -40,7 +40,10 @@ def render_lock(lock: Lock) -> str:
 
 def write_lock(path: Path, lock: Lock) -> None:
     """Write through a temporary file and a rename; an unchanged lock is not touched."""
-    text = render_lock(lock)
+    write_text_atomically(path, render_lock(lock))
+
+
+def write_text_atomically(path: Path, text: str) -> None:
     if path.is_file() and path.read_bytes() == text.encode("utf-8"):
         return
     # newline="\n": the same bytes on every OS, so a lock written on Windows
