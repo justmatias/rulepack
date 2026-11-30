@@ -112,9 +112,10 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
             add_packs(config, arguments.packs, arguments.source)
         else:
             configured = configure_sources(config, arguments.source)
-            names = {source.name for source in arguments.source}
-            selected = {name: configured.values.sources[name] for name in names}
-            configured.values.sources = selected
+            configured.values.sources = {
+                source.name: configured.values.sources[source.name]
+                for source in arguments.source
+            }
             lock = lock_sources(configured, set())
             print_sources(describe_sources(configured, lock))
         return 0
