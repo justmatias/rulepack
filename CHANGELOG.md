@@ -2,6 +2,36 @@
 
 <!-- version list -->
 
+## v0.14.1 (2026-11-30)
+
+### Bug Fixes
+
+- **init**: Verify the repository layout after setup
+  ([`604ae19`](https://github.com/justmatias/rulepack/commit/604ae19587e59dbf8edc3158a90f64327f7e0cb8))
+
+### Documentation
+
+- Remove stale import-linter support claims
+  ([`f063828`](https://github.com/justmatias/rulepack/commit/f0638289dba8c6c58b23e39f0b0a729b8d35eabc))
+
+### Features
+
+- **lint**: Find the repo's checks from checks_dir, without an sgconfig
+  ([#46](https://github.com/justmatias/rulepack/pull/46),
+  [`195e964`](https://github.com/justmatias/rulepack/commit/195e964be6e1ae96679ae3c78fa3fa9262fc8c7d))
+
+### Refactoring
+
+- **config**: Drop the sgconfig key in favor of checks_dir
+  ([#46](https://github.com/justmatias/rulepack/pull/46),
+  [`195e964`](https://github.com/justmatias/rulepack/commit/195e964be6e1ae96679ae3c78fa3fa9262fc8c7d))
+
+### Breaking Changes
+
+- **config**: `sgconfig` in .rulepack.toml is now an unknown key, and `rulepack config --sgconfig`
+  is replaced by `--checks-dir`.
+
+
 ## v0.15.0 (2026-11-30)
 
 ### Features
