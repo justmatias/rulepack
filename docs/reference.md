@@ -9,6 +9,8 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack --version` | Prints the installed version. |
 | `rulepack init` | Scaffolds the layout (below). |
 | `rulepack lint` | Runs the checks (below). |
+| `rulepack packs add SOURCE/PACK ... [--source NAME=URL@REF]` | Selects one or more packs, validates their names against the source manifests and locks the sources. With only `--source`, lists the supplied sources without writing config or lock files. |
+| `rulepack packs remove SOURCE/PACK ...` | Deselects packs and removes a source and its pin when its last selected pack is removed. |
 | `rulepack packs lock` | Pins every git source in `rulepack.lock` and fetches it. Pins whose `git` and `ref` still match the config are kept. |
 | `rulepack packs update [SOURCE ...]` | Re-resolves the refs of the named git sources (default: all) and rewrites their pins. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
@@ -19,19 +21,20 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 
 ```text
 rulepack init [--checks-dir DIR] [--pre-commit] [--ci github] [--poe]
-              [--source NAME=URL@REF ...] [--dry-run] [--yes]
+              [--source NAME=URL@REF ...] [--pack SOURCE/PACK ...] [--dry-run] [--yes]
 ```
 
 | Flag | Writes |
 | --- | --- |
 | (always) | `.rulepack.toml` |
 | `--checks-dir DIR` | Empty `DIR/rules/` and `DIR/rule-tests/` for the repo's own checks, and `checks_dir = "DIR"` in the config. Without the flag, a person at a terminal is asked whether to keep the repo's own checks in `lint/`; `--yes`, `--dry-run` and a non-terminal stdin skip the question and write no checks folder. |
-| `--source NAME=URL@REF` | A `[sources.NAME]` table and an empty `packs` list in the config, then `rulepack.lock`. Repeatable. The final `@` separates the URL and the ref. |
+| `--source NAME=URL@REF` | Declares a git source and pins it in `rulepack.lock`. Repeatable. The final `@` separates the URL and the ref. |
+| `--pack SOURCE/PACK` | Selects and locks a pack, including packs from sources supplied with `--source`. Repeatable. |
 | `--pre-commit` | The rulepack entry in `.pre-commit-config.yaml`, pinned to the installed version. An existing file gets the entry appended to `repos:`, unless it already names rulepack. |
 | `--ci github` | `.github/workflows/rulepack.yml`, which runs the rulepack action. |
 | `--poe` | `lint-rules` and `lint-rules-changed` poe tasks in `pyproject.toml`, or in `poe_tasks.toml` when the repo has no `pyproject.toml`. |
 
-`init` shows the plan and asks first: `--yes` skips the question and `--dry-run` writes nothing. It never overwrites a file, so a second run changes nothing. After writing, it runs `rulepack lint` on the new layout.
+`init` shows the plan and asks first: `--yes` skips the question and `--dry-run` writes nothing. Use `--pack` to update the pack selection in an existing config. Repeating the same command preserves the existing selection and pins. After writing, it runs `rulepack lint` on the new layout.
 
 ### `rulepack lint`
 

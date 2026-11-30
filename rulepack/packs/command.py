@@ -11,8 +11,14 @@ from rulepack.config import (
     StrictModel,
     resolve_config,
 )
-from rulepack.packs.lock import read_lock, write_lock
+from rulepack.packs.lock import Lock, read_lock, write_lock
 from rulepack.packs.manifest import load_manifest
+from rulepack.packs.selection import (
+    add_packs,
+    add_source_option,
+    configure_sources,
+    remove_packs,
+)
 from rulepack.packs.sources import lock_sources, resolve_source
 
 logger = logging.getLogger(__name__)
@@ -27,8 +33,9 @@ class SourceDescription(StrictModel):
     packs: dict[str, list[str]]
 
 
-def describe_sources(config: ResolvedConfig) -> dict[str, SourceDescription]:
-    lock = read_lock(config.lock_file)
+def describe_sources(
+    config: ResolvedConfig, lock: Lock
+) -> dict[str, SourceDescription]:
     described: dict[str, SourceDescription] = {}
     for name, source in sorted(config.values.sources.items()):
         resolved = resolve_source(name, source, lock)
@@ -84,14 +91,39 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     update.add_argument("sources", nargs="*", metavar="SOURCE")
     listing = commands.add_parser("list", help="List every source's packs and checks.")
     listing.add_argument("--json", action="store_true")
-    return parser.parse_args(argv)
+    add = commands.add_parser("add", help="Select packs and lock their sources.")
+    add.add_argument("packs", nargs="*", metavar="SOURCE/PACK")
+    add_source_option(add, "Declare a source, or list its packs when no pack is given.")
+    remove = commands.add_parser(
+        "remove", help="Deselect packs and drop unused sources."
+    )
+    remove.add_argument("packs", nargs="+", metavar="SOURCE/PACK")
+    arguments = parser.parse_args(argv)
+    if arguments.command == "add" and not (arguments.packs or arguments.source):
+        add.error("specify at least one pack or --source")
+    return arguments
 
 
 def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
     arguments = parse_arguments(argv)
     config = resolve_config(start=start)
+    if arguments.command == "add":
+        if arguments.packs:
+            add_packs(config, arguments.packs, arguments.source)
+        else:
+            configured = configure_sources(config, arguments.source)
+            configured.values.sources = {
+                source.name: configured.values.sources[source.name]
+                for source in arguments.source
+            }
+            lock = lock_sources(configured, set())
+            print_sources(describe_sources(configured, lock))
+        return 0
+    if arguments.command == "remove":
+        remove_packs(config, arguments.packs)
+        return 0
     if arguments.command == "list":
-        described = describe_sources(config)
+        described = describe_sources(config, read_lock(config.lock_file))
         if arguments.json:
             payload = {name: source.model_dump() for name, source in described.items()}
             sys.stdout.write(json.dumps(payload, indent=2) + "\n")

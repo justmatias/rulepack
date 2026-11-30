@@ -91,7 +91,7 @@ Commit `.rulepack.toml` and `rulepack.lock` together. `rulepack lint` never writ
 ```yaml
 repos:
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.14.1   # a release tag; init writes the installed version
+    rev: v0.16.0   # a release tag; init writes the installed version
     hooks:
       - id: rulepack-lint    # ast-grep scan of the staged files; warnings fail too
       - id: rulepack-rules   # the rule tests, when a YAML file changes
@@ -123,7 +123,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: justmatias/rulepack@v0.14.1
+      - uses: justmatias/rulepack@v0.16.0
 ```
 
 Inputs: `mode` (`full`, `changed` or `both`; the default is `both` on pull requests and `full` otherwise), `base-ref` (default `origin/<the pull request's base branch>`), `rulepack-version` (default the action's own ref), `python-version` and `working-directory`.
@@ -131,9 +131,9 @@ Inputs: `mode` (`full`, `changed` or `both`; the default is `both` on pull reque
 On other CI providers, call the CLI directly. The changed-files scan needs the base branch and the history back to the merge base, so check out the full history and fetch the target branch:
 
 ```bash
-uvx --from git+https://github.com/justmatias/rulepack@v0.14.1 rulepack lint
+uvx --from git+https://github.com/justmatias/rulepack@v0.16.0 rulepack lint
 # On a merge request, also scan the changed files with warnings failing:
-uvx --from git+https://github.com/justmatias/rulepack@v0.14.1 rulepack lint --changed --base-ref origin/main
+uvx --from git+https://github.com/justmatias/rulepack@v0.16.0 rulepack lint --changed --base-ref origin/main
 ```
 
 ### 6. Check agent edits as they happen

@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v0.16.0 (2026-11-30)
+
+### Features
+
+- **packs**: Manage pack selections from the CLI
+  ([`924d238`](https://github.com/justmatias/rulepack/commit/924d238bb0b51e0c65f5d3383a5f22aa525473ba))
+
+### Refactoring
+
+- **packs**: Simplify source-only pack listing
+  ([`6a9c259`](https://github.com/justmatias/rulepack/commit/6a9c25969a3a238e8a9438006400e8631dab0996))
+
+
 ## v0.14.1 (2026-11-30)
 
 ### Bug Fixes
