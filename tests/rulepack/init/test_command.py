@@ -48,6 +48,25 @@ def test_init_writes_checks_folder_to_config_when_it_is_given(run_init, git_repo
     assert (git_repository / "checks" / "rules").is_dir()
 
 
+def test_init_writes_config_when_only_an_ast_grep_layout_exists(
+    run_init, git_repository
+):
+    checks = git_repository / "lint"
+    (checks / "rules").mkdir(parents=True)
+    (checks / "rule-tests").mkdir()
+    sgconfig = "ruleDirs:\n  - rules\ntestConfigs:\n  - testDir: rule-tests\n"
+    (checks / "sgconfig.yml").write_text(sgconfig, encoding="utf-8")
+    before = read_tree(git_repository)
+
+    completed = run_init("--yes")
+
+    assert completed.returncode == 0, completed.stderr
+    after = read_tree(git_repository)
+    assert set(after) - set(before) == {".rulepack.toml"}
+    assert {path: after[path] for path in before} == before
+    assert "lint: scan OK" in completed.stderr
+
+
 def test_init_changes_nothing_when_run_twice(run_init, git_repository):
     run_init("--yes", "--pre-commit", "--ci", "github", "--poe")
     before = read_tree(git_repository)
@@ -56,6 +75,19 @@ def test_init_changes_nothing_when_run_twice(run_init, git_repository):
 
     assert read_tree(git_repository) == before
     assert "nothing to write" in completed.stderr
+
+
+def test_init_verifies_the_root_layout_when_run_below_a_nested_config(
+    git_repository, run_rulepack
+):
+    nested = git_repository / "nested"
+    nested.mkdir()
+    (nested / ".rulepack.toml").write_text('checks_dir = "missing"\n', encoding="utf-8")
+
+    completed = run_rulepack("init", "--yes", working_directory=nested)
+
+    assert completed.returncode == 0, completed.stderr
+    assert "no local checks in lint/" in completed.stderr
 
 
 def test_init_appends_hooks_when_pre_commit_config_exists(run_init, git_repository):

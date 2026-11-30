@@ -235,14 +235,9 @@ def plan_poe_tasks(root: Path) -> PlannedFile:
     )
 
 
-def find_existing_layout(root: Path) -> Path | None:
-    candidates = (root / CONFIG_FILE_NAME, root / DEFAULT_CHECKS_DIR / "sgconfig.yml")
-    return next((path for path in candidates if path.is_file()), None)
-
-
 def build_plan(root: Path, arguments: argparse.Namespace) -> list[PlannedFile]:
     plan: list[PlannedFile] = []
-    if existing := find_existing_layout(root):
+    if (root / CONFIG_FILE_NAME).is_file():
         if arguments.source:
             configured_sources = resolve_config(start=root).values.sources
             for source in arguments.source:
@@ -256,7 +251,7 @@ def build_plan(root: Path, arguments: argparse.Namespace) -> list[PlannedFile]:
         logger.info(
             "init: %s already exists; the layout is left as it is, only missing "
             "optional pieces are added",
-            existing.relative_to(root),
+            CONFIG_FILE_NAME,
         )
     else:
         plan.extend(plan_layout(root, choose_checks_dir(arguments), arguments.source))
@@ -423,4 +418,4 @@ def main(argv: list[str] | None = None) -> int:
         if lock_status := run_packs(["lock"], start=root):
             return lock_status
     logger.info("init: done; running rulepack lint on the new layout")
-    return run_lint([], start=root) if arguments.source else run_lint([])
+    return run_lint([], start=root)
