@@ -2,6 +2,24 @@
 
 <!-- version list -->
 
+## v0.15.0 (2026-11-30)
+
+### Features
+
+- **lint**: Find the repo's checks from checks_dir, without an sgconfig
+  ([`64fcea9`](https://github.com/justmatias/rulepack/commit/64fcea9d6dadaab1a048933ae3001d48383a2d1b))
+
+### Refactoring
+
+- **config**: Drop the sgconfig key in favor of checks_dir
+  ([`068b3e8`](https://github.com/justmatias/rulepack/commit/068b3e8b969daf62c4c4d6dd2224428d32318dbb))
+
+### Breaking Changes
+
+- **config**: `sgconfig` in .rulepack.toml is now an unknown key, and `rulepack config --sgconfig`
+  is replaced by `--checks-dir`.
+
+
 ## v0.14.0 (2026-11-29)
 
 ### Features
