@@ -29,9 +29,7 @@ def test_init_locks_the_root_when_called_below_a_nested_config(
 ):
     nested = fresh_repository / "nested"
     nested.mkdir()
-    (nested / ".rulepack.toml").write_text(
-        'sgconfig = "missing.yml"\n', encoding="utf-8"
-    )
+    (nested / ".rulepack.toml").write_text('checks_dir = "missing"\n', encoding="utf-8")
 
     completed = run_rulepack(
         "init", "--yes", "--source", f"team={source_url}@main",
@@ -88,7 +86,7 @@ def test_init_writes_valid_toml_when_the_ref_contains_astral_unicode(
     assert lock["sources"]["team"]["ref"] == ref
 
 
-def test_init_keeps_sgconfig_at_the_top_level_when_checks_and_sources_are_given(
+def test_init_keeps_checks_dir_at_the_top_level_when_checks_and_sources_are_given(
     fresh_repository: Path, source_url: str, run_rulepack
 ):
     completed = run_rulepack(
@@ -99,7 +97,7 @@ def test_init_keeps_sgconfig_at_the_top_level_when_checks_and_sources_are_given(
 
     config = tomllib.loads((fresh_repository / ".rulepack.toml").read_text())
     assert completed.returncode == 0, completed.stderr
-    assert config["sgconfig"] == "lint/sgconfig.yml"
+    assert config["checks_dir"] == "lint"
     assert set(config["sources"]["team"]) == {"git", "ref"}
 
 

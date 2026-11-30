@@ -12,7 +12,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack packs lock` | Pins every git source in `rulepack.lock` and fetches it. Pins whose `git` and `ref` still match the config are kept. |
 | `rulepack packs update [SOURCE ...]` | Re-resolves the refs of the named git sources (default: all) and rewrites their pins. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
-| `rulepack config [--sgconfig PATH] [--json]` | Prints the resolved config and where each value comes from. |
+| `rulepack config [--checks-dir DIR] [--json]` | Prints the resolved config and where each value comes from. |
 | `rulepack hook post-edit`, `rulepack hook stop` | Agent hooks (below). |
 
 ### `rulepack init`
@@ -25,7 +25,7 @@ rulepack init [--checks-dir DIR] [--pre-commit] [--ci github] [--poe]
 | Flag | Writes |
 | --- | --- |
 | (always) | `.rulepack.toml` |
-| `--checks-dir DIR` | `DIR/sgconfig.yml` with empty `DIR/rules/` and `DIR/rule-tests/`, for the repo's own checks, and `sgconfig = "DIR/sgconfig.yml"` in the config. Without the flag, a person at a terminal is asked whether to keep the repo's own checks in `lint/`; `--yes`, `--dry-run` and a non-terminal stdin skip the question and write no checks folder. |
+| `--checks-dir DIR` | Empty `DIR/rules/` and `DIR/rule-tests/` for the repo's own checks, and `checks_dir = "DIR"` in the config. Without the flag, a person at a terminal is asked whether to keep the repo's own checks in `lint/`; `--yes`, `--dry-run` and a non-terminal stdin skip the question and write no checks folder. |
 | `--source NAME=URL@REF` | A `[sources.NAME]` table and an empty `packs` list in the config, then `rulepack.lock`. Repeatable. The final `@` separates the URL and the ref. |
 | `--pre-commit` | The rulepack entry in `.pre-commit-config.yaml`, pinned to the installed version. An existing file gets the entry appended to `repos:`, unless it already names rulepack. |
 | `--ci github` | `.github/workflows/rulepack.yml`, which runs the rulepack action. |
@@ -58,7 +58,7 @@ Every command reads an optional `.rulepack.toml`, found by walking up from the c
 
 ```toml
 packs = []                       # "<source>/<pack>" names from [sources]
-sgconfig = "lint/sgconfig.yml"   # the repo's own ast-grep checks; a missing default means none
+checks_dir = "lint"              # the repo's own checks in rules/, their tests in rule-tests/
 
 [sources.mstack]                 # a git source: a tag, branch or commit
 git = "https://github.com/justmatias/mstack"
@@ -88,6 +88,11 @@ base_ref = "origin/main"
 
 `[pack_overrides]` naming a check no selected pack defines is an error.
 
+The repo's own checks come from the first of these that applies:
+
+1. `<checks_dir>/sgconfig.yml`, when it exists: add one only for `utilDirs`, `customLanguages` or extra rule folders.
+2. The conventional layout: checks in `<checks_dir>/rules/`, rule tests in `<checks_dir>/rule-tests/`. With the default `checks_dir`, a missing `rules/` means the repo has no checks of its own; a `checks_dir` the file sets must have one.
+
 ## Pack sources
 
 A source is a git repo or a folder with a `packs.toml` at its root:
@@ -99,7 +104,7 @@ private = []                     # check IDs that no pack ships on purpose
 checks = ["no-bare-except", "no-swallowed-exception"]
 ```
 
-The source root's `.rulepack.toml` sets `sgconfig`, which defaults to `lint/sgconfig.yml`. Rulepack finds checks by their YAML `id` across `ruleDirs` and matches rule tests by `id` across the directories in `testConfigs`. Directory paths are relative to the sgconfig file and must resolve inside the source.
+Rulepack finds the source's ast-grep config the same way, from the source root's `.rulepack.toml` (`checks_dir`, default `lint`). It finds checks by their YAML `id` across `ruleDirs` and matches rule tests by `id` across the directories in `testConfigs`. Directory paths are relative to the sgconfig file (or `checks_dir` for the conventional layout) and must resolve inside the source.
 
 **The lock.** `rulepack.lock`, next to `.rulepack.toml`, records each git source's `git`, `ref` and the `commit` it resolved to. Commit it. `rulepack lint` never writes it, and fails with a message to run `rulepack packs lock` when a selected git source is missing from it or its `git` or `ref` differs from the config.
 

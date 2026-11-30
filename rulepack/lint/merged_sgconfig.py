@@ -10,7 +10,13 @@ import yaml
 from rulepack.config import ConfigError, PackOverrides, ResolvedConfig, StrictModel
 from rulepack.packs.manifest import resolve_inside
 from rulepack.packs.sources import Pack
-from rulepack.sgconfig import list_rule_yaml, read_rule_documents, read_sgconfig
+from rulepack.sgconfig import (
+    build_conventional_sgconfig,
+    find_sgconfig,
+    list_rule_yaml,
+    read_rule_documents,
+    read_sgconfig,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -22,10 +28,8 @@ class PackCheck(StrictModel):
     test_directories: tuple[Path, ...]
 
 
-def read_local_sgconfig(path: Path | None) -> dict[str, Any]:
-    """The repo's sgconfig with absolute paths, or an empty one when it has none."""
-    if path is None:
-        return {}
+def read_local_sgconfig(path: Path) -> dict[str, Any]:
+    """The repo's sgconfig with absolute paths."""
     data = read_sgconfig(path)
     for key in ("ruleDirs", "utilDirs"):
         if key in data:
@@ -132,35 +136,61 @@ def read_pack_test_cases(path: Path, check_ids: set[str]) -> list[dict[str, Any]
     return cases
 
 
-@contextlib.contextmanager
-def write_merged_sgconfig(
+def add_pack_checks(
+    data: dict[str, Any],
+    directory: Path,
     config: ResolvedConfig,
     packs: list[Pack],
-    *,
-    local_sgconfig: Path | None,
     include_tests: bool,
-) -> Generator[Path, None, None]:
-    """A temporary sgconfig with the repo's checks and the packs' checks.
+) -> dict[str, Any]:
+    """`data` plus the packs' checks, written to `directory`.
 
     With `include_tests`, the packs' rule tests too: a scan alone never reads them,
     so a broken test file in a pack cannot block it.
     """
-    with tempfile.TemporaryDirectory(prefix="rulepack-packs-") as directory:
-        root = Path(directory)
-        data = read_local_sgconfig(local_sgconfig)
-        checks = collect_pack_checks(packs)
-        overrides = config.values.pack_overrides
-        selected = select_pack_check_ids(
-            checks, collect_local_check_ids(data), overrides
+    checks = collect_pack_checks(packs)
+    overrides = config.values.pack_overrides
+    selected = select_pack_check_ids(checks, collect_local_check_ids(data), overrides)
+    write_pack_checks(directory / "rules", checks, selected, overrides)
+    merged = {**data, "ruleDirs": [*data.get("ruleDirs", []), str(directory / "rules")]}
+    if include_tests:
+        write_pack_tests(directory / "tests", checks, selected)
+        merged["testConfigs"] = [
+            *(data.get("testConfigs") or []),
+            {"testDir": str(directory / "tests")},
+        ]
+    return merged
+
+
+@contextlib.contextmanager
+def open_sgconfig(
+    config: ResolvedConfig, packs: list[Pack], *, include_tests: bool
+) -> Generator[Path | None, None, None]:
+    """The ast-grep config lint runs, or None when there are no checks at all.
+
+    The repo's own sgconfig as it is when no packs are selected; otherwise a
+    temporary one with the repo's checks (from its sgconfig, or the conventional
+    layout) and the packs' checks.
+    """
+    values = config.values
+    local = find_sgconfig(values.checks_dir)
+    if local is not None and not packs:
+        yield local
+        return
+    data = (
+        read_local_sgconfig(local)
+        if local
+        else build_conventional_sgconfig(
+            values.checks_dir, required=config.sources["checks_dir"] != "default"
         )
-        write_pack_checks(root / "rules", checks, selected, overrides)
-        data["ruleDirs"] = [*data.get("ruleDirs", []), str(root / "rules")]
-        if include_tests:
-            write_pack_tests(root / "tests", checks, selected)
-            data["testConfigs"] = [
-                *(data.get("testConfigs") or []),
-                {"testDir": str(root / "tests")},
-            ]
+    )
+    if not data and not packs:
+        yield None
+        return
+    with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
+        root = Path(directory)
+        if packs:
+            data = add_pack_checks(data, root, config, packs, include_tests)
         path = root / "sgconfig.yml"
         path.write_text(yaml.safe_dump(data), encoding="utf-8")
         yield path

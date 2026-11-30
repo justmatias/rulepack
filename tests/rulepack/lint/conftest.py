@@ -74,3 +74,20 @@ def _declare_root_fixture(
     """A fixture at the root that shares its name with a file under invalid/."""
     shutil.copy(sample_error_file, lint_sandbox / sample_error_file.name)
     declare_invalid_fixture(sample_error_file.name)
+
+
+@pytest.fixture
+def _move_checks_to_custom_folder(lint_sandbox: Path) -> None:
+    (lint_sandbox / "lint").rename(lint_sandbox / "checks")
+    config = lint_sandbox / ".rulepack.toml"
+    config.write_text(
+        'checks_dir = "checks"\n' + config.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _write_sgconfig_without_tests_to_checks_dir(lint_sandbox: Path) -> None:
+    (lint_sandbox / "lint" / "sgconfig.yml").write_text(
+        "ruleDirs: [rules]\n", encoding="utf-8"
+    )

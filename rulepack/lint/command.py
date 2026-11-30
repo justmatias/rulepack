@@ -20,7 +20,7 @@ from rulepack.packs.manifest import MANIFEST_FILE_NAME
 from rulepack.packs.sources import load_packs
 
 from .changed_files import ChangedFilesError, list_changed_files
-from .merged_sgconfig import write_merged_sgconfig
+from .merged_sgconfig import open_sgconfig
 from .source_packs import check_source_packs
 
 logger = logging.getLogger(__name__)
@@ -53,8 +53,8 @@ class LintRun(StrictModel):
     mode: Mode = "full"
     files: list[Path] = Field(default_factory=list)
     json_output: bool = False
-    # The temporary sgconfig that adds the selected packs' checks, when any are.
-    merged_sgconfig: Path | None = None
+    # The ast-grep config to run; None when there are no checks to run.
+    sgconfig: Path | None = None
 
 
 def find_tool(name: str) -> str:
@@ -100,24 +100,9 @@ def build_step_result(completed: subprocess.CompletedProcess) -> StepResult:
     return StepResult(ok=ok, findings=[] if ok else [*collect_output_lines(completed)])
 
 
-def find_sgconfig(run: LintRun) -> Path | None:
-    """The repo's ast-grep config, or None when it keeps no checks of its own.
-
-    Only the default path may be missing: a repo that sets `sgconfig` expects it.
-    """
-    if run.merged_sgconfig is not None:
-        return run.merged_sgconfig
-    path = run.config.values.sgconfig
-    if path.is_file():
-        return path
-    if run.config.sources["sgconfig"] == "default":
-        return None
-    raise LintError(f"no ast-grep config at {path} (set sgconfig in .rulepack.toml)")
-
-
 def describe_missing_local_checks(run: LintRun) -> str:
-    relative = os.path.relpath(run.config.values.sgconfig, run.config.root)
-    return f"no local checks at {Path(relative).as_posix()}"
+    relative = os.path.relpath(run.config.values.checks_dir, run.config.root)
+    return f"no local checks in {Path(relative).as_posix()}/"
 
 
 def has_rule_tests(sgconfig: Path) -> bool:
@@ -135,7 +120,7 @@ def has_rule_tests(sgconfig: Path) -> bool:
 
 
 def run_test_step(run: LintRun) -> StepResult:
-    sgconfig = find_sgconfig(run)
+    sgconfig = run.sgconfig
     if sgconfig is None:
         return StepResult(ok=True, skipped=describe_missing_local_checks(run))
     if not has_rule_tests(sgconfig):
@@ -187,7 +172,7 @@ def build_scan_arguments(run: LintRun) -> list[str]:
 def run_scan_step(run: LintRun) -> StepResult:
     if run.mode != "full" and not run.files:
         return StepResult(ok=True, skipped="no changed files to scan")
-    sgconfig = find_sgconfig(run)
+    sgconfig = run.sgconfig
     if sgconfig is None:
         return StepResult(ok=True, skipped=describe_missing_local_checks(run))
     command = [find_tool("ast-grep"), "scan", "-c", str(sgconfig)]
@@ -217,7 +202,7 @@ def run_fixtures_step(run: LintRun) -> StepResult:
         fixture for fixture in fixtures if not (run.config.root / fixture).exists()
     ]:
         raise LintError(f"[fixtures].invalid paths not found: {', '.join(missing)}")
-    sgconfig = find_sgconfig(run)
+    sgconfig = run.sgconfig
     if sgconfig is None:
         raise LintError(
             f"no check can fire on the invalid fixtures: "
@@ -404,20 +389,16 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
     try:
         run = build_run(arguments, start)
         steps = select_steps(arguments.only, arguments.skip)
-        packs = (
-            load_packs(run.config) if {"test", "scan", "fixtures"} & set(steps) else []
-        )
         with contextlib.ExitStack() as stack:
-            if packs:
-                merged = stack.enter_context(
-                    write_merged_sgconfig(
+            if {"test", "scan", "fixtures"} & set(steps):
+                sgconfig = stack.enter_context(
+                    open_sgconfig(
                         run.config,
-                        packs,
-                        local_sgconfig=find_sgconfig(run),
+                        load_packs(run.config),
                         include_tests="test" in steps,
                     )
                 )
-                run = run.model_copy(update={"merged_sgconfig": merged})
+                run = run.model_copy(update={"sgconfig": sgconfig})
             results = {name: run_step(name, run) for name in steps}
     except (LintError, ConfigError, ChangedFilesError, yaml.YAMLError) as error:
         logger.error("rulepack lint: %s", error)

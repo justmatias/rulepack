@@ -66,7 +66,8 @@ class ProjectConfig(StrictModel):
     packs: list[str] = []
     sources: dict[str, PackSource] = {}
     pack_overrides: PackOverrides = PackOverrides()
-    sgconfig: Path = Path("lint/sgconfig.yml")
+    # The repo's own checks: `rules/`, `rule-tests/` and an optional `sgconfig.yml`.
+    checks_dir: Path = Path("lint")
     scan: ScanSettings = ScanSettings()
     fixtures: FixtureSettings = FixtureSettings()
     hooks: HookSettings = HookSettings()

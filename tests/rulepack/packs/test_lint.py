@@ -85,9 +85,9 @@ def test_lint_runs_pack_tests_when_source_sgconfig_uses_custom_directories(
     checks.rename(source_work / "custom")
     checks = source_work / "custom"
     (source_work / ".rulepack.toml").write_text(
-        'sgconfig = "custom/config.yml"\n', encoding="utf-8"
+        'checks_dir = "custom"\n', encoding="utf-8"
     )
-    (checks / "config.yml").write_text(
+    (checks / "sgconfig.yml").write_text(
         "ruleDirs: [empty, rules]\ntestConfigs: [{testDir: empty}, {testDir: rule-tests}]\n",
         encoding="utf-8",
     )
@@ -105,6 +105,16 @@ def test_lint_runs_pack_tests_when_source_sgconfig_uses_custom_directories(
     result = json.loads(completed.stdout)["test"]
     assert result["ok"] is False
     assert any("sample-error" in finding for finding in result["findings"])
+
+
+@pytest.mark.usefixtures("_move_source_checks_to_custom_folder")
+def test_lint_runs_pack_checks_when_source_sets_checks_dir_without_sgconfig(
+    path_consumer: Path, scan
+):
+    exit_code, report = scan(path_consumer)
+
+    assert exit_code == 1
+    assert report["scan"]["findings"][0]["rule"] == "sample-error"
 
 
 def test_lint_rejects_the_manifest_when_a_pack_lists_the_same_check_twice(
@@ -226,20 +236,6 @@ def test_lint_scans_changed_files_with_pack_checks_when_asked_for_changes(
 
     assert exit_code == 1
     assert {finding["file"] for finding in report["scan"]["findings"]} == {"added.py"}
-
-
-def test_lint_fails_when_the_configured_sgconfig_is_missing_and_packs_are_selected(
-    locked_consumer: Path, run_rulepack
-):
-    config = locked_consumer / ".rulepack.toml"
-    config.write_text('sgconfig = "checks/sgconfig.yml"\n' + config.read_text())
-
-    completed = run_rulepack(
-        "lint", "--only", "scan", working_directory=locked_consumer
-    )
-
-    assert completed.returncode == 2
-    assert "no ast-grep config at" in completed.stderr
 
 
 @pytest.mark.usefixtures("_write_pack_rule_without_id")

@@ -4,8 +4,8 @@ import pytest
 
 
 @pytest.fixture
-def _write_sgconfig_config(write_config) -> None:
-    write_config('sgconfig = "checks/sgconfig.yml"\n')
+def _write_checks_dir_config(write_config) -> None:
+    write_config('checks_dir = "checks"\n')
 
 
 @pytest.fixture(
@@ -13,8 +13,9 @@ def _write_sgconfig_config(write_config) -> None:
         'rule_dir = "rules"\n',
         '[scan]\nexcludes = ["generated/**"]\n',
         'rules_dir = "rules"\n',
+        'sgconfig = "lint/sgconfig.yml"\n',
     ],
-    ids=["top-level", "nested", "removed-key"],
+    ids=["top-level", "nested", "removed-key", "removed-sgconfig"],
 )
 def unknown_key_config(request: pytest.FixtureRequest) -> str:
     return request.param

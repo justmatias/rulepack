@@ -42,7 +42,7 @@ rulepack init --source mstack=https://github.com/justmatias/mstack@v8.1.0 --pre-
 
 Two more flags:
 
-- `--checks-dir lint` also writes `lint/sgconfig.yml` with empty `rules/` and `rule-tests/`, for checks the repo keeps itself. They run next to the packs' checks, and a local check replaces a pack check with the same ID. Without the flag, `init` at a terminal asks whether to keep the repo's own checks in `lint/`.
+- `--checks-dir lint` also creates empty `lint/rules/` and `lint/rule-tests/`, for checks the repo keeps itself. They run next to the packs' checks, and a local check replaces a pack check with the same ID. Without the flag, `init` at a terminal asks whether to keep the repo's own checks in `lint/`.
 - `--poe` adds `lint-rules` and `lint-rules-changed` [poe](https://poethepoet.natn.io/) tasks, to `pyproject.toml` or, without one, `poe_tasks.toml`.
 
 ### 3. Select packs
@@ -91,7 +91,7 @@ Commit `.rulepack.toml` and `rulepack.lock` together. `rulepack lint` never writ
 ```yaml
 repos:
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.14.0   # a release tag; init writes the installed version
+    rev: v0.15.0   # a release tag; init writes the installed version
     hooks:
       - id: rulepack-lint    # ast-grep scan of the staged files; warnings fail too
       - id: rulepack-rules   # the rule tests, when a YAML file changes
@@ -123,7 +123,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: justmatias/rulepack@v0.14.0
+      - uses: justmatias/rulepack@v0.15.0
 ```
 
 Inputs: `mode` (`full`, `changed` or `both`; the default is `both` on pull requests and `full` otherwise), `base-ref` (default `origin/<the pull request's base branch>`), `rulepack-version` (default the action's own ref), `python-version` and `working-directory`.
@@ -131,9 +131,9 @@ Inputs: `mode` (`full`, `changed` or `both`; the default is `both` on pull reque
 On other CI providers, call the CLI directly. The changed-files scan needs the base branch and the history back to the merge base, so check out the full history and fetch the target branch:
 
 ```bash
-uvx --from git+https://github.com/justmatias/rulepack@v0.14.0 rulepack lint
+uvx --from git+https://github.com/justmatias/rulepack@v0.15.0 rulepack lint
 # On a merge request, also scan the changed files with warnings failing:
-uvx --from git+https://github.com/justmatias/rulepack@v0.14.0 rulepack lint --changed --base-ref origin/main
+uvx --from git+https://github.com/justmatias/rulepack@v0.15.0 rulepack lint --changed --base-ref origin/main
 ```
 
 ### 6. Check agent edits as they happen
@@ -174,7 +174,7 @@ rulepack replaces mstack v6's `mstack lint` and its bundled packs. mstack now pu
    ```
 
    mstack's `git` pack held prose only and has no checks, so drop it.
-3. Keep `sgconfig`, `[scan]`, `[hooks]`, `[changed]` and `[pack_overrides]`. Set `sgconfig = "lint-rules/sgconfig.yml"` if the repo kept mstack's default path, because rulepack's default is `lint/sgconfig.yml`. Delete the keys rulepack does not read (`rules_dir`, `importlinter`, `pre_commit_config`, `[domain_check]` and `[commits]`): unknown keys are an error.
+3. Keep `[scan]`, `[hooks]`, `[changed]` and `[pack_overrides]`. Replace `sgconfig` with `checks_dir`, the folder that holds `rules/` and `rule-tests/` (`checks_dir = "lint-rules"` if the repo kept mstack's default path, because rulepack's default is `lint`), and delete that folder's `sgconfig.yml` unless it sets more than `ruleDirs: [rules]` and `testConfigs: [{testDir: rule-tests}]`. Delete the keys rulepack does not read (`rules_dir`, `importlinter`, `pre_commit_config`, `[domain_check]` and `[commits]`): unknown keys are an error.
 4. Run `rulepack packs lock`, then `rulepack lint`, and commit the config and `rulepack.lock`.
 5. In `.pre-commit-config.yaml`, replace `mstack-lint` and `mstack-rules` with `rulepack-lint` and `rulepack-rules` from the entry in [step 4](#4-run-on-every-commit-with-pre-commit). For `mstack-imports`, use import-linter's own pre-commit hook, which needs the project importable in the hook's environment. `mstack-exceptions`, `mstack-domain-check` and `mstack-commit-msg` have no rulepack counterpart: drop them, or keep them from mstack v6 together with a `.mstack.toml` that holds their settings (such as `[commits]` and `[domain_check]`).
 
