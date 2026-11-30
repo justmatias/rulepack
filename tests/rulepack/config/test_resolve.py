@@ -11,20 +11,17 @@ def test_config_uses_defaults_when_file_is_missing(git_repository: Path):
     assert config.file is None
     assert config.root == git_repository
     assert config.values.checks_dir == git_repository / "lint"
-    assert config.values.sgconfig is None
     assert set(config.sources.values()) == {"default"}
 
 
 def test_config_reads_rulepack_toml_when_it_exists(git_repository: Path, write_config):
-    write_config(
-        'sgconfig = "checks/sgconfig.yml"\n[scan]\nexclude = ["generated/**"]\n'
-    )
+    write_config('checks_dir = "checks"\n[scan]\nexclude = ["generated/**"]\n')
 
     config = resolve_config(start=git_repository)
 
-    assert config.values.sgconfig == git_repository / "checks/sgconfig.yml"
+    assert config.values.checks_dir == git_repository / "checks"
     assert config.values.scan.exclude == ["generated/**"]
-    assert config.sources["sgconfig"] == "file"
+    assert config.sources["checks_dir"] == "file"
     assert config.sources["scan.exclude"] == "file"
     assert config.sources["scan.extensions"] == "default"
 
@@ -59,15 +56,15 @@ def test_config_fails_when_key_is_unknown(
         resolve_config(start=git_repository)
 
 
-@pytest.mark.usefixtures("_write_sgconfig_config", "_change_to_git_repository")
+@pytest.mark.usefixtures("_write_checks_dir_config", "_change_to_git_repository")
 def test_flag_overrides_file_when_both_set_a_key(git_repository: Path):
-    config = resolve_config({"sgconfig": Path("other/sgconfig.yml")})
+    config = resolve_config({"checks_dir": Path("other")})
 
-    assert config.values.sgconfig == git_repository / "other/sgconfig.yml"
-    assert config.sources["sgconfig"] == "flag"
+    assert config.values.checks_dir == git_repository / "other"
+    assert config.sources["checks_dir"] == "flag"
 
 
-@pytest.mark.usefixtures("_write_sgconfig_config")
+@pytest.mark.usefixtures("_write_checks_dir_config")
 def test_config_is_found_when_started_from_a_subfolder(git_repository: Path):
     subfolder = git_repository / "package" / "module"
     subfolder.mkdir(parents=True)
@@ -75,16 +72,16 @@ def test_config_is_found_when_started_from_a_subfolder(git_repository: Path):
     config = resolve_config(start=subfolder)
 
     assert config.file == git_repository / ".rulepack.toml"
-    assert config.values.sgconfig == git_repository / "checks/sgconfig.yml"
+    assert config.values.checks_dir == git_repository / "checks"
 
 
 def test_config_is_not_found_when_it_is_above_the_git_root(git_repository: Path):
-    (git_repository.parent / ".rulepack.toml").write_text('sgconfig = "outside.yml"\n')
+    (git_repository.parent / ".rulepack.toml").write_text('checks_dir = "outside"\n')
 
     config = resolve_config(start=git_repository)
 
     assert config.file is None
-    assert config.values.sgconfig is None
+    assert config.values.checks_dir == git_repository / "lint"
 
 
 @pytest.mark.usefixtures("_write_path_source_config")

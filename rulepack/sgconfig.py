@@ -70,16 +70,10 @@ def read_sgconfig(path: Path) -> dict[str, Any]:
     return data
 
 
-def find_sgconfig(checks_dir: Path, override: Path | None) -> Path | None:
-    """`override` when set, else `<checks_dir>/sgconfig.yml` when it exists."""
-    if override is None:
-        default = checks_dir / "sgconfig.yml"
-        return default if default.is_file() else None
-    if not override.is_file():
-        raise ConfigError(
-            f"no ast-grep config at {override} (fix sgconfig in .rulepack.toml)"
-        )
-    return override
+def find_sgconfig(checks_dir: Path) -> Path | None:
+    """`<checks_dir>/sgconfig.yml`, when the checks need more than the conventions."""
+    path = checks_dir / "sgconfig.yml"
+    return path if path.is_file() else None
 
 
 def build_conventional_sgconfig(checks_dir: Path, *, required: bool) -> dict[str, Any]:

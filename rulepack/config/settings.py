@@ -68,8 +68,6 @@ class ProjectConfig(StrictModel):
     pack_overrides: PackOverrides = PackOverrides()
     # The repo's own checks: `rules/`, `rule-tests/` and an optional `sgconfig.yml`.
     checks_dir: Path = Path("lint")
-    # An ast-grep config elsewhere, for a layout `checks_dir` cannot describe.
-    sgconfig: Path | None = None
     scan: ScanSettings = ScanSettings()
     fixtures: FixtureSettings = FixtureSettings()
     hooks: HookSettings = HookSettings()

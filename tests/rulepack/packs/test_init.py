@@ -29,9 +29,7 @@ def test_init_locks_the_root_when_called_below_a_nested_config(
 ):
     nested = fresh_repository / "nested"
     nested.mkdir()
-    (nested / ".rulepack.toml").write_text(
-        'sgconfig = "missing.yml"\n', encoding="utf-8"
-    )
+    (nested / ".rulepack.toml").write_text('checks_dir = "missing"\n', encoding="utf-8")
 
     completed = run_rulepack(
         "init", "--yes", "--source", f"team={source_url}@main",

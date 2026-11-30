@@ -46,13 +46,13 @@ def main(argv: list[str] | None = None) -> int:
             "each value comes from."
         ),
     )
-    parser.add_argument("--sgconfig", type=Path)
+    parser.add_argument("--checks-dir", type=Path)
     parser.add_argument(
         "--json", action="store_true", help="Print the resolved config as JSON."
     )
     arguments = parser.parse_args(argv)
 
-    description = describe(resolve_config({"sgconfig": arguments.sgconfig}))
+    description = describe(resolve_config({"checks_dir": arguments.checks_dir}))
     if arguments.json:
         sys.stdout.write(json.dumps(description, indent=2) + "\n")
         return 0

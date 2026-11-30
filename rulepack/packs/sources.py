@@ -48,13 +48,6 @@ class SourceSgconfig(BaseModel):
     test_configs: list[SourceTestConfig] | None = Field(None, alias="testConfigs")
 
 
-def read_source_path(settings: dict[str, Any], key: str, origin: Path) -> Path | None:
-    try:
-        return TypeAdapter(Path | None).validate_python(settings.get(key))
-    except ValidationError as error:
-        raise ConfigError(f"{origin}: invalid {key} path") from error
-
-
 class SourceLayout(StrictModel):
     # The folder the sgconfig's relative paths start from.
     base: Path
@@ -65,26 +58,25 @@ def read_source_layout(root: Path) -> SourceLayout:
     """The source's ast-grep config, found the way `rulepack lint` finds it there."""
     config_file = resolve_inside(root, Path(CONFIG_FILE_NAME), CONFIG_FILE_NAME)
     settings = read_toml(config_file) if config_file.is_file() else {}
-    selected = read_source_path(settings, "sgconfig", config_file)
-    if selected is None:
-        checks_dir = resolve_inside(
-            root,
-            read_source_path(settings, "checks_dir", config_file)
-            or ProjectConfig().checks_dir,
-            "checks_dir",
+    try:
+        configured = TypeAdapter(Path | None).validate_python(
+            settings.get("checks_dir")
         )
-        selected = find_sgconfig(checks_dir, None)
-        if selected is None:
-            conventional = build_conventional_sgconfig(
-                checks_dir, required="checks_dir" in settings
-            )
-            return SourceLayout(
-                base=checks_dir, sgconfig=SourceSgconfig.model_validate(conventional)
-            )
+    except ValidationError as error:
+        raise ConfigError(f"{config_file}: invalid checks_dir path") from error
+    checks_dir = resolve_inside(
+        root, configured or ProjectConfig().checks_dir, "checks_dir"
+    )
+    found = find_sgconfig(checks_dir)
+    if found is None:
+        conventional = build_conventional_sgconfig(
+            checks_dir, required="checks_dir" in settings
+        )
+        return SourceLayout(
+            base=checks_dir, sgconfig=SourceSgconfig.model_validate(conventional)
+        )
     # Resolved before reading: a symlink must not lead out of the source.
-    path = resolve_inside(root, selected, "sgconfig")
-    if not path.is_file():
-        raise ConfigError(f"no ast-grep config at {path}")
+    path = resolve_inside(root, found, "sgconfig")
     try:
         sgconfig = SourceSgconfig.model_validate(read_sgconfig(path))
     except ValidationError as error:

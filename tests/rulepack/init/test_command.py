@@ -154,12 +154,12 @@ def test_init_writes_the_plan_when_confirmed(run_init, git_repository):
 
 
 def test_init_leaves_layout_as_it_is_when_config_exists(run_init, git_repository):
-    (git_repository / ".rulepack.toml").write_text('sgconfig = "checks/sg.yml"\n')
+    (git_repository / ".rulepack.toml").write_text('checks_dir = "checks"\n')
 
     completed = run_init("--yes", "--checks-dir", "lint")
 
     assert (git_repository / ".rulepack.toml").read_text() == (
-        'sgconfig = "checks/sg.yml"\n'
+        'checks_dir = "checks"\n'
     )
     assert not (git_repository / "lint").exists()
     assert "already exists" in completed.stderr

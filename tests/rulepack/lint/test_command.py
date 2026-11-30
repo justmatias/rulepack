@@ -191,19 +191,6 @@ def test_ast_grep_steps_are_skipped_when_repo_has_no_local_checks(
     assert skipped == {"no local checks in lint/"}
 
 
-def test_lint_fails_when_configured_sgconfig_is_missing(
-    run_rulepack, git_repository: Path, write_config
-):
-    write_config('sgconfig = "checks/sgconfig.yml"\n')
-
-    completed = run_rulepack(
-        "lint", "--json", "--only", "scan", working_directory=git_repository
-    )
-
-    assert completed.returncode == 2
-    assert "no ast-grep config at" in completed.stderr
-
-
 def test_lint_fails_when_configured_checks_dir_is_missing(
     run_rulepack, git_repository: Path, write_config
 ):

@@ -173,7 +173,7 @@ def open_sgconfig(
     layout) and the packs' checks.
     """
     values = config.values
-    local = find_sgconfig(values.checks_dir, values.sgconfig)
+    local = find_sgconfig(values.checks_dir)
     if local is not None and not packs:
         yield local
         return
