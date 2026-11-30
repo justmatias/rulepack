@@ -106,6 +106,8 @@ checks = ["no-bare-except", "no-swallowed-exception"]
 
 Rulepack finds the source's ast-grep config the same way, from the source root's `.rulepack.toml` (`checks_dir`, default `lint`). It finds checks by their YAML `id` across `ruleDirs` and matches rule tests by `id` across the directories in `testConfigs`. Directory paths are relative to the sgconfig file (or `checks_dir` for the conventional layout) and must resolve inside the source.
 
+**Upgrading a pack source from v0.14.0.** If the source used `sgconfig = "checks/custom.yml"`, replace that setting with `checks_dir = "checks"` and rename the YAML file to `checks/sgconfig.yml`. If the YAML already lives at `lint/sgconfig.yml`, remove the old setting and use the default location. Publish the migrated source, then point each consumer's `[sources.<name>].ref` at the new tag or commit, run `rulepack packs lock`, and commit the updated config and lockfile. If you follow a branch that already contains the migration, run `rulepack packs update <name>` to advance the pin.
+
 **The lock.** `rulepack.lock`, next to `.rulepack.toml`, records each git source's `git`, `ref` and the `commit` it resolved to. Commit it. `rulepack lint` never writes it, and fails with a message to run `rulepack packs lock` when a selected git source is missing from it or its `git` or `ref` differs from the config.
 
 **The cache.** Locked commits are extracted to `$XDG_CACHE_HOME/rulepack/sources/` (default `~/.cache/rulepack/sources/`), one folder per source URL and commit. A fetch writes to a temporary folder and renames it into place, so an interrupted fetch leaves nothing partial. git's own credentials cover private sources.
