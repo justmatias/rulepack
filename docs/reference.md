@@ -128,7 +128,7 @@ Neither declares a stage, so both run at every stage the repo installs. Set `def
 
 | Input | Default |
 | --- | --- |
-| `mode` | `both` on `pull_request`, `full` otherwise. `full` runs `rulepack lint`, `changed` runs `rulepack lint --changed --base-ref <base-ref>`, `both` runs the two. |
+| `mode` | `both` on `pull_request`, `full` otherwise. `full` runs `rulepack lint`, `changed` runs `rulepack lint --changed --base-ref <base-ref>`, and `both` runs `full` followed by the changed-files command with `--only scan`. |
 | `base-ref` | `origin/<the pull request's base branch>`. Required for `changed` and `both` outside pull requests. |
 | `rulepack-version` | The action's own ref, so the CLI and the action match. |
 | `python-version` | `3.12` |

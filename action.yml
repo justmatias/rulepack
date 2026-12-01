@@ -101,7 +101,13 @@ runs:
       env:
         RULEPACK_SOURCE: ${{ steps.resolve.outputs.source }}
         BASE_REF: ${{ steps.resolve.outputs.base-ref }}
-      run: uvx --from "$RULEPACK_SOURCE" rulepack lint --changed --base-ref "$BASE_REF"
+        LINT_MODE: ${{ steps.resolve.outputs.mode }}
+      run: |
+        args=(--changed --base-ref "$BASE_REF")
+        if [[ "$LINT_MODE" == "both" ]]; then
+          args+=(--only scan)
+        fi
+        uvx --from "$RULEPACK_SOURCE" rulepack lint "${args[@]}"
 
 branding:
   icon: check-square
