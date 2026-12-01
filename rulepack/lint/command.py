@@ -384,7 +384,12 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     return arguments
 
 
-def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
+def main(
+    argv: list[str] | None = None,
+    *,
+    start: Path | None = None,
+    user_rules: Path | None = None,
+) -> int:
     arguments = parse_arguments(argv)
     try:
         run = build_run(arguments, start)
@@ -396,6 +401,7 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
                         run.config,
                         load_packs(run.config),
                         include_tests="test" in steps,
+                        user_rules=user_rules,
                     )
                 )
                 run = run.model_copy(update={"sgconfig": sgconfig})

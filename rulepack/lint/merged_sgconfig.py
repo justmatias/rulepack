@@ -162,19 +162,45 @@ def add_pack_checks(
     return merged
 
 
+def add_user_checks(
+    data: dict[str, Any], directory: Path, user_rules: Path
+) -> dict[str, Any]:
+    project_ids = collect_local_check_ids(data)
+    directory.mkdir()
+    for index, path in enumerate(list_rule_yaml(user_rules)):
+        documents = []
+        for document in read_rule_documents(path):
+            if document is None:
+                continue
+            if not isinstance(document, dict) or not isinstance(
+                document.get("id"), str
+            ):
+                raise ConfigError(f"{path}: every user rule needs a string id")
+            if document["id"] not in project_ids:
+                documents.append(document)
+        if documents:
+            (directory / f"{index}.yml").write_text(
+                yaml.safe_dump_all(documents), encoding="utf-8"
+            )
+    return {**data, "ruleDirs": [*data.get("ruleDirs", []), str(directory)]}
+
+
 @contextlib.contextmanager
 def open_sgconfig(
-    config: ResolvedConfig, packs: list[Pack], *, include_tests: bool
+    config: ResolvedConfig,
+    packs: list[Pack],
+    *,
+    include_tests: bool,
+    user_rules: Path | None = None,
 ) -> Generator[Path | None, None, None]:
     """The ast-grep config lint runs, or None when there are no checks at all.
 
-    The repo's own sgconfig as it is when no packs are selected; otherwise a
-    temporary one with the repo's checks (from its sgconfig, or the conventional
-    layout) and the packs' checks.
+    Use the repo's sgconfig directly when it is the only source. Otherwise
+    assemble a temporary config with the project checks and any user rules.
     """
     values = config.values
     local = find_sgconfig(values.checks_dir)
-    if local is not None and not packs:
+    if local is not None and not packs and user_rules is None:
         yield local
         return
     data = (
@@ -184,13 +210,15 @@ def open_sgconfig(
             values.checks_dir, required=config.sources["checks_dir"] != "default"
         )
     )
-    if not data and not packs:
+    if not data and not packs and user_rules is None:
         yield None
         return
     with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
         root = Path(directory)
         if packs:
             data = add_pack_checks(data, root, config, packs, include_tests)
+        if user_rules is not None:
+            data = add_user_checks(data, root / "user-rules", user_rules)
         path = root / "sgconfig.yml"
         path.write_text(yaml.safe_dump(data), encoding="utf-8")
         yield path

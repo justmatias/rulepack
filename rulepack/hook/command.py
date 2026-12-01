@@ -16,6 +16,8 @@ from rulepack.config.project_paths import find_config_path, find_git_root
 from rulepack.hook.payload import HookPayload
 from rulepack.lint.command import ScanFinding, StepResult, select_files
 
+from .scan import find_user_rules
+
 logger = logging.getLogger(__name__)
 
 
@@ -26,7 +28,7 @@ class HookExit(IntEnum):
 
 
 def run_lint(root: Path, arguments: list[str], timeout: float) -> dict[str, StepResult]:
-    command = [sys.executable, "-P", "-m", "rulepack", "lint", "--json", *arguments]
+    command = [sys.executable, "-P", "-m", "rulepack.hook.scan", "--json", *arguments]
     # Files let a timed-out lint process return without waiting for a child's pipes.
     with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
         completed = subprocess.run(
@@ -61,10 +63,10 @@ def list_findings(results: dict[str, StepResult]) -> list[str]:
 
 
 def resolve_hook_config(start: Path) -> ResolvedConfig | None:
-    """The project's config, when it has a config file that leaves hooks enabled."""
     config = resolve_config(start=start)
-    hooks_enabled = config.file is not None and config.values.hooks.enabled
-    return config if hooks_enabled else None
+    if config.values.hooks.enabled and (config.file or find_user_rules()):
+        return config
+    return None
 
 
 def lint_within_budget(
@@ -100,7 +102,7 @@ def find_stop_marker_path(root: Path, session: str) -> Path:
 def find_new_stop_findings(directory: Path, session: str, started: float) -> list[str]:
     """The changed files' findings, unless this session's last stop reported them."""
     config = resolve_hook_config(directory)
-    if config is None:
+    if config is None or (config.git_root is None and config.file is None):
         return []
     findings = lint_within_budget(config, ["--changed", "--only", "scan"], started)
     marker = find_stop_marker_path(config.root, session)
@@ -125,6 +127,7 @@ def group_paths_by_project(
     """The edited paths inside the workspace, keyed by the project config's folder."""
     workspace = find_git_root(directory) or directory
     projects: dict[Path, list[Path]] = {}
+    user_rules = find_user_rules()
     for path in paths:
         if not path.is_relative_to(workspace):
             continue
@@ -133,6 +136,8 @@ def group_paths_by_project(
         config = find_config_path(start, git_root)
         if config and path.is_relative_to(config.parent):
             projects.setdefault(config.parent, []).append(path)
+        elif config is None and user_rules:
+            projects.setdefault(git_root or directory, []).append(path)
     return projects
 
 

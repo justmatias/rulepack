@@ -5,11 +5,42 @@ from pathlib import Path
 
 import pytest
 
+from .helpers import write_user_rule
+
 
 @pytest.fixture
 def _isolate_temp_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("TMPDIR", "TEMP", "TMP"):
         monkeypatch.setenv(name, str(tmp_path))
+
+
+@pytest.fixture(autouse=True)
+def user_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    home = tmp_path / "home"
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(home))
+    return home
+
+
+@pytest.fixture
+def _write_personal_rule(user_home: Path, lint_sandbox: Path) -> None:
+    write_user_rule(user_home, lint_sandbox, "personal-error")
+
+
+@pytest.fixture
+def _write_conflicting_personal_rule(user_home: Path, lint_sandbox: Path) -> None:
+    write_user_rule(user_home, lint_sandbox, "sample-error")
+
+
+@pytest.fixture(params=["post-edit", "stop"])
+def hook_event(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture(params=[True, False])
+def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> None:
+    if not request.param:
+        (lint_sandbox / ".rulepack.toml").unlink()
 
 
 @pytest.fixture
