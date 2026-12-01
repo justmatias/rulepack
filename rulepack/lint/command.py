@@ -176,7 +176,7 @@ def build_scan_arguments(run: LintRun) -> list[str]:
             *[argument for glob in excludes for argument in ("--globs", f"!{glob}")],
             ".",
         ]
-    return [os.path.relpath(path, run.config.root) for path in run.files]
+    return ["--", *[os.path.relpath(path, run.config.root) for path in run.files]]
 
 
 def run_scan_step(run: LintRun) -> StepResult:
@@ -302,7 +302,7 @@ def select_files(config: ResolvedConfig, paths: list[Path]) -> list[Path]:
         path
         for path in files
         if path.is_file()
-        and path.suffix in extensions
+        and (extensions is None or path.suffix in extensions)
         and not is_excluded(path, config)
     )
 
@@ -325,7 +325,6 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
         base_ref=arguments.base_ref,
         default_base_ref=config.values.changed.base_ref,
         staged=arguments.staged,
-        extensions=config.values.scan.extensions,
     )
     return LintRun(
         config=config,

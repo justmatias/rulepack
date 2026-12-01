@@ -12,7 +12,7 @@ class StrictModel(BaseModel):
 
 class ScanSettings(StrictModel):
     exclude: list[str] = []
-    extensions: list[str] = [".py"]
+    extensions: list[str] | None = None
 
 
 class FixtureSettings(StrictModel):
