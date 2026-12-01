@@ -119,6 +119,11 @@ def scan(run_rulepack):
     return run
 
 
+@pytest.fixture(params=["added.py", "before\u2028after.py"])
+def staged_filename(request):
+    return request.param
+
+
 @pytest.fixture
 def append_config(locked_consumer: Path):
     def append(text: str) -> None:

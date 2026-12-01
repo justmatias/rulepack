@@ -239,11 +239,6 @@ def test_lint_scans_changed_files_with_pack_checks_when_asked_for_changes(
     assert {finding["file"] for finding in report["scan"]["findings"]} == {"added.py"}
 
 
-@pytest.fixture(params=["added.py", "before\u2028after.py"])
-def staged_filename(request):
-    return request.param
-
-
 def test_lint_scans_index_content_when_a_file_is_partially_staged(
     locked_consumer: Path, scan, staged_filename
 ):

@@ -52,11 +52,6 @@ def test_fails_when_explicit_base_ref_is_missing(feature_repository):
         list_changed_files(feature_repository, base_ref="origin/missing")
 
 
-@pytest.fixture(params=["untracked", "changed", "staged"])
-def path_selection(request):
-    return request.param
-
-
 def test_lists_non_ascii_paths_when_git_quotes_paths(
     feature_repository, path_selection
 ):
