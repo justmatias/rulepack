@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from .helpers import write_user_rule
+
 
 @pytest.fixture
 def _isolate_temp_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -21,22 +23,13 @@ def user_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
-def write_user_rule(user_home: Path, lint_sandbox: Path):
-    def write(rule_id: str) -> None:
-        rules = user_home / ".config" / "rulepack" / "lint" / "rules"
-        rules.mkdir(parents=True, exist_ok=True)
-        sample = (lint_sandbox / "lint" / "rules" / "sample-error.yml").read_text(
-            encoding="utf-8"
-        )
-        rule = "\n".join(
-            "message: Personal rule finding" if line.startswith("message:") else line
-            for line in sample.splitlines()
-        )
-        (rules / f"{rule_id}.yml").write_text(
-            rule.replace("id: sample-error", f"id: {rule_id}"), encoding="utf-8"
-        )
+def _write_personal_rule(user_home: Path, lint_sandbox: Path) -> None:
+    write_user_rule(user_home, lint_sandbox, "personal-error")
 
-    return write
+
+@pytest.fixture
+def _write_conflicting_personal_rule(user_home: Path, lint_sandbox: Path) -> None:
+    write_user_rule(user_home, lint_sandbox, "sample-error")
 
 
 @pytest.fixture(params=["post-edit", "stop"])

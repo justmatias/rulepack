@@ -1,6 +1,11 @@
+from collections.abc import Callable
+from pathlib import Path
+
 import pytest
 
 from tests.rulepack.helpers import run_git
+
+from .helpers import RunHook, RunRulepack
 
 # The hook keeps its stop marker in the temp directory, so every test isolates it.
 pytestmark = pytest.mark.usefixtures("_isolate_temp_directory")
@@ -8,24 +13,22 @@ pytestmark = pytest.mark.usefixtures("_isolate_temp_directory")
 QUIET = (0, "", "")
 
 
-@pytest.mark.usefixtures("violating_target", "_configure_project")
+@pytest.mark.usefixtures(
+    "violating_target", "_configure_project", "_write_personal_rule"
+)
 def test_hook_reports_personal_rule_when_user_rules_exist(
-    lint_sandbox, run_hook, write_user_rule, hook_event
-):
-    write_user_rule("personal-error")
-
+    lint_sandbox: Path, run_hook: RunHook, hook_event: str
+) -> None:
     result = run_hook(lint_sandbox, hook_event, tool_input={"file_path": "target.py"})
 
     assert result.returncode == 2
     assert "target.py:3: personal-error: Personal rule finding" in result.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("violating_target", "_write_conflicting_personal_rule")
 def test_hook_uses_project_rule_when_personal_rule_shares_id(
-    lint_sandbox, run_hook, write_user_rule
-):
-    write_user_rule("sample-error")
-
+    lint_sandbox: Path, run_hook: RunHook
+) -> None:
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
     assert result.returncode == 2
@@ -33,12 +36,10 @@ def test_hook_uses_project_rule_when_personal_rule_shares_id(
     assert "Personal rule finding" not in result.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("violating_target", "_write_personal_rule")
 def test_lint_ignores_personal_rules_when_user_rules_exist(
-    lint_sandbox, run_rulepack, write_user_rule
-):
-    write_user_rule("personal-error")
-
+    lint_sandbox: Path, run_rulepack: RunRulepack
+) -> None:
     result = run_rulepack(
         "lint",
         "--json",
@@ -97,10 +98,13 @@ def test_post_edit_is_silent_when_file_is_not_scanned(
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
 
+@pytest.mark.usefixtures("_write_personal_rule")
 def test_post_edit_is_silent_when_hooks_are_disabled(
-    lint_sandbox, run_hook, violating_target, append_config, write_user_rule
-):
-    write_user_rule("personal-error")
+    lint_sandbox: Path,
+    run_hook: RunHook,
+    violating_target: Path,
+    append_config: Callable[[str], None],
+) -> None:
     append_config("[hooks]\nenabled = false\n")
 
     result = run_hook(
