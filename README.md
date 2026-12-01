@@ -153,7 +153,7 @@ uvx --from git+https://github.com/justmatias/rulepack@v0.16.0 rulepack lint --ch
 }
 ```
 
-- They run only in repos with a `.rulepack.toml`, and `[hooks] enabled = false` turns them off for a repo.
+- Hooks run in repos with a `.rulepack.toml`. Put personal rules in `~/.config/rulepack/lint/rules/` to use them alongside repo checks and enable hooks in repos without a config. Project rules take precedence when IDs match. `[hooks] enabled = false` turns hooks off for a repo. Standalone `rulepack lint` uses project checks and selected packs.
 - Stop reports the same findings only once per session.
 - A run that fails or takes longer than `[hooks] timeout` (10 seconds by default) logs a warning and lets the agent continue.
 - Hooks read the pack sources from the cache. When a locked commit is not cached yet, the hook fetches it within that time budget, so run `rulepack packs lock` once after cloning to fill the cache up front.

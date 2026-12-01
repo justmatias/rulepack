@@ -12,6 +12,44 @@ def _isolate_temp_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
         monkeypatch.setenv(name, str(tmp_path))
 
 
+@pytest.fixture(autouse=True)
+def user_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    home = tmp_path / "home"
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(home))
+    return home
+
+
+@pytest.fixture
+def write_user_rule(user_home: Path, lint_sandbox: Path):
+    def write(rule_id: str) -> None:
+        rules = user_home / ".config" / "rulepack" / "lint" / "rules"
+        rules.mkdir(parents=True, exist_ok=True)
+        sample = (lint_sandbox / "lint" / "rules" / "sample-error.yml").read_text(
+            encoding="utf-8"
+        )
+        rule = "\n".join(
+            "message: Personal rule finding" if line.startswith("message:") else line
+            for line in sample.splitlines()
+        )
+        (rules / f"{rule_id}.yml").write_text(
+            rule.replace("id: sample-error", f"id: {rule_id}"), encoding="utf-8"
+        )
+
+    return write
+
+
+@pytest.fixture(params=["post-edit", "stop"])
+def hook_event(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture(params=[True, False])
+def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> None:
+    if not request.param:
+        (lint_sandbox / ".rulepack.toml").unlink()
+
+
 @pytest.fixture
 def run_hook(tmp_path: Path):
     def run(repository: Path, event: str, **payload: object):

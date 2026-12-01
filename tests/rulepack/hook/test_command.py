@@ -8,6 +8,52 @@ pytestmark = pytest.mark.usefixtures("_isolate_temp_directory")
 QUIET = (0, "", "")
 
 
+@pytest.mark.usefixtures("violating_target", "_configure_project")
+def test_hook_reports_personal_rule_when_user_rules_exist(
+    lint_sandbox, run_hook, write_user_rule, hook_event
+):
+    write_user_rule("personal-error")
+
+    result = run_hook(lint_sandbox, hook_event, tool_input={"file_path": "target.py"})
+
+    assert result.returncode == 2
+    assert "target.py:3: personal-error: Personal rule finding" in result.stderr
+
+
+@pytest.mark.usefixtures("violating_target")
+def test_hook_uses_project_rule_when_personal_rule_shares_id(
+    lint_sandbox, run_hook, write_user_rule
+):
+    write_user_rule("sample-error")
+
+    result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
+
+    assert result.returncode == 2
+    assert "target.py:3: sample-error: Sample error check" in result.stderr
+    assert "Personal rule finding" not in result.stderr
+
+
+@pytest.mark.usefixtures("violating_target")
+def test_lint_ignores_personal_rules_when_user_rules_exist(
+    lint_sandbox, run_rulepack, write_user_rule
+):
+    write_user_rule("personal-error")
+
+    result = run_rulepack(
+        "lint",
+        "--json",
+        "--files",
+        "target.py",
+        "--only",
+        "scan",
+        working_directory=lint_sandbox,
+    )
+
+    assert result.returncode == 1
+    assert "sample-error" in result.stdout
+    assert "personal-error" not in result.stdout
+
+
 @pytest.mark.usefixtures("violating_target")
 def test_post_edit_reports_finding_when_file_violates_rule(lint_sandbox, run_hook):
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
@@ -52,8 +98,9 @@ def test_post_edit_is_silent_when_file_is_not_scanned(
 
 
 def test_post_edit_is_silent_when_hooks_are_disabled(
-    lint_sandbox, run_hook, violating_target, append_config
+    lint_sandbox, run_hook, violating_target, append_config, write_user_rule
 ):
+    write_user_rule("personal-error")
     append_config("[hooks]\nenabled = false\n")
 
     result = run_hook(

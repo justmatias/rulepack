@@ -138,4 +138,6 @@ Every release moves the `v<major>` tag.
 
 ## Agent hooks
 
-`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex or Cursor hook payload on stdin. They run only in repos with `.rulepack.toml`. Post-edit scans the edited files; stop scans the changed files, and reports the same findings only once per session. Findings exit 2, which the agent shows to the model. A run that times out after `[hooks] timeout` seconds or fails logs a warning and lets the agent continue. A locked commit missing from the cache is fetched within that time. Set `[hooks] enabled = false` to turn them off for a repo.
+`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex or Cursor hook payload on stdin. Post-edit scans the edited files. Stop scans changed files in Git and reports the same findings only once per session. Findings exit 2, which the agent shows to the model. A run that times out after `[hooks] timeout` seconds or fails logs a warning and lets the agent continue. A locked commit missing from the cache is fetched within that time.
+
+Hooks run when the project has a `.rulepack.toml` or the user has a `~/.config/rulepack/lint/rules/` directory. Place personal ast-grep rule YAML files in that directory. Hooks scan with those rules alongside repo rules and selected packs. An active project rule with the same ID takes precedence. Set `[hooks] enabled = false` to turn off hooks for a repo. Personal rules are loaded exclusively by agent hooks.
