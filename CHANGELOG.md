@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v0.17.0 (2026-12-01)
+
+### Features
+
+- **hooks**: Support personal lint rules
+  ([`8f47b0d`](https://github.com/justmatias/rulepack/commit/8f47b0d5eabce6fbc1ca62b54067a3dc2ed8cce4))
+
+### Testing
+
+- **hooks**: Use action fixtures for personal rules
+  ([`40a0fb7`](https://github.com/justmatias/rulepack/commit/40a0fb7037508d562be94524048a3a5b37ad43a2))
+
+
 ## v0.16.0 (2026-11-30)
 
 ### Features
