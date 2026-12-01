@@ -76,6 +76,7 @@ Commit `.rulepack.toml` and `rulepack.lock` together. `rulepack lint` never writ
 
 - **Add a source.** Add a `[sources.<name>]` table, then run `rulepack packs lock`. It pins the new source and keeps the existing pins. A source is either a git repo (`git` and `ref`) or a local folder (`path`, relative to the config file). Path sources are not locked.
 - **Update a pin.** Change `ref` and run `rulepack packs lock`, or keep the ref and run `rulepack packs update` (every source) or `rulepack packs update mstack` (one) to re-resolve a branch or a moved tag.
+- **Preview an update.** Run `rulepack packs update --dry-run` to see the current and proposed commits, rule changes in selected packs, and any missing selected packs. The project config and lockfile stay unchanged.
 - **Adjust a check.** Turn one off or change its severity without leaving the pack:
 
   ```toml

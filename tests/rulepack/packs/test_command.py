@@ -6,7 +6,8 @@ from pathlib import Path
 import pytest
 
 from rulepack.packs import fetch
-from tests.rulepack.packs.helpers import read_head_commit
+
+from .helpers import publish_source, read_head_commit, write_source
 
 
 def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
@@ -46,6 +47,75 @@ def test_update_moves_the_pin_when_the_branch_has_a_new_commit(
         f'commit = "{read_head_commit(source_work)}"'
         in (locked_consumer / "rulepack.lock").read_text()
     )
+
+
+def test_update_previews_selected_rule_changes_when_the_branch_moves(
+    consumer: Path, source_work: Path, tmp_path: Path, run_rulepack
+):
+    write_source(
+        source_work,
+        {"python-core": ["sample-error"], "retired": ["sample-warning"]},
+    )
+    publish_source(source_work, tmp_path / "source.git")
+    config = consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace(
+            '"team/python-core"', '"team/python-core", "team/retired"'
+        ),
+        encoding="utf-8",
+    )
+    pinned = run_rulepack("packs", "lock", working_directory=consumer)
+    assert pinned.returncode == 0, pinned.stderr
+    previous = read_head_commit(source_work)
+    project_files = (config, consumer / "rulepack.lock")
+    before = [path.read_bytes() for path in project_files]
+
+    write_source(
+        source_work,
+        {"python-core": ["sample-error", "sample-warning"], "unselected": []},
+    )
+    rule = source_work / "lint" / "rules" / "sample-error.yml"
+    rule.write_text(
+        rule.read_text(encoding="utf-8").replace(
+            "severity: error", "severity: warning"
+        ),
+        encoding="utf-8",
+    )
+    publish_source(source_work, tmp_path / "source.git")
+
+    completed = run_rulepack(
+        "packs", "update", "--dry-run", "team", working_directory=consumer
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines() == [
+        f"team: {previous} -> {read_head_commit(source_work)}",
+        "  team/python-core:",
+        "    added: sample-warning",
+        "    changed: sample-error",
+        "  team/retired: missing from proposed commit",
+        "    removed: sample-warning",
+    ]
+    assert [path.read_bytes() for path in project_files] == before
+
+
+def test_update_reports_the_selected_pack_missing_when_the_manifest_is_deleted(
+    locked_consumer: Path, source_work: Path, tmp_path: Path, run_rulepack
+):
+    previous = read_head_commit(source_work)
+    (source_work / "packs.toml").unlink()
+    publish_source(source_work, tmp_path / "source.git")
+
+    completed = run_rulepack(
+        "packs", "update", "--dry-run", working_directory=locked_consumer
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines() == [
+        f"team: {previous} -> {read_head_commit(source_work)}",
+        "  team/python-core: missing from proposed commit",
+        "    removed: sample-error",
+    ]
 
 
 def test_update_fails_when_the_named_source_is_not_a_git_source(

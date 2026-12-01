@@ -12,7 +12,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack packs add SOURCE/PACK ... [--source NAME=URL@REF]` | Selects one or more packs, validates their names against the source manifests and locks the sources. With only `--source`, lists the supplied sources without writing config or lock files. |
 | `rulepack packs remove SOURCE/PACK ...` | Deselects packs and removes a source and its pin when its last selected pack is removed. |
 | `rulepack packs lock` | Pins every git source in `rulepack.lock` and fetches it. Pins whose `git` and `ref` still match the config are kept. |
-| `rulepack packs update [SOURCE ...]` | Re-resolves the refs of the named git sources (default: all) and rewrites their pins. |
+| `rulepack packs update [--dry-run] [SOURCE ...]` | Re-resolves the refs of the named git sources (default: all) and rewrites their pins. With `--dry-run`, shows old and proposed commits, added, removed or changed selected rules, and missing selected packs. The project config and lockfile stay unchanged. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
 | `rulepack config [--checks-dir DIR] [--json]` | Prints the resolved config and where each value comes from. |
 | `rulepack hook post-edit`, `rulepack hook stop` | Agent hooks (below). |
