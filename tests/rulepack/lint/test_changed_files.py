@@ -52,6 +52,24 @@ def test_fails_when_explicit_base_ref_is_missing(feature_repository):
         list_changed_files(feature_repository, base_ref="origin/missing")
 
 
+@pytest.fixture(params=["untracked", "changed", "staged"])
+def path_selection(request):
+    return request.param
+
+
+def test_lists_non_ascii_paths_when_git_quotes_paths(
+    feature_repository, path_selection
+):
+    path = feature_repository / "café.py"
+    path.write_text("x = 2\n", encoding="utf-8")
+    run_git(feature_repository, "config", "core.quotePath", "true")
+    if path_selection != "untracked":
+        run_git(feature_repository, "add", "--", path.name)
+
+    staged = path_selection == "staged"
+    assert list_changed_files(feature_repository, staged=staged) == [path]
+
+
 def test_falls_back_to_local_branch_when_default_base_ref_is_missing(
     feature_repository, commit
 ):

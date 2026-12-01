@@ -1,3 +1,4 @@
+import os
 import subprocess
 from pathlib import Path
 
@@ -6,25 +7,46 @@ class ChangedFilesError(Exception):
     pass
 
 
-def run_git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+def run_git(root: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(
         ["git", *arguments],
         cwd=root,
         capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
         check=False,
     )
 
 
-def read_git_lines(root: Path, *arguments: str) -> list[str]:
+def read_git_output(root: Path, *arguments: str) -> bytes:
     completed = run_git(root, *arguments)
     if completed.returncode != 0:
-        raise ChangedFilesError(
-            f"git {' '.join(arguments)} failed: {completed.stderr.strip()}"
-        )
-    return [line for line in completed.stdout.splitlines() if line]
+        message = completed.stderr.decode("utf-8", errors="replace").strip()
+        raise ChangedFilesError(f"git {' '.join(arguments)} failed: {message}")
+    return completed.stdout
+
+
+def read_git_paths(root: Path, command: str, *arguments: str) -> list[str]:
+    output = read_git_output(root, command, "-z", *arguments)
+    return [os.fsdecode(name) for name in output.split(b"\0") if name]
+
+
+def read_staged_blobs(root: Path) -> dict[Path, str]:
+    output = read_git_output(
+        root,
+        "diff",
+        "--cached",
+        "--raw",
+        "-z",
+        "--no-abbrev",
+        "--no-renames",
+        "--diff-filter=AMT",
+    )
+    fields = iter(output.split(b"\0")[:-1])
+    blobs = {}
+    for metadata, name in zip(fields, fields, strict=True):
+        _, mode, _, object_id, _ = metadata.split()
+        if mode in {b"100644", b"100755"}:
+            blobs[root / os.fsdecode(name)] = object_id.decode("ascii")
+    return blobs
 
 
 def ref_exists(root: Path, ref: str) -> bool:
@@ -55,7 +77,7 @@ def resolve_diff_base(root: Path, base_ref: str | None, explicit: bool) -> str:
     if base_ref is not None:
         merge_base = run_git(root, "merge-base", base_ref, "HEAD")
         if merge_base.returncode == 0:
-            return merge_base.stdout.strip()
+            return merge_base.stdout.decode("ascii").strip()
         if explicit:
             raise ChangedFilesError(
                 f"no merge base between '{base_ref}' and HEAD (shallow clone?)."
@@ -71,27 +93,23 @@ def list_changed_files(
     staged: bool = False,
     extensions: list[str] | None = None,
 ) -> list[Path]:
-    """Changed files that still exist, as absolute paths, sorted.
+    """Changed files as absolute paths, sorted.
 
     Without `staged`: committed changes since the merge base with the base ref,
     uncommitted changes, and untracked files. If the default base has no merge
     base, compare against HEAD (or include staged files before the first commit).
-    An explicit base must resolve. With `staged`: only the staged files.
+    An explicit base must resolve. With `staged`: regular files in the index.
     """
     if staged:
-        names = read_git_lines(
-            root, "diff", "--cached", "--name-only", "--diff-filter=ACMR"
-        )
+        paths = set(read_staged_blobs(root))
     else:
         resolved = resolve_base_ref(root, base_ref, default_base_ref)
         base = resolve_diff_base(root, resolved, explicit=base_ref is not None)
-        names = read_git_lines(
+        names = read_git_paths(
             root, "diff", "--name-only", "--diff-filter=ACMR", base, "--"
         )
-        names += read_git_lines(root, "ls-files", "--others", "--exclude-standard")
-    paths = {root / name for name in names}
+        names += read_git_paths(root, "ls-files", "--others", "--exclude-standard")
+        paths = {root / name for name in names if (root / name).is_file()}
     return sorted(
-        path
-        for path in paths
-        if path.is_file() and (extensions is None or path.suffix in extensions)
+        path for path in paths if extensions is None or path.suffix in extensions
     )

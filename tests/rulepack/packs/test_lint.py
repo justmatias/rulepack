@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.packs import fetch
+from tests.rulepack.helpers import run_git
 from tests.rulepack.packs.helpers import publish_source, write_source
 
 
@@ -236,6 +237,26 @@ def test_lint_scans_changed_files_with_pack_checks_when_asked_for_changes(
 
     assert exit_code == 1
     assert {finding["file"] for finding in report["scan"]["findings"]} == {"added.py"}
+
+
+@pytest.fixture(params=["added.py", "before\u2028after.py"])
+def staged_filename(request):
+    return request.param
+
+
+def test_lint_scans_index_content_when_a_file_is_partially_staged(
+    locked_consumer: Path, scan, staged_filename
+):
+    path = locked_consumer / staged_filename
+    path.write_bytes((locked_consumer / "target.py").read_bytes())
+    run_git(locked_consumer, "add", "--", path.name)
+    path.write_text("pass\n", encoding="utf-8")
+
+    exit_code, report = scan(locked_consumer, "--changed", "--staged")
+
+    assert exit_code == 1
+    assert {finding["file"] for finding in report["scan"]["findings"]} == {path.name}
+    assert path.read_text(encoding="utf-8") == "pass\n"
 
 
 @pytest.mark.usefixtures("_write_pack_rule_without_id")

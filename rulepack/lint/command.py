@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import sysconfig
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
@@ -19,7 +20,12 @@ from rulepack.config import ConfigError, ResolvedConfig, StrictModel, resolve_co
 from rulepack.packs.manifest import MANIFEST_FILE_NAME
 from rulepack.packs.sources import load_packs
 
-from .changed_files import ChangedFilesError, list_changed_files
+from .changed_files import (
+    ChangedFilesError,
+    list_changed_files,
+    read_git_output,
+    read_staged_blobs,
+)
 from .merged_sgconfig import open_sgconfig
 from .source_packs import check_source_packs
 
@@ -52,6 +58,7 @@ class LintRun(StrictModel):
     config: ResolvedConfig
     mode: Mode = "full"
     files: list[Path] = Field(default_factory=list)
+    staged_blobs: dict[Path, str] = Field(default_factory=dict)
     json_output: bool = False
     # The ast-grep config to run; None when there are no checks to run.
     sgconfig: Path | None = None
@@ -179,6 +186,20 @@ def build_scan_arguments(run: LintRun) -> list[str]:
     return ["--", *[os.path.relpath(path, run.config.root) for path in run.files]]
 
 
+def write_staged_snapshot(run: LintRun, directory: Path) -> Path:
+    git_root = run.config.git_root
+    assert git_root is not None
+    for path in run.files:
+        target = directory / path.relative_to(git_root)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(
+            read_git_output(git_root, "cat-file", "blob", run.staged_blobs[path])
+        )
+    scan_root = directory / run.config.root.relative_to(git_root)
+    scan_root.mkdir(parents=True, exist_ok=True)
+    return scan_root
+
+
 def run_scan_step(run: LintRun) -> StepResult:
     if run.mode != "full" and not run.files:
         return StepResult(ok=True, skipped="no changed files to scan")
@@ -188,17 +209,22 @@ def run_scan_step(run: LintRun) -> StepResult:
     command = [find_tool("ast-grep"), "scan", "-c", str(sgconfig)]
     if run.json_output:
         command.append("--json=stream")
-    completed = run_tool(
-        [*command, *build_scan_arguments(run)],
-        run.config.root,
-        capture_output=True,
-    )
+    with contextlib.ExitStack() as stack:
+        scan_root = run.config.root
+        if run.staged_blobs:
+            directory = stack.enter_context(tempfile.TemporaryDirectory())
+            scan_root = write_staged_snapshot(run, Path(directory))
+        completed = run_tool(
+            [*command, *build_scan_arguments(run)],
+            scan_root,
+            capture_output=True,
+        )
     ok = completed.returncode == 0 and not completed.stdout.strip()
     if not run.json_output:
         write_scan_diagnostics(completed)
         return StepResult(ok=ok)
     findings: list[ScanFinding | str] = [
-        parse_scan_finding(line) for line in completed.stdout.splitlines() if line
+        parse_scan_finding(line) for line in completed.stdout.split("\n") if line
     ]
     if completed.returncode and not findings:
         findings = [*collect_output_lines(completed)]
@@ -320,11 +346,25 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
         return LintRun(config=config, json_output=arguments.json)
     if config.git_root is None:
         raise LintError("--changed needs a git repository")
+    if arguments.staged:
+        extensions = config.values.scan.extensions
+        staged_blobs = {
+            path: object_id
+            for path, object_id in read_staged_blobs(config.git_root).items()
+            if (extensions is None or path.suffix in extensions)
+            and not is_excluded(path, config)
+        }
+        return LintRun(
+            config=config,
+            mode="changed",
+            files=sorted(staged_blobs),
+            staged_blobs=staged_blobs,
+            json_output=arguments.json,
+        )
     changed = list_changed_files(
         config.git_root,
         base_ref=arguments.base_ref,
         default_base_ref=config.values.changed.base_ref,
-        staged=arguments.staged,
     )
     return LintRun(
         config=config,
