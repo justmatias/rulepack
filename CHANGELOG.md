@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.20.0 (2026-12-02)
+
+### Features
+
+- **config**: Explain effective lint rules
+  ([`ca28bf2`](https://github.com/justmatias/rulepack/commit/ca28bf27ffd5f4e80baa46e1beed74d3c8b4500b))
+
+
 ## v0.19.1 (2026-12-02)
 
 ### Bug Fixes
