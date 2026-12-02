@@ -105,6 +105,26 @@ def test_files_skips_scan_when_extension_is_not_scanned(run_lint, lint_sandbox: 
     assert report["scan"]["skipped"] == "no changed files to scan"
 
 
+def test_scan_reports_javascript_when_extensions_are_unset(
+    run_lint, lint_sandbox: Path, scan_mode_arguments: tuple[str, ...]
+):
+    (lint_sandbox / ".rulepack.toml").write_text(
+        '[fixtures]\ninvalid = ["invalid"]\n', encoding="utf-8"
+    )
+    (lint_sandbox / "lint" / "rules" / "sample-js.yml").write_text(
+        "id: sample-js\nlanguage: JavaScript\nseverity: error\nmessage: Sample check\n"
+        'rule:\n  pattern: "debugger;"\n',
+        encoding="utf-8",
+    )
+    (lint_sandbox / "example.js").write_text("debugger;\n", encoding="utf-8")
+    (lint_sandbox / "--help").touch()
+
+    exit_code, report = run_lint("--only", "scan", *scan_mode_arguments)
+
+    assert exit_code == 1
+    assert {finding["rule"] for finding in report["scan"]["findings"]} == {"sample-js"}
+
+
 def test_files_scan_fails_when_file_has_a_warning(
     run_lint, lint_sandbox: Path, sample_warning_file: Path
 ):

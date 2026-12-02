@@ -52,7 +52,7 @@ rulepack lint [--changed [--base-ref REF] [--staged] | --files FILE ...]
 
 Use [ast-grep rule tests](https://ast-grep.github.io/guide/test-rule.html) to verify how an individual rule matches code snippets. To migrate a fixture that only tests matching, move its code to a YAML test with the rule's `id` and a `valid` or `invalid` list. Put the YAML test in `<checks_dir>/rule-tests/`, or use a directory listed under `testConfigs` in a custom `sgconfig.yml`. Run `rulepack lint --only test`, then remove the old file and its fixture declaration if nothing else uses them. Keep real-file fixtures when you need to verify scan behavior such as path filters or which checks run with the selected packs.
 
-- **Modes.** The scan fails on findings at every enabled severity. By default it scans the whole repo, including hidden directories, subject to ast-grep's ignore files and Rulepack's exclusions. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files). `--files` scans the given files, keeping only those that exist, have an extension in `[scan].extensions` (`.py` by default) and match no `[scan].exclude` glob or `[fixtures].invalid` path.
+- **Modes.** The scan fails on findings at every enabled severity. By default it scans the whole repo, including hidden directories, subject to ast-grep's ignore files and Rulepack's exclusions. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files). `--files` scans the given files. Both targeted modes keep existing files that match no `[scan].exclude` glob or `[fixtures].invalid` path. By default ast-grep determines which languages to scan. Set `[scan].extensions` to limit the file extensions in targeted scans.
 - **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
 - **All steps run**, even after a failure. The exit code is 1 if any failed, 2 for a usage, config, lock or git error. `--json` prints `{step: {ok, skipped, findings}}`.
 - **Tools.** ast-grep comes from the environment rulepack runs in.
@@ -78,7 +78,7 @@ severity = {}                    # check ID = "error" | "warning" | "info" | "hi
 
 [scan]
 exclude = []                     # globs every scan skips
-extensions = [".py"]             # what --changed, --files and the hooks scan
+extensions = [".py"]             # optional filter for --changed, --files and hooks
 
 [fixtures]
 invalid = []                     # folders or files of code that must break the checks
