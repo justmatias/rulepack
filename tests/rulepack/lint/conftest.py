@@ -24,6 +24,11 @@ def sample_error_file(sample_repository: Path) -> Path:
     return sample_repository / "invalid" / "sample_error.py"
 
 
+@pytest.fixture(params=["untracked", "changed", "staged"])
+def path_selection(request):
+    return request.param
+
+
 @pytest.fixture
 def sample_warning_file(sample_repository: Path) -> Path:
     return sample_repository / "invalid" / "sample_warning.py"
