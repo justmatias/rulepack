@@ -76,6 +76,7 @@ Commit `.rulepack.toml` and `rulepack.lock` together. `rulepack lint` never writ
 
 - **Add a source.** Add a `[sources.<name>]` table, then run `rulepack packs lock`. It pins the new source and keeps the existing pins. A source is either a git repo (`git` and `ref`) or a local folder (`path`, relative to the config file). Path sources are not locked.
 - **Update a pin.** Change `ref` and run `rulepack packs lock`, or keep the ref and run `rulepack packs update` (every source) or `rulepack packs update mstack` (one) to re-resolve a branch or a moved tag.
+- **Preview an update.** Run `rulepack packs update --dry-run` to see the current and proposed commits, rule changes in selected packs, and any missing selected packs. The project config and lockfile stay unchanged.
 - **Adjust a check.** Turn one off or change its severity without leaving the pack:
 
   ```toml
@@ -91,7 +92,7 @@ Commit `.rulepack.toml` and `rulepack.lock` together. `rulepack lint` never writ
 ```yaml
 repos:
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.18.2   # a release tag; init writes the installed version
+    rev: v0.19.0   # a release tag; init writes the installed version
     hooks:
       - id: rulepack-lint    # ast-grep scan of the staged files; warnings fail too
       - id: rulepack-rules   # the rule tests, when a YAML file changes
@@ -121,7 +122,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: justmatias/rulepack@v0.18.2
+      - uses: justmatias/rulepack@v0.19.0
         with:
           mode: full
 ```
@@ -131,7 +132,7 @@ The default `mode` is `full`, and `both` is an alias for `full`. To scan only ch
 On other CI providers, call the CLI directly.
 
 ```bash
-uvx --from git+https://github.com/justmatias/rulepack@v0.18.2 rulepack lint
+uvx --from git+https://github.com/justmatias/rulepack@v0.19.0 rulepack lint
 ```
 
 ### 6. Check agent edits as they happen

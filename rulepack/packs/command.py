@@ -13,6 +13,7 @@ from rulepack.config import (
 )
 from rulepack.packs.lock import Lock, read_lock, write_lock
 from rulepack.packs.manifest import load_manifest
+from rulepack.packs.preview import render_update_preview
 from rulepack.packs.selection import (
     add_packs,
     add_source_option,
@@ -89,6 +90,9 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         "update", help="Re-resolve the refs of these sources (default: all)."
     )
     update.add_argument("sources", nargs="*", metavar="SOURCE")
+    update.add_argument(
+        "--dry-run", action="store_true", help="Preview pin and selected rule changes."
+    )
     listing = commands.add_parser("list", help="List every source's packs and checks.")
     listing.add_argument("--json", action="store_true")
     add = commands.add_parser("add", help="Select packs and lock their sources.")
@@ -136,6 +140,9 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
         else set()
     )
     selected_only = arguments.command == "update" and bool(arguments.sources)
+    if arguments.command == "update" and arguments.dry_run:
+        sys.stdout.write(render_update_preview(config, update))
+        return 0
     lock = lock_sources(config, update, selected_only=selected_only)
     write_lock(config.lock_file, lock)
     logger.info("packs: locked %d source(s) in %s", len(lock.sources), config.lock_file)
