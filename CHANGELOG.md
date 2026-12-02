@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.18.1 (2026-12-02)
+
+### Bug Fixes
+
+- **lint**: Require findings for each invalid fixture
+  ([`d10999f`](https://github.com/justmatias/rulepack/commit/d10999f1708c97029f5e80e368b93f3ad1cfecd8))
+
+
 ## v0.18.0 (2026-12-02)
 
 ### Bug Fixes
