@@ -2,6 +2,24 @@
 
 <!-- version list -->
 
+## v0.19.0 (2026-12-02)
+
+### Bug Fixes
+
+- **lint**: Require findings for each invalid fixture
+  ([#58](https://github.com/justmatias/rulepack/pull/58),
+  [`f329887`](https://github.com/justmatias/rulepack/commit/f3298874cd1888b21a156a0a3a08461d85f45fad))
+
+- **lint**: Scan all supported languages by default
+  ([#59](https://github.com/justmatias/rulepack/pull/59),
+  [`c318dfd`](https://github.com/justmatias/rulepack/commit/c318dfd9439cf9e5b63b1844d124b1c5f5bcf330))
+
+### Features
+
+- **packs**: Preview selected rule changes before updating pins
+  ([`c9cd8bc`](https://github.com/justmatias/rulepack/commit/c9cd8bcbb1873b262321f8152aea7b5e973d04c3))
+
+
 ## v0.18.2 (2026-12-02)
 
 ### Bug Fixes

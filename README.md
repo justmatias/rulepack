@@ -92,7 +92,7 @@ Commit `.rulepack.toml` and `rulepack.lock` together. `rulepack lint` never writ
 ```yaml
 repos:
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.18.2   # a release tag; init writes the installed version
+    rev: v0.19.0   # a release tag; init writes the installed version
     hooks:
       - id: rulepack-lint    # ast-grep scan of the staged files; warnings fail too
       - id: rulepack-rules   # the rule tests, when a YAML file changes
@@ -122,7 +122,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: justmatias/rulepack@v0.18.2
+      - uses: justmatias/rulepack@v0.19.0
         with:
           mode: full
 ```
@@ -132,7 +132,7 @@ The default `mode` is `full`, and `both` is an alias for `full`. To scan only ch
 On other CI providers, call the CLI directly.
 
 ```bash
-uvx --from git+https://github.com/justmatias/rulepack@v0.18.2 rulepack lint
+uvx --from git+https://github.com/justmatias/rulepack@v0.19.0 rulepack lint
 ```
 
 ### 6. Check agent edits as they happen
