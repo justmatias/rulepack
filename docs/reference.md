@@ -14,8 +14,22 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack packs lock` | Pins every git source in `rulepack.lock` and fetches it. Pins whose `git` and `ref` still match the config are kept. |
 | `rulepack packs update [--dry-run] [SOURCE ...]` | Re-resolves the refs of the named git sources (default: all) and rewrites their pins. With `--dry-run`, shows old and proposed commits, added, removed or changed selected rules, and missing selected packs. The project config and lockfile stay unchanged. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
-| `rulepack config [--checks-dir DIR] [--json]` | Prints the resolved config and where each value comes from. |
+| `rulepack config [--checks-dir DIR] [--rules] [--json]` | Prints the resolved config and where each value comes from. |
 | `rulepack hook post-edit`, `rulepack hook stop` | Agent hooks (below). |
+
+Add `--rules` to see the rules resolved for project lint. Each entry shows the
+rule ID, its project file or `source/pack` origin, the locked commit for a git
+pack, and either its effective severity or the reason it is inactive. A project
+rule that replaces a pack rule produces two entries with the same ID. The view
+can fetch selected locked sources, just like lint. Personal rules are scoped to
+agent hooks.
+
+When several project files declare the same ID and ast-grep loads only one,
+the view marks the origin as ambiguous because ast-grep reports the active ID
+and severity without its file path.
+
+With `--rules --json`, the top-level `rules` array contains entries with `id`,
+`origin`, `commit`, `severity`, and `reason`. Inapplicable fields are `null`.
 
 ### `rulepack init`
 

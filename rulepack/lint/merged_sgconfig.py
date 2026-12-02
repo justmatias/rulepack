@@ -1,7 +1,7 @@
 import contextlib
 import logging
 import tempfile
-from collections.abc import Generator
+from collections.abc import Generator, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +26,7 @@ class PackCheck(StrictModel):
     pack: str
     document: dict[str, Any]
     test_directories: tuple[Path, ...]
+    commit: str | None
 
 
 def read_local_sgconfig(path: Path) -> dict[str, Any]:
@@ -41,14 +42,18 @@ def read_local_sgconfig(path: Path) -> dict[str, Any]:
     return data
 
 
-def collect_local_check_ids(data: dict[str, Any]) -> set[str]:
-    return {
-        entry["id"]
-        for directory in data.get("ruleDirs", [])
-        for path in list_rule_yaml(Path(directory))
-        for entry in read_rule_documents(path)
-        if isinstance(entry, dict) and isinstance(entry.get("id"), str)
-    }
+def iter_local_checks(
+    data: dict[str, Any], *, skip_unreadable: bool = False
+) -> Iterator[tuple[Path, dict[str, Any]]]:
+    for directory in data.get("ruleDirs", []):
+        for path in list_rule_yaml(Path(directory)):
+            try:
+                for entry in read_rule_documents(path):
+                    if isinstance(entry, dict) and isinstance(entry.get("id"), str):
+                        yield path, entry
+            except (OSError, UnicodeError, yaml.YAMLError):
+                if not skip_unreadable:
+                    raise
 
 
 def collect_pack_checks(packs: list[Pack]) -> dict[str, PackCheck]:
@@ -66,21 +71,31 @@ def collect_pack_checks(packs: list[Pack]) -> dict[str, PackCheck]:
                 pack=qualified,
                 document=document,
                 test_directories=pack.test_directories,
+                commit=pack.commit,
             )
     return checks
 
 
-def select_pack_check_ids(
+def resolve_pack_exclusions(
     checks: dict[str, PackCheck], local_ids: set[str], overrides: PackOverrides
-) -> set[str]:
-    """The pack checks to run: not disabled, and not replaced by the repo's own."""
+) -> dict[str, str]:
     if unknown := (set(overrides.disable) | overrides.severity.keys()) - checks.keys():
         raise ConfigError(
             f"pack_overrides: unknown checks: {', '.join(sorted(unknown))}"
         )
-    for check_id in sorted(local_ids & checks.keys()):
-        logger.info("lint: the repo's check %s replaces the pack check", check_id)
-    return checks.keys() - local_ids - set(overrides.disable)
+    return {
+        **dict.fromkeys(overrides.disable, "disabled by pack_overrides.disable"),
+        **dict.fromkeys(local_ids & checks.keys(), "replaced by a project rule"),
+    }
+
+
+def apply_pack_severity(
+    document: dict[str, Any], overrides: PackOverrides
+) -> dict[str, Any]:
+    check_id = document["id"]
+    if check_id in overrides.severity:
+        return {**document, "severity": overrides.severity[check_id]}
+    return document
 
 
 def write_pack_checks(
@@ -91,9 +106,7 @@ def write_pack_checks(
 ) -> None:
     directory.mkdir()
     for index, check_id in enumerate(sorted(selected)):
-        document = dict(checks[check_id].document)
-        if check_id in overrides.severity:
-            document["severity"] = overrides.severity[check_id]
+        document = apply_pack_severity(checks[check_id].document, overrides)
         (directory / f"{index}.yml").write_text(
             yaml.safe_dump(document), encoding="utf-8"
         )
@@ -150,7 +163,11 @@ def add_pack_checks(
     """
     checks = collect_pack_checks(packs)
     overrides = config.values.pack_overrides
-    selected = select_pack_check_ids(checks, collect_local_check_ids(data), overrides)
+    local_ids = {document["id"] for _, document in iter_local_checks(data)}
+    exclusions = resolve_pack_exclusions(checks, local_ids, overrides)
+    for check_id in sorted(local_ids & checks.keys()):
+        logger.info("lint: the repo's check %s replaces the pack check", check_id)
+    selected = checks.keys() - exclusions.keys()
     write_pack_checks(directory / "rules", checks, selected, overrides)
     merged = {**data, "ruleDirs": [*data.get("ruleDirs", []), str(directory / "rules")]}
     if include_tests:
@@ -165,7 +182,7 @@ def add_pack_checks(
 def add_user_checks(
     data: dict[str, Any], directory: Path, user_rules: Path
 ) -> dict[str, Any]:
-    project_ids = collect_local_check_ids(data)
+    project_ids = {document["id"] for _, document in iter_local_checks(data)}
     directory.mkdir()
     for index, path in enumerate(list_rule_yaml(user_rules)):
         documents = []
@@ -183,6 +200,14 @@ def add_user_checks(
                 yaml.safe_dump_all(documents), encoding="utf-8"
             )
     return {**data, "ruleDirs": [*data.get("ruleDirs", []), str(directory)]}
+
+
+def load_local_sgconfig(config: ResolvedConfig, local: Path | None) -> dict[str, Any]:
+    if local is not None:
+        return read_local_sgconfig(local)
+    return build_conventional_sgconfig(
+        config.values.checks_dir, required=config.sources["checks_dir"] != "default"
+    )
 
 
 @contextlib.contextmanager
@@ -203,13 +228,7 @@ def open_sgconfig(
     if local is not None and not packs and user_rules is None:
         yield local
         return
-    data = (
-        read_local_sgconfig(local)
-        if local
-        else build_conventional_sgconfig(
-            values.checks_dir, required=config.sources["checks_dir"] != "default"
-        )
-    )
+    data = load_local_sgconfig(config, local)
     if not data and not packs and user_rules is None:
         yield None
         return
