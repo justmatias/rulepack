@@ -25,7 +25,7 @@ uv run pre-commit install   # installs the pre-commit and the commit-msg hooks
 
    ```bash
    uv run poe lint   # every pre-commit hook on every file
-   uv run poe test   # pytest, skipping the slow tests
+   uv run poe test   # pytest with coverage (90% minimum), skipping the slow tests
    ```
 
    CI also runs the slow tests (`uv run pytest -m slow`), which install rulepack from scratch.
