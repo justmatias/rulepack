@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.18.2 (2026-12-02)
+
+### Bug Fixes
+
+- **lint**: Scan all supported languages by default
+  ([`d328072`](https://github.com/justmatias/rulepack/commit/d3280726e73e45df51832a7cb3c87296a3c058c3))
+
+
 ## v0.18.1 (2026-12-02)
 
 ### Bug Fixes

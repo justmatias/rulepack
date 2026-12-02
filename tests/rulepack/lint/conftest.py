@@ -45,6 +45,19 @@ def run_lint(run_rulepack, lint_sandbox: Path):
     return run
 
 
+@pytest.fixture(
+    params=[
+        (),
+        ("--changed", "--base-ref", "main"),
+        ("--files", "example.js", "./--help"),
+    ],
+    ids=["full", "changed", "files"],
+)
+def scan_mode_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
+    arguments: tuple[str, ...] = request.param
+    return arguments
+
+
 @pytest.fixture
 def _clean_invalid_fixtures(lint_sandbox: Path) -> None:
     for path in (lint_sandbox / "invalid").rglob("*.py"):
