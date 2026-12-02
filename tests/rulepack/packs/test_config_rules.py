@@ -1,0 +1,64 @@
+import json
+import tomllib
+
+import pytest
+
+
+def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(
+    run_rulepack, locked_consumer, append_config, lock_text, scan
+):
+    append_config('\n[pack_overrides]\nseverity = { sample-error = "warning" }\n')
+
+    completed = run_rulepack(
+        "config", "--rules", "--json", working_directory=locked_consumer
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    commit = tomllib.loads(lock_text)["sources"]["team"]["commit"]
+    assert json.loads(completed.stdout)["rules"] == [
+        {
+            "id": "sample-error",
+            "origin": "team/python-core",
+            "commit": commit,
+            "severity": "warning",
+            "reason": None,
+        }
+    ]
+    _, report = scan(locked_consumer)
+    assert [finding["severity"] for finding in report["scan"]["findings"]] == [
+        "warning"
+    ]
+
+
+def test_config_explains_why_a_pack_rule_is_inactive_when_disabled(
+    run_rulepack, locked_consumer, append_config
+):
+    append_config('\n[pack_overrides]\ndisable = ["sample-error"]\n')
+
+    completed = run_rulepack("config", "--rules", working_directory=locked_consumer)
+
+    assert completed.returncode == 0, completed.stderr
+    assert "disabled by pack_overrides.disable" in completed.stdout
+
+
+@pytest.mark.usefixtures("_write_local_check_with_pack_id")
+def test_config_reports_both_origins_when_a_project_rule_replaces_a_pack_rule(
+    run_rulepack, locked_consumer
+):
+    completed = run_rulepack(
+        "config", "--rules", "--json", working_directory=locked_consumer
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    project_rule, pack_rule = json.loads(completed.stdout)["rules"]
+    assert project_rule == {
+        "id": "sample-error",
+        "origin": "lint/rules/local.yml",
+        "commit": None,
+        "severity": "error",
+        "reason": None,
+    }
+    assert pack_rule["id"] == project_rule["id"]
+    assert pack_rule["origin"] == "team/python-core"
+    assert pack_rule["severity"] is None
+    assert pack_rule["reason"] == "replaced by a project rule"

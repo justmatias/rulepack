@@ -32,6 +32,7 @@ class Pack(StrictModel):
     name: str
     checks: dict[str, dict[str, Any]]
     test_directories: tuple[Path, ...]
+    commit: str | None = None
 
 
 class SourceChecks(StrictModel):
@@ -164,7 +165,12 @@ def lock_sources(
 
 
 def build_pack(
-    source: str, name: str, manifest: Manifest, discovered: SourceChecks
+    source: str,
+    name: str,
+    manifest: Manifest,
+    discovered: SourceChecks,
+    *,
+    commit: str | None = None,
 ) -> Pack:
     if name not in manifest.packs:
         raise ConfigError(f"source {source!r} has no pack {name!r}")
@@ -180,6 +186,7 @@ def build_pack(
         name=name,
         checks=checks,
         test_directories=discovered.test_directories,
+        commit=commit,
     )
 
 
@@ -207,5 +214,8 @@ def load_packs(config: ResolvedConfig) -> list[Pack]:
         resolved = resolve_source(source, config.values.sources[source], lock)
         manifest = load_manifest(resolved.root)
         discovered = discover_source_checks(resolved.root)
-        packs.extend(build_pack(source, name, manifest, discovered) for name in names)
+        packs.extend(
+            build_pack(source, name, manifest, discovered, commit=resolved.commit)
+            for name in names
+        )
     return packs
