@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v0.19.1 (2026-12-02)
+
+### Bug Fixes
+
+- **lint**: Scan staged files from the Git index
+  ([`50ac7c9`](https://github.com/justmatias/rulepack/commit/50ac7c9860a00a68ab98c9219a4d2a714d5058bd))
+
+### Testing
+
+- **lint**: Move staged scan fixtures to conftest
+  ([`394084c`](https://github.com/justmatias/rulepack/commit/394084c2fa252b3b1a50c432d08c0bbd64463263))
+
+
 ## v0.19.0 (2026-12-02)
 
 ### Bug Fixes
