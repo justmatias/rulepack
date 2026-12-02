@@ -26,8 +26,12 @@ def sample_error_file(sample_repository: Path) -> Path:
 
 @pytest.fixture
 def sample_warning_file(sample_repository: Path) -> Path:
-    """Breaks sample-warning, which the full scan tolerates."""
     return sample_repository / "invalid" / "sample_warning.py"
+
+
+@pytest.fixture(params=[(), ("--changed",)], ids=["full", "changed"])
+def scan_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
+    return request.param
 
 
 @pytest.fixture

@@ -2,6 +2,17 @@
 
 <!-- version list -->
 
+## v0.18.0 (2026-12-02)
+
+### Bug Fixes
+
+- **action**: Avoid duplicate validation in both mode
+  ([`1fa0606`](https://github.com/justmatias/rulepack/commit/1fa0606ea61f33d56c9ba4716a0f392a48a7a3fd))
+
+- **lint**: Fail on warnings and scan the repository once
+  ([`3c906e2`](https://github.com/justmatias/rulepack/commit/3c906e219ff4634647fea6ac93425ccd0dd103d0))
+
+
 ## v0.17.0 (2026-12-01)
 
 ### Features

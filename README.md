@@ -91,7 +91,7 @@ Commit `.rulepack.toml` and `rulepack.lock` together. `rulepack lint` never writ
 ```yaml
 repos:
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.17.0   # a release tag; init writes the installed version
+    rev: v0.18.0   # a release tag; init writes the installed version
     hooks:
       - id: rulepack-lint    # ast-grep scan of the staged files; warnings fail too
       - id: rulepack-rules   # the rule tests, when a YAML file changes
@@ -108,7 +108,7 @@ rulepack ships no commit-msg hook. Its hooks declare no stage, so they run at ev
 
 ### 5. Run in CI
 
-`rulepack init --ci github` writes this workflow (shortened here). The action runs the full scan, and on pull requests also the scan of the changed files, where warnings fail too. It needs the full history to find the base branch:
+`rulepack init --ci github` writes this workflow (shortened here). The action runs full lint once on pushes and pull requests. Scan findings fail lint at every severity.
 
 ```yaml
 on:
@@ -121,19 +121,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: justmatias/rulepack@v0.18.0
         with:
-          fetch-depth: 0
-      - uses: justmatias/rulepack@v0.17.0
+          mode: full
 ```
 
-Inputs: `mode` (`full`, `changed` or `both`; the default is `both` on pull requests and `full` otherwise), `base-ref` (default `origin/<the pull request's base branch>`), `rulepack-version` (default the action's own ref), `python-version` and `working-directory`.
+The default `mode` is `full`, and `both` is an alias for `full`. To scan only changed files, set `mode: changed` and check out with `fetch-depth: 0`. The `base-ref` input defaults to `origin/<the pull request's base branch>`. The action also accepts `rulepack-version` (default the action's own ref), `python-version`, and `working-directory`.
 
-On other CI providers, call the CLI directly. The changed-files scan needs the base branch and the history back to the merge base, so check out the full history and fetch the target branch:
+On other CI providers, call the CLI directly.
 
 ```bash
-uvx --from git+https://github.com/justmatias/rulepack@v0.17.0 rulepack lint
-# On a merge request, also scan the changed files with warnings failing:
-uvx --from git+https://github.com/justmatias/rulepack@v0.17.0 rulepack lint --changed --base-ref origin/main
+uvx --from git+https://github.com/justmatias/rulepack@v0.18.0 rulepack lint
 ```
 
 ### 6. Check agent edits as they happen

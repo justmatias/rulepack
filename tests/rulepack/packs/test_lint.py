@@ -27,14 +27,14 @@ def test_lint_passes_when_the_pack_check_is_disabled(
     assert (exit_code, report["scan"]["findings"]) == (0, [])
 
 
-def test_lint_applies_the_severity_override_when_one_is_set(
+def test_lint_fails_when_a_pack_finding_is_overridden_to_warning(
     locked_consumer, append_config, scan
 ):
     append_config('\n[pack_overrides]\nseverity = { sample-error = "warning" }\n')
 
     exit_code, report = scan(locked_consumer)
 
-    assert exit_code == 0
+    assert (exit_code, report["scan"]["ok"]) == (1, False)
     assert [finding["severity"] for finding in report["scan"]["findings"]] == [
         "warning"
     ]

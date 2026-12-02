@@ -1,14 +1,13 @@
 name: rulepack lint
 description: >-
-  Run rulepack lint in any repo: the full scan, and on pull requests the
-  changed-files scan where warnings fail too. The caller checks out the code
-  with fetch-depth 0.
+  Run rulepack lint in any repo. Findings fail the scan at every severity.
+  For changed mode, check out the code with fetch-depth 0.
 author: justmatias
 
 inputs:
   mode:
     description: >-
-      full, changed or both. Default: both on pull_request, full otherwise.
+      full or changed. Default: full. both is an alias for full.
     required: false
     default: ""
   base-ref:
@@ -48,24 +47,21 @@ runs:
         INPUT_MODE: ${{ inputs.mode }}
         INPUT_BASE_REF: ${{ inputs.base-ref }}
         INPUT_VERSION: ${{ inputs.rulepack-version }}
-        EVENT_NAME: ${{ github.event_name }}
         PR_BASE_REF: ${{ github.base_ref }}
         ACTION_REPOSITORY: ${{ github.action_repository }}
         ACTION_REF: ${{ github.action_ref }}
         ACTION_PATH: ${{ github.action_path }}
       run: |
         set -euo pipefail
-        mode="$INPUT_MODE"
-        if [[ -z "$mode" ]]; then
-          if [[ "$EVENT_NAME" == "pull_request" ]]; then mode="both"; else mode="full"; fi
-        fi
+        mode="${INPUT_MODE:-full}"
         case "$mode" in
-          full|changed|both) ;;
+          both) mode="full" ;;
+          full|changed) ;;
           *) echo "rulepack lint action: mode must be full, changed or both, not '$mode'" >&2; exit 1 ;;
         esac
         base_ref="$INPUT_BASE_REF"
         if [[ -z "$base_ref" && -n "$PR_BASE_REF" ]]; then base_ref="origin/$PR_BASE_REF"; fi
-        if [[ "$mode" != "full" && -z "$base_ref" ]]; then
+        if [[ "$mode" == "changed" && -z "$base_ref" ]]; then
           echo "rulepack lint action: mode '$mode' needs base-ref outside pull requests" >&2
           exit 1
         fi
@@ -84,24 +80,19 @@ runs:
           echo "source=$source"
         } >> "$GITHUB_OUTPUT"
 
-    - name: rulepack lint (full scan)
-      if: steps.resolve.outputs.mode != 'changed'
-      shell: bash
-      working-directory: ${{ inputs.working-directory }}
-      env:
-        RULEPACK_SOURCE: ${{ steps.resolve.outputs.source }}
-      run: uvx --from "$RULEPACK_SOURCE" rulepack lint
-
-    # Fails with a clear message when the base ref is missing: check out with
-    # fetch-depth: 0 so origin/<base branch> exists.
-    - name: rulepack lint (changed files, warnings included)
-      if: steps.resolve.outputs.mode != 'full'
+    - name: rulepack lint
       shell: bash
       working-directory: ${{ inputs.working-directory }}
       env:
         RULEPACK_SOURCE: ${{ steps.resolve.outputs.source }}
         BASE_REF: ${{ steps.resolve.outputs.base-ref }}
-      run: uvx --from "$RULEPACK_SOURCE" rulepack lint --changed --base-ref "$BASE_REF"
+        LINT_MODE: ${{ steps.resolve.outputs.mode }}
+      run: |
+        args=()
+        if [[ "$LINT_MODE" == "changed" ]]; then
+          args+=(--changed --base-ref "$BASE_REF")
+        fi
+        uvx --from "$RULEPACK_SOURCE" rulepack lint "${args[@]}"
 
 branding:
   icon: check-square

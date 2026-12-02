@@ -48,9 +48,9 @@ rulepack lint [--changed [--base-ref REF] [--staged] | --files FILE ...]
 | `test` | `ast-grep test --skip-snapshot-tests` on the repo's rule tests and the selected packs' | there are no local checks and no selected packs, or no rule test files |
 | `scan` | `ast-grep scan` with the repo's checks and the selected packs', skipping the `[scan].exclude` globs and the `[fixtures].invalid` paths | there are no local checks and no selected packs, or `--changed` or `--files` selected no file |
 | `fixtures` | `ast-grep scan` of the `[fixtures].invalid` paths with the same checks. It fails if no check fires on them, if a path is missing, or if there are no local checks and no selected packs | `[fixtures].invalid` is empty |
-| `packs` | loads the repo's own `packs.toml` the way a consumer does: fails when a listed check ID is missing, and warns about a check that no pack lists and `private` does not name | the repo root has no `packs.toml` |
+| `packs` | loads the repo's own `packs.toml` the way a consumer does. Fails when a listed check ID is missing or a check is absent from all packs and `private`. | the repo root has no `packs.toml` |
 
-- **Modes.** By default the scan covers the whole repo and warnings don't fail. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files) and passes `--error`, so warnings fail on new or touched code. `--files` scans the given files with `--error` (for pre-commit), keeping only those that exist, have an extension in `[scan].extensions` (`.py` by default) and match no `[scan].exclude` glob or `[fixtures].invalid` path.
+- **Modes.** The scan fails on findings at every enabled severity. By default it scans the whole repo, including hidden directories, subject to ast-grep's ignore files and Rulepack's exclusions. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files). `--files` scans the given files, keeping only those that exist, have an extension in `[scan].extensions` (`.py` by default) and match no `[scan].exclude` glob or `[fixtures].invalid` path.
 - **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
 - **All steps run**, even after a failure. The exit code is 1 if any failed, 2 for a usage, config, lock or git error. `--json` prints `{step: {ok, skipped, findings}}`.
 - **Tools.** ast-grep comes from the environment rulepack runs in.
@@ -128,8 +128,8 @@ Neither declares a stage, so both run at every stage the repo installs. Set `def
 
 | Input | Default |
 | --- | --- |
-| `mode` | `both` on `pull_request`, `full` otherwise. `full` runs `rulepack lint`, `changed` runs `rulepack lint --changed --base-ref <base-ref>`, `both` runs the two. |
-| `base-ref` | `origin/<the pull request's base branch>`. Required for `changed` and `both` outside pull requests. |
+| `mode` | `full` runs `rulepack lint` once. `both` is an alias for `full`. `changed` runs `rulepack lint --changed --base-ref <base-ref>` and needs a checkout with `fetch-depth: 0`. |
+| `base-ref` | `origin/<the pull request's base branch>`. Required for `changed` outside pull requests. |
 | `rulepack-version` | The action's own ref, so the CLI and the action match. |
 | `python-version` | `3.12` |
 | `working-directory` | `.` |
