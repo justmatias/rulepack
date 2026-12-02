@@ -28,6 +28,7 @@ dev = [
     "poethepoet>=0.49.0",
     "pre-commit>=4",
     "pytest",
+    "pytest-cov>=7",
     "types-pyyaml",
 ]
 
@@ -48,7 +49,7 @@ include = [
 
 [tool.poe.tasks]
 lint = { cmd = "pre-commit run --all-files", help = "Every pre-commit hook on every file" }
-test = { cmd = "pytest -q", help = "pytest, skipping the slow tests" }
+test = { cmd = "pytest -q --cov --cov-report=term-missing:skip-covered", help = "pytest with coverage, skipping the slow tests" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -128,6 +129,18 @@ disable_error_code = ["var-annotated"]
 module = ["tests.*"]
 disallow_untyped_defs = false
 warn_return_any = false
+
+##################################
+# coverage configuration         #
+##################################
+
+[tool.coverage.run]
+source_pkgs = ["rulepack"]
+# Most tests run the CLI in a subprocess.
+patch = ["subprocess"]
+
+[tool.coverage.report]
+fail_under = 90
 
 ##################################
 # semantic release configuration #
