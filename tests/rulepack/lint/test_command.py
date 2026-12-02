@@ -150,6 +150,30 @@ def test_fixtures_fails_when_no_check_fires_on_invalid_fixtures(run_lint):
     ]
 
 
+def test_fixtures_reports_unmatched_entries_when_another_entry_matches(
+    lint_sandbox, run_lint
+):
+    clean_directory = lint_sandbox / "clean"
+    clean_directory.mkdir()
+    (clean_directory / "sample_error.py").write_text("x = 1\n", encoding="utf-8")
+    (lint_sandbox / "clean.py").write_text("x = 1\n", encoding="utf-8")
+    config = lint_sandbox / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace(
+            'invalid = ["invalid"]',
+            'invalid = ["invalid", "invalid/sample_warning.py", "clean", "clean.py"]',
+        ),
+        encoding="utf-8",
+    )
+
+    exit_code, report = run_lint("--only", "fixtures")
+
+    assert exit_code == 1
+    assert report["fixtures"]["findings"] == [
+        "no check fired on the invalid fixtures: clean, clean.py"
+    ]
+
+
 @pytest.mark.usefixtures("_declare_missing_fixture")
 def test_fixtures_fails_when_invalid_path_is_missing(run_lint):
     exit_code, report = run_lint("--only", "fixtures")
