@@ -206,7 +206,7 @@ def run_scan_step(run: LintRun) -> StepResult:
 
 
 def run_fixtures_step(run: LintRun) -> StepResult:
-    """Scan the invalid fixtures, which must break at least one check."""
+    """Require at least one finding under each declared fixture path."""
     fixtures = list_relative_fixtures(run.config)
     if not fixtures:
         return StepResult(ok=True, skipped="no [fixtures].invalid paths")
@@ -222,15 +222,24 @@ def run_fixtures_step(run: LintRun) -> StepResult:
         )
     command = [find_tool("ast-grep"), "scan", "-c", str(sgconfig), "--json=stream"]
     completed = run_tool([*command, *fixtures], run.config.root, capture_output=True)
-    if completed.stdout.strip():
-        return StepResult(ok=True)
-    findings = (
-        collect_output_lines(completed)
-        if completed.returncode
-        else [f"no check fired on the invalid fixtures: {', '.join(fixtures)}"]
-    )
-    for finding in findings:
-        logger.error("lint: fixtures: %s", finding)
+    if completed.returncode and not completed.stdout.strip():
+        findings = collect_output_lines(completed)
+    else:
+        matched_paths = [
+            (run.config.root / finding.file).resolve()
+            for line in completed.stdout.splitlines()
+            if line.strip() and (finding := parse_scan_finding(line)).file is not None
+        ]
+        unmatched = []
+        for fixture in fixtures:
+            fixture_path = (run.config.root / fixture).resolve()
+            if not any(path.is_relative_to(fixture_path) for path in matched_paths):
+                unmatched.append(fixture)
+        if not unmatched:
+            return StepResult(ok=True)
+        findings = [f"no check fired on the invalid fixtures: {', '.join(unmatched)}"]
+    for message in findings:
+        logger.error("lint: fixtures: %s", message)
     return StepResult(ok=False, findings=[*findings])
 
 
