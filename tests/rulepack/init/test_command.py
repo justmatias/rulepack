@@ -159,8 +159,8 @@ def test_init_pins_action_to_this_version_when_writing_workflow(
         (git_repository / ".github" / "workflows" / "rulepack.yml").read_text()
     )
     steps = workflow["jobs"]["lint"]["steps"]
-    assert steps[0]["with"]["fetch-depth"] == 0
     assert steps[1]["uses"].startswith("justmatias/rulepack@v")
+    assert steps[1]["with"]["mode"] == "full"
 
 
 def test_init_writes_nothing_when_dry_run_is_set(run_init, git_repository):

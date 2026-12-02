@@ -41,17 +41,54 @@ def test_scan_fails_when_file_is_invalid(
     assert all(report[step]["ok"] for step in STEPS if step != "scan")
 
 
-def test_changed_fails_when_file_has_a_warning_the_full_scan_tolerates(
-    run_lint, lint_sandbox: Path, sample_warning_file: Path
+def test_scan_fails_when_file_has_a_warning(
+    scan_arguments: tuple[str, ...],
+    run_lint,
+    lint_sandbox: Path,
+    sample_warning_file: Path,
 ):
     run_git(lint_sandbox, "checkout", "--quiet", "-b", "feature")
+    hidden_directory = lint_sandbox / ".github"
+    hidden_directory.mkdir()
+    shutil.copy(sample_warning_file, hidden_directory / "greeting.py")
+
+    exit_code, report = run_lint("--only", "scan", *scan_arguments)
+
+    assert (exit_code, report["scan"]["ok"]) == (1, False)
+    assert [finding["rule"] for finding in report["scan"]["findings"]] == [
+        "sample-warning"
+    ]
+
+
+def test_full_scan_passes_when_the_only_matching_rule_is_off(
+    run_lint, lint_sandbox: Path, sample_warning_file: Path
+):
+    rule = lint_sandbox / "lint" / "rules" / "sample-warning.yml"
+    contents = rule.read_text(encoding="utf-8")
+    rule.write_text(
+        contents.replace("severity: warning", "severity: off"), encoding="utf-8"
+    )
     shutil.copy(sample_warning_file, lint_sandbox / "valid" / "greeting.py")
 
-    full_exit_code, full = run_lint("--only", "scan")
-    changed_exit_code, changed = run_lint("--only", "scan", "--changed")
+    exit_code, report = run_lint("--only", "scan")
 
-    assert (full_exit_code, full["scan"]["ok"]) == (0, True)
-    assert (changed_exit_code, changed["scan"]["ok"]) == (1, False)
+    assert (exit_code, report["scan"]["findings"]) == (0, [])
+
+
+def test_full_scan_prints_the_warning_when_terminal_encoding_is_ascii(
+    monkeypatch: pytest.MonkeyPatch,
+    run_rulepack,
+    lint_sandbox: Path,
+    sample_warning_file: Path,
+):
+    monkeypatch.setenv("PYTHONIOENCODING", "ascii")
+    shutil.copy(sample_warning_file, lint_sandbox / "valid" / "greeting.py")
+
+    completed = run_rulepack("lint", "--only", "scan", working_directory=lint_sandbox)
+
+    assert completed.returncode == 1, completed.stderr
+    assert "warning[sample-warning]" in completed.stdout
+    assert "UnicodeEncodeError" not in completed.stderr
 
 
 def test_changed_skips_scan_when_nothing_changed(run_lint):

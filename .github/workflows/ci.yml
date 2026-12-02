@@ -28,12 +28,15 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      # Every pre-commit hook on every file. no-commit-to-branch guards local
-      # commits; CI checks out main on every push to it.
+      # The full Rulepack run below replaces the staged-files hook in CI.
       - name: Run pre-commit on all files
         env:
-          SKIP: no-commit-to-branch
+          SKIP: no-commit-to-branch,rulepack-lint
         run: uv run poe lint
+
+      - name: Run full Rulepack lint
+        if: matrix.python-version == '3.12'
+        run: uv run rulepack lint
 
       # commit-msg hooks don't run with --all-files: check every commit the PR
       # adds, one message at a time, with the same command as the hook.

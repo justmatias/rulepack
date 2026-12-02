@@ -100,6 +100,17 @@ def build_step_result(completed: subprocess.CompletedProcess) -> StepResult:
     return StepResult(ok=ok, findings=[] if ok else [*collect_output_lines(completed)])
 
 
+def write_scan_diagnostics(completed: subprocess.CompletedProcess) -> None:
+    for stream, output in (
+        (sys.stdout, completed.stdout),
+        (sys.stderr, completed.stderr),
+    ):
+        encoding = stream.encoding or "utf-8"
+        stream.write(
+            output.encode(encoding, errors="backslashreplace").decode(encoding)
+        )
+
+
 def describe_missing_local_checks(run: LintRun) -> str:
     relative = os.path.relpath(run.config.values.checks_dir, run.config.root)
     return f"no local checks in {Path(relative).as_posix()}/"
@@ -158,15 +169,14 @@ def build_scan_arguments(run: LintRun) -> list[str]:
         fixture_globs = [
             f"/{fixture}" for fixture in list_relative_fixtures(run.config)
         ]
-        excludes = [
-            f"!{pattern}"
-            for pattern in (*run.config.values.scan.exclude, *fixture_globs)
+        excludes = ("/.git", *run.config.values.scan.exclude, *fixture_globs)
+        return [
+            "--no-ignore",
+            "hidden",
+            *[argument for glob in excludes for argument in ("--globs", f"!{glob}")],
+            ".",
         ]
-        return [argument for glob in excludes for argument in ("--globs", glob)] + ["."]
-    return [
-        "--error",
-        *[os.path.relpath(path, run.config.root) for path in run.files],
-    ]
+    return [os.path.relpath(path, run.config.root) for path in run.files]
 
 
 def run_scan_step(run: LintRun) -> StepResult:
@@ -181,16 +191,18 @@ def run_scan_step(run: LintRun) -> StepResult:
     completed = run_tool(
         [*command, *build_scan_arguments(run)],
         run.config.root,
-        capture_output=run.json_output,
+        capture_output=True,
     )
+    ok = completed.returncode == 0 and not completed.stdout.strip()
     if not run.json_output:
-        return build_step_result(completed)
+        write_scan_diagnostics(completed)
+        return StepResult(ok=ok)
     findings: list[ScanFinding | str] = [
         parse_scan_finding(line) for line in completed.stdout.splitlines() if line
     ]
     if completed.returncode and not findings:
         findings = [*collect_output_lines(completed)]
-    return StepResult(ok=completed.returncode == 0, findings=findings)
+    return StepResult(ok=ok, findings=findings)
 
 
 def run_fixtures_step(run: LintRun) -> StepResult:
@@ -225,18 +237,10 @@ def run_fixtures_step(run: LintRun) -> StepResult:
 def run_packs_step(run: LintRun) -> StepResult:
     if not (run.config.root / MANIFEST_FILE_NAME).is_file():
         return StepResult(ok=True, skipped=f"no {MANIFEST_FILE_NAME}")
-    source_packs = check_source_packs(run.config.root)
-    for error in source_packs.errors:
+    errors = check_source_packs(run.config.root)
+    for error in errors:
         logger.error("lint: packs: %s", error)
-    for warning in source_packs.warnings:
-        logger.warning("lint: packs: warning: %s", warning)
-    return StepResult(
-        ok=not source_packs.errors,
-        findings=[
-            *source_packs.errors,
-            *(f"warning: {warning}" for warning in source_packs.warnings),
-        ],
-    )
+    return StepResult(ok=not errors, findings=[*errors])
 
 
 STEP_FUNCTIONS: dict[str, Callable[[LintRun], StepResult]] = {
@@ -346,23 +350,21 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         description=(
             "Run every check in order: the ast-grep rule tests, the ast-grep scan, "
             "a scan of the invalid fixtures, then the repo's own packs.toml. All "
-            "steps run; the exit code is 1 if any failed."
+            "steps run; the exit code is 1 if any failed. Scan findings fail "
+            "lint at every severity."
         ),
     )
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument(
         "--changed",
         action="store_true",
-        help=(
-            "Scan only the files changed against the base ref, and fail on "
-            "warnings too."
-        ),
+        help="Scan only the files changed against the base ref.",
     )
     selection.add_argument(
         "--files",
         nargs="+",
         metavar="FILE",
-        help="Scan exactly these files, and fail on warnings too (for pre-commit).",
+        help="Scan exactly these files (for pre-commit).",
     )
     parser.add_argument(
         "--base-ref",
