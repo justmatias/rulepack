@@ -93,7 +93,7 @@ Commit `.rulepack.toml` and `rulepack.lock` together. `rulepack lint` never writ
 ```yaml
 repos:
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.21.0   # a release tag; init writes the installed version
+    rev: v0.22.0   # a release tag; init writes the installed version
     hooks:
       - id: rulepack-lint    # ast-grep scan of the staged files; warnings fail too
       - id: rulepack-rules   # the rule tests, when a YAML file changes
@@ -123,7 +123,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: justmatias/rulepack@v0.21.0
+      - uses: justmatias/rulepack@v0.22.0
         with:
           mode: full
 ```
@@ -133,10 +133,38 @@ The default `mode` is `full`, and `both` is an alias for `full`. To scan only ch
 On other CI providers, call the CLI directly.
 
 ```bash
-uvx --from git+https://github.com/justmatias/rulepack@v0.21.0 rulepack lint
+uvx --from git+https://github.com/justmatias/rulepack@v0.22.0 rulepack lint
 ```
 
-### 6. Check agent edits as they happen
+### 6. Automate upgrades
+
+The upgrade action runs `rulepack packs upgrade` on every pull request. When a source has something newer, it commits the upgrade to the pull request's branch and lists the rule changes in the commit message. Add this as `.github/workflows/upgrade-rules.yml`:
+
+```yaml
+name: Upgrade rules
+on:
+  pull_request:
+
+jobs:
+  upgrade:
+    # The action can't push to a fork.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+          token: ${{ secrets.GH_TOKEN }}
+      - uses: justmatias/rulepack/upgrade@v0
+```
+
+`GH_TOKEN` is a fine-grained token with write access to the repo's contents. Don't use `GITHUB_TOKEN`: its push doesn't start CI, so the upgraded code goes unchecked. For Dependabot pull requests, add the token as a Dependabot secret too.
+
+New rules can fail code the pull request didn't touch. To upgrade only some sources, set the action's `sources` input ([reference](docs/reference.md#upgrade-action)).
+
+### 7. Check agent edits as they happen
 
 `rulepack hook post-edit` scans the files an agent just edited, and `rulepack hook stop` scans the changed files when the agent stops. Both read a Claude Code, Codex or Cursor hook payload on stdin and report findings so the agent fixes them in the same session. In Claude Code, add them to `.claude/settings.json`:
 
@@ -158,7 +186,7 @@ uvx --from git+https://github.com/justmatias/rulepack@v0.21.0 rulepack lint
 - A run that fails or takes longer than `[hooks] timeout` (10 seconds by default) logs a warning and lets the agent continue.
 - Hooks read the pack sources from the cache. When a locked commit is not cached yet, the hook fetches it within that time budget, so run `rulepack packs lock` once after cloning to fill the cache up front.
 
-### 7. Migrate from mstack v6
+### 8. Migrate from mstack v6
 
 rulepack replaces mstack v6's `mstack lint` and its bundled packs. mstack now publishes those packs as a source.
 
