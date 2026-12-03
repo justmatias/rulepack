@@ -1,9 +1,7 @@
-name: Rulepack upgrade (scheduled)
+name: Rulepack upgrade
 
 on:
-  schedule:
-    - cron: '0 6 * * 1'  # Every Monday at 6am UTC
-  workflow_dispatch:
+  pull_request:
 
 permissions:
   contents: read
@@ -11,13 +9,14 @@ permissions:
 jobs:
   upgrade:
     name: Upgrade rule sources
+    # The action can't push to a fork.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-
-      # auto-merge stays off until main requires the CI checks: without them, a
-      # failing upgrade could merge (docs/maintaining.md).
-      - name: Open a PR with the newest rules
-        uses: ./upgrade
         with:
+          ref: ${{ github.head_ref }}
           token: ${{ secrets.GH_TOKEN }}
+
+      # Not ./upgrade: a branch older than the action doesn't have it.
+      - uses: justmatias/rulepack/upgrade@v0
