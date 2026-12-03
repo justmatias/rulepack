@@ -2,6 +2,24 @@
 
 <!-- version list -->
 
+## v0.22.0 (2026-12-03)
+
+### Bug Fixes
+
+- **action**: Push only when the pull request branch has not moved
+  ([`26b3e57`](https://github.com/justmatias/rulepack/commit/26b3e57d8e1a43a0f4cf2dde5fd5343f37dbd9bc))
+
+### Features
+
+- **action**: Upgrade rule sources on each pull request
+  ([`bfe7472`](https://github.com/justmatias/rulepack/commit/bfe747263fa181367b8763a5243ee23d1732df8a))
+
+### Refactoring
+
+- **action**: Let the checkout handle the branch and the token
+  ([`9e1cda8`](https://github.com/justmatias/rulepack/commit/9e1cda8a22cb380f213d8a478bb494f010f92fb4))
+
+
 ## v0.21.0 (2026-12-03)
 
 ### Features
