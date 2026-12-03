@@ -55,6 +55,30 @@ def render_pack_changes(
     return [heading, *details]
 
 
+def render_source_changes(
+    source: str, names: list[str], old_entry: LockEntry | None, new_entry: LockEntry
+) -> list[str]:
+    old_label = old_entry.commit if old_entry else "(unlocked)"
+    new_label = new_entry.commit
+    if old_entry and old_entry.ref != new_entry.ref:
+        old_label = f"{old_entry.ref} ({old_label})"
+        new_label = f"{new_entry.ref} ({new_label})"
+    lines = [f"{source}: {old_label} -> {new_label}"]
+    old_packs = load_preview_packs(source, names, old_entry)
+    new_packs = (
+        old_packs
+        if old_entry == new_entry
+        else load_preview_packs(source, names, new_entry)
+    )
+    for name in names:
+        lines.extend(
+            render_pack_changes(
+                f"{source}/{name}", old_packs.get(name), new_packs.get(name)
+            )
+        )
+    return lines
+
+
 def render_update_preview(config: ResolvedConfig, sources: set[str]) -> str:
     if not sources:
         return "No git sources to update.\n"
@@ -64,22 +88,12 @@ def render_update_preview(config: ResolvedConfig, sources: set[str]) -> str:
     proposed = lock_sources(config, sources, selected_only=True)
     lines = []
     for source in sorted(sources):
-        old_entry = previous.sources.get(source)
-        new_entry = proposed.sources[source]
-        old_commit = old_entry.commit if old_entry else "(unlocked)"
-        lines.append(f"{source}: {old_commit} -> {new_entry.commit}")
-
-        names = selected.get(source, [])
-        old_packs = load_preview_packs(source, names, old_entry)
-        new_packs = (
-            old_packs
-            if old_entry == new_entry
-            else load_preview_packs(source, names, new_entry)
-        )
-        for name in names:
-            lines.extend(
-                render_pack_changes(
-                    f"{source}/{name}", old_packs.get(name), new_packs.get(name)
-                )
+        lines.extend(
+            render_source_changes(
+                source,
+                selected.get(source, []),
+                previous.sources.get(source),
+                proposed.sources[source],
             )
+        )
     return "\n".join(lines) + "\n"

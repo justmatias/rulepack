@@ -1,4 +1,5 @@
 import subprocess
+import tomllib
 from pathlib import Path
 
 from tests.rulepack.helpers import init_git_repository, run_git
@@ -53,3 +54,12 @@ def publish_source(work: Path, bare: Path) -> str:
 
 def read_head_commit(repository: Path) -> str:
     return run_git(repository, "rev-parse", "HEAD").strip()
+
+
+def read_pin(consumer: Path, source: str = "team") -> dict[str, str]:
+    """The source's pin, whose ref must match the one in the config."""
+    config = tomllib.loads((consumer / ".rulepack.toml").read_text(encoding="utf-8"))
+    lock = tomllib.loads((consumer / "rulepack.lock").read_text(encoding="utf-8"))
+    pin = lock["sources"][source]
+    assert pin["ref"] == config["sources"][source]["ref"]
+    return pin
