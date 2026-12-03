@@ -147,19 +147,22 @@ on:
 
 jobs:
   upgrade:
+    # The action can't push to a fork.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: justmatias/rulepack/upgrade@v0
         with:
+          ref: ${{ github.head_ref }}
           token: ${{ secrets.GH_TOKEN }}
+      - uses: justmatias/rulepack/upgrade@v0
 ```
 
 `GH_TOKEN` is a fine-grained token with write access to the repo's contents. Don't use `GITHUB_TOKEN`: its push doesn't start CI, so the upgraded code goes unchecked. For Dependabot pull requests, add the token as a Dependabot secret too.
 
-New rules can fail code the pull request didn't touch. Pull requests from forks are skipped, because the action can't push to them. See the [inputs](docs/reference.md#upgrade-action).
+New rules can fail code the pull request didn't touch. To upgrade only some sources, set the action's `sources` input ([reference](docs/reference.md#upgrade-action)).
 
 ### 7. Check agent edits as they happen
 

@@ -173,10 +173,9 @@ Every release moves the `v<major>` tag.
 
 | Input | Default |
 | --- | --- |
-| `token` | Required. Needs write access to the repo's contents. |
-| `sources` | Every git source. Names separated by spaces or newlines upgrade only those. |
+| `sources` | Every git source. Names separated by spaces upgrade only those. |
 
-It pushes one commit when something changed and nothing otherwise. It fails instead of pushing if the branch moved or was deleted during the run. It skips pull requests from forks and from the default branch. Outside pull requests it fails.
+It commits and pushes with the checkout's branch and token. It pushes nothing when nothing changed, and fails if someone pushed during the run or if it runs outside a pull request.
 
 ## Agent hooks
 
