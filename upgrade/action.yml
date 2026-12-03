@@ -77,8 +77,8 @@ runs:
         git -c user.name="github-actions[bot]" \
           -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
           commit --quiet -m "chore(packs): upgrade rule sources" -m "$changes"
-        # No force: if someone pushed meanwhile, this fails and their run upgrades.
-        git_with_token push origin "HEAD:refs/heads/$HEAD_REF"
+        # Pushes only if the branch is still at the commit this run started from.
+        git_with_token push --force-with-lease="refs/heads/$HEAD_REF:$HEAD_SHA" origin "HEAD:refs/heads/$HEAD_REF"
 
 branding:
   icon: arrow-up-circle

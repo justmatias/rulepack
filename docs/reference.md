@@ -176,7 +176,7 @@ Every release moves the `v<major>` tag.
 | `token` | Required. Needs write access to the repo's contents. |
 | `sources` | Every git source. Names separated by spaces or newlines upgrade only those. |
 
-It pushes one commit when something changed and nothing otherwise. It never force-pushes, and skips pull requests from forks and from the default branch. Outside pull requests it fails.
+It pushes one commit when something changed and nothing otherwise. It fails instead of pushing if the branch moved or was deleted during the run. It skips pull requests from forks and from the default branch. Outside pull requests it fails.
 
 ## Agent hooks
 
