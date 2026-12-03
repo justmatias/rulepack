@@ -1,0 +1,23 @@
+name: Rulepack upgrade (scheduled)
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'  # Every Monday at 6am UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    name: Upgrade rule sources
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # auto-merge stays off until main requires the CI checks: without them, a
+      # failing upgrade could merge (docs/maintaining.md).
+      - name: Open a PR with the newest rules
+        uses: ./upgrade
+        with:
+          token: ${{ secrets.GH_TOKEN }}

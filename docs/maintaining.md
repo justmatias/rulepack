@@ -33,4 +33,5 @@ The GitHub settings that the release workflows, the branch rules and the [commun
   ```
 
 - **Reported content** accepted from prior contributors, so the "Report content" route in the [Code of Conduct](../.github/CODE_OF_CONDUCT.md) reaches the maintainer: Settings → Moderation options → Reported content. The API doesn't expose it, so set it in the web UI.
-- **A `GH_TOKEN` secret**: a fine-grained token with contents write access on this repo only. `release-prepare.yml` and `pre-commit-autoupdate.yml` push with it, because a push made with `GITHUB_TOKEN` does not start CI on the pushed commit.
+- **A `GH_TOKEN` secret**: a fine-grained token with contents and pull requests write access on this repo only. `release-prepare.yml` and `pre-commit-autoupdate.yml` push with it, and `rulepack-upgrade.yml` also opens its PR with it, because a push made with `GITHUB_TOKEN` does not start CI on the pushed commit.
+- **Rule upgrade PRs are merged by hand.** To let `rulepack-upgrade.yml` merge a PR that passes CI, allow auto-merge on the repo, require the CI checks in the `main` ruleset, then set `auto-merge: true` in the workflow. New mstack rules then merge without review.
