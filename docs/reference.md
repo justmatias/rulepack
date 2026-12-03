@@ -167,6 +167,17 @@ Neither declares a stage, so both run at every stage the repo installs. Set `def
 
 Every release moves the `v<major>` tag.
 
+### Upgrade action
+
+`justmatias/rulepack/upgrade` upgrades the sources on a pull request's branch ([workflow](../README.md#6-automate-upgrades)).
+
+| Input | Default |
+| --- | --- |
+| `token` | Required. Needs write access to the repo's contents. |
+| `sources` | Every git source. Names separated by spaces or newlines upgrade only those. |
+
+It pushes one commit when something changed and nothing otherwise. It never force-pushes, and skips pull requests from forks and from the default branch. Outside pull requests it fails.
+
 ## Agent hooks
 
 `rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex or Cursor hook payload on stdin. Post-edit scans the edited files. Stop scans changed files in Git and reports the same findings only once per session. Findings exit 2, which the agent shows to the model. A run that times out after `[hooks] timeout` seconds or fails logs a warning and lets the agent continue. A locked commit missing from the cache is fetched within that time.

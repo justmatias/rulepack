@@ -1,0 +1,85 @@
+name: rulepack upgrade
+description: >-
+  Upgrade the pack sources in a pull request, as a commit on its own branch.
+author: justmatias
+
+inputs:
+  token:
+    description: >-
+      A token with contents write access. A push made with GITHUB_TOKEN doesn't
+      start CI on the pushed commit.
+    required: true
+  sources:
+    description: >-
+      The names of the sources to upgrade, separated by spaces or newlines.
+      Default: every git source.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install uv
+      uses: astral-sh/setup-uv@v7
+      with:
+        version: "0.12.3"
+        python-version: "3.12"
+
+    - name: Upgrade the sources on the pull request branch
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        TOKEN: ${{ inputs.token }}
+        SOURCES: ${{ inputs.sources }}
+        HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      run: |
+        set -euo pipefail
+        if [[ -z "$HEAD_SHA" ]]; then
+          echo "::error::The rulepack upgrade action only runs on pull requests."
+          exit 1
+        fi
+        if [[ "$HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" || "$HEAD_REF" == "$DEFAULT_BRANCH" ]]; then
+          echo "::notice::Skipped: this action never pushes to a fork or to the default branch."
+          exit 0
+        fi
+
+        credentials="$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+        echo "::add-mask::$credentials"
+        # The empty header drops the credentials that actions/checkout stored.
+        git_with_token() {
+          GIT_CONFIG_COUNT=2 \
+          GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" GIT_CONFIG_VALUE_0="" \
+          GIT_CONFIG_KEY_1="http.$GITHUB_SERVER_URL/.extraheader" \
+          GIT_CONFIG_VALUE_1="AUTHORIZATION: basic $credentials" \
+            git "$@"
+        }
+
+        # The runner holds the whole repo at the action's ref, so the CLI matches
+        # it. Install before the checkout: `uses: ./upgrade` runs from this folder.
+        uv tool install --quiet --force "$ACTION_PATH/.."
+
+        # actions/checkout leaves the merge commit; the upgrade goes on the head.
+        git_with_token fetch --no-tags --depth=1 origin "$HEAD_SHA"
+        git checkout --quiet --detach "$HEAD_SHA"
+
+        read -ra sources <<< "${SOURCES//$'\n'/ }"
+        changes="$("$(uv tool dir --bin)/rulepack" packs upgrade "${sources[@]}")"
+        echo "$changes"
+
+        for file in .rulepack.toml rulepack.lock; do
+          if [[ -e "$file" ]]; then git add -- "$file"; fi
+        done
+        if git diff --cached --quiet; then exit 0; fi
+
+        git -c user.name="github-actions[bot]" \
+          -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+          commit --quiet -m "chore(packs): upgrade rule sources" -m "$changes"
+        # No force: if someone pushed meanwhile, this fails and their run upgrades.
+        git_with_token push origin "HEAD:refs/heads/$HEAD_REF"
+
+branding:
+  icon: arrow-up-circle
+  color: green

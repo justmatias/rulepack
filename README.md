@@ -136,7 +136,32 @@ On other CI providers, call the CLI directly.
 uvx --from git+https://github.com/justmatias/rulepack@v0.21.0 rulepack lint
 ```
 
-### 6. Check agent edits as they happen
+### 6. Automate upgrades
+
+The upgrade action runs `rulepack packs upgrade` on every pull request. When a source has something newer, it commits the upgrade to the pull request's branch and lists the rule changes in the commit message. Add this as `.github/workflows/upgrade-rules.yml`:
+
+```yaml
+name: Upgrade rules
+on:
+  pull_request:
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: justmatias/rulepack/upgrade@v0
+        with:
+          token: ${{ secrets.GH_TOKEN }}
+```
+
+`GH_TOKEN` is a fine-grained token with write access to the repo's contents. Don't use `GITHUB_TOKEN`: its push doesn't start CI, so the upgraded code goes unchecked. For Dependabot pull requests, add the token as a Dependabot secret too.
+
+New rules can fail code the pull request didn't touch. Pull requests from forks are skipped, because the action can't push to them. See the [inputs](docs/reference.md#upgrade-action).
+
+### 7. Check agent edits as they happen
 
 `rulepack hook post-edit` scans the files an agent just edited, and `rulepack hook stop` scans the changed files when the agent stops. Both read a Claude Code, Codex or Cursor hook payload on stdin and report findings so the agent fixes them in the same session. In Claude Code, add them to `.claude/settings.json`:
 
@@ -158,7 +183,7 @@ uvx --from git+https://github.com/justmatias/rulepack@v0.21.0 rulepack lint
 - A run that fails or takes longer than `[hooks] timeout` (10 seconds by default) logs a warning and lets the agent continue.
 - Hooks read the pack sources from the cache. When a locked commit is not cached yet, the hook fetches it within that time budget, so run `rulepack packs lock` once after cloning to fill the cache up front.
 
-### 7. Migrate from mstack v6
+### 8. Migrate from mstack v6
 
 rulepack replaces mstack v6's `mstack lint` and its bundled packs. mstack now publishes those packs as a source.
 
