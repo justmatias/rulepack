@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v0.21.0 (2026-12-03)
+
+### Features
+
+- **packs**: Add packs upgrade to move sources to newest versions
+  ([`5616a63`](https://github.com/justmatias/rulepack/commit/5616a631a016f0e4f9ef515cfd072ef6d50d0771))
+
+### Refactoring
+
+- **lint**: Share file selection across staged and worktree scans
+  ([#67](https://github.com/justmatias/rulepack/pull/67),
+  [`0971275`](https://github.com/justmatias/rulepack/commit/09712751c991b96cb9be6179b066780302f39ce4))
+
+
 ## v0.20.0 (2026-12-02)
 
 ### Features

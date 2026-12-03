@@ -21,6 +21,7 @@ from rulepack.packs.selection import (
     remove_packs,
 )
 from rulepack.packs.sources import lock_sources, resolve_source
+from rulepack.packs.upgrade import upgrade_sources
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +65,7 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
             sys.stdout.write(f"  {name}/{pack}: {', '.join(checks) or '(no checks)'}\n")
 
 
-def select_sources_to_update(config: ResolvedConfig, names: list[str]) -> set[str]:
+def select_git_sources(config: ResolvedConfig, names: list[str]) -> set[str]:
     """The named git sources, or every git source when none is named."""
     git_sources = {
         name
@@ -80,7 +81,7 @@ def select_sources_to_update(config: ResolvedConfig, names: list[str]) -> set[st
 def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="rulepack packs",
-        description="Pin, update and list the pack sources in .rulepack.toml.",
+        description="Pin, update, upgrade and list the pack sources in .rulepack.toml.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser(
@@ -92,6 +93,13 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     update.add_argument("sources", nargs="*", metavar="SOURCE")
     update.add_argument(
         "--dry-run", action="store_true", help="Preview pin and selected rule changes."
+    )
+    upgrade = commands.add_parser(
+        "upgrade", help="Move sources to their newest version (default: all)."
+    )
+    upgrade.add_argument("sources", nargs="*", metavar="SOURCE")
+    upgrade.add_argument(
+        "--dry-run", action="store_true", help="Show rule changes and write nothing."
     )
     listing = commands.add_parser("list", help="List every source's packs and checks.")
     listing.add_argument("--json", action="store_true")
@@ -134,8 +142,12 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
         else:
             print_sources(described)
         return 0
+    if arguments.command == "upgrade":
+        names = select_git_sources(config, arguments.sources)
+        sys.stdout.write(upgrade_sources(config, names, dry_run=arguments.dry_run))
+        return 0
     update = (
-        select_sources_to_update(config, arguments.sources)
+        select_git_sources(config, arguments.sources)
         if arguments.command == "update"
         else set()
     )

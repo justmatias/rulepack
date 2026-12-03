@@ -86,6 +86,14 @@ def read_commit_id(clone: Path, ref: str) -> str:
     )
 
 
+def list_ref_names(clone: Path, namespace: str) -> set[str]:
+    """The short names of the refs in `namespace`: `refs/heads` or `refs/tags`."""
+    listing = run_git("for-each-ref", "--format=%(refname)", namespace, cwd=clone)
+    return {
+        line.removeprefix(f"{namespace}/") for line in listing.decode().splitlines()
+    }
+
+
 def resolve_ref(url: str, ref: str) -> str:
     return read_commit_id(fetch_clone(url), ref)
 

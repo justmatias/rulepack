@@ -1,5 +1,6 @@
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from tests.rulepack.helpers import init_git_repository, run_git
 from .helpers import (
     SAMPLE_CHECKS,
     publish_source,
+    read_head_commit,
     write_consumer,
     write_source,
 )
@@ -57,6 +59,62 @@ def locked_consumer(consumer: Path, run_rulepack) -> Path:
     completed = run_rulepack("packs", "lock", working_directory=consumer)
     assert completed.returncode == 0, completed.stderr
     return consumer
+
+
+@pytest.fixture
+def publish_tag(tmp_path: Path, source_work: Path, source_url: str):  # pylint: disable=unused-argument  # the remote exists first
+    """Publish a new source commit under a tag; return the commit."""
+
+    def publish(tag: str) -> str:
+        (source_work / "notes.md").write_text(f"{tag}\n", encoding="utf-8")
+        publish_source(source_work, tmp_path / "source.git")
+        run_git(source_work, "tag", tag)
+        run_git(source_work, "push", "--quiet", "origin", tag)
+        return read_head_commit(source_work)
+
+    return publish
+
+
+@pytest.fixture(params=["v2.0.0", "v2.0.0-rc.1"])
+def newest_ref(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture
+def lock_at_ref(consumer: Path, run_rulepack):
+    """Point the consumer's source at a ref and lock it."""
+
+    def lock(ref: str) -> None:
+        config = consumer / ".rulepack.toml"
+        config.write_text(
+            config.read_text(encoding="utf-8").replace(
+                'ref = "main"', f'ref = "{ref}"'
+            ),
+            encoding="utf-8",
+        )
+        completed = run_rulepack("packs", "lock", working_directory=consumer)
+        assert completed.returncode == 0, completed.stderr
+
+    return lock
+
+
+@pytest.fixture
+def read_project_files(consumer: Path):
+    def read() -> list[bytes]:
+        return [
+            (consumer / name).read_bytes()
+            for name in (".rulepack.toml", "rulepack.lock")
+        ]
+
+    return read
+
+
+@pytest.fixture
+def upgrade(consumer: Path, run_rulepack):
+    def run(*arguments: str) -> subprocess.CompletedProcess:
+        return run_rulepack("packs", "upgrade", *arguments, working_directory=consumer)
+
+    return run
 
 
 @pytest.fixture

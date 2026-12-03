@@ -13,6 +13,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack packs remove SOURCE/PACK ...` | Deselects packs and removes a source and its pin when its last selected pack is removed. |
 | `rulepack packs lock` | Pins every git source in `rulepack.lock` and fetches it. Pins whose `git` and `ref` still match the config are kept. |
 | `rulepack packs update [--dry-run] [SOURCE ...]` | Re-resolves the refs of the named git sources (default: all) and rewrites their pins. With `--dry-run`, shows old and proposed commits, added, removed or changed selected rules, and missing selected packs. The project config and lockfile stay unchanged. |
+| `rulepack packs upgrade [--dry-run] [SOURCE ...]` | Moves the named git sources (default: all) to their newest version and prints the rule changes as a Markdown list ([details](#upgrading-sources)). With `--dry-run`, writes nothing. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
 | `rulepack config [--checks-dir DIR] [--rules] [--json]` | Prints the resolved config and where each value comes from. |
 | `rulepack hook post-edit`, `rulepack hook stop` | Agent hooks (below). |
@@ -130,6 +131,20 @@ Rulepack finds the source's ast-grep config the same way, from the source root's
 **The lock.** `rulepack.lock`, next to `.rulepack.toml`, records each git source's `git`, `ref` and the `commit` it resolved to. Commit it. `rulepack lint` never writes it, and fails with a message to run `rulepack packs lock` when a selected git source is missing from it or its `git` or `ref` differs from the config.
 
 **The cache.** Locked commits are extracted to `$XDG_CACHE_HOME/rulepack/sources/` (default `~/.cache/rulepack/sources/`), one folder per source URL and commit. A fetch writes to a temporary folder and renames it into place, so an interrupted fetch leaves nothing partial. git's own credentials cover private sources.
+
+### Upgrading sources
+
+What `rulepack packs upgrade` does depends on the source's `ref`:
+
+| `ref` | Result |
+| --- | --- |
+| A version, `[v]MAJOR.MINOR.PATCH` | Moves to the newest stable version tag, including major ones. It skips prereleases and never moves to an older version. |
+| A branch | Pins the branch's newest commit. |
+| A commit or any other tag | Stays as it is. |
+
+It updates `.rulepack.toml`, keeping its comments, and `rulepack.lock`. If a selected pack is missing from any new version, it saves nothing. `--dry-run` lists missing packs instead of failing.
+
+The exit code is 0 on success, whether or not anything changed, and 2 for a usage, config, lock or git error. To detect changes in a script, check `git diff` on the two files.
 
 ## pre-commit hooks
 
