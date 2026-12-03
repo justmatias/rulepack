@@ -304,32 +304,29 @@ def select_steps(only: list[str] | None, skip: list[str] | None) -> list[str]:
     ]
 
 
-def is_excluded(path: Path, config: ResolvedConfig) -> bool:
-    """Whether the path matches a `[scan].exclude` glob or is an invalid fixture."""
+def matches_scan_config(path: Path, config: ResolvedConfig) -> bool:
+    extensions = config.values.scan.extensions
+    if extensions is not None and path.suffix not in extensions:
+        return False
     root = config.root.resolve()
     if any(
         path.is_relative_to(fixture.resolve())
         for fixture in config.values.fixtures.invalid
     ):
-        return True
-    if not path.is_relative_to(root):
         return False
+    if not path.is_relative_to(root):
+        return True
     relative = path.relative_to(root).as_posix()
-    return any(
+    return not any(
         fnmatch.fnmatch(relative, pattern) for pattern in config.values.scan.exclude
     )
 
 
 def select_files(config: ResolvedConfig, paths: list[Path]) -> list[Path]:
     """The given files that exist, have a scanned extension and are not excluded."""
-    extensions = config.values.scan.extensions
     files = {path.resolve() for path in paths}
     return sorted(
-        path
-        for path in files
-        if path.is_file()
-        and (extensions is None or path.suffix in extensions)
-        and not is_excluded(path, config)
+        path for path in files if path.is_file() and matches_scan_config(path, config)
     )
 
 
@@ -347,12 +344,10 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
     if config.git_root is None:
         raise LintError("--changed needs a git repository")
     if arguments.staged:
-        extensions = config.values.scan.extensions
         staged_blobs = {
             path: object_id
             for path, object_id in read_staged_blobs(config.git_root).items()
-            if (extensions is None or path.suffix in extensions)
-            and not is_excluded(path, config)
+            if matches_scan_config(path, config)
         }
         return LintRun(
             config=config,
