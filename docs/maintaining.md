@@ -12,12 +12,13 @@ The GitHub settings that the release workflows, the branch rules and the [commun
     -F delete_branch_on_merge=true
   ```
 
-- **A `main` ruleset**: no deletion, no force push, and changes only through a pull request merged with squash:
+- **A `main` ruleset**: no deletion, no force push, and changes only through a pull request merged with squash. Repository admins may bypass it, so the `versioning` job can push the release commit with `GH_TOKEN`:
 
   ```bash
   gh api -X POST repos/justmatias/rulepack/rulesets --input - <<'EOF'
   {"name": "main", "target": "branch", "enforcement": "active",
    "conditions": {"ref_name": {"include": ["refs/heads/main"], "exclude": []}},
+   "bypass_actors": [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}],
    "rules": [{"type": "deletion"}, {"type": "non_fast_forward"},
      {"type": "pull_request", "parameters": {"allowed_merge_methods": ["squash"],
        "required_approving_review_count": 0, "dismiss_stale_reviews_on_push": false,
@@ -33,4 +34,4 @@ The GitHub settings that the release workflows, the branch rules and the [commun
   ```
 
 - **Reported content** accepted from prior contributors, so the "Report content" route in the [Code of Conduct](../.github/CODE_OF_CONDUCT.md) reaches the maintainer: Settings → Moderation options → Reported content. The API doesn't expose it, so set it in the web UI.
-- **A `GH_TOKEN` secret**: a fine-grained token with contents write access on this repo only. `release-prepare.yml`, `pre-commit-autoupdate.yml` and `rulepack-upgrade.yml` push with it, because a push made with `GITHUB_TOKEN` does not start CI on the pushed commit. `rulepack-upgrade.yml` fails without it. For Dependabot pull requests, add it as a Dependabot secret too.
+- **A `GH_TOKEN` secret**: a repository admin's fine-grained token with contents write access on this repo only. The `versioning` job in `ci.yml`, `pre-commit-autoupdate.yml` and `rulepack-upgrade.yml` push with it, because a push made with `GITHUB_TOKEN` does not start CI on the pushed commit. `rulepack-upgrade.yml` fails without it. For Dependabot pull requests, add it as a Dependabot secret too.

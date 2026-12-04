@@ -156,6 +156,8 @@ fail_under = 100
 [tool.semantic_release]
 branch = "main"
 commit_message = "chore(release): release version {version}"
+# Stay on 0.x: breaking changes bump the minor version until 1.0 is cut by hand.
+allow_zero_version = true
 major_on_zero = false
 version_toml = ["pyproject.toml:project.version"]
 # The CI guide pins `rulepack@v<version>` and the pre-commit guide pins `rev: v<version>`.
