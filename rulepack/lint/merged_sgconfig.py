@@ -223,8 +223,7 @@ def open_sgconfig(
     Use the repo's sgconfig directly when it is the only source. Otherwise
     assemble a temporary config with the project checks and any user rules.
     """
-    values = config.values
-    local = find_sgconfig(values.checks_dir)
+    local = find_sgconfig(config.values.checks_dir)
     if local is not None and not packs and user_rules is None:
         yield local
         return

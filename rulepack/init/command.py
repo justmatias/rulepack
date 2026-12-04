@@ -55,10 +55,6 @@ class ReposInsertionPoint(StrictModel):
     item_indent: str
 
 
-def read_rulepack_version() -> str:
-    return importlib.metadata.version("rulepack")
-
-
 def render_template(name: str, **values: str) -> str:
     text = (
         importlib.resources
@@ -245,14 +241,11 @@ def build_plan(root: Path, arguments: argparse.Namespace) -> list[PlannedFile]:
                         f"--source {source.name!r} does not match the existing layout. "
                         f"Declare the source in {CONFIG_FILE_NAME} and run 'rulepack packs lock'."
                     )
-        logger.info(
-            "init: %s already exists",
-            CONFIG_FILE_NAME,
-        )
+        logger.info("init: %s already exists", CONFIG_FILE_NAME)
     else:
         sources = [] if arguments.pack else arguments.source
         plan.extend(plan_layout(root, choose_checks_dir(arguments), sources))
-    version = read_rulepack_version()
+    version = importlib.metadata.version("rulepack")
     if arguments.pre_commit:
         plan.append(plan_pre_commit(root, version))
     if arguments.ci == "github":

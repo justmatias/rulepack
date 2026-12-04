@@ -143,9 +143,8 @@ def run_test_step(run: LintRun) -> StepResult:
         return StepResult(ok=True, skipped=describe_missing_local_checks(run))
     if not has_rule_tests(sgconfig):
         return StepResult(ok=True, skipped="the sgconfig has no rule tests")
-    command = [find_tool("ast-grep"), "test", "-c", str(sgconfig)]
     completed = run_tool(
-        [*command, "--skip-snapshot-tests"],
+        [find_tool("ast-grep"), "test", "-c", str(sgconfig), "--skip-snapshot-tests"],
         run.config.root,
         capture_output=run.json_output,
     )
