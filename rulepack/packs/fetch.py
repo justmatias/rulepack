@@ -1,13 +1,9 @@
 import hashlib
 import io
 import os
-import shutil
-import stat
 import subprocess
 import tarfile
 import tempfile
-from collections.abc import Callable, Generator
-from contextlib import contextmanager
 from pathlib import Path
 
 from rulepack.config import ConfigError
@@ -29,24 +25,6 @@ def run_git(*arguments: str, cwd: Path | None = None) -> bytes:
     return completed.stdout
 
 
-def retry_after_making_writable(
-    function: Callable[[str], object], path: str, _error: BaseException
-) -> None:
-    """Windows refuses to delete read-only files, and git writes packs read-only."""
-    os.chmod(path, stat.S_IWRITE)
-    function(path)
-
-
-@contextmanager
-def stage_directory(parent: Path, prefix: str) -> Generator[Path, None, None]:
-    pending = Path(tempfile.mkdtemp(dir=parent, prefix=prefix))
-    try:
-        yield pending
-    finally:
-        if pending.exists():
-            shutil.rmtree(pending, onexc=retry_after_making_writable)
-
-
 def move_into_place(pending: Path, final: Path) -> None:
     """Publish `pending` unless a parallel run got there first.
 
@@ -64,7 +42,8 @@ def fetch_clone(url: str) -> Path:
     clone = locate_cache_directory(url) / "clone.git"
     if not clone.is_dir():
         clone.parent.mkdir(parents=True, exist_ok=True)
-        with stage_directory(clone.parent, "clone-") as pending:
+        with tempfile.TemporaryDirectory(dir=clone.parent, prefix="clone-") as name:
+            pending = Path(name)
             run_git(
                 "clone", "--quiet", "--bare", "--filter=blob:none", url, str(pending)
             )
@@ -112,7 +91,8 @@ def fetch_commit(url: str, commit: str) -> Path:
     if resolved != commit:
         raise ConfigError(f"locked object {commit} does not name its own commit")
     archive = run_git("archive", "--format=tar", commit, cwd=clone)
-    with stage_directory(final.parent, "commit-") as pending:
+    with tempfile.TemporaryDirectory(dir=final.parent, prefix="commit-") as name:
+        pending = Path(name)
         with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
             tar.extractall(pending, filter="data")
         move_into_place(pending, final)

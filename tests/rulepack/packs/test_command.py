@@ -1,6 +1,5 @@
 import json
 import shutil
-import stat
 import tomllib
 from pathlib import Path
 
@@ -178,7 +177,7 @@ def test_list_fails_with_the_lock_message_when_the_ref_changed_since_locking(
     assert "run `rulepack packs lock`" in completed.stderr
 
 
-@pytest.mark.usefixtures("_remove_cached_source")
+@pytest.mark.usefixtures("_evict_cached_source")
 def test_list_fetches_the_locked_commit_when_the_cache_is_cold(
     locked_consumer: Path, run_rulepack
 ):
@@ -249,7 +248,7 @@ def test_lock_writes_lf_line_endings_when_run_on_any_platform(locked_consumer: P
     assert b"\r" not in (locked_consumer / "rulepack.lock").read_bytes()
 
 
-@pytest.mark.usefixtures("_rewrite_source_history", "_remove_cached_source")
+@pytest.mark.usefixtures("_rewrite_source_history", "_evict_cached_source")
 def test_list_fetches_the_locked_commit_when_no_ref_points_at_it(
     locked_consumer: Path, run_rulepack
 ):
@@ -362,18 +361,3 @@ def test_fetch_clone_leaves_nothing_behind_when_the_rename_fails(
         fetch.fetch_clone(source_url)
 
     assert not list(cache_directory.glob("*/*"))
-
-
-def test_retry_can_change_the_file_when_it_is_read_only(tmp_path: Path):
-    path = tmp_path / "pack"
-    path.touch()
-    path.chmod(stat.S_IREAD)
-
-    fetch.retry_after_making_writable(
-        lambda name: Path(name).write_text("changed", encoding="utf-8"),
-        str(path),
-        PermissionError(),
-    )
-
-    path.chmod(stat.S_IREAD | stat.S_IWRITE)
-    assert path.read_text(encoding="utf-8") == "changed"

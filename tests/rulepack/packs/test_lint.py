@@ -4,7 +4,6 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.packs import fetch
 from tests.rulepack.helpers import run_git
 from tests.rulepack.packs.helpers import publish_source, write_source
 
@@ -215,7 +214,7 @@ def test_lint_fetches_the_locked_commits_when_the_cache_is_cold(
     assert (
         run_rulepack("packs", "lock", working_directory=locked_consumer).returncode == 0
     )
-    shutil.rmtree(cache_directory, onexc=fetch.retry_after_making_writable)
+    cache_directory.rename(tmp_path / "evicted-cache")
 
     exit_code, report = scan(locked_consumer)
 

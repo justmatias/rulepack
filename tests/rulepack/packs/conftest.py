@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.packs.fetch import retry_after_making_writable
 from tests.rulepack.helpers import init_git_repository, run_git
 
 from .helpers import (
@@ -118,11 +117,12 @@ def upgrade(consumer: Path, run_rulepack):
 
 
 @pytest.fixture
-def _remove_cached_source(
+def _evict_cached_source(
     lock_text: str,  # pylint: disable=unused-argument  # lock populates the cache first
     cache_directory: Path,
+    tmp_path: Path,
 ) -> None:
-    shutil.rmtree(cache_directory, onexc=retry_after_making_writable)
+    cache_directory.rename(tmp_path / "evicted-cache")
 
 
 @pytest.fixture
