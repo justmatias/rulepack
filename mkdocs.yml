@@ -55,5 +55,6 @@ nav:
   - Automation:
       - pre-commit: pre-commit.md
       - GitHub Actions: github-action.md
+      - Agent hooks: agent-hooks.md
   - Reference: reference.md
   - Changelog: changelog.md
