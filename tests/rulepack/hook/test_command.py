@@ -1,8 +1,12 @@
+import math
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from rulepack.config import resolve_config
+from rulepack.hook.command import lint_within_budget
 from tests.rulepack.helpers import run_git
 
 from .helpers import RunHook, RunRulepack
@@ -362,3 +366,10 @@ def test_post_edit_warns_when_a_personal_rule_has_no_id(
 
     assert (result.returncode, result.stdout) == (0, "")
     assert "personal-error.yml: every user rule needs a string id" in result.stderr
+
+
+def test_lint_does_not_start_when_the_time_budget_is_already_spent(lint_sandbox):
+    config = resolve_config(start=lint_sandbox)
+
+    with pytest.raises(subprocess.TimeoutExpired, match="'rulepack lint' timed out"):
+        lint_within_budget(config, ["--only", "scan"], started=-math.inf)
