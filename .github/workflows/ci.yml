@@ -114,49 +114,38 @@ jobs:
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [static-checks, portability, security]
-    # The release commit already arrived through the PR (release-prepare.yml).
-    # This job only tags it and creates the GitHub release; tags are not
-    # covered by the branch ruleset, so no push to main is needed.
+    # semantic-release reads the squash commits on main, so parallel pull
+    # requests never compete for the same version. It pushes the release commit
+    # with GH_TOKEN, which the main ruleset lets bypass the pull request rule.
     permissions:
       contents: write
     concurrency:
       group: release
       cancel-in-progress: false
     outputs:
+      released: ${{ steps.release.outputs.released }}
       tag: ${{ steps.release.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
+          token: ${{ secrets.GH_TOKEN }}
           fetch-depth: 0
 
-      - name: Tag the version in pyproject.toml and create the release
+      # build_command runs uv lock.
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: '0.12.3'
+          python-version: '3.12'
+
+      - name: Release with semantic-release
         id: release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          version="$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")"
-          # 0.0.0 is the placeholder before the first release; it is never tagged.
-          if [[ "$version" == "0.0.0" ]]; then
-            echo "No release yet; nothing to tag."
-            exit 0
-          fi
-          tag="v${version}"
-          if git rev-parse --verify --quiet "refs/tags/${tag}" > /dev/null; then
-            if [[ "$(git rev-list -n 1 "$tag")" != "$(git rev-parse HEAD)" ]]; then
-              echo "${tag} already belongs to a different commit."
-              exit 0
-            fi
-          else
-            git tag "$tag"
-            git push origin "refs/tags/${tag}"
-          fi
-          if ! gh release view "$tag" > /dev/null; then
-            gh release create "$tag" --verify-tag --generate-notes
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+          GIT_COMMIT_AUTHOR: "github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
+        run: uvx --from python-semantic-release semantic-release version
 
       - name: Move the major version tag
-        if: steps.release.outputs.tag != ''
+        if: steps.release.outputs.released == 'true'
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
         run: |
@@ -173,7 +162,7 @@ jobs:
     name: Publish to PyPI
     runs-on: ubuntu-latest
     needs: versioning
-    if: needs.versioning.outputs.tag != ''
+    if: needs.versioning.outputs.released == 'true'
     permissions:
       contents: read
       id-token: write
