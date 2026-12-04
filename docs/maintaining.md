@@ -33,4 +33,4 @@ The GitHub settings that the release workflows, the branch rules and the [commun
   ```
 
 - **Reported content** accepted from prior contributors, so the "Report content" route in the [Code of Conduct](../.github/CODE_OF_CONDUCT.md) reaches the maintainer: Settings → Moderation options → Reported content. The API doesn't expose it, so set it in the web UI.
-- **A `GH_TOKEN` secret**: a fine-grained token with contents write access on this repo only. `release-prepare.yml` and `pre-commit-autoupdate.yml` push with it, because a push made with `GITHUB_TOKEN` does not start CI on the pushed commit.
+- **A `GH_TOKEN` secret**: a fine-grained token with contents write access on this repo only. `release-prepare.yml`, `pre-commit-autoupdate.yml` and `rulepack-upgrade.yml` push with it, because a push made with `GITHUB_TOKEN` does not start CI on the pushed commit. `rulepack-upgrade.yml` fails without it. For Dependabot pull requests, add it as a Dependabot secret too.

@@ -104,7 +104,7 @@ def test_lint_runs_pack_tests_when_source_sgconfig_uses_custom_directories(
 
     assert completed.returncode == 1, completed.stderr
     result = json.loads(completed.stdout)["test"]
-    assert result["ok"] is False
+    assert not result["ok"]
     assert any("sample-error" in finding for finding in result["findings"])
 
 

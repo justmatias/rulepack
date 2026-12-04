@@ -1,0 +1,22 @@
+name: Rulepack upgrade
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    name: Upgrade rule sources
+    # The action can't push to a fork.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
+          token: ${{ secrets.GH_TOKEN }}
+
+      # Not ./upgrade: a branch older than the action doesn't have it.
+      - uses: justmatias/rulepack/upgrade@v0
