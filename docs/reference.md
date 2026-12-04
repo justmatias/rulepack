@@ -140,6 +140,8 @@ What `rulepack packs upgrade` does depends on the source's `ref`:
 | A branch | Pins the branch's newest commit. |
 | A commit or any other tag | Stays as it is. |
 
+A version tag is three numbers with an optional lowercase `v`, such as `v7.4.0`, and a `-` suffix makes it a prerelease, such as `v8.0.0-rc.1`. Tags with build metadata (`v7.4.0+build.5`) or fewer numbers (`v7`) count as other tags. A branch named like a version counts as a branch unless a tag has the same name. When two tags name the same version, the one that sorts first as text wins: between `v8.0.0` and `8.0.0`, the ref becomes `8.0.0`.
+
 It updates `.rulepack.toml`, keeping its comments, and `rulepack.lock`. If a selected pack is missing from any new version, it saves nothing. `--dry-run` lists missing packs instead of failing.
 
 The exit code is 0 on success, whether or not anything changed, and 2 for a usage, config, lock or git error. To detect changes in a script, check `git diff` on the two files.
