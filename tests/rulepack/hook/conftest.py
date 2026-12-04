@@ -95,13 +95,6 @@ def padded_add_header(request: pytest.FixtureRequest) -> str:
 
 
 @pytest.fixture
-def _break_project_rule(lint_sandbox: Path) -> None:
-    (lint_sandbox / "lint" / "rules" / "broken.yml").write_text(
-        "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
-    )
-
-
-@pytest.fixture
 def current_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     directory = tmp_path / "current"
     directory.mkdir()

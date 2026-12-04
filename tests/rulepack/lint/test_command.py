@@ -305,7 +305,7 @@ def test_lint_uses_checks_dir_sgconfig_when_it_exists(run_lint):
     assert report["test"]["skipped"] == "the sgconfig has no rule tests"
 
 
-@pytest.mark.usefixtures("_hide_bundled_tools")
+@pytest.mark.usefixtures("_patch_tool_directories")
 def test_find_tool_returns_the_tool_on_path_when_none_is_bundled(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
@@ -318,7 +318,7 @@ def test_find_tool_returns_the_tool_on_path_when_none_is_bundled(
     assert Path(find_tool("ast-grep.exe")) == tool
 
 
-@pytest.mark.usefixtures("_break_rule")
+@pytest.mark.usefixtures("_write_broken_rule")
 def test_step_reports_the_ast_grep_error_when_a_rule_is_broken(run_lint, scanning_step):
     exit_code, report = run_lint("--only", scanning_step)
 

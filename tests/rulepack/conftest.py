@@ -60,7 +60,14 @@ def lint_sandbox(sample_repository: Path, tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def _hide_bundled_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def _patch_tool_directories(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Make rulepack look for its installed tools in a folder that has none."""
     monkeypatch.setattr("sysconfig.get_path", lambda _name: str(tmp_path))
     monkeypatch.setattr(sys, "executable", str(tmp_path / "python"))
+
+
+@pytest.fixture
+def _write_broken_rule(lint_sandbox: Path) -> None:
+    (lint_sandbox / "lint" / "rules" / "broken.yml").write_text(
+        "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
+    )

@@ -351,7 +351,7 @@ def invalid_pack_message(request: pytest.FixtureRequest, path_consumer: Path) ->
 
 
 @pytest.fixture
-def _lock_annotated_tag_object(
+def _write_tag_object_to_lock(
     locked_consumer: Path, lock_text: str, source_work: Path
 ) -> None:
     """Pin the id of a tag object, which is not the id of the commit it names."""
@@ -364,7 +364,7 @@ def _lock_annotated_tag_object(
 
 
 @pytest.fixture
-def _deny_renames(monkeypatch: pytest.MonkeyPatch) -> None:
+def _patch_rename_to_fail(monkeypatch: pytest.MonkeyPatch) -> None:
     def deny(_pending: Path, _destination: Path) -> Path:
         raise PermissionError("rename denied")
 

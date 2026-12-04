@@ -302,7 +302,7 @@ def test_post_edit_warns_when_lint_cannot_run(lint_sandbox, run_hook, append_con
     assert "has no packs.toml" in result.stderr
 
 
-@pytest.mark.usefixtures("violating_target", "_break_project_rule")
+@pytest.mark.usefixtures("violating_target", "_write_broken_rule")
 def test_post_edit_reports_the_ast_grep_error_when_a_rule_is_broken(
     lint_sandbox, run_hook
 ):

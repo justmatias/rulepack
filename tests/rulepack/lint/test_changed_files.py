@@ -107,13 +107,13 @@ def test_leaves_out_a_staged_entry_when_it_is_a_symlink(feature_repository):
     assert list_changed_files(feature_repository, staged=True) == []
 
 
-@pytest.mark.usefixtures("_remove_merge_base")
+@pytest.mark.usefixtures("_commit_unrelated_history")
 def test_fails_when_explicit_base_ref_has_no_merge_base(feature_repository):
     with pytest.raises(ChangedFilesError, match="no merge base between 'main'"):
         list_changed_files(feature_repository, base_ref="main")
 
 
-@pytest.mark.usefixtures("_remove_merge_base")
+@pytest.mark.usefixtures("_commit_unrelated_history")
 def test_compares_against_head_when_default_base_ref_has_no_merge_base(
     feature_repository,
 ):

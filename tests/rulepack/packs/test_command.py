@@ -344,7 +344,7 @@ def test_update_preview_reports_no_sources_when_none_is_a_git_source(
     assert completed.stdout == "No git sources to update.\n"
 
 
-@pytest.mark.usefixtures("_lock_annotated_tag_object")
+@pytest.mark.usefixtures("_write_tag_object_to_lock")
 def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
     locked_consumer: Path, run_rulepack
 ):
@@ -354,7 +354,7 @@ def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
     assert "does not name its own commit" in completed.stderr
 
 
-@pytest.mark.usefixtures("_deny_renames")
+@pytest.mark.usefixtures("_patch_rename_to_fail")
 def test_fetch_clone_leaves_nothing_behind_when_the_rename_fails(
     source_url: str, cache_directory: Path
 ):

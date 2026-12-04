@@ -188,7 +188,7 @@ def test_config_fails_when_the_sgconfig_is_not_a_mapping(run_rulepack, git_repos
     assert "the ast-grep config must be a mapping" in completed.stderr
 
 
-@pytest.mark.usefixtures("_hide_bundled_tools", "_change_to_git_repository")
+@pytest.mark.usefixtures("_patch_tool_directories", "_change_to_git_repository")
 def test_config_fails_when_ast_grep_is_not_installed(
     write_rule, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ):
