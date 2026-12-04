@@ -1,3 +1,4 @@
+from itertools import chain, takewhile
 from pathlib import Path
 
 CONFIG_FILE_NAME = ".rulepack.toml"
@@ -14,23 +15,12 @@ def find_git_root(start: Path) -> Path | None:
     )
 
 
-def candidate_directories(start: Path, git_root: Path | None) -> list[Path]:
-    if git_root is None:
-        return [start]
-    return [
-        directory
-        for directory in (start, *start.parents)
-        if directory.is_relative_to(git_root)
-    ]
-
-
 def find_config_path(start: Path, git_root: Path | None) -> Path | None:
     """Find the nearest config without looking above the git root."""
-    return next(
-        (
-            directory / CONFIG_FILE_NAME
-            for directory in candidate_directories(start, git_root)
-            if (directory / CONFIG_FILE_NAME).is_file()
-        ),
-        None,
-    )
+    boundary = git_root or start
+    directories = chain((start,), start.parents)
+    for directory in takewhile(lambda path: path.is_relative_to(boundary), directories):
+        candidate = directory / CONFIG_FILE_NAME
+        if candidate.is_file():
+            return candidate
+    return None
