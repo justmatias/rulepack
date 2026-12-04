@@ -253,6 +253,23 @@ def test_lint_scans_index_content_when_a_file_is_partially_staged(
     assert path.read_text(encoding="utf-8") == "pass\n"
 
 
+def test_lint_scans_each_files_own_index_content_when_several_are_staged(
+    locked_consumer: Path, scan
+):
+    violation = (locked_consumer / "target.py").read_bytes()
+    clean, violating = locked_consumer / "a_clean.py", locked_consumer / "b_bad.py"
+    clean.write_text("pass\n", encoding="utf-8")
+    violating.write_bytes(violation)
+    run_git(locked_consumer, "add", "--", clean.name, violating.name)
+    clean.write_bytes(violation)
+    violating.write_text("pass\n", encoding="utf-8")
+
+    exit_code, report = scan(locked_consumer, "--changed", "--staged")
+
+    assert exit_code == 1
+    assert {finding["file"] for finding in report["scan"]["findings"]} == {"b_bad.py"}
+
+
 @pytest.mark.usefixtures("_write_pack_rule_without_id")
 def test_lint_names_the_file_when_a_pack_rule_has_no_id(
     path_consumer: Path, run_rulepack
