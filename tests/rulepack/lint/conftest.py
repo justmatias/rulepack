@@ -113,3 +113,23 @@ def _write_sgconfig_without_tests_to_checks_dir(lint_sandbox: Path) -> None:
     (lint_sandbox / "lint" / "sgconfig.yml").write_text(
         "ruleDirs: [rules]\n", encoding="utf-8"
     )
+
+
+@pytest.fixture
+def _break_rule(lint_sandbox: Path) -> None:
+    (lint_sandbox / "lint" / "rules" / "broken.yml").write_text(
+        "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture(params=["scan", "fixtures"])
+def scanning_step(request: pytest.FixtureRequest) -> str:
+    step: str = request.param
+    return step
+
+
+@pytest.fixture
+def _remove_merge_base(feature_repository: Path) -> None:
+    """Commit the feature branch's files again, with no history shared with main."""
+    run_git(feature_repository, "checkout", "--quiet", "--orphan", "unrelated")
+    run_git(feature_repository, "commit", "--quiet", "-m", "unrelated")

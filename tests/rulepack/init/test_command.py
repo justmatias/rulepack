@@ -225,3 +225,48 @@ def test_init_writes_only_config_when_terminal_user_keeps_checks_elsewhere(
 
     assert exit_code == 0
     assert list(read_tree(git_repository)) == [".rulepack.toml"]
+
+
+def test_init_leaves_the_pre_commit_config_alone_when_it_cannot_add_the_hooks(
+    run_init, unusable_pre_commit
+):
+    completed = run_init("--yes", "--pre-commit")
+
+    assert completed.returncode == 2
+    assert unusable_pre_commit.message in completed.stderr
+    assert unusable_pre_commit.path.read_text() == unusable_pre_commit.content
+
+
+def test_init_reports_an_error_when_pyproject_is_not_valid_toml(
+    run_init, git_repository
+):
+    (git_repository / "pyproject.toml").write_text("[project\n")
+
+    completed = run_init("--yes", "--poe")
+
+    assert completed.returncode == 2
+    assert "pyproject.toml is not valid TOML" in completed.stderr
+
+
+def test_init_writes_only_missing_files_when_some_already_exist(
+    run_init, git_repository
+):
+    run_init("--yes", "--pre-commit")
+    before = read_tree(git_repository)
+
+    completed = run_init("--yes", "--pre-commit", "--poe")
+
+    after = read_tree(git_repository)
+    assert completed.returncode == 0, completed.stderr
+    assert set(after) - set(before) == {"poe_tasks.toml"}
+    assert {path: after[path] for path in before} == before
+
+
+def test_init_rejects_the_checks_dir_when_it_is_outside_the_repo(
+    run_init, git_repository
+):
+    completed = run_init("--yes", "--checks-dir", "../lint")
+
+    assert completed.returncode == 2
+    assert "must be a folder inside the repo" in completed.stderr
+    assert read_tree(git_repository) == {}

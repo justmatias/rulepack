@@ -57,3 +57,10 @@ def lint_sandbox(sample_repository: Path, tmp_path: Path) -> Path:
         sample_repository, sandbox, ignore=shutil.ignore_patterns("__pycache__")
     )
     return init_git_repository(sandbox)
+
+
+@pytest.fixture
+def _hide_bundled_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make rulepack look for its installed tools in a folder that has none."""
+    monkeypatch.setattr("sysconfig.get_path", lambda _name: str(tmp_path))
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "python"))

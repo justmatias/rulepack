@@ -92,3 +92,18 @@ def append_config(lint_sandbox: Path):
 @pytest.fixture(params=["  *** Add File: target.py", "*** Add File: target.py  "])
 def padded_add_header(request: pytest.FixtureRequest) -> str:
     return request.param
+
+
+@pytest.fixture
+def _break_project_rule(lint_sandbox: Path) -> None:
+    (lint_sandbox / "lint" / "rules" / "broken.yml").write_text(
+        "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def current_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    directory = tmp_path / "current"
+    directory.mkdir()
+    monkeypatch.chdir(directory)
+    return Path.cwd()

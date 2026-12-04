@@ -1,6 +1,8 @@
 import io
 from pathlib import Path
 
+from pydantic import BaseModel
+
 
 def read_tree(repository: Path) -> dict[str, str]:
     return {
@@ -15,3 +17,11 @@ class TerminalInput(io.StringIO):
 
     def isatty(self) -> bool:
         return True
+
+
+class UnusableConfig(BaseModel):
+    """A config file init cannot extend, and the error it should report."""
+
+    path: Path
+    content: str
+    message: str

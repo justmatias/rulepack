@@ -337,3 +337,97 @@ def test_lint_runs_a_pack_check_when_only_a_hidden_local_check_matches_its_id(
 
     assert exit_code == 1
     assert report["scan"]["findings"][0]["rule"] == "sample-error"
+
+
+def test_lint_fails_when_a_source_file_is_invalid(
+    path_consumer: Path, broken_source_message: str, run_rulepack
+):
+    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert broken_source_message in completed.stderr
+    assert "Traceback" not in completed.stderr
+
+
+def test_lint_fails_when_the_selected_pack_name_is_invalid(
+    path_consumer: Path, invalid_pack_message: str, run_rulepack
+):
+    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert invalid_pack_message in completed.stderr
+
+
+@pytest.mark.usefixtures("_remove_manifest")
+def test_lint_fails_when_the_source_has_no_manifest(path_consumer: Path, run_rulepack):
+    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert "has no packs.toml" in completed.stderr
+
+
+def test_lint_fails_when_two_source_files_define_the_same_check(
+    path_consumer: Path, source_work: Path, run_rulepack
+):
+    rules = source_work / "lint" / "rules"
+    shutil.copy(rules / "sample-error.yml", rules / "copy.yml")
+
+    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert "duplicate check id 'sample-error'" in completed.stderr
+
+
+def test_lint_ignores_an_empty_document_when_it_is_in_a_pack_rule_file(
+    path_consumer: Path, source_work: Path, scan
+):
+    rule = source_work / "lint" / "rules" / "sample-error.yml"
+    rule.write_text(rule.read_text(encoding="utf-8") + "---\n", encoding="utf-8")
+
+    exit_code, report = scan(path_consumer)
+
+    assert exit_code == 1
+    assert report["scan"]["findings"][0]["rule"] == "sample-error"
+
+
+def test_lint_ignores_pack_rule_tests_when_they_are_empty_or_for_other_checks(
+    path_consumer: Path, source_work: Path, run_rulepack
+):
+    tests = source_work / "lint" / "rule-tests"
+    (tests / "empty-test.yml").write_text("---\n", encoding="utf-8")
+    (tests / "other-test.yml").write_text(
+        "id: other\ninvalid: [pass]\n", encoding="utf-8"
+    )
+
+    completed = run_rulepack(
+        "lint", "--only", "test", "--json", working_directory=path_consumer
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert json.loads(completed.stdout)["test"]["skipped"] is None
+
+
+def test_lint_fails_when_a_local_rule_file_is_not_valid_yaml(
+    path_consumer: Path, run_rulepack
+):
+    rules = path_consumer / "lint" / "rules"
+    rules.mkdir(parents=True)
+    (rules / "broken.yml").write_text("id: [unclosed\n", encoding="utf-8")
+
+    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert "while parsing a flow sequence" in completed.stderr
+    assert "Traceback" not in completed.stderr
+
+
+def test_lint_runs_pack_checks_when_the_local_sgconfig_is_empty(
+    path_consumer: Path, scan
+):
+    (path_consumer / "lint").mkdir()
+    (path_consumer / "lint" / "sgconfig.yml").touch()
+
+    exit_code, report = scan(path_consumer)
+
+    assert exit_code == 1
+    assert report["scan"]["findings"][0]["rule"] == "sample-error"

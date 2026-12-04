@@ -303,3 +303,46 @@ def test_lint_uses_checks_dir_sgconfig_when_it_exists(run_lint):
     _, report = run_lint("--only", "test")
 
     assert report["test"]["skipped"] == "the sgconfig has no rule tests"
+
+
+@pytest.mark.usefixtures("_hide_bundled_tools")
+def test_find_tool_returns_the_tool_on_path_when_none_is_bundled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    on_path = tmp_path / "bin"
+    on_path.mkdir()
+    tool = on_path / "ast-grep.exe"
+    tool.touch(mode=0o755)
+    monkeypatch.setenv("PATH", str(on_path))
+
+    assert Path(find_tool("ast-grep.exe")) == tool
+
+
+@pytest.mark.usefixtures("_break_rule")
+def test_step_reports_the_ast_grep_error_when_a_rule_is_broken(run_lint, scanning_step):
+    exit_code, report = run_lint("--only", scanning_step)
+
+    assert (exit_code, report[scanning_step]["ok"]) == (1, False)
+    assert any("broken.yml" in line for line in report[scanning_step]["findings"])
+
+
+def test_files_scans_a_file_when_it_is_outside_the_repo(
+    run_lint, tmp_path: Path, sample_error_file: Path
+):
+    shutil.copy(sample_error_file, tmp_path / "outside.py")
+
+    exit_code, report = run_lint("--only", "scan", "--files", "../outside.py")
+
+    assert exit_code == 1
+    assert [finding["rule"] for finding in report["scan"]["findings"]] == [
+        "sample-error"
+    ]
+
+
+def test_changed_fails_when_the_folder_is_not_a_git_repository(
+    run_rulepack, tmp_path: Path
+):
+    completed = run_rulepack("lint", "--changed", working_directory=tmp_path)
+
+    assert completed.returncode == 2
+    assert "--changed needs a git repository" in completed.stderr
