@@ -10,7 +10,7 @@ rulepack replaces mstack v6's `mstack lint` and its bundled packs. mstack now pu
 
    [sources.mstack]
    git = "https://github.com/justmatias/mstack"
-   ref = "v8.1.0"
+   ref = "v8.6.0"
    ```
 
    mstack's `git` pack held prose only and has no checks, so drop it.

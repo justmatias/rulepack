@@ -82,7 +82,7 @@ checks_dir = "lint"              # the repo's own checks in rules/, their tests 
 
 [sources.mstack]                 # a git source: a tag, branch or commit
 git = "https://github.com/justmatias/mstack"
-ref = "v8.1.0"
+ref = "v8.6.0"
 
 [sources.team]                   # a path source, never locked
 path = "../team-rules"

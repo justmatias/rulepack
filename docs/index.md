@@ -18,7 +18,7 @@ Or run any command without installing, with `uvx rulepack <command>`.
 From the repo root:
 
 ```bash
-rulepack init --source mstack=https://github.com/justmatias/mstack@v8.1.0 --pre-commit --ci github
+rulepack init --source mstack=https://github.com/justmatias/mstack@v8.6.0 --pre-commit --ci github
 ```
 
 ## Choose packs and run lint
@@ -27,7 +27,7 @@ List what the sources offer:
 
 ```console
 $ rulepack packs list
-mstack: https://github.com/justmatias/mstack@v8.1.0 (7ed440b6faad0dc8f1fc88640b6bb466b650e768)
+mstack: https://github.com/justmatias/mstack@v8.6.0 (ac466cc60f8b8771b2cced0f6670799b56273a29)
   mstack/python-core: no-bare-except, no-isort-off, no-manual-init-boilerplate, ...
   mstack/testing: conftest-has-only-fixtures, no-broad-pytest-raises, ...
 ```
@@ -39,7 +39,7 @@ packs = ["mstack/python-core", "mstack/testing"]
 
 [sources.mstack]
 git = "https://github.com/justmatias/mstack"
-ref = "v8.1.0"
+ref = "v8.6.0"
 ```
 
 Then run every check on the whole repo:

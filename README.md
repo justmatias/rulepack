@@ -14,7 +14,7 @@ With [uv](https://docs.astral.sh/uv/) and git installed, run these commands from
 
 ```bash
 uv tool install rulepack
-rulepack init --source mstack=https://github.com/justmatias/mstack@v8.1.0 --pre-commit --ci github
+rulepack init --source mstack=https://github.com/justmatias/mstack@v8.6.0 --pre-commit --ci github
 rulepack packs list
 ```
 
