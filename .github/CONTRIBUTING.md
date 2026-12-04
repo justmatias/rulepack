@@ -32,6 +32,10 @@ uv run pre-commit install   # installs the pre-commit and the commit-msg hooks
 
 4. Open the pull request and fill in the template.
 
+## Documentation
+
+Run `uv run poe docs` for a strict build or `uv run poe docs-serve` for a live preview.
+
 ## Commits and pull request titles
 
 Commit subjects and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope)!: summary`, in the imperative mood, at most 72 characters, with no trailing period. The `commit-msg` hook checks commits and the `PR title` workflow checks titles.
@@ -42,6 +46,6 @@ Pull requests are squash-merged, so the title becomes the commit on `main` and d
 
 The pull request title decides the version bump: `feat` is a minor bump, `fix` and `perf` a patch, and `!` a major bump once past `1.0` (during `0.x` it bumps the minor version). Other types release nothing.
 
-`release-prepare.yml` commits the bump, `CHANGELOG.md`, `uv.lock` and the tags in the README to the pull request branch, so the release is reviewed with the change. After the merge, the `versioning` job in `ci.yml` tags the version, creates the GitHub release and moves the `v<major>` tag.
+`release-prepare.yml` commits the bump, `CHANGELOG.md`, `uv.lock` and the tags in the documentation to the pull request branch, so the release is reviewed with the change. After the merge, the `versioning` job in `ci.yml` tags the version, creates the GitHub release and moves the `v<major>` tag.
 
 The repository settings these workflows rely on are in [docs/maintaining.md](../docs/maintaining.md).
