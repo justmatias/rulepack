@@ -17,12 +17,11 @@ def find_git_root(start: Path) -> Path | None:
 def candidate_directories(start: Path, git_root: Path | None) -> list[Path]:
     if git_root is None:
         return [start]
-    directories = [start]
-    for parent in start.parents:
-        if not parent.is_relative_to(git_root):
-            break
-        directories.append(parent)
-    return directories
+    return [
+        directory
+        for directory in (start, *start.parents)
+        if directory.is_relative_to(git_root)
+    ]
 
 
 def find_config_path(start: Path, git_root: Path | None) -> Path | None:

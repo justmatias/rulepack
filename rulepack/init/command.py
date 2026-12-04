@@ -364,15 +364,14 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     return arguments
 
 
-def lock_init_sources(root: Path, arguments: argparse.Namespace) -> int:
+def lock_init_sources(root: Path, arguments: argparse.Namespace) -> None:
     if arguments.pack:
         add_packs(resolve_config(start=root), arguments.pack, arguments.source)
     elif arguments.source:
         # `packs lock` keeps pins it already has, so a rerun after a failed fetch
         # finishes the lock instead of skipping it.
         logger.info("init: locking the sources in rulepack.lock")
-        return run_packs(["lock"], start=root)
-    return 0
+        run_packs(["lock"], start=root)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -405,7 +404,6 @@ def main(argv: list[str] | None = None) -> int:
         logger.info("init: nothing written")
         return 1
     write_plan(plan)
-    if lock_status := lock_init_sources(root, arguments):
-        return lock_status
+    lock_init_sources(root, arguments)
     logger.info("init: done; running rulepack lint on the new layout")
     return run_lint([], start=root)

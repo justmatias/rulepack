@@ -43,11 +43,10 @@ def inspect_rule_severities(sgconfig: Path, root: Path) -> dict[str, str]:
     severities = {}
     for line in result.stderr.splitlines():
         if line.startswith("sg: entity|rule|"):
-            check_id, separator, severity = line.removeprefix(
-                "sg: entity|rule|"
-            ).rpartition(": finalSeverity=")
-            if separator:
-                severities[check_id] = severity.lower()
+            check_id, _, severity = line.removeprefix("sg: entity|rule|").rpartition(
+                ": finalSeverity="
+            )
+            severities[check_id] = severity.lower()
     return severities
 
 

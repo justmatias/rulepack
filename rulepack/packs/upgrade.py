@@ -57,8 +57,7 @@ def plan_upgrade(
     to_resolve: set[str] = set()
     for name in sorted(names):
         source = sources[name]
-        if not isinstance(source, GitSource):
-            continue
+        assert isinstance(source, GitSource)
         clone = fetch_clone(source.git)
         tags = list_ref_names(clone, "refs/tags")
         # git prefers a tag over a branch of the same name.
