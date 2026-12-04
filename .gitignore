@@ -15,3 +15,4 @@ dist/
 
 # Local agent settings
 .claude/settings.local.json
+site/

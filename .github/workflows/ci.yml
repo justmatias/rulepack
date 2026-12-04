@@ -59,6 +59,10 @@ jobs:
           done
           exit "$failed"
 
+      - name: Build documentation
+        if: matrix.python-version == '3.12'
+        run: uv run poe docs
+
       - name: Tests
         run: uv run poe test
 

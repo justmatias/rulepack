@@ -1,6 +1,6 @@
 name: Release prepare
 
-# Puts the release (version bump, changelog, uv.lock, README pin) into the PR
+# Puts the release (version bump, changelog, uv.lock, documentation pins) into the PR
 # itself, so merging to main only lands what was reviewed. The bump level comes
 # from the PR title, because a squash merge turns the title into the commit
 # semantic-release will see on main.

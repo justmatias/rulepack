@@ -14,4 +14,4 @@
 
 - [ ] `uv run poe lint` and `uv run poe test` pass
 - [ ] Tests cover the new or fixed behavior
-- [ ] The README documents any change to commands, flags or configuration
+- [ ] The documentation covers any change to commands, flags or configuration

@@ -1,6 +1,6 @@
 # Reference
 
-Every command, flag and configuration key. To add rulepack to a repo, start with the [integration guide](../README.md#integrate-rulepack-in-your-repository).
+Every command, flag and configuration key. To add rulepack to a repo, start with the [getting started guide](index.md).
 
 ## Commands
 
@@ -169,7 +169,7 @@ Every release moves the `v<major>` tag.
 
 ### Upgrade action
 
-`justmatias/rulepack/upgrade` upgrades the sources on a pull request's branch ([workflow](../README.md#6-automate-upgrades)).
+`justmatias/rulepack/upgrade` upgrades the sources on a pull request's branch ([workflow](github-action.md#automate-upgrades)).
 
 | Input | Default |
 | --- | --- |

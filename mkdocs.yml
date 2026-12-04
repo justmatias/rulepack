@@ -1,0 +1,55 @@
+site_name: rulepack
+site_description: Run ast-grep checks from shared, versioned rule packs in any repo.
+site_url: !ENV [READTHEDOCS_CANONICAL_URL, https://rulepack.readthedocs.io/en/latest/]
+repo_url: https://github.com/justmatias/rulepack
+repo_name: justmatias/rulepack
+
+exclude_docs: |
+  /maintaining.md
+  /specs/
+
+theme:
+  name: material
+  features:
+    - navigation.instant
+    - navigation.sections
+    - search.highlight
+  palette:
+    - scheme: default
+      primary: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+plugins:
+  - search
+
+markdown_extensions:
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences
+  - pymdownx.snippets:
+      check_paths: true
+  - admonition
+  - tables
+
+validation:
+  links:
+    anchors: warn
+
+nav:
+  - Getting started: index.md
+  - Configuration: configuration.md
+  - Pack sources and the lockfile: packs.md
+  - Run checks: lint.md
+  - Scaffold a repository: init.md
+  - GitHub Actions: github-action.md
+  - Write a pack: writing-a-pack.md
+  - Migrate from mstack v6: migration.md
+  - Reference: reference.md
+  - Changelog: changelog.md

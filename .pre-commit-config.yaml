@@ -17,6 +17,7 @@ repos:
       - id: trailing-whitespace
       - id: end-of-file-fixer
       - id: check-yaml
+        exclude: ^mkdocs\.yml$
       - id: detect-private-key
       # Branch first. CI skips it on main pushes.
       - id: no-commit-to-branch
