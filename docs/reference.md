@@ -1,6 +1,6 @@
 # Reference
 
-Every command, flag and configuration key. To add rulepack to a repo, start with the [getting started guide](index.md).
+Every command, flag and configuration key. To add rulepack to a repo, start with [Getting started](getting-started.md).
 
 ## Commands
 

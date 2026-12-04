@@ -14,13 +14,15 @@ With [uv](https://docs.astral.sh/uv/) and git installed, run these commands from
 
 ```bash
 uv tool install rulepack
-rulepack init --source mstack=https://github.com/justmatias/mstack@v8.6.0 --pre-commit --ci github
-rulepack packs list
+rulepack init --source mstack=https://github.com/justmatias/mstack@v8.6.0 \
+  --pack mstack/python-core --pack mstack/testing \
+  --pre-commit --ci github
+pre-commit install
 ```
 
-Select the packs you want in `.rulepack.toml`, then run `rulepack lint`.
+`init` writes the config, pins the source in `rulepack.lock`, adds the pre-commit hooks and a GitHub Actions workflow, then runs `rulepack lint`. Commit the files it wrote. To see every pack a source offers first, run `rulepack packs add --source mstack=https://github.com/justmatias/mstack@v8.6.0`.
 
-The [documentation](https://rulepack.readthedocs.io/) covers setup, configuration, pack authoring, and CI. The [CLI reference](docs/reference.md) is also available in this repository.
+The [documentation](https://rulepack.readthedocs.io/) covers setup, configuration, your own checks, pack authoring, CI and agent hooks. The [CLI reference](docs/reference.md) is also available in this repository.
 
 ## Contributing
 

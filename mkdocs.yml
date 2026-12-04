@@ -43,7 +43,8 @@ validation:
     anchors: warn
 
 nav:
-  - Getting started: index.md
+  - Overview: index.md
+  - Getting started: getting-started.md
   - Guides:
       - Configuration: configuration.md
       - Pack sources and the lockfile: packs.md

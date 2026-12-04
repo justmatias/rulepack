@@ -1,51 +1,29 @@
-# Getting started
+# rulepack
 
-This guide adds shared packs to a repo, runs them on every commit through pre-commit and on every pull request in CI. The examples use the packs [mstack](https://github.com/justmatias/mstack) publishes; any repo or folder with a `packs.toml` works the same way.
+rulepack runs [ast-grep](https://ast-grep.github.io/) checks from shared, versioned rule packs in any repo: on the command line, in pre-commit, in CI and inside coding agents as they edit.
 
-## Install
+## Why
 
-You need [`uv`](https://docs.astral.sh/uv/) and git.
+Agents write more of the code now, and reviewing it means correcting the same preferences again and again: a naming habit, a test layout, an exception style. If an agent writes the code and you review it, it should write the code the way you would.
 
-```bash
-uv tool install rulepack
-rulepack --version
-```
+Prose rules in Markdown help, but an agent follows them only some of the time. rulepack turns those preferences into static, deterministic checks wherever a check can express them, so a broken rule fails the same way every time and the agent fixes it before you see the diff. Packs make the rules portable: write the checks once in a source repo, version them, and select them from any repo. Each repo pins the commit it runs in a lockfile, so a check changes only when the repo updates the pin.
 
-Or run any command without installing, with `uvx rulepack <command>`.
+## Concepts
 
-## Set up your repository
+| Term | What it is |
+| --- | --- |
+| **Check** | An ast-grep rule: a YAML file with an `id` that matches a code pattern and reports a message. |
+| **Rule test** | A YAML file that lists code the check must accept (`valid`) and reject (`invalid`). |
+| **Pack** | A named list of checks, such as `python-core`, declared in a source's `packs.toml`. |
+| **Source** | A git repo or local folder that publishes packs. Your config gives it a name, such as `mstack`. |
+| **Lock** | `rulepack.lock` pins each git source to the exact commit its `ref` resolved to. |
 
-From the repo root:
+Your repo selects packs as `<source>/<pack>` in `.rulepack.toml`, and can keep [checks of its own](own-checks.md) next to them.
 
-```bash
-rulepack init --source mstack=https://github.com/justmatias/mstack@v8.6.0 --pre-commit --ci github
-```
+## Where to go next
 
-## Choose packs and run lint
-
-List what the sources offer:
-
-```console
-$ rulepack packs list
-mstack: https://github.com/justmatias/mstack@v8.6.0 (ac466cc60f8b8771b2cced0f6670799b56273a29)
-  mstack/python-core: no-bare-except, no-isort-off, no-manual-init-boilerplate, ...
-  mstack/testing: conftest-has-only-fixtures, no-broad-pytest-raises, ...
-```
-
-Select packs as `<source>/<pack>` in `.rulepack.toml`:
-
-```toml
-packs = ["mstack/python-core", "mstack/testing"]
-
-[sources.mstack]
-git = "https://github.com/justmatias/mstack"
-ref = "v8.6.0"
-```
-
-Then run every check on the whole repo:
-
-```bash
-rulepack lint
-```
-
-Commit `.rulepack.toml` and `rulepack.lock` together. Use the [scaffolding guide](init.md) to install the pre-commit hooks.
+- [Getting started](getting-started.md) sets up a repo in a few minutes.
+- [Run checks](lint.md) covers `rulepack lint` day to day.
+- [pre-commit](pre-commit.md), [GitHub Actions](github-action.md) and [agent hooks](agent-hooks.md) run the checks automatically.
+- [Write a pack](writing-a-pack.md) shares your own checks with other repos.
+- The [reference](reference.md) lists every command, flag and configuration key.
