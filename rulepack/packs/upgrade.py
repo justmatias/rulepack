@@ -50,14 +50,12 @@ def choose_newest_tag(ref: str, current: Version, tags: set[str]) -> str:
 
 
 def plan_upgrade(
-    config: ResolvedConfig, names: set[str], previous: Lock
+    config: ResolvedConfig, git_sources: dict[str, GitSource], previous: Lock
 ) -> UpgradePlan:
     sources = config.values.sources.copy()
     moved_refs: dict[str, str] = {}
     to_resolve: set[str] = set()
-    for name in sorted(names):
-        source = sources[name]
-        assert isinstance(source, GitSource)
+    for name, source in sorted(git_sources.items()):
         clone = fetch_clone(source.git)
         tags = list_ref_names(clone, "refs/tags")
         # git prefers a tag over a branch of the same name.
@@ -68,12 +66,12 @@ def plan_upgrade(
         if current is None:
             continue
         newest = choose_newest_tag(source.ref, current, tags)
+        upgraded = source.model_copy(update={"ref": newest})
+        sources[name] = upgraded
         if newest != source.ref:
             moved_refs[name] = newest
-            source = source.model_copy(update={"ref": newest})
-            sources[name] = source
         entry = previous.sources.get(name)
-        if entry is None or not entry.matches(source):
+        if entry is None or not entry.matches(upgraded):
             to_resolve.add(name)
     values = config.values.model_copy(update={"sources": sources})
     return UpgradePlan(
@@ -110,10 +108,12 @@ def write_source_refs(config: ResolvedConfig, refs: dict[str, str]) -> None:
     write_text_atomically(path, document.as_string())
 
 
-def upgrade_sources(config: ResolvedConfig, names: set[str], *, dry_run: bool) -> str:
+def upgrade_sources(
+    config: ResolvedConfig, git_sources: dict[str, GitSource], *, dry_run: bool
+) -> str:
     """Move the named git sources to their newest versions; return the rule changes."""
     previous = read_lock(config.lock_file)
-    plan = plan_upgrade(config, names, previous)
+    plan = plan_upgrade(config, git_sources, previous)
     proposed = lock_sources(plan.config, plan.sources, selected_only=True)
     rendered = render_upgrade(plan, previous, proposed)
     if dry_run:
