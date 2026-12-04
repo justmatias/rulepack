@@ -65,17 +65,18 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
             sys.stdout.write(f"  {name}/{pack}: {', '.join(checks) or '(no checks)'}\n")
 
 
-def select_git_sources(config: ResolvedConfig, names: list[str]) -> set[str]:
+def select_git_sources(
+    config: ResolvedConfig, names: list[str]
+) -> dict[str, GitSource]:
     """The named git sources, or every git source when none is named."""
     git_sources = {
-        name
+        name: source
         for name, source in config.values.sources.items()
         if isinstance(source, GitSource)
     }
-    selected = set(names) or git_sources
-    if unknown := sorted(selected - git_sources):
+    if unknown := sorted(set(names) - git_sources.keys()):
         raise ConfigError(f"no git source named {', '.join(unknown)}")
-    return selected
+    return {name: git_sources[name] for name in names or git_sources}
 
 
 def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
@@ -143,11 +144,11 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
             print_sources(described)
         return 0
     if arguments.command == "upgrade":
-        names = select_git_sources(config, arguments.sources)
-        sys.stdout.write(upgrade_sources(config, names, dry_run=arguments.dry_run))
+        selected = select_git_sources(config, arguments.sources)
+        sys.stdout.write(upgrade_sources(config, selected, dry_run=arguments.dry_run))
         return 0
     update = (
-        select_git_sources(config, arguments.sources)
+        set(select_git_sources(config, arguments.sources))
         if arguments.command == "update"
         else set()
     )

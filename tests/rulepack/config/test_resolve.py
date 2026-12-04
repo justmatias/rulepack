@@ -103,3 +103,17 @@ def test_config_fails_when_a_source_is_not_one_git_ref_or_one_path(
 
     with pytest.raises(ConfigError, match=r"sources\.team"):
         resolve_config(start=git_repository)
+
+
+def test_config_fails_when_the_file_is_not_valid_toml(
+    git_repository: Path, write_config
+):
+    write_config("checks_dir = \n")
+
+    with pytest.raises(ConfigError, match="invalid TOML"):
+        resolve_config(start=git_repository)
+
+
+def test_config_fails_when_an_override_key_is_unknown(git_repository: Path):
+    with pytest.raises(ConfigError, match="unknown config key 'rule_dir'"):
+        resolve_config({"rule_dir": "rules"}, start=git_repository)

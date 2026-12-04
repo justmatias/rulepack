@@ -1,6 +1,10 @@
 import json
+from pathlib import Path
 
 import pytest
+
+from rulepack.config import ConfigError
+from rulepack.config.command import main as run_config
 
 
 @pytest.mark.usefixtures("_write_checks_dir_config")
@@ -101,3 +105,95 @@ def test_config_reports_ambiguous_origin_when_an_ignored_rule_shares_an_active_i
     assert {entry["reason"] for entry in entries} == {
         "ambiguous origin for the active hint rule"
     }
+
+
+@pytest.mark.usefixtures("_write_checks_dir_config")
+def test_config_prints_each_value_with_its_source_when_json_is_not_set(
+    run_rulepack, git_repository
+):
+    completed = run_rulepack("config", working_directory=git_repository)
+
+    assert completed.returncode == 0, completed.stderr
+    assert 'checks_dir = "checks"  # file' in completed.stdout.splitlines()
+    assert "# Rules" not in completed.stdout
+
+
+def test_config_prints_none_when_there_are_no_rules(run_rulepack, git_repository):
+    completed = run_rulepack("config", "--rules", working_directory=git_repository)
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.endswith("# Rules\n(none)\n")
+
+
+def test_config_explains_why_a_rule_is_inactive_when_its_severity_is_off(
+    run_rulepack, git_repository, write_rule
+):
+    write_rule(
+        "id: sample\nlanguage: Python\nseverity: off\nmessage: Match\n"
+        "rule: {pattern: pass}\n"
+    )
+
+    completed = run_rulepack("config", "--rules", working_directory=git_repository)
+
+    assert completed.returncode == 0, completed.stderr
+    assert "sample [lint/rules/sample.yml]  disabled by severity: off" in (
+        completed.stdout
+    )
+
+
+def test_config_leaves_out_a_document_when_it_has_no_id(
+    run_rulepack, git_repository, write_rule
+):
+    write_rule("ignored.yml\n", ".ignore")
+    write_rule("message: No id\n", "ignored.yml")
+
+    completed = run_rulepack("config", "--rules", working_directory=git_repository)
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.endswith("# Rules\n(none)\n")
+
+
+def test_config_fails_when_ast_grep_rejects_a_rule(
+    run_rulepack, git_repository, write_rule
+):
+    write_rule("id: sample\nlanguage: Python\nmessage: No rule\n")
+
+    completed = run_rulepack("config", "--rules", working_directory=git_repository)
+
+    assert completed.returncode == 2
+    assert "sample.yml" in completed.stderr
+    assert "Traceback" not in completed.stderr
+
+
+def test_config_fails_when_the_sgconfig_is_not_valid_yaml(run_rulepack, git_repository):
+    (git_repository / "lint").mkdir()
+    (git_repository / "lint" / "sgconfig.yml").write_text(
+        "ruleDirs: [unclosed\n", encoding="utf-8"
+    )
+
+    completed = run_rulepack("config", "--rules", working_directory=git_repository)
+
+    assert completed.returncode == 2
+    assert "while parsing a flow sequence" in completed.stderr
+    assert "Traceback" not in completed.stderr
+
+
+def test_config_fails_when_the_sgconfig_is_not_a_mapping(run_rulepack, git_repository):
+    (git_repository / "lint").mkdir()
+    (git_repository / "lint" / "sgconfig.yml").write_text("- rules\n", encoding="utf-8")
+
+    completed = run_rulepack("config", "--rules", working_directory=git_repository)
+
+    assert completed.returncode == 2
+    assert "the ast-grep config must be a mapping" in completed.stderr
+
+
+@pytest.mark.usefixtures("_patch_tool_directories", "_change_to_git_repository")
+def test_config_fails_when_ast_grep_is_not_installed(
+    write_rule, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+):
+    monkeypatch.setenv("PATH", str(tmp_path))
+    write_rule("id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n")
+
+    with pytest.raises(ConfigError, match="'ast-grep' was not found"):
+        run_config(["--rules"])

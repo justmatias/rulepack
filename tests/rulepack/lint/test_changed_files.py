@@ -90,3 +90,35 @@ def test_filters_files_when_extensions_are_given(feature_repository, commit):
 
     assert list_relative_names(python_only, feature_repository) == ["a.py"]
     assert list_relative_names(text_only, feature_repository) == ["notes.txt"]
+
+
+def test_fails_when_the_folder_is_not_a_git_repository(tmp_path):
+    with pytest.raises(ChangedFilesError, match=r"git diff .* failed"):
+        list_changed_files(tmp_path, staged=True)
+
+
+def test_leaves_out_a_staged_entry_when_it_is_a_symlink(feature_repository):
+    blob = run_git(feature_repository, "rev-parse", "HEAD:a.py").strip()
+    run_git(
+        feature_repository, "update-index", "--add", "--cacheinfo",
+        f"120000,{blob},link.py",
+    )  # fmt: skip
+
+    assert list_changed_files(feature_repository, staged=True) == []
+
+
+@pytest.mark.usefixtures("_commit_unrelated_history")
+def test_fails_when_explicit_base_ref_has_no_merge_base(feature_repository):
+    with pytest.raises(ChangedFilesError, match="no merge base between 'main'"):
+        list_changed_files(feature_repository, base_ref="main")
+
+
+@pytest.mark.usefixtures("_commit_unrelated_history")
+def test_compares_against_head_when_default_base_ref_has_no_merge_base(
+    feature_repository,
+):
+    (feature_repository / "b.py").write_text("x = 3\n", encoding="utf-8")
+
+    changed = list_changed_files(feature_repository, default_base_ref="main")
+
+    assert list_relative_names(changed, feature_repository) == ["b.py"]

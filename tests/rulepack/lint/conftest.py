@@ -113,3 +113,16 @@ def _write_sgconfig_without_tests_to_checks_dir(lint_sandbox: Path) -> None:
     (lint_sandbox / "lint" / "sgconfig.yml").write_text(
         "ruleDirs: [rules]\n", encoding="utf-8"
     )
+
+
+@pytest.fixture(params=["scan", "fixtures"])
+def scanning_step(request: pytest.FixtureRequest) -> str:
+    step: str = request.param
+    return step
+
+
+@pytest.fixture
+def _commit_unrelated_history(feature_repository: Path) -> None:
+    """Commit the feature branch's files again, with no history shared with main."""
+    run_git(feature_repository, "checkout", "--quiet", "--orphan", "unrelated")
+    run_git(feature_repository, "commit", "--quiet", "-m", "unrelated")

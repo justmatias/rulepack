@@ -315,3 +315,57 @@ def _mark_unlisted_check_private(
 @pytest.fixture
 def _remove_manifest(source_work: Path) -> None:
     (source_work / "packs.toml").unlink()
+
+
+@pytest.fixture(
+    params=[
+        ("packs.toml", "[packs\n", "packs.toml"),
+        (".rulepack.toml", "checks_dir = 1\n", "invalid checks_dir path"),
+        ("lint/sgconfig.yml", "ruleDirs: 1\n", "sgconfig.yml"),
+    ],
+    ids=["manifest", "checks-dir", "sgconfig"],
+)
+def broken_source_message(request: pytest.FixtureRequest, source_work: Path) -> str:
+    """Break one source file; return the text its error must contain."""
+    name, content, message = request.param
+    (source_work / name).write_text(content, encoding="utf-8")
+    return message
+
+
+@pytest.fixture(
+    params=[
+        ("python-core", "select packs as '<source>/<pack>'"),
+        ("missing/python-core", "no source named 'missing'"),
+    ],
+    ids=["no-source", "unknown-source"],
+)
+def invalid_pack_message(request: pytest.FixtureRequest, path_consumer: Path) -> str:
+    """Select a pack that cannot exist; return the text its error must contain."""
+    name, message = request.param
+    config = path_consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace("team/python-core", name),
+        encoding="utf-8",
+    )
+    return message
+
+
+@pytest.fixture
+def _write_tag_object_to_lock(
+    locked_consumer: Path, lock_text: str, source_work: Path
+) -> None:
+    """Pin the id of a tag object, which is not the id of the commit it names."""
+    run_git(source_work, "tag", "--annotate", "v1.0.0", "-m", "v1.0.0")
+    run_git(source_work, "push", "--quiet", "origin", "v1.0.0")
+    tag_object = run_git(source_work, "rev-parse", "v1.0.0").strip()
+    (locked_consumer / "rulepack.lock").write_text(
+        lock_text.replace(read_head_commit(source_work), tag_object), encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def _patch_rename_to_fail(monkeypatch: pytest.MonkeyPatch) -> None:
+    def deny(_pending: Path, _destination: Path) -> Path:
+        raise PermissionError("rename denied")
+
+    monkeypatch.setattr(Path, "replace", deny)

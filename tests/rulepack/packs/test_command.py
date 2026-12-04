@@ -1,5 +1,6 @@
 import json
 import shutil
+import stat
 import tomllib
 from pathlib import Path
 
@@ -318,3 +319,61 @@ def test_lock_cleans_staging_when_clone_fails(
 
     assert completed.returncode == 2
     assert not list(cache_directory.glob("*/clone-*"))
+
+
+def test_list_prints_packs_and_checks_when_json_is_not_set(
+    path_consumer: Path, source_work: Path, run_rulepack
+):
+    completed = run_rulepack("packs", "list", working_directory=path_consumer)
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines() == [
+        f"team: {source_work}",
+        "  team/python-core: sample-error",
+    ]
+
+
+def test_update_preview_reports_no_sources_when_none_is_a_git_source(
+    path_consumer: Path, run_rulepack
+):
+    completed = run_rulepack(
+        "packs", "update", "--dry-run", working_directory=path_consumer
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout == "No git sources to update.\n"
+
+
+@pytest.mark.usefixtures("_write_tag_object_to_lock")
+def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
+    locked_consumer: Path, run_rulepack
+):
+    completed = run_rulepack("packs", "list", working_directory=locked_consumer)
+
+    assert completed.returncode == 2
+    assert "does not name its own commit" in completed.stderr
+
+
+@pytest.mark.usefixtures("_patch_rename_to_fail")
+def test_fetch_clone_leaves_nothing_behind_when_the_rename_fails(
+    source_url: str, cache_directory: Path
+):
+    with pytest.raises(PermissionError, match="rename denied"):
+        fetch.fetch_clone(source_url)
+
+    assert not list(cache_directory.glob("*/*"))
+
+
+def test_retry_can_change_the_file_when_it_is_read_only(tmp_path: Path):
+    path = tmp_path / "pack"
+    path.touch()
+    path.chmod(stat.S_IREAD)
+
+    fetch.retry_after_making_writable(
+        lambda name: Path(name).write_text("changed", encoding="utf-8"),
+        str(path),
+        PermissionError(),
+    )
+
+    path.chmod(stat.S_IREAD | stat.S_IWRITE)
+    assert path.read_text(encoding="utf-8") == "changed"

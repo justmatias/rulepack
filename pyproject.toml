@@ -136,11 +136,12 @@ warn_return_any = false
 
 [tool.coverage.run]
 source_pkgs = ["rulepack"]
+branch = true
 # Most tests run the CLI in a subprocess.
 patch = ["subprocess"]
 
 [tool.coverage.report]
-fail_under = 90
+fail_under = 100
 
 ##################################
 # semantic release configuration #

@@ -1,0 +1,30 @@
+from pathlib import Path
+
+from rulepack.hook.payload import HookPayload
+
+
+def test_directory_is_the_root_that_holds_the_file_when_there_are_several_roots(
+    tmp_path: Path,
+):
+    payload = HookPayload(
+        workspace_roots=[tmp_path / "first", tmp_path / "second"],
+        file_path=tmp_path / "second" / "target.py",
+    )
+
+    assert payload.resolve_directory() == (tmp_path / "second").resolve()
+
+
+def test_directory_is_the_current_one_when_no_root_holds_the_file(
+    tmp_path: Path, current_directory: Path
+):
+    payload = HookPayload(
+        workspace_roots=[tmp_path / "first"], file_path=tmp_path / "target.py"
+    )
+
+    assert payload.resolve_directory() == current_directory
+
+
+def test_directory_is_the_current_one_when_the_payload_is_empty(
+    current_directory: Path,
+):
+    assert HookPayload().resolve_directory() == current_directory

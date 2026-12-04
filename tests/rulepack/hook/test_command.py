@@ -1,8 +1,12 @@
+import math
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from rulepack.config import resolve_config
+from rulepack.hook.command import lint_within_budget
 from tests.rulepack.helpers import run_git
 
 from .helpers import RunHook, RunRulepack
@@ -285,3 +289,87 @@ def test_post_edit_reports_finding_when_codex_patch_header_has_padding(
 
     assert result.returncode == 2
     assert "target.py:3: sample-error" in result.stderr
+
+
+@pytest.mark.usefixtures("violating_target")
+def test_post_edit_warns_when_lint_cannot_run(lint_sandbox, run_hook, append_config):
+    append_config('[sources.team]\npath = "missing"\n')
+    config = lint_sandbox / ".rulepack.toml"
+    config.write_text(
+        'packs = ["team/core"]\n' + config.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+
+    result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
+
+    assert (result.returncode, result.stdout) == (0, "")
+    assert "has no packs.toml" in result.stderr
+
+
+@pytest.mark.usefixtures("violating_target", "_write_broken_rule")
+def test_post_edit_reports_the_ast_grep_error_when_a_rule_is_broken(
+    lint_sandbox, run_hook
+):
+    result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
+
+    assert result.returncode == 2
+    assert "broken.yml" in result.stderr
+
+
+def test_post_edit_is_silent_when_the_file_is_outside_the_workspace(
+    lint_sandbox, run_hook, tmp_path, bare_except_source
+):
+    outside = tmp_path / "outside.py"
+    outside.write_text(bare_except_source, encoding="utf-8")
+
+    result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": str(outside)})
+
+    assert (result.returncode, result.stdout, result.stderr) == QUIET
+
+
+def test_stop_reports_a_finding_again_when_it_returns_after_a_fix(
+    lint_sandbox, run_hook, violating_target, bare_except_source
+):
+    run_hook(lint_sandbox, "stop", session_id="one")
+    violating_target.write_text("value = 1\n", encoding="utf-8")
+    fixed = run_hook(lint_sandbox, "stop", session_id="one")
+    violating_target.write_text(bare_except_source, encoding="utf-8")
+
+    result = run_hook(lint_sandbox, "stop", session_id="one")
+
+    assert (fixed.returncode, fixed.stdout, fixed.stderr) == QUIET
+    assert result.returncode == 2
+    assert "sample-error" in result.stderr
+
+
+@pytest.mark.usefixtures("violating_target", "_write_personal_rule")
+def test_post_edit_ignores_an_empty_document_when_it_is_in_a_personal_rule_file(
+    lint_sandbox, run_hook, user_home
+):
+    rule = user_home / ".config/rulepack/lint/rules/personal-error.yml"
+    rule.write_text(rule.read_text(encoding="utf-8") + "\n---\n", encoding="utf-8")
+
+    result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
+
+    assert result.returncode == 2
+    assert "personal-error" in result.stderr
+
+
+@pytest.mark.usefixtures("violating_target", "_write_personal_rule")
+def test_post_edit_warns_when_a_personal_rule_has_no_id(
+    lint_sandbox, run_hook, user_home
+):
+    rule = user_home / ".config/rulepack/lint/rules/personal-error.yml"
+    rule.write_text("message: No id\n", encoding="utf-8")
+
+    result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
+
+    assert (result.returncode, result.stdout) == (0, "")
+    assert "personal-error.yml: every user rule needs a string id" in result.stderr
+
+
+def test_lint_does_not_start_when_the_time_budget_is_already_spent(lint_sandbox):
+    config = resolve_config(start=lint_sandbox)
+
+    with pytest.raises(subprocess.TimeoutExpired, match="'rulepack lint' timed out"):
+        lint_within_budget(config, ["--only", "scan"], started=-math.inf)

@@ -155,3 +155,34 @@ def test_add_keeps_packs_at_top_level_when_existing_sources_use_dotted_keys(
         },
         "scan": {"exclude": []},
     }
+
+
+def test_add_fails_when_no_pack_or_source_is_given(fresh_repository, run_rulepack):
+    result = run_rulepack("packs", "add", working_directory=fresh_repository)
+
+    assert result.returncode == 2
+    assert "specify at least one pack or --source" in result.stderr
+
+
+def test_remove_fails_when_the_name_has_no_source(locked_consumer, run_rulepack):
+    result = run_rulepack(
+        "packs", "remove", "python-core", working_directory=locked_consumer
+    )
+
+    assert result.returncode == 2
+    assert "select packs as '<source>/<pack>'" in result.stderr
+
+
+def test_remove_preserves_files_when_the_pack_is_not_selected(
+    locked_consumer, run_rulepack
+):
+    config = locked_consumer / ".rulepack.toml"
+    lock = locked_consumer / "rulepack.lock"
+    original = config.read_bytes(), lock.read_bytes()
+
+    result = run_rulepack(
+        "packs", "remove", "team/extra", working_directory=locked_consumer
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert (config.read_bytes(), lock.read_bytes()) == original

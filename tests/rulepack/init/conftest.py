@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.init.command import main as run_init_command
-from tests.rulepack.init.helpers import TerminalInput
+from tests.rulepack.init.helpers import TerminalInput, UnusableConfig
 
 
 @pytest.fixture
@@ -33,3 +33,19 @@ def run_init_in_terminal(git_repository: Path, monkeypatch: pytest.MonkeyPatch):
         return run_init_command(list(arguments))
 
     return run
+
+
+@pytest.fixture(
+    params=[
+        ("default_stages: [pre-commit]\n", "has no top-level 'repos:' list"),
+        ("repos:\n  - repo: a\nrepos:\n  - repo: b\n", "could not append"),
+    ],
+    ids=["no-repos", "repeated-repos"],
+)
+def unusable_pre_commit(
+    request: pytest.FixtureRequest, git_repository: Path
+) -> UnusableConfig:
+    content, message = request.param
+    path = git_repository / ".pre-commit-config.yaml"
+    path.write_text(content, encoding="utf-8")
+    return UnusableConfig(path=path, content=content, message=message)
