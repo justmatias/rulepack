@@ -15,6 +15,7 @@ from rulepack.config import ConfigError, ResolvedConfig, resolve_config
 from rulepack.config.project_paths import find_config_path, find_git_root
 from rulepack.hook.payload import HookPayload
 from rulepack.lint.command import ScanFinding, StepResult, select_files
+from rulepack.packs.lock import write_text_atomically
 
 from .scan import find_user_rules
 
@@ -109,15 +110,10 @@ def find_new_stop_findings(directory: Path, session: str, started: float) -> lis
     if not findings:
         marker.unlink(missing_ok=True)
         return []
-    digest = hashlib.sha256(json.dumps(findings).encode()).hexdigest().encode()
-    if marker.is_file() and marker.read_bytes() == digest:
+    digest = hashlib.sha256(json.dumps(findings).encode()).hexdigest()
+    if marker.is_file() and marker.read_bytes() == digest.encode():
         return []
-    with tempfile.NamedTemporaryFile(
-        dir=marker.parent, delete_on_close=False
-    ) as pending:
-        pending.write(digest)
-        pending.close()
-        Path(pending.name).replace(marker)
+    write_text_atomically(marker, digest)
     return findings
 
 

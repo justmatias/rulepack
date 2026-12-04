@@ -87,9 +87,8 @@ def resolve_config(
     sources: dict[str, Source] = dict.fromkeys(merged, "default")
     merged.update(file_values)
     sources.update(dict.fromkeys(file_values, "file"))
-    for key, value in merged.items():
-        if key in PATH_KEYS:
-            merged[key] = absolute(value, root)
+    for key in PATH_KEYS:
+        merged[key] = absolute(merged[key], root)
     for key, value in (overrides or {}).items():
         if value is None:
             continue

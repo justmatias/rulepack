@@ -147,16 +147,14 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
         selected = select_git_sources(config, arguments.sources)
         sys.stdout.write(upgrade_sources(config, selected, dry_run=arguments.dry_run))
         return 0
-    update = (
-        set(select_git_sources(config, arguments.sources))
-        if arguments.command == "update"
-        else set()
-    )
-    selected_only = arguments.command == "update" and bool(arguments.sources)
-    if arguments.command == "update" and arguments.dry_run:
-        sys.stdout.write(render_update_preview(config, update))
-        return 0
-    lock = lock_sources(config, update, selected_only=selected_only)
+    if arguments.command == "lock":
+        lock = lock_sources(config, set())
+    else:
+        update = set(select_git_sources(config, arguments.sources))
+        if arguments.dry_run:
+            sys.stdout.write(render_update_preview(config, update))
+            return 0
+        lock = lock_sources(config, update, selected_only=bool(arguments.sources))
     write_lock(config.lock_file, lock)
     logger.info("packs: locked %d source(s) in %s", len(lock.sources), config.lock_file)
     return 0
