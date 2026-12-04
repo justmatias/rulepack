@@ -46,6 +46,7 @@ nav:
   - Getting started: index.md
   - Configuration: configuration.md
   - Pack sources and the lockfile: packs.md
+  - Write checks for your repo: own-checks.md
   - Run checks: lint.md
   - Scaffold a repository: init.md
   - GitHub Actions: github-action.md
