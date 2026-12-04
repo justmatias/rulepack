@@ -48,19 +48,14 @@ def write_text_atomically(path: Path, text: str) -> None:
         return
     # newline="\n": the same bytes on every OS, so a lock written on Windows
     # does not churn against one written elsewhere.
-    pending_path = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            "w",
-            dir=path.parent,
-            delete=False,
-            encoding="utf-8",
-            newline="\n",
-            suffix=".tmp",
-        ) as pending:
-            pending_path = Path(pending.name)
-            pending.write(text)
-        pending_path.replace(path)
-    finally:
-        if pending_path is not None:
-            pending_path.unlink(missing_ok=True)
+    with tempfile.NamedTemporaryFile(
+        "w",
+        dir=path.parent,
+        delete_on_close=False,
+        encoding="utf-8",
+        newline="\n",
+        suffix=".tmp",
+    ) as pending:
+        pending.write(text)
+        pending.close()
+        Path(pending.name).replace(path)
