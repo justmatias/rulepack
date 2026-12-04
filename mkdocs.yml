@@ -52,7 +52,7 @@ nav:
       - Write checks for your repo: own-checks.md
       - Scaffold a repository: init.md
       - Write a pack: writing-a-pack.md
-      - Migrate from mstack v6: migration.md
+      - Migrate: migration.md
   - Automation:
       - pre-commit: pre-commit.md
       - GitHub Actions: github-action.md

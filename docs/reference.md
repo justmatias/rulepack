@@ -65,7 +65,7 @@ rulepack lint [--changed [--base-ref REF] [--staged] | --files FILE ...]
 | `fixtures` | `ast-grep scan` of the `[fixtures].invalid` paths with the same checks. Each declared file must produce a finding, and each declared directory must contain a file that produces a finding. The step reports all entries without findings and also fails on missing paths or when no checks are available | `[fixtures].invalid` is empty |
 | `packs` | loads the repo's own `packs.toml` the way a consumer does. Fails when a listed check ID is missing or a check is absent from all packs and `private`. | the repo root has no `packs.toml` |
 
-Use [ast-grep rule tests](https://ast-grep.github.io/guide/test-rule.html) to verify how an individual rule matches code snippets. To migrate a fixture that only tests matching, move its code to a YAML test with the rule's `id` and a `valid` or `invalid` list. Put the YAML test in `<checks_dir>/rule-tests/`, or use a directory listed under `testConfigs` in a custom `sgconfig.yml`. Run `rulepack lint --only test`, then remove the old file and its fixture declaration if nothing else uses them. Keep real-file fixtures when you need to verify scan behavior such as path filters or which checks run with the selected packs.
+To turn fixture files into rule tests, see [Migrate](migration.md#move-fixtures-to-rule-tests).
 
 - **Modes.** The scan fails on findings at every enabled severity. By default it scans the whole repo, including hidden directories, subject to ast-grep's ignore files and Rulepack's exclusions. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files). `--files` scans the given files. Both targeted modes keep existing files that match no `[scan].exclude` glob or `[fixtures].invalid` path. By default ast-grep determines which languages to scan. Set `[scan].extensions` to limit the file extensions in targeted scans.
 - **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
@@ -125,8 +125,6 @@ checks = ["no-bare-except", "no-swallowed-exception"]
 ```
 
 Rulepack finds the source's ast-grep config the same way, from the source root's `.rulepack.toml` (`checks_dir`, default `lint`). It finds checks by their YAML `id` across `ruleDirs` and matches rule tests by `id` across the directories in `testConfigs`. Directory paths are relative to the sgconfig file (or `checks_dir` for the conventional layout) and must resolve inside the source.
-
-**Upgrading a pack source from v0.14.0.** If the source used `sgconfig = "checks/custom.yml"`, replace that setting with `checks_dir = "checks"` and rename the YAML file to `checks/sgconfig.yml`. If the YAML already lives at `lint/sgconfig.yml`, remove the old setting and use the default location. Publish the migrated source, then point each consumer's `[sources.<name>].ref` at the new tag or commit, run `rulepack packs lock`, and commit the updated config and lockfile. If you follow a branch that already contains the migration, run `rulepack packs update <name>` to advance the pin.
 
 **The lock.** `rulepack.lock`, next to `.rulepack.toml`, records each git source's `git`, `ref` and the `commit` it resolved to. Commit it. `rulepack lint` never writes it, and fails with a message to run `rulepack packs lock` when a selected git source is missing from it or its `git` or `ref` differs from the config.
 
