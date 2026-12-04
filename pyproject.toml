@@ -158,8 +158,8 @@ branch = "main"
 commit_message = "chore(release): release version {version}"
 major_on_zero = false
 version_toml = ["pyproject.toml:project.version"]
-# The CI guide pins `rulepack@v<version>` and the scaffolding guide pins `rev: v<version>`.
-version_variables = ["docs/github-action.md:rulepack:tf", "docs/init.md:rev:tf"]
+# The CI guide pins `rulepack@v<version>` and the pre-commit guide pins `rev: v<version>`.
+version_variables = ["docs/github-action.md:rulepack:tf", "docs/pre-commit.md:rev:tf"]
 build_command = "uv lock --upgrade-package rulepack && git add uv.lock"
 
 [tool.semantic_release.branches.main]

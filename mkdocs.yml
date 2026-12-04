@@ -44,13 +44,16 @@ validation:
 
 nav:
   - Getting started: index.md
-  - Configuration: configuration.md
-  - Pack sources and the lockfile: packs.md
-  - Write checks for your repo: own-checks.md
-  - Run checks: lint.md
-  - Scaffold a repository: init.md
-  - GitHub Actions: github-action.md
-  - Write a pack: writing-a-pack.md
-  - Migrate from mstack v6: migration.md
+  - Guides:
+      - Configuration: configuration.md
+      - Pack sources and the lockfile: packs.md
+      - Run checks: lint.md
+      - Write checks for your repo: own-checks.md
+      - Scaffold a repository: init.md
+      - Write a pack: writing-a-pack.md
+      - Migrate from mstack v6: migration.md
+  - Automation:
+      - pre-commit: pre-commit.md
+      - GitHub Actions: github-action.md
   - Reference: reference.md
   - Changelog: changelog.md
