@@ -190,13 +190,18 @@ def build_pack(
     )
 
 
+def parse_pack_selection(selected: str) -> tuple[str, str]:
+    source, separator, name = selected.partition("/")
+    if not separator or not name or "/" in name:
+        raise ConfigError(f"pack {selected!r}: select packs as '<source>/<pack>'")
+    return source, name
+
+
 def group_selected_packs(config: ResolvedConfig) -> dict[str, list[str]]:
     """The selected `<source>/<pack>` names grouped by source, in config order."""
     by_source: dict[str, list[str]] = {}
     for selected in dict.fromkeys(config.values.packs):
-        source, separator, name = selected.partition("/")
-        if not separator or not name or "/" in name:
-            raise ConfigError(f"pack {selected!r}: select packs as '<source>/<pack>'")
+        source, name = parse_pack_selection(selected)
         if source not in config.values.sources:
             raise ConfigError(f"pack {selected!r}: no source named {source!r}")
         by_source.setdefault(source, []).append(name)

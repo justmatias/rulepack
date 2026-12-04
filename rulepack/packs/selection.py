@@ -7,7 +7,13 @@ import tomlkit
 from rulepack.config import CONFIG_FILE_NAME, ConfigError, GitSource, ResolvedConfig
 from rulepack.packs.lock import Lock, read_lock, write_lock, write_text_atomically
 from rulepack.packs.manifest import load_manifest
-from rulepack.packs.sources import group_selected_packs, lock_sources, resolve_source
+
+from .sources import (
+    group_selected_packs,
+    lock_sources,
+    parse_pack_selection,
+    resolve_source,
+)
 
 
 class SourceArgument(GitSource):
@@ -97,17 +103,13 @@ def add_packs(
 
 
 def remove_packs(config: ResolvedConfig, names: list[str]) -> None:
-    for selected in names:
-        _, separator, name = selected.partition("/")
-        if not separator or not name or "/" in name:
-            raise ConfigError(f"pack {selected!r}: select packs as '<source>/<pack>'")
+    requested = {parse_pack_selection(selected)[0] for selected in names}
 
     removed = set(names).intersection(config.values.packs)
     configured = config.values.sources
     remaining = set(config.values.packs) - removed
     remaining_sources = {pack.partition("/")[0] for pack in remaining}
     unused = {pack.partition("/")[0] for pack in removed} - remaining_sources
-    requested = {pack.partition("/")[0] for pack in names}
     lock = read_lock(config.lock_file)
     stale_pins = lock.sources.keys() & (unused | (requested - configured.keys()))
 
