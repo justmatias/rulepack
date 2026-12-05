@@ -136,3 +136,27 @@ def _commit_unrelated_history(feature_repository: Path) -> None:
     """Commit the feature branch's files again, with no history shared with main."""
     run_git(feature_repository, "checkout", "--quiet", "--orphan", "unrelated")
     run_git(feature_repository, "commit", "--quiet", "-m", "unrelated")
+
+
+@pytest.fixture
+def _nest_failing_rule_test(lint_sandbox: Path) -> None:
+    """Move the rule tests one folder down and make sample-error's test fail."""
+    tests = lint_sandbox / "lint" / "rule-tests"
+    nested = tests / "nested"
+    nested.mkdir()
+    for path in tests.glob("*.yml"):
+        path.rename(nested / path.name)
+    test = nested / "sample-error-test.yml"
+    bare_except = "valid:\n  - |\n    try:\n        run()\n    except:\n        pass"
+    test.write_text(
+        test.read_text(encoding="utf-8").replace("valid:", bare_except, 1),
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _remove_rule_tests_leaving_a_subfolder(lint_sandbox: Path) -> None:
+    tests = lint_sandbox / "lint" / "rule-tests"
+    for path in tests.glob("*.yml"):
+        path.unlink()
+    (tests / "nested").mkdir()

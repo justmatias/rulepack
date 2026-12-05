@@ -379,3 +379,53 @@ def _patch_rename_to_fail(monkeypatch: pytest.MonkeyPatch) -> None:
         raise PermissionError("rename denied")
 
     monkeypatch.setattr(Path, "replace", deny)
+
+
+@pytest.fixture
+def _require_examples(source_work: Path) -> None:
+    (source_work / ".rulepack.toml").write_text(
+        "[source_lint]\nrequire_examples = true\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def _export_check_without_tests(source_work: Path) -> None:
+    write_source(source_work, {"python-core": ["sample-error", "sample-warning"]})
+    (source_work / "lint" / "rule-tests" / "sample-warning-test.yml").unlink()
+
+
+@pytest.fixture(params=["", "invalid: true\n"], ids=["missing", "not-a-list"])
+def _remove_invalid_examples(request: pytest.FixtureRequest, source_work: Path) -> None:
+    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
+    test.write_text(
+        test.read_text(encoding="utf-8").partition("invalid:")[0] + request.param,
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _split_examples_across_nested_files(source_work: Path) -> None:
+    """sample-error's valid case in one file, its invalid case in another's second document."""
+    tests = source_work / "lint" / "rule-tests"
+    (tests / "sample-error-test.yml").unlink()
+    (tests / "nested").mkdir()
+    (tests / "nested" / "valid.yml").write_text(
+        "id: sample-error\nvalid: ['x = 1']\n", encoding="utf-8"
+    )
+    (tests / "nested" / "invalid.yml").write_text(
+        "id: private-check\nvalid: ['x = 1']\n---\n"
+        "id: sample-error\ninvalid: ['try: run()\nexcept: pass']\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _link_rule_test_outside(tmp_path: Path, source_work: Path) -> None:
+    outside = tmp_path / "outside-test.yml"
+    outside.write_bytes(
+        (source_work / "lint" / "rule-tests" / "sample-error-test.yml").read_bytes()
+    )
+    try:
+        (source_work / "lint" / "rule-tests" / "linked.yml").symlink_to(outside)
+    except OSError:
+        pytest.skip(reason="this system cannot create symlinks")

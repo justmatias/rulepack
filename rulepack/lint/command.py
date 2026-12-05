@@ -20,6 +20,7 @@ from pydantic import Field
 from rulepack.config import ConfigError, ResolvedConfig, StrictModel, resolve_config
 from rulepack.packs.manifest import MANIFEST_FILE_NAME
 from rulepack.packs.sources import load_packs
+from rulepack.sgconfig import list_rule_yaml
 
 from .changed_files import (
     ChangedFilesError,
@@ -143,7 +144,7 @@ def has_rule_tests(sgconfig: Path) -> bool:
         if isinstance(entry, dict) and entry.get("testDir")
     ]
     return any(
-        any(directory.glob("*.y*ml"))
+        list_rule_yaml(directory)
         for directory in test_directories
         if directory.is_dir()
     )
@@ -298,7 +299,10 @@ def run_fixtures_step(run: LintRun) -> StepResult:
 def run_packs_step(run: LintRun) -> StepResult:
     if not (run.config.root / MANIFEST_FILE_NAME).is_file():
         return StepResult(ok=True, skipped=f"no {MANIFEST_FILE_NAME}")
-    errors = check_source_packs(run.config.root)
+    errors = check_source_packs(
+        run.config.root,
+        require_examples=run.config.values.source_lint.require_examples,
+    )
     for error in errors:
         logger.error("lint: packs: %s", error)
     return StepResult(ok=not errors, findings=[*errors])
