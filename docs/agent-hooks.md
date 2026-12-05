@@ -7,6 +7,8 @@ Agent hooks show the checks' findings to a coding agent while it works, so it fi
 
 Both read the agent's hook payload on stdin. When they find something, they write the findings to stderr and exit 2, which Claude Code and Codex pass to the model. Otherwise they exit 0 and print nothing.
 
+Findings show `file:start_line:start_column-end_line:end_column`. Lines and columns are one-based, columns count Unicode code points, and the end is exclusive. Add `--notes` to either hook command to show one rule author note per rule ID in each report. Notes are flattened to a single line and capped at 240 characters.
+
 ## Claude Code
 
 Add the hooks to `.claude/settings.json`:

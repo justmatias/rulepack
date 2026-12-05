@@ -9,40 +9,89 @@ from rulepack.config import resolve_config
 from rulepack.hook.command import lint_within_budget
 from tests.rulepack.helpers import run_git
 
-from .helpers import RunHook, RunRulepack
-
 # The hook keeps its stop marker in the temp directory, so every test isolates it.
 pytestmark = pytest.mark.usefixtures("_isolate_temp_directory")
 
 QUIET = (0, "", "")
 
 
-@pytest.mark.usefixtures(
-    "violating_target", "_configure_project", "_write_personal_rule"
-)
-def test_hook_reports_personal_rule_when_user_rules_exist(
-    lint_sandbox: Path, run_hook: RunHook, hook_event: str
+def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    result = run_hook(lint_sandbox, hook_event, tool_input={"file_path": "target.py"})
+    (lint_sandbox / "target.py").write_bytes(
+        '"é😀"; print(1); print(2)\r\nprint(\r\n    "é😀"\r\n)\r\n'.encode()
+    )
+
+    result = run_hook(
+        lint_sandbox, "post-edit", notes=True, tool_input={"file_path": "target.py"}
+    )
 
     assert result.returncode == 2
-    assert "target.py:3: personal-error: Personal rule finding" in result.stderr
+    assert {
+        line.split(": sample-warning")[0] for line in result.stderr.splitlines()
+    } == {
+        "target.py:1:7-1:15",
+        "target.py:1:17-1:25",
+        "target.py:2:1-4:2",
+    }
 
 
-@pytest.mark.usefixtures("violating_target", "_write_conflicting_personal_rule")
-def test_hook_uses_project_rule_when_personal_rule_shares_id(
-    lint_sandbox: Path, run_hook: RunHook
+@pytest.mark.usefixtures(
+    "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
+)
+def test_post_edit_shows_one_capped_note_when_notes_are_requested(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    result = run_hook(
+        lint_sandbox, "post-edit", notes=True, tool_input={"file_path": "target.py"}
+    )
+
+    assert result.returncode == 2
+    assert [line for line in result.stderr.splitlines() if " note: " in line] == [
+        "sample-warning note: Use logging " + "x" * 228
+    ]
+
+
+@pytest.mark.usefixtures(
+    "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
+)
+def test_post_edit_omits_notes_when_notes_are_not_requested(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
     assert result.returncode == 2
-    assert "target.py:3: sample-error: Sample error check" in result.stderr
+    assert "note:" not in result.stderr
+
+
+@pytest.mark.usefixtures(
+    "violating_target", "_configure_project", "_write_personal_rule"
+)
+def test_hook_reports_personal_rule_when_user_rules_exist(
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    hook_event: str,
+) -> None:
+    result = run_hook(lint_sandbox, hook_event, tool_input={"file_path": "target.py"})
+
+    assert result.returncode == 2
+    assert "target.py:3:1-4:10: personal-error: Personal rule finding" in result.stderr
+
+
+@pytest.mark.usefixtures("violating_target", "_write_conflicting_personal_rule")
+def test_hook_uses_project_rule_when_personal_rule_shares_id(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
+
+    assert result.returncode == 2
+    assert "target.py:3:1-4:10: sample-error: Sample error check" in result.stderr
     assert "Personal rule finding" not in result.stderr
 
 
 @pytest.mark.usefixtures("violating_target", "_write_personal_rule")
 def test_lint_ignores_personal_rules_when_user_rules_exist(
-    lint_sandbox: Path, run_rulepack: RunRulepack
+    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     result = run_rulepack(
         "lint",
@@ -64,7 +113,7 @@ def test_post_edit_reports_finding_when_file_violates_rule(lint_sandbox, run_hoo
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
     assert result.returncode == 2
-    assert "target.py:3: sample-error" in result.stderr
+    assert "target.py:3:1-4:10: sample-error" in result.stderr
 
 
 def test_post_edit_checks_only_edited_file_when_other_file_has_exception(
@@ -105,7 +154,7 @@ def test_post_edit_is_silent_when_file_is_not_scanned(
 @pytest.mark.usefixtures("_write_personal_rule")
 def test_post_edit_is_silent_when_hooks_are_disabled(
     lint_sandbox: Path,
-    run_hook: RunHook,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
     violating_target: Path,
     append_config: Callable[[str], None],
 ) -> None:
@@ -252,8 +301,8 @@ def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
     )
 
     assert result.returncode == 2
-    assert "first.py:3: sample-error" in result.stderr
-    assert "renamed file.py:3: sample-error" in result.stderr
+    assert "first.py:3:1-4:10: sample-error" in result.stderr
+    assert "renamed file.py:3:1-4:10: sample-error" in result.stderr
     assert "context.py" not in result.stderr
 
 
@@ -288,7 +337,7 @@ def test_post_edit_reports_finding_when_codex_patch_header_has_padding(
     )
 
     assert result.returncode == 2
-    assert "target.py:3: sample-error" in result.stderr
+    assert "target.py:3:1-4:10: sample-error" in result.stderr
 
 
 @pytest.mark.usefixtures("violating_target")
@@ -372,4 +421,6 @@ def test_lint_does_not_start_when_the_time_budget_is_already_spent(lint_sandbox)
     config = resolve_config(start=lint_sandbox)
 
     with pytest.raises(subprocess.TimeoutExpired, match="'rulepack lint' timed out"):
-        lint_within_budget(config, ["--only", "scan"], started=-math.inf)
+        lint_within_budget(
+            config=config, arguments=["--only", "scan"], started=-math.inf
+        )

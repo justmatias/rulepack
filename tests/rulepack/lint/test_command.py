@@ -2,12 +2,21 @@ import json
 import shutil
 import sys
 import sysconfig
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from rulepack.lint.command import STEPS, find_tool
+from rulepack.lint.command import STEPS, ScanFinding, find_tool
 from tests.rulepack.helpers import run_git
+
+SAMPLE_WARNING_FIELDS = {
+    "file": "target.py",
+    "line": 1,
+    "rule": "sample-warning",
+    "severity": "warning",
+    "message": "Sample warning check: log instead of calling print()",
+}
 
 
 def test_lint_passes_when_repository_is_clean(run_lint):
@@ -23,6 +32,27 @@ def test_json_reports_ok_skipped_and_findings_when_lint_runs(run_lint):
 
     assert {tuple(sorted(step)) for step in report.values()} == {
         ("findings", "ok", "skipped")
+    }
+
+
+def test_json_keeps_the_original_finding_fields_when_the_scan_finds_a_match(
+    scan_print_target: Callable[[str], ScanFinding],
+) -> None:
+    finding = scan_print_target("--json")
+
+    assert finding.model_dump(exclude_unset=True) == SAMPLE_WARNING_FIELDS
+
+
+def test_json_details_adds_the_range_and_note_when_the_scan_finds_a_match(
+    scan_print_target: Callable[[str], ScanFinding],
+) -> None:
+    finding = scan_print_target("--json-details")
+
+    assert finding.model_dump(exclude_unset=True) == SAMPLE_WARNING_FIELDS | {
+        "column": 1,
+        "end_line": 1,
+        "end_column": 9,
+        "note": None,
     }
 
 

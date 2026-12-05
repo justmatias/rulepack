@@ -10,8 +10,9 @@ import sys
 import sysconfig
 import tempfile
 from collections.abc import Callable
+from enum import StrEnum
 from pathlib import Path
-from typing import Literal
+from typing import ClassVar, Literal
 
 import yaml
 from pydantic import Field
@@ -33,6 +34,13 @@ from .source_packs import check_source_packs
 logger = logging.getLogger(__name__)
 
 Mode = Literal["full", "changed", "files"]
+NOTE_LIMIT = 240
+
+
+class OutputFormat(StrEnum):
+    TEXT = "text"
+    JSON = "json"
+    JSON_DETAILS = "json-details"
 
 
 class LintError(Exception):
@@ -45,6 +53,24 @@ class ScanFinding(StrictModel):
     rule: str | None
     severity: str | None
     message: str | None
+    column: int | None = Field(
+        default=None, description="One-based start column, in Unicode code points."
+    )
+    end_line: int | None = Field(default=None, description="One-based end line.")
+    end_column: int | None = Field(
+        default=None, description="One-based exclusive end column, in code points."
+    )
+    note: str | None = Field(
+        default=None, description="The rule author's note, flattened and capped."
+    )
+
+    # `--json` leaves these out, so its findings keep their original keys.
+    DETAIL_FIELDS: ClassVar[frozenset[str]] = frozenset({
+        "column",
+        "end_line",
+        "end_column",
+        "note",
+    })
 
 
 class StepResult(StrictModel):
@@ -60,9 +86,13 @@ class LintRun(StrictModel):
     mode: Mode = "full"
     files: list[Path] = Field(default_factory=list)
     staged_blobs: dict[Path, str] = Field(default_factory=dict)
-    json_output: bool = False
+    output: OutputFormat = OutputFormat.TEXT
     # The ast-grep config to run; None when there are no checks to run.
     sgconfig: Path | None = None
+
+    @property
+    def json_output(self) -> bool:
+        return self.output != OutputFormat.TEXT
 
 
 def find_tool(name: str) -> str:
@@ -152,14 +182,27 @@ def run_test_step(run: LintRun) -> StepResult:
     return build_step_result(completed)
 
 
+def flatten_note(note: str) -> str | None:
+    """A pack-authored note as one line of printable text, at most NOTE_LIMIT long."""
+    printable = "".join(char if char.isprintable() else " " for char in note)
+    return " ".join(printable.split())[:NOTE_LIMIT].rstrip() or None
+
+
 def parse_scan_finding(line: str) -> ScanFinding:
+    """One ast-grep JSON match, with its zero-based range made one-based."""
     match = json.loads(line)
+    start, end = match["range"]["start"], match["range"]["end"]
+    note = match.get("note")
     return ScanFinding(
         file=match.get("file"),
-        line=match.get("range", {}).get("start", {}).get("line", 0) + 1,
+        line=start["line"] + 1,
         rule=match.get("ruleId"),
         severity=match.get("severity"),
         message=match.get("message"),
+        column=start["column"] + 1,
+        end_line=end["line"] + 1,
+        end_column=end["column"] + 1,
+        note=flatten_note(note) if note else None,
     )
 
 
@@ -339,10 +382,10 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
             config=config,
             mode="files",
             files=select_files(config, [Path(name) for name in arguments.files]),
-            json_output=arguments.json,
+            output=arguments.output,
         )
     if not arguments.changed:
-        return LintRun(config=config, json_output=arguments.json)
+        return LintRun(config=config, output=arguments.output)
     if config.git_root is None:
         raise LintError("--changed needs a git repository")
     if arguments.staged:
@@ -356,7 +399,7 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
             mode="changed",
             files=sorted(staged_blobs),
             staged_blobs=staged_blobs,
-            json_output=arguments.json,
+            output=arguments.output,
         )
     changed = list_changed_files(
         config.git_root,
@@ -367,11 +410,11 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
         config=config,
         mode="changed",
         files=select_files(config, changed),
-        json_output=arguments.json,
+        output=arguments.output,
     )
 
 
-def report(results: dict[str, StepResult], json_output: bool) -> None:
+def report(results: dict[str, StepResult], output: OutputFormat) -> None:
     for name, result in results.items():
         if result.skipped:
             logger.info("lint: %s skipped (%s)", name, result.skipped)
@@ -379,14 +422,18 @@ def report(results: dict[str, StepResult], json_output: bool) -> None:
             logger.info("lint: %s OK", name)
         else:
             logger.error("lint: %s FAILED", name)
-    if json_output:
-        sys.stdout.write(
-            json.dumps(
-                {name: result.model_dump() for name, result in results.items()},
-                indent=2,
-            )
-            + "\n"
-        )
+    if output == OutputFormat.TEXT:
+        return
+    hidden_fields = (
+        {"findings": {"__all__": set(ScanFinding.DETAIL_FIELDS)}}
+        if output == OutputFormat.JSON
+        else None
+    )
+    serialized = {
+        name: result.model_dump(exclude=hidden_fields)
+        for name, result in results.items()
+    }
+    sys.stdout.write(json.dumps(serialized, indent=2) + "\n")
 
 
 def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
@@ -420,10 +467,21 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--only", nargs="+", choices=STEPS, metavar="STEP")
     parser.add_argument("--skip", nargs="+", choices=STEPS, metavar="STEP")
-    parser.add_argument(
-        "--json",
-        action="store_true",
+    formats = parser.add_mutually_exclusive_group()
+    formats.add_argument(
+        f"--{OutputFormat.JSON}",
+        dest="output",
+        action="store_const",
+        const=OutputFormat.JSON,
+        default=OutputFormat.TEXT,
         help="Print {step: {ok, skipped, findings}} as JSON.",
+    )
+    formats.add_argument(
+        f"--{OutputFormat.JSON_DETAILS}",
+        dest="output",
+        action="store_const",
+        const=OutputFormat.JSON_DETAILS,
+        help="Print JSON with scan ranges and bounded rule notes.",
     )
     arguments = parser.parse_args(argv)
     if (arguments.base_ref or arguments.staged) and not arguments.changed:
@@ -456,5 +514,5 @@ def main(
     except (LintError, ConfigError, ChangedFilesError, yaml.YAMLError) as error:
         logger.error("rulepack lint: %s", error)
         return 2
-    report(results, run.json_output)
+    report(results, run.output)
     return 0 if all(result.ok for result in results.values()) else 1
