@@ -1,12 +1,5 @@
 import subprocess
 from pathlib import Path
-from typing import Protocol
-
-
-class RunRulepack(Protocol):
-    def __call__(
-        self, command: str, *arguments: str, working_directory: Path
-    ) -> subprocess.CompletedProcess[str]: ...
 
 
 def run_git(repository: Path, *arguments: str) -> str:

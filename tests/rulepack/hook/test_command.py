@@ -7,9 +7,7 @@ import pytest
 
 from rulepack.config import resolve_config
 from rulepack.hook.command import lint_within_budget
-from tests.rulepack.helpers import RunRulepack, run_git
-
-from .helpers import RunHook
+from tests.rulepack.helpers import run_git
 
 # The hook keeps its stop marker in the temp directory, so every test isolates it.
 pytestmark = pytest.mark.usefixtures("_isolate_temp_directory")
@@ -18,7 +16,7 @@ QUIET = (0, "", "")
 
 
 def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
-    lint_sandbox: Path, run_hook: RunHook
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     (lint_sandbox / "target.py").write_bytes(
         '"é😀"; print(1); print(2)\r\nprint(\r\n    "é😀"\r\n)\r\n'.encode()
@@ -42,7 +40,7 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
     "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
 )
 def test_post_edit_shows_one_capped_note_when_notes_are_requested(
-    lint_sandbox: Path, run_hook: RunHook
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     result = run_hook(
         lint_sandbox, "post-edit", notes=True, tool_input={"file_path": "target.py"}
@@ -58,7 +56,7 @@ def test_post_edit_shows_one_capped_note_when_notes_are_requested(
     "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
 )
 def test_post_edit_omits_notes_when_notes_are_not_requested(
-    lint_sandbox: Path, run_hook: RunHook
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
@@ -70,7 +68,9 @@ def test_post_edit_omits_notes_when_notes_are_not_requested(
     "violating_target", "_configure_project", "_write_personal_rule"
 )
 def test_hook_reports_personal_rule_when_user_rules_exist(
-    lint_sandbox: Path, run_hook: RunHook, hook_event: str
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    hook_event: str,
 ) -> None:
     result = run_hook(lint_sandbox, hook_event, tool_input={"file_path": "target.py"})
 
@@ -80,7 +80,7 @@ def test_hook_reports_personal_rule_when_user_rules_exist(
 
 @pytest.mark.usefixtures("violating_target", "_write_conflicting_personal_rule")
 def test_hook_uses_project_rule_when_personal_rule_shares_id(
-    lint_sandbox: Path, run_hook: RunHook
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
@@ -91,7 +91,7 @@ def test_hook_uses_project_rule_when_personal_rule_shares_id(
 
 @pytest.mark.usefixtures("violating_target", "_write_personal_rule")
 def test_lint_ignores_personal_rules_when_user_rules_exist(
-    lint_sandbox: Path, run_rulepack: RunRulepack
+    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     result = run_rulepack(
         "lint",
@@ -154,7 +154,7 @@ def test_post_edit_is_silent_when_file_is_not_scanned(
 @pytest.mark.usefixtures("_write_personal_rule")
 def test_post_edit_is_silent_when_hooks_are_disabled(
     lint_sandbox: Path,
-    run_hook: RunHook,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
     violating_target: Path,
     append_config: Callable[[str], None],
 ) -> None:

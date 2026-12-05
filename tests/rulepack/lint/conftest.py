@@ -1,5 +1,6 @@
 import json
 import shutil
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
@@ -7,7 +8,7 @@ import pytest
 from pydantic import TypeAdapter
 
 from rulepack.lint.command import ScanFinding, StepResult
-from tests.rulepack.helpers import RunRulepack, init_git_repository, run_git
+from tests.rulepack.helpers import init_git_repository, run_git
 
 
 @pytest.fixture
@@ -44,7 +45,7 @@ def scan_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
 
 @pytest.fixture
 def scan_print_target(
-    lint_sandbox: Path, run_rulepack: RunRulepack
+    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> Callable[[str], ScanFinding]:
     """Scan a file whose one print() call matches sample-warning, with a JSON flag."""
     (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
