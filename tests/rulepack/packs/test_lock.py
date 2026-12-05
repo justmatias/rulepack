@@ -22,6 +22,36 @@ def test_lock_reads_back_what_it_wrote_when_names_and_urls_are_not_ascii(
     assert read_lock(path) == lock
 
 
+def test_lock_keeps_its_committed_format_when_names_need_quoting(tmp_path: Path):
+    lock = Lock(
+        sources={
+            "zeta": LockEntry(
+                git="https://example.invalid/z", ref="v1", commit="1" * 40
+            ),
+            "team.rules": LockEntry(
+                git='https://example.invalid/"q"\\', ref="main", commit="0" * 40
+            ),
+        }
+    )
+    path = tmp_path / "rulepack.lock"
+
+    write_lock(path, lock)
+
+    assert path.read_bytes() == (
+        b"# Written by `rulepack packs lock`. Commit this file.\n"
+        b"\n"
+        b'[sources."team.rules"]\n'
+        b'git = "https://example.invalid/\\"q\\"\\\\"\n'
+        b'ref = "main"\n'
+        b'commit = "0000000000000000000000000000000000000000"\n'
+        b"\n"
+        b"[sources.zeta]\n"
+        b'git = "https://example.invalid/z"\n'
+        b'ref = "v1"\n'
+        b'commit = "1111111111111111111111111111111111111111"\n'
+    )
+
+
 def test_write_fails_when_the_folder_is_missing(tmp_path: Path):
     path = tmp_path / "missing" / "rulepack.lock"
 

@@ -9,7 +9,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Literal
 
-import tomli_w
+import tomlkit
 import yaml
 
 from rulepack.config import CONFIG_FILE_NAME, GitSource, StrictModel, resolve_config
@@ -82,7 +82,7 @@ def render_sources(sources: list[SourceArgument]) -> str:
     }
     return (
         '# Select packs as "<source>/<pack>"; `rulepack packs list` shows them.\n'
-        + tomli_w.dumps({"packs": [], "sources": source_tables})
+        + tomlkit.dumps({"packs": [], "sources": source_tables})
         + "\n"
     )
 

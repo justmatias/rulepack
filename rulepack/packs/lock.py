@@ -2,7 +2,7 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-import tomli_w
+import tomlkit
 from pydantic import Field, ValidationError
 
 from rulepack.config import ConfigError, GitSource, StrictModel
@@ -35,7 +35,7 @@ def read_lock(path: Path) -> Lock:
 
 def render_lock(lock: Lock) -> str:
     sources = {name: lock.sources[name].model_dump() for name in sorted(lock.sources)}
-    return LOCK_HEADER + tomli_w.dumps({"sources": sources})
+    return LOCK_HEADER + tomlkit.dumps({"sources": sources})
 
 
 def write_lock(path: Path, lock: Lock) -> None:
