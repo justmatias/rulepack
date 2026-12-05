@@ -26,9 +26,10 @@ class ChangedSettings(StrictModel):
 
 
 class SourceLintSettings(StrictModel):
-    # With a packs.toml: every check a pack lists needs a valid and an invalid
-    # example in the rule tests.
-    require_examples: bool = False
+    require_examples: bool = Field(
+        default=False,
+        description="Require a valid and an invalid example for each packed check.",
+    )
 
 
 class HookSettings(StrictModel):
