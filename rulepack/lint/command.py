@@ -12,7 +12,7 @@ import tempfile
 from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
-from typing import Literal
+from typing import ClassVar, Literal
 
 import yaml
 from pydantic import Field
@@ -53,10 +53,24 @@ class ScanFinding(StrictModel):
     rule: str | None
     severity: str | None
     message: str | None
-    column: int | None = None
-    end_line: int | None = None
-    end_column: int | None = None
-    note: str | None = None
+    column: int | None = Field(
+        default=None, description="One-based start column, in Unicode code points."
+    )
+    end_line: int | None = Field(default=None, description="One-based end line.")
+    end_column: int | None = Field(
+        default=None, description="One-based exclusive end column, in code points."
+    )
+    note: str | None = Field(
+        default=None, description="The rule author's note, flattened and capped."
+    )
+
+    # `--json` leaves these out, so its findings keep their original keys.
+    DETAIL_FIELDS: ClassVar[frozenset[str]] = frozenset({
+        "column",
+        "end_line",
+        "end_column",
+        "note",
+    })
 
 
 class StepResult(StrictModel):
@@ -75,6 +89,10 @@ class LintRun(StrictModel):
     output: OutputFormat = OutputFormat.TEXT
     # The ast-grep config to run; None when there are no checks to run.
     sgconfig: Path | None = None
+
+    @property
+    def json_output(self) -> bool:
+        return self.output != OutputFormat.TEXT
 
 
 def find_tool(name: str) -> str:
@@ -159,31 +177,33 @@ def run_test_step(run: LintRun) -> StepResult:
     completed = run_tool(
         [find_tool("ast-grep"), "test", "-c", str(sgconfig), "--skip-snapshot-tests"],
         run.config.root,
-        capture_output=run.output != OutputFormat.TEXT,
+        capture_output=run.json_output,
     )
     return build_step_result(completed)
 
 
-def parse_scan_finding(line: str, *, detailed: bool = False) -> ScanFinding:
+def flatten_note(note: str) -> str | None:
+    """A pack-authored note as one line of printable text, at most NOTE_LIMIT long."""
+    printable = "".join(char if char.isprintable() else " " for char in note)
+    return " ".join(printable.split())[:NOTE_LIMIT].rstrip() or None
+
+
+def parse_scan_finding(line: str) -> ScanFinding:
+    """One ast-grep JSON match, with its zero-based range made one-based."""
     match = json.loads(line)
-    match_range = match.get("range", {})
-    start = match_range.get("start", {})
-    finding = ScanFinding(
+    start, end = match["range"]["start"], match["range"]["end"]
+    note = match.get("note")
+    return ScanFinding(
         file=match.get("file"),
-        line=start.get("line", 0) + 1,
+        line=start["line"] + 1,
         rule=match.get("ruleId"),
         severity=match.get("severity"),
         message=match.get("message"),
+        column=start["column"] + 1,
+        end_line=end["line"] + 1,
+        end_column=end["column"] + 1,
+        note=flatten_note(note) if note else None,
     )
-    if detailed:
-        end = match_range["end"]
-        finding.column = start["column"] + 1
-        finding.end_line = end["line"] + 1
-        finding.end_column = end["column"] + 1
-        if note := match.get("note"):
-            printable = "".join(char if char.isprintable() else " " for char in note)
-            finding.note = " ".join(printable.split())[:NOTE_LIMIT].rstrip() or None
-    return finding
 
 
 def list_relative_fixtures(config: ResolvedConfig) -> list[str]:
@@ -229,7 +249,7 @@ def run_scan_step(run: LintRun) -> StepResult:
     if sgconfig is None:
         return StepResult(ok=True, skipped=describe_missing_local_checks(run))
     command = [find_tool("ast-grep"), "scan", "-c", str(sgconfig)]
-    if run.output != OutputFormat.TEXT:
+    if run.json_output:
         command.append("--json=stream")
     with contextlib.ExitStack() as stack:
         scan_root = run.config.root
@@ -242,14 +262,11 @@ def run_scan_step(run: LintRun) -> StepResult:
             capture_output=True,
         )
     ok = completed.returncode == 0 and not completed.stdout.strip()
-    if run.output == OutputFormat.TEXT:
+    if not run.json_output:
         write_scan_diagnostics(completed)
         return StepResult(ok=ok)
-    detailed = run.output == OutputFormat.JSON_DETAILS
     findings: list[ScanFinding | str] = [
-        parse_scan_finding(line, detailed=detailed)
-        for line in completed.stdout.split("\n")
-        if line
+        parse_scan_finding(line) for line in completed.stdout.split("\n") if line
     ]
     if completed.returncode and not findings:
         findings = [*collect_output_lines(completed)]
@@ -407,16 +424,16 @@ def report(results: dict[str, StepResult], output: OutputFormat) -> None:
             logger.error("lint: %s FAILED", name)
     if output == OutputFormat.TEXT:
         return
-    detailed_fields = {"column", "end_line", "end_column", "note"}
-    report = {
-        name: result.model_dump(
-            exclude={"findings": {"__all__": detailed_fields}}
-            if output == OutputFormat.JSON
-            else None
-        )
+    hidden_fields = (
+        {"findings": {"__all__": set(ScanFinding.DETAIL_FIELDS)}}
+        if output == OutputFormat.JSON
+        else None
+    )
+    serialized = {
+        name: result.model_dump(exclude=hidden_fields)
         for name, result in results.items()
     }
-    sys.stdout.write(json.dumps(report, indent=2) + "\n")
+    sys.stdout.write(json.dumps(serialized, indent=2) + "\n")
 
 
 def parse_arguments(argv: list[str] | None) -> argparse.Namespace:

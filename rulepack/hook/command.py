@@ -57,7 +57,9 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
         return results["scan"]
 
 
-def format_finding(finding: ScanFinding) -> str:
+def format_finding(finding: ScanFinding | str) -> str:
+    if isinstance(finding, str):
+        return finding
     location = (
         f"{finding.file}:{finding.line}:{finding.column}"
         f"-{finding.end_line}:{finding.end_column}"
@@ -65,23 +67,29 @@ def format_finding(finding: ScanFinding) -> str:
     return f"{location}: {finding.rule}: {finding.message}"
 
 
-def format_findings(scans: Iterable[StepResult], *, include_notes: bool) -> list[str]:
-    lines: list[str] = []
+def list_rule_notes(findings: Iterable[ScanFinding | str]) -> list[str]:
+    """One note per rule ID, taken from the first finding that carries one."""
     notes: dict[str, str] = {}
-    for scan in scans:
-        if scan.ok:
-            continue
-        project_lines: set[str] = set()
-        for finding in scan.findings or ["scan failed"]:
-            if isinstance(finding, str):
-                project_lines.add(finding)
-                continue
-            project_lines.add(format_finding(finding))
-            if not include_notes or not finding.rule or not finding.note:
-                continue
+    for finding in findings:
+        if isinstance(finding, ScanFinding) and finding.rule and finding.note:
             notes.setdefault(finding.rule, finding.note)
-        lines.extend(sorted(project_lines))
-    lines.extend(f"{rule} note: {note}" for rule, note in sorted(notes.items()))
+    return [f"{rule} note: {note}" for rule, note in sorted(notes.items())]
+
+
+def format_findings(scans: Iterable[StepResult], *, include_notes: bool) -> list[str]:
+    """Each failed project's distinct findings, then the rule notes if requested."""
+    failed_findings: list[list[ScanFinding | str]] = [
+        scan.findings or ["scan failed"] for scan in scans if not scan.ok
+    ]
+    lines = [
+        line
+        for findings in failed_findings
+        for line in sorted({format_finding(finding) for finding in findings})
+    ]
+    if include_notes:
+        lines += list_rule_notes(
+            finding for findings in failed_findings for finding in findings
+        )
     return lines
 
 
