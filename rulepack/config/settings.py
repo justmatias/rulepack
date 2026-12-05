@@ -25,6 +25,13 @@ class ChangedSettings(StrictModel):
     base_ref: str = "origin/main"
 
 
+class SourceLintSettings(StrictModel):
+    require_examples: bool = Field(
+        default=False,
+        description="Require a valid and an invalid example for each packed check.",
+    )
+
+
 class HookSettings(StrictModel):
     enabled: bool = True
     timeout: float = Field(default=10.0, gt=0, allow_inf_nan=False)
@@ -70,6 +77,7 @@ class ProjectConfig(StrictModel):
     checks_dir: Path = Path("lint")
     scan: ScanSettings = ScanSettings()
     fixtures: FixtureSettings = FixtureSettings()
+    source_lint: SourceLintSettings = SourceLintSettings()
     hooks: HookSettings = HookSettings()
     changed: ChangedSettings = ChangedSettings()
 

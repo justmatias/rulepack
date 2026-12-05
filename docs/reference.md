@@ -60,10 +60,10 @@ rulepack lint [--changed [--base-ref REF] [--staged] | --files FILE ...]
 
 | Step | Runs | Skipped when |
 | --- | --- | --- |
-| `test` | `ast-grep test --skip-snapshot-tests` on the repo's rule tests and the selected packs' | there are no local checks and no selected packs, or no rule test files |
+| `test` | `ast-grep test --skip-snapshot-tests` on the repo's rule tests and the selected packs', including tests in subfolders of each test folder | there are no local checks and no selected packs, or no rule test files |
 | `scan` | `ast-grep scan` with the repo's checks and the selected packs', skipping the `[scan].exclude` globs and the `[fixtures].invalid` paths | there are no local checks and no selected packs, or `--changed` or `--files` selected no file |
 | `fixtures` | `ast-grep scan` of the `[fixtures].invalid` paths with the same checks. Each declared file must produce a finding, and each declared directory must contain a file that produces a finding. The step reports all entries without findings and also fails on missing paths or when no checks are available | `[fixtures].invalid` is empty |
-| `packs` | loads the repo's own `packs.toml` the way a consumer does. Fails when a listed check ID is missing or a check is absent from all packs and `private`. | the repo root has no `packs.toml` |
+| `packs` | loads the repo's own `packs.toml` the way a consumer does. Fails when a listed check ID is missing or a check is absent from all packs and `private`. With `[source_lint].require_examples`, also fails for each check a pack lists that has no `valid` or no `invalid` example in the rule tests. | the repo root has no `packs.toml` |
 
 To turn fixture files into rule tests, see [Migrate](migration.md#move-fixtures-to-rule-tests).
 
@@ -97,6 +97,9 @@ extensions = [".py"]             # optional filter for --changed, --files and ho
 
 [fixtures]
 invalid = []                     # folders or files of code that must break the checks
+
+[source_lint]
+require_examples = false         # with a packs.toml: every check a pack lists needs a valid and an invalid example
 
 [hooks]
 enabled = true
