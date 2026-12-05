@@ -37,6 +37,11 @@ def hook_event(request: pytest.FixtureRequest) -> str:
     return request.param
 
 
+@pytest.fixture(params=[False, True])
+def include_notes(request: pytest.FixtureRequest) -> bool:
+    return request.param
+
+
 @pytest.fixture(params=[True, False])
 def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> None:
     if not request.param:
@@ -45,9 +50,10 @@ def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> No
 
 @pytest.fixture
 def run_hook(tmp_path: Path):
-    def run(repository: Path, event: str, **payload: object):
+    def run(repository: Path, event: str, *, notes: bool = False, **payload: object):
+        arguments = ["--notes"] if notes else []
         return subprocess.run(
-            [sys.executable, "-m", "rulepack", "hook", event],
+            [sys.executable, "-m", "rulepack", "hook", event, *arguments],
             cwd=tmp_path,
             input=json.dumps({"cwd": str(repository), **payload}),
             capture_output=True,

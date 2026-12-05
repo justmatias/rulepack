@@ -17,6 +17,48 @@ pytestmark = pytest.mark.usefixtures("_isolate_temp_directory")
 QUIET = (0, "", "")
 
 
+def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
+    lint_sandbox, run_hook
+):
+    (lint_sandbox / "target.py").write_bytes(
+        '"é😀"; print(1); print(2)\r\nprint(\r\n    "é😀"\r\n)\r\n'.encode()
+    )
+
+    result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
+
+    assert result.returncode == 2
+    assert {
+        line.split(": sample-warning")[0] for line in result.stderr.splitlines()
+    } == {
+        "target.py:1:7-1:15",
+        "target.py:1:17-1:25",
+        "target.py:2:1-4:2",
+    }
+
+
+def test_post_edit_shows_bounded_note_when_notes_are_requested(
+    lint_sandbox, run_hook, include_notes
+):
+    rule = lint_sandbox / "lint" / "rules" / "sample-warning.yml"
+    with rule.open("a", encoding="utf-8") as stream:
+        stream.write('note: "Use\\n\\tlogging\\u001b\\u202e ' + "x" * 10_000 + '"\n')
+    (lint_sandbox / "target.py").write_text("print(1); print(2)\n", encoding="utf-8")
+
+    result = run_hook(
+        lint_sandbox,
+        "post-edit",
+        notes=include_notes,
+        tool_input={"file_path": "target.py"},
+    )
+
+    assert result.returncode == 2
+    assert [
+        line
+        for line in result.stderr.splitlines()
+        if line.startswith("sample-warning note:")
+    ] == (["sample-warning note: Use logging " + "x" * 228] if include_notes else [])
+
+
 @pytest.mark.usefixtures(
     "violating_target", "_configure_project", "_write_personal_rule"
 )
@@ -26,7 +68,7 @@ def test_hook_reports_personal_rule_when_user_rules_exist(
     result = run_hook(lint_sandbox, hook_event, tool_input={"file_path": "target.py"})
 
     assert result.returncode == 2
-    assert "target.py:3: personal-error: Personal rule finding" in result.stderr
+    assert "target.py:3:1-4:10: personal-error: Personal rule finding" in result.stderr
 
 
 @pytest.mark.usefixtures("violating_target", "_write_conflicting_personal_rule")
@@ -36,7 +78,7 @@ def test_hook_uses_project_rule_when_personal_rule_shares_id(
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
     assert result.returncode == 2
-    assert "target.py:3: sample-error: Sample error check" in result.stderr
+    assert "target.py:3:1-4:10: sample-error: Sample error check" in result.stderr
     assert "Personal rule finding" not in result.stderr
 
 
@@ -64,7 +106,7 @@ def test_post_edit_reports_finding_when_file_violates_rule(lint_sandbox, run_hoo
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
     assert result.returncode == 2
-    assert "target.py:3: sample-error" in result.stderr
+    assert "target.py:3:1-4:10: sample-error" in result.stderr
 
 
 def test_post_edit_checks_only_edited_file_when_other_file_has_exception(
@@ -252,8 +294,8 @@ def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
     )
 
     assert result.returncode == 2
-    assert "first.py:3: sample-error" in result.stderr
-    assert "renamed file.py:3: sample-error" in result.stderr
+    assert "first.py:3:1-4:10: sample-error" in result.stderr
+    assert "renamed file.py:3:1-4:10: sample-error" in result.stderr
     assert "context.py" not in result.stderr
 
 
@@ -288,7 +330,7 @@ def test_post_edit_reports_finding_when_codex_patch_header_has_padding(
     )
 
     assert result.returncode == 2
-    assert "target.py:3: sample-error" in result.stderr
+    assert "target.py:3:1-4:10: sample-error" in result.stderr
 
 
 @pytest.mark.usefixtures("violating_target")
@@ -307,13 +349,13 @@ def test_post_edit_warns_when_lint_cannot_run(lint_sandbox, run_hook, append_con
 
 
 @pytest.mark.usefixtures("violating_target", "_write_broken_rule")
-def test_post_edit_reports_the_ast_grep_error_when_a_rule_is_broken(
+def test_post_edit_reports_generic_scan_failure_when_a_rule_is_broken(
     lint_sandbox, run_hook
 ):
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
     assert result.returncode == 2
-    assert "broken.yml" in result.stderr
+    assert result.stderr == "scan failed\n"
 
 
 def test_post_edit_is_silent_when_the_file_is_outside_the_workspace(

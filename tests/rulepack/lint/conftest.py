@@ -39,6 +39,11 @@ def scan_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
     return request.param
 
 
+@pytest.fixture(params=["--json", "--json-details"])
+def output(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
 @pytest.fixture
 def run_lint(run_rulepack, lint_sandbox: Path):
     def run(*arguments: str) -> tuple[int, dict]:

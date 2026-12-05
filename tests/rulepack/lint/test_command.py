@@ -5,8 +5,9 @@ import sysconfig
 from pathlib import Path
 
 import pytest
+from pydantic import TypeAdapter
 
-from rulepack.lint.command import STEPS, find_tool
+from rulepack.lint.command import STEPS, ScanFinding, StepResult, find_tool
 from tests.rulepack.helpers import run_git
 
 
@@ -24,6 +25,37 @@ def test_json_reports_ok_skipped_and_findings_when_lint_runs(run_lint):
     assert {tuple(sorted(step)) for step in report.values()} == {
         ("findings", "ok", "skipped")
     }
+
+
+def test_scan_reports_requested_finding_fields_when_using_json(
+    lint_sandbox, run_rulepack, output
+):
+    (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
+
+    result = run_rulepack(
+        "lint",
+        output,
+        "--only",
+        "scan",
+        "--files",
+        "target.py",
+        working_directory=lint_sandbox,
+    )
+
+    assert result.returncode == 1
+    report = TypeAdapter(dict[str, StepResult]).validate_json(result.stdout)
+    [finding] = report["scan"].findings
+    assert isinstance(finding, ScanFinding)
+    expected = {
+        "file": "target.py",
+        "line": 1,
+        "rule": "sample-warning",
+        "severity": "warning",
+        "message": "Sample warning check: log instead of calling print()",
+    }
+    if output == "--json-details":
+        expected |= {"column": 1, "end_line": 1, "end_column": 9, "note": None}
+    assert finding.model_dump(exclude_unset=True) == expected
 
 
 def test_scan_fails_when_file_is_invalid(

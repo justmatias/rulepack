@@ -55,7 +55,7 @@ rulepack init [--checks-dir DIR] [--pre-commit] [--ci github] [--poe]
 
 ```text
 rulepack lint [--changed [--base-ref REF] [--staged] | --files FILE ...]
-              [--only STEP ...] [--skip STEP ...] [--json]
+              [--only STEP ...] [--skip STEP ...] [--json | --json-details]
 ```
 
 | Step | Runs | Skipped when |
@@ -70,6 +70,7 @@ To turn fixture files into rule tests, see [Migrate](migration.md#move-fixtures-
 - **Modes.** The scan fails on findings at every enabled severity. By default it scans the whole repo, including hidden directories, subject to ast-grep's ignore files and Rulepack's exclusions. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files). `--files` scans the given files. Both targeted modes keep existing files that match no `[scan].exclude` glob or `[fixtures].invalid` path. By default ast-grep determines which languages to scan. Set `[scan].extensions` to limit the file extensions in targeted scans.
 - **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
 - **All steps run**, even after a failure. The exit code is 1 if any failed, 2 for a usage, config, lock or git error. `--json` prints `{step: {ok, skipped, findings}}`.
+- `--json-details` adds [match ranges and bounded notes](lint.md) to scan findings.
 - **Tools.** ast-grep comes from the environment rulepack runs in.
 
 ## Configuration
