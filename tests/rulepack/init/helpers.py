@@ -1,7 +1,5 @@
 import io
-import subprocess
 from pathlib import Path
-from typing import Protocol
 
 from pydantic import BaseModel
 
@@ -27,13 +25,3 @@ class UnusableConfig(BaseModel):
     path: Path
     content: str
     message: str
-
-
-class RunInitInTerminal(Protocol):
-    def __call__(self, *arguments: str, answers: str) -> int: ...
-
-
-class RunInit(Protocol):
-    def __call__(
-        self, *arguments: str, answer: str = ""
-    ) -> subprocess.CompletedProcess[str]: ...

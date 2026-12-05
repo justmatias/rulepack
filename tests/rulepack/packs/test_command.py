@@ -6,21 +6,20 @@ from pathlib import Path
 import pytest
 
 from rulepack.packs import fetch
-from tests.rulepack.helpers import RunRulepack
 
 from .helpers import publish_source, read_head_commit, write_source
 
 
 def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
     lock_text: str, source_work: Path
-) -> None:
+):
     assert f'commit = "{read_head_commit(source_work)}"' in lock_text
     assert 'ref = "main"' in lock_text
 
 
 def test_lock_leaves_the_file_unchanged_when_run_twice(
-    locked_consumer: Path, lock_text: str, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, lock_text: str, run_rulepack
+):
     completed = run_rulepack("packs", "lock", working_directory=locked_consumer)
 
     assert completed.returncode == 0, completed.stderr
@@ -29,8 +28,8 @@ def test_lock_leaves_the_file_unchanged_when_run_twice(
 
 @pytest.mark.usefixtures("_push_new_source_commit")
 def test_lock_keeps_the_pin_when_the_branch_moves(
-    locked_consumer: Path, lock_text: str, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, lock_text: str, run_rulepack
+):
     completed = run_rulepack("packs", "lock", working_directory=locked_consumer)
 
     assert completed.returncode == 0, completed.stderr
@@ -39,8 +38,8 @@ def test_lock_keeps_the_pin_when_the_branch_moves(
 
 @pytest.mark.usefixtures("_push_new_source_commit")
 def test_update_moves_the_pin_when_the_branch_has_a_new_commit(
-    locked_consumer: Path, source_work: Path, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, source_work: Path, run_rulepack
+):
     completed = run_rulepack("packs", "update", working_directory=locked_consumer)
 
     assert completed.returncode == 0, completed.stderr
@@ -51,8 +50,8 @@ def test_update_moves_the_pin_when_the_branch_has_a_new_commit(
 
 
 def test_update_previews_selected_rule_changes_when_the_branch_moves(
-    consumer: Path, source_work: Path, tmp_path: Path, run_rulepack: RunRulepack
-) -> None:
+    consumer: Path, source_work: Path, tmp_path: Path, run_rulepack
+):
     write_source(
         source_work,
         {"python-core": ["sample-error"], "retired": ["sample-warning"]},
@@ -101,8 +100,8 @@ def test_update_previews_selected_rule_changes_when_the_branch_moves(
 
 
 def test_update_reports_the_selected_pack_missing_when_the_manifest_is_deleted(
-    locked_consumer: Path, source_work: Path, tmp_path: Path, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, source_work: Path, tmp_path: Path, run_rulepack
+):
     previous = read_head_commit(source_work)
     (source_work / "packs.toml").unlink()
     publish_source(source_work, tmp_path / "source.git")
@@ -120,8 +119,8 @@ def test_update_reports_the_selected_pack_missing_when_the_manifest_is_deleted(
 
 
 def test_update_fails_when_the_named_source_is_not_a_git_source(
-    locked_consumer: Path, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, run_rulepack
+):
     completed = run_rulepack(
         "packs", "update", "other", working_directory=locked_consumer
     )
@@ -131,8 +130,8 @@ def test_update_fails_when_the_named_source_is_not_a_git_source(
 
 
 def test_update_skips_path_sources_when_no_source_is_named(
-    locked_consumer: Path, source_work: Path, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, source_work: Path, run_rulepack
+):
     config = locked_consumer / ".rulepack.toml"
     config.write_text(
         config.read_text() + f'\n[sources.local]\npath = "{source_work.as_posix()}"\n'
@@ -145,8 +144,8 @@ def test_update_skips_path_sources_when_no_source_is_named(
 
 
 def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(
-    locked_consumer: Path, source_work: Path, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, source_work: Path, run_rulepack
+):
     completed = run_rulepack(
         "packs", "list", "--json", working_directory=locked_consumer
     )
@@ -157,8 +156,8 @@ def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(
 
 
 def test_list_fails_with_the_lock_message_when_the_source_is_not_locked(
-    consumer: Path, run_rulepack: RunRulepack
-) -> None:
+    consumer: Path, run_rulepack
+):
     completed = run_rulepack("packs", "list", working_directory=consumer)
 
     assert completed.returncode == 2
@@ -166,8 +165,8 @@ def test_list_fails_with_the_lock_message_when_the_source_is_not_locked(
 
 
 def test_list_fails_with_the_lock_message_when_the_ref_changed_since_locking(
-    locked_consumer: Path, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, run_rulepack
+):
     config = locked_consumer / ".rulepack.toml"
     config.write_text(config.read_text().replace('ref = "main"', 'ref = "v2"'))
 
@@ -180,8 +179,8 @@ def test_list_fails_with_the_lock_message_when_the_ref_changed_since_locking(
 
 @pytest.mark.usefixtures("_evict_cached_source")
 def test_list_fetches_the_locked_commit_when_the_cache_is_cold(
-    locked_consumer: Path, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, run_rulepack
+):
 
     completed = run_rulepack(
         "packs", "list", "--json", working_directory=locked_consumer
@@ -192,8 +191,8 @@ def test_list_fetches_the_locked_commit_when_the_cache_is_cold(
 
 
 def test_list_reads_a_path_source_when_it_has_no_lock_entry(
-    path_consumer: Path, run_rulepack: RunRulepack
-) -> None:
+    path_consumer: Path, run_rulepack
+):
     completed = run_rulepack("packs", "list", "--json", working_directory=path_consumer)
 
     assert completed.returncode == 0, completed.stderr
@@ -202,8 +201,8 @@ def test_list_reads_a_path_source_when_it_has_no_lock_entry(
 
 
 def test_lint_rejects_the_rule_directory_when_it_escapes_the_source(
-    path_consumer: Path, source_work: Path, run_rulepack: RunRulepack
-) -> None:
+    path_consumer: Path, source_work: Path, run_rulepack
+):
     (source_work / "lint" / "sgconfig.yml").write_text(
         "ruleDirs: [../../outside]\n", encoding="utf-8"
     )
@@ -216,8 +215,8 @@ def test_lint_rejects_the_rule_directory_when_it_escapes_the_source(
 
 @pytest.mark.usefixtures("_link_source_sgconfig_outside")
 def test_lint_rejects_the_source_sgconfig_when_it_links_outside_the_source(
-    path_consumer: Path, run_rulepack: RunRulepack
-) -> None:
+    path_consumer: Path, run_rulepack
+):
     completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
 
     assert completed.returncode == 2
@@ -226,7 +225,7 @@ def test_lint_rejects_the_source_sgconfig_when_it_links_outside_the_source(
 
 def test_fetch_clone_keeps_the_other_clone_when_a_parallel_run_finished_first(
     source_url: str, source_work: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+):
     replace = Path.replace
 
     def publish_after_another_clone(pending: Path, destination: Path) -> Path:
@@ -245,16 +244,14 @@ def test_fetch_clone_keeps_the_other_clone_when_a_parallel_run_finished_first(
     assert list(clone.parent.iterdir()) == [clone]
 
 
-def test_lock_writes_lf_line_endings_when_run_on_any_platform(
-    locked_consumer: Path,
-) -> None:
+def test_lock_writes_lf_line_endings_when_run_on_any_platform(locked_consumer: Path):
     assert b"\r" not in (locked_consumer / "rulepack.lock").read_bytes()
 
 
 @pytest.mark.usefixtures("_rewrite_source_history", "_evict_cached_source")
 def test_list_fetches_the_locked_commit_when_no_ref_points_at_it(
-    locked_consumer: Path, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, run_rulepack
+):
     locked = tomllib.loads((locked_consumer / "rulepack.lock").read_text())
 
     completed = run_rulepack(
@@ -268,8 +265,8 @@ def test_list_fetches_the_locked_commit_when_no_ref_points_at_it(
 
 
 def test_list_reports_no_commit_when_a_locked_source_became_a_path(
-    locked_consumer: Path, source_work: Path, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, source_work: Path, run_rulepack
+):
     (locked_consumer / ".rulepack.toml").write_text(
         f'[sources.team]\npath = "{source_work.as_posix()}"\n'
     )
@@ -283,8 +280,8 @@ def test_list_reports_no_commit_when_a_locked_source_became_a_path(
 
 
 def test_update_ignores_unselected_sources_when_given_a_name(
-    locked_consumer: Path, source_url: str, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, source_url: str, run_rulepack
+):
     config = locked_consumer / ".rulepack.toml"
     with config.open("a", encoding="utf-8") as stream:
         stream.write(f'\n[sources.other]\ngit = "{source_url}"\nref = "missing-ref"\n')
@@ -297,8 +294,8 @@ def test_update_ignores_unselected_sources_when_given_a_name(
 
 
 def test_list_rejects_the_lock_when_the_commit_is_a_mutable_ref(
-    locked_consumer: Path, lock_text: str, source_work: Path, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, lock_text: str, source_work: Path, run_rulepack
+):
     (locked_consumer / "rulepack.lock").write_text(
         lock_text.replace(read_head_commit(source_work), "main"), encoding="utf-8"
     )
@@ -310,8 +307,8 @@ def test_list_rejects_the_lock_when_the_commit_is_a_mutable_ref(
 
 
 def test_lock_cleans_staging_when_clone_fails(
-    consumer: Path, cache_directory: Path, tmp_path: Path, run_rulepack: RunRulepack
-) -> None:
+    consumer: Path, cache_directory: Path, tmp_path: Path, run_rulepack
+):
     missing = (tmp_path / "missing.git").as_uri()
     (consumer / ".rulepack.toml").write_text(
         f'[sources.team]\ngit = "{missing}"\nref = "main"\n', encoding="utf-8"
@@ -324,8 +321,8 @@ def test_lock_cleans_staging_when_clone_fails(
 
 
 def test_list_prints_packs_and_checks_when_json_is_not_set(
-    path_consumer: Path, source_work: Path, run_rulepack: RunRulepack
-) -> None:
+    path_consumer: Path, source_work: Path, run_rulepack
+):
     completed = run_rulepack("packs", "list", working_directory=path_consumer)
 
     assert completed.returncode == 0, completed.stderr
@@ -336,8 +333,8 @@ def test_list_prints_packs_and_checks_when_json_is_not_set(
 
 
 def test_update_preview_reports_no_sources_when_none_is_a_git_source(
-    path_consumer: Path, run_rulepack: RunRulepack
-) -> None:
+    path_consumer: Path, run_rulepack
+):
     completed = run_rulepack(
         "packs", "update", "--dry-run", working_directory=path_consumer
     )
@@ -348,8 +345,8 @@ def test_update_preview_reports_no_sources_when_none_is_a_git_source(
 
 @pytest.mark.usefixtures("_write_tag_object_to_lock")
 def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
-    locked_consumer: Path, run_rulepack: RunRulepack
-) -> None:
+    locked_consumer: Path, run_rulepack
+):
     completed = run_rulepack("packs", "list", working_directory=locked_consumer)
 
     assert completed.returncode == 2
@@ -359,7 +356,7 @@ def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
 @pytest.mark.usefixtures("_patch_rename_to_fail")
 def test_fetch_clone_leaves_nothing_behind_when_the_rename_fails(
     source_url: str, cache_directory: Path
-) -> None:
+):
     with pytest.raises(PermissionError, match="rename denied"):
         fetch.fetch_clone(source_url)
 

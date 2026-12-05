@@ -1,16 +1,11 @@
-import subprocess
-from collections.abc import Callable
 from pathlib import Path
 
 from .helpers import read_pin, write_source
 
 
 def test_upgrade_moves_to_the_newest_stable_version_when_ref_is_a_version(
-    consumer: Path,
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+    consumer: Path, publish_tag, lock_at_ref, upgrade
+):
     publish_tag("v8.0.0")
     publish_tag("v9.0.0")
     newest = publish_tag("v10.0.0")
@@ -26,11 +21,8 @@ def test_upgrade_moves_to_the_newest_stable_version_when_ref_is_a_version(
 
 
 def test_upgrade_moves_to_the_stable_version_when_ref_is_its_prerelease(
-    consumer: Path,
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+    consumer: Path, publish_tag, lock_at_ref, upgrade
+):
     publish_tag("v2.0.0-rc.1")
     publish_tag("v2.0.0")
     lock_at_ref("v2.0.0-rc.1")
@@ -42,12 +34,8 @@ def test_upgrade_moves_to_the_stable_version_when_ref_is_its_prerelease(
 
 
 def test_upgrade_keeps_the_version_when_every_stable_one_is_older(
-    newest_ref: str,
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    read_project_files: Callable[[], list[bytes]],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+    newest_ref: str, publish_tag, lock_at_ref, read_project_files, upgrade
+):
     publish_tag(newest_ref)
     publish_tag("v1.9.0")
     lock_at_ref(newest_ref)
@@ -61,11 +49,8 @@ def test_upgrade_keeps_the_version_when_every_stable_one_is_older(
 
 
 def test_upgrade_pins_the_newest_commit_when_ref_is_a_branch(
-    consumer: Path,
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+    consumer: Path, publish_tag, lock_at_ref, upgrade
+):
     lock_at_ref("main")
     newest = publish_tag("v1.0.0")
 
@@ -77,11 +62,8 @@ def test_upgrade_pins_the_newest_commit_when_ref_is_a_branch(
 
 
 def test_upgrade_leaves_the_source_alone_when_ref_is_a_commit(
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    read_project_files: Callable[[], list[bytes]],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+    publish_tag, lock_at_ref, read_project_files, upgrade
+):
     lock_at_ref(publish_tag("v1.0.0"))
     publish_tag("v2.0.0")
     before = read_project_files()
@@ -93,11 +75,8 @@ def test_upgrade_leaves_the_source_alone_when_ref_is_a_commit(
 
 
 def test_upgrade_leaves_the_source_alone_when_ref_is_another_tag(
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    read_project_files: Callable[[], list[bytes]],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+    publish_tag, lock_at_ref, read_project_files, upgrade
+):
     publish_tag("v1")
     lock_at_ref("v1")
     publish_tag("v2.0.0")
@@ -110,12 +89,8 @@ def test_upgrade_leaves_the_source_alone_when_ref_is_another_tag(
 
 
 def test_upgrade_prints_rule_changes_and_writes_nothing_when_dry_run(
-    source_work: Path,
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    read_project_files: Callable[[], list[bytes]],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+    source_work: Path, publish_tag, lock_at_ref, read_project_files, upgrade
+):
     old = publish_tag("v1.0.0")
     lock_at_ref("v1.0.0")
     write_source(source_work, {"python-core": ["sample-error", "sample-warning"]})
@@ -134,11 +109,8 @@ def test_upgrade_prints_rule_changes_and_writes_nothing_when_dry_run(
 
 
 def test_upgrade_changes_nothing_when_run_twice(
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    read_project_files: Callable[[], list[bytes]],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+    publish_tag, lock_at_ref, read_project_files, upgrade
+):
     publish_tag("v1.0.0")
     lock_at_ref("v1.0.0")
     publish_tag("v2.0.0")
@@ -153,12 +125,8 @@ def test_upgrade_changes_nothing_when_run_twice(
 
 
 def test_upgrade_saves_nothing_when_a_selected_pack_is_missing(
-    source_work: Path,
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    read_project_files: Callable[[], list[bytes]],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+    source_work: Path, publish_tag, lock_at_ref, read_project_files, upgrade
+):
     publish_tag("v1.0.0")
     lock_at_ref("v1.0.0")
     write_source(source_work, {"renamed": ["sample-error"]})
@@ -174,12 +142,8 @@ def test_upgrade_saves_nothing_when_a_selected_pack_is_missing(
 
 
 def test_upgrade_moves_only_the_named_source_when_given_a_name(
-    consumer: Path,
-    source_url: str,
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+    consumer: Path, source_url: str, publish_tag, lock_at_ref, upgrade
+):
     publish_tag("v1.0.0")
     with (consumer / ".rulepack.toml").open("a", encoding="utf-8") as stream:
         stream.write(f'\n[sources.other]\ngit = "{source_url}"\nref = "v1.0.0"\n')
@@ -194,11 +158,8 @@ def test_upgrade_moves_only_the_named_source_when_given_a_name(
 
 
 def test_upgrade_keeps_comments_when_it_writes_the_config(
-    consumer: Path,
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+    consumer: Path, publish_tag, lock_at_ref, upgrade
+):
     publish_tag("v1.0.0")
     lock_at_ref("v1.0.0")
     publish_tag("v2.0.0")
@@ -215,11 +176,8 @@ def test_upgrade_keeps_comments_when_it_writes_the_config(
 
 
 def test_upgrade_updates_the_lock_when_only_the_config_has_the_newest_version(
-    consumer: Path,
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+    consumer: Path, publish_tag, lock_at_ref, upgrade
+):
     publish_tag("v1.0.0")
     lock_at_ref("v1.0.0")
     newest = publish_tag("v2.0.0")

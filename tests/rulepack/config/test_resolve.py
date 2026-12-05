@@ -3,10 +3,9 @@ from pathlib import Path
 import pytest
 
 from rulepack.config import ConfigError, PathSource, resolve_config
-from tests.rulepack.helpers import WriteConfig
 
 
-def test_config_uses_defaults_when_file_is_missing(git_repository: Path) -> None:
+def test_config_uses_defaults_when_file_is_missing(git_repository: Path):
     config = resolve_config(start=git_repository)
 
     assert config.file is None
@@ -15,9 +14,7 @@ def test_config_uses_defaults_when_file_is_missing(git_repository: Path) -> None
     assert set(config.sources.values()) == {"default"}
 
 
-def test_config_reads_rulepack_toml_when_it_exists(
-    git_repository: Path, write_config: WriteConfig
-) -> None:
+def test_config_reads_rulepack_toml_when_it_exists(git_repository: Path, write_config):
     write_config('checks_dir = "checks"\n[scan]\nexclude = ["generated/**"]\n')
 
     config = resolve_config(start=git_repository)
@@ -30,8 +27,8 @@ def test_config_reads_rulepack_toml_when_it_exists(
 
 
 def test_invalid_fixtures_resolve_against_config_file_when_they_are_relative(
-    git_repository: Path, write_config: WriteConfig
-) -> None:
+    git_repository: Path, write_config
+):
     (git_repository / "sub").mkdir()
     write_config('[fixtures]\ninvalid = ["fixtures/invalid"]\n', "sub/.rulepack.toml")
 
@@ -41,8 +38,8 @@ def test_invalid_fixtures_resolve_against_config_file_when_they_are_relative(
 
 
 def test_pyproject_table_is_ignored_when_no_rulepack_toml(
-    git_repository: Path, write_config: WriteConfig
-) -> None:
+    git_repository: Path, write_config
+):
     write_config(
         '[tool.rulepack]\nsgconfig = "checks/sgconfig.yml"\n', name="pyproject.toml"
     )
@@ -51,8 +48,8 @@ def test_pyproject_table_is_ignored_when_no_rulepack_toml(
 
 
 def test_config_fails_when_key_is_unknown(
-    git_repository: Path, write_config: WriteConfig, unknown_key_config: str
-) -> None:
+    git_repository: Path, write_config, unknown_key_config: str
+):
     write_config(unknown_key_config)
 
     with pytest.raises(ConfigError, match="Extra inputs are not permitted"):
@@ -60,7 +57,7 @@ def test_config_fails_when_key_is_unknown(
 
 
 @pytest.mark.usefixtures("_write_checks_dir_config", "_change_to_git_repository")
-def test_flag_overrides_file_when_both_set_a_key(git_repository: Path) -> None:
+def test_flag_overrides_file_when_both_set_a_key(git_repository: Path):
     config = resolve_config({"checks_dir": Path("other")})
 
     assert config.values.checks_dir == git_repository / "other"
@@ -68,7 +65,7 @@ def test_flag_overrides_file_when_both_set_a_key(git_repository: Path) -> None:
 
 
 @pytest.mark.usefixtures("_write_checks_dir_config")
-def test_config_is_found_when_started_from_a_subfolder(git_repository: Path) -> None:
+def test_config_is_found_when_started_from_a_subfolder(git_repository: Path):
     subfolder = git_repository / "package" / "module"
     subfolder.mkdir(parents=True)
 
@@ -78,9 +75,7 @@ def test_config_is_found_when_started_from_a_subfolder(git_repository: Path) -> 
     assert config.values.checks_dir == git_repository / "checks"
 
 
-def test_config_is_not_found_when_it_is_above_the_git_root(
-    git_repository: Path,
-) -> None:
+def test_config_is_not_found_when_it_is_above_the_git_root(git_repository: Path):
     (git_repository.parent / ".rulepack.toml").write_text('checks_dir = "outside"\n')
 
     config = resolve_config(start=git_repository)
@@ -92,7 +87,7 @@ def test_config_is_not_found_when_it_is_above_the_git_root(
 @pytest.mark.usefixtures("_write_path_source_config")
 def test_config_resolves_a_path_source_against_the_config_when_started_below_it(
     git_repository: Path,
-) -> None:
+):
 
     config = resolve_config(start=git_repository / "packs")
 
@@ -102,8 +97,8 @@ def test_config_resolves_a_path_source_against_the_config_when_started_below_it(
 
 
 def test_config_fails_when_a_source_is_not_one_git_ref_or_one_path(
-    git_repository: Path, write_config: WriteConfig, invalid_source: str
-) -> None:
+    git_repository: Path, write_config, invalid_source: str
+):
     write_config(invalid_source)
 
     with pytest.raises(ConfigError, match=r"sources\.team"):
@@ -111,14 +106,14 @@ def test_config_fails_when_a_source_is_not_one_git_ref_or_one_path(
 
 
 def test_config_fails_when_the_file_is_not_valid_toml(
-    git_repository: Path, write_config: WriteConfig
-) -> None:
+    git_repository: Path, write_config
+):
     write_config("checks_dir = \n")
 
     with pytest.raises(ConfigError, match="invalid TOML"):
         resolve_config(start=git_repository)
 
 
-def test_config_fails_when_an_override_key_is_unknown(git_repository: Path) -> None:
+def test_config_fails_when_an_override_key_is_unknown(git_repository: Path):
     with pytest.raises(ConfigError, match="unknown config key 'rule_dir'"):
         resolve_config({"rule_dir": "rules"}, start=git_repository)

@@ -7,11 +7,9 @@ import pytest
 from rulepack.init.command import main as run_init_command
 from tests.rulepack.init.helpers import TerminalInput, UnusableConfig
 
-from .helpers import RunInit, RunInitInTerminal
-
 
 @pytest.fixture
-def run_init(git_repository: Path) -> RunInit:
+def run_init(git_repository: Path):
     def run(*arguments: str, answer: str = "") -> subprocess.CompletedProcess:
         return subprocess.run(
             [sys.executable, "-m", "rulepack", "init", *arguments],
@@ -26,9 +24,7 @@ def run_init(git_repository: Path) -> RunInit:
 
 
 @pytest.fixture
-def run_init_in_terminal(
-    git_repository: Path, monkeypatch: pytest.MonkeyPatch
-) -> RunInitInTerminal:
+def run_init_in_terminal(git_repository: Path, monkeypatch: pytest.MonkeyPatch):
     """Runs init in-process, with `answers` typed into a stdin that is a terminal."""
     monkeypatch.chdir(git_repository)
 

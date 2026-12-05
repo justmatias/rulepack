@@ -9,14 +9,6 @@ class RunRulepack(Protocol):
     ) -> subprocess.CompletedProcess[str]: ...
 
 
-class CommitRepository(Protocol):
-    def __call__(self, repository: Path, message: str = "change") -> None: ...
-
-
-class WriteConfig(Protocol):
-    def __call__(self, content: str, name: str = ".rulepack.toml") -> Path: ...
-
-
 def run_git(repository: Path, *arguments: str) -> str:
     completed = subprocess.run(
         ["git", *arguments],

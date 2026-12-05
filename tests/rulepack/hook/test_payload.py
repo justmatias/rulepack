@@ -5,7 +5,7 @@ from rulepack.hook.payload import HookPayload
 
 def test_directory_is_the_root_that_holds_the_file_when_there_are_several_roots(
     tmp_path: Path,
-) -> None:
+):
     payload = HookPayload(
         workspace_roots=[tmp_path / "first", tmp_path / "second"],
         file_path=tmp_path / "second" / "target.py",
@@ -16,7 +16,7 @@ def test_directory_is_the_root_that_holds_the_file_when_there_are_several_roots(
 
 def test_directory_is_the_current_one_when_no_root_holds_the_file(
     tmp_path: Path, current_directory: Path
-) -> None:
+):
     payload = HookPayload(
         workspace_roots=[tmp_path / "first"], file_path=tmp_path / "target.py"
     )
@@ -26,5 +26,5 @@ def test_directory_is_the_current_one_when_no_root_holds_the_file(
 
 def test_directory_is_the_current_one_when_the_payload_is_empty(
     current_directory: Path,
-) -> None:
+):
     assert HookPayload().resolve_directory() == current_directory
