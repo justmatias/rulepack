@@ -2,6 +2,162 @@
 
 <!-- version list -->
 
+## v0.23.0 (2026-12-05)
+
+### Build System
+
+- **docs**: Install the locked docs dependencies on Read the Docs
+  ([#111](https://github.com/justmatias/rulepack/pull/111),
+  [`ba42839`](https://github.com/justmatias/rulepack/commit/ba4283912ae4b15a899d09ea8abe6a41c4037b58))
+
+### Chores
+
+- Remove the agent instruction files ([#72](https://github.com/justmatias/rulepack/pull/72),
+  [`0346567`](https://github.com/justmatias/rulepack/commit/034656702291770a8f600c8fee3c86c68c3df89a))
+
+- **packs**: Upgrade rule sources ([#116](https://github.com/justmatias/rulepack/pull/116),
+  [`1c9b3d8`](https://github.com/justmatias/rulepack/commit/1c9b3d8afe8d0308690561c8f606ed9eb82726d4))
+
+- **packs**: Upgrade rule sources ([#114](https://github.com/justmatias/rulepack/pull/114),
+  [`72f350a`](https://github.com/justmatias/rulepack/commit/72f350a0bd93511830ca542c910c25b063378622))
+
+- **packs**: Upgrade rule sources ([#69](https://github.com/justmatias/rulepack/pull/69),
+  [`78314a5`](https://github.com/justmatias/rulepack/commit/78314a584d2cc1fd295895365ff46c17ba6a180e))
+
+### Continuous Integration
+
+- Cut releases on main instead of in each pull request
+  ([#110](https://github.com/justmatias/rulepack/pull/110),
+  [`0f725de`](https://github.com/justmatias/rulepack/commit/0f725deefc0b844da3d6c1d332bfb8995baadaed))
+
+- Upgrade rule sources on pull requests instead of a schedule
+  ([#69](https://github.com/justmatias/rulepack/pull/69),
+  [`78314a5`](https://github.com/justmatias/rulepack/commit/78314a584d2cc1fd295895365ff46c17ba6a180e))
+
+- Upgrade this repo's rule sources on a schedule
+  ([#69](https://github.com/justmatias/rulepack/pull/69),
+  [`78314a5`](https://github.com/justmatias/rulepack/commit/78314a584d2cc1fd295895365ff46c17ba6a180e))
+
+- Upgrade this repo's rule sources on pull requests
+  ([#69](https://github.com/justmatias/rulepack/pull/69),
+  [`78314a5`](https://github.com/justmatias/rulepack/commit/78314a584d2cc1fd295895365ff46c17ba6a180e))
+
+### Documentation
+
+- Add a searchable Read the Docs site ([#74](https://github.com/justmatias/rulepack/pull/74),
+  [`eeec4cb`](https://github.com/justmatias/rulepack/commit/eeec4cb45621f591e564db9d8af8dd98781a85a3))
+
+- Add copy buttons and edit links to the site
+  ([#74](https://github.com/justmatias/rulepack/pull/74),
+  [`eeec4cb`](https://github.com/justmatias/rulepack/commit/eeec4cb45621f591e564db9d8af8dd98781a85a3))
+
+- Give agent hooks their own page with Codex and Cursor setup
+  ([#74](https://github.com/justmatias/rulepack/pull/74),
+  [`eeec4cb`](https://github.com/justmatias/rulepack/commit/eeec4cb45621f591e564db9d8af8dd98781a85a3))
+
+- Give pre-commit its own page ([#74](https://github.com/justmatias/rulepack/pull/74),
+  [`eeec4cb`](https://github.com/justmatias/rulepack/commit/eeec4cb45621f591e564db9d8af8dd98781a85a3))
+
+- Guide every setting a repo usually changes ([#74](https://github.com/justmatias/rulepack/pull/74),
+  [`eeec4cb`](https://github.com/justmatias/rulepack/commit/eeec4cb45621f591e564db9d8af8dd98781a85a3))
+
+- Guide writing checks that only one repo keeps
+  ([#74](https://github.com/justmatias/rulepack/pull/74),
+  [`eeec4cb`](https://github.com/justmatias/rulepack/commit/eeec4cb45621f591e564db9d8af8dd98781a85a3))
+
+- Lead the README quick start with the generic setup
+  ([#109](https://github.com/justmatias/rulepack/pull/109),
+  [`7825beb`](https://github.com/justmatias/rulepack/commit/7825beb3a2e182aeadd104b19cd30eeea2539eba))
+
+- List packs add and remove with the other pack commands
+  ([#74](https://github.com/justmatias/rulepack/pull/74),
+  [`eeec4cb`](https://github.com/justmatias/rulepack/commit/eeec4cb45621f591e564db9d8af8dd98781a85a3))
+
+- Move upgrade notes from the reference to the migration page
+  ([#74](https://github.com/justmatias/rulepack/pull/74),
+  [`eeec4cb`](https://github.com/justmatias/rulepack/commit/eeec4cb45621f591e564db9d8af8dd98781a85a3))
+
+- Open the site with what rulepack is and a complete first run
+  ([#74](https://github.com/justmatias/rulepack/pull/74),
+  [`eeec4cb`](https://github.com/justmatias/rulepack/commit/eeec4cb45621f591e564db9d8af8dd98781a85a3))
+
+- Pin the mstack examples to its latest release
+  ([#74](https://github.com/justmatias/rulepack/pull/74),
+  [`eeec4cb`](https://github.com/justmatias/rulepack/commit/eeec4cb45621f591e564db9d8af8dd98781a85a3))
+
+- State the 100% coverage minimum ([#71](https://github.com/justmatias/rulepack/pull/71),
+  [`44a6f7b`](https://github.com/justmatias/rulepack/commit/44a6f7b090efb365c8701720cf98b189efa77eed))
+
+- State the fetch guarantees a pack source backend must keep
+  ([#116](https://github.com/justmatias/rulepack/pull/116),
+  [`1c9b3d8`](https://github.com/justmatias/rulepack/commit/1c9b3d8afe8d0308690561c8f606ed9eb82726d4))
+
+- State which tags packs upgrade treats as versions
+  ([#115](https://github.com/justmatias/rulepack/pull/115),
+  [`8f3bc28`](https://github.com/justmatias/rulepack/commit/8f3bc28c8bbd4c32635e55744f81a9becd948277))
+
+### Refactoring
+
+- Remove unreachable branches ([#71](https://github.com/justmatias/rulepack/pull/71),
+  [`44a6f7b`](https://github.com/justmatias/rulepack/commit/44a6f7b090efb365c8701720cf98b189efa77eed))
+
+- Simplify pack selection and config discovery
+  ([#73](https://github.com/justmatias/rulepack/pull/73),
+  [`2126ae0`](https://github.com/justmatias/rulepack/commit/2126ae0a812974ffde5e2215b769320044b3e2bf))
+
+- Trim redundant code found by a lean review
+  ([#114](https://github.com/justmatias/rulepack/pull/114),
+  [`72f350a`](https://github.com/justmatias/rulepack/commit/72f350a0bd93511830ca542c910c25b063378622))
+
+- **action**: Move the upgrade action under .github/actions
+  ([#120](https://github.com/justmatias/rulepack/pull/120),
+  [`3d3b83b`](https://github.com/justmatias/rulepack/commit/3d3b83be0e6bb390c469baee47bfa6d45abc21b1))
+
+- **config**: Stop directory lookup at the nearest config
+  ([#73](https://github.com/justmatias/rulepack/pull/73),
+  [`2126ae0`](https://github.com/justmatias/rulepack/commit/2126ae0a812974ffde5e2215b769320044b3e2bf))
+
+- **packs**: Drop the manual lock file cleanup
+  ([#71](https://github.com/justmatias/rulepack/pull/71),
+  [`44a6f7b`](https://github.com/justmatias/rulepack/commit/44a6f7b090efb365c8701720cf98b189efa77eed))
+
+- **packs**: Pass git sources with their type
+  ([#71](https://github.com/justmatias/rulepack/pull/71),
+  [`44a6f7b`](https://github.com/justmatias/rulepack/commit/44a6f7b090efb365c8701720cf98b189efa77eed))
+
+- **packs**: Share pack selection parsing ([#73](https://github.com/justmatias/rulepack/pull/73),
+  [`2126ae0`](https://github.com/justmatias/rulepack/commit/2126ae0a812974ffde5e2215b769320044b3e2bf))
+
+- **packs**: Stage cache fetches in a TemporaryDirectory
+  ([#118](https://github.com/justmatias/rulepack/pull/118),
+  [`9ad8c3c`](https://github.com/justmatias/rulepack/commit/9ad8c3cda563de10653d5a8d626f9ab460fa2276))
+
+### Testing
+
+- Assert the lint result without a boolean literal
+  ([#69](https://github.com/justmatias/rulepack/pull/69),
+  [`78314a5`](https://github.com/justmatias/rulepack/commit/78314a584d2cc1fd295895365ff46c17ba6a180e))
+
+- Cover a spent time budget without the real clock
+  ([#71](https://github.com/justmatias/rulepack/pull/71),
+  [`44a6f7b`](https://github.com/justmatias/rulepack/commit/44a6f7b090efb365c8701720cf98b189efa77eed))
+
+- Cover every line and branch ([#71](https://github.com/justmatias/rulepack/pull/71),
+  [`44a6f7b`](https://github.com/justmatias/rulepack/commit/44a6f7b090efb365c8701720cf98b189efa77eed))
+
+- Name side effect fixtures after their action
+  ([#71](https://github.com/justmatias/rulepack/pull/71),
+  [`44a6f7b`](https://github.com/justmatias/rulepack/commit/44a6f7b090efb365c8701720cf98b189efa77eed))
+
+- Require full line and branch coverage ([#71](https://github.com/justmatias/rulepack/pull/71),
+  [`44a6f7b`](https://github.com/justmatias/rulepack/commit/44a6f7b090efb365c8701720cf98b189efa77eed))
+
+### Breaking Changes
+
+- **action**: Use justmatias/rulepack/.github/actions/upgrade@v0 instead of
+  justmatias/rulepack/upgrade@v0.
+
+
 ## v0.22.0 (2026-12-03)
 
 ### Bug Fixes
