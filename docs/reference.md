@@ -16,7 +16,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack packs upgrade [--dry-run] [SOURCE ...]` | Moves the named git sources (default: all) to their newest version and prints the rule changes as a Markdown list ([details](#upgrading-sources)). With `--dry-run`, writes nothing. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
 | `rulepack config [--checks-dir DIR] [--rules] [--json]` | Prints the resolved config and where each value comes from. |
-| `rulepack hook post-edit`, `rulepack hook stop` | Agent hooks (below). |
+| `rulepack hook post-edit [--notes]`, `rulepack hook stop [--notes]` | Agent hooks (below). |
 
 Add `--rules` to see the rules resolved for project lint. Each entry shows the
 rule ID, its project file or `source/pack` origin, the locked commit for a git
@@ -183,6 +183,6 @@ It commits and pushes with the checkout's branch and token. It pushes nothing wh
 
 ## Agent hooks
 
-`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex or Cursor hook payload on stdin. Post-edit scans the edited files. Stop scans changed files in Git and reports the same findings only once per session. Findings exit 2, which the agent shows to the model. A run that times out after `[hooks] timeout` seconds or fails logs a warning and lets the agent continue. A locked commit missing from the cache is fetched within that time.
+`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex or Cursor hook payload on stdin. Post-edit scans the edited files. Stop scans changed files in Git and reports the same findings only once per session. Findings exit 2, which the agent shows to the model. Each finding shows its [match range](agent-hooks.md), and `--notes` adds one bounded rule author note per rule ID. A run that times out after `[hooks] timeout` seconds or fails logs a warning and lets the agent continue. A locked commit missing from the cache is fetched within that time.
 
 Hooks run when the project has a `.rulepack.toml` or the user has a `~/.config/rulepack/lint/rules/` directory. Place personal ast-grep rule YAML files in that directory. Hooks scan with those rules alongside repo rules and selected packs. An active project rule with the same ID takes precedence. Set `[hooks] enabled = false` to turn off hooks for a repo. Personal rules are loaded exclusively by agent hooks.
