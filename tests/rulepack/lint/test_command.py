@@ -305,6 +305,25 @@ def test_lint_uses_checks_dir_sgconfig_when_it_exists(run_lint):
     assert report["test"]["skipped"] == "the sgconfig has no rule tests"
 
 
+@pytest.mark.usefixtures("_nest_failing_rule_test")
+def test_rule_tests_fail_when_a_failing_test_is_in_a_subfolder(run_lint):
+    exit_code, report = run_lint("--only", "test")
+
+    assert exit_code == 1
+    assert not report["test"]["ok"]
+    assert any("sample-error" in line for line in report["test"]["findings"])
+
+
+@pytest.mark.usefixtures("_remove_rule_tests_leaving_a_subfolder")
+def test_rule_tests_skip_when_the_test_tree_has_no_yaml(run_lint):
+    exit_code, report = run_lint("--only", "test")
+
+    assert (exit_code, report["test"]["skipped"]) == (
+        0,
+        "the sgconfig has no rule tests",
+    )
+
+
 @pytest.mark.usefixtures("_patch_tool_directories")
 def test_find_tool_returns_the_tool_on_path_when_none_is_bundled(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
