@@ -10,6 +10,7 @@ import sys
 import sysconfig
 import tempfile
 from collections.abc import Callable
+from enum import StrEnum
 from pathlib import Path
 from typing import Literal
 
@@ -32,8 +33,13 @@ from .source_packs import check_source_packs
 logger = logging.getLogger(__name__)
 
 Mode = Literal["full", "changed", "files"]
-OutputFormat = Literal["text", "json", "json-details"]
 NOTE_LIMIT = 240
+
+
+class OutputFormat(StrEnum):
+    TEXT = "text"
+    JSON = "json"
+    JSON_DETAILS = "json-details"
 
 
 class LintError(Exception):
@@ -65,7 +71,7 @@ class LintRun(StrictModel):
     mode: Mode = "full"
     files: list[Path] = Field(default_factory=list)
     staged_blobs: dict[Path, str] = Field(default_factory=dict)
-    output: OutputFormat = "text"
+    output: OutputFormat = OutputFormat.TEXT
     # The ast-grep config to run; None when there are no checks to run.
     sgconfig: Path | None = None
 
@@ -152,7 +158,7 @@ def run_test_step(run: LintRun) -> StepResult:
     completed = run_tool(
         [find_tool("ast-grep"), "test", "-c", str(sgconfig), "--skip-snapshot-tests"],
         run.config.root,
-        capture_output=run.output != "text",
+        capture_output=run.output != OutputFormat.TEXT,
     )
     return build_step_result(completed)
 
@@ -222,7 +228,7 @@ def run_scan_step(run: LintRun) -> StepResult:
     if sgconfig is None:
         return StepResult(ok=True, skipped=describe_missing_local_checks(run))
     command = [find_tool("ast-grep"), "scan", "-c", str(sgconfig)]
-    if run.output != "text":
+    if run.output != OutputFormat.TEXT:
         command.append("--json=stream")
     with contextlib.ExitStack() as stack:
         scan_root = run.config.root
@@ -235,20 +241,19 @@ def run_scan_step(run: LintRun) -> StepResult:
             capture_output=True,
         )
     ok = completed.returncode == 0 and not completed.stdout.strip()
-    if run.output == "text":
+    if run.output == OutputFormat.TEXT:
         write_scan_diagnostics(completed)
         return StepResult(ok=ok)
-    detailed = run.output == "json-details"
+    detailed = run.output == OutputFormat.JSON_DETAILS
     findings: list[ScanFinding | str] = [
         parse_scan_finding(line, detailed=detailed)
         for line in completed.stdout.split("\n")
         if line
     ]
     if completed.returncode and not findings:
-        if detailed:
-            sys.stderr.write(completed.stderr)
-        else:
-            findings = [*collect_output_lines(completed)]
+        if not detailed:
+            return StepResult(ok=False, findings=[*collect_output_lines(completed)])
+        sys.stderr.write(completed.stderr)
     return StepResult(ok=ok, findings=findings)
 
 
@@ -398,25 +403,18 @@ def report(results: dict[str, StepResult], output: OutputFormat) -> None:
             logger.info("lint: %s OK", name)
         else:
             logger.error("lint: %s FAILED", name)
-    if output != "text":
-        sys.stdout.write(
-            json.dumps(
-                {
-                    name: result.model_dump(
-                        exclude={
-                            "findings": {
-                                "__all__": {"column", "end_line", "end_column", "note"}
-                            }
-                        }
-                        if output == "json"
-                        else None,
-                    )
-                    for name, result in results.items()
-                },
-                indent=2,
-            )
-            + "\n"
+    if output == OutputFormat.TEXT:
+        return
+    detailed_fields = {"column", "end_line", "end_column", "note"}
+    report = {
+        name: result.model_dump(
+            exclude={"findings": {"__all__": detailed_fields}}
+            if output == OutputFormat.JSON
+            else None
         )
+        for name, result in results.items()
+    }
+    sys.stdout.write(json.dumps(report, indent=2) + "\n")
 
 
 def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
@@ -452,18 +450,18 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--skip", nargs="+", choices=STEPS, metavar="STEP")
     formats = parser.add_mutually_exclusive_group()
     formats.add_argument(
-        "--json",
+        f"--{OutputFormat.JSON}",
         dest="output",
         action="store_const",
-        const="json",
-        default="text",
+        const=OutputFormat.JSON,
+        default=OutputFormat.TEXT,
         help="Print {step: {ok, skipped, findings}} as JSON.",
     )
     formats.add_argument(
-        "--json-details",
+        f"--{OutputFormat.JSON_DETAILS}",
         dest="output",
         action="store_const",
-        const="json-details",
+        const=OutputFormat.JSON_DETAILS,
         help="Print JSON with scan ranges and bounded rule notes.",
     )
     arguments = parser.parse_args(argv)

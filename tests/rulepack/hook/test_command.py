@@ -7,9 +7,9 @@ import pytest
 
 from rulepack.config import resolve_config
 from rulepack.hook.command import lint_within_budget
-from tests.rulepack.helpers import run_git
+from tests.rulepack.helpers import RunRulepack, run_git
 
-from .helpers import RunHook, RunRulepack
+from .helpers import RunHook
 
 # The hook keeps its stop marker in the temp directory, so every test isolates it.
 pytestmark = pytest.mark.usefixtures("_isolate_temp_directory")
@@ -18,8 +18,8 @@ QUIET = (0, "", "")
 
 
 def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
-    lint_sandbox, run_hook
-):
+    lint_sandbox: Path, run_hook: RunHook
+) -> None:
     (lint_sandbox / "target.py").write_bytes(
         '"é😀"; print(1); print(2)\r\nprint(\r\n    "é😀"\r\n)\r\n'.encode()
     )
@@ -39,8 +39,8 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
 
 
 def test_post_edit_shows_bounded_note_when_notes_are_requested(
-    lint_sandbox, run_hook, include_notes
-):
+    lint_sandbox: Path, run_hook: RunHook, include_notes: bool
+) -> None:
     rule = lint_sandbox / "lint" / "rules" / "sample-warning.yml"
     with rule.open("a", encoding="utf-8") as stream:
         stream.write('note: "Use\\n\\tlogging\\u001b\\u202e ' + "x" * 10_000 + '"\n')
@@ -416,4 +416,6 @@ def test_lint_does_not_start_when_the_time_budget_is_already_spent(lint_sandbox)
     config = resolve_config(start=lint_sandbox)
 
     with pytest.raises(subprocess.TimeoutExpired, match="'rulepack lint' timed out"):
-        lint_within_budget(config, ["--only", "scan"], started=-math.inf)
+        lint_within_budget(
+            config=config, arguments=["--only", "scan"], started=-math.inf
+        )

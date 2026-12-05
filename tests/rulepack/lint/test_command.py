@@ -8,7 +8,7 @@ import pytest
 from pydantic import TypeAdapter
 
 from rulepack.lint.command import STEPS, ScanFinding, StepResult, find_tool
-from tests.rulepack.helpers import run_git
+from tests.rulepack.helpers import RunRulepack, run_git
 
 
 def test_lint_passes_when_repository_is_clean(run_lint):
@@ -28,8 +28,8 @@ def test_json_reports_ok_skipped_and_findings_when_lint_runs(run_lint):
 
 
 def test_scan_reports_requested_finding_fields_when_using_json(
-    lint_sandbox, run_rulepack, output
-):
+    lint_sandbox: Path, run_rulepack: RunRulepack, output: str
+) -> None:
     (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
 
     result = run_rulepack(

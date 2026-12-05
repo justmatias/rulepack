@@ -5,13 +5,7 @@ from typing import Protocol
 
 class RunHook(Protocol):
     def __call__(
-        self, repository: Path, event: str, **payload: object
-    ) -> CompletedProcess[str]: ...
-
-
-class RunRulepack(Protocol):
-    def __call__(
-        self, command: str, *arguments: str, working_directory: Path
+        self, repository: Path, event: str, *, notes: bool = False, **payload: object
     ) -> CompletedProcess[str]: ...
 
 
