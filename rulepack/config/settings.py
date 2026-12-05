@@ -25,6 +25,12 @@ class ChangedSettings(StrictModel):
     base_ref: str = "origin/main"
 
 
+class SourceLintSettings(StrictModel):
+    # With a packs.toml: every check a pack lists needs a valid and an invalid
+    # example in the rule tests.
+    require_examples: bool = False
+
+
 class HookSettings(StrictModel):
     enabled: bool = True
     timeout: float = Field(default=10.0, gt=0, allow_inf_nan=False)
@@ -70,6 +76,7 @@ class ProjectConfig(StrictModel):
     checks_dir: Path = Path("lint")
     scan: ScanSettings = ScanSettings()
     fixtures: FixtureSettings = FixtureSettings()
+    source_lint: SourceLintSettings = SourceLintSettings()
     hooks: HookSettings = HookSettings()
     changed: ChangedSettings = ChangedSettings()
 

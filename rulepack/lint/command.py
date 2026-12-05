@@ -271,7 +271,10 @@ def run_fixtures_step(run: LintRun) -> StepResult:
 def run_packs_step(run: LintRun) -> StepResult:
     if not (run.config.root / MANIFEST_FILE_NAME).is_file():
         return StepResult(ok=True, skipped=f"no {MANIFEST_FILE_NAME}")
-    errors = check_source_packs(run.config.root)
+    errors = check_source_packs(
+        run.config.root,
+        require_examples=run.config.values.source_lint.require_examples,
+    )
     for error in errors:
         logger.error("lint: packs: %s", error)
     return StepResult(ok=not errors, findings=[*errors])
