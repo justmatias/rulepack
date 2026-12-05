@@ -30,7 +30,7 @@ runs:
         # Elsewhere the push could land on the default branch.
         : "${GITHUB_HEAD_REF:?the rulepack upgrade action only runs on pull requests}"
         read -ra names <<< "$SOURCES"
-        changes="$(uvx --from "$ACTION_PATH/.." rulepack packs upgrade "${names[@]}")"
+        changes="$(uvx --from "$ACTION_PATH/../../.." rulepack packs upgrade "${names[@]}")"
         echo "$changes"
 
         git add .rulepack.toml rulepack.lock

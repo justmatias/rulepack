@@ -169,7 +169,7 @@ Every release moves the `v<major>` tag.
 
 ### Upgrade action
 
-`justmatias/rulepack/upgrade` upgrades the sources on a pull request's branch ([workflow](github-action.md#automate-upgrades)).
+`justmatias/rulepack/.github/actions/upgrade` upgrades the sources on a pull request's branch ([workflow](github-action.md#automate-upgrades)).
 
 | Input | Default |
 | --- | --- |
