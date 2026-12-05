@@ -1,7 +1,11 @@
+from collections.abc import Callable
+
 import pytest
 
 
-def test_source_lint_passes_when_every_check_is_listed(lint_source_packs):
+def test_source_lint_passes_when_every_check_is_listed(
+    lint_source_packs: Callable[[], tuple[int, dict]],
+) -> None:
     exit_code, result = lint_source_packs()
 
     assert (exit_code, result) == (0, {"ok": True, "skipped": None, "findings": []})
@@ -9,8 +13,8 @@ def test_source_lint_passes_when_every_check_is_listed(lint_source_packs):
 
 @pytest.mark.usefixtures("_list_missing_check")
 def test_source_lint_fails_naming_the_check_when_a_listed_check_has_no_file(
-    lint_source_packs,
-):
+    lint_source_packs: Callable[[], tuple[int, dict]],
+) -> None:
     exit_code, result = lint_source_packs()
 
     assert (exit_code, result["ok"]) == (1, False)
@@ -20,8 +24,8 @@ def test_source_lint_fails_naming_the_check_when_a_listed_check_has_no_file(
 
 @pytest.mark.usefixtures("_rename_check_file")
 def test_source_lint_passes_when_the_file_name_differs_from_the_check_id(
-    lint_source_packs,
-):
+    lint_source_packs: Callable[[], tuple[int, dict]],
+) -> None:
     exit_code, result = lint_source_packs()
 
     assert (exit_code, result["findings"]) == (0, [])
@@ -29,8 +33,8 @@ def test_source_lint_passes_when_the_file_name_differs_from_the_check_id(
 
 @pytest.mark.usefixtures("_add_unlisted_check")
 def test_source_lint_fails_when_a_check_is_in_no_pack(
-    lint_source_packs,
-):
+    lint_source_packs: Callable[[], tuple[int, dict]],
+) -> None:
     exit_code, result = lint_source_packs()
 
     assert (exit_code, result["ok"]) == (1, False)
@@ -41,8 +45,8 @@ def test_source_lint_fails_when_a_check_is_in_no_pack(
 
 @pytest.mark.usefixtures("_mark_unlisted_check_private")
 def test_source_lint_passes_when_the_unlisted_check_is_private(
-    lint_source_packs,
-):
+    lint_source_packs: Callable[[], tuple[int, dict]],
+) -> None:
     exit_code, result = lint_source_packs()
 
     assert (exit_code, result["findings"]) == (0, [])
@@ -50,8 +54,8 @@ def test_source_lint_passes_when_the_unlisted_check_is_private(
 
 @pytest.mark.usefixtures("_remove_manifest")
 def test_source_lint_skips_the_packs_step_when_there_is_no_manifest(
-    lint_source_packs,
-):
+    lint_source_packs: Callable[[], tuple[int, dict]],
+) -> None:
     exit_code, result = lint_source_packs()
 
     assert (exit_code, result["skipped"]) == (0, "no packs.toml")

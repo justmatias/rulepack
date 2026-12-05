@@ -129,10 +129,8 @@ warn_return_any = true
 warn_unused_ignores = true
 disable_error_code = ["var-annotated"]
 
-# Tests take pytest fixtures as parameters; annotating each one adds noise.
 [[tool.mypy.overrides]]
 module = ["tests.*"]
-disallow_untyped_defs = false
 warn_return_any = false
 
 ##################################

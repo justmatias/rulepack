@@ -1,10 +1,13 @@
 import json
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from tests.rulepack.helpers import init_git_repository, run_git
+from tests.rulepack.helpers import RunRulepack, init_git_repository, run_git
+
+from .helpers import RunLint
 
 
 @pytest.fixture
@@ -25,7 +28,7 @@ def sample_error_file(sample_repository: Path) -> Path:
 
 
 @pytest.fixture(params=["untracked", "changed", "staged"])
-def path_selection(request):
+def path_selection(request: pytest.FixtureRequest) -> str:
     return request.param
 
 
@@ -45,7 +48,7 @@ def output(request: pytest.FixtureRequest) -> str:
 
 
 @pytest.fixture
-def run_lint(run_rulepack, lint_sandbox: Path):
+def run_lint(run_rulepack: RunRulepack, lint_sandbox: Path) -> RunLint:
     def run(*arguments: str) -> tuple[int, dict]:
         completed = run_rulepack(
             "lint", "--json", *arguments, working_directory=lint_sandbox
@@ -75,7 +78,7 @@ def _clean_invalid_fixtures(lint_sandbox: Path) -> None:
 
 
 @pytest.fixture
-def declare_invalid_fixture(lint_sandbox: Path):
+def declare_invalid_fixture(lint_sandbox: Path) -> Callable[[str], None]:
     """Point the sandbox's [fixtures].invalid at one other path."""
 
     def declare(name: str) -> None:
@@ -90,13 +93,15 @@ def declare_invalid_fixture(lint_sandbox: Path):
 
 
 @pytest.fixture
-def _declare_missing_fixture(declare_invalid_fixture) -> None:
+def _declare_missing_fixture(declare_invalid_fixture: Callable[[str], None]) -> None:
     declare_invalid_fixture("missing")
 
 
 @pytest.fixture
 def _declare_root_fixture(
-    lint_sandbox: Path, sample_error_file: Path, declare_invalid_fixture
+    lint_sandbox: Path,
+    sample_error_file: Path,
+    declare_invalid_fixture: Callable[[str], None],
 ) -> None:
     """A fixture at the root that shares its name with a file under invalid/."""
     shutil.copy(sample_error_file, lint_sandbox / sample_error_file.name)

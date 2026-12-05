@@ -1,9 +1,12 @@
 import json
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+
+from tests.rulepack.hook.helpers import RunHook
 
 from .helpers import write_user_rule
 
@@ -49,8 +52,10 @@ def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> No
 
 
 @pytest.fixture
-def run_hook(tmp_path: Path):
-    def run(repository: Path, event: str, *, notes: bool = False, **payload: object):
+def run_hook(tmp_path: Path) -> RunHook:
+    def run(
+        repository: Path, event: str, *, notes: bool = False, **payload: object
+    ) -> subprocess.CompletedProcess[str]:
         arguments = ["--notes"] if notes else []
         return subprocess.run(
             [sys.executable, "-m", "rulepack", "hook", event, *arguments],
@@ -87,7 +92,7 @@ def unscanned_target(
 
 
 @pytest.fixture
-def append_config(lint_sandbox: Path):
+def append_config(lint_sandbox: Path) -> Callable[[str], None]:
     def append(content: str) -> None:
         with (lint_sandbox / ".rulepack.toml").open("a", encoding="utf-8") as stream:
             stream.write("\n" + content)

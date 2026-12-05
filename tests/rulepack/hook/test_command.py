@@ -7,7 +7,7 @@ import pytest
 
 from rulepack.config import resolve_config
 from rulepack.hook.command import lint_within_budget
-from tests.rulepack.helpers import RunRulepack, run_git
+from tests.rulepack.helpers import CommitRepository, RunRulepack, run_git
 
 from .helpers import RunHook
 
@@ -104,7 +104,9 @@ def test_lint_ignores_personal_rules_when_user_rules_exist(
 
 
 @pytest.mark.usefixtures("violating_target")
-def test_post_edit_reports_finding_when_file_violates_rule(lint_sandbox, run_hook):
+def test_post_edit_reports_finding_when_file_violates_rule(
+    lint_sandbox: Path, run_hook: RunHook
+) -> None:
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
     assert result.returncode == 2
@@ -112,8 +114,8 @@ def test_post_edit_reports_finding_when_file_violates_rule(lint_sandbox, run_hoo
 
 
 def test_post_edit_checks_only_edited_file_when_other_file_has_exception(
-    lint_sandbox, run_hook, bare_except_source
-):
+    lint_sandbox: Path, run_hook: RunHook, bare_except_source: str
+) -> None:
     (lint_sandbox / "other.py").write_text(
         "# ast-grep-ignore: sample-error\n" + bare_except_source, encoding="utf-8"
     )
@@ -125,8 +127,8 @@ def test_post_edit_checks_only_edited_file_when_other_file_has_exception(
 
 
 def test_post_edit_is_silent_when_repository_has_no_config(
-    lint_sandbox, run_hook, violating_target
-):
+    lint_sandbox: Path, run_hook: RunHook, violating_target: Path
+) -> None:
     (lint_sandbox / ".rulepack.toml").unlink()
 
     result = run_hook(
@@ -137,8 +139,8 @@ def test_post_edit_is_silent_when_repository_has_no_config(
 
 
 def test_post_edit_is_silent_when_file_is_not_scanned(
-    lint_sandbox, run_hook, unscanned_target
-):
+    lint_sandbox: Path, run_hook: RunHook, unscanned_target: Path
+) -> None:
     result = run_hook(
         lint_sandbox, "post-edit", tool_input={"file_path": str(unscanned_target)}
     )
@@ -164,8 +166,8 @@ def test_post_edit_is_silent_when_hooks_are_disabled(
 
 @pytest.mark.usefixtures("violating_target")
 def test_post_edit_warns_when_time_budget_expires(
-    lint_sandbox, run_hook, append_config
-):
+    lint_sandbox: Path, run_hook: RunHook, append_config: Callable[[str], None]
+) -> None:
     append_config("[hooks]\ntimeout = 0.000001\n")
 
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
@@ -175,7 +177,9 @@ def test_post_edit_warns_when_time_budget_expires(
 
 
 @pytest.mark.usefixtures("violating_target")
-def test_post_edit_warns_when_payload_is_malformed(lint_sandbox, run_hook):
+def test_post_edit_warns_when_payload_is_malformed(
+    lint_sandbox: Path, run_hook: RunHook
+) -> None:
     result = run_hook(lint_sandbox, "post-edit", tool_input="target.py")
 
     assert (result.returncode, result.stdout) == (0, "")
@@ -183,7 +187,9 @@ def test_post_edit_warns_when_payload_is_malformed(lint_sandbox, run_hook):
 
 
 @pytest.mark.usefixtures("violating_target")
-def test_stop_reports_finding_when_changed_file_violates_rule(lint_sandbox, run_hook):
+def test_stop_reports_finding_when_changed_file_violates_rule(
+    lint_sandbox: Path, run_hook: RunHook
+) -> None:
     result = run_hook(lint_sandbox, "stop", session_id="one")
 
     assert result.returncode == 2
@@ -191,7 +197,9 @@ def test_stop_reports_finding_when_changed_file_violates_rule(lint_sandbox, run_
 
 
 @pytest.mark.usefixtures("violating_target")
-def test_stop_is_silent_when_session_already_reported_findings(lint_sandbox, run_hook):
+def test_stop_is_silent_when_session_already_reported_findings(
+    lint_sandbox: Path, run_hook: RunHook
+) -> None:
     run_hook(lint_sandbox, "stop", session_id="one")
 
     result = run_hook(lint_sandbox, "stop", session_id="one")
@@ -200,7 +208,9 @@ def test_stop_is_silent_when_session_already_reported_findings(lint_sandbox, run
 
 
 @pytest.mark.usefixtures("violating_target")
-def test_stop_is_silent_when_repository_has_no_config(lint_sandbox, run_hook):
+def test_stop_is_silent_when_repository_has_no_config(
+    lint_sandbox: Path, run_hook: RunHook
+) -> None:
     (lint_sandbox / ".rulepack.toml").unlink()
 
     result = run_hook(lint_sandbox, "stop", session_id="one")
@@ -209,8 +219,8 @@ def test_stop_is_silent_when_repository_has_no_config(lint_sandbox, run_hook):
 
 
 def test_post_edit_reports_finding_when_cursor_supplies_workspace_root(
-    lint_sandbox, run_hook, violating_target
-):
+    lint_sandbox: Path, run_hook: RunHook, violating_target: Path
+) -> None:
     result = run_hook(
         lint_sandbox,
         "post-edit",
@@ -225,8 +235,8 @@ def test_post_edit_reports_finding_when_cursor_supplies_workspace_root(
 
 @pytest.mark.usefixtures("violating_target")
 def test_post_edit_uses_installed_cli_when_repo_has_matching_module(
-    lint_sandbox, run_hook
-):
+    lint_sandbox: Path, run_hook: RunHook
+) -> None:
     (lint_sandbox / "rulepack.py").write_text("value = 1\n", encoding="utf-8")
 
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
@@ -236,8 +246,8 @@ def test_post_edit_uses_installed_cli_when_repo_has_matching_module(
 
 
 def test_post_edit_is_silent_when_nested_repo_has_no_config(
-    lint_sandbox, run_hook, bare_except_source
-):
+    lint_sandbox: Path, run_hook: RunHook, bare_except_source: str
+) -> None:
     nested = lint_sandbox / "nested"
     nested.mkdir()
     run_git(nested, "init")
@@ -251,8 +261,11 @@ def test_post_edit_is_silent_when_nested_repo_has_no_config(
 
 
 def test_stop_scans_tracked_edit_when_default_base_is_missing(
-    lint_sandbox, run_hook, commit, bare_except_source
-):
+    lint_sandbox: Path,
+    run_hook: RunHook,
+    commit: CommitRepository,
+    bare_except_source: str,
+) -> None:
     target = lint_sandbox / "target.py"
     target.write_text("value = 1\n", encoding="utf-8")
     commit(lint_sandbox)
@@ -267,8 +280,8 @@ def test_stop_scans_tracked_edit_when_default_base_is_missing(
 
 
 def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
-    lint_sandbox, run_hook, bare_except_source
-):
+    lint_sandbox: Path, run_hook: RunHook, bare_except_source: str
+) -> None:
     for filename in ("first.py", "renamed file.py", "context.py"):
         (lint_sandbox / filename).write_text(bare_except_source, encoding="utf-8")
 
@@ -303,8 +316,8 @@ def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
 
 @pytest.mark.usefixtures("violating_target")
 def test_post_edit_is_silent_when_codex_patch_only_deletes_files(
-    lint_sandbox, run_hook
-):
+    lint_sandbox: Path, run_hook: RunHook
+) -> None:
     result = run_hook(
         lint_sandbox,
         "post-edit",
@@ -319,8 +332,11 @@ def test_post_edit_is_silent_when_codex_patch_only_deletes_files(
 
 @pytest.mark.usefixtures("violating_target")
 def test_post_edit_reports_finding_when_codex_patch_header_has_padding(
-    lint_sandbox, run_hook, padded_add_header, bare_except_source
-):
+    lint_sandbox: Path,
+    run_hook: RunHook,
+    padded_add_header: str,
+    bare_except_source: str,
+) -> None:
     added_lines = "".join(f"+{line}\n" for line in bare_except_source.splitlines())
     patch = f"*** Begin Patch\n{padded_add_header}\n{added_lines}*** End Patch\n"
 
@@ -336,7 +352,9 @@ def test_post_edit_reports_finding_when_codex_patch_header_has_padding(
 
 
 @pytest.mark.usefixtures("violating_target")
-def test_post_edit_warns_when_lint_cannot_run(lint_sandbox, run_hook, append_config):
+def test_post_edit_warns_when_lint_cannot_run(
+    lint_sandbox: Path, run_hook: RunHook, append_config: Callable[[str], None]
+) -> None:
     append_config('[sources.team]\npath = "missing"\n')
     config = lint_sandbox / ".rulepack.toml"
     config.write_text(
@@ -352,8 +370,8 @@ def test_post_edit_warns_when_lint_cannot_run(lint_sandbox, run_hook, append_con
 
 @pytest.mark.usefixtures("violating_target", "_write_broken_rule")
 def test_post_edit_reports_generic_scan_failure_when_a_rule_is_broken(
-    lint_sandbox, run_hook
-):
+    lint_sandbox: Path, run_hook: RunHook
+) -> None:
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
     assert result.returncode == 2
@@ -361,8 +379,8 @@ def test_post_edit_reports_generic_scan_failure_when_a_rule_is_broken(
 
 
 def test_post_edit_is_silent_when_the_file_is_outside_the_workspace(
-    lint_sandbox, run_hook, tmp_path, bare_except_source
-):
+    lint_sandbox: Path, run_hook: RunHook, tmp_path: Path, bare_except_source: str
+) -> None:
     outside = tmp_path / "outside.py"
     outside.write_text(bare_except_source, encoding="utf-8")
 
@@ -372,8 +390,11 @@ def test_post_edit_is_silent_when_the_file_is_outside_the_workspace(
 
 
 def test_stop_reports_a_finding_again_when_it_returns_after_a_fix(
-    lint_sandbox, run_hook, violating_target, bare_except_source
-):
+    lint_sandbox: Path,
+    run_hook: RunHook,
+    violating_target: Path,
+    bare_except_source: str,
+) -> None:
     run_hook(lint_sandbox, "stop", session_id="one")
     violating_target.write_text("value = 1\n", encoding="utf-8")
     fixed = run_hook(lint_sandbox, "stop", session_id="one")
@@ -388,8 +409,8 @@ def test_stop_reports_a_finding_again_when_it_returns_after_a_fix(
 
 @pytest.mark.usefixtures("violating_target", "_write_personal_rule")
 def test_post_edit_ignores_an_empty_document_when_it_is_in_a_personal_rule_file(
-    lint_sandbox, run_hook, user_home
-):
+    lint_sandbox: Path, run_hook: RunHook, user_home: Path
+) -> None:
     rule = user_home / ".config/rulepack/lint/rules/personal-error.yml"
     rule.write_text(rule.read_text(encoding="utf-8") + "\n---\n", encoding="utf-8")
 
@@ -401,8 +422,8 @@ def test_post_edit_ignores_an_empty_document_when_it_is_in_a_personal_rule_file(
 
 @pytest.mark.usefixtures("violating_target", "_write_personal_rule")
 def test_post_edit_warns_when_a_personal_rule_has_no_id(
-    lint_sandbox, run_hook, user_home
-):
+    lint_sandbox: Path, run_hook: RunHook, user_home: Path
+) -> None:
     rule = user_home / ".config/rulepack/lint/rules/personal-error.yml"
     rule.write_text("message: No id\n", encoding="utf-8")
 
@@ -412,7 +433,9 @@ def test_post_edit_warns_when_a_personal_rule_has_no_id(
     assert "personal-error.yml: every user rule needs a string id" in result.stderr
 
 
-def test_lint_does_not_start_when_the_time_budget_is_already_spent(lint_sandbox):
+def test_lint_does_not_start_when_the_time_budget_is_already_spent(
+    lint_sandbox: Path,
+) -> None:
     config = resolve_config(start=lint_sandbox)
 
     with pytest.raises(subprocess.TimeoutExpired, match="'rulepack lint' timed out"):
