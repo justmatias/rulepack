@@ -1,16 +1,20 @@
+import subprocess
 import tomllib
+from collections.abc import Callable
 from io import StringIO
 from pathlib import Path
 
 import pytest
 
 from rulepack.init.command import main as run_init
-from tests.rulepack.helpers import RunRulepack, run_git
+from tests.rulepack.helpers import run_git
 from tests.rulepack.packs.helpers import publish_source
 
 
 def test_init_writes_the_source_and_the_lock_when_a_source_is_given(
-    fresh_repository: Path, source_url: str, run_rulepack: RunRulepack
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     completed = run_rulepack(
         "init", "--yes", "--source", f"team={source_url}@main",
@@ -25,7 +29,9 @@ def test_init_writes_the_source_and_the_lock_when_a_source_is_given(
 
 
 def test_init_locks_the_root_when_called_below_a_nested_config(
-    fresh_repository: Path, source_url: str, run_rulepack: RunRulepack
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     nested = fresh_repository / "nested"
     nested.mkdir()
@@ -42,7 +48,9 @@ def test_init_locks_the_root_when_called_below_a_nested_config(
 
 
 def test_init_rejects_an_undeclared_source_when_config_exists(
-    fresh_repository: Path, source_url: str, run_rulepack: RunRulepack
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     (fresh_repository / ".rulepack.toml").write_text("[scan]\n", encoding="utf-8")
 
@@ -87,7 +95,9 @@ def test_init_writes_valid_toml_when_the_ref_contains_astral_unicode(
 
 
 def test_init_keeps_checks_dir_at_the_top_level_when_checks_and_sources_are_given(
-    fresh_repository: Path, source_url: str, run_rulepack: RunRulepack
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     completed = run_rulepack(
         "init", "--yes", "--checks-dir", "lint",
@@ -102,7 +112,9 @@ def test_init_keeps_checks_dir_at_the_top_level_when_checks_and_sources_are_give
 
 
 def test_init_rejects_the_source_when_it_has_no_ref(
-    fresh_repository: Path, source_url: str, run_rulepack: RunRulepack
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     completed = run_rulepack(
         "init", "--yes", "--source", f"team={source_url}",
@@ -115,7 +127,9 @@ def test_init_rejects_the_source_when_it_has_no_ref(
 
 
 def test_init_rejects_the_sources_when_two_share_a_name(
-    fresh_repository: Path, source_url: str, run_rulepack: RunRulepack
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     completed = run_rulepack(
         "init", "--yes",
@@ -129,7 +143,10 @@ def test_init_rejects_the_sources_when_two_share_a_name(
 
 
 def test_init_finishes_the_lock_when_rerun_after_a_failed_fetch(
-    fresh_repository: Path, source_work: Path, tmp_path: Path, run_rulepack: RunRulepack
+    fresh_repository: Path,
+    source_work: Path,
+    tmp_path: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     bare = tmp_path / "later.git"
     source = f"team={bare.as_uri()}@main"

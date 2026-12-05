@@ -1,18 +1,20 @@
 import json
 import shutil
+import subprocess
 import sys
 import sysconfig
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from rulepack.lint.command import STEPS, find_tool
-from tests.rulepack.helpers import RunRulepack, WriteConfig, run_git
-
-from .helpers import RunLint
+from tests.rulepack.helpers import run_git
 
 
-def test_lint_passes_when_repository_is_clean(run_lint: RunLint) -> None:
+def test_lint_passes_when_repository_is_clean(
+    run_lint: Callable[..., tuple[int, dict]],
+) -> None:
     exit_code, report = run_lint()
 
     assert exit_code == 0, report
@@ -20,7 +22,9 @@ def test_lint_passes_when_repository_is_clean(run_lint: RunLint) -> None:
     assert all(step["ok"] for step in report.values())
 
 
-def test_json_reports_ok_skipped_and_findings_when_lint_runs(run_lint: RunLint) -> None:
+def test_json_reports_ok_skipped_and_findings_when_lint_runs(
+    run_lint: Callable[..., tuple[int, dict]],
+) -> None:
     _, report = run_lint()
 
     assert {tuple(sorted(step)) for step in report.values()} == {
@@ -29,7 +33,9 @@ def test_json_reports_ok_skipped_and_findings_when_lint_runs(run_lint: RunLint) 
 
 
 def test_scan_fails_when_file_is_invalid(
-    run_lint: RunLint, lint_sandbox: Path, sample_error_file: Path
+    run_lint: Callable[..., tuple[int, dict]],
+    lint_sandbox: Path,
+    sample_error_file: Path,
 ) -> None:
     shutil.copy(sample_error_file, lint_sandbox / "valid" / "zz_scan_target.py")
 
@@ -45,7 +51,7 @@ def test_scan_fails_when_file_is_invalid(
 
 def test_scan_fails_when_file_has_a_warning(
     scan_arguments: tuple[str, ...],
-    run_lint: RunLint,
+    run_lint: Callable[..., tuple[int, dict]],
     lint_sandbox: Path,
     sample_warning_file: Path,
 ) -> None:
@@ -63,7 +69,9 @@ def test_scan_fails_when_file_has_a_warning(
 
 
 def test_full_scan_passes_when_the_only_matching_rule_is_off(
-    run_lint: RunLint, lint_sandbox: Path, sample_warning_file: Path
+    run_lint: Callable[..., tuple[int, dict]],
+    lint_sandbox: Path,
+    sample_warning_file: Path,
 ) -> None:
     rule = lint_sandbox / "lint" / "rules" / "sample-warning.yml"
     contents = rule.read_text(encoding="utf-8")
@@ -79,7 +87,7 @@ def test_full_scan_passes_when_the_only_matching_rule_is_off(
 
 def test_full_scan_prints_the_warning_when_terminal_encoding_is_ascii(
     monkeypatch: pytest.MonkeyPatch,
-    run_rulepack: RunRulepack,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     lint_sandbox: Path,
     sample_warning_file: Path,
 ) -> None:
@@ -93,14 +101,16 @@ def test_full_scan_prints_the_warning_when_terminal_encoding_is_ascii(
     assert "UnicodeEncodeError" not in completed.stderr
 
 
-def test_changed_skips_scan_when_nothing_changed(run_lint: RunLint) -> None:
+def test_changed_skips_scan_when_nothing_changed(
+    run_lint: Callable[..., tuple[int, dict]],
+) -> None:
     _, report = run_lint("--only", "scan", "--changed", "--base-ref", "main")
 
     assert report["scan"]["skipped"] == "no changed files to scan"
 
 
 def test_files_skips_scan_when_extension_is_not_scanned(
-    run_lint: RunLint, lint_sandbox: Path
+    run_lint: Callable[..., tuple[int, dict]], lint_sandbox: Path
 ) -> None:
     (lint_sandbox / "notes.md").write_text("# Notes\n", encoding="utf-8")
 
@@ -110,7 +120,9 @@ def test_files_skips_scan_when_extension_is_not_scanned(
 
 
 def test_scan_reports_javascript_when_extensions_are_unset(
-    run_lint: RunLint, lint_sandbox: Path, scan_mode_arguments: tuple[str, ...]
+    run_lint: Callable[..., tuple[int, dict]],
+    lint_sandbox: Path,
+    scan_mode_arguments: tuple[str, ...],
 ) -> None:
     (lint_sandbox / ".rulepack.toml").write_text(
         '[fixtures]\ninvalid = ["invalid"]\n', encoding="utf-8"
@@ -130,7 +142,9 @@ def test_scan_reports_javascript_when_extensions_are_unset(
 
 
 def test_files_scan_fails_when_file_has_a_warning(
-    run_lint: RunLint, lint_sandbox: Path, sample_warning_file: Path
+    run_lint: Callable[..., tuple[int, dict]],
+    lint_sandbox: Path,
+    sample_warning_file: Path,
 ) -> None:
     shutil.copy(sample_warning_file, lint_sandbox / "models.py")
 
@@ -142,20 +156,26 @@ def test_files_scan_fails_when_file_has_a_warning(
     }
 
 
-def test_lint_runs_given_steps_when_only_is_set(run_lint: RunLint) -> None:
+def test_lint_runs_given_steps_when_only_is_set(
+    run_lint: Callable[..., tuple[int, dict]],
+) -> None:
     _, report = run_lint("--only", "scan")
 
     assert list(report) == ["scan"]
 
 
-def test_lint_leaves_out_given_steps_when_skip_is_set(run_lint: RunLint) -> None:
+def test_lint_leaves_out_given_steps_when_skip_is_set(
+    run_lint: Callable[..., tuple[int, dict]],
+) -> None:
     _, report = run_lint("--skip", "test")
 
     assert list(report) == ["scan", "fixtures", "packs"]
 
 
 def test_files_skips_scan_when_file_is_an_invalid_fixture(
-    run_lint: RunLint, sample_error_file: Path, sample_repository: Path
+    run_lint: Callable[..., tuple[int, dict]],
+    sample_error_file: Path,
+    sample_repository: Path,
 ) -> None:
     relative = sample_error_file.relative_to(sample_repository).as_posix()
 
@@ -166,7 +186,7 @@ def test_files_skips_scan_when_file_is_an_invalid_fixture(
 
 @pytest.mark.usefixtures("_clean_invalid_fixtures")
 def test_fixtures_fails_when_no_check_fires_on_invalid_fixtures(
-    run_lint: RunLint,
+    run_lint: Callable[..., tuple[int, dict]],
 ) -> None:
     exit_code, report = run_lint("--only", "fixtures")
 
@@ -177,7 +197,7 @@ def test_fixtures_fails_when_no_check_fires_on_invalid_fixtures(
 
 
 def test_fixtures_reports_unmatched_entries_when_another_entry_matches(
-    lint_sandbox: Path, run_lint: RunLint
+    lint_sandbox: Path, run_lint: Callable[..., tuple[int, dict]]
 ) -> None:
     clean_directory = lint_sandbox / "clean"
     clean_directory.mkdir()
@@ -201,7 +221,9 @@ def test_fixtures_reports_unmatched_entries_when_another_entry_matches(
 
 
 @pytest.mark.usefixtures("_declare_missing_fixture")
-def test_fixtures_fails_when_invalid_path_is_missing(run_lint: RunLint) -> None:
+def test_fixtures_fails_when_invalid_path_is_missing(
+    run_lint: Callable[..., tuple[int, dict]],
+) -> None:
     exit_code, report = run_lint("--only", "fixtures")
 
     assert exit_code == 1
@@ -211,7 +233,7 @@ def test_fixtures_fails_when_invalid_path_is_missing(run_lint: RunLint) -> None:
 
 
 def test_fixtures_is_skipped_when_no_invalid_paths_are_declared(
-    run_rulepack: RunRulepack, git_repository: Path
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_rulepack(
         "lint", "--json", "--only", "fixtures", working_directory=git_repository
@@ -224,7 +246,7 @@ def test_fixtures_is_skipped_when_no_invalid_paths_are_declared(
 
 @pytest.mark.usefixtures("_declare_root_fixture")
 def test_scan_still_reports_namesake_when_root_file_is_a_fixture(
-    run_lint: RunLint,
+    run_lint: Callable[..., tuple[int, dict]],
 ) -> None:
     _, report = run_lint("--only", "scan")
 
@@ -234,7 +256,9 @@ def test_scan_still_reports_namesake_when_root_file_is_a_fixture(
 
 
 def test_fixtures_fails_when_repo_has_no_checks(
-    run_rulepack: RunRulepack, git_repository: Path, write_config: WriteConfig
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
+    write_config: Callable[..., Path],
 ) -> None:
     (git_repository / "invalid").mkdir()
     write_config('[fixtures]\ninvalid = ["invalid"]\n')
@@ -249,7 +273,7 @@ def test_fixtures_fails_when_repo_has_no_checks(
 
 
 def test_lint_fails_when_base_ref_is_given_without_changed(
-    run_rulepack: RunRulepack, lint_sandbox: Path
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
 ) -> None:
     completed = run_rulepack(
         "lint", "--base-ref", "main", working_directory=lint_sandbox
@@ -269,7 +293,7 @@ def test_find_tool_returns_bundled_ast_grep_when_it_is_installed() -> None:
 
 
 def test_ast_grep_steps_are_skipped_when_repo_has_no_local_checks(
-    run_rulepack: RunRulepack, git_repository: Path
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_rulepack(
         "lint", "--json", "--only", "test", "scan", working_directory=git_repository
@@ -281,7 +305,9 @@ def test_ast_grep_steps_are_skipped_when_repo_has_no_local_checks(
 
 
 def test_lint_fails_when_configured_checks_dir_is_missing(
-    run_rulepack: RunRulepack, git_repository: Path, write_config: WriteConfig
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
+    write_config: Callable[..., Path],
 ) -> None:
     write_config('checks_dir = "checks"\n')
 
@@ -293,7 +319,9 @@ def test_lint_fails_when_configured_checks_dir_is_missing(
 
 @pytest.mark.usefixtures("_move_checks_to_custom_folder")
 def test_lint_runs_checks_and_rule_tests_when_checks_dir_is_custom(
-    run_lint: RunLint, lint_sandbox: Path, sample_error_file: Path
+    run_lint: Callable[..., tuple[int, dict]],
+    lint_sandbox: Path,
+    sample_error_file: Path,
 ) -> None:
     shutil.copy(sample_error_file, lint_sandbox / "valid" / "zz_scan_target.py")
 
@@ -307,7 +335,9 @@ def test_lint_runs_checks_and_rule_tests_when_checks_dir_is_custom(
 
 
 @pytest.mark.usefixtures("_write_sgconfig_without_tests_to_checks_dir")
-def test_lint_uses_checks_dir_sgconfig_when_it_exists(run_lint: RunLint) -> None:
+def test_lint_uses_checks_dir_sgconfig_when_it_exists(
+    run_lint: Callable[..., tuple[int, dict]],
+) -> None:
     _, report = run_lint("--only", "test")
 
     assert report["test"]["skipped"] == "the sgconfig has no rule tests"
@@ -315,7 +345,7 @@ def test_lint_uses_checks_dir_sgconfig_when_it_exists(run_lint: RunLint) -> None
 
 @pytest.mark.usefixtures("_nest_failing_rule_test")
 def test_rule_tests_fail_when_a_failing_test_is_in_a_subfolder(
-    run_lint: RunLint,
+    run_lint: Callable[..., tuple[int, dict]],
 ) -> None:
     exit_code, report = run_lint("--only", "test")
 
@@ -325,7 +355,9 @@ def test_rule_tests_fail_when_a_failing_test_is_in_a_subfolder(
 
 
 @pytest.mark.usefixtures("_remove_rule_tests_leaving_a_subfolder")
-def test_rule_tests_skip_when_the_test_tree_has_no_yaml(run_lint: RunLint) -> None:
+def test_rule_tests_skip_when_the_test_tree_has_no_yaml(
+    run_lint: Callable[..., tuple[int, dict]],
+) -> None:
     exit_code, report = run_lint("--only", "test")
 
     assert (exit_code, report["test"]["skipped"]) == (
@@ -349,7 +381,7 @@ def test_find_tool_returns_the_tool_on_path_when_none_is_bundled(
 
 @pytest.mark.usefixtures("_write_broken_rule")
 def test_step_reports_the_ast_grep_error_when_a_rule_is_broken(
-    run_lint: RunLint, scanning_step: str
+    run_lint: Callable[..., tuple[int, dict]], scanning_step: str
 ) -> None:
     exit_code, report = run_lint("--only", scanning_step)
 
@@ -358,7 +390,7 @@ def test_step_reports_the_ast_grep_error_when_a_rule_is_broken(
 
 
 def test_files_scans_a_file_when_it_is_outside_the_repo(
-    run_lint: RunLint, tmp_path: Path, sample_error_file: Path
+    run_lint: Callable[..., tuple[int, dict]], tmp_path: Path, sample_error_file: Path
 ) -> None:
     shutil.copy(sample_error_file, tmp_path / "outside.py")
 
@@ -371,7 +403,7 @@ def test_files_scans_a_file_when_it_is_outside_the_repo(
 
 
 def test_changed_fails_when_the_folder_is_not_a_git_repository(
-    run_rulepack: RunRulepack, tmp_path: Path
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], tmp_path: Path
 ) -> None:
     completed = run_rulepack("lint", "--changed", working_directory=tmp_path)
 

@@ -1,24 +1,5 @@
 import subprocess
 from pathlib import Path
-from typing import Protocol
-
-
-class CommitRepository(Protocol):
-    def __call__(self, repository: Path, message: str = "change") -> None: ...
-
-
-class WriteConfig(Protocol):
-    def __call__(self, content: str, name: str = ".rulepack.toml") -> Path: ...
-
-
-class AppendConfig(Protocol):
-    def __call__(self, content: str, /) -> None: ...
-
-
-class RunRulepack(Protocol):
-    def __call__(
-        self, command: str, *arguments: str, working_directory: Path
-    ) -> subprocess.CompletedProcess[str]: ...
 
 
 def run_git(repository: Path, *arguments: str) -> str:

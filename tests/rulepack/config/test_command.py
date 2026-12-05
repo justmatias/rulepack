@@ -1,18 +1,17 @@
 import json
+import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from rulepack.config import ConfigError
 from rulepack.config.command import main as run_config
-from tests.rulepack.helpers import RunRulepack, WriteConfig
-
-from .helpers import WriteRule
 
 
 @pytest.mark.usefixtures("_write_checks_dir_config")
 def test_config_command_reports_sources_when_flags_and_file_are_set(
-    run_rulepack: RunRulepack, git_repository: Path
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_rulepack(
         "config",
@@ -31,7 +30,9 @@ def test_config_command_reports_sources_when_flags_and_file_are_set(
 
 
 def test_command_exits_with_message_when_config_is_invalid(
-    run_rulepack: RunRulepack, write_config: WriteConfig, git_repository: Path
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    write_config: Callable[..., Path],
+    git_repository: Path,
 ) -> None:
     write_config('checks_dir = ["not", "a", "path"]\n')
 
@@ -43,7 +44,7 @@ def test_command_exits_with_message_when_config_is_invalid(
 
 @pytest.mark.usefixtures("_write_path_source_config")
 def test_config_command_shows_a_path_source_relative_to_the_repo_when_inside_it(
-    run_rulepack: RunRulepack, git_repository: Path
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
 
     completed = run_rulepack("config", "--json", working_directory=git_repository)
@@ -55,7 +56,7 @@ def test_config_command_shows_a_path_source_relative_to_the_repo_when_inside_it(
 
 
 def test_config_reports_a_rule_as_inactive_when_ast_grep_ignores_its_file(
-    run_rulepack: RunRulepack, git_repository: Path
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     rules = git_repository / "lint" / "rules"
     rules.mkdir(parents=True)
@@ -84,7 +85,7 @@ def test_config_reports_a_rule_as_inactive_when_ast_grep_ignores_its_file(
 
 
 def test_config_reports_ambiguous_origin_when_an_ignored_rule_shares_an_active_id(
-    run_rulepack: RunRulepack, git_repository: Path
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     rules = git_repository / "lint" / "rules"
     rules.mkdir(parents=True)
@@ -112,7 +113,7 @@ def test_config_reports_ambiguous_origin_when_an_ignored_rule_shares_an_active_i
 
 @pytest.mark.usefixtures("_write_checks_dir_config")
 def test_config_prints_each_value_with_its_source_when_json_is_not_set(
-    run_rulepack: RunRulepack, git_repository: Path
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_rulepack("config", working_directory=git_repository)
 
@@ -122,7 +123,7 @@ def test_config_prints_each_value_with_its_source_when_json_is_not_set(
 
 
 def test_config_prints_none_when_there_are_no_rules(
-    run_rulepack: RunRulepack, git_repository: Path
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_rulepack("config", "--rules", working_directory=git_repository)
 
@@ -131,7 +132,9 @@ def test_config_prints_none_when_there_are_no_rules(
 
 
 def test_config_explains_why_a_rule_is_inactive_when_its_severity_is_off(
-    run_rulepack: RunRulepack, git_repository: Path, write_rule: WriteRule
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
+    write_rule: Callable[..., None],
 ) -> None:
     write_rule(
         "id: sample\nlanguage: Python\nseverity: off\nmessage: Match\n"
@@ -147,7 +150,9 @@ def test_config_explains_why_a_rule_is_inactive_when_its_severity_is_off(
 
 
 def test_config_leaves_out_a_document_when_it_has_no_id(
-    run_rulepack: RunRulepack, git_repository: Path, write_rule: WriteRule
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
+    write_rule: Callable[..., None],
 ) -> None:
     write_rule("ignored.yml\n", ".ignore")
     write_rule("message: No id\n", "ignored.yml")
@@ -159,7 +164,9 @@ def test_config_leaves_out_a_document_when_it_has_no_id(
 
 
 def test_config_fails_when_ast_grep_rejects_a_rule(
-    run_rulepack: RunRulepack, git_repository: Path, write_rule: WriteRule
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
+    write_rule: Callable[..., None],
 ) -> None:
     write_rule("id: sample\nlanguage: Python\nmessage: No rule\n")
 
@@ -171,7 +178,7 @@ def test_config_fails_when_ast_grep_rejects_a_rule(
 
 
 def test_config_fails_when_the_sgconfig_is_not_valid_yaml(
-    run_rulepack: RunRulepack, git_repository: Path
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     (git_repository / "lint").mkdir()
     (git_repository / "lint" / "sgconfig.yml").write_text(
@@ -186,7 +193,7 @@ def test_config_fails_when_the_sgconfig_is_not_valid_yaml(
 
 
 def test_config_fails_when_the_sgconfig_is_not_a_mapping(
-    run_rulepack: RunRulepack, git_repository: Path
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     (git_repository / "lint").mkdir()
     (git_repository / "lint" / "sgconfig.yml").write_text("- rules\n", encoding="utf-8")
@@ -199,7 +206,7 @@ def test_config_fails_when_the_sgconfig_is_not_a_mapping(
 
 @pytest.mark.usefixtures("_patch_tool_directories", "_change_to_git_repository")
 def test_config_fails_when_ast_grep_is_not_installed(
-    write_rule: WriteRule, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    write_rule: Callable[..., None], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setenv("PATH", str(tmp_path))
     write_rule("id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n")

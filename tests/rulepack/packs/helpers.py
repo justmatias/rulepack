@@ -1,7 +1,6 @@
 import subprocess
 import tomllib
 from pathlib import Path
-from typing import Protocol
 
 from tests.rulepack.helpers import init_git_repository, run_git
 
@@ -64,27 +63,3 @@ def read_pin(consumer: Path, source: str = "team") -> dict[str, str]:
     pin = lock["sources"][source]
     assert pin["ref"] == config["sources"][source]["ref"]
     return pin
-
-
-class ScanRepository(Protocol):
-    def __call__(self, repository: Path, *arguments: str) -> tuple[int, dict]: ...
-
-
-class PublishTag(Protocol):
-    def __call__(self, tag: str) -> str: ...
-
-
-class LockAtRef(Protocol):
-    def __call__(self, ref: str) -> None: ...
-
-
-class ReadProjectFiles(Protocol):
-    def __call__(self) -> list[bytes]: ...
-
-
-class RunUpgrade(Protocol):
-    def __call__(self, *arguments: str) -> subprocess.CompletedProcess[str]: ...
-
-
-class LintSourcePacks(Protocol):
-    def __call__(self) -> tuple[int, dict]: ...

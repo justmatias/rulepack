@@ -1,9 +1,9 @@
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from rulepack.config import ConfigError, PathSource, resolve_config
-from tests.rulepack.helpers import WriteConfig
 
 
 def test_config_uses_defaults_when_file_is_missing(git_repository: Path) -> None:
@@ -16,7 +16,7 @@ def test_config_uses_defaults_when_file_is_missing(git_repository: Path) -> None
 
 
 def test_config_reads_rulepack_toml_when_it_exists(
-    git_repository: Path, write_config: WriteConfig
+    git_repository: Path, write_config: Callable[..., Path]
 ) -> None:
     write_config('checks_dir = "checks"\n[scan]\nexclude = ["generated/**"]\n')
 
@@ -30,7 +30,7 @@ def test_config_reads_rulepack_toml_when_it_exists(
 
 
 def test_invalid_fixtures_resolve_against_config_file_when_they_are_relative(
-    git_repository: Path, write_config: WriteConfig
+    git_repository: Path, write_config: Callable[..., Path]
 ) -> None:
     (git_repository / "sub").mkdir()
     write_config('[fixtures]\ninvalid = ["fixtures/invalid"]\n', "sub/.rulepack.toml")
@@ -41,7 +41,7 @@ def test_invalid_fixtures_resolve_against_config_file_when_they_are_relative(
 
 
 def test_pyproject_table_is_ignored_when_no_rulepack_toml(
-    git_repository: Path, write_config: WriteConfig
+    git_repository: Path, write_config: Callable[..., Path]
 ) -> None:
     write_config(
         '[tool.rulepack]\nsgconfig = "checks/sgconfig.yml"\n', name="pyproject.toml"
@@ -51,7 +51,7 @@ def test_pyproject_table_is_ignored_when_no_rulepack_toml(
 
 
 def test_config_fails_when_key_is_unknown(
-    git_repository: Path, write_config: WriteConfig, unknown_key_config: str
+    git_repository: Path, write_config: Callable[..., Path], unknown_key_config: str
 ) -> None:
     write_config(unknown_key_config)
 
@@ -102,7 +102,7 @@ def test_config_resolves_a_path_source_against_the_config_when_started_below_it(
 
 
 def test_config_fails_when_a_source_is_not_one_git_ref_or_one_path(
-    git_repository: Path, write_config: WriteConfig, invalid_source: str
+    git_repository: Path, write_config: Callable[..., Path], invalid_source: str
 ) -> None:
     write_config(invalid_source)
 
@@ -111,7 +111,7 @@ def test_config_fails_when_a_source_is_not_one_git_ref_or_one_path(
 
 
 def test_config_fails_when_the_file_is_not_valid_toml(
-    git_repository: Path, write_config: WriteConfig
+    git_repository: Path, write_config: Callable[..., Path]
 ) -> None:
     write_config("checks_dir = \n")
 

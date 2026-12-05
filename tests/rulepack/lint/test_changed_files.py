@@ -1,13 +1,14 @@
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from rulepack.lint.changed_files import ChangedFilesError, list_changed_files
-from tests.rulepack.helpers import CommitRepository, list_relative_names, run_git
+from tests.rulepack.helpers import list_relative_names, run_git
 
 
 def test_lists_committed_uncommitted_and_untracked_files_when_not_staged(
-    feature_repository: Path, commit: CommitRepository
+    feature_repository: Path, commit: Callable[..., None]
 ) -> None:
     (feature_repository / "a.py").write_text("x = 2\n", encoding="utf-8")
     commit(feature_repository)
@@ -24,7 +25,7 @@ def test_lists_committed_uncommitted_and_untracked_files_when_not_staged(
 
 
 def test_leaves_out_files_when_they_were_deleted(
-    feature_repository: Path, commit: CommitRepository
+    feature_repository: Path, commit: Callable[..., None]
 ) -> None:
     (feature_repository / "b.py").unlink()
     commit(feature_repository)
@@ -33,7 +34,7 @@ def test_leaves_out_files_when_they_were_deleted(
 
 
 def test_lists_new_name_when_file_was_renamed(
-    feature_repository: Path, commit: CommitRepository
+    feature_repository: Path, commit: Callable[..., None]
 ) -> None:
     run_git(feature_repository, "mv", "a.py", "renamed.py")
     commit(feature_repository)
@@ -72,7 +73,7 @@ def test_lists_non_ascii_paths_when_git_quotes_paths(
 
 
 def test_falls_back_to_local_branch_when_default_base_ref_is_missing(
-    feature_repository: Path, commit: CommitRepository
+    feature_repository: Path, commit: Callable[..., None]
 ) -> None:
     (feature_repository / "a.py").write_text("x = 2\n", encoding="utf-8")
     commit(feature_repository)
@@ -83,7 +84,7 @@ def test_falls_back_to_local_branch_when_default_base_ref_is_missing(
 
 
 def test_filters_files_when_extensions_are_given(
-    feature_repository: Path, commit: CommitRepository
+    feature_repository: Path, commit: Callable[..., None]
 ) -> None:
     (feature_repository / "a.py").write_text("x = 2\n", encoding="utf-8")
     (feature_repository / "notes.txt").write_text("changed\n", encoding="utf-8")

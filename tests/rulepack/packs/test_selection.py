@@ -1,12 +1,16 @@
+import subprocess
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 
-from tests.rulepack.helpers import RunRulepack
 from tests.rulepack.packs.helpers import publish_source, write_source
 
 
 def test_round_trip_preserves_config_when_managing_pack_selection(
-    fresh_repository: Path, tmp_path: Path, source_work: Path, run_rulepack: RunRulepack
+    fresh_repository: Path,
+    tmp_path: Path,
+    source_work: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     write_source(source_work, {"python-core": ["sample-error"], "extra": []})
     source_url = publish_source(source_work, tmp_path / "source.git")
@@ -57,7 +61,7 @@ def test_round_trip_preserves_config_when_managing_pack_selection(
 
 
 def test_add_preserves_files_when_a_pack_does_not_exist(
-    locked_consumer: Path, run_rulepack: RunRulepack
+    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     config = locked_consumer / ".rulepack.toml"
     lock = locked_consumer / "rulepack.lock"
@@ -72,7 +76,9 @@ def test_add_preserves_files_when_a_pack_does_not_exist(
 
 
 def test_add_preserves_files_when_the_source_conflicts(
-    locked_consumer: Path, source_url: str, run_rulepack: RunRulepack
+    locked_consumer: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     config = locked_consumer / ".rulepack.toml"
     lock = locked_consumer / "rulepack.lock"
@@ -92,7 +98,9 @@ def test_add_preserves_files_when_the_source_conflicts(
 
 
 def test_add_lists_packs_without_saving_when_only_a_source_is_given(
-    fresh_repository: Path, source_url: str, run_rulepack: RunRulepack
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     result = run_rulepack(
         "packs",
@@ -109,7 +117,9 @@ def test_add_lists_packs_without_saving_when_only_a_source_is_given(
 
 
 def test_init_selects_the_requested_pack_when_a_source_is_given(
-    fresh_repository: Path, source_url: str, run_rulepack: RunRulepack
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     result = run_rulepack(
         "init",
@@ -128,7 +138,9 @@ def test_init_selects_the_requested_pack_when_a_source_is_given(
 
 
 def test_add_keeps_packs_at_top_level_when_existing_sources_use_dotted_keys(
-    fresh_repository: Path, source_url: str, run_rulepack: RunRulepack
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     path = fresh_repository / ".rulepack.toml"
     path.write_text(
@@ -162,7 +174,8 @@ def test_add_keeps_packs_at_top_level_when_existing_sources_use_dotted_keys(
 
 
 def test_add_fails_when_no_pack_or_source_is_given(
-    fresh_repository: Path, run_rulepack: RunRulepack
+    fresh_repository: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     result = run_rulepack("packs", "add", working_directory=fresh_repository)
 
@@ -171,7 +184,7 @@ def test_add_fails_when_no_pack_or_source_is_given(
 
 
 def test_remove_fails_when_the_name_has_no_source(
-    locked_consumer: Path, run_rulepack: RunRulepack
+    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     result = run_rulepack(
         "packs", "remove", "python-core", working_directory=locked_consumer
@@ -182,7 +195,7 @@ def test_remove_fails_when_the_name_has_no_source(
 
 
 def test_remove_preserves_files_when_the_pack_is_not_selected(
-    locked_consumer: Path, run_rulepack: RunRulepack
+    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     config = locked_consumer / ".rulepack.toml"
     lock = locked_consumer / "rulepack.lock"

@@ -1,13 +1,12 @@
 import json
 import shutil
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from tests.rulepack.helpers import RunRulepack, init_git_repository, run_git
-
-from .helpers import RunLint
+from tests.rulepack.helpers import init_git_repository, run_git
 
 
 @pytest.fixture
@@ -43,7 +42,9 @@ def scan_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
 
 
 @pytest.fixture
-def run_lint(run_rulepack: RunRulepack, lint_sandbox: Path) -> RunLint:
+def run_lint(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
+) -> Callable[..., tuple[int, dict]]:
     def run(*arguments: str) -> tuple[int, dict]:
         completed = run_rulepack(
             "lint", "--json", *arguments, working_directory=lint_sandbox

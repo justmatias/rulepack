@@ -1,14 +1,11 @@
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from tests.rulepack.helpers import WriteConfig
-
-from .helpers import WriteRule
-
 
 @pytest.fixture
-def _write_checks_dir_config(write_config: WriteConfig) -> None:
+def _write_checks_dir_config(write_config: Callable[..., Path]) -> None:
     write_config('checks_dir = "checks"\n')
 
 
@@ -46,12 +43,12 @@ def _change_to_git_repository(
 
 
 @pytest.fixture
-def _write_path_source_config(write_config: WriteConfig) -> None:
+def _write_path_source_config(write_config: Callable[..., Path]) -> None:
     write_config('[sources.team]\npath = "packs/team"\n')
 
 
 @pytest.fixture
-def write_rule(git_repository: Path) -> WriteRule:
+def write_rule(git_repository: Path) -> Callable[..., None]:
     """Write one file to the repo's lint/rules folder."""
 
     def write(content: str, name: str = "sample.yml") -> None:

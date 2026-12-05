@@ -1,12 +1,11 @@
+import subprocess
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 
 import yaml
 
-from tests.rulepack.helpers import RunRulepack
 from tests.rulepack.init.helpers import UnusableConfig, read_tree
-
-from .helpers import RunInit, RunInitInTerminal
 
 USER_PRE_COMMIT = (
     "# my hooks\n"
@@ -21,7 +20,7 @@ USER_PRE_COMMIT = (
 
 
 def test_init_writes_only_a_config_that_passes_lint_when_checks_dir_is_not_given(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_init("--yes")
 
@@ -31,7 +30,7 @@ def test_init_writes_only_a_config_that_passes_lint_when_checks_dir_is_not_given
 
 
 def test_init_creates_local_checks_that_pass_lint_when_checks_dir_is_given(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_init("--yes", "--checks-dir", "lint")
 
@@ -45,7 +44,7 @@ def test_init_creates_local_checks_that_pass_lint_when_checks_dir_is_given(
 
 
 def test_init_writes_checks_folder_to_config_when_it_is_given(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     run_init("--yes", "--checks-dir", "checks")
 
@@ -55,7 +54,7 @@ def test_init_writes_checks_folder_to_config_when_it_is_given(
 
 
 def test_init_writes_config_when_only_an_ast_grep_layout_exists(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     checks = git_repository / "lint"
     (checks / "rules").mkdir(parents=True)
@@ -74,7 +73,7 @@ def test_init_writes_config_when_only_an_ast_grep_layout_exists(
 
 
 def test_init_changes_nothing_when_run_twice(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     run_init("--yes", "--pre-commit", "--ci", "github", "--poe")
     before = read_tree(git_repository)
@@ -86,7 +85,7 @@ def test_init_changes_nothing_when_run_twice(
 
 
 def test_init_verifies_the_root_layout_when_run_below_a_nested_config(
-    git_repository: Path, run_rulepack: RunRulepack
+    git_repository: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     nested = git_repository / "nested"
     nested.mkdir()
@@ -99,7 +98,7 @@ def test_init_verifies_the_root_layout_when_run_below_a_nested_config(
 
 
 def test_init_appends_hooks_when_pre_commit_config_exists(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     (git_repository / ".pre-commit-config.yaml").write_text(USER_PRE_COMMIT)
 
@@ -117,7 +116,7 @@ def test_init_appends_hooks_when_pre_commit_config_exists(
 
 
 def test_init_creates_pre_commit_config_when_it_is_missing(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     run_init("--yes", "--pre-commit")
 
@@ -126,7 +125,7 @@ def test_init_creates_pre_commit_config_when_it_is_missing(
 
 
 def test_init_skips_poe_task_when_pyproject_defines_it(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     user_pyproject = (
         '[project]\nname = "app"\n\n[tool.poe.tasks]\nlint-rules = "echo mine"\n'
@@ -144,7 +143,7 @@ def test_init_skips_poe_task_when_pyproject_defines_it(
 
 
 def test_init_writes_poe_tasks_file_when_pyproject_is_missing(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     run_init("--yes", "--poe")
 
@@ -154,7 +153,7 @@ def test_init_writes_poe_tasks_file_when_pyproject_is_missing(
 
 
 def test_init_reports_an_error_when_pyproject_defines_poe_tasks_inline(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     user_pyproject = '[tool.poe]\ntasks = { test = "pytest" }\n'
     (git_repository / "pyproject.toml").write_text(user_pyproject)
@@ -167,7 +166,7 @@ def test_init_reports_an_error_when_pyproject_defines_poe_tasks_inline(
 
 
 def test_init_pins_action_to_this_version_when_writing_workflow(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     run_init("--yes", "--ci", "github")
 
@@ -180,7 +179,7 @@ def test_init_pins_action_to_this_version_when_writing_workflow(
 
 
 def test_init_writes_nothing_when_dry_run_is_set(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_init("--dry-run", "--pre-commit", "--poe")
 
@@ -190,7 +189,7 @@ def test_init_writes_nothing_when_dry_run_is_set(
 
 
 def test_init_writes_nothing_when_not_confirmed(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_init(answer="n\n")
 
@@ -199,7 +198,7 @@ def test_init_writes_nothing_when_not_confirmed(
 
 
 def test_init_writes_the_plan_when_confirmed(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_init(answer="y\n")
 
@@ -208,7 +207,7 @@ def test_init_writes_the_plan_when_confirmed(
 
 
 def test_init_leaves_layout_as_it_is_when_config_exists(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     (git_repository / ".rulepack.toml").write_text('checks_dir = "checks"\n')
 
@@ -222,7 +221,7 @@ def test_init_leaves_layout_as_it_is_when_config_exists(
 
 
 def test_init_reports_an_error_when_pre_commit_config_is_not_valid_yaml(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     (git_repository / ".pre-commit-config.yaml").write_text("repos:\n  - [unclosed\n")
 
@@ -234,7 +233,7 @@ def test_init_reports_an_error_when_pre_commit_config_is_not_valid_yaml(
 
 
 def test_init_creates_local_checks_when_terminal_user_keeps_checks_here(
-    run_init_in_terminal: RunInitInTerminal, git_repository: Path
+    run_init_in_terminal: Callable[..., int], git_repository: Path
 ) -> None:
     exit_code = run_init_in_terminal(answers="y\ny\n")
 
@@ -243,7 +242,7 @@ def test_init_creates_local_checks_when_terminal_user_keeps_checks_here(
 
 
 def test_init_writes_only_config_when_terminal_user_keeps_checks_elsewhere(
-    run_init_in_terminal: RunInitInTerminal, git_repository: Path
+    run_init_in_terminal: Callable[..., int], git_repository: Path
 ) -> None:
     exit_code = run_init_in_terminal(answers="n\ny\n")
 
@@ -252,7 +251,8 @@ def test_init_writes_only_config_when_terminal_user_keeps_checks_elsewhere(
 
 
 def test_init_leaves_the_pre_commit_config_alone_when_it_cannot_add_the_hooks(
-    run_init: RunInit, unusable_pre_commit: UnusableConfig
+    run_init: Callable[..., subprocess.CompletedProcess[str]],
+    unusable_pre_commit: UnusableConfig,
 ) -> None:
     completed = run_init("--yes", "--pre-commit")
 
@@ -262,7 +262,7 @@ def test_init_leaves_the_pre_commit_config_alone_when_it_cannot_add_the_hooks(
 
 
 def test_init_reports_an_error_when_pyproject_is_not_valid_toml(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     (git_repository / "pyproject.toml").write_text("[project\n")
 
@@ -273,7 +273,7 @@ def test_init_reports_an_error_when_pyproject_is_not_valid_toml(
 
 
 def test_init_writes_only_missing_files_when_some_already_exist(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     run_init("--yes", "--pre-commit")
     before = read_tree(git_repository)
@@ -287,7 +287,7 @@ def test_init_writes_only_missing_files_when_some_already_exist(
 
 
 def test_init_rejects_the_checks_dir_when_it_is_outside_the_repo(
-    run_init: RunInit, git_repository: Path
+    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_init("--yes", "--checks-dir", "../lint")
 

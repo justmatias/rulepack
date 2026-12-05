@@ -1,13 +1,12 @@
 import json
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from tests.rulepack.helpers import AppendConfig
-
-from .helpers import RunHook, write_user_rule
+from .helpers import write_user_rule
 
 
 @pytest.fixture
@@ -46,7 +45,7 @@ def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> No
 
 
 @pytest.fixture
-def run_hook(tmp_path: Path) -> RunHook:
+def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
     def run(
         repository: Path, event: str, **payload: object
     ) -> subprocess.CompletedProcess[str]:
@@ -85,7 +84,7 @@ def unscanned_target(
 
 
 @pytest.fixture
-def append_config(lint_sandbox: Path) -> AppendConfig:
+def append_config(lint_sandbox: Path) -> Callable[[str], None]:
     def append(content: str) -> None:
         with (lint_sandbox / ".rulepack.toml").open("a", encoding="utf-8") as stream:
             stream.write("\n" + content)
