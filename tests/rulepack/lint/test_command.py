@@ -2,13 +2,21 @@ import json
 import shutil
 import sys
 import sysconfig
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from pydantic import TypeAdapter
 
-from rulepack.lint.command import STEPS, ScanFinding, StepResult, find_tool
-from tests.rulepack.helpers import RunRulepack, run_git
+from rulepack.lint.command import STEPS, ScanFinding, find_tool
+from tests.rulepack.helpers import run_git
+
+SAMPLE_WARNING_FIELDS = {
+    "file": "target.py",
+    "line": 1,
+    "rule": "sample-warning",
+    "severity": "warning",
+    "message": "Sample warning check: log instead of calling print()",
+}
 
 
 def test_lint_passes_when_repository_is_clean(run_lint):
@@ -27,35 +35,25 @@ def test_json_reports_ok_skipped_and_findings_when_lint_runs(run_lint):
     }
 
 
-def test_scan_reports_requested_finding_fields_when_using_json(
-    lint_sandbox: Path, run_rulepack: RunRulepack, output: str
+def test_json_keeps_the_original_finding_fields_when_the_scan_finds_a_match(
+    scan_print_target: Callable[[str], ScanFinding],
 ) -> None:
-    (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
+    finding = scan_print_target("--json")
 
-    result = run_rulepack(
-        "lint",
-        output,
-        "--only",
-        "scan",
-        "--files",
-        "target.py",
-        working_directory=lint_sandbox,
-    )
+    assert finding.model_dump(exclude_unset=True) == SAMPLE_WARNING_FIELDS
 
-    assert result.returncode == 1
-    report = TypeAdapter(dict[str, StepResult]).validate_json(result.stdout)
-    [finding] = report["scan"].findings
-    assert isinstance(finding, ScanFinding)
-    expected = {
-        "file": "target.py",
-        "line": 1,
-        "rule": "sample-warning",
-        "severity": "warning",
-        "message": "Sample warning check: log instead of calling print()",
+
+def test_json_details_adds_the_range_and_note_when_the_scan_finds_a_match(
+    scan_print_target: Callable[[str], ScanFinding],
+) -> None:
+    finding = scan_print_target("--json-details")
+
+    assert finding.model_dump(exclude_unset=True) == SAMPLE_WARNING_FIELDS | {
+        "column": 1,
+        "end_line": 1,
+        "end_column": 9,
+        "note": None,
     }
-    if output == "--json-details":
-        expected |= {"column": 1, "end_line": 1, "end_column": 9, "note": None}
-    assert finding.model_dump(exclude_unset=True) == expected
 
 
 def test_scan_fails_when_file_is_invalid(

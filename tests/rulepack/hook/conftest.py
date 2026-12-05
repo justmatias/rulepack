@@ -37,9 +37,17 @@ def hook_event(request: pytest.FixtureRequest) -> str:
     return request.param
 
 
-@pytest.fixture(params=[False, True])
-def include_notes(request: pytest.FixtureRequest) -> bool:
-    return request.param
+@pytest.fixture
+def _append_long_note_to_sample_warning(lint_sandbox: Path) -> None:
+    """A 10 KB note with a newline, a tab, an escape and a bidi override in it."""
+    rule = lint_sandbox / "lint" / "rules" / "sample-warning.yml"
+    with rule.open("a", encoding="utf-8") as stream:
+        stream.write('note: "Use\\n\\tlogging\\u001b\\u202e ' + "x" * 10_000 + '"\n')
+
+
+@pytest.fixture
+def _write_repeated_warning_target(lint_sandbox: Path) -> None:
+    (lint_sandbox / "target.py").write_text("print(1); print(2)\n", encoding="utf-8")
 
 
 @pytest.fixture(params=[True, False])

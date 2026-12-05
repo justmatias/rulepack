@@ -38,27 +38,32 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
     }
 
 
-def test_post_edit_shows_bounded_note_when_notes_are_requested(
-    lint_sandbox: Path, run_hook: RunHook, include_notes: bool
+@pytest.mark.usefixtures(
+    "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
+)
+def test_post_edit_shows_one_capped_note_when_notes_are_requested(
+    lint_sandbox: Path, run_hook: RunHook
 ) -> None:
-    rule = lint_sandbox / "lint" / "rules" / "sample-warning.yml"
-    with rule.open("a", encoding="utf-8") as stream:
-        stream.write('note: "Use\\n\\tlogging\\u001b\\u202e ' + "x" * 10_000 + '"\n')
-    (lint_sandbox / "target.py").write_text("print(1); print(2)\n", encoding="utf-8")
-
     result = run_hook(
-        lint_sandbox,
-        "post-edit",
-        notes=include_notes,
-        tool_input={"file_path": "target.py"},
+        lint_sandbox, "post-edit", notes=True, tool_input={"file_path": "target.py"}
     )
 
     assert result.returncode == 2
-    assert [
-        line
-        for line in result.stderr.splitlines()
-        if line.startswith("sample-warning note:")
-    ] == (["sample-warning note: Use logging " + "x" * 228] if include_notes else [])
+    assert [line for line in result.stderr.splitlines() if " note: " in line] == [
+        "sample-warning note: Use logging " + "x" * 228
+    ]
+
+
+@pytest.mark.usefixtures(
+    "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
+)
+def test_post_edit_omits_notes_when_notes_are_not_requested(
+    lint_sandbox: Path, run_hook: RunHook
+) -> None:
+    result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
+
+    assert result.returncode == 2
+    assert "note:" not in result.stderr
 
 
 @pytest.mark.usefixtures(

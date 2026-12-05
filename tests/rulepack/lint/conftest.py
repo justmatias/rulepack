@@ -1,10 +1,13 @@
 import json
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from pydantic import TypeAdapter
 
-from tests.rulepack.helpers import init_git_repository, run_git
+from rulepack.lint.command import ScanFinding, StepResult
+from tests.rulepack.helpers import RunRulepack, init_git_repository, run_git
 
 
 @pytest.fixture
@@ -39,9 +42,30 @@ def scan_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
     return request.param
 
 
-@pytest.fixture(params=["--json", "--json-details"])
-def output(request: pytest.FixtureRequest) -> str:
-    return request.param
+@pytest.fixture
+def scan_print_target(
+    lint_sandbox: Path, run_rulepack: RunRulepack
+) -> Callable[[str], ScanFinding]:
+    """Scan a file whose one print() call matches sample-warning, with a JSON flag."""
+    (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
+
+    def scan(json_flag: str) -> ScanFinding:
+        completed = run_rulepack(
+            "lint",
+            json_flag,
+            "--only",
+            "scan",
+            "--files",
+            "target.py",
+            working_directory=lint_sandbox,
+        )
+        assert completed.returncode == 1
+        report = TypeAdapter(dict[str, StepResult]).validate_json(completed.stdout)
+        [finding] = report["scan"].findings
+        assert isinstance(finding, ScanFinding)
+        return finding
+
+    return scan
 
 
 @pytest.fixture
