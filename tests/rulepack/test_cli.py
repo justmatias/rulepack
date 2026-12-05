@@ -5,7 +5,9 @@ import pytest
 from rulepack.cli import main
 
 
-def test_prints_package_version_when_called_with_version_flag(capsys):
+def test_prints_package_version_when_called_with_version_flag(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     with pytest.raises(SystemExit) as exit_info:
         main(["--version"])
 
@@ -13,7 +15,9 @@ def test_prints_package_version_when_called_with_version_flag(capsys):
     assert capsys.readouterr().out == f"rulepack {metadata.version('rulepack')}\n"
 
 
-def test_lists_usage_when_called_with_help_flag(capsys):
+def test_lists_usage_when_called_with_help_flag(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     with pytest.raises(SystemExit) as exit_info:
         main(["--help"])
 

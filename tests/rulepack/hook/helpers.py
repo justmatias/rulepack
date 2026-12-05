@@ -1,18 +1,4 @@
 from pathlib import Path
-from subprocess import CompletedProcess
-from typing import Protocol
-
-
-class RunHook(Protocol):
-    def __call__(
-        self, repository: Path, event: str, **payload: object
-    ) -> CompletedProcess[str]: ...
-
-
-class RunRulepack(Protocol):
-    def __call__(
-        self, command: str, *arguments: str, working_directory: Path
-    ) -> CompletedProcess[str]: ...
 
 
 def write_user_rule(user_home: Path, lint_sandbox: Path, rule_id: str) -> None:
