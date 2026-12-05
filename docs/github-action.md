@@ -47,7 +47,7 @@ jobs:
         with:
           ref: ${{ github.head_ref }}
           token: ${{ secrets.GH_TOKEN }}
-      - uses: justmatias/rulepack/upgrade@v0
+      - uses: justmatias/rulepack/.github/actions/upgrade@v0
 ```
 
 `GH_TOKEN` is a fine-grained token with write access to the repo's contents. Don't use `GITHUB_TOKEN`: its push doesn't start CI, so the upgraded code goes unchecked. For Dependabot pull requests, add the token as a Dependabot secret too.
