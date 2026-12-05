@@ -7,17 +7,20 @@ class ChangedFilesError(Exception):
     pass
 
 
-def run_git(root: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
+def run_git(
+    root: Path, *arguments: str, stdin: bytes | None = None
+) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(
         ["git", *arguments],
         cwd=root,
+        input=stdin,
         capture_output=True,
         check=False,
     )
 
 
-def read_git_output(root: Path, *arguments: str) -> bytes:
-    completed = run_git(root, *arguments)
+def read_git_output(root: Path, *arguments: str, stdin: bytes | None = None) -> bytes:
+    completed = run_git(root, *arguments, stdin=stdin)
     if completed.returncode != 0:
         message = completed.stderr.decode("utf-8", errors="replace").strip()
         raise ChangedFilesError(f"git {' '.join(arguments)} failed: {message}")
@@ -47,6 +50,20 @@ def read_staged_blobs(root: Path) -> dict[Path, str]:
         if mode in {b"100644", b"100755"}:
             blobs[root / os.fsdecode(name)] = object_id.decode("ascii")
     return blobs
+
+
+def read_blobs(root: Path, object_ids: list[str]) -> list[bytes]:
+    """The contents of each blob, in order, from one `git cat-file --batch`."""
+    request = "".join(f"{object_id}\n" for object_id in object_ids).encode("ascii")
+    output = read_git_output(root, "cat-file", "--batch", stdin=request)
+    contents, offset = [], 0
+    for _ in object_ids:
+        header_end = output.index(b"\n", offset)
+        start = header_end + 1
+        end = start + int(output[offset:header_end].rsplit(b" ", 1)[1])
+        contents.append(output[start:end])
+        offset = end + 1
+    return contents
 
 
 def ref_exists(root: Path, ref: str) -> bool:

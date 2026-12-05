@@ -23,7 +23,7 @@ from rulepack.packs.sources import load_packs
 from .changed_files import (
     ChangedFilesError,
     list_changed_files,
-    read_git_output,
+    read_blobs,
     read_staged_blobs,
 )
 from .merged_sgconfig import open_sgconfig
@@ -188,12 +188,11 @@ def build_scan_arguments(run: LintRun) -> list[str]:
 def write_staged_snapshot(run: LintRun, directory: Path) -> Path:
     git_root = run.config.git_root
     assert git_root is not None
-    for path in run.files:
+    contents = read_blobs(git_root, [run.staged_blobs[path] for path in run.files])
+    for path, content in zip(run.files, contents, strict=True):
         target = directory / path.relative_to(git_root)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(
-            read_git_output(git_root, "cat-file", "blob", run.staged_blobs[path])
-        )
+        target.write_bytes(content)
     scan_root = directory / run.config.root.relative_to(git_root)
     scan_root.mkdir(parents=True, exist_ok=True)
     return scan_root
