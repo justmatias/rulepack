@@ -5,10 +5,21 @@ from pathlib import Path
 
 import pytest
 
-from tests.rulepack.helpers import init_git_repository, run_git
+from tests.rulepack.helpers import (
+    AppendConfig,
+    RunRulepack,
+    init_git_repository,
+    run_git,
+)
 
 from .helpers import (
     SAMPLE_CHECKS,
+    LintSourcePacks,
+    LockAtRef,
+    PublishTag,
+    ReadProjectFiles,
+    RunUpgrade,
+    ScanRepository,
     publish_source,
     read_head_commit,
     write_consumer,
@@ -54,14 +65,18 @@ def consumer(tmp_path: Path, source_url: str) -> Path:
 
 
 @pytest.fixture
-def locked_consumer(consumer: Path, run_rulepack) -> Path:
+def locked_consumer(consumer: Path, run_rulepack: RunRulepack) -> Path:
     completed = run_rulepack("packs", "lock", working_directory=consumer)
     assert completed.returncode == 0, completed.stderr
     return consumer
 
 
 @pytest.fixture
-def publish_tag(tmp_path: Path, source_work: Path, source_url: str):  # pylint: disable=unused-argument  # the remote exists first
+def publish_tag(
+    tmp_path: Path,
+    source_work: Path,
+    source_url: str,  # pylint: disable=unused-argument  # the remote exists first
+) -> PublishTag:
     """Publish a new source commit under a tag; return the commit."""
 
     def publish(tag: str) -> str:
@@ -80,7 +95,7 @@ def newest_ref(request: pytest.FixtureRequest) -> str:
 
 
 @pytest.fixture
-def lock_at_ref(consumer: Path, run_rulepack):
+def lock_at_ref(consumer: Path, run_rulepack: RunRulepack) -> LockAtRef:
     """Point the consumer's source at a ref and lock it."""
 
     def lock(ref: str) -> None:
@@ -98,7 +113,7 @@ def lock_at_ref(consumer: Path, run_rulepack):
 
 
 @pytest.fixture
-def read_project_files(consumer: Path):
+def read_project_files(consumer: Path) -> ReadProjectFiles:
     def read() -> list[bytes]:
         return [
             (consumer / name).read_bytes()
@@ -109,8 +124,8 @@ def read_project_files(consumer: Path):
 
 
 @pytest.fixture
-def upgrade(consumer: Path, run_rulepack):
-    def run(*arguments: str) -> subprocess.CompletedProcess:
+def upgrade(consumer: Path, run_rulepack: RunRulepack) -> RunUpgrade:
+    def run(*arguments: str) -> subprocess.CompletedProcess[str]:
         return run_rulepack("packs", "upgrade", *arguments, working_directory=consumer)
 
     return run
@@ -167,7 +182,7 @@ def _rewrite_source_history(
 
 
 @pytest.fixture
-def scan(run_rulepack):
+def scan(run_rulepack: RunRulepack) -> ScanRepository:
     def run(repository: Path, *arguments: str) -> tuple[int, dict]:
         completed = run_rulepack(
             "lint", "--only", "scan", "--json", *arguments, working_directory=repository
@@ -178,12 +193,12 @@ def scan(run_rulepack):
 
 
 @pytest.fixture(params=["added.py", "before\u2028after.py"])
-def staged_filename(request):
+def staged_filename(request: pytest.FixtureRequest) -> str:
     return request.param
 
 
 @pytest.fixture
-def append_config(locked_consumer: Path):
+def append_config(locked_consumer: Path) -> AppendConfig:
     def append(text: str) -> None:
         config = locked_consumer / ".rulepack.toml"
         config.write_text(config.read_text(encoding="utf-8") + text, encoding="utf-8")
@@ -249,7 +264,7 @@ def plain_scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> 
 
 
 @pytest.fixture
-def lint_source_packs(run_rulepack, source_work: Path):
+def lint_source_packs(run_rulepack: RunRulepack, source_work: Path) -> LintSourcePacks:
     def run() -> tuple[int, dict]:
         completed = run_rulepack(
             "lint", "--only", "packs", "--json", working_directory=source_work

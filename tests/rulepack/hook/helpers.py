@@ -9,12 +9,6 @@ class RunHook(Protocol):
     ) -> CompletedProcess[str]: ...
 
 
-class RunRulepack(Protocol):
-    def __call__(
-        self, command: str, *arguments: str, working_directory: Path
-    ) -> CompletedProcess[str]: ...
-
-
 def write_user_rule(user_home: Path, lint_sandbox: Path, rule_id: str) -> None:
     rules = user_home / ".config" / "rulepack" / "lint" / "rules"
     rules.mkdir(parents=True, exist_ok=True)

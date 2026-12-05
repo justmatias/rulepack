@@ -1,11 +1,18 @@
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
 from tests.helpers import run_command
-from tests.rulepack.helpers import init_git_repository, run_git
+from tests.rulepack.helpers import (
+    CommitRepository,
+    RunRulepack,
+    WriteConfig,
+    init_git_repository,
+    run_git,
+)
 
 
 @pytest.fixture
@@ -14,8 +21,10 @@ def repository_root() -> Path:
 
 
 @pytest.fixture
-def run_rulepack(repository_root: Path):
-    def run(command: str, *arguments: str, working_directory: Path = repository_root):
+def run_rulepack(repository_root: Path) -> RunRulepack:
+    def run(
+        command: str, *arguments: str, working_directory: Path = repository_root
+    ) -> subprocess.CompletedProcess[str]:
         return run_command(
             [sys.executable, "-m", "rulepack", command, *arguments], working_directory
         )
@@ -31,7 +40,7 @@ def git_repository(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def write_config(git_repository: Path):
+def write_config(git_repository: Path) -> WriteConfig:
     def write(content: str, name: str = ".rulepack.toml") -> Path:
         path = git_repository / name
         path.write_text(content, encoding="utf-8")
@@ -41,7 +50,7 @@ def write_config(git_repository: Path):
 
 
 @pytest.fixture
-def commit():
+def commit() -> CommitRepository:
     def run(repository: Path, message: str = "change") -> None:
         run_git(repository, "add", "--all")
         run_git(repository, "commit", "--quiet", "-m", message)
