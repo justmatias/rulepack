@@ -2,6 +2,40 @@
 
 <!-- version list -->
 
+## v0.24.0 (2026-12-05)
+
+### Bug Fixes
+
+- **lint**: Run rule tests kept in test subfolders
+  ([#124](https://github.com/justmatias/rulepack/pull/124),
+  [`4a80054`](https://github.com/justmatias/rulepack/commit/4a800545cded4039a956787c8642c920235118ca))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#124](https://github.com/justmatias/rulepack/pull/124),
+  [`4a80054`](https://github.com/justmatias/rulepack/commit/4a800545cded4039a956787c8642c920235118ca))
+
+### Features
+
+- **lint**: Require valid and invalid examples for exported checks
+  ([#124](https://github.com/justmatias/rulepack/pull/124),
+  [`4a80054`](https://github.com/justmatias/rulepack/commit/4a800545cded4039a956787c8642c920235118ca))
+
+- **lint**: Run nested rule tests and let sources require examples
+  ([#124](https://github.com/justmatias/rulepack/pull/124),
+  [`4a80054`](https://github.com/justmatias/rulepack/commit/4a800545cded4039a956787c8642c920235118ca))
+
+### Refactoring
+
+- Write generated TOML with tomlkit and drop tomli-w
+  ([#122](https://github.com/justmatias/rulepack/pull/122),
+  [`2e5cf3a`](https://github.com/justmatias/rulepack/commit/2e5cf3a8a047a1eb8869bad2dedb1d562e86741b))
+
+- **config**: Describe require_examples with a Field description
+  ([#124](https://github.com/justmatias/rulepack/pull/124),
+  [`4a80054`](https://github.com/justmatias/rulepack/commit/4a800545cded4039a956787c8642c920235118ca))
+
+
 ## v0.23.1 (2026-12-05)
 
 ### Performance Improvements

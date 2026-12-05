@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: justmatias/rulepack@v0.23.1
+      - uses: justmatias/rulepack@v0.24.0
         with:
           mode: full
 ```
@@ -23,7 +23,7 @@ The default `mode` is `full`, and `both` is an alias for `full`. To scan only ch
 On other CI providers, call the CLI directly.
 
 ```bash
-uvx --from git+https://github.com/justmatias/rulepack@v0.23.1 rulepack lint
+uvx --from git+https://github.com/justmatias/rulepack@v0.24.0 rulepack lint
 ```
 
 ## Automate upgrades
