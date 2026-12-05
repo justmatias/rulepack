@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.23.1 (2026-12-05)
+
+### Performance Improvements
+
+- **lint**: Read staged blobs with one git cat-file call
+  ([#121](https://github.com/justmatias/rulepack/pull/121),
+  [`5379ba5`](https://github.com/justmatias/rulepack/commit/5379ba5d9e5a98012d9d61d3bae844cb6d1acb90))
+
+
 ## v0.23.0 (2026-12-05)
 
 ### Build System
