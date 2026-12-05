@@ -252,9 +252,7 @@ def run_scan_step(run: LintRun) -> StepResult:
         if line
     ]
     if completed.returncode and not findings:
-        if not detailed:
-            return StepResult(ok=False, findings=[*collect_output_lines(completed)])
-        sys.stderr.write(completed.stderr)
+        findings = [*collect_output_lines(completed)]
     return StepResult(ok=ok, findings=findings)
 
 

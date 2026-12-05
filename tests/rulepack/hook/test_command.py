@@ -351,13 +351,13 @@ def test_post_edit_warns_when_lint_cannot_run(lint_sandbox, run_hook, append_con
 
 
 @pytest.mark.usefixtures("violating_target", "_write_broken_rule")
-def test_post_edit_reports_generic_scan_failure_when_a_rule_is_broken(
+def test_post_edit_reports_the_ast_grep_error_when_a_rule_is_broken(
     lint_sandbox, run_hook
 ):
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
     assert result.returncode == 2
-    assert result.stderr == "scan failed\n"
+    assert "broken.yml" in result.stderr
 
 
 def test_post_edit_is_silent_when_the_file_is_outside_the_workspace(
