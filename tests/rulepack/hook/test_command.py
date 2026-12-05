@@ -24,7 +24,9 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
         '"é😀"; print(1); print(2)\r\nprint(\r\n    "é😀"\r\n)\r\n'.encode()
     )
 
-    result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
+    result = run_hook(
+        lint_sandbox, "post-edit", notes=True, tool_input={"file_path": "target.py"}
+    )
 
     assert result.returncode == 2
     assert {

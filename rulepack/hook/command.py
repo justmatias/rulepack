@@ -59,9 +59,10 @@ def run_lint(root: Path, arguments: list[str], timeout: float) -> dict[str, Step
 def format_finding(finding: ScanFinding | str) -> str:
     if isinstance(finding, str):
         return finding
-    location = f"{finding.file}:{finding.line}"
-    if finding.column is not None:
-        location += f":{finding.column}-{finding.end_line}:{finding.end_column}"
+    location = (
+        f"{finding.file}:{finding.line}:{finding.column}"
+        f"-{finding.end_line}:{finding.end_column}"
+    )
     return f"{location}: {finding.rule}: {finding.message}"
 
 

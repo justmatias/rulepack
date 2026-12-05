@@ -169,11 +169,10 @@ def parse_scan_finding(line: str, *, detailed: bool = False) -> ScanFinding:
         message=match.get("message"),
     )
     if detailed:
-        end = match_range.get("end", {})
-        if "column" in start and "line" in end and "column" in end:
-            finding.column = start["column"] + 1
-            finding.end_line = end["line"] + 1
-            finding.end_column = end["column"] + 1
+        end = match_range["end"]
+        finding.column = start["column"] + 1
+        finding.end_line = end["line"] + 1
+        finding.end_column = end["column"] + 1
         if note := match.get("note"):
             printable = "".join(char if char.isprintable() else " " for char in note)
             finding.note = " ".join(printable.split())[:NOTE_LIMIT].rstrip() or None
