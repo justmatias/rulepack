@@ -7,9 +7,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from rulepack.init.cli import main as run_init
-from tests.helpers import publish_source, run_git
-from tests.init.helpers import UnusableConfig, read_tree
+from rulepack.init import cli
+from tests import publish_source, run_git
+
+from .helpers import UnusableConfig, read_tree
 
 USER_PRE_COMMIT = (
     "# my hooks\n"
@@ -362,7 +363,7 @@ def test_init_skips_locking_when_the_user_declines_a_retry(
     monkeypatch.chdir(fresh_repository)
     monkeypatch.setattr("sys.stdin", StringIO("n\n"))
 
-    assert run_init(["--source", f"team={source_url}@main"]) == 1
+    assert cli.main(["--source", f"team={source_url}@main"]) == 1
     assert not (fresh_repository / "rulepack.lock").exists()
 
 
@@ -376,7 +377,7 @@ def test_init_writes_valid_toml_when_the_ref_contains_astral_unicode(
     run_git(source_work, "push", "origin", f"HEAD:refs/heads/{ref}")
     monkeypatch.chdir(fresh_repository)
 
-    assert run_init(["--yes", "--source", f"team={source_url}@{ref}"]) == 0
+    assert cli.main(["--yes", "--source", f"team={source_url}@{ref}"]) == 0
     lock = tomllib.loads(
         (fresh_repository / "rulepack.lock").read_text(encoding="utf-8")
     )

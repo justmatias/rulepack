@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.lint.merged_sgconfig import read_local_sgconfig
-from tests.helpers import (
+from rulepack.lint import read_local_sgconfig
+from tests import (
     publish_source,
     run_git,
     write_source,

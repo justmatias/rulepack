@@ -3,7 +3,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from rulepack.utils.io import write_text_atomically
+from rulepack.utils import write_text_atomically
 
 EMPTY_SARIF_DOCUMENT = (
     '{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "ast-grep"}}, '

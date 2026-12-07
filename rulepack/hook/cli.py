@@ -12,12 +12,16 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
-from rulepack.config import ConfigError, ResolvedConfig, resolve_config
-from rulepack.config.project_paths import find_config_path, find_git_root
-from rulepack.engine.outcome import Finding
-from rulepack.lint.models import OutputFormat, StepResult
-from rulepack.lint.selection import select_files
-from rulepack.utils.io import write_text_atomically
+from rulepack.config import (
+    ConfigError,
+    ResolvedConfig,
+    find_config_path,
+    find_git_root,
+    resolve_config,
+)
+from rulepack.engine import Finding
+from rulepack.lint import OutputFormat, StepResult, select_files
+from rulepack.utils import write_text_atomically
 
 from .payload import HookPayload
 from .scan import find_user_rules

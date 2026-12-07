@@ -8,9 +8,9 @@ from urllib.parse import quote
 
 import pytest
 
-from rulepack.engine.outcome import Finding
-from rulepack.lint.steps import STEPS
-from tests.helpers import run_command, run_git
+from rulepack.engine import Finding
+from rulepack.lint import STEPS
+from tests import run_command, run_git
 
 from .helpers import (
     list_finding_ranges,

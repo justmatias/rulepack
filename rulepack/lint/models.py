@@ -4,7 +4,7 @@ from pathlib import Path
 from pydantic import Field
 
 from rulepack.config import ResolvedConfig, StrictModel
-from rulepack.engine.outcome import Finding
+from rulepack.engine import Finding
 
 
 class Mode(StrEnum):

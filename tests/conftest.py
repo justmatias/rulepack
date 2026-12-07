@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.cli import main
+from rulepack import cli
 
 from .helpers import (
     SAMPLE_REPOSITORY,
@@ -49,7 +49,7 @@ def run_rulepack(
             with monkeypatch.context() as invocation:
                 invocation.chdir(working_directory)
                 invocation.setattr(root_logger, "handlers", [])
-                return_code = main(cli_arguments)
+                return_code = cli.main(cli_arguments)
         except SystemExit as error:
             assert isinstance(error.code, int)
             return_code = error.code

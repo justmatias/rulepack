@@ -12,12 +12,17 @@ from typing import Literal
 import tomlkit
 import yaml
 
-from rulepack.config import CONFIG_FILE_NAME, GitSource, StrictModel, resolve_config
-from rulepack.config.project_paths import find_git_root
-from rulepack.config.resolve import LOCK_FILE_NAME
-from rulepack.lint.cli import main as run_lint
-from rulepack.packs.cli import main as run_packs
-from rulepack.packs.selection import SourceArgument, add_packs, add_source_option
+from rulepack.config import (
+    CONFIG_FILE_NAME,
+    LOCK_FILE_NAME,
+    GitSource,
+    StrictModel,
+    find_git_root,
+    resolve_config,
+)
+from rulepack.lint import cli as lint_cli
+from rulepack.packs import SourceArgument, add_packs, add_source_option
+from rulepack.packs import cli as packs_cli
 
 logger = logging.getLogger(__name__)
 
@@ -364,7 +369,7 @@ def lock_init_sources(root: Path, arguments: argparse.Namespace) -> None:
         # `packs lock` keeps pins it already has, so a rerun after a failed fetch
         # finishes the lock instead of skipping it.
         logger.info("init: locking the sources in rulepack.lock")
-        run_packs(["lock"], start=root)
+        packs_cli.main(["lock"], start=root)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -399,4 +404,4 @@ def main(argv: list[str] | None = None) -> int:
     write_plan(plan)
     lock_init_sources(root, arguments)
     logger.info("init: done; running rulepack lint on the new layout")
-    return run_lint([], start=root)
+    return lint_cli.main([], start=root)

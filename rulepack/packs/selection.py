@@ -5,10 +5,10 @@ from pathlib import Path
 import tomlkit
 
 from rulepack.config import CONFIG_FILE_NAME, ConfigError, GitSource, ResolvedConfig
-from rulepack.packs.lock import Lock, read_lock, write_lock
-from rulepack.packs.manifest import load_manifest
-from rulepack.utils.io import write_text_atomically
+from rulepack.utils import write_text_atomically
 
+from .lock import Lock, read_lock, write_lock
+from .manifest import load_manifest
 from .sources import (
     group_selected_packs,
     lock_sources,

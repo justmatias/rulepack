@@ -6,7 +6,7 @@ from pathlib import Path
 import yaml
 
 from rulepack.config import ConfigError, resolve_config
-from rulepack.packs.sources import load_packs
+from rulepack.packs import load_packs
 
 from .changed_files import ChangedFilesError, list_changed_files, read_staged_blobs
 from .merged_sgconfig import open_sgconfig

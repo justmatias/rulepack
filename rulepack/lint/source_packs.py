@@ -1,8 +1,12 @@
 from pathlib import Path
 
 from rulepack.config import ConfigError
-from rulepack.packs.manifest import load_manifest, resolve_inside
-from rulepack.packs.sources import build_pack, discover_source_checks
+from rulepack.packs import (
+    build_pack,
+    discover_source_checks,
+    load_manifest,
+    resolve_inside,
+)
 from rulepack.sgconfig import list_rule_yaml
 
 from .merged_sgconfig import read_pack_test_cases

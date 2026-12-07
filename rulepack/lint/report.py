@@ -2,7 +2,7 @@ import json
 import logging
 import sys
 
-from rulepack.engine.outcome import Finding
+from rulepack.engine import Finding
 
 from .models import OutputFormat, StepResult
 

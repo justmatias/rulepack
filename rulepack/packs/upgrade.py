@@ -4,7 +4,7 @@ from typing import NamedTuple
 import tomlkit
 
 from rulepack.config import CONFIG_FILE_NAME, GitSource, ResolvedConfig, StrictModel
-from rulepack.utils.io import write_text_atomically
+from rulepack.utils import write_text_atomically
 
 from .fetch import fetch_clone, list_ref_names
 from .lock import Lock, read_lock, write_lock

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from rulepack.hook.payload import HookPayload
+from rulepack.hook import HookPayload
 
 
 def test_directory_is_the_root_that_holds_the_file_when_there_are_several_roots(

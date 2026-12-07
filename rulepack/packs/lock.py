@@ -5,7 +5,7 @@ import tomlkit
 from pydantic import Field, ValidationError
 
 from rulepack.config import ConfigError, GitSource, StrictModel
-from rulepack.utils.io import write_text_atomically
+from rulepack.utils import write_text_atomically
 
 LOCK_HEADER = "# Written by `rulepack packs lock`. Commit this file.\n\n"
 

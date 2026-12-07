@@ -1,4 +1,4 @@
-from rulepack.engine.outcome import EngineError, ScanOutcome
+from rulepack.engine import EngineError, ScanOutcome
 
 from .models import StepResult
 
