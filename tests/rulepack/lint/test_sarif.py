@@ -30,6 +30,38 @@ def test_sarif_scan_fails_when_a_rule_fires_at_any_enabled_severity(
     assert results[0]["locations"][0]["physicalLocation"]["region"]["startLine"] == 6
 
 
+@pytest.mark.usefixtures("_write_function_rule")
+def test_sarif_ranges_match_json_details_when_a_rule_fires_at_any_enabled_severity(
+    run_detailed_lint: Callable[..., tuple[int, dict]],
+    run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
+    sarif_path: Path,
+) -> None:
+    _, json_report = run_detailed_lint("--only", "scan")
+
+    completed = run_sarif_lint()
+
+    assert completed.returncode == 1, completed.stderr
+    json_ranges = list_finding_ranges(json_report["scan"]["findings"])
+    assert len(json_ranges) == 1
+    assert list_sarif_ranges(read_sarif_results(sarif_path)) == json_ranges
+
+
+@pytest.mark.usefixtures("_stage_warning_then_clean_working_copy")
+def test_sarif_ranges_match_json_details_when_scan_uses_staged_files(
+    run_detailed_lint: Callable[..., tuple[int, dict]],
+    run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
+    sarif_path: Path,
+) -> None:
+    _, json_report = run_detailed_lint("--only", "scan", "--changed", "--staged")
+
+    completed = run_sarif_lint("--changed", "--staged")
+
+    assert completed.returncode == 1, completed.stderr
+    json_ranges = list_finding_ranges(json_report["scan"]["findings"])
+    assert len(json_ranges) == 1
+    assert list_sarif_ranges(read_sarif_results(sarif_path)) == json_ranges
+
+
 @pytest.mark.usefixtures("_copy_findings_to_non_ascii_path")
 def test_sarif_ranges_match_json_details_when_paths_are_not_ascii(
     run_detailed_lint: Callable[..., tuple[int, dict]],
