@@ -1,9 +1,9 @@
 import json
-import os
 import shutil
 import subprocess
 import sys
 from collections.abc import Callable
+from os import devnull
 from pathlib import Path
 
 import pytest
@@ -78,7 +78,7 @@ def committed_lint_repository(
         sample_repository, repository, ignore=shutil.ignore_patterns("__pycache__")
     )
     with pytest.MonkeyPatch.context() as environment:
-        environment.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+        environment.setenv("GIT_CONFIG_GLOBAL", devnull)
         return init_git_repository(repository)
 
 
