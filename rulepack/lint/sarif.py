@@ -1,8 +1,9 @@
-import tempfile
 from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
+
+from rulepack.packs.lock import write_text_atomically
 
 EMPTY_SARIF_DOCUMENT = (
     '{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "ast-grep"}}, '
@@ -33,16 +34,6 @@ class SarifLog(BaseModel):
 
 
 def write_sarif_report(path: Path, document: str) -> None:
-    """Write `document` to `path` atomically."""
+    """Write `document` to `path` atomically, creating its folder."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(
-        "w",
-        dir=path.parent,
-        delete_on_close=False,
-        encoding="utf-8",
-        newline="\n",
-        suffix=".tmp",
-    ) as pending:
-        pending.write(document)
-        pending.close()
-        Path(pending.name).replace(path)
+    write_text_atomically(path, document)
