@@ -12,10 +12,11 @@ import tempfile
 from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, TextIO
+from urllib.parse import unquote
 
 import yaml
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from rulepack.config import ConfigError, ResolvedConfig, StrictModel, resolve_config
 from rulepack.packs.manifest import MANIFEST_FILE_NAME
@@ -29,6 +30,7 @@ from .changed_files import (
     read_staged_blobs,
 )
 from .merged_sgconfig import open_sgconfig
+from .sarif import EMPTY_SARIF_DOCUMENT, SarifLog, write_sarif_report
 from .source_packs import check_source_packs
 
 logger = logging.getLogger(__name__)
@@ -92,6 +94,9 @@ class LintRun(StrictModel):
     files: list[Path] = Field(default_factory=list)
     staged_blobs: dict[Path, str] = Field(default_factory=dict)
     output: OutputFormat = OutputFormat.TEXT
+    sarif_path: Path | None = Field(
+        default=None, description="Where the scan writes its native SARIF report."
+    )
     # The ast-grep config to run; None when there are no checks to run.
     sgconfig: Path | None = None
 
@@ -143,15 +148,14 @@ def build_step_result(completed: subprocess.CompletedProcess) -> StepResult:
     return StepResult(ok=ok, findings=[] if ok else [*collect_output_lines(completed)])
 
 
+def write_to_stream(stream: TextIO, output: str) -> None:
+    encoding = stream.encoding or "utf-8"
+    stream.write(output.encode(encoding, errors="backslashreplace").decode(encoding))
+
+
 def write_scan_diagnostics(completed: subprocess.CompletedProcess) -> None:
-    for stream, output in (
-        (sys.stdout, completed.stdout),
-        (sys.stderr, completed.stderr),
-    ):
-        encoding = stream.encoding or "utf-8"
-        stream.write(
-            output.encode(encoding, errors="backslashreplace").decode(encoding)
-        )
+    write_to_stream(sys.stdout, completed.stdout)
+    write_to_stream(sys.stderr, completed.stderr)
 
 
 def describe_missing_local_checks(run: LintRun) -> str:
@@ -247,14 +251,72 @@ def write_staged_snapshot(run: LintRun, directory: Path) -> Path:
     return scan_root
 
 
+def parse_sarif_finding(result: dict) -> ScanFinding:
+    """One native SARIF result, with its percent-encoded URI decoded."""
+    locations = result.get("locations") or [{}]
+    location = locations[0].get("physicalLocation", {})
+    uri = location.get("artifactLocation", {}).get("uri")
+    return ScanFinding(
+        file=None if uri is None else unquote(uri),
+        line=location.get("region", {}).get("startLine", 0),
+        rule=result.get("ruleId"),
+        severity=result.get("level"),
+        message=result.get("message", {}).get("text"),
+    )
+
+
+def build_sarif_step_result(
+    completed: subprocess.CompletedProcess, sarif_path: Path
+) -> StepResult:
+    """Fail on an engine error or on any native result, at every severity."""
+    write_to_stream(sys.stderr, completed.stderr)
+    try:
+        runs = SarifLog.model_validate_json(completed.stdout).runs
+    except ValidationError:
+        runs = None
+    findings = [
+        parse_sarif_finding(result) for run in runs or [] for result in run.results
+    ]
+    # ast-grep exits 1 with results for error-level findings. Any other nonzero exit,
+    # exit 1 without results, or a report that is not SARIF is an engine error.
+    reported_findings_only = completed.returncode == 0 or (
+        completed.returncode == 1 and bool(findings)
+    )
+    if runs is None or not reported_findings_only:
+        message = "ast-grep wrote no valid SARIF 2.1.0 report"
+        logger.error("lint: scan: %s", message)
+        errors = [line for line in completed.stderr.splitlines() if line.strip()]
+        return StepResult(ok=False, findings=[*errors, message])
+    write_sarif_report(sarif_path, completed.stdout)
+    for finding in findings:
+        logger.error(
+            "lint: scan: %s:%s: %s[%s] %s",
+            finding.file,
+            finding.line,
+            finding.severity,
+            finding.rule,
+            finding.message,
+        )
+    return StepResult(ok=not findings, findings=[*findings])
+
+
+def skip_scan_step(run: LintRun, reason: str) -> StepResult:
+    """Skip the scan, still leaving an empty report for the CI upload."""
+    if run.sarif_path is not None:
+        write_sarif_report(run.sarif_path, EMPTY_SARIF_DOCUMENT)
+    return StepResult(ok=True, skipped=reason)
+
+
 def run_scan_step(run: LintRun) -> StepResult:
     if run.mode != Mode.FULL and not run.files:
-        return StepResult(ok=True, skipped="no changed files to scan")
+        return skip_scan_step(run, "no changed files to scan")
     sgconfig = run.sgconfig
     if sgconfig is None:
-        return StepResult(ok=True, skipped=describe_missing_local_checks(run))
+        return skip_scan_step(run, describe_missing_local_checks(run))
     command = [find_tool("ast-grep"), "scan", "-c", str(sgconfig)]
-    if run.json_output:
+    if run.sarif_path is not None:
+        command.extend(["--format", "sarif"])
+    elif run.json_output:
         command.append("--json=stream")
     with contextlib.ExitStack() as stack:
         scan_root = run.config.root
@@ -266,6 +328,8 @@ def run_scan_step(run: LintRun) -> StepResult:
             scan_root,
             capture_output=True,
         )
+    if run.sarif_path is not None:
+        return build_sarif_step_result(completed, run.sarif_path)
     ok = completed.returncode == 0 and not completed.stdout.strip()
     if not run.json_output:
         write_scan_diagnostics(completed)
@@ -488,9 +552,23 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         const=OutputFormat.JSON_DETAILS,
         help="Print JSON with scan ranges and bounded rule notes.",
     )
+    parser.add_argument(
+        "--sarif",
+        type=Path,
+        metavar="FILE",
+        help=(
+            "Write the scan's native SARIF 2.1.0 report to FILE. Any result still "
+            "fails lint, at every severity."
+        ),
+    )
     arguments = parser.parse_args(argv)
     if (arguments.base_ref or arguments.staged) and not arguments.changed:
         parser.error("--base-ref and --staged need --changed")
+    if arguments.sarif and "scan" not in select_steps(arguments.only, arguments.skip):
+        parser.error("--sarif needs the scan step")
+    # SARIF has no rule notes and reports hint and info both as note.
+    if arguments.sarif and arguments.output != OutputFormat.TEXT:
+        parser.error("--sarif can't be combined with --json or --json-details")
     return arguments
 
 
@@ -501,8 +579,13 @@ def main(
     user_rules: Path | None = None,
 ) -> int:
     arguments = parse_arguments(argv)
+    if arguments.sarif:
+        # A run that fails before the scan must not leave an old report to upload.
+        arguments.sarif.unlink(missing_ok=True)
     try:
-        run = build_run(arguments, start)
+        run = build_run(arguments, start).model_copy(
+            update={"sarif_path": arguments.sarif}
+        )
         steps = select_steps(arguments.only, arguments.skip)
         with contextlib.ExitStack() as stack:
             if {"test", "scan", "fixtures"} & set(steps):
