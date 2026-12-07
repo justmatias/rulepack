@@ -1,4 +1,5 @@
 import json
+import logging
 import shutil
 import subprocess
 import sys
@@ -8,11 +9,12 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.cli import main
+
 from .helpers import (
     SAMPLE_REPOSITORY,
     init_git_repository,
     publish_source,
-    run_command,
     run_git,
     write_consumer,
     write_source,
@@ -31,13 +33,31 @@ def repository_root() -> Path:
 
 @pytest.fixture
 def run_rulepack(
+    *,
     repository_root: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> Callable[..., subprocess.CompletedProcess[str]]:
     def run(
         command: str, *arguments: str, working_directory: Path = repository_root
     ) -> subprocess.CompletedProcess[str]:
-        return run_command(
-            [sys.executable, "-m", "rulepack", command, *arguments], working_directory
+        cli_arguments = [command, *arguments]
+        capsys.readouterr()
+        root_logger = logging.getLogger()
+        previous_level = root_logger.level
+        try:
+            with monkeypatch.context() as invocation:
+                invocation.chdir(working_directory)
+                invocation.setattr(root_logger, "handlers", [])
+                return_code = main(cli_arguments)
+        except SystemExit as error:
+            assert isinstance(error.code, int)
+            return_code = error.code
+        finally:
+            root_logger.setLevel(previous_level)
+        captured = capsys.readouterr()
+        return subprocess.CompletedProcess(
+            cli_arguments, return_code, captured.out, captured.err
         )
 
     return run

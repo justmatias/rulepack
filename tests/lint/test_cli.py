@@ -1,6 +1,7 @@
 import json
 import shutil
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import quote
@@ -9,7 +10,7 @@ import pytest
 
 from rulepack.engine.outcome import Finding
 from rulepack.lint.steps import STEPS
-from tests.helpers import run_git
+from tests.helpers import run_command, run_git
 
 from .helpers import (
     list_finding_ranges,
@@ -123,14 +124,15 @@ def test_full_scan_passes_when_the_only_matching_rule_is_off(
 
 def test_full_scan_prints_the_warning_when_terminal_encoding_is_ascii(
     monkeypatch: pytest.MonkeyPatch,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     lint_sandbox: Path,
     sample_warning_file: Path,
 ) -> None:
     monkeypatch.setenv("PYTHONIOENCODING", "ascii")
     shutil.copy(sample_warning_file, lint_sandbox / "valid" / "greeting.py")
 
-    completed = run_rulepack("lint", "--only", "scan", working_directory=lint_sandbox)
+    completed = run_command(
+        [sys.executable, "-m", "rulepack", "lint", "--only", "scan"], lint_sandbox
+    )
 
     assert completed.returncode == 1, completed.stderr
     assert "warning[sample-warning]" in completed.stdout
