@@ -4,7 +4,7 @@ import logging
 import sys
 
 from .errors import ConfigError
-from .version.cli import PrintVersion
+from .version import PrintVersion
 
 logger = logging.getLogger(__name__)
 
