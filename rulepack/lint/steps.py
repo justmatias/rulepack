@@ -23,6 +23,7 @@ from rulepack.engine import (
 )
 from rulepack.packs import MANIFEST_FILE_NAME
 from rulepack.sgconfig import list_rule_yaml, read_sgconfig
+from rulepack.utils import measure_phase
 
 from .changed_files import read_blobs
 from .models import LintError, LintRun, Mode, StepResult
@@ -167,11 +168,13 @@ def run_scan_step(run: LintRun) -> StepResult:
         if run.staged_blobs:
             directory = stack.enter_context(tempfile.TemporaryDirectory())
             scan_root = write_staged_snapshot(run, Path(directory))
-        completed = run_tool(
-            command=[*command, *build_scan_arguments(run)],
-            root=scan_root,
-            capture_output=True,
-        )
+        scan_command = [*command, *build_scan_arguments(run)]
+        with measure_phase("engine"):
+            completed = run_tool(
+                command=scan_command,
+                root=scan_root,
+                capture_output=True,
+            )
     if run.sarif_path is not None:
         return finish_sarif_scan(completed, run.sarif_path)
     if run.json_output:

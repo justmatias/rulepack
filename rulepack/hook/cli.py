@@ -2,6 +2,7 @@ import argparse
 import hashlib
 import json
 import logging
+import os
 import subprocess
 import sys
 import tempfile
@@ -21,7 +22,7 @@ from rulepack.config import (
 )
 from rulepack.engine import Finding
 from rulepack.lint import OutputFormat, StepResult, select_files
-from rulepack.utils import write_text_atomically
+from rulepack.utils import TIMING_PREFIX, TIMING_VARIABLE, write_text_atomically
 
 from .payload import HookPayload
 from .scan import find_user_rules
@@ -58,6 +59,11 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
         if completed.returncode > 1:
             errors.seek(0)
             raise RuntimeError(errors.read().decode("utf-8", errors="replace").strip())
+        if os.environ.get(TIMING_VARIABLE) == "1":
+            errors.seek(0)
+            for line in errors.read().decode("utf-8", errors="replace").splitlines():
+                if line.startswith(TIMING_PREFIX):
+                    sys.stderr.write(line + "\n")
         output.seek(0)
         results = TypeAdapter(dict[str, StepResult]).validate_json(output.read())
         return results["scan"]

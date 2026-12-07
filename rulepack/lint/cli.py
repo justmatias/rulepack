@@ -7,6 +7,7 @@ import yaml
 
 from rulepack.config import ConfigError, resolve_config
 from rulepack.packs import load_packs
+from rulepack.utils import measure_phase
 
 from .changed_files import ChangedFilesError, list_changed_files, read_staged_blobs
 from .merged_sgconfig import open_sgconfig
@@ -19,7 +20,8 @@ logger = logging.getLogger(__name__)
 
 
 def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintRun:
-    config = resolve_config(start=start)
+    with measure_phase("config"):
+        config = resolve_config(start=start)
     if arguments.files is not None:
         return LintRun(
             config=config,
@@ -141,14 +143,17 @@ def main(
         steps = select_steps(arguments.only, arguments.skip)
         with contextlib.ExitStack() as stack:
             if {"test", "scan", "fixtures"} & set(steps):
-                opened = stack.enter_context(
-                    open_sgconfig(
-                        config=run.config,
-                        packs=load_packs(run.config),
-                        include_tests="test" in steps,
-                        user_rules=user_rules,
+                with measure_phase("packs"):
+                    packs = load_packs(run.config)
+                with measure_phase("merged_config"):
+                    opened = stack.enter_context(
+                        open_sgconfig(
+                            config=run.config,
+                            packs=packs,
+                            include_tests="test" in steps,
+                            user_rules=user_rules,
+                        )
                     )
-                )
                 run = run.model_copy(update={"sgconfig": opened.path})
             results = {name: run_step(name, run) for name in steps}
     except (LintError, ConfigError, ChangedFilesError, yaml.YAMLError) as error:
