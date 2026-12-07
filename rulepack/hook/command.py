@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterable
 from enum import IntEnum
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from pydantic import TypeAdapter
 from rulepack.config import ConfigError, ResolvedConfig, resolve_config
 from rulepack.config.project_paths import find_config_path, find_git_root
 from rulepack.hook.payload import HookPayload
-from rulepack.lint.command import ScanFinding, StepResult, select_files
+from rulepack.lint.command import OutputFormat, ScanFinding, StepResult, select_files
 from rulepack.packs.lock import write_text_atomically
 
 from .scan import find_user_rules
@@ -28,8 +29,15 @@ class HookExit(IntEnum):
     REPORT = 2
 
 
-def run_lint(root: Path, arguments: list[str], timeout: float) -> dict[str, StepResult]:
-    command = [sys.executable, "-P", "-m", "rulepack.hook.scan", "--json", *arguments]
+def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
+    command = [
+        sys.executable,
+        "-P",
+        "-m",
+        "rulepack.hook.scan",
+        f"--{OutputFormat.JSON_DETAILS}",
+        *arguments,
+    ]
     # Files let a timed-out lint process return without waiting for a child's pipes.
     with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
         completed = subprocess.run(
@@ -45,22 +53,44 @@ def run_lint(root: Path, arguments: list[str], timeout: float) -> dict[str, Step
             errors.seek(0)
             raise RuntimeError(errors.read().decode("utf-8", errors="replace").strip())
         output.seek(0)
-        return TypeAdapter(dict[str, StepResult]).validate_json(output.read())
+        results = TypeAdapter(dict[str, StepResult]).validate_json(output.read())
+        return results["scan"]
 
 
 def format_finding(finding: ScanFinding | str) -> str:
     if isinstance(finding, str):
         return finding
-    return f"{finding.file}:{finding.line}: {finding.rule}: {finding.message}"
+    location = (
+        f"{finding.file}:{finding.line}:{finding.column}"
+        f"-{finding.end_line}:{finding.end_column}"
+    )
+    return f"{location}: {finding.rule}: {finding.message}"
 
 
-def list_findings(results: dict[str, StepResult]) -> list[str]:
-    return sorted({
-        format_finding(finding)
-        for step, result in results.items()
-        if not result.ok
-        for finding in result.findings or [f"{step} failed"]
-    })
+def list_rule_notes(findings: Iterable[ScanFinding | str]) -> list[str]:
+    """One note per rule ID, taken from the first finding that carries one."""
+    notes: dict[str, str] = {}
+    for finding in findings:
+        if isinstance(finding, ScanFinding) and finding.rule and finding.note:
+            notes.setdefault(finding.rule, finding.note)
+    return [f"{rule} note: {note}" for rule, note in sorted(notes.items())]
+
+
+def format_findings(scans: Iterable[StepResult], *, include_notes: bool) -> list[str]:
+    """Each failed project's distinct findings, then the rule notes if requested."""
+    failed_findings: list[list[ScanFinding | str]] = [
+        scan.findings or ["scan failed"] for scan in scans if not scan.ok
+    ]
+    lines = [
+        line
+        for findings in failed_findings
+        for line in sorted({format_finding(finding) for finding in findings})
+    ]
+    if include_notes:
+        lines += list_rule_notes(
+            finding for findings in failed_findings for finding in findings
+        )
+    return lines
 
 
 def resolve_hook_config(start: Path) -> ResolvedConfig | None:
@@ -71,27 +101,25 @@ def resolve_hook_config(start: Path) -> ResolvedConfig | None:
 
 
 def lint_within_budget(
-    config: ResolvedConfig, arguments: list[str], started: float
-) -> list[str]:
+    *, config: ResolvedConfig, arguments: list[str], started: float
+) -> StepResult:
     """Lint with what is left of the hook's time budget, which starts at `started`."""
     budget = config.values.hooks.timeout
     remaining = budget - (time.monotonic() - started)
     if remaining <= 0:
         raise subprocess.TimeoutExpired("rulepack lint", budget)
-    return list_findings(run_lint(config.root, arguments, remaining))
+    return run_lint(root=config.root, arguments=arguments, timeout=remaining)
 
 
-def find_edited_file_findings(
-    root: Path, edited: list[Path], started: float
-) -> list[str]:
+def scan_edited_files(*, root: Path, edited: list[Path], started: float) -> StepResult:
     config = resolve_hook_config(root)
     if config is None:
-        return []
+        return StepResult(ok=True)
     files = select_files(config, edited)
     if not files:
-        return []
+        return StepResult(ok=True)
     arguments = ["--files", *[str(path) for path in files], "--only", "scan"]
-    return lint_within_budget(config, arguments, started)
+    return lint_within_budget(config=config, arguments=arguments, started=started)
 
 
 def find_stop_marker_path(root: Path, session: str) -> Path:
@@ -100,12 +128,17 @@ def find_stop_marker_path(root: Path, session: str) -> Path:
     return Path(tempfile.gettempdir()) / f"rulepack-stop-{key}"
 
 
-def find_new_stop_findings(directory: Path, session: str, started: float) -> list[str]:
+def find_new_stop_findings(
+    *, directory: Path, session: str, started: float, include_notes: bool
+) -> list[str]:
     """The changed files' findings, unless this session's last stop reported them."""
     config = resolve_hook_config(directory)
     if config is None or (config.git_root is None and config.file is None):
         return []
-    findings = lint_within_budget(config, ["--changed", "--only", "scan"], started)
+    scan = lint_within_budget(
+        config=config, arguments=["--changed", "--only", "scan"], started=started
+    )
+    findings = format_findings([scan], include_notes=include_notes)
     marker = find_stop_marker_path(config.root, session)
     if not findings:
         marker.unlink(missing_ok=True)
@@ -137,21 +170,17 @@ def group_paths_by_project(
     return projects
 
 
-def find_post_edit_findings(payload: HookPayload, started: float) -> list[str]:
+def find_post_edit_findings(
+    *, payload: HookPayload, started: float, include_notes: bool
+) -> list[str]:
     directory = payload.resolve_directory()
     projects = group_paths_by_project(directory, payload.list_edited_paths(directory))
-    return [
-        finding
-        for root, paths in projects.items()
-        for finding in find_edited_file_findings(root, paths, started)
-    ]
-
-
-def find_event_findings(event: str, payload: HookPayload, started: float) -> list[str]:
-    if event == "post-edit":
-        return find_post_edit_findings(payload, started)
-    return find_new_stop_findings(
-        payload.resolve_directory(), payload.session_id, started
+    return format_findings(
+        (
+            scan_edited_files(root=root, edited=paths, started=started)
+            for root, paths in projects.items()
+        ),
+        include_notes=include_notes,
     )
 
 
@@ -162,10 +191,21 @@ def main(argv: list[str] | None = None) -> int:
         prog="rulepack hook", description="Run checks for agent edits and stops."
     )
     parser.add_argument("event", choices=("post-edit", "stop"))
-    event = parser.parse_args(argv).event
+    parser.add_argument("--notes", action="store_true", help="Show bounded rule notes.")
+    arguments = parser.parse_args(argv)
     try:
         payload = HookPayload.model_validate_json(sys.stdin.read())
-        findings = find_event_findings(event, payload, started)
+        if arguments.event == "post-edit":
+            findings = find_post_edit_findings(
+                payload=payload, started=started, include_notes=arguments.notes
+            )
+        else:
+            findings = find_new_stop_findings(
+                directory=payload.resolve_directory(),
+                session=payload.session_id,
+                started=started,
+                include_notes=arguments.notes,
+            )
     except subprocess.TimeoutExpired:
         logger.warning("rulepack hook: timed out (time budget exhausted)")
         return HookExit.QUIET

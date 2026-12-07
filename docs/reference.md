@@ -16,7 +16,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack packs upgrade [--dry-run] [SOURCE ...]` | Moves the named git sources (default: all) to their newest version and prints the rule changes as a Markdown list ([details](#upgrading-sources)). With `--dry-run`, writes nothing. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
 | `rulepack config [--checks-dir DIR] [--rules] [--json]` | Prints the resolved config and where each value comes from. |
-| `rulepack hook post-edit`, `rulepack hook stop` | Agent hooks (below). |
+| `rulepack hook post-edit [--notes]`, `rulepack hook stop [--notes]` | Agent hooks (below). |
 
 Add `--rules` to see the rules resolved for project lint. Each entry shows the
 rule ID, its project file or `source/pack` origin, the locked commit for a git
@@ -55,7 +55,7 @@ rulepack init [--checks-dir DIR] [--pre-commit] [--ci github] [--poe]
 
 ```text
 rulepack lint [--changed [--base-ref REF] [--staged] | --files FILE ...]
-              [--only STEP ...] [--skip STEP ...] [--json]
+              [--only STEP ...] [--skip STEP ...] [--json | --json-details]
 ```
 
 | Step | Runs | Skipped when |
@@ -70,6 +70,7 @@ To turn fixture files into rule tests, see [Migrate](migration.md#move-fixtures-
 - **Modes.** The scan fails on findings at every enabled severity. By default it scans the whole repo, including hidden directories, subject to ast-grep's ignore files and Rulepack's exclusions. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files). `--files` scans the given files. Both targeted modes keep existing files that match no `[scan].exclude` glob or `[fixtures].invalid` path. By default ast-grep determines which languages to scan. Set `[scan].extensions` to limit the file extensions in targeted scans.
 - **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
 - **All steps run**, even after a failure. The exit code is 1 if any failed, 2 for a usage, config, lock or git error. `--json` prints `{step: {ok, skipped, findings}}`.
+- `--json-details` adds [match ranges and bounded notes](lint.md) to scan findings.
 - **Tools.** ast-grep comes from the environment rulepack runs in.
 
 ## Configuration
@@ -182,6 +183,6 @@ It commits and pushes with the checkout's branch and token. It pushes nothing wh
 
 ## Agent hooks
 
-`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex or Cursor hook payload on stdin. Post-edit scans the edited files. Stop scans changed files in Git and reports the same findings only once per session. Findings exit 2, which the agent shows to the model. A run that times out after `[hooks] timeout` seconds or fails logs a warning and lets the agent continue. A locked commit missing from the cache is fetched within that time.
+`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex or Cursor hook payload on stdin. Post-edit scans the edited files. Stop scans changed files in Git and reports the same findings only once per session. Findings exit 2, which the agent shows to the model. Each finding shows its [match range](agent-hooks.md), and `--notes` adds one bounded rule author note per rule ID. A run that times out after `[hooks] timeout` seconds or fails logs a warning and lets the agent continue. A locked commit missing from the cache is fetched within that time.
 
 Hooks run when the project has a `.rulepack.toml` or the user has a `~/.config/rulepack/lint/rules/` directory. Place personal ast-grep rule YAML files in that directory. Hooks scan with those rules alongside repo rules and selected packs. An active project rule with the same ID takes precedence. Set `[hooks] enabled = false` to turn off hooks for a repo. Personal rules are loaded exclusively by agent hooks.
