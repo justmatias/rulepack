@@ -3,7 +3,9 @@ from pathlib import Path
 from rulepack.lint.merged_sgconfig import read_local_sgconfig
 
 
-def test_sgconfig_paths_are_absolute_when_the_file_has_relative_ones(tmp_path: Path):
+def test_sgconfig_paths_are_absolute_when_the_file_has_relative_ones(
+    tmp_path: Path,
+) -> None:
     path = tmp_path / "sgconfig.yml"
     path.write_text(
         "ruleDirs: [rules]\n"

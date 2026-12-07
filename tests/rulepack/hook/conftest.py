@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -44,8 +45,10 @@ def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> No
 
 
 @pytest.fixture
-def run_hook(tmp_path: Path):
-    def run(repository: Path, event: str, **payload: object):
+def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
+    def run(
+        repository: Path, event: str, **payload: object
+    ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, "-m", "rulepack", "hook", event],
             cwd=tmp_path,
@@ -81,7 +84,7 @@ def unscanned_target(
 
 
 @pytest.fixture
-def append_config(lint_sandbox: Path):
+def append_config(lint_sandbox: Path) -> Callable[[str], None]:
     def append(content: str) -> None:
         with (lint_sandbox / ".rulepack.toml").open("a", encoding="utf-8") as stream:
             stream.write("\n" + content)

@@ -1,10 +1,11 @@
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 
 @pytest.fixture
-def _write_checks_dir_config(write_config) -> None:
+def _write_checks_dir_config(write_config: Callable[..., Path]) -> None:
     write_config('checks_dir = "checks"\n')
 
 
@@ -35,17 +36,19 @@ def invalid_source(request: pytest.FixtureRequest) -> str:
 
 
 @pytest.fixture
-def _change_to_git_repository(git_repository: Path, monkeypatch) -> None:
+def _change_to_git_repository(
+    git_repository: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.chdir(git_repository)
 
 
 @pytest.fixture
-def _write_path_source_config(write_config) -> None:
+def _write_path_source_config(write_config: Callable[..., Path]) -> None:
     write_config('[sources.team]\npath = "packs/team"\n')
 
 
 @pytest.fixture
-def write_rule(git_repository: Path):
+def write_rule(git_repository: Path) -> Callable[..., None]:
     """Write one file to the repo's lint/rules folder."""
 
     def write(content: str, name: str = "sample.yml") -> None:
