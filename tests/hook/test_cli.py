@@ -36,7 +36,7 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
     }
 
 
-def test_post_edit_timings_preserve_findings(
+def test_post_edit_preserves_findings_when_timings_are_enabled(
     lint_sandbox: Path,
     violating_target: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
