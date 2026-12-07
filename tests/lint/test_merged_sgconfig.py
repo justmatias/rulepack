@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.lint.merged_sgconfig import read_local_sgconfig
-from tests.rulepack.helpers import (
+from tests.helpers import (
     publish_source,
     run_git,
     write_source,

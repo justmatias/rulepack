@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.init.cli import main as run_init_command
-from tests.rulepack.init.helpers import TerminalInput, UnusableConfig
+from tests.init.helpers import TerminalInput, UnusableConfig
 
 
 @pytest.fixture

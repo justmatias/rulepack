@@ -1,10 +1,186 @@
+import json
+import shutil
+import subprocess
+import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-SAMPLE_REPOSITORY = Path(__file__).resolve().parent / "fixtures"
+from .helpers import (
+    SAMPLE_REPOSITORY,
+    init_git_repository,
+    publish_source,
+    run_command,
+    run_git,
+    write_consumer,
+    write_source,
+)
 
 
 @pytest.fixture
 def sample_repository() -> Path:
     return SAMPLE_REPOSITORY
+
+
+@pytest.fixture
+def repository_root() -> Path:
+    return Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def run_rulepack(
+    repository_root: Path,
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    def run(
+        command: str, *arguments: str, working_directory: Path = repository_root
+    ) -> subprocess.CompletedProcess[str]:
+        return run_command(
+            [sys.executable, "-m", "rulepack", command, *arguments], working_directory
+        )
+
+    return run
+
+
+@pytest.fixture
+def git_repository(tmp_path: Path) -> Path:
+    repository = tmp_path / "repository"
+    (repository / ".git").mkdir(parents=True)
+    return repository
+
+
+@pytest.fixture
+def write_config(git_repository: Path) -> Callable[..., Path]:
+    def write(content: str, name: str = ".rulepack.toml") -> Path:
+        path = git_repository / name
+        path.write_text(content, encoding="utf-8")
+        return path
+
+    return write
+
+
+@pytest.fixture
+def commit() -> Callable[..., None]:
+    def run(repository: Path, message: str = "change") -> None:
+        run_git(repository, "add", "--all")
+        run_git(repository, "commit", "--quiet", "-m", message)
+
+    return run
+
+
+@pytest.fixture
+def lint_sandbox(sample_repository: Path, tmp_path: Path) -> Path:
+    """A committed git repo with the sample checks, fixtures and config."""
+    sandbox = tmp_path / "sandbox"
+    shutil.copytree(
+        sample_repository, sandbox, ignore=shutil.ignore_patterns("__pycache__")
+    )
+    return init_git_repository(sandbox)
+
+
+@pytest.fixture
+def _patch_tool_directories(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make rulepack look for its installed tools in a folder that has none."""
+    monkeypatch.setattr("sysconfig.get_path", lambda _name: str(tmp_path))
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "python"))
+
+
+@pytest.fixture
+def _write_broken_rule(lint_sandbox: Path) -> None:
+    (lint_sandbox / "lint" / "rules" / "broken.yml").write_text(
+        "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture(autouse=True)
+def _isolate_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+
+
+@pytest.fixture
+def cache_directory(tmp_path: Path) -> Path:
+    return tmp_path / "cache" / "rulepack" / "sources"
+
+
+@pytest.fixture
+def source_work(tmp_path: Path) -> Path:
+    work = tmp_path / "source"
+    write_source(work, {"python-core": ["sample-error"]})
+    return work
+
+
+@pytest.fixture
+def source_url(tmp_path: Path, source_work: Path) -> str:
+    return publish_source(source_work, tmp_path / "source.git")
+
+
+@pytest.fixture
+def fresh_repository(tmp_path: Path) -> Path:
+    repository = tmp_path / "fresh"
+    repository.mkdir()
+    return init_git_repository(repository)
+
+
+@pytest.fixture
+def consumer(tmp_path: Path, source_url: str) -> Path:
+    """A git repo with a bare except, selecting team/python-core from a git source."""
+    repository = tmp_path / "consumer"
+    write_consumer(repository, f'git = "{source_url}"\nref = "main"\n')
+    return init_git_repository(repository)
+
+
+@pytest.fixture
+def locked_consumer(
+    consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+) -> Path:
+    completed = run_rulepack("packs", "lock", working_directory=consumer)
+    assert completed.returncode == 0, completed.stderr
+    return consumer
+
+
+@pytest.fixture
+def lock_text(locked_consumer: Path) -> str:
+    return (locked_consumer / "rulepack.lock").read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def path_consumer(tmp_path: Path, source_work: Path) -> Path:
+    """A folder, not a git repo, selecting team/python-core from a path source."""
+    repository = tmp_path / "local"
+    write_consumer(repository, f'path = "{source_work.as_posix()}"\n')
+    return repository
+
+
+@pytest.fixture
+def scan(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> Callable[..., tuple[int, dict]]:
+    def run(repository: Path, *arguments: str) -> tuple[int, dict]:
+        completed = run_rulepack(
+            "lint", "--only", "scan", "--json", *arguments, working_directory=repository
+        )
+        return completed.returncode, json.loads(completed.stdout or "{}")
+
+    return run
+
+
+@pytest.fixture
+def append_config(locked_consumer: Path) -> Callable[[str], None]:
+    def append(text: str) -> None:
+        config = locked_consumer / ".rulepack.toml"
+        config.write_text(config.read_text(encoding="utf-8") + text, encoding="utf-8")
+
+    return append
+
+
+@pytest.fixture
+def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
+    """The repo's own sample-error, which never matches."""
+    checks = locked_consumer / "lint"
+    (checks / "rules").mkdir(parents=True)
+    (checks / "sgconfig.yml").write_text("ruleDirs: [rules]\n", encoding="utf-8")
+    (checks / "rules" / "local.yml").write_text(
+        "id: sample-error\nlanguage: Python\nseverity: error\n"
+        "message: Local rule\nrule: {pattern: never_called()}\n",
+        encoding="utf-8",
+    )

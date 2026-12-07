@@ -8,8 +8,8 @@ import pytest
 import yaml
 
 from rulepack.init.cli import main as run_init
-from tests.rulepack.helpers import publish_source, run_git
-from tests.rulepack.init.helpers import UnusableConfig, read_tree
+from tests.helpers import publish_source, run_git
+from tests.init.helpers import UnusableConfig, read_tree
 
 USER_PRE_COMMIT = (
     "# my hooks\n"

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.rulepack.helpers import (
+from tests.helpers import (
     publish_source,
     read_head_commit,
     run_git,
