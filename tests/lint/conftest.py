@@ -9,7 +9,7 @@ from pydantic import TypeAdapter
 
 from rulepack.engine.outcome import Finding
 from rulepack.lint.models import StepResult
-from tests.rulepack.helpers import (
+from tests.helpers import (
     SAMPLE_CHECKS,
     init_git_repository,
     run_git,

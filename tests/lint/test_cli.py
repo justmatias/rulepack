@@ -9,7 +9,7 @@ import pytest
 
 from rulepack.engine.outcome import Finding
 from rulepack.lint.steps import STEPS
-from tests.rulepack.helpers import run_git
+from tests.helpers import run_git
 
 from .helpers import (
     list_finding_ranges,

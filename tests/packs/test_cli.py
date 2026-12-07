@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.rulepack.helpers import publish_source, read_head_commit, write_source
+from tests.helpers import publish_source, read_head_commit, write_source
 
 
 def test_lock_pins_the_branch_head_when_a_git_source_is_declared(

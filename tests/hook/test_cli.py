@@ -7,7 +7,7 @@ import pytest
 
 from rulepack.config import resolve_config
 from rulepack.hook.cli import lint_within_budget
-from tests.rulepack.helpers import run_git
+from tests.helpers import run_git
 
 # The hook keeps its stop marker in the temp directory, so every test isolates it.
 pytestmark = pytest.mark.usefixtures("_isolate_temp_directory")

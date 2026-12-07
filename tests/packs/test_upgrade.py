@@ -2,7 +2,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from tests.rulepack.helpers import write_source
+from tests.helpers import write_source
 
 from .helpers import read_pin
 
