@@ -47,7 +47,5 @@ def test_help_does_not_import_package_metadata(
         "finally:\n"
         "    assert 'importlib.metadata' not in sys.modules\n"
     )
-    completed = run_command(
-        [sys.executable, "-c", script, *arguments], repository_root
-    )
+    completed = run_command([sys.executable, "-c", script, *arguments], repository_root)
     assert completed.returncode == 0, completed.stderr
