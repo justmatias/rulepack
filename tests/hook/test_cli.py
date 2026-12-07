@@ -36,6 +36,36 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
     }
 
 
+def test_post_edit_timings_preserve_findings(
+    lint_sandbox: Path,
+    violating_target: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("RULEPACK_TIMINGS", raising=False)
+    payload = {"tool_input": {"file_path": violating_target.name}}
+    baseline = run_hook(lint_sandbox, "post-edit", **payload)
+    assert baseline.returncode == 2
+    assert "sample-error" in baseline.stderr
+    assert "rulepack timing " not in baseline.stderr
+
+    monkeypatch.setenv("RULEPACK_TIMINGS", "1")
+    timed = run_hook(lint_sandbox, "post-edit", **payload)
+
+    assert (timed.returncode, timed.stdout) == (baseline.returncode, baseline.stdout)
+    diagnostics = []
+    phases = set()
+    for line in timed.stderr.splitlines(keepends=True):
+        if line.startswith("rulepack timing "):
+            phase, milliseconds = line.removeprefix("rulepack timing ").split()
+            assert float(milliseconds) >= 0
+            phases.add(phase)
+        else:
+            diagnostics.append(line)
+    assert phases == {"config", "packs", "merged_config", "engine"}
+    assert "".join(diagnostics) == baseline.stderr
+
+
 @pytest.mark.usefixtures(
     "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
 )

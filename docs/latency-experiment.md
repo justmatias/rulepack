@@ -8,7 +8,8 @@ workload with file and rule counts and median and nearest-rank p95 in millisecon
 
 Each workload runs once without timings to obtain the expected output, once to
 warm up, then 30 times with timings enabled. Each invocation starts a fresh
-Python process. The cold locked-pack case clears the isolated Rulepack cache
+Python process, and bytecode writes are disabled in the CLI and its hook
+child. The cold locked-pack case clears the isolated Rulepack cache
 before every invocation, so it includes local Git fetch and extraction. OS
 filesystem caches are left in their normal state. The warm locked-pack case
 uses a populated cache. The same 20-file working-tree workload is used for
@@ -25,7 +26,7 @@ so their durations cannot be summed to estimate the full scan.
 
 The harness subtracts the four phase durations from wall time for each sample
 before summarizing unexplained time. That remainder includes Python startup,
-hook dispatch, file selection, staged snapshot materialization, reporting,
+parent hook dispatch and config resolution, file selection, staged snapshot materialization, reporting,
 cleanup and measurement overhead. The phase percentiles describe separate
 distributions and should not be added. Compare runs on the same machine.
 Fixture results characterize these workloads and do not set a latency SLA.

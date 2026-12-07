@@ -136,7 +136,7 @@ def measure_invocation(
     timed: bool,
     cold: bool,
 ) -> tuple[subprocess.CompletedProcess[str], float]:
-    environment = os.environ.copy()
+    environment = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     if timed:
         environment[TIMING_VARIABLE] = "1"
     else:
