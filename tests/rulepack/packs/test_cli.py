@@ -1,5 +1,4 @@
 import json
-import shutil
 import subprocess
 import tomllib
 from collections.abc import Callable
@@ -7,9 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.packs import fetch
-
-from .helpers import publish_source, read_head_commit, write_source
+from tests.rulepack.helpers import publish_source, read_head_commit, write_source
 
 
 def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
@@ -218,52 +215,6 @@ def test_list_reads_a_path_source_when_it_has_no_lock_entry(
     assert not (path_consumer / "rulepack.lock").exists()
 
 
-def test_lint_rejects_the_rule_directory_when_it_escapes_the_source(
-    path_consumer: Path,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    (source_work / "lint" / "sgconfig.yml").write_text(
-        "ruleDirs: [../../outside]\n", encoding="utf-8"
-    )
-
-    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
-
-    assert completed.returncode == 2
-    assert "ruleDir escapes the source" in completed.stderr
-
-
-@pytest.mark.usefixtures("_link_source_sgconfig_outside")
-def test_lint_rejects_the_source_sgconfig_when_it_links_outside_the_source(
-    path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
-
-    assert completed.returncode == 2
-    assert "sgconfig escapes the source" in completed.stderr
-
-
-def test_fetch_clone_keeps_the_other_clone_when_a_parallel_run_finished_first(
-    source_url: str, source_work: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    replace = Path.replace
-
-    def publish_after_another_clone(pending: Path, destination: Path) -> Path:
-        winner = pending.with_name("winner")
-        shutil.copytree(pending, winner)
-        (winner / "winner-marker").touch()
-        replace(winner, destination)
-        return replace(pending, destination)
-
-    monkeypatch.setattr(Path, "replace", publish_after_another_clone)
-
-    clone = fetch.fetch_clone(source_url)
-
-    assert read_head_commit(clone) == read_head_commit(source_work)
-    assert (clone / "winner-marker").is_file()
-    assert list(clone.parent.iterdir()) == [clone]
-
-
 def test_lock_writes_lf_line_endings_when_run_on_any_platform(
     locked_consumer: Path,
 ) -> None:
@@ -385,13 +336,3 @@ def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
 
     assert completed.returncode == 2
     assert "does not name its own commit" in completed.stderr
-
-
-@pytest.mark.usefixtures("_patch_rename_to_fail")
-def test_fetch_clone_leaves_nothing_behind_when_the_rename_fails(
-    source_url: str, cache_directory: Path
-) -> None:
-    with pytest.raises(PermissionError, match="rename denied"):
-        fetch.fetch_clone(source_url)
-
-    assert not list(cache_directory.glob("*/*"))

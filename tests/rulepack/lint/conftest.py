@@ -9,7 +9,12 @@ from pydantic import TypeAdapter
 
 from rulepack.engine.outcome import Finding
 from rulepack.lint.models import StepResult
-from tests.rulepack.helpers import init_git_repository, run_git
+from tests.rulepack.helpers import (
+    SAMPLE_CHECKS,
+    init_git_repository,
+    run_git,
+    write_source,
+)
 
 
 @pytest.fixture
@@ -283,23 +288,211 @@ def _stage_warning_then_clean_working_copy(
     target.write_text("x = 1\n", encoding="utf-8")
 
 
-@pytest.fixture(
-    params=[
-        '{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "x"}}, "results": [',
-        '{"version": "2.0.0", "runs": [{"results": []}]}',
-        '{"version": "2.1.0", "runs": []}',
-        '{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "x"}}}]}',
-        '{"version": "2.1.0", "runs": [{"results": []}]}',
-    ],
-    ids=["truncated", "old-version", "no-runs", "no-results", "no-tool"],
-)
-def incomplete_sarif_document(request: pytest.FixtureRequest) -> str:
-    document: str = request.param
-    return document
-
-
 @pytest.fixture(params=["error", "warning", "info", "hint"])
 def finding_at_each_severity(request: pytest.FixtureRequest) -> Finding:
     return Finding(
         file="target.py", line=1, rule="sample", severity=request.param, message="m"
     )
+
+
+@pytest.fixture(params=["added.py", "before\u2028after.py"])
+def staged_filename(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture(
+    params=[
+        lambda text: text.replace("id: sample-error\n", ""),
+        lambda text: text + "---\n{}\n",
+    ],
+    ids=["missing-id", "empty-rule"],
+)
+def _write_pack_rule_without_id(
+    request: pytest.FixtureRequest, source_work: Path
+) -> None:
+    check = source_work / "lint" / "rules" / "sample-error.yml"
+    check.write_text(request.param(check.read_text()), encoding="utf-8")
+
+
+@pytest.fixture
+def _break_pack_rule_tests(source_work: Path) -> None:
+    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
+    test.write_text("id: [unclosed\n", encoding="utf-8")
+
+
+@pytest.fixture
+def _write_pack_rule_test_as_a_list(source_work: Path) -> None:
+    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
+    test.write_text("- id: sample-error\n", encoding="utf-8")
+
+
+@pytest.fixture(params=["on", "0123", "false"])
+def plain_scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
+    check_id = request.param
+    check = source_work / "lint" / "rules" / "sample-error.yml"
+    check.write_text(
+        check.read_text(encoding="utf-8").replace(
+            "id: sample-error", f"id: {check_id}"
+        ),
+        encoding="utf-8",
+    )
+    manifest = source_work / "packs.toml"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace("sample-error", check_id),
+        encoding="utf-8",
+    )
+    return check_id
+
+
+@pytest.fixture
+def lint_source_packs(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], source_work: Path
+) -> Callable[[], tuple[int, dict]]:
+    def run() -> tuple[int, dict]:
+        completed = run_rulepack(
+            "lint", "--only", "packs", "--json", working_directory=source_work
+        )
+        return completed.returncode, json.loads(completed.stdout)["packs"]
+
+    return run
+
+
+@pytest.fixture
+def _list_missing_check(source_work: Path) -> None:
+    write_source(source_work, {"python-core": ["sample-error"], "core": []})
+    manifest = source_work / "packs.toml"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace(
+            "checks = []", 'checks = ["typo-check"]'
+        ),
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _rename_check_file(source_work: Path) -> None:
+    check = source_work / "lint" / "rules" / "sample-error.yml"
+    check.rename(check.with_name("different.yaml"))
+
+
+@pytest.fixture
+def _move_source_checks_to_custom_folder(source_work: Path) -> None:
+    (source_work / "lint").rename(source_work / "custom")
+    (source_work / ".rulepack.toml").write_text(
+        'checks_dir = "custom"\n', encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def _add_unlisted_check(source_work: Path) -> None:
+    shutil.copy(
+        SAMPLE_CHECKS / "rules" / "sample-warning.yml", source_work / "lint" / "rules"
+    )
+
+
+@pytest.fixture
+def _mark_unlisted_check_private(
+    _add_unlisted_check: None,  # pylint: disable=unused-argument  # the check exists first
+    source_work: Path,
+) -> None:
+    write_source(
+        source_work, {"python-core": ["sample-error"]}, 'private = ["sample-warning"]\n'
+    )
+
+
+@pytest.fixture
+def _remove_manifest(source_work: Path) -> None:
+    (source_work / "packs.toml").unlink()
+
+
+@pytest.fixture(
+    params=[
+        ("packs.toml", "[packs\n", "packs.toml"),
+        (".rulepack.toml", "checks_dir = 1\n", "invalid checks_dir path"),
+        ("lint/sgconfig.yml", "ruleDirs: 1\n", "sgconfig.yml"),
+    ],
+    ids=["manifest", "checks-dir", "sgconfig"],
+)
+def broken_source_message(request: pytest.FixtureRequest, source_work: Path) -> str:
+    """Break one source file; return the text its error must contain."""
+    name, content, message = request.param
+    (source_work / name).write_text(content, encoding="utf-8")
+    return message
+
+
+@pytest.fixture(
+    params=[
+        ("python-core", "select packs as '<source>/<pack>'"),
+        ("missing/python-core", "no source named 'missing'"),
+    ],
+    ids=["no-source", "unknown-source"],
+)
+def invalid_pack_message(request: pytest.FixtureRequest, path_consumer: Path) -> str:
+    """Select a pack that cannot exist; return the text its error must contain."""
+    name, message = request.param
+    config = path_consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace("team/python-core", name),
+        encoding="utf-8",
+    )
+    return message
+
+
+@pytest.fixture
+def _require_examples(source_work: Path) -> None:
+    (source_work / ".rulepack.toml").write_text(
+        "[source_lint]\nrequire_examples = true\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def _export_check_without_tests(source_work: Path) -> None:
+    write_source(source_work, {"python-core": ["sample-error", "sample-warning"]})
+    (source_work / "lint" / "rule-tests" / "sample-warning-test.yml").unlink()
+
+
+@pytest.fixture(params=["", "invalid: true\n"], ids=["missing", "not-a-list"])
+def _remove_invalid_examples(request: pytest.FixtureRequest, source_work: Path) -> None:
+    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
+    test.write_text(
+        test.read_text(encoding="utf-8").partition("invalid:")[0] + request.param,
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _split_examples_across_nested_files(source_work: Path) -> None:
+    """sample-error's valid case in one file, its invalid case in another's second document."""
+    tests = source_work / "lint" / "rule-tests"
+    (tests / "sample-error-test.yml").unlink()
+    (tests / "nested").mkdir()
+    (tests / "nested" / "valid.yml").write_text(
+        "id: sample-error\nvalid: ['x = 1']\n", encoding="utf-8"
+    )
+    (tests / "nested" / "invalid.yml").write_text(
+        "id: private-check\nvalid: ['x = 1']\n---\n"
+        "id: sample-error\ninvalid: ['try: run()\nexcept: pass']\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _link_rule_test_outside(tmp_path: Path, source_work: Path) -> None:
+    outside = tmp_path / "outside-test.yml"
+    outside.write_bytes(
+        (source_work / "lint" / "rule-tests" / "sample-error-test.yml").read_bytes()
+    )
+    try:
+        (source_work / "lint" / "rule-tests" / "linked.yml").symlink_to(outside)
+    except OSError:
+        pytest.skip(reason="this system cannot create symlinks")
+
+
+@pytest.fixture
+def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
+    outside = tmp_path / "outside.yml"
+    outside.write_text("ruleDirs: [rules]", encoding="utf-8")
+    try:
+        (source_work / "lint" / "sgconfig.yml").symlink_to(outside)
+    except OSError:
+        pytest.skip(reason="this system cannot create symlinks")

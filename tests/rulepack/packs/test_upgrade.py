@@ -2,7 +2,9 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from .helpers import read_pin, write_source
+from tests.rulepack.helpers import write_source
+
+from .helpers import read_pin
 
 
 def test_upgrade_moves_to_the_newest_stable_version_when_ref_is_a_version(
