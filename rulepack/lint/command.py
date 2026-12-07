@@ -12,7 +12,7 @@ import tempfile
 from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
-from typing import ClassVar, Literal
+from typing import ClassVar
 
 import yaml
 from pydantic import Field
@@ -33,8 +33,13 @@ from .source_packs import check_source_packs
 
 logger = logging.getLogger(__name__)
 
-Mode = Literal["full", "changed", "files"]
 NOTE_LIMIT = 240
+
+
+class Mode(StrEnum):
+    FULL = "full"
+    CHANGED = "changed"
+    FILES = "files"
 
 
 class OutputFormat(StrEnum):
@@ -83,7 +88,7 @@ class LintRun(StrictModel):
     """What one `rulepack lint` invocation scans and how it reports."""
 
     config: ResolvedConfig
-    mode: Mode = "full"
+    mode: Mode = Mode.FULL
     files: list[Path] = Field(default_factory=list)
     staged_blobs: dict[Path, str] = Field(default_factory=dict)
     output: OutputFormat = OutputFormat.TEXT
@@ -214,7 +219,7 @@ def list_relative_fixtures(config: ResolvedConfig) -> list[str]:
 
 
 def build_scan_arguments(run: LintRun) -> list[str]:
-    if run.mode == "full":
+    if run.mode == Mode.FULL:
         # A leading slash anchors a fixture to the root, so it hides no namesake.
         fixture_globs = [
             f"/{fixture}" for fixture in list_relative_fixtures(run.config)
@@ -243,7 +248,7 @@ def write_staged_snapshot(run: LintRun, directory: Path) -> Path:
 
 
 def run_scan_step(run: LintRun) -> StepResult:
-    if run.mode != "full" and not run.files:
+    if run.mode != Mode.FULL and not run.files:
         return StepResult(ok=True, skipped="no changed files to scan")
     sgconfig = run.sgconfig
     if sgconfig is None:
@@ -380,7 +385,7 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
     if arguments.files is not None:
         return LintRun(
             config=config,
-            mode="files",
+            mode=Mode.FILES,
             files=select_files(config, [Path(name) for name in arguments.files]),
             output=arguments.output,
         )
@@ -396,7 +401,7 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
         }
         return LintRun(
             config=config,
-            mode="changed",
+            mode=Mode.CHANGED,
             files=sorted(staged_blobs),
             staged_blobs=staged_blobs,
             output=arguments.output,
@@ -408,7 +413,7 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
     )
     return LintRun(
         config=config,
-        mode="changed",
+        mode=Mode.CHANGED,
         files=select_files(config, changed),
         output=arguments.output,
     )
