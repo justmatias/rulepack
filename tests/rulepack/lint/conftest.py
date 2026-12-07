@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter
 
-from rulepack.lint.command import ScanFinding, StepResult
+from rulepack.engine.outcome import Finding
+from rulepack.lint.models import StepResult
 from tests.rulepack.helpers import init_git_repository, run_git
 
 
@@ -46,11 +47,11 @@ def scan_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
 @pytest.fixture
 def scan_print_target(
     lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> Callable[[str], ScanFinding]:
+) -> Callable[[str], Finding]:
     """Scan a file whose one print() call matches sample-warning, with a JSON flag."""
     (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
 
-    def scan(json_flag: str) -> ScanFinding:
+    def scan(json_flag: str) -> Finding:
         completed = run_rulepack(
             "lint",
             json_flag,
@@ -63,7 +64,7 @@ def scan_print_target(
         assert completed.returncode == 1
         report = TypeAdapter(dict[str, StepResult]).validate_json(completed.stdout)
         [finding] = report["scan"].findings
-        assert isinstance(finding, ScanFinding)
+        assert isinstance(finding, Finding)
         return finding
 
     return scan
@@ -295,3 +296,10 @@ def _stage_warning_then_clean_working_copy(
 def incomplete_sarif_document(request: pytest.FixtureRequest) -> str:
     document: str = request.param
     return document
+
+
+@pytest.fixture(params=["error", "warning", "info", "hint"])
+def finding_at_each_severity(request: pytest.FixtureRequest) -> Finding:
+    return Finding(
+        file="target.py", line=1, rule="sample", severity=request.param, message="m"
+    )

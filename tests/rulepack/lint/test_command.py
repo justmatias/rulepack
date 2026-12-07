@@ -1,14 +1,13 @@
 import json
 import shutil
 import subprocess
-import sys
-import sysconfig
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from rulepack.lint.command import STEPS, ScanFinding, find_tool
+from rulepack.engine.outcome import Finding
+from rulepack.lint.steps import STEPS
 from tests.rulepack.helpers import run_git
 
 SAMPLE_WARNING_FIELDS = {
@@ -41,7 +40,7 @@ def test_json_reports_ok_skipped_and_findings_when_lint_runs(
 
 
 def test_json_keeps_the_original_finding_fields_when_the_scan_finds_a_match(
-    scan_print_target: Callable[[str], ScanFinding],
+    scan_print_target: Callable[[str], Finding],
 ) -> None:
     finding = scan_print_target("--json")
 
@@ -49,7 +48,7 @@ def test_json_keeps_the_original_finding_fields_when_the_scan_finds_a_match(
 
 
 def test_json_details_adds_the_range_and_note_when_the_scan_finds_a_match(
-    scan_print_target: Callable[[str], ScanFinding],
+    scan_print_target: Callable[[str], Finding],
 ) -> None:
     finding = scan_print_target("--json-details")
 
@@ -312,15 +311,6 @@ def test_lint_fails_when_base_ref_is_given_without_changed(
     assert "need --changed" in completed.stderr
 
 
-def test_find_tool_returns_bundled_ast_grep_when_it_is_installed() -> None:
-    resolved = Path(find_tool("ast-grep")).parent
-
-    assert resolved in {
-        Path(sysconfig.get_path("scripts")),
-        Path(sys.executable).parent,
-    }
-
-
 def test_ast_grep_steps_are_skipped_when_repo_has_no_local_checks(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
@@ -393,19 +383,6 @@ def test_rule_tests_skip_when_the_test_tree_has_no_yaml(
         0,
         "the sgconfig has no rule tests",
     )
-
-
-@pytest.mark.usefixtures("_patch_tool_directories")
-def test_find_tool_returns_the_tool_on_path_when_none_is_bundled(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    on_path = tmp_path / "bin"
-    on_path.mkdir()
-    tool = on_path / "ast-grep.exe"
-    tool.touch(mode=0o755)
-    monkeypatch.setenv("PATH", str(on_path))
-
-    assert Path(find_tool("ast-grep.exe")) == tool
 
 
 @pytest.mark.usefixtures("_write_broken_rule")

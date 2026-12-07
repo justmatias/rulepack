@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.config import resolve_config
-from rulepack.hook.command import lint_within_budget
+from rulepack.hook.cli import lint_within_budget
 from tests.rulepack.helpers import run_git
 
 # The hook keeps its stop marker in the temp directory, so every test isolates it.

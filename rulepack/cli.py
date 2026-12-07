@@ -7,11 +7,11 @@ import sys
 logger = logging.getLogger(__name__)
 
 COMMANDS = {
-    "config": "rulepack.config.command",
-    "hook": "rulepack.hook.command",
-    "init": "rulepack.init.command",
-    "lint": "rulepack.lint.command",
-    "packs": "rulepack.packs.command",
+    "config": "rulepack.config.cli",
+    "hook": "rulepack.hook.cli",
+    "init": "rulepack.init.cli",
+    "lint": "rulepack.lint.cli",
+    "packs": "rulepack.packs.cli",
 }
 
 

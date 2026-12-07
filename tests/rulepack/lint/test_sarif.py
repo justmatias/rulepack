@@ -6,7 +6,7 @@ from urllib.parse import quote
 import pytest
 from pydantic import ValidationError
 
-from rulepack.lint.sarif import SarifLog
+from rulepack.engine.sarif import SarifLog
 
 from .helpers import (
     list_finding_ranges,

@@ -1,7 +1,7 @@
 import logging
 from pathlib import Path
 
-from rulepack.lint.command import main
+from rulepack.lint.cli import main
 
 
 def find_user_rules() -> Path | None:

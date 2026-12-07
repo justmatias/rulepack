@@ -14,10 +14,12 @@ from pydantic import TypeAdapter
 
 from rulepack.config import ConfigError, ResolvedConfig, resolve_config
 from rulepack.config.project_paths import find_config_path, find_git_root
-from rulepack.hook.payload import HookPayload
-from rulepack.lint.command import OutputFormat, ScanFinding, StepResult, select_files
+from rulepack.engine.outcome import Finding
+from rulepack.lint.models import OutputFormat, StepResult
+from rulepack.lint.selection import select_files
 from rulepack.utils.io import write_text_atomically
 
+from .payload import HookPayload
 from .scan import find_user_rules
 
 logger = logging.getLogger(__name__)
@@ -57,7 +59,7 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
         return results["scan"]
 
 
-def format_finding(finding: ScanFinding | str) -> str:
+def format_finding(finding: Finding | str) -> str:
     if isinstance(finding, str):
         return finding
     location = (
@@ -67,18 +69,18 @@ def format_finding(finding: ScanFinding | str) -> str:
     return f"{location}: {finding.rule}: {finding.message}"
 
 
-def list_rule_notes(findings: Iterable[ScanFinding | str]) -> list[str]:
+def list_rule_notes(findings: Iterable[Finding | str]) -> list[str]:
     """One note per rule ID, taken from the first finding that carries one."""
     notes: dict[str, str] = {}
     for finding in findings:
-        if isinstance(finding, ScanFinding) and finding.rule and finding.note:
+        if isinstance(finding, Finding) and finding.rule and finding.note:
             notes.setdefault(finding.rule, finding.note)
     return [f"{rule} note: {note}" for rule, note in sorted(notes.items())]
 
 
 def format_findings(scans: Iterable[StepResult], *, include_notes: bool) -> list[str]:
     """Each failed project's distinct findings, then the rule notes if requested."""
-    failed_findings: list[list[ScanFinding | str]] = [
+    failed_findings: list[list[Finding | str]] = [
         scan.findings or ["scan failed"] for scan in scans if not scan.ok
     ]
     lines = [

@@ -15,8 +15,8 @@ import yaml
 from rulepack.config import CONFIG_FILE_NAME, GitSource, StrictModel, resolve_config
 from rulepack.config.project_paths import find_git_root
 from rulepack.config.resolve import LOCK_FILE_NAME
-from rulepack.lint.command import main as run_lint
-from rulepack.packs.command import main as run_packs
+from rulepack.lint.cli import main as run_lint
+from rulepack.packs.cli import main as run_packs
 from rulepack.packs.selection import SourceArgument, add_packs, add_source_option
 
 logger = logging.getLogger(__name__)
