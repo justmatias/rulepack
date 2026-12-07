@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: justmatias/rulepack@v0.25.0
+      - uses: justmatias/rulepack@v0.26.0
         with:
           mode: full
 ```
@@ -30,7 +30,7 @@ Set `sarif-file` to also write the scan's native SARIF report (see [`--sarif`](r
       security-events: write
     steps:
       - uses: actions/checkout@v7
-      - uses: justmatias/rulepack@v0.24.0
+      - uses: justmatias/rulepack@v0.26.0
         with:
           sarif-file: rulepack.sarif
       - uses: github/codeql-action/upload-sarif@v4
@@ -44,7 +44,7 @@ Uploading, filtering findings to the pull request and commenting are the workflo
 On other CI providers, call the CLI directly.
 
 ```bash
-uvx --from git+https://github.com/justmatias/rulepack@v0.25.0 rulepack lint
+uvx --from git+https://github.com/justmatias/rulepack@v0.26.0 rulepack lint
 ```
 
 ## Automate upgrades

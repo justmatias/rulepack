@@ -2,6 +2,44 @@
 
 <!-- version list -->
 
+## v0.26.0 (2026-12-07)
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#126](https://github.com/justmatias/rulepack/pull/126),
+  [`6d339f6`](https://github.com/justmatias/rulepack/commit/6d339f684d19bc694639005a321ae4d92dd03edf))
+
+### Features
+
+- **lint**: Write the scan's native SARIF report with --sarif
+  ([#126](https://github.com/justmatias/rulepack/pull/126),
+  [`6d339f6`](https://github.com/justmatias/rulepack/commit/6d339f684d19bc694639005a321ae4d92dd03edf))
+
+### Refactoring
+
+- Move write_text_atomically to rulepack.utils.io
+  ([#126](https://github.com/justmatias/rulepack/pull/126),
+  [`6d339f6`](https://github.com/justmatias/rulepack/commit/6d339f684d19bc694639005a321ae4d92dd03edf))
+
+- Split commands into feature packages with a shared engine
+  ([#130](https://github.com/justmatias/rulepack/pull/130),
+  [`b7a4bb4`](https://github.com/justmatias/rulepack/commit/b7a4bb48de730b06acd259bb33a442840deb7beb))
+
+- **lint**: Reuse write_text_atomically for the SARIF report
+  ([#126](https://github.com/justmatias/rulepack/pull/126),
+  [`6d339f6`](https://github.com/justmatias/rulepack/commit/6d339f684d19bc694639005a321ae4d92dd03edf))
+
+### Testing
+
+- **lint**: Compare SARIF ranges with JSON at every severity and staged
+  ([#126](https://github.com/justmatias/rulepack/pull/126),
+  [`6d339f6`](https://github.com/justmatias/rulepack/commit/6d339f684d19bc694639005a321ae4d92dd03edf))
+
+- **lint**: Name the non-ASCII finding locations in a fixture
+  ([#126](https://github.com/justmatias/rulepack/pull/126),
+  [`6d339f6`](https://github.com/justmatias/rulepack/commit/6d339f684d19bc694639005a321ae4d92dd03edf))
+
+
 ## v0.25.0 (2026-12-07)
 
 ### Bug Fixes
