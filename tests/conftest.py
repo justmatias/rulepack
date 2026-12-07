@@ -213,3 +213,8 @@ def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
         "message: Local rule\nrule: {pattern: never_called()}\n",
         encoding="utf-8",
     )
+
+
+@pytest.fixture(params=[["--help"], ["version", "--help"]])
+def help_arguments(request: pytest.FixtureRequest) -> list[str]:
+    return request.param

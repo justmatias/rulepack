@@ -19,7 +19,7 @@ def test_prints_package_version_when_called_with_version_flag(
     assert capsys.readouterr().out == f"rulepack {metadata.version('rulepack')}\n"
 
 
-def test_version_command_prints_package_version(
+def test_prints_package_version_when_called_with_version_command(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert main(["version"]) == 0
@@ -36,9 +36,8 @@ def test_lists_usage_when_called_with_help_flag(
     assert capsys.readouterr().out.startswith("usage: rulepack")
 
 
-@pytest.mark.parametrize("arguments", [["--help"], ["version", "--help"]])
-def test_help_does_not_import_package_metadata(
-    repository_root: Path, arguments: list[str]
+def test_skips_package_metadata_when_showing_help(
+    repository_root: Path, help_arguments: list[str]
 ) -> None:
     script = (
         "import runpy, sys\n"
@@ -47,5 +46,7 @@ def test_help_does_not_import_package_metadata(
         "finally:\n"
         "    assert 'importlib.metadata' not in sys.modules\n"
     )
-    completed = run_command([sys.executable, "-c", script, *arguments], repository_root)
+    completed = run_command(
+        [sys.executable, "-c", script, *help_arguments], repository_root
+    )
     assert completed.returncode == 0, completed.stderr
