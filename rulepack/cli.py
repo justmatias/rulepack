@@ -1,6 +1,5 @@
 import argparse
 import importlib
-import importlib.metadata
 import logging
 import sys
 
@@ -15,6 +14,19 @@ COMMANDS = {
 }
 
 
+class _PrintVersion(argparse.Action):
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        metadata = importlib.import_module("importlib.metadata")
+        sys.stdout.write(f"{parser.prog} {metadata.version('rulepack')}\n")
+        parser.exit()
+
+
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -25,8 +37,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--version",
-        action="version",
-        version=f"rulepack {importlib.metadata.version('rulepack')}",
+        action=_PrintVersion,
+        nargs=0,
+        help="show program's version number and exit",
     )
     parser.add_argument("command", choices=COMMANDS)
     parsed = parser.parse_args(arguments[:1])
