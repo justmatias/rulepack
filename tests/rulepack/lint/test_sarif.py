@@ -62,11 +62,11 @@ def test_sarif_ranges_match_json_details_when_scan_uses_staged_files(
     assert list_sarif_ranges(read_sarif_results(sarif_path)) == json_ranges
 
 
-@pytest.mark.usefixtures("_copy_findings_to_non_ascii_path")
 def test_sarif_ranges_match_json_details_when_paths_are_not_ascii(
     run_detailed_lint: Callable[..., tuple[int, dict]],
     run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
     sarif_path: Path,
+    non_ascii_finding_locations: list[tuple[str, str, int]],
 ) -> None:
     _, json_report = run_detailed_lint("--only", "scan")
 
@@ -76,11 +76,7 @@ def test_sarif_ranges_match_json_details_when_paths_are_not_ascii(
     results = read_sarif_results(sarif_path)
     json_ranges = list_finding_ranges(json_report["scan"]["findings"])
     assert list_sarif_ranges(results) == json_ranges
-    assert [location[:3] for location in json_ranges] == [
-        ("sample-error", "valid/módulo/errör.py", 4),
-        ("sample-warning", "valid/módulo/wärning.py", 2),
-        ("sample-warning", "valid/módulo/ünïcode.py", 1),
-    ]
+    assert [location[:3] for location in json_ranges] == non_ascii_finding_locations
     assert sorted(list_sarif_uris(results)) == sorted(
         quote(file) for _, file, *_ in json_ranges
     )

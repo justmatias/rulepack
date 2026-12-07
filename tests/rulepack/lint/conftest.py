@@ -254,6 +254,18 @@ def _copy_findings_to_non_ascii_path(
 
 
 @pytest.fixture
+def non_ascii_finding_locations(
+    _copy_findings_to_non_ascii_path: None,  # pylint: disable=unused-argument  # files exist first
+) -> list[tuple[str, str, int]]:
+    """The rule, path and line of each finding in the non-ASCII files."""
+    return [
+        ("sample-error", "valid/módulo/errör.py", 4),
+        ("sample-warning", "valid/módulo/wärning.py", 2),
+        ("sample-warning", "valid/módulo/ünïcode.py", 1),
+    ]
+
+
+@pytest.fixture
 def _write_stale_sarif_report(sarif_path: Path) -> None:
     sarif_path.parent.mkdir()
     sarif_path.write_text("stale", encoding="utf-8")
