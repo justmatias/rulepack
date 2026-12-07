@@ -83,6 +83,12 @@ repos:
   # rulepack lints itself with this checkout's code and the packs in .rulepack.toml.
   - repo: local
     hooks:
+      - id: import-linter
+        name: Check package import boundaries
+        entry: uv run --locked lint-imports
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: rulepack-lint
         name: rulepack lint (ast-grep scan of the staged files)
         entry: uv run --frozen rulepack lint --only scan --files
