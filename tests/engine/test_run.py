@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.engine.run import find_tool
+from rulepack.engine import find_tool
 
 
 def test_find_tool_returns_bundled_ast_grep_when_it_is_installed() -> None:

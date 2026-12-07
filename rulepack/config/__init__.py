@@ -1,6 +1,8 @@
-from rulepack.config.project_paths import CONFIG_FILE_NAME
-from rulepack.config.resolve import ConfigError, resolve_config
-from rulepack.config.settings import (
+from rulepack.errors import ConfigError
+
+from .project_paths import CONFIG_FILE_NAME, find_config_path, find_git_root
+from .resolve import LOCK_FILE_NAME, read_toml, resolve_config
+from .settings import (
     GitSource,
     PackOverrides,
     PackSource,
@@ -12,6 +14,7 @@ from rulepack.config.settings import (
 
 __all__ = [
     "CONFIG_FILE_NAME",
+    "LOCK_FILE_NAME",
     "ConfigError",
     "GitSource",
     "PackOverrides",
@@ -20,5 +23,8 @@ __all__ = [
     "ProjectConfig",
     "ResolvedConfig",
     "StrictModel",
+    "find_config_path",
+    "find_git_root",
+    "read_toml",
     "resolve_config",
 ]

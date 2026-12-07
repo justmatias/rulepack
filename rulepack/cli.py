@@ -1,8 +1,10 @@
 import argparse
 import importlib
-import importlib.metadata
 import logging
 import sys
+
+from .errors import ConfigError
+from .version import PrintVersion
 
 logger = logging.getLogger(__name__)
 
@@ -12,6 +14,7 @@ COMMANDS = {
     "init": "rulepack.init.cli",
     "lint": "rulepack.lint.cli",
     "packs": "rulepack.packs.cli",
+    "version": "rulepack.version.cli",
 }
 
 
@@ -25,15 +28,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--version",
-        action="version",
-        version=f"rulepack {importlib.metadata.version('rulepack')}",
+        action=PrintVersion,
+        nargs=0,
+        help="show program's version number and exit",
     )
     parser.add_argument("command", choices=COMMANDS)
     parsed = parser.parse_args(arguments[:1])
     command = importlib.import_module(COMMANDS[parsed.command])
-    config = importlib.import_module("rulepack.config")
     try:
         return int(command.main(arguments[1:]))
-    except config.ConfigError as error:
+    except ConfigError as error:
         logger.error("rulepack: %s", error)
         return 2

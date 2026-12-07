@@ -11,17 +11,18 @@ from rulepack.config import (
     StrictModel,
     resolve_config,
 )
-from rulepack.packs.lock import Lock, read_lock, write_lock
-from rulepack.packs.manifest import load_manifest
-from rulepack.packs.preview import render_update_preview
-from rulepack.packs.selection import (
+
+from .lock import Lock, read_lock, write_lock
+from .manifest import load_manifest
+from .preview import render_update_preview
+from .selection import (
     add_packs,
     add_source_option,
     configure_sources,
     remove_packs,
 )
-from rulepack.packs.sources import lock_sources, resolve_source
-from rulepack.packs.upgrade import upgrade_sources
+from .sources import lock_sources, resolve_source
+from .upgrade import upgrade_sources
 
 logger = logging.getLogger(__name__)
 

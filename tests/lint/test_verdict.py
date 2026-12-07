@@ -1,5 +1,5 @@
-from rulepack.engine.outcome import EngineError, Finding
-from rulepack.lint.verdict import judge_scan
+from rulepack.engine import EngineError, Finding
+from rulepack.lint import judge_scan
 
 
 def test_scan_passes_when_it_found_nothing() -> None:

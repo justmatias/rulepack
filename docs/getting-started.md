@@ -8,7 +8,7 @@ You need [`uv`](https://docs.astral.sh/uv/) and git.
 
 ```bash
 uv tool install rulepack
-rulepack --version
+rulepack version
 ```
 
 Or run any command without installing, with `uvx rulepack <command>`.

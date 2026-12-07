@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.cli import main
+from rulepack import cli
 
 from .helpers import (
     SAMPLE_REPOSITORY,
@@ -49,7 +49,7 @@ def run_rulepack(
             with monkeypatch.context() as invocation:
                 invocation.chdir(working_directory)
                 invocation.setattr(root_logger, "handlers", [])
-                return_code = main(cli_arguments)
+                return_code = cli.main(cli_arguments)
         except SystemExit as error:
             assert isinstance(error.code, int)
             return_code = error.code
@@ -213,3 +213,8 @@ def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
         "message: Local rule\nrule: {pattern: never_called()}\n",
         encoding="utf-8",
     )
+
+
+@pytest.fixture(params=[["--help"], ["version", "--help"]])
+def help_arguments(request: pytest.FixtureRequest) -> list[str]:
+    return request.param

@@ -4,18 +4,16 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from rulepack.config.project_paths import find_config_path, find_git_root
-from rulepack.config.settings import PathSource, ProjectConfig, ResolvedConfig, Source
+from rulepack.errors import ConfigError
+
+from .project_paths import find_config_path, find_git_root
+from .settings import PathSource, ProjectConfig, ResolvedConfig, Source
 
 # Keys whose values are paths (or lists of paths) relative to the config file.
 PATH_KEYS = {"checks_dir", "fixtures.invalid"}
 # Tables kept whole: their keys are names the user chose, not config keys.
 OPAQUE_KEYS = {"sources", "pack_overrides.severity"}
 LOCK_FILE_NAME = "rulepack.lock"
-
-
-class ConfigError(Exception):
-    pass
 
 
 def read_toml(path: Path) -> dict[str, Any]:

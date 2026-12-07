@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.init.cli import main as run_init_command
-from tests.init.helpers import TerminalInput, UnusableConfig
+from rulepack.init import cli
+
+from .helpers import TerminalInput, UnusableConfig
 
 
 @pytest.fixture
@@ -33,7 +34,7 @@ def run_init_in_terminal(
 
     def run(*arguments: str, answers: str) -> int:
         monkeypatch.setattr(sys, "stdin", TerminalInput(answers))
-        return run_init_command(list(arguments))
+        return cli.main(list(arguments))
 
     return run
 

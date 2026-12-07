@@ -4,11 +4,10 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from rulepack.config.project_paths import CONFIG_FILE_NAME
-from rulepack.config.resolve import flatten, resolve_config
-from rulepack.config.settings import ResolvedConfig
-
+from .project_paths import CONFIG_FILE_NAME
+from .resolve import flatten, resolve_config
 from .rules import describe_rules
+from .settings import ResolvedConfig
 
 
 def display_value(value: Any, root: Path) -> Any:

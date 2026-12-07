@@ -1,7 +1,7 @@
 import logging
 from pathlib import Path
 
-from rulepack.lint.cli import main
+from rulepack.lint import cli
 
 
 def find_user_rules() -> Path | None:
@@ -11,4 +11,4 @@ def find_user_rules() -> Path | None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    raise SystemExit(main(user_rules=find_user_rules()))
+    raise SystemExit(cli.main(user_rules=find_user_rules()))

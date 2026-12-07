@@ -3,7 +3,7 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
-from tests.helpers import publish_source, write_source
+from tests import publish_source, write_source
 
 
 def test_round_trip_preserves_config_when_managing_pack_selection(

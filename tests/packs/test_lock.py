@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.packs.lock import Lock, LockEntry, read_lock, write_lock
+from rulepack.packs import Lock, LockEntry, read_lock, write_lock
 
 
 def test_lock_reads_back_what_it_wrote_when_names_and_urls_are_not_ascii(

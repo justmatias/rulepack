@@ -11,11 +11,8 @@ from rulepack.config import (
     ProjectConfig,
     ResolvedConfig,
     StrictModel,
+    read_toml,
 )
-from rulepack.config.resolve import read_toml
-from rulepack.packs.fetch import fetch_commit, resolve_ref
-from rulepack.packs.lock import Lock, LockEntry, read_lock
-from rulepack.packs.manifest import Manifest, load_manifest, resolve_inside
 from rulepack.sgconfig import (
     build_conventional_sgconfig,
     find_sgconfig,
@@ -23,6 +20,10 @@ from rulepack.sgconfig import (
     read_rule_documents,
     read_sgconfig,
 )
+
+from .fetch import fetch_commit, resolve_ref
+from .lock import Lock, LockEntry, read_lock
+from .manifest import Manifest, load_manifest, resolve_inside
 
 LOCK_COMMAND = "run `rulepack packs lock`"
 

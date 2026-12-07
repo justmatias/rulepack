@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 
 from rulepack.config import resolve_config
-from rulepack.hook.cli import lint_within_budget
-from tests.helpers import run_git
+from rulepack.hook import cli
+from tests import run_git
 
 # The hook keeps its stop marker in the temp directory, so every test isolates it.
 pytestmark = pytest.mark.usefixtures("_isolate_temp_directory")
@@ -467,6 +467,6 @@ def test_lint_does_not_start_when_the_time_budget_is_already_spent(
     config = resolve_config(start=lint_sandbox)
 
     with pytest.raises(subprocess.TimeoutExpired, match="'rulepack lint' timed out"):
-        lint_within_budget(
+        cli.lint_within_budget(
             config=config, arguments=["--only", "scan"], started=-math.inf
         )

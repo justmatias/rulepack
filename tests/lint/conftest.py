@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter
 
-from rulepack.engine.outcome import Finding
-from rulepack.lint.models import StepResult
-from tests.helpers import (
+from rulepack.engine import Finding
+from rulepack.lint import StepResult
+from tests import (
     SAMPLE_CHECKS,
     init_git_repository,
     run_git,

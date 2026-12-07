@@ -8,8 +8,7 @@ from typing import Any
 import yaml
 
 from rulepack.config import ConfigError, PackOverrides, ResolvedConfig, StrictModel
-from rulepack.packs.manifest import resolve_inside
-from rulepack.packs.sources import Pack
+from rulepack.packs import Pack, resolve_inside
 from rulepack.sgconfig import (
     build_conventional_sgconfig,
     find_sgconfig,
