@@ -1,12 +1,19 @@
 import json
+import subprocess
 import tomllib
+from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
 
 def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(
-    run_rulepack, locked_consumer, append_config, lock_text, scan
-):
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    locked_consumer: Path,
+    append_config: Callable[[str], None],
+    lock_text: str,
+    scan: Callable[..., tuple[int, dict]],
+) -> None:
     append_config('\n[pack_overrides]\nseverity = { sample-error = "warning" }\n')
 
     completed = run_rulepack(
@@ -31,8 +38,10 @@ def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(
 
 
 def test_config_explains_why_a_pack_rule_is_inactive_when_disabled(
-    run_rulepack, locked_consumer, append_config
-):
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    locked_consumer: Path,
+    append_config: Callable[[str], None],
+) -> None:
     append_config('\n[pack_overrides]\ndisable = ["sample-error"]\n')
 
     completed = run_rulepack("config", "--rules", working_directory=locked_consumer)
@@ -43,8 +52,8 @@ def test_config_explains_why_a_pack_rule_is_inactive_when_disabled(
 
 @pytest.mark.usefixtures("_write_local_check_with_pack_id")
 def test_config_reports_both_origins_when_a_project_rule_replaces_a_pack_rule(
-    run_rulepack, locked_consumer
-):
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], locked_consumer: Path
+) -> None:
     completed = run_rulepack(
         "config", "--rules", "--json", working_directory=locked_consumer
     )

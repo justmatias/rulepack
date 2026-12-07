@@ -7,7 +7,7 @@ from rulepack.packs.lock import Lock, LockEntry, read_lock, write_lock
 
 def test_lock_reads_back_what_it_wrote_when_names_and_urls_are_not_ascii(
     tmp_path: Path,
-):
+) -> None:
     lock = Lock(
         sources={
             "équipe 😀": LockEntry(
@@ -22,7 +22,9 @@ def test_lock_reads_back_what_it_wrote_when_names_and_urls_are_not_ascii(
     assert read_lock(path) == lock
 
 
-def test_lock_keeps_its_committed_format_when_names_need_quoting(tmp_path: Path):
+def test_lock_keeps_its_committed_format_when_names_need_quoting(
+    tmp_path: Path,
+) -> None:
     lock = Lock(
         sources={
             "zeta": LockEntry(
@@ -52,7 +54,7 @@ def test_lock_keeps_its_committed_format_when_names_need_quoting(tmp_path: Path)
     )
 
 
-def test_write_fails_when_the_folder_is_missing(tmp_path: Path):
+def test_write_fails_when_the_folder_is_missing(tmp_path: Path) -> None:
     path = tmp_path / "missing" / "rulepack.lock"
 
     with pytest.raises(FileNotFoundError):
