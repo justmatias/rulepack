@@ -20,6 +20,27 @@ jobs:
 
 The default `mode` is `full`, and `both` is an alias for `full`. To scan only changed files, set `mode: changed` and check out with `fetch-depth: 0`. The `base-ref` input defaults to `origin/<the pull request's base branch>`. The action also accepts `rulepack-version` (default the action's own ref), `python-version`, and `working-directory`.
 
+## Upload SARIF
+
+Set `sarif-file` to also write the scan's native SARIF report (see [`--sarif`](reference.md#rulepack-lint)). Findings still fail the step, so upload with `if: ${{ !cancelled() }}`. The report contains source snippets of each finding. Run the action from the repo root so the report's paths match the checkout.
+
+```yaml
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: justmatias/rulepack@v0.24.0
+        with:
+          sarif-file: rulepack.sarif
+      - uses: github/codeql-action/upload-sarif@v4
+        if: ${{ !cancelled() }}
+        with:
+          sarif_file: rulepack.sarif
+```
+
+Uploading, filtering findings to the pull request and commenting are the workflow's job, not the action's.
+
 On other CI providers, call the CLI directly.
 
 ```bash

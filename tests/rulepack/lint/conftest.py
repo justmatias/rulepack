@@ -82,6 +82,19 @@ def run_lint(
     return run
 
 
+@pytest.fixture
+def run_detailed_lint(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
+) -> Callable[..., tuple[int, dict]]:
+    def run(*arguments: str) -> tuple[int, dict]:
+        completed = run_rulepack(
+            "lint", "--json-details", *arguments, working_directory=lint_sandbox
+        )
+        return completed.returncode, json.loads(completed.stdout)
+
+    return run
+
+
 @pytest.fixture(
     params=[
         (),
@@ -184,3 +197,101 @@ def _remove_rule_tests_leaving_a_subfolder(lint_sandbox: Path) -> None:
     for path in tests.glob("*.yml"):
         path.unlink()
     (tests / "nested").mkdir()
+
+
+@pytest.fixture
+def sarif_path(lint_sandbox: Path) -> Path:
+    return lint_sandbox / "reports" / "lint.sarif"
+
+
+@pytest.fixture
+def run_sarif_lint(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    lint_sandbox: Path,
+    sarif_path: Path,
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    """Run the scan step, writing its SARIF report to sarif_path."""
+
+    def run(*arguments: str) -> subprocess.CompletedProcess[str]:
+        return run_rulepack(
+            "lint",
+            "--only",
+            "scan",
+            "--sarif",
+            str(sarif_path),
+            *arguments,
+            working_directory=lint_sandbox,
+        )
+
+    return run
+
+
+@pytest.fixture(params=["--json", "--json-details"])
+def json_flag(request: pytest.FixtureRequest) -> str:
+    flag: str = request.param
+    return flag
+
+
+@pytest.fixture(params=["hint", "info", "warning", "error"])
+def _write_function_rule(request: pytest.FixtureRequest, lint_sandbox: Path) -> None:
+    """A rule that fires once on valid/greeting.py, at each enabled severity."""
+    (lint_sandbox / "lint" / "rules" / "function-definition.yml").write_text(
+        f"id: function-definition\nlanguage: Python\nseverity: {request.param}\n"
+        "message: Function found\nrule:\n  kind: function_definition\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _copy_findings_to_non_ascii_path(
+    lint_sandbox: Path, sample_error_file: Path, sample_warning_file: Path
+) -> None:
+    folder = lint_sandbox / "valid" / "módulo"
+    folder.mkdir()
+    shutil.copy(sample_error_file, folder / "errör.py")
+    shutil.copy(sample_warning_file, folder / "wärning.py")
+    (folder / "ünïcode.py").write_text('x = "ñé"; print("ñ")\n', encoding="utf-8")
+
+
+@pytest.fixture
+def non_ascii_finding_locations(
+    _copy_findings_to_non_ascii_path: None,  # pylint: disable=unused-argument  # files exist first
+) -> list[tuple[str, str, int]]:
+    """The rule, path and line of each finding in the non-ASCII files."""
+    return [
+        ("sample-error", "valid/módulo/errör.py", 4),
+        ("sample-warning", "valid/módulo/wärning.py", 2),
+        ("sample-warning", "valid/módulo/ünïcode.py", 1),
+    ]
+
+
+@pytest.fixture
+def _write_stale_sarif_report(sarif_path: Path) -> None:
+    sarif_path.parent.mkdir()
+    sarif_path.write_text("stale", encoding="utf-8")
+
+
+@pytest.fixture
+def _stage_warning_then_clean_working_copy(
+    lint_sandbox: Path, sample_warning_file: Path
+) -> None:
+    """Stage a file with a warning, then remove the warning from the working copy."""
+    target = lint_sandbox / "valid" / "staged.py"
+    shutil.copy(sample_warning_file, target)
+    run_git(lint_sandbox, "add", "valid/staged.py")
+    target.write_text("x = 1\n", encoding="utf-8")
+
+
+@pytest.fixture(
+    params=[
+        '{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "x"}}, "results": [',
+        '{"version": "2.0.0", "runs": [{"results": []}]}',
+        '{"version": "2.1.0", "runs": []}',
+        '{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "x"}}}]}',
+        '{"version": "2.1.0", "runs": [{"results": []}]}',
+    ],
+    ids=["truncated", "old-version", "no-runs", "no-results", "no-tool"],
+)
+def incomplete_sarif_document(request: pytest.FixtureRequest) -> str:
+    document: str = request.param
+    return document

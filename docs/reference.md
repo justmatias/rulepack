@@ -56,6 +56,7 @@ rulepack init [--checks-dir DIR] [--pre-commit] [--ci github] [--poe]
 ```text
 rulepack lint [--changed [--base-ref REF] [--staged] | --files FILE ...]
               [--only STEP ...] [--skip STEP ...] [--json | --json-details]
+              [--sarif FILE]
 ```
 
 | Step | Runs | Skipped when |
@@ -71,6 +72,7 @@ To turn fixture files into rule tests, see [Migrate](migration.md#move-fixtures-
 - **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
 - **All steps run**, even after a failure. The exit code is 1 if any failed, 2 for a usage, config, lock or git error. `--json` prints `{step: {ok, skipped, findings}}`.
 - `--json-details` adds [match ranges and bounded notes](lint.md) to scan findings.
+- **SARIF.** `--sarif FILE` writes ast-grep's native SARIF 2.1.0 report of the scan step to `FILE`, from the same single scan. Any result still fails the scan, at every enabled severity (`hint` and `info` appear as `note`). A skipped scan writes a valid report with no results. Lint removes an old report first, and an ast-grep error or invalid output writes none. `--sarif` needs the scan step and can't be combined with `--json` or `--json-details`. URIs are relative to the folder lint runs in. The report contains source snippets of each finding, so treat it like the code.
 - **Tools.** ast-grep comes from the environment rulepack runs in.
 
 ## Configuration

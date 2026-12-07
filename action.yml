@@ -30,6 +30,13 @@ inputs:
     description: Where to run rulepack lint (the repo root by default).
     required: false
     default: "."
+  sarif-file:
+    description: >-
+      Write the scan's native SARIF 2.1.0 report to this path, relative to
+      working-directory. Findings still fail the scan. Upload the file in a
+      later step. Default: no report.
+    required: false
+    default: ""
 
 runs:
   using: composite
@@ -87,10 +94,14 @@ runs:
         RULEPACK_SOURCE: ${{ steps.resolve.outputs.source }}
         BASE_REF: ${{ steps.resolve.outputs.base-ref }}
         LINT_MODE: ${{ steps.resolve.outputs.mode }}
+        SARIF_FILE: ${{ inputs.sarif-file }}
       run: |
         args=()
         if [[ "$LINT_MODE" == "changed" ]]; then
           args+=(--changed --base-ref "$BASE_REF")
+        fi
+        if [[ -n "$SARIF_FILE" ]]; then
+          args+=(--sarif "$SARIF_FILE")
         fi
         uvx --from "$RULEPACK_SOURCE" rulepack lint "${args[@]}"
 
