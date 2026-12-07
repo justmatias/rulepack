@@ -16,7 +16,7 @@ from rulepack.config import ConfigError, ResolvedConfig, resolve_config
 from rulepack.config.project_paths import find_config_path, find_git_root
 from rulepack.hook.payload import HookPayload
 from rulepack.lint.command import OutputFormat, ScanFinding, StepResult, select_files
-from rulepack.packs.lock import write_text_atomically
+from rulepack.utils.io import write_text_atomically
 
 from .scan import find_user_rules
 

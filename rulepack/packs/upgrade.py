@@ -4,9 +4,10 @@ from typing import NamedTuple
 import tomlkit
 
 from rulepack.config import CONFIG_FILE_NAME, GitSource, ResolvedConfig, StrictModel
+from rulepack.utils.io import write_text_atomically
 
 from .fetch import fetch_clone, list_ref_names
-from .lock import Lock, read_lock, write_lock, write_text_atomically
+from .lock import Lock, read_lock, write_lock
 from .preview import render_source_changes
 from .selection import validate_pack_selection
 from .sources import group_selected_packs, lock_sources

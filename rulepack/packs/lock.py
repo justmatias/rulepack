@@ -1,4 +1,3 @@
-import tempfile
 import tomllib
 from pathlib import Path
 
@@ -6,6 +5,7 @@ import tomlkit
 from pydantic import Field, ValidationError
 
 from rulepack.config import ConfigError, GitSource, StrictModel
+from rulepack.utils.io import write_text_atomically
 
 LOCK_HEADER = "# Written by `rulepack packs lock`. Commit this file.\n\n"
 
@@ -41,21 +41,3 @@ def render_lock(lock: Lock) -> str:
 def write_lock(path: Path, lock: Lock) -> None:
     """Write through a temporary file and a rename; an unchanged lock is not touched."""
     write_text_atomically(path, render_lock(lock))
-
-
-def write_text_atomically(path: Path, text: str) -> None:
-    if path.is_file() and path.read_bytes() == text.encode("utf-8"):
-        return
-    # newline="\n": the same bytes on every OS, so a lock written on Windows
-    # does not churn against one written elsewhere.
-    with tempfile.NamedTemporaryFile(
-        "w",
-        dir=path.parent,
-        delete_on_close=False,
-        encoding="utf-8",
-        newline="\n",
-        suffix=".tmp",
-    ) as pending:
-        pending.write(text)
-        pending.close()
-        Path(pending.name).replace(path)
