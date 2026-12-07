@@ -1,6 +1,8 @@
-from rulepack.config.project_paths import CONFIG_FILE_NAME
-from rulepack.config.resolve import ConfigError, resolve_config
-from rulepack.config.settings import (
+from rulepack.errors import ConfigError
+
+from .project_paths import CONFIG_FILE_NAME
+from .resolve import resolve_config
+from .settings import (
     GitSource,
     PackOverrides,
     PackSource,

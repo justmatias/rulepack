@@ -6,7 +6,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 
 | Command | What it does |
 | --- | --- |
-| `rulepack --version` | Prints the installed version. |
+| `rulepack version` | Prints the installed version. Also available as `rulepack --version`. |
 | `rulepack init` | Scaffolds the layout (below). |
 | `rulepack lint` | Runs the checks (below). |
 | `rulepack packs add SOURCE/PACK ... [--source NAME=URL@REF]` | Selects one or more packs, validates their names against the source manifests and locks the sources. With only `--source`, lists the supplied sources without writing config or lock files. |
