@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -18,7 +19,7 @@ from .helpers import (
 )
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def sample_repository() -> Path:
     return SAMPLE_REPOSITORY
 
@@ -68,14 +69,22 @@ def commit() -> Callable[..., None]:
     return run
 
 
-@pytest.fixture
-def lint_sandbox(sample_repository: Path, tmp_path: Path) -> Path:
-    """A committed git repo with the sample checks, fixtures and config."""
-    sandbox = tmp_path / "sandbox"
+@pytest.fixture(scope="session")
+def committed_lint_repository(
+    sample_repository: Path, tmp_path_factory: pytest.TempPathFactory
+) -> Path:
+    repository = tmp_path_factory.mktemp("lint-template") / "repository"
     shutil.copytree(
-        sample_repository, sandbox, ignore=shutil.ignore_patterns("__pycache__")
+        sample_repository, repository, ignore=shutil.ignore_patterns("__pycache__")
     )
-    return init_git_repository(sandbox)
+    with pytest.MonkeyPatch.context() as environment:
+        environment.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+        return init_git_repository(repository)
+
+
+@pytest.fixture
+def lint_sandbox(committed_lint_repository: Path, tmp_path: Path) -> Path:
+    return shutil.copytree(committed_lint_repository, tmp_path / "sandbox")
 
 
 @pytest.fixture
