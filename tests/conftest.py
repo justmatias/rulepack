@@ -20,6 +20,8 @@ from .helpers import (
     write_source,
 )
 
+SAMPLE_PACKS = {"python-core": ["sample-error"]}
+
 
 @pytest.fixture(scope="session")
 def sample_repository() -> Path:
@@ -131,16 +133,34 @@ def cache_directory(tmp_path: Path) -> Path:
     return tmp_path / "cache" / "rulepack" / "sources"
 
 
+@pytest.fixture(scope="session")
+def published_source_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    template = tmp_path_factory.mktemp("published-source")
+    work = template / "source"
+    bare = template / "source.git"
+    write_source(work, SAMPLE_PACKS)
+    with pytest.MonkeyPatch.context() as environment:
+        environment.setenv("GIT_CONFIG_GLOBAL", devnull)
+        publish_source(work, bare)
+        run_git(work, "remote", "set-url", "origin", "../source.git")
+        run_git(bare, "remote", "remove", "origin")
+    return template
+
+
 @pytest.fixture
 def source_work(tmp_path: Path) -> Path:
     work = tmp_path / "source"
-    write_source(work, {"python-core": ["sample-error"]})
+    write_source(work, SAMPLE_PACKS)
     return work
 
 
 @pytest.fixture
-def source_url(tmp_path: Path, source_work: Path) -> str:
-    return publish_source(source_work, tmp_path / "source.git")
+def source_url(source_work: Path, published_source_template: Path) -> str:
+    shutil.copytree(published_source_template / "source" / ".git", source_work / ".git")
+    bare = shutil.copytree(
+        published_source_template / "source.git", source_work.with_suffix(".git")
+    )
+    return bare.as_uri()
 
 
 @pytest.fixture
