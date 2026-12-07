@@ -2,6 +2,75 @@
 
 <!-- version list -->
 
+## v0.25.0 (2026-12-07)
+
+### Bug Fixes
+
+- Use native coordinates for detailed diagnostics
+  ([#123](https://github.com/justmatias/rulepack/pull/123),
+  [`b1064d7`](https://github.com/justmatias/rulepack/commit/b1064d7e4ea9f1962f8874c5a266895934a5a577))
+
+- **hook**: Show the ast-grep error when a rule cannot load
+  ([#123](https://github.com/justmatias/rulepack/pull/123),
+  [`b1064d7`](https://github.com/justmatias/rulepack/commit/b1064d7e4ea9f1962f8874c5a266895934a5a577))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#123](https://github.com/justmatias/rulepack/pull/123),
+  [`b1064d7`](https://github.com/justmatias/rulepack/commit/b1064d7e4ea9f1962f8874c5a266895934a5a577))
+
+### Documentation
+
+- List the hook notes flag in the reference
+  ([#123](https://github.com/justmatias/rulepack/pull/123),
+  [`b1064d7`](https://github.com/justmatias/rulepack/commit/b1064d7e4ea9f1962f8874c5a266895934a5a577))
+
+### Features
+
+- Report precise match ranges in agent hooks
+  ([#123](https://github.com/justmatias/rulepack/pull/123),
+  [`b1064d7`](https://github.com/justmatias/rulepack/commit/b1064d7e4ea9f1962f8874c5a266895934a5a577))
+
+### Refactoring
+
+- Simplify diagnostic formatting after review
+  ([#123](https://github.com/justmatias/rulepack/pull/123),
+  [`b1064d7`](https://github.com/justmatias/rulepack/commit/b1064d7e4ea9f1962f8874c5a266895934a5a577))
+
+- **lint**: Define scan modes as an enum ([#123](https://github.com/justmatias/rulepack/pull/123),
+  [`b1064d7`](https://github.com/justmatias/rulepack/commit/b1064d7e4ea9f1962f8874c5a266895934a5a577))
+
+- **lint**: Parse match ranges once and pick fields at output
+  ([#123](https://github.com/justmatias/rulepack/pull/123),
+  [`b1064d7`](https://github.com/justmatias/rulepack/commit/b1064d7e4ea9f1962f8874c5a266895934a5a577))
+
+### Testing
+
+- Cover one diagnostic output behavior per test
+  ([#123](https://github.com/justmatias/rulepack/pull/123),
+  [`b1064d7`](https://github.com/justmatias/rulepack/commit/b1064d7e4ea9f1962f8874c5a266895934a5a577))
+
+- Move test annotations out of the diagnostics change
+  ([#123](https://github.com/justmatias/rulepack/pull/123),
+  [`b1064d7`](https://github.com/justmatias/rulepack/commit/b1064d7e4ea9f1962f8874c5a266895934a5a577))
+
+- Require type annotations in test functions
+  ([#123](https://github.com/justmatias/rulepack/pull/123),
+  [`b1064d7`](https://github.com/justmatias/rulepack/commit/b1064d7e4ea9f1962f8874c5a266895934a5a577))
+
+- Require type annotations in test functions
+  ([#125](https://github.com/justmatias/rulepack/pull/125),
+  [`460e088`](https://github.com/justmatias/rulepack/commit/460e088a6a2d9ff2f53c0672b04ab7b41ea3af54))
+
+- Type fixture callables with Callable instead of Protocols
+  ([#123](https://github.com/justmatias/rulepack/pull/123),
+  [`b1064d7`](https://github.com/justmatias/rulepack/commit/b1064d7e4ea9f1962f8874c5a266895934a5a577))
+
+- Type fixture callables with Callable instead of Protocols
+  ([#125](https://github.com/justmatias/rulepack/pull/125),
+  [`460e088`](https://github.com/justmatias/rulepack/commit/460e088a6a2d9ff2f53c0672b04ab7b41ea3af54))
+
+
 ## v0.24.0 (2026-12-05)
 
 ### Bug Fixes
