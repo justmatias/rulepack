@@ -1,7 +1,7 @@
 from pathlib import Path
 from urllib.parse import unquote
 
-from rulepack.lint.sarif import SarifLog
+from rulepack.engine.sarif import SarifLog
 
 
 def read_sarif_results(path: Path) -> list[dict]:

@@ -6,7 +6,7 @@ from typing import Any
 import yaml
 
 from rulepack.config import ConfigError, ResolvedConfig, StrictModel
-from rulepack.lint.command import LintError, find_tool, run_tool
+from rulepack.engine.run import ToolNotFoundError, find_tool, run_tool
 from rulepack.lint.merged_sgconfig import (
     apply_pack_severity,
     collect_pack_checks,
@@ -30,12 +30,20 @@ class RuleDescription(StrictModel):
 def inspect_rule_severities(sgconfig: Path, root: Path) -> dict[str, str]:
     try:
         executable = find_tool("ast-grep")
-    except LintError as error:
+    except ToolNotFoundError as error:
         raise ConfigError(str(error)) from error
     with tempfile.TemporaryDirectory(prefix="rulepack-inspect-") as empty:
         result = run_tool(
-            [executable, "scan", "-c", str(sgconfig), "--inspect", "entity", empty],
-            root,
+            command=[
+                executable,
+                "scan",
+                "-c",
+                str(sgconfig),
+                "--inspect",
+                "entity",
+                empty,
+            ],
+            root=root,
             capture_output=True,
         )
     if result.returncode:

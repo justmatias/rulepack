@@ -1,0 +1,42 @@
+from typing import ClassVar
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class Finding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    file: str | None
+    line: int
+    rule: str | None
+    severity: str | None
+    message: str | None
+    column: int | None = Field(
+        default=None, description="One-based start column, in Unicode code points."
+    )
+    end_line: int | None = Field(default=None, description="One-based end line.")
+    end_column: int | None = Field(
+        default=None, description="One-based exclusive end column, in code points."
+    )
+    note: str | None = Field(
+        default=None, description="The rule author's note, flattened and capped."
+    )
+
+    # `--json` leaves these out, so its findings keep their original keys.
+    DETAIL_FIELDS: ClassVar[frozenset[str]] = frozenset({
+        "column",
+        "end_line",
+        "end_column",
+        "note",
+    })
+
+
+class EngineError(BaseModel):
+    """ast-grep could not finish the scan, so its findings are not the full set."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    messages: list[str] = Field(description="What ast-grep or rulepack reported.")
+
+
+type ScanOutcome = list[Finding] | EngineError
