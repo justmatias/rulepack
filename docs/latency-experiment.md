@@ -16,7 +16,7 @@ uses a populated cache. The same 20-file working-tree workload is used for
 both so that the pack-cache effect can be compared directly. Hook measurements
 exercise the actual post-edit subprocess path in a single project.
 
-Set `RULEPACK_TIMING_ENABLED=1` on the CLI or hook to emit
+Set `RULEPACK_TIMING_ENABLED=true` on the CLI or hook to emit
 `rulepack timing <phase> <milliseconds>` lines to stderr. Phases cover config
 resolution, pack loading, construction of the merged ast-grep configuration,
 and wall time inside the ast-grep subprocess call. The engine phase includes

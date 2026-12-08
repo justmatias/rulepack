@@ -138,7 +138,7 @@ def measure_invocation(
 ) -> tuple[subprocess.CompletedProcess[str], float]:
     environment = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     if timed:
-        environment["RULEPACK_TIMING_ENABLED"] = "1"
+        environment["RULEPACK_TIMING_ENABLED"] = "true"
     else:
         environment.pop("RULEPACK_TIMING_ENABLED", None)
     with tempfile.TemporaryDirectory() if cold else nullcontext() as directory:
