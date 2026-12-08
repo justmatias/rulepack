@@ -14,7 +14,7 @@ You need [`uv`](https://docs.astral.sh/uv/) and Git.
 git clone https://github.com/justmatias/rulepack
 cd rulepack
 uv sync                     # dev dependencies
-uv run pre-commit install   # installs the pre-commit and the commit-msg hooks
+uv run pre-commit install   # installs the pre-commit hooks
 ```
 
 ## Make a change
@@ -25,10 +25,8 @@ uv run pre-commit install   # installs the pre-commit and the commit-msg hooks
 
    ```bash
    uv run poe lint   # every pre-commit hook on every file
-   uv run poe test   # pytest with coverage (100% minimum), skipping the slow tests
+   uv run poe test   # pytest with coverage (100% minimum)
    ```
-
-   CI also runs the slow tests (`uv run pytest -m slow`), which install rulepack from scratch.
 
 4. Open the pull request and fill in the template.
 
@@ -38,7 +36,7 @@ Run `uv run poe docs` for a strict build or `uv run poe docs-serve` for a live p
 
 ## Commits and pull request titles
 
-Commit subjects and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope)!: summary`, in the imperative mood, at most 72 characters, with no trailing period. The `commit-msg` hook checks commits and the `PR title` workflow checks titles.
+Commit subjects and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope)!: summary`, in the imperative mood, at most 72 characters, with no trailing period. The `PR title` workflow checks titles.
 
 Pull requests are squash-merged, so the title becomes the commit on `main` and decides the release (below). Write it for the changelog: say what changes for someone using rulepack.
 

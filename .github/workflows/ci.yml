@@ -19,8 +19,6 @@ jobs:
         python-version: ["3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
@@ -43,27 +41,6 @@ jobs:
           uvx --from check-jsonschema==0.39.0 check-jsonschema
           --schemafile https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json
           "$RUNNER_TEMP/rulepack.sarif"
-
-      # commit-msg hooks don't run with --all-files: check every commit the PR
-      # adds, one message at a time, with the same command as the hook.
-      - name: Check the PR's commit messages
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          # The mstack-commit-msg rev in .pre-commit-config.yaml.
-          MSTACK_VERSION: v6.7.1
-        run: |
-          message="$RUNNER_TEMP/commit-message"
-          failed=0
-          for sha in $(git rev-list "$BASE_SHA..$HEAD_SHA"); do
-            git log -1 --format=%B "$sha" > "$message"
-            if ! uvx --from "git+https://github.com/justmatias/mstack@${MSTACK_VERSION}" mstack commit-msg "$message"; then
-              echo "commit $sha has a non-conventional message" >&2
-              failed=1
-            fi
-          done
-          exit "$failed"
 
       - name: Build documentation
         if: matrix.python-version == '3.12'
