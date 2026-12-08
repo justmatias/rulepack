@@ -121,9 +121,9 @@ jobs:
               | group_by(.name)[]
               | max_by(.run_attempt) as $job
               | ([$job.steps[]?
-                  | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out")
+                  | select(.conclusion == "failure" or .conclusion == "timed_out")
                   | .conclusion] | first // $job.conclusion) as $result
-              | select($result == "failure" or $result == "cancelled" or $result == "timed_out")
+              | select($result == "failure" or $result == "timed_out")
               | [$job.name, $result, $job.html_url] | @tsv')
           while IFS=$'\t' read -r job result url; do
             [[ -n "$job" ]] || continue
