@@ -14,7 +14,7 @@ You need [`uv`](https://docs.astral.sh/uv/) and Git.
 git clone https://github.com/justmatias/rulepack
 cd rulepack
 uv sync                     # dev dependencies
-uv run pre-commit install   # installs the pre-commit and the commit-msg hooks
+uv run pre-commit install   # installs the pre-commit hooks
 ```
 
 ## Make a change
@@ -38,7 +38,7 @@ Run `uv run poe docs` for a strict build or `uv run poe docs-serve` for a live p
 
 ## Commits and pull request titles
 
-Commit subjects and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope)!: summary`, in the imperative mood, at most 72 characters, with no trailing period. The `commit-msg` hook checks commits and the `PR title` workflow checks titles.
+Commit subjects and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope)!: summary`, in the imperative mood, at most 72 characters, with no trailing period. The `PR title` workflow checks titles.
 
 Pull requests are squash-merged, so the title becomes the commit on `main` and decides the release (below). Write it for the changelog: say what changes for someone using rulepack.
 

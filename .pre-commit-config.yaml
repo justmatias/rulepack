@@ -1,10 +1,5 @@
 # tests/fixtures/ is a sample repo with deliberate violations for the checks to
 # catch, so the Python linters skip it.
-# `pre-commit install` installs both the pre-commit and the commit-msg hooks. Hooks
-# run at the pre-commit stage unless they say otherwise.
-default_install_hook_types: [pre-commit, commit-msg]
-default_stages: [pre-commit]
-
 repos:
   - repo: https://github.com/abravalheri/validate-pyproject
     rev: 'v0.27'
@@ -98,9 +93,3 @@ repos:
         entry: uv run --frozen rulepack lint --only scan --files
         language: system
         types: [python]
-
-  # rulepack does not check commit messages; mstack's hook still does.
-  - repo: https://github.com/justmatias/mstack
-    rev: v6.7.1
-    hooks:
-      - id: mstack-commit-msg
