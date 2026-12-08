@@ -12,7 +12,7 @@ from pathlib import Path
 from time import perf_counter
 
 from rulepack.engine import find_tool
-from rulepack.utils import TIMING_PREFIX, TIMING_VARIABLE
+from rulepack.utils import TIMING_PREFIX
 
 SAMPLES = 30
 CLI = [sys.executable, "-B", "-m", "rulepack"]
@@ -138,9 +138,9 @@ def measure_invocation(
 ) -> tuple[subprocess.CompletedProcess[str], float]:
     environment = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     if timed:
-        environment[TIMING_VARIABLE] = "1"
+        environment["RULEPACK_TIMINGS"] = "1"
     else:
-        environment.pop(TIMING_VARIABLE, None)
+        environment.pop("RULEPACK_TIMINGS", None)
     with tempfile.TemporaryDirectory() if cold else nullcontext() as directory:
         if directory is not None:
             environment = {**environment, "XDG_CACHE_HOME": directory}

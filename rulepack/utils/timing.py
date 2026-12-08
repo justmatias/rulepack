@@ -10,7 +10,7 @@ TIMING_PREFIX = "rulepack timing "
 
 @contextmanager
 def measure_phase(name: str) -> Generator[None, None, None]:
-    if runtime_settings.timings != "1":
+    if runtime_settings.RULEPACK_TIMINGS != "1":
         yield
         return
     started = perf_counter()
