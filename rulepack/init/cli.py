@@ -96,7 +96,9 @@ def plan_layout(
     root: Path, checks_dir: str | None, sources: list[SourceArgument]
 ) -> list[PlannedFile]:
     """The config, plus a local checks folder when the repo keeps its own checks."""
-    local_checks = f'checks_dir = "{checks_dir}"\n\n' if checks_dir else ""
+    local_checks = (
+        tomlkit.dumps({"checks_dir": checks_dir}) + "\n" if checks_dir else ""
+    )
     config = plan_new_file(
         root / CONFIG_FILE_NAME,
         render_template(
