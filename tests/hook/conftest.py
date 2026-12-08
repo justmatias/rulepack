@@ -76,6 +76,16 @@ def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
 
 
 @pytest.fixture
+def _enable_timings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RULEPACK_TIMING_ENABLED", "true")
+
+
+@pytest.fixture
+def _unset_timings(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("RULEPACK_TIMING_ENABLED", raising=False)
+
+
+@pytest.fixture
 def bare_except_source() -> str:
     return "try:\n    value = 1\nexcept:\n    raise\n"
 

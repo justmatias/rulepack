@@ -52,6 +52,7 @@ nav:
       - Configuration: configuration.md
       - Pack sources and the lockfile: packs.md
       - Run checks: lint.md
+      - Profile lint and hooks: latency-experiment.md
       - Write checks for your repo: own-checks.md
       - Scaffold a repository: init.md
       - Write a pack: writing-a-pack.md

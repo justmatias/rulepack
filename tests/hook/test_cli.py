@@ -36,6 +36,66 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
     }
 
 
+@pytest.mark.usefixtures("_enable_timings")
+def test_post_edit_preserves_findings_when_timings_are_enabled(
+    lint_sandbox: Path,
+    violating_target: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_hook(
+        lint_sandbox, "post-edit", tool_input={"file_path": violating_target.name}
+    )
+
+    assert (result.returncode, result.stdout) == (2, "")
+    expected_finding = (
+        "target.py:3:1-4:10: sample-error: "
+        "Sample error check: name the exception instead of a bare `except:`"
+    )
+    assert [
+        line
+        for line in result.stderr.splitlines()
+        if not line.startswith("rulepack timing ")
+    ] == [expected_finding]
+
+
+@pytest.mark.usefixtures("_enable_timings")
+def test_post_edit_reports_all_phases_when_timings_are_enabled(
+    lint_sandbox: Path,
+    violating_target: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_hook(
+        lint_sandbox, "post-edit", tool_input={"file_path": violating_target.name}
+    )
+
+    timings = [
+        line.removeprefix("rulepack timing ").split()
+        for line in result.stderr.splitlines()
+        if line.startswith("rulepack timing ")
+    ]
+    assert {phase for phase, _ in timings} == {
+        "config",
+        "packs",
+        "merged_config",
+        "engine",
+    }
+    assert all(float(milliseconds) >= 0 for _, milliseconds in timings)
+
+
+@pytest.mark.usefixtures("_unset_timings")
+def test_post_edit_omits_timing_phases_when_timings_are_unset(
+    lint_sandbox: Path,
+    violating_target: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_hook(
+        lint_sandbox, "post-edit", tool_input={"file_path": violating_target.name}
+    )
+
+    assert result.returncode == 2
+    assert "rulepack timing " not in result.stderr
+
+
 @pytest.mark.usefixtures(
     "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
 )

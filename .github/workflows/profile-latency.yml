@@ -1,0 +1,45 @@
+name: Latency experiment
+
+on:
+  push:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-python-env
+        with:
+          python-version: "3.12"
+      - name: Measure latency
+        shell: bash
+        run: uv run --frozen python scripts/profile_latency.py | tee latency.jsonl
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: latency-${{ matrix.os }}
+          path: latency.jsonl
+          overwrite: true
+
+  report-regressions:
+    needs: profile
+    runs-on: ubuntu-latest
+    concurrency: latency-regression-issues
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Report sustained latency regressions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/report_latency_regressions.py
