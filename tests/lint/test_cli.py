@@ -372,6 +372,21 @@ def test_lint_uses_checks_dir_sgconfig_when_it_exists(
     assert report["test"]["skipped"] == "the sgconfig has no rule tests"
 
 
+def test_rule_tests_skip_when_unquoted_on_directory_is_empty(
+    tmp_path: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    checks_dir = tmp_path / "lint"
+    (checks_dir / "on").mkdir(parents=True)
+    (checks_dir / "sgconfig.yml").write_text(
+        "ruleDirs: []\ntestConfigs:\n  - testDir: on\n", encoding="utf-8"
+    )
+
+    completed = run_rulepack("lint", "--only", "test", working_directory=tmp_path)
+
+    assert completed.returncode == 0, completed.stderr
+    assert "test skipped (the sgconfig has no rule tests)" in completed.stderr
+
+
 @pytest.mark.usefixtures("_nest_failing_rule_test")
 def test_rule_tests_fail_when_a_failing_test_is_in_a_subfolder(
     run_lint: Callable[..., tuple[int, dict]],
