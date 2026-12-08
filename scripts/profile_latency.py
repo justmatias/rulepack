@@ -27,6 +27,7 @@ def git(root: Path, *arguments: str) -> str:
 
 def commit_fixture(root: Path) -> None:
     git(root, "init", "-q")
+    git(root, "config", "core.autocrlf", "false")
     git(root, "add", ".")
     git(
         root,
@@ -110,22 +111,19 @@ def read_result(
 def build_invocation(
     *, root: Path, count: int, mode: str
 ) -> tuple[list[str], str | None]:
+    lint = [*CLI, "lint", "--only", "scan", "--json"]
+    if mode == "staged":
+        return [*lint, "--changed", "--staged"], None
     paths = [f"sample_{index}.py" for index in range(count)]
-    payload = None
-    command = [*CLI, "lint", "--only", "scan", "--json"]
-    if mode == "hook":
-        command = [*CLI, "hook", "post-edit"]
-        patch = "\n".join(f"*** Update File: {path}" for path in paths)
-        payload = json.dumps({
-            "cwd": str(root),
-            "tool_name": "apply_patch",
-            "tool_input": {"command": patch},
-        })
-    elif mode == "staged":
-        command.extend(["--changed", "--staged"])
-    else:
-        command.extend(["--files", *paths])
-    return command, payload
+    if mode != "hook":
+        return [*lint, "--files", *paths], None
+    patch = "\n".join(f"*** Update File: {path}" for path in paths)
+    payload = json.dumps({
+        "cwd": str(root),
+        "tool_name": "apply_patch",
+        "tool_input": {"command": patch},
+    })
+    return [*CLI, "hook", "post-edit"], payload
 
 
 def measure_invocation(
