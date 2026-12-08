@@ -2,6 +2,78 @@
 
 <!-- version list -->
 
+## v0.27.0 (2026-12-08)
+
+### Bug Fixes
+
+- **lint**: Preserve unquoted rule test directory names
+  ([#148](https://github.com/justmatias/rulepack/pull/148),
+  [`79df5eb`](https://github.com/justmatias/rulepack/commit/79df5ebef24de0b74f395680084f6fa26c98edc6))
+
+### Build System
+
+- Enforce package import boundaries ([#134](https://github.com/justmatias/rulepack/pull/134),
+  [`16e80e6`](https://github.com/justmatias/rulepack/commit/16e80e608a53010be4990140c467a2cf0ea4b961))
+
+### Features
+
+- **cli**: Add a version command with lazy metadata lookup
+  ([#133](https://github.com/justmatias/rulepack/pull/133),
+  [`7cb1994`](https://github.com/justmatias/rulepack/commit/7cb1994f958aa75721d1c9741a507f2032b74552))
+
+- **cli**: Add a version subcommand ([#133](https://github.com/justmatias/rulepack/pull/133),
+  [`7cb1994`](https://github.com/justmatias/rulepack/commit/7cb1994f958aa75721d1c9741a507f2032b74552))
+
+### Performance Improvements
+
+- **cli**: Defer package version lookup until requested
+  ([#133](https://github.com/justmatias/rulepack/pull/133),
+  [`7cb1994`](https://github.com/justmatias/rulepack/commit/7cb1994f958aa75721d1c9741a507f2032b74552))
+
+- **lint**: Resolve pack rule selection once
+  ([#149](https://github.com/justmatias/rulepack/pull/149),
+  [`09c02bd`](https://github.com/justmatias/rulepack/commit/09c02bd549dee01c7dbaaae5f30a566bb2497562))
+
+### Refactoring
+
+- Use public package imports across the repository
+  ([#133](https://github.com/justmatias/rulepack/pull/133),
+  [`7cb1994`](https://github.com/justmatias/rulepack/commit/7cb1994f958aa75721d1c9741a507f2032b74552))
+
+- **cli**: Import the version action from its package
+  ([#133](https://github.com/justmatias/rulepack/pull/133),
+  [`7cb1994`](https://github.com/justmatias/rulepack/commit/7cb1994f958aa75721d1c9741a507f2032b74552))
+
+### Testing
+
+- Avoid overlapping fixture imports ([#137](https://github.com/justmatias/rulepack/pull/137),
+  [`a776840`](https://github.com/justmatias/rulepack/commit/a776840909159da1a6951fe10f71f7d01ab96c9f))
+
+- Copy a committed lint sandbox per test ([#137](https://github.com/justmatias/rulepack/pull/137),
+  [`a776840`](https://github.com/justmatias/rulepack/commit/a776840909159da1a6951fe10f71f7d01ab96c9f))
+
+- Flatten tests/rulepack into tests ([#132](https://github.com/justmatias/rulepack/pull/132),
+  [`a568eca`](https://github.com/justmatias/rulepack/commit/a568ecacc4225659a803f6a113aabb3579bfe19e))
+
+- Reuse published pack sources to speed up fixtures
+  ([#138](https://github.com/justmatias/rulepack/pull/138),
+  [`8f915be`](https://github.com/justmatias/rulepack/commit/8f915be3fd132cb464004bf824c2cf316fc0fd8b))
+
+- Run CLI assertions in the pytest process ([#136](https://github.com/justmatias/rulepack/pull/136),
+  [`45d2122`](https://github.com/justmatias/rulepack/commit/45d2122305bcad700334486383f7320138bcd910))
+
+- Run the coverage suite in parallel ([#131](https://github.com/justmatias/rulepack/pull/131),
+  [`6efc21d`](https://github.com/justmatias/rulepack/commit/6efc21df106943c337821b387d71179973b68423))
+
+- **cli**: Follow repository rules for help tests
+  ([#133](https://github.com/justmatias/rulepack/pull/133),
+  [`7cb1994`](https://github.com/justmatias/rulepack/commit/7cb1994f958aa75721d1c9741a507f2032b74552))
+
+- **cli**: Format the help startup regression
+  ([#133](https://github.com/justmatias/rulepack/pull/133),
+  [`7cb1994`](https://github.com/justmatias/rulepack/commit/7cb1994f958aa75721d1c9741a507f2032b74552))
+
+
 ## v0.26.0 (2026-12-07)
 
 ### Chores
