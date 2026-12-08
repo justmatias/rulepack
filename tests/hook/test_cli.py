@@ -36,10 +36,16 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
     }
 
 
-def test_post_edit_preserves_findings_when_timing_setting_changes(
-    post_edit_timing_result: subprocess.CompletedProcess[str],
+@pytest.mark.usefixtures("_enable_timings")
+def test_post_edit_preserves_findings_when_timings_are_enabled(
+    lint_sandbox: Path,
+    violating_target: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    result = post_edit_timing_result
+    result = run_hook(
+        lint_sandbox, "post-edit", tool_input={"file_path": violating_target.name}
+    )
+
     assert (result.returncode, result.stdout) == (2, "")
     expected_finding = (
         "target.py:3:1-4:10: sample-error: "
@@ -52,20 +58,42 @@ def test_post_edit_preserves_findings_when_timing_setting_changes(
     ] == [expected_finding]
 
 
-def test_post_edit_reports_expected_phases_when_timing_setting_changes(
-    post_edit_timing_result: subprocess.CompletedProcess[str],
-    timings_requested: bool,
+@pytest.mark.usefixtures("_enable_timings")
+def test_post_edit_reports_all_phases_when_timings_are_enabled(
+    lint_sandbox: Path,
+    violating_target: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
+    result = run_hook(
+        lint_sandbox, "post-edit", tool_input={"file_path": violating_target.name}
+    )
+
     timings = [
         line.removeprefix("rulepack timing ").split()
-        for line in post_edit_timing_result.stderr.splitlines()
+        for line in result.stderr.splitlines()
         if line.startswith("rulepack timing ")
     ]
-    expected_phases = (
-        {"config", "packs", "merged_config", "engine"} if timings_requested else set()
-    )
-    assert {phase for phase, _ in timings} == expected_phases
+    assert {phase for phase, _ in timings} == {
+        "config",
+        "packs",
+        "merged_config",
+        "engine",
+    }
     assert all(float(milliseconds) >= 0 for _, milliseconds in timings)
+
+
+@pytest.mark.usefixtures("_unset_timings")
+def test_post_edit_omits_timing_phases_when_timings_are_unset(
+    lint_sandbox: Path,
+    violating_target: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_hook(
+        lint_sandbox, "post-edit", tool_input={"file_path": violating_target.name}
+    )
+
+    assert result.returncode == 2
+    assert "rulepack timing " not in result.stderr
 
 
 @pytest.mark.usefixtures(
