@@ -26,14 +26,16 @@ jobs:
       # autoupdate takes the newest tag, pre-releases included: keep the old rev for those.
       - name: Autoupdate pre-commit hooks
         run: |
+          set -o pipefail
           uv run pre-commit autoupdate | tee "$RUNNER_TEMP/autoupdate.log"
           { grep -E ' updating \S+ -> \S*[0-9](a|b|rc|dev)[0-9]*$' "$RUNNER_TEMP/autoupdate.log" || true; } |
             while read -r _ _ old _ new; do
               sed -i "s/$new/$old/" .pre-commit-config.yaml
             done
 
+      # hookpin exits 1 when it rewrites the pins; a second run fails only on a real error.
       - name: Sync uv additional dependencies
-        run: uv run pre-commit run hookpin --all-files || true
+        run: uv run pre-commit run hookpin --all-files || uv run pre-commit run hookpin --all-files
 
       - name: Push the updated hooks
         run: |
