@@ -130,13 +130,10 @@ include = [
 docs = { cmd = "uv run --locked --extra docs mkdocs build --strict", env = { NO_MKDOCS_2_WARNING = "1" }, help = "Build the documentation and check for warnings" }
 docs-serve = { cmd = "uv run --locked --extra docs mkdocs serve --strict", env = { NO_MKDOCS_2_WARNING = "1" }, help = "Serve a live preview of the documentation" }
 lint = { cmd = "pre-commit run --all-files", help = "Every pre-commit hook on every file" }
-test = { cmd = "pytest -q -n 4 --cov --cov-report=term-missing:skip-covered", help = "Run pytest in parallel with coverage, skipping the slow tests" }
+test = { cmd = "pytest -q -n 4 --cov --cov-report=term-missing:skip-covered", help = "Run pytest in parallel with coverage" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Slow tests install rulepack from scratch (pre-commit try-repo); CI runs them with -m slow.
-markers = ["slow: installs packages; run with -m slow"]
-addopts = "-m 'not slow'"
 # tests/fixtures/ holds a sample repo for the checks (some files break them on purpose).
 norecursedirs = ["tests/fixtures"]
 
