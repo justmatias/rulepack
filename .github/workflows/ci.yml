@@ -191,7 +191,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_TOKEN }}
           GIT_COMMIT_AUTHOR: "github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
-        run: uvx --from python-semantic-release semantic-release version
+        run: uv run --frozen --only-group release semantic-release version
 
       - name: Move the major version tag
         if: steps.release.outputs.released == 'true'

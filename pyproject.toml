@@ -37,6 +37,8 @@ dev = [
     "pytest-xdist>=3.8",
     "types-pyyaml",
 ]
+# The versioning job runs this exact version; Dependabot proposes bumps.
+release = ["python-semantic-release==10.7.0"]
 
 [tool.importlinter]
 root_package = "rulepack"
