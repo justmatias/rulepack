@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.27.2 (2026-12-08)
+
+### Performance Improvements
+
+- **hook**: Defer the lint CLI import to the scan subprocess
+  ([#152](https://github.com/justmatias/rulepack/pull/152),
+  [`2b36651`](https://github.com/justmatias/rulepack/commit/2b3665172872fc267ba12b011800addbc22a19fc))
+
+
 ## v0.27.1 (2026-12-08)
 
 ### Bug Fixes
