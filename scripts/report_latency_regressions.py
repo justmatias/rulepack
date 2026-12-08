@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 from typing import TypedDict
 
-PLATFORMS = ("ubuntu-latest", "windows-latest")
+PLATFORMS = ("ubuntu-latest", "macos-latest", "windows-latest")
 HISTORY_LIMIT = 10
 
 

@@ -1,7 +1,7 @@
 # Lint and hook latency experiment
 
-Run `uv run --frozen python scripts/profile_latency.py` on Windows and Linux,
-or dispatch the Latency experiment workflow. The harness uses two fixture rules,
+Run `uv run --frozen python scripts/profile_latency.py` locally on Windows,
+macOS, or Linux. The harness uses two fixture rules,
 a disposable Git project and a local Git source pinned by `rulepack.lock`.
 It reports OS, Python and ast-grep versions, followed by one JSON record per
 workload with file and rule counts and median and nearest-rank p95 in milliseconds.
@@ -35,9 +35,8 @@ Consider F19 only if a phase accounts for at least 25% of end-to-end p95
 (measure the phase in the samples around wall-clock p95) and a targeted
 experiment improves end-to-end p95 by at least 20% with identical findings.
 
-The workflow runs on pull requests and pushes to `main`. The publishing job
-runs only on `main`. It compares consecutive runs within the latest ten main
-pushes,
+The workflow runs on pushes to `main` on Ubuntu, macOS, and Windows. The
+publishing job compares consecutive runs within the latest ten main pushes,
 including runs whose reporting job finished out of order. The oldest run in
 each group of three with retained artifacts is the baseline. When the other
 two runs are at least 20% and 100 ms slower at wall-clock p95, it opens one
