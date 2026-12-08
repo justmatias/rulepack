@@ -28,6 +28,19 @@ class PackCheck(StrictModel):
     commit: str | None
 
 
+class PackRuleSelection(StrictModel):
+    checks: dict[str, PackCheck]
+    selected: set[str]
+    exclusions: dict[str, str]
+    project_checks: list[tuple[Path, dict[str, Any]]]
+
+
+class OpenedSgconfig(StrictModel):
+    path: Path | None
+    project_data: dict[str, Any] | None = None
+    pack_selection: PackRuleSelection | None = None
+
+
 def read_local_sgconfig(path: Path) -> dict[str, Any]:
     """The repo's sgconfig with absolute paths."""
     data = read_sgconfig(path)
@@ -148,29 +161,37 @@ def read_pack_test_cases(path: Path, check_ids: set[str]) -> list[dict[str, Any]
     return cases
 
 
-def add_pack_checks(
-    data: dict[str, Any],
-    directory: Path,
-    config: ResolvedConfig,
-    packs: list[Pack],
-    include_tests: bool,
-) -> dict[str, Any]:
-    """`data` plus the packs' checks, written to `directory`.
-
-    With `include_tests`, the packs' rule tests too: a scan alone never reads them,
-    so a broken test file in a pack cannot block it.
-    """
+def select_pack_rules(
+    *, data: dict[str, Any], packs: list[Pack], overrides: PackOverrides
+) -> PackRuleSelection:
     checks = collect_pack_checks(packs)
-    overrides = config.values.pack_overrides
-    local_ids = {document["id"] for _, document in iter_local_checks(data)}
+    project_checks = list(iter_local_checks(data))
+    local_ids = {document["id"] for _, document in project_checks}
     exclusions = resolve_pack_exclusions(checks, local_ids, overrides)
     for check_id in sorted(local_ids & checks.keys()):
         logger.info("lint: the repo's check %s replaces the pack check", check_id)
-    selected = checks.keys() - exclusions.keys()
-    write_pack_checks(directory / "rules", checks, selected, overrides)
+    return PackRuleSelection(
+        checks=checks,
+        selected=checks.keys() - exclusions.keys(),
+        exclusions=exclusions,
+        project_checks=project_checks,
+    )
+
+
+def add_pack_checks(
+    *,
+    data: dict[str, Any],
+    directory: Path,
+    selection: PackRuleSelection,
+    overrides: PackOverrides,
+    include_tests: bool,
+) -> dict[str, Any]:
+    write_pack_checks(
+        directory / "rules", selection.checks, selection.selected, overrides
+    )
     merged = {**data, "ruleDirs": [*data.get("ruleDirs", []), str(directory / "rules")]}
     if include_tests:
-        write_pack_tests(directory / "tests", checks, selected)
+        write_pack_tests(directory / "tests", selection.checks, selection.selected)
         merged["testConfigs"] = [
             *(data.get("testConfigs") or []),
             {"testDir": str(directory / "tests")},
@@ -211,31 +232,43 @@ def load_local_sgconfig(config: ResolvedConfig, local: Path | None) -> dict[str,
 
 @contextlib.contextmanager
 def open_sgconfig(
+    *,
     config: ResolvedConfig,
     packs: list[Pack],
-    *,
     include_tests: bool,
     user_rules: Path | None = None,
-) -> Generator[Path | None, None, None]:
-    """The ast-grep config lint runs, or None when there are no checks at all.
+) -> Generator[OpenedSgconfig, None, None]:
+    """Open the ast-grep config alongside the rule selection used to build it.
 
     Use the repo's sgconfig directly when it is the only source. Otherwise
     assemble a temporary config with the project checks and any user rules.
     """
     local = find_sgconfig(config.values.checks_dir)
     if local is not None and not packs and user_rules is None:
-        yield local
+        yield OpenedSgconfig(path=local)
         return
     data = load_local_sgconfig(config, local)
     if not data and not packs and user_rules is None:
-        yield None
+        yield OpenedSgconfig(path=None)
         return
     with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
         root = Path(directory)
+        project_data = data
+        selection = None
         if packs:
-            data = add_pack_checks(data, root, config, packs, include_tests)
+            overrides = config.values.pack_overrides
+            selection = select_pack_rules(data=data, packs=packs, overrides=overrides)
+            data = add_pack_checks(
+                data=data,
+                directory=root,
+                selection=selection,
+                overrides=overrides,
+                include_tests=include_tests,
+            )
         if user_rules is not None:
             data = add_user_checks(data, root / "user-rules", user_rules)
         path = root / "sgconfig.yml"
         path.write_text(yaml.safe_dump(data), encoding="utf-8")
-        yield path
+        yield OpenedSgconfig(
+            path=path, project_data=project_data, pack_selection=selection
+        )
