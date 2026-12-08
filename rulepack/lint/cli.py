@@ -7,7 +7,7 @@ import yaml
 
 from rulepack.config import ConfigError, resolve_config
 from rulepack.packs import load_packs
-from rulepack.utils import measure_phase
+from rulepack.utils import configure_timings, measure_phase
 
 from .changed_files import ChangedFilesError, list_changed_files, read_staged_blobs
 from .merged_sgconfig import open_sgconfig
@@ -126,6 +126,7 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     return arguments
 
 
+@configure_timings()
 def main(
     argv: list[str] | None = None,
     *,
