@@ -3,14 +3,14 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from time import perf_counter
 
-from .settings import runtime_settings
+from .settings import Settings
 
 TIMING_PREFIX = "rulepack timing "
 
 
 @contextmanager
 def measure_phase(name: str) -> Generator[None, None, None]:
-    if not runtime_settings.RULEPACK_TIMING_ENABLED:
+    if not Settings.RULEPACK_TIMING_ENABLED:
         yield
         return
     started = perf_counter()

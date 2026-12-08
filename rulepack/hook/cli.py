@@ -21,7 +21,7 @@ from rulepack.config import (
 )
 from rulepack.engine import Finding
 from rulepack.lint import OutputFormat, StepResult, select_files
-from rulepack.utils import TIMING_PREFIX, runtime_settings, write_text_atomically
+from rulepack.utils import TIMING_PREFIX, Settings, write_text_atomically
 
 from .payload import HookPayload
 from .scan import find_user_rules
@@ -58,7 +58,7 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
         if completed.returncode > 1:
             errors.seek(0)
             raise RuntimeError(errors.read().decode("utf-8", errors="replace").strip())
-        if runtime_settings.RULEPACK_TIMING_ENABLED:
+        if Settings.RULEPACK_TIMING_ENABLED:
             errors.seek(0)
             for line in errors.read().decode("utf-8", errors="replace").splitlines():
                 if line.startswith(TIMING_PREFIX):

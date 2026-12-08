@@ -7,4 +7,4 @@ class RuntimeSettings(BaseSettings):
     RULEPACK_TIMING_ENABLED: bool = False
 
 
-runtime_settings = RuntimeSettings()
+Settings = RuntimeSettings()  # pylint: disable=invalid-name
