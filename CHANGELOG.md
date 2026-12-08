@@ -2,6 +2,25 @@
 
 <!-- version list -->
 
+## v0.27.4 (2026-12-08)
+
+### Bug Fixes
+
+- **init**: Serialize checks_dir with tomlkit
+  ([#181](https://github.com/justmatias/rulepack/pull/181),
+  [`24ca47d`](https://github.com/justmatias/rulepack/commit/24ca47d97711c128071d82f551ffa858a10d9e43))
+
+### Continuous Integration
+
+- **latency**: Keep sustained regressions in one issue
+  ([#183](https://github.com/justmatias/rulepack/pull/183),
+  [`6cfdbc3`](https://github.com/justmatias/rulepack/commit/6cfdbc39d1023dd60165027385cf2038b1003c21))
+
+- **release**: Pin python-semantic-release in a locked group
+  ([#182](https://github.com/justmatias/rulepack/pull/182),
+  [`c74e66f`](https://github.com/justmatias/rulepack/commit/c74e66f42d28fcbd6cdad04408ff2f99052228d4))
+
+
 ## v0.27.3 (2026-12-08)
 
 ### Chores
