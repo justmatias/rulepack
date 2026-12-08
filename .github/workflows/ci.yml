@@ -5,8 +5,7 @@ on:
     branches: ["main"]
   pull_request:
 
-# Read-only by default: these jobs run code from the PR branch. Only the
-# versioning job gets write access.
+# Read-only by default because PR jobs run code from the PR branch.
 permissions:
   contents: read
 
@@ -76,11 +75,12 @@ jobs:
   # The CLI must behave the same on every OS.
   portability:
     name: Portability (${{ matrix.os }})
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -96,6 +96,41 @@ jobs:
 
       - name: rulepack --version
         run: uv run rulepack --version
+
+  report-portability-failure:
+    name: Report portability failure
+    runs-on: ubuntu-latest
+    needs: portability
+    if: failure() && needs.portability.result == 'failure'
+    permissions:
+      actions: read
+      issues: write
+    concurrency:
+      group: portability-issues
+      queue: max
+    steps:
+      - name: Open or update issues for failed operating systems
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          failed_jobs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?filter=all" |
+            jq -sr '[.[].jobs[] | select(.name | startswith("Portability ("))]
+              | group_by(.name)[] | max_by(.run_attempt) | select(.conclusion == "failure")
+              | [.name, .html_url] | @tsv')
+          while IFS=$'\t' read -r job url; do
+            [[ -n "$job" ]] || continue
+            title="$job failed on main"
+            body=$(printf 'Commit: %s\n\nFailed job: %s\n' "$GITHUB_SHA" "$url")
+            issue=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open" \
+              --jq '.[] | select(.pull_request == null and .user.login == "github-actions[bot]")' |
+              jq -sr --arg title "$title" '[.[] | select(.title == $title)] | first | .number // empty')
+            if [[ -n "$issue" ]]; then
+              gh issue edit "$issue" --repo "$GITHUB_REPOSITORY" --body "$body"
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+            fi
+          done <<< "$failed_jobs"
 
   security:
     name: Dependency vulnerability scan

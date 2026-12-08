@@ -49,6 +49,8 @@ repos:
     rev: v1.7.12
     hooks:
       - id: actionlint
+        # actionlint 1.7.12 predates GitHub's concurrency queue setting.
+        args: [-ignore, 'unexpected key "queue" for "concurrency" section']
 
   - repo: https://github.com/justmatias/hookpin
     rev: v7.0.2
