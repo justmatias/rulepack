@@ -9,14 +9,11 @@ from rulepack.engine import ToolNotFoundError, find_tool, run_tool
 from rulepack.errors import ConfigError
 from rulepack.lint import (
     apply_pack_severity,
-    collect_pack_checks,
     iter_local_checks,
-    load_local_sgconfig,
     open_sgconfig,
-    resolve_pack_exclusions,
+    read_local_sgconfig,
 )
 from rulepack.packs import load_packs
-from rulepack.sgconfig import find_sgconfig
 
 from .settings import ResolvedConfig, StrictModel
 
@@ -62,14 +59,22 @@ def inspect_rule_severities(sgconfig: Path, root: Path) -> dict[str, str]:
 
 def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
     try:
-        data = load_local_sgconfig(config, find_sgconfig(config.values.checks_dir))
         packs = load_packs(config)
-        with open_sgconfig(config, packs, include_tests=False) as sgconfig:
+        with open_sgconfig(config=config, packs=packs, include_tests=False) as opened:
+            selection = opened.pack_selection
+            data = opened.project_data
+            if data is None and opened.path is not None:
+                data = read_local_sgconfig(opened.path)
             severities = (
-                inspect_rule_severities(sgconfig, config.root) if sgconfig else {}
+                inspect_rule_severities(opened.path, config.root) if opened.path else {}
             )
     except (OSError, UnicodeError, yaml.YAMLError) as error:
         raise ConfigError(str(error)) from error
+    project_checks = (
+        selection.project_checks
+        if selection is not None
+        else iter_local_checks(data or {}, skip_unreadable=True)
+    )
     rules = [
         describe_rule(
             document,
@@ -77,22 +82,18 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
             if path.is_relative_to(config.root)
             else str(path),
         )
-        for path, document in iter_local_checks(data, skip_unreadable=True)
+        for path, document in project_checks
     ]
-    if packs:
-        checks = collect_pack_checks(packs)
+    if selection is not None:
         overrides = config.values.pack_overrides
-        exclusions = resolve_pack_exclusions(
-            checks, {rule.id for rule in rules}, overrides
-        )
         rules.extend(
             describe_rule(
                 apply_pack_severity(check.document, overrides),
                 check.pack,
                 commit=check.commit,
-                reason=exclusions.get(check_id),
+                reason=selection.exclusions.get(check_id),
             )
-            for check_id, check in checks.items()
+            for check_id, check in selection.checks.items()
         )
     candidates = Counter(rule.id for rule in rules if rule.reason is None)
     for rule in rules:

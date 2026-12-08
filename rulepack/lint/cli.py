@@ -141,15 +141,15 @@ def main(
         steps = select_steps(arguments.only, arguments.skip)
         with contextlib.ExitStack() as stack:
             if {"test", "scan", "fixtures"} & set(steps):
-                sgconfig = stack.enter_context(
+                opened = stack.enter_context(
                     open_sgconfig(
-                        run.config,
-                        load_packs(run.config),
+                        config=run.config,
+                        packs=load_packs(run.config),
                         include_tests="test" in steps,
                         user_rules=user_rules,
                     )
                 )
-                run = run.model_copy(update={"sgconfig": sgconfig})
+                run = run.model_copy(update={"sgconfig": opened.path})
             results = {name: run_step(name, run) for name in steps}
     except (LintError, ConfigError, ChangedFilesError, yaml.YAMLError) as error:
         logger.error("rulepack lint: %s", error)

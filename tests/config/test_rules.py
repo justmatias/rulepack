@@ -3,8 +3,12 @@ import subprocess
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
+
+from rulepack.config import rules
+from rulepack.lint import merged_sgconfig
 
 
 def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(
@@ -71,3 +75,30 @@ def test_config_reports_both_origins_when_a_project_rule_replaces_a_pack_rule(
     assert pack_rule["origin"] == "team/python-core"
     assert pack_rule["severity"] is None
     assert pack_rule["reason"] == "replaced by a project rule"
+
+
+@pytest.mark.usefixtures("_write_local_check_with_pack_id")
+def test_config_resolves_pack_selection_once_when_project_replaces_pack_rule(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], locked_consumer: Path
+) -> None:
+    with (
+        patch.object(
+            merged_sgconfig,
+            "collect_pack_checks",
+            wraps=merged_sgconfig.collect_pack_checks,
+        ) as collect,
+        patch.object(
+            merged_sgconfig,
+            "resolve_pack_exclusions",
+            wraps=merged_sgconfig.resolve_pack_exclusions,
+        ) as exclude,
+        patch.object(rules, "collect_pack_checks", collect, create=True),
+        patch.object(rules, "resolve_pack_exclusions", exclude, create=True),
+    ):
+        completed = run_rulepack(
+            "config", "--rules", "--json", working_directory=locked_consumer
+        )
+
+    assert completed.returncode == 0, completed.stderr
+    collect.assert_called_once()
+    exclude.assert_called_once()
