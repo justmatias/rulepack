@@ -3,7 +3,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from time import perf_counter
 
-from .runtime_settings import runtime_settings
+from .settings import runtime_settings
 
 TIMING_PREFIX = "rulepack timing "
 
