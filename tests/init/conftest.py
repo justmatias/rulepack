@@ -53,3 +53,12 @@ def unusable_pre_commit(
     path = git_repository / ".pre-commit-config.yaml"
     path.write_text(content, encoding="utf-8")
     return UnusableConfig(path=path, content=content, message=message)
+
+
+@pytest.fixture(
+    params=['my"checks', "règles", "back\\slash"],
+    ids=["quote", "unicode", "backslash"],
+)
+def escaped_checks_dir(request: pytest.FixtureRequest) -> str:
+    """A folder name that a TOML basic string must escape or keep as Unicode."""
+    return request.param
