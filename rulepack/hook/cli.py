@@ -58,7 +58,7 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
         if completed.returncode > 1:
             errors.seek(0)
             raise RuntimeError(errors.read().decode("utf-8", errors="replace").strip())
-        if runtime_settings.RULEPACK_TIMINGS == "1":
+        if runtime_settings.RULEPACK_TIMING_ENABLED == "1":
             errors.seek(0)
             for line in errors.read().decode("utf-8", errors="replace").splitlines():
                 if line.startswith(TIMING_PREFIX):

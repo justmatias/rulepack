@@ -77,12 +77,12 @@ def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
 
 @pytest.fixture
 def _enable_timings(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("RULEPACK_TIMINGS", "1")
+    monkeypatch.setenv("RULEPACK_TIMING_ENABLED", "1")
 
 
 @pytest.fixture
 def _unset_timings(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("RULEPACK_TIMINGS", raising=False)
+    monkeypatch.delenv("RULEPACK_TIMING_ENABLED", raising=False)
 
 
 @pytest.fixture

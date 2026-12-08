@@ -138,9 +138,9 @@ def measure_invocation(
 ) -> tuple[subprocess.CompletedProcess[str], float]:
     environment = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
     if timed:
-        environment["RULEPACK_TIMINGS"] = "1"
+        environment["RULEPACK_TIMING_ENABLED"] = "1"
     else:
-        environment.pop("RULEPACK_TIMINGS", None)
+        environment.pop("RULEPACK_TIMING_ENABLED", None)
     with tempfile.TemporaryDirectory() if cold else nullcontext() as directory:
         if directory is not None:
             environment = {**environment, "XDG_CACHE_HOME": directory}
