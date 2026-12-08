@@ -34,3 +34,10 @@ Fixture results characterize these workloads and do not set a latency SLA.
 Consider F19 only if a phase accounts for at least 25% of end-to-end p95
 (measure the phase in the samples around wall-clock p95) and a targeted
 experiment improves end-to-end p95 by at least 20% with identical findings.
+
+The workflow runs on pull requests and pushes to `main`. The publishing job
+runs only on `main`. It uses the matching workload from the second-most
+recent successful `main` run as its baseline. When both the preceding and
+current runs are at least 20% and 100 ms slower at wall-clock p95, it opens
+one issue per platform and workload unless a matching issue is already open.
+Runs with a different reported OS, Python or ast-grep version are skipped.
