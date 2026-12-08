@@ -50,3 +50,15 @@ def test_skips_package_metadata_when_showing_help(
         [sys.executable, "-c", script, *help_arguments], repository_root
     )
     assert completed.returncode == 0, completed.stderr
+
+
+def test_leaves_lint_cli_unloaded_when_importing_hook_cli(
+    repository_root: Path,
+) -> None:
+    script = (
+        "import sys\n"
+        "import rulepack.hook.cli\n"
+        "assert 'rulepack.lint.cli' not in sys.modules\n"
+    )
+    completed = run_command([sys.executable, "-c", script], repository_root)
+    assert completed.returncode == 0, completed.stderr
