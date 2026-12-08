@@ -3,9 +3,11 @@ import subprocess
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import create_autospec
 
 import pytest
 
+from rulepack.packs.cli import main
 from tests import publish_source, read_head_commit, write_source
 
 
@@ -336,3 +338,18 @@ def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
 
     assert completed.returncode == 2
     assert "does not name its own commit" in completed.stderr
+
+
+def test_reads_lock_once_when_previewing_pack_changes(
+    pack_change_command: str, consumer: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lock_file = consumer / "rulepack.lock"
+    lock_file.write_text("[sources]\n", encoding="utf-8")
+    read_text = create_autospec(Path.read_text, side_effect=Path.read_text)
+    monkeypatch.setattr(Path, "read_text", read_text)
+
+    assert main([pack_change_command, "--dry-run"], start=consumer) == 0
+    lock_reads = [
+        call.args[0] for call in read_text.call_args_list if call.args[0] == lock_file
+    ]
+    assert lock_reads == [lock_file]

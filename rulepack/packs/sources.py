@@ -143,10 +143,15 @@ def resolve_source(name: str, source: PackSource, lock: Lock) -> ResolvedSource:
 
 
 def lock_sources(
-    config: ResolvedConfig, update: set[str], *, selected_only: bool = False
+    *,
+    config: ResolvedConfig,
+    update: set[str],
+    previous: Lock | None = None,
+    selected_only: bool = False,
 ) -> Lock:
     """Pin every git source: keep unchanged pins, re-resolve the ones in `update`."""
-    previous = read_lock(config.lock_file)
+    if previous is None:
+        previous = read_lock(config.lock_file)
     lock = Lock(sources=previous.sources.copy()) if selected_only else Lock()
     for name, source in sorted(config.values.sources.items()):
         if not isinstance(source, GitSource):

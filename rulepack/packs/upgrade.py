@@ -115,7 +115,9 @@ def upgrade_sources(
     """Move the named git sources to their newest versions; return the rule changes."""
     previous = read_lock(config.lock_file)
     plan = plan_upgrade(config, git_sources, previous)
-    proposed = lock_sources(plan.config, plan.sources, selected_only=True)
+    proposed = lock_sources(
+        config=plan.config, update=plan.sources, previous=previous, selected_only=True
+    )
     rendered = render_upgrade(plan, previous, proposed)
     if dry_run:
         return rendered

@@ -85,7 +85,9 @@ def render_update_preview(config: ResolvedConfig, sources: set[str]) -> str:
 
     selected = group_selected_packs(config)
     previous = read_lock(config.lock_file)
-    proposed = lock_sources(config, sources, selected_only=True)
+    proposed = lock_sources(
+        config=config, update=sources, previous=previous, selected_only=True
+    )
     lines = []
     for source in sorted(sources):
         lines.extend(
