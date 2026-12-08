@@ -1,5 +1,4 @@
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -108,21 +107,11 @@ def find_regressions(platform: str, series: list[Measurement]) -> list[str]:
 
 
 def main() -> None:
-    run_id = int(os.environ["GITHUB_RUN_ID"])
-    repository_url = (
-        f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
-    )
-    current = BenchmarkRun(
-        number=int(os.environ["GITHUB_RUN_NUMBER"]),
-        databaseId=run_id,
-        url=f"{repository_url}/actions/runs/{run_id}",
-    )
-    history = [run for run in list_main_runs() if run["number"] < current["number"]]
-    measurements = download_measurements([*history, current])
+    measurements = download_measurements(list_main_runs())
     rows = [
         row
         for platform, series in measurements.items()
-        if len(series) >= 3 and series[-1]["run"] == current
+        if len(series) >= 3
         for row in find_regressions(platform, series)
     ]
     if not rows:
@@ -133,7 +122,6 @@ def main() -> None:
         f"slower than the slowest of the previous {BASELINE_RUNS} runs.\n\n"
         "| Platform | Workload | Slowest baseline ms | Previous ms | Current ms |\n"
         "| --- | --- | --- | --- | --- |\n" + "\n".join(rows) + "\n\n"
-        f"Commit: `{os.environ['GITHUB_SHA']}`\n\n"
         "This issue is updated in place while it stays open. "
         "Close it once the regression is fixed or accepted."
     )

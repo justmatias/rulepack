@@ -37,9 +37,10 @@ experiment improves end-to-end p95 by at least 20% with identical findings.
 
 The workflow runs on pushes to `main` on Ubuntu, macOS, and Windows. A macOS
 profile failure does not block reporting for the other platforms. For each
-platform, the publishing job compares the current and previous runs with up to
-five earlier runs among the latest ten main pushes that retain that platform's
-artifact and report the same OS, Python and ast-grep versions. A workload
+platform, the publishing job compares the two latest of the last ten main
+pushes that retain that platform's artifact with up to five earlier ones that
+report the same OS, Python and ast-grep versions. A run whose report finishes
+late therefore still sees newer runs. A workload
 regresses when both latest runs are at least 20% and 100 ms slower at
 wall-clock p95 than the slowest of those earlier runs. Comparing against the
 slowest run keeps shared-runner noise, which reaches 50% between runs on
