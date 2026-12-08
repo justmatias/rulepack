@@ -57,12 +57,12 @@ def list_main_runs() -> list[BenchmarkRun]:
 
 def find_comparisons(
     current: BenchmarkRun,
-) -> list[tuple[BenchmarkRun, BenchmarkRun, BenchmarkRun]]:
+) -> dict[str, list[tuple[BenchmarkRun, BenchmarkRun, BenchmarkRun]]]:
     history = list_main_runs()
     if len(history) == HISTORY_LIMIT and current["number"] < min(
         run["number"] for run in history
     ):
-        return []
+        return {platform: [] for platform in PLATFORMS}
     runs = sorted(
         [current, *(run for run in history if run["number"] != current["number"])],
         key=lambda run: run["number"],
@@ -75,24 +75,26 @@ def find_comparisons(
     ]
     repository = os.environ["GITHUB_REPOSITORY"]
     required = {f"latency-{platform}" for platform in PLATFORMS}
-    available = {current["databaseId"]}
+    available: dict[int, set[str]] = {}
     for run_id in dict.fromkeys(
         run["databaseId"] for group in candidates for run in group
     ):
-        if run_id in available:
-            continue
         artifacts = json.loads(
             run_github("api", f"repos/{repository}/actions/runs/{run_id}/artifacts")
         )["artifacts"]
-        if required <= {
+        available[run_id] = required & {
             artifact["name"] for artifact in artifacts if not artifact["expired"]
-        }:
-            available.add(run_id)
-    return [
-        group
-        for group in candidates
-        if all(run["databaseId"] in available for run in group)
-    ]
+        }
+    return {
+        platform: [
+            group
+            for group in candidates
+            if all(
+                f"latency-{platform}" in available[run["databaseId"]] for run in group
+            )
+        ]
+        for platform in PLATFORMS
+    }
 
 
 def main() -> None:
@@ -109,11 +111,14 @@ def main() -> None:
         status="in_progress",
     )
     comparisons = find_comparisons(current)
-    if not comparisons:
+    if not any(comparisons.values()):
         sys.stdout.write("No complete comparison with retained main artifacts.\n")
         return
     for run_id in dict.fromkeys(
-        run["databaseId"] for group in comparisons for run in group
+        run["databaseId"]
+        for groups in comparisons.values()
+        for group in groups
+        for run in group
     ):
         directory = str(run_id)
         run_github(
@@ -128,8 +133,8 @@ def main() -> None:
             )
         )
     }
-    for comparison in comparisons:
-        for platform in PLATFORMS:
+    for platform, platform_comparisons in comparisons.items():
+        for comparison in platform_comparisons:
             report_platform(
                 platform=platform,
                 runs=comparison,
