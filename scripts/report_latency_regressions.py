@@ -3,6 +3,19 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import TypedDict
+
+PLATFORMS = ("ubuntu-latest", "windows-latest")
+HISTORY_LIMIT = 10
+
+
+class BenchmarkRun(TypedDict):
+    number: int
+    databaseId: int
+    url: str
+    headSha: str
+    conclusion: str
+    status: str
 
 
 def run_github(*arguments: str) -> str:
@@ -22,10 +35,8 @@ def read_results(path: Path) -> tuple[str, dict[str, float]]:
     return environment, results
 
 
-def main() -> None:
-    current_run = os.environ["GITHUB_RUN_ID"]
-    run_number = int(os.environ["GITHUB_RUN_NUMBER"])
-    history = json.loads(
+def list_main_runs() -> list[BenchmarkRun]:
+    history: list[BenchmarkRun] = json.loads(
         run_github(
             "run",
             "list",
@@ -35,32 +46,79 @@ def main() -> None:
             "main",
             "--event",
             "push",
-            "--status",
-            "success",
             "--limit",
-            "10",
+            str(HISTORY_LIMIT),
             "--json",
-            "number,databaseId,url",
+            "number,databaseId,url,headSha,conclusion,status",
         )
     )
-    earlier = sorted(
-        (run for run in history if run["number"] < run_number),
-        key=lambda run: run["number"],
-        reverse=True,
-    )
-    if len(earlier) < 2:
-        sys.stdout.write(
-            "Collecting two successful main runs before reporting regressions.\n"
-        )
-        return
+    return history
 
-    preceding, baseline = earlier[:2]
-    for run_id, directory in (
-        (current_run, "current"),
-        (str(preceding["databaseId"]), "preceding"),
-        (str(baseline["databaseId"]), "baseline"),
+
+def find_comparisons(
+    current: BenchmarkRun,
+) -> list[tuple[BenchmarkRun, BenchmarkRun, BenchmarkRun]]:
+    history = list_main_runs()
+    if len(history) == HISTORY_LIMIT and current["number"] < min(
+        run["number"] for run in history
     ):
-        run_github("run", "download", run_id, "--pattern", "latency-*", "-D", directory)
+        return []
+    runs = sorted(
+        [current, *(run for run in history if run["number"] != current["number"])],
+        key=lambda run: run["number"],
+    )
+    candidates = [
+        group
+        for group in zip(runs, runs[1:], runs[2:], strict=False)
+        if (current in group or any(run["conclusion"] == "cancelled" for run in group))
+        and all(run == current or run["status"] == "completed" for run in group)
+    ]
+    repository = os.environ["GITHUB_REPOSITORY"]
+    required = {f"latency-{platform}" for platform in PLATFORMS}
+    available = {current["databaseId"]}
+    for run_id in dict.fromkeys(
+        run["databaseId"] for group in candidates for run in group
+    ):
+        if run_id in available:
+            continue
+        artifacts = json.loads(
+            run_github("api", f"repos/{repository}/actions/runs/{run_id}/artifacts")
+        )["artifacts"]
+        if required <= {
+            artifact["name"] for artifact in artifacts if not artifact["expired"]
+        }:
+            available.add(run_id)
+    return [
+        group
+        for group in candidates
+        if all(run["databaseId"] in available for run in group)
+    ]
+
+
+def main() -> None:
+    run_id = int(os.environ["GITHUB_RUN_ID"])
+    repository_url = (
+        f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
+    )
+    current = BenchmarkRun(
+        number=int(os.environ["GITHUB_RUN_NUMBER"]),
+        databaseId=run_id,
+        url=f"{repository_url}/actions/runs/{run_id}",
+        headSha=os.environ["GITHUB_SHA"],
+        conclusion="",
+        status="in_progress",
+    )
+    comparisons = find_comparisons(current)
+    if not comparisons:
+        sys.stdout.write("No complete comparison with retained main artifacts.\n")
+        return
+    for run_id in dict.fromkeys(
+        run["databaseId"] for group in comparisons for run in group
+    ):
+        directory = str(run_id)
+        run_github(
+            "run", "download", directory, "--pattern", "latency-*", "-D", directory
+        )
 
     issue_titles = {
         issue["title"]
@@ -70,28 +128,31 @@ def main() -> None:
             )
         )
     }
-    current_url = (
-        f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}"
-        f"/actions/runs/{current_run}"
-    )
-    run_urls = {
-        "current": current_url,
-        "preceding": preceding["url"],
-        "baseline": baseline["url"],
-    }
-    for platform in ("ubuntu-latest", "windows-latest"):
-        report_platform(platform=platform, run_urls=run_urls, issue_titles=issue_titles)
+    for comparison in comparisons:
+        for platform in PLATFORMS:
+            report_platform(
+                platform=platform,
+                runs=comparison,
+                issue_titles=issue_titles,
+            )
 
 
 def report_platform(
-    *, platform: str, run_urls: dict[str, str], issue_titles: set[str]
+    *,
+    platform: str,
+    runs: tuple[BenchmarkRun, BenchmarkRun, BenchmarkRun],
+    issue_titles: set[str],
 ) -> None:
-    filename = Path(f"latency-{platform}") / "latency.jsonl"
-    environment, current = read_results(Path("current") / filename)
-    preceding_environment, previous = read_results(Path("preceding") / filename)
-    baseline_environment, original = read_results(Path("baseline") / filename)
-    if environment != preceding_environment or environment != baseline_environment:
+    baseline, preceding, latest = runs
+    measurements = [
+        read_results(
+            Path(str(run["databaseId"]), f"latency-{platform}", "latency.jsonl")
+        )
+        for run in runs
+    ]
+    if len({item[0] for item in measurements}) != 1:
         return
+    original, previous, current = (item[1] for item in measurements)
     for workload, baseline_p95 in original.items():
         previous_p95 = previous.get(workload, 0)
         current_p95 = current.get(workload, 0)
@@ -109,13 +170,14 @@ def report_platform(
             "--body",
             (
                 f"Wall-clock p95 increased by at least 100 ms and 20% in two runs.\n\n"
-                f"- Baseline {baseline_p95:.2f} ms ([run]({run_urls['baseline']}))\n"
-                f"- Previous {previous_p95:.2f} ms ([run]({run_urls['preceding']}))\n"
-                f"- Current {current_p95:.2f} ms ([run]({run_urls['current']}))\n\n"
-                f"Commit: `{os.environ['GITHUB_SHA']}`\n\n"
-                f"Environment: {environment}"
+                f"- Baseline {baseline_p95:.2f} ms ([run]({baseline['url']}))\n"
+                f"- Previous {previous_p95:.2f} ms ([run]({preceding['url']}))\n"
+                f"- Current {current_p95:.2f} ms ([run]({latest['url']}))\n\n"
+                f"Commit: `{latest['headSha']}`\n\n"
+                f"Environment: {measurements[0][0]}"
             ),
         )
+        issue_titles.add(title)
 
 
 if __name__ == "__main__":
