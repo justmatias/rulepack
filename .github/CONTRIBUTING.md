@@ -48,4 +48,6 @@ The pull request title decides the version bump: `feat` is a minor bump, `fix` a
 
 After the merge, the `versioning` job in `ci.yml` runs semantic-release on `main`: it commits the bump, `CHANGELOG.md`, `uv.lock` and the tags in the documentation, tags that commit, creates the GitHub release and moves the `v<major>` tag. Pull requests carry no release commit, so open pull requests never compete for the same version.
 
+The job runs the `python-semantic-release` version pinned in the `release` dependency group of `pyproject.toml` and locked in `uv.lock`. To change it, edit that pin and run `uv lock`; Dependabot opens these bumps as pull requests.
+
 The repository settings these workflows rely on are in [docs/maintaining.md](../docs/maintaining.md).
