@@ -80,7 +80,7 @@ def add_packs(
     config: ResolvedConfig, names: list[str], arguments: list[SourceArgument]
 ) -> None:
     updated = configure_sources(config, arguments)
-    lock = lock_sources(updated, set())
+    lock = lock_sources(config=updated, update=set())
     validate_pack_selection(updated, names, lock)
     path = config.file or config.root / CONFIG_FILE_NAME
     document = tomlkit.parse(

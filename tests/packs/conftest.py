@@ -131,3 +131,8 @@ def _patch_rename_to_fail(monkeypatch: pytest.MonkeyPatch) -> None:
         raise PermissionError("rename denied")
 
     monkeypatch.setattr(Path, "replace", deny)
+
+
+@pytest.fixture(params=["update", "upgrade"])
+def pack_change_command(request: pytest.FixtureRequest) -> str:
+    return request.param
