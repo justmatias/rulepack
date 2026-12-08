@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v0.27.1 (2026-12-08)
+
+### Bug Fixes
+
+- **packs**: Reuse the starting lockfile snapshot
+  ([`7511f21`](https://github.com/justmatias/rulepack/commit/7511f210f023401859f0129d4873d5af5f4650a7))
+
+### Documentation
+
+- **lint**: Clarify changed-file API compatibility
+  ([#151](https://github.com/justmatias/rulepack/pull/151),
+  [`dc4693f`](https://github.com/justmatias/rulepack/commit/dc4693ff00764fd2fcf6747e48a219f9eb6196fe))
+
+
 ## v0.27.0 (2026-12-08)
 
 ### Bug Fixes
