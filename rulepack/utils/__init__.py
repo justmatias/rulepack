@@ -1,17 +1,11 @@
 from .io import write_text_atomically
-from .timing import (
-    TIMING_PREFIX,
-    TIMING_VARIABLE,
-    configure_timings,
-    measure_phase,
-    timings_enabled,
-)
+from .runtime_settings import TIMING_VARIABLE, runtime_settings
+from .timing import TIMING_PREFIX, measure_phase
 
 __all__ = [
     "TIMING_PREFIX",
     "TIMING_VARIABLE",
-    "configure_timings",
     "measure_phase",
-    "timings_enabled",
+    "runtime_settings",
     "write_text_atomically",
 ]
