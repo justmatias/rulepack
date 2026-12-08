@@ -112,10 +112,16 @@ def list_changed_files(
 ) -> list[Path]:
     """Changed files as absolute paths, sorted.
 
+    The Python API at `rulepack.lint.list_changed_files` supports `staged` and
+    `extensions`. Use suffixes with the leading dot (for example, `[".py"]`).
+
     Without `staged`: committed changes since the merge base with the base ref,
     uncommitted changes, and untracked files. If the default base has no merge
     base, compare against HEAD (or include staged files before the first commit).
-    An explicit base must resolve. With `staged`: regular files in the index.
+    An explicit base must resolve in this mode. With `staged`, select regular
+    files with staged changes.
+    The returned paths still point into the working tree, so opening one can
+    read different contents from the index when a file is partially staged.
     """
     if staged:
         paths = set(read_staged_blobs(root))
