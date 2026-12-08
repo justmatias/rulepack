@@ -7,15 +7,20 @@ from typing import TypedDict
 
 PLATFORMS = ("ubuntu-latest", "macos-latest", "windows-latest")
 HISTORY_LIMIT = 10
+BASELINE_RUNS = 5
+ISSUE_TITLE = "Latency regression on main"
 
 
 class BenchmarkRun(TypedDict):
     number: int
     databaseId: int
     url: str
-    headSha: str
-    conclusion: str
-    status: str
+
+
+class Measurement(TypedDict):
+    run: BenchmarkRun
+    environment: str
+    results: dict[str, float]
 
 
 def run_github(*arguments: str) -> str:
@@ -49,52 +54,57 @@ def list_main_runs() -> list[BenchmarkRun]:
             "--limit",
             str(HISTORY_LIMIT),
             "--json",
-            "number,databaseId,url,headSha,conclusion,status",
+            "number,databaseId,url",
         )
     )
     return history
 
 
-def find_comparisons(
-    current: BenchmarkRun,
-) -> dict[str, list[tuple[BenchmarkRun, BenchmarkRun, BenchmarkRun]]]:
-    history = list_main_runs()
-    if len(history) == HISTORY_LIMIT and current["number"] < min(
-        run["number"] for run in history
-    ):
-        return {platform: [] for platform in PLATFORMS}
-    runs = sorted(
-        [current, *(run for run in history if run["number"] != current["number"])],
-        key=lambda run: run["number"],
-    )
-    candidates = [
-        group
-        for group in zip(runs, runs[1:], runs[2:], strict=False)
-        if (current in group or any(run["conclusion"] == "cancelled" for run in group))
-        and all(run == current or run["status"] == "completed" for run in group)
-    ]
-    repository = os.environ["GITHUB_REPOSITORY"]
-    required = {f"latency-{platform}" for platform in PLATFORMS}
-    available: dict[int, set[str]] = {}
-    for run_id in dict.fromkeys(
-        run["databaseId"] for group in candidates for run in group
-    ):
-        artifacts = json.loads(
-            run_github("api", f"repos/{repository}/actions/runs/{run_id}/artifacts")
-        )["artifacts"]
-        available[run_id] = required & {
-            artifact["name"] for artifact in artifacts if not artifact["expired"]
-        }
-    return {
-        platform: [
-            group
-            for group in candidates
-            if all(
-                f"latency-{platform}" in available[run["databaseId"]] for run in group
-            )
-        ]
-        for platform in PLATFORMS
+def download_measurements(runs: list[BenchmarkRun]) -> dict[str, list[Measurement]]:
+    """Each platform's retained measurements, oldest run first."""
+    measurements: dict[str, list[Measurement]] = {
+        platform: [] for platform in PLATFORMS
     }
+    for run in sorted(runs, key=lambda run: run["number"]):
+        directory = str(run["databaseId"])
+        try:
+            run_github(
+                "run", "download", directory, "--pattern", "latency-*", "-D", directory
+            )
+        except subprocess.CalledProcessError:
+            continue
+        for platform in PLATFORMS:
+            path = Path(directory, f"latency-{platform}", "latency.jsonl")
+            if path.is_file():
+                environment, results = read_results(path)
+                measurements[platform].append(
+                    Measurement(run=run, environment=environment, results=results)
+                )
+    return measurements
+
+
+def find_regressions(platform: str, series: list[Measurement]) -> list[str]:
+    """Table rows for workloads slower in both latest runs than every baseline run."""
+    *earlier, previous, current = series
+    baseline = [
+        item for item in earlier if item["environment"] == current["environment"]
+    ][-BASELINE_RUNS:]
+    if not baseline or previous["environment"] != current["environment"]:
+        return []
+    rows = []
+    for workload, current_p95 in current["results"].items():
+        slowest_baseline = max(item["results"].get(workload, 0) for item in baseline)
+        previous_p95 = previous["results"].get(workload, 0)
+        if min(previous_p95, current_p95) < slowest_baseline + max(
+            100, slowest_baseline * 0.2
+        ):
+            continue
+        rows.append(
+            f"| {platform} | {workload} | {slowest_baseline:.2f} "
+            f"| [{previous_p95:.2f}]({previous['run']['url']}) "
+            f"| [{current_p95:.2f}]({current['run']['url']}) |"
+        )
+    return rows
 
 
 def main() -> None:
@@ -106,83 +116,46 @@ def main() -> None:
         number=int(os.environ["GITHUB_RUN_NUMBER"]),
         databaseId=run_id,
         url=f"{repository_url}/actions/runs/{run_id}",
-        headSha=os.environ["GITHUB_SHA"],
-        conclusion="",
-        status="in_progress",
     )
-    comparisons = find_comparisons(current)
-    if not any(comparisons.values()):
-        sys.stdout.write("No complete comparison with retained main artifacts.\n")
-        return
-    for run_id in dict.fromkeys(
-        run["databaseId"]
-        for groups in comparisons.values()
-        for group in groups
-        for run in group
-    ):
-        directory = str(run_id)
-        run_github(
-            "run", "download", directory, "--pattern", "latency-*", "-D", directory
-        )
-
-    issue_titles = {
-        issue["title"]
-        for issue in json.loads(
-            run_github(
-                "issue", "list", "--state", "open", "--limit", "1000", "--json", "title"
-            )
-        )
-    }
-    for platform, platform_comparisons in comparisons.items():
-        for comparison in platform_comparisons:
-            report_platform(
-                platform=platform,
-                runs=comparison,
-                issue_titles=issue_titles,
-            )
-
-
-def report_platform(
-    *,
-    platform: str,
-    runs: tuple[BenchmarkRun, BenchmarkRun, BenchmarkRun],
-    issue_titles: set[str],
-) -> None:
-    baseline, preceding, latest = runs
-    measurements = [
-        read_results(
-            Path(str(run["databaseId"]), f"latency-{platform}", "latency.jsonl")
-        )
-        for run in runs
+    history = [run for run in list_main_runs() if run["number"] < current["number"]]
+    measurements = download_measurements([*history, current])
+    rows = [
+        row
+        for platform, series in measurements.items()
+        if len(series) >= 3 and series[-1]["run"] == current
+        for row in find_regressions(platform, series)
     ]
-    if len({item[0] for item in measurements}) != 1:
+    if not rows:
+        sys.stdout.write("No sustained latency regression.\n")
         return
-    original, previous, current = (item[1] for item in measurements)
-    for workload, baseline_p95 in original.items():
-        previous_p95 = previous.get(workload, 0)
-        current_p95 = current.get(workload, 0)
-        title = f"Latency regression on {platform} ({workload})"
-        if (
-            min(previous_p95, current_p95) < baseline_p95 + max(100, baseline_p95 * 0.2)
-            or title in issue_titles
-        ):
-            continue
+    body = (
+        "Wall-clock p95 in the two latest main runs is at least 100 ms and 20% "
+        f"slower than the slowest of the previous {BASELINE_RUNS} runs.\n\n"
+        "| Platform | Workload | Slowest baseline ms | Previous ms | Current ms |\n"
+        "| --- | --- | --- | --- | --- |\n" + "\n".join(rows) + "\n\n"
+        f"Commit: `{os.environ['GITHUB_SHA']}`\n\n"
+        "This issue is updated in place while it stays open. "
+        "Close it once the regression is fixed or accepted."
+    )
+    open_issues = json.loads(
         run_github(
             "issue",
-            "create",
-            "--title",
-            title,
-            "--body",
-            (
-                f"Wall-clock p95 increased by at least 100 ms and 20% in two runs.\n\n"
-                f"- Baseline {baseline_p95:.2f} ms ([run]({baseline['url']}))\n"
-                f"- Previous {previous_p95:.2f} ms ([run]({preceding['url']}))\n"
-                f"- Current {current_p95:.2f} ms ([run]({latest['url']}))\n\n"
-                f"Commit: `{latest['headSha']}`\n\n"
-                f"Environment: {measurements[0][0]}"
-            ),
+            "list",
+            "--state",
+            "open",
+            "--limit",
+            "1000",
+            "--json",
+            "number,title",
         )
-        issue_titles.add(title)
+    )
+    existing = [
+        issue["number"] for issue in open_issues if issue["title"] == ISSUE_TITLE
+    ]
+    if existing:
+        run_github("issue", "edit", str(existing[0]), "--body", body)
+    else:
+        run_github("issue", "create", "--title", ISSUE_TITLE, "--body", body)
 
 
 if __name__ == "__main__":
