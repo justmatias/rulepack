@@ -13,6 +13,7 @@ from rulepack import cli
 
 from .helpers import (
     SAMPLE_REPOSITORY,
+    find_git_maintenance_locks_to_ignore,
     init_git_repository,
     publish_source,
     run_git,
@@ -105,8 +106,24 @@ def committed_lint_repository(
 
 
 @pytest.fixture
-def lint_sandbox(committed_lint_repository: Path, tmp_path: Path) -> Path:
-    return shutil.copytree(committed_lint_repository, tmp_path / "sandbox")
+def lint_sandbox_path(tmp_path: Path) -> Path:
+    return tmp_path / "sandbox"
+
+
+@pytest.fixture
+def _copy_lint_sandbox(
+    committed_lint_repository: Path, lint_sandbox_path: Path
+) -> None:
+    shutil.copytree(
+        committed_lint_repository,
+        lint_sandbox_path,
+        ignore=find_git_maintenance_locks_to_ignore,
+    )
+
+
+@pytest.fixture
+def lint_sandbox(lint_sandbox_path: Path, _copy_lint_sandbox: None) -> Path:
+    return lint_sandbox_path
 
 
 @pytest.fixture

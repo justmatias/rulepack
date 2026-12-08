@@ -35,10 +35,11 @@ Consider F19 only if a phase accounts for at least 25% of end-to-end p95
 (measure the phase in the samples around wall-clock p95) and a targeted
 experiment improves end-to-end p95 by at least 20% with identical findings.
 
-The workflow runs on pushes to `main` on Ubuntu, macOS, and Windows. The
-publishing job compares consecutive runs within the latest ten main pushes,
-including runs whose reporting job finished out of order. The oldest run in
-each group of three with retained artifacts is the baseline. When the other
-two runs are at least 20% and 100 ms slower at wall-clock p95, it opens one
-issue per platform and workload unless a matching issue is already open.
+The workflow runs on pushes to `main` on Ubuntu, macOS, and Windows. A macOS
+profile failure does not block reporting for the other platforms. The publishing
+job compares consecutive runs within the latest ten main pushes, including runs
+whose reporting job finished out of order. Each platform uses the oldest run in
+each group of three that retains that platform's artifact as its baseline. When
+the other two runs are at least 20% and 100 ms slower at wall-clock p95, it opens
+one issue per platform and workload unless a matching issue is already open.
 Runs with a different reported OS, Python or ast-grep version are skipped.

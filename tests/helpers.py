@@ -6,6 +6,13 @@ SAMPLE_CHECKS = SAMPLE_REPOSITORY / "lint"
 SAMPLE_ERROR = SAMPLE_REPOSITORY / "invalid" / "sample_error.py"
 
 
+def find_git_maintenance_locks_to_ignore(directory: str, names: list[str]) -> set[str]:
+    is_git_objects_directory = Path(directory).parts[-2:] == (".git", "objects")
+    if not is_git_objects_directory:
+        return set()
+    return {"maintenance.lock"} & set(names)
+
+
 def run_command(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False)
 
