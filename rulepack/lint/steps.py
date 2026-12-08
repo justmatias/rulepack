@@ -8,8 +8,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TextIO
 
-import yaml
-
 from rulepack.config import ConfigError, ResolvedConfig
 from rulepack.engine import (
     EMPTY_SARIF_DOCUMENT,
@@ -24,7 +22,7 @@ from rulepack.engine import (
     write_sarif_report,
 )
 from rulepack.packs import MANIFEST_FILE_NAME
-from rulepack.sgconfig import list_rule_yaml
+from rulepack.sgconfig import list_rule_yaml, read_sgconfig
 
 from .changed_files import read_blobs
 from .models import LintError, LintRun, Mode, StepResult
@@ -55,7 +53,7 @@ def describe_missing_local_checks(run: LintRun) -> str:
 
 
 def has_rule_tests(sgconfig: Path) -> bool:
-    data = yaml.safe_load(sgconfig.read_text(encoding="utf-8")) or {}
+    data = read_sgconfig(sgconfig)
     test_directories = [
         sgconfig.parent / entry["testDir"]
         for entry in data.get("testConfigs") or []
