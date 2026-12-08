@@ -2,6 +2,47 @@
 
 <!-- version list -->
 
+## v0.27.3 (2026-12-08)
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#171](https://github.com/justmatias/rulepack/pull/171),
+  [`32ca6fe`](https://github.com/justmatias/rulepack/commit/32ca6fe7eb03b98db2e0199c96a35421734a855d))
+
+### Continuous Integration
+
+- Keep macOS portability failures advisory ([#155](https://github.com/justmatias/rulepack/pull/155),
+  [`6c48caf`](https://github.com/justmatias/rulepack/commit/6c48caf83c24d3cd070e2edbfaa605845173f946))
+
+- Keep portability runner waits off pull requests
+  ([#154](https://github.com/justmatias/rulepack/pull/154),
+  [`74fb1e0`](https://github.com/justmatias/rulepack/commit/74fb1e015ba59f6f8eec467ab40e565dd9de8f24))
+
+- Retain latency reports when macOS is unavailable
+  ([#171](https://github.com/justmatias/rulepack/pull/171),
+  [`32ca6fe`](https://github.com/justmatias/rulepack/commit/32ca6fe7eb03b98db2e0199c96a35421734a855d))
+
+- **actions**: Ignore cancelled portability jobs
+  ([#172](https://github.com/justmatias/rulepack/pull/172),
+  [`74fb77a`](https://github.com/justmatias/rulepack/commit/74fb77a52aee0b4c6d34b947c64a40d84f91f467))
+
+### Performance Improvements
+
+- **lint**: Measure lint and hook phase latency
+  ([#135](https://github.com/justmatias/rulepack/pull/135),
+  [`61ac52d`](https://github.com/justmatias/rulepack/commit/61ac52dc025e66b7fc0f004653e830b104a9029f))
+
+### Testing
+
+- Remove latency and helper regression modules
+  ([#171](https://github.com/justmatias/rulepack/pull/171),
+  [`32ca6fe`](https://github.com/justmatias/rulepack/commit/32ca6fe7eb03b98db2e0199c96a35421734a855d))
+
+- Skip transient Git locks when copying lint sandbox
+  ([#171](https://github.com/justmatias/rulepack/pull/171),
+  [`32ca6fe`](https://github.com/justmatias/rulepack/commit/32ca6fe7eb03b98db2e0199c96a35421734a855d))
+
+
 ## v0.27.2 (2026-12-08)
 
 ### Performance Improvements
