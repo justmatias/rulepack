@@ -75,6 +75,33 @@ def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
     return run
 
 
+@pytest.fixture(params=[False, True], ids=["disabled", "enabled"])
+def timings_requested(request: pytest.FixtureRequest) -> bool:
+    return request.param
+
+
+@pytest.fixture
+def _configure_timings(
+    timings_requested: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if timings_requested:
+        monkeypatch.setenv("RULEPACK_TIMINGS", "1")
+    else:
+        monkeypatch.delenv("RULEPACK_TIMINGS", raising=False)
+
+
+@pytest.fixture
+def post_edit_timing_result(
+    _configure_timings: None,
+    lint_sandbox: Path,
+    violating_target: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> subprocess.CompletedProcess[str]:
+    return run_hook(
+        lint_sandbox, "post-edit", tool_input={"file_path": violating_target.name}
+    )
+
+
 @pytest.fixture
 def bare_except_source() -> str:
     return "try:\n    value = 1\nexcept:\n    raise\n"
