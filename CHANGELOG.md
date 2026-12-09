@@ -2,6 +2,67 @@
 
 <!-- version list -->
 
+## v0.27.5 (2026-12-09)
+
+### Bug Fixes
+
+- **lint**: Reject findings from failed engine scans
+  ([#193](https://github.com/justmatias/rulepack/pull/193),
+  [`b43c184`](https://github.com/justmatias/rulepack/commit/b43c184eb2464967fd110678e40b5229d22a83a4))
+
+### Chores
+
+- **config**: Autoupdate pre-commit hooks ([#185](https://github.com/justmatias/rulepack/pull/185),
+  [`f544d33`](https://github.com/justmatias/rulepack/commit/f544d3325fbda0e9c6b4d9413265f269a8f2fa0f))
+
+- **packs**: Upgrade rule sources ([#189](https://github.com/justmatias/rulepack/pull/189),
+  [`a9e13a1`](https://github.com/justmatias/rulepack/commit/a9e13a19c1b659657b2eb6f7db920a9cdda82a87))
+
+### Continuous Integration
+
+- Autoupdate pre-commit hooks on every pull request
+  ([#185](https://github.com/justmatias/rulepack/pull/185),
+  [`f544d33`](https://github.com/justmatias/rulepack/commit/f544d3325fbda0e9c6b4d9413265f269a8f2fa0f))
+
+- Drop the mstack commit message check ([#185](https://github.com/justmatias/rulepack/pull/185),
+  [`f544d33`](https://github.com/justmatias/rulepack/commit/f544d3325fbda0e9c6b4d9413265f269a8f2fa0f))
+
+- Fail the hook autoupdate when a command fails
+  ([#185](https://github.com/justmatias/rulepack/pull/185),
+  [`f544d33`](https://github.com/justmatias/rulepack/commit/f544d3325fbda0e9c6b4d9413265f269a8f2fa0f))
+
+- Run pre-commit autoupdate on PRs and drop stale checks
+  ([#185](https://github.com/justmatias/rulepack/pull/185),
+  [`f544d33`](https://github.com/justmatias/rulepack/commit/f544d3325fbda0e9c6b4d9413265f269a8f2fa0f))
+
+- **latency**: Compare the newest runs when reports finish late
+  ([#184](https://github.com/justmatias/rulepack/pull/184),
+  [`325905e`](https://github.com/justmatias/rulepack/commit/325905edd16649eaa0c3590fe609e0f0a8ecb2c0))
+
+### Refactoring
+
+- **packs**: Keep pin rules in Lock and read the lock once
+  ([#190](https://github.com/justmatias/rulepack/pull/190),
+  [`63684c4`](https://github.com/justmatias/rulepack/commit/63684c4fd611f1056f16d535ec0742621d9c1d13))
+
+- **packs**: Share the source catalog loader across pack callers
+  ([#189](https://github.com/justmatias/rulepack/pull/189),
+  [`a9e13a1`](https://github.com/justmatias/rulepack/commit/a9e13a19c1b659657b2eb6f7db920a9cdda82a87))
+
+### Testing
+
+- Drop the unused slow test marker ([#185](https://github.com/justmatias/rulepack/pull/185),
+  [`f544d33`](https://github.com/justmatias/rulepack/commit/f544d3325fbda0e9c6b4d9413265f269a8f2fa0f))
+
+- **lint**: Cover unquoted sgconfig test paths
+  ([#192](https://github.com/justmatias/rulepack/pull/192),
+  [`9b0af7f`](https://github.com/justmatias/rulepack/commit/9b0af7fc8a2d09f6ff269cfd165f1b85aff170b1))
+
+- **lint**: Validate the sgconfig regression response
+  ([#192](https://github.com/justmatias/rulepack/pull/192),
+  [`9b0af7f`](https://github.com/justmatias/rulepack/commit/9b0af7fc8a2d09f6ff269cfd165f1b85aff170b1))
+
+
 ## v0.27.4 (2026-12-08)
 
 ### Bug Fixes
