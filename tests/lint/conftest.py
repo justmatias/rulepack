@@ -93,6 +93,45 @@ def run_lint(
     return run
 
 
+@pytest.fixture(
+    params=[
+        (
+            2,
+            '{"range":{"start":{"line":0,"column":0},"end":{"line":0,"column":1}}}\n',
+            "ast-grep: scan interrupted",
+        ),
+        (0, "{\n", "ast-grep wrote invalid JSON stream output"),
+        (0, "{}\n", "ast-grep wrote invalid JSON stream output"),
+        (1, "", "ast-grep scan exited with code 1"),
+    ],
+    ids=[
+        "operational-failure-after-finding",
+        "invalid-json",
+        "invalid-finding",
+        "missing-finding",
+    ],
+)
+def failed_json_scan_diagnostic(
+    request: pytest.FixtureRequest,
+) -> tuple[subprocess.CompletedProcess[str], str]:
+    returncode, stdout, diagnostic = request.param
+    stderr = diagnostic + "\n" if returncode == 2 else ""
+    completed = subprocess.CompletedProcess(["ast-grep"], returncode, stdout, stderr)
+    return completed, diagnostic
+
+
+@pytest.fixture
+def _stub_failed_json_scan(
+    *,
+    failed_json_scan_diagnostic: tuple[subprocess.CompletedProcess[str], str],
+    monkeypatch: pytest.MonkeyPatch,
+    lint_sandbox: Path,
+) -> None:
+    completed, _ = failed_json_scan_diagnostic
+    monkeypatch.chdir(lint_sandbox)
+    monkeypatch.setattr("rulepack.lint.steps.run_tool", lambda **kwargs: completed)
+
+
 @pytest.fixture
 def run_detailed_lint(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
