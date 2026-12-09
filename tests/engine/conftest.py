@@ -1,3 +1,5 @@
+import subprocess
+
 import pytest
 
 
@@ -14,3 +16,24 @@ import pytest
 def incomplete_sarif_document(request: pytest.FixtureRequest) -> str:
     document: str = request.param
     return document
+
+
+@pytest.fixture(
+    params=[
+        (0, '{"message":{"text":"match"},"locations":[null]}'),
+        (2, '{"message":{"text":"match"},"locations":[null]}'),
+        (1, "{}"),
+    ],
+    ids=["successful-exit", "operational-exit", "missing-message"],
+)
+def scan_with_malformed_sarif_result(
+    request: pytest.FixtureRequest,
+) -> subprocess.CompletedProcess[str]:
+    returncode, result = request.param
+    report = (
+        '{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"ast-grep"}},'
+        f'"results":[{result}]}}]}}'
+    )
+    return subprocess.CompletedProcess(
+        ["ast-grep"], returncode, report, "ast-grep: scan interrupted\n"
+    )
