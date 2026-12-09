@@ -162,10 +162,12 @@ def read_pack_test_cases(path: Path, check_ids: set[str]) -> list[dict[str, Any]
 
 
 def select_pack_rules(
-    *, data: dict[str, Any], packs: list[Pack], overrides: PackOverrides
+    *,
+    project_checks: list[tuple[Path, dict[str, Any]]],
+    packs: list[Pack],
+    overrides: PackOverrides,
 ) -> PackRuleSelection:
     checks = collect_pack_checks(packs)
-    project_checks = list(iter_local_checks(data))
     local_ids = {document["id"] for _, document in project_checks}
     exclusions = resolve_pack_exclusions(checks, local_ids, overrides)
     for check_id in sorted(local_ids & checks.keys()):
@@ -200,9 +202,12 @@ def add_pack_checks(
 
 
 def add_user_checks(
-    data: dict[str, Any], directory: Path, user_rules: Path
+    *,
+    data: dict[str, Any],
+    directory: Path,
+    user_rules: Path,
+    project_ids: set[str],
 ) -> dict[str, Any]:
-    project_ids = {document["id"] for _, document in iter_local_checks(data)}
     directory.mkdir()
     for index, path in enumerate(list_rule_yaml(user_rules)):
         documents = []
@@ -243,21 +248,28 @@ def open_sgconfig(
     Use the repo's sgconfig directly when it is the only source. Otherwise
     assemble a temporary config with the project checks and any user rules.
     """
+    needs_temporary_config = bool(packs) or user_rules is not None
     local = find_sgconfig(config.values.checks_dir)
-    if local is not None and not packs and user_rules is None:
+    if local is not None and not needs_temporary_config:
         yield OpenedSgconfig(path=local)
         return
     data = load_local_sgconfig(config, local)
-    if not data and not packs and user_rules is None:
+    if not data and not needs_temporary_config:
         yield OpenedSgconfig(path=None)
         return
+    project_checks = list(iter_local_checks(data)) if needs_temporary_config else []
+    # Selected pack checks count as the repo's own, so a user rule never repeats one.
+    project_ids = {document["id"] for _, document in project_checks}
     with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
         root = Path(directory)
         project_data = data
         selection = None
         if packs:
             overrides = config.values.pack_overrides
-            selection = select_pack_rules(data=data, packs=packs, overrides=overrides)
+            selection = select_pack_rules(
+                project_checks=project_checks, packs=packs, overrides=overrides
+            )
+            project_ids |= selection.selected
             data = add_pack_checks(
                 data=data,
                 directory=root,
@@ -266,7 +278,12 @@ def open_sgconfig(
                 include_tests=include_tests,
             )
         if user_rules is not None:
-            data = add_user_checks(data, root / "user-rules", user_rules)
+            data = add_user_checks(
+                data=data,
+                directory=root / "user-rules",
+                user_rules=user_rules,
+                project_ids=project_ids,
+            )
         path = root / "sgconfig.yml"
         path.write_text(yaml.safe_dump(data), encoding="utf-8")
         yield OpenedSgconfig(
