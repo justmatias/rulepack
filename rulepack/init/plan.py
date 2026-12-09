@@ -34,8 +34,9 @@ class InitError(Exception):
 class PlannedFile(StrictModel):
     path: Path
     action: Action
-    # The file's full content after the change; empty when skipped.
-    content: str = ""
+    content: str = Field(
+        default="", description="The full content after the change; empty when skipped."
+    )
 
 
 class InitOptions(StrictModel):
@@ -48,8 +49,7 @@ class InitOptions(StrictModel):
 
 class PoeTasksTarget(StrictModel):
     path: Path
-    # The dotted table the tasks live under in that file.
-    table: str
+    table: str = Field(description="The dotted table the tasks live under.")
 
 
 class ReposInsertionPoint(StrictModel):
