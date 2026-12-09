@@ -207,3 +207,30 @@ def test_remove_preserves_files_when_the_pack_is_not_selected(
 
     assert result.returncode == 0, result.stderr
     assert (config.read_bytes(), lock.read_bytes()) == original
+
+
+def test_remove_keeps_other_pins_when_a_source_becomes_unused(
+    consumer: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    settings = f'git = "{source_url}"\nref = "main"\n'
+    (consumer / ".rulepack.toml").write_text(
+        'packs = ["team/python-core", "other/python-core"]\n\n'
+        f"[sources.team]\n{settings}\n[sources.other]\n{settings}",
+        encoding="utf-8",
+    )
+    lock = consumer / "rulepack.lock"
+    locked = run_rulepack("packs", "lock", working_directory=consumer)
+    assert locked.returncode == 0, locked.stderr
+    pins = tomllib.loads(lock.read_text(encoding="utf-8"))["sources"]
+    assert pins.keys() == {"team", "other"}
+
+    removed = run_rulepack(
+        "packs", "remove", "team/python-core", working_directory=consumer
+    )
+
+    assert removed.returncode == 0, removed.stderr
+    assert tomllib.loads(lock.read_text(encoding="utf-8"))["sources"] == {
+        "other": pins["other"]
+    }

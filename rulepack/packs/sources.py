@@ -25,8 +25,6 @@ from .fetch import fetch_commit, resolve_ref
 from .lock import Lock, LockEntry, read_lock
 from .manifest import Manifest, load_manifest, resolve_inside
 
-LOCK_COMMAND = "run `rulepack packs lock`"
-
 
 class Pack(StrictModel):
     source: str
@@ -128,18 +126,6 @@ def load_source_catalog(root: Path) -> SourceCatalog:
     )
 
 
-def find_locked_entry(name: str, source: GitSource, lock: Lock) -> LockEntry:
-    entry = lock.sources.get(name)
-    if entry is None:
-        raise ConfigError(f"source {name!r} is not in the lock; {LOCK_COMMAND}")
-    if not entry.matches(source):
-        raise ConfigError(
-            f"source {name!r} changed since it was locked "
-            f"({entry.git}@{entry.ref}); {LOCK_COMMAND}"
-        )
-    return entry
-
-
 class ResolvedSource(StrictModel):
     root: Path
     commit: str | None = None
@@ -148,7 +134,7 @@ class ResolvedSource(StrictModel):
 def resolve_source(name: str, source: PackSource, lock: Lock) -> ResolvedSource:
     if not isinstance(source, GitSource):
         return ResolvedSource(root=source.path)
-    entry = find_locked_entry(name, source, lock)
+    entry = lock.pin_for(name, source)
     return ResolvedSource(
         root=fetch_commit(entry.git, entry.commit), commit=entry.commit
     )
@@ -158,12 +144,10 @@ def lock_sources(
     *,
     config: ResolvedConfig,
     update: set[str],
-    previous: Lock | None = None,
+    previous: Lock,
     selected_only: bool = False,
 ) -> Lock:
     """Pin every git source: keep unchanged pins, re-resolve the ones in `update`."""
-    if previous is None:
-        previous = read_lock(config.lock_file)
     lock = Lock(sources=previous.sources.copy()) if selected_only else Lock()
     for name, source in sorted(config.values.sources.items()):
         if not isinstance(source, GitSource):

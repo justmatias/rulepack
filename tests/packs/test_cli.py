@@ -3,7 +3,7 @@ import subprocess
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import create_autospec
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -340,16 +340,36 @@ def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
     assert "does not name its own commit" in completed.stderr
 
 
+@pytest.mark.usefixtures("_write_empty_lock", "_install_read_text_spy")
 def test_reads_lock_once_when_previewing_pack_changes(
-    pack_change_command: str, consumer: Path, monkeypatch: pytest.MonkeyPatch
+    pack_change_command: str,
+    consumer: Path,
+    lock_file: Path,
+    read_text_spy: MagicMock,
 ) -> None:
-    lock_file = consumer / "rulepack.lock"
-    lock_file.write_text("[sources]\n", encoding="utf-8")
-    read_text = create_autospec(Path.read_text, side_effect=Path.read_text)
-    monkeypatch.setattr(Path, "read_text", read_text)
-
     assert main([pack_change_command, "--dry-run"], start=consumer) == 0
     lock_reads = [
-        call.args[0] for call in read_text.call_args_list if call.args[0] == lock_file
+        call.args[0]
+        for call in read_text_spy.call_args_list
+        if call.args[0] == lock_file
     ]
     assert lock_reads == [lock_file]
+
+
+@pytest.mark.usefixtures("_write_empty_lock", "_install_read_text_spy")
+def test_reads_lock_once_when_locking_sources(
+    lock_command: list[str],
+    consumer: Path,
+    lock_file: Path,
+    read_text_spy: MagicMock,
+) -> None:
+    assert "[sources.team]" not in lock_file.read_bytes().decode()
+
+    assert main(lock_command, start=consumer) == 0
+    lock_reads = [
+        call.args[0]
+        for call in read_text_spy.call_args_list
+        if call.args[0] == lock_file
+    ]
+    assert lock_reads == [lock_file]
+    assert "[sources.team]" in lock_file.read_bytes().decode()
