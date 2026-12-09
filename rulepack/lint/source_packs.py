@@ -3,8 +3,7 @@ from pathlib import Path
 from rulepack.config import ConfigError
 from rulepack.packs import (
     build_pack,
-    discover_source_checks,
-    load_manifest,
+    load_source_catalog,
     resolve_inside,
 )
 from rulepack.sgconfig import list_rule_yaml
@@ -16,24 +15,25 @@ EXAMPLE_SIDES = ("valid", "invalid")
 
 def check_source_packs(root: Path, *, require_examples: bool) -> list[str]:
     """Load the repo's own packs.toml the way a consumer would, and report problems."""
-    manifest = load_manifest(root)
-    discovered = discover_source_checks(root)
+    catalog = load_source_catalog(root)
     errors: list[str] = []
-    for name in manifest.packs:
+    for name in catalog.manifest.packs:
         try:
-            build_pack(root.name, name, manifest, discovered)
+            build_pack(root.name, name, catalog.manifest, catalog.discovered)
         except ConfigError as error:
             errors.append(str(error))
-    listed = {check for pack in manifest.packs.values() for check in pack.checks}
-    unlisted = discovered.checks.keys() - listed - set(manifest.private)
+    listed = {
+        check for pack in catalog.manifest.packs.values() for check in pack.checks
+    }
+    unlisted = catalog.discovered.checks.keys() - listed - set(catalog.manifest.private)
     errors.extend(
         f"check {check!r} is in no pack; list it in a pack or in `private`"
         for check in sorted(unlisted)
     )
     if require_examples:
-        exported = listed & discovered.checks.keys()
+        exported = listed & catalog.discovered.checks.keys()
         errors.extend(
-            find_missing_examples(root, discovered.test_directories, exported)
+            find_missing_examples(root, catalog.discovered.test_directories, exported)
         )
     return errors
 

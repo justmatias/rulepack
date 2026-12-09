@@ -116,6 +116,18 @@ def discover_source_checks(root: Path) -> SourceChecks:
     return SourceChecks(checks=checks, test_directories=test_directories)
 
 
+class SourceCatalog(StrictModel):
+    manifest: Manifest
+    discovered: SourceChecks
+
+
+def load_source_catalog(root: Path) -> SourceCatalog:
+    """The packs.toml and discovered checks of the source checked out at `root`."""
+    return SourceCatalog(
+        manifest=load_manifest(root), discovered=discover_source_checks(root)
+    )
+
+
 def find_locked_entry(name: str, source: GitSource, lock: Lock) -> LockEntry:
     entry = lock.sources.get(name)
     if entry is None:
@@ -223,10 +235,15 @@ def load_packs(config: ResolvedConfig) -> list[Pack]:
     packs: list[Pack] = []
     for source, names in by_source.items():
         resolved = resolve_source(source, config.values.sources[source], lock)
-        manifest = load_manifest(resolved.root)
-        discovered = discover_source_checks(resolved.root)
+        catalog = load_source_catalog(resolved.root)
         packs.extend(
-            build_pack(source, name, manifest, discovered, commit=resolved.commit)
+            build_pack(
+                source,
+                name,
+                catalog.manifest,
+                catalog.discovered,
+                commit=resolved.commit,
+            )
             for name in names
         )
     return packs
