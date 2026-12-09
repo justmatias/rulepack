@@ -496,3 +496,29 @@ def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
         (source_work / "lint" / "sgconfig.yml").symlink_to(outside)
     except OSError:
         pytest.skip(reason="this system cannot create symlinks")
+
+
+@pytest.fixture
+def _write_user_rules(tmp_path: Path, source_work: Path) -> None:
+    """A personal rule and one that reuses the pack's sample-error id."""
+    directory = tmp_path / "user-rules"
+    directory.mkdir()
+    pack_check = (source_work / "lint" / "rules" / "sample-error.yml").read_text(
+        encoding="utf-8"
+    )
+    for rule_id in ("personal-error", "sample-error"):
+        rule = "\n".join(
+            "message: Personal rule finding" if line.startswith("message:") else line
+            for line in pack_check.splitlines()
+        )
+        (directory / f"{rule_id}.yml").write_text(
+            rule.replace("id: sample-error", f"id: {rule_id}"), encoding="utf-8"
+        )
+
+
+@pytest.fixture
+def user_rules(
+    tmp_path: Path,
+    _write_user_rules: None,  # pylint: disable=unused-argument  # the rules exist first
+) -> Path:
+    return tmp_path / "user-rules"

@@ -1,12 +1,16 @@
 import json
 import shutil
 import subprocess
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
-from rulepack.lint import read_local_sgconfig
+from rulepack.config import resolve_config
+from rulepack.lint import cli, merged_sgconfig, open_sgconfig, read_local_sgconfig
+from rulepack.packs import load_packs
 from tests import (
     publish_source,
     run_git,
@@ -243,6 +247,48 @@ def test_lint_uses_the_repo_check_when_it_has_a_pack_check_id(
 
     assert completed.returncode == 0, completed.stderr
     assert "the repo's check sample-error replaces the pack check" in completed.stderr
+
+
+@pytest.mark.usefixtures("_write_local_check_with_pack_id")
+def test_open_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_are_set(
+    locked_consumer: Path, user_rules: Path
+) -> None:
+    config = resolve_config(start=locked_consumer)
+    packs = load_packs(config)
+    project_rule = (locked_consumer / "lint" / "rules" / "local.yml").resolve()
+
+    with (
+        patch.object(
+            merged_sgconfig,
+            "read_rule_documents",
+            wraps=merged_sgconfig.read_rule_documents,
+        ) as read,
+        open_sgconfig(
+            config=config, packs=packs, include_tests=True, user_rules=user_rules
+        ),
+    ):
+        reads = Counter(Path(call.args[0]).resolve() for call in read.call_args_list)
+
+    assert reads[project_rule] == 1
+    assert set(reads.values()) == {1}
+
+
+def test_lint_uses_the_pack_check_when_a_user_rule_shares_its_id(
+    locked_consumer: Path, user_rules: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    exit_code = cli.main(
+        ["--only", "scan", "--json"], start=locked_consumer, user_rules=user_rules
+    )
+
+    assert exit_code == 1
+    findings = json.loads(capsys.readouterr().out)["scan"]["findings"]
+    assert sorted((finding["rule"], finding["message"]) for finding in findings) == [
+        ("personal-error", "Personal rule finding"),
+        (
+            "sample-error",
+            "Sample error check: name the exception instead of a bare `except:`",
+        ),
+    ]
 
 
 def test_lint_fetches_the_locked_commits_when_the_cache_is_cold(
