@@ -9,7 +9,7 @@ from urllib.parse import quote
 import pytest
 
 from rulepack.engine import Finding
-from rulepack.lint import STEPS
+from rulepack.lint import STEPS, StepResult
 from tests import run_command, run_git
 
 from .helpers import (
@@ -407,8 +407,10 @@ def test_lint_runs_rule_tests_when_test_directory_is_an_unquoted_scalar(
     exit_code, report = run_lint("--only", "test")
 
     assert exit_code == 1
+    result = StepResult.model_validate(report["test"])
     assert any(
-        line.startswith("FAIL sample-error") for line in report["test"]["findings"]
+        isinstance(finding, str) and finding.startswith("FAIL sample-error")
+        for finding in result.findings
     )
 
 
