@@ -387,6 +387,31 @@ def test_rule_tests_skip_when_unquoted_on_directory_is_empty(
     assert "test skipped (the sgconfig has no rule tests)" in completed.stderr
 
 
+def test_lint_runs_rule_tests_when_test_directory_is_an_unquoted_scalar(
+    *,
+    unquoted_test_directory_name: str,
+    lint_sandbox: Path,
+    run_lint: Callable[..., tuple[int, dict]],
+) -> None:
+    checks_dir = lint_sandbox / "lint"
+    test_directory = checks_dir / unquoted_test_directory_name
+    test_directory.mkdir()
+    (test_directory / "sample-error-test.yml").write_text(
+        "id: sample-error\ninvalid: [value = 1]\n", encoding="utf-8"
+    )
+    (checks_dir / "sgconfig.yml").write_text(
+        f"ruleDirs: [rules]\ntestConfigs: [{{testDir: {unquoted_test_directory_name}}}]\n",
+        encoding="utf-8",
+    )
+
+    exit_code, report = run_lint("--only", "test")
+
+    assert exit_code == 1
+    assert any(
+        line.startswith("FAIL sample-error") for line in report["test"]["findings"]
+    )
+
+
 @pytest.mark.usefixtures("_nest_failing_rule_test")
 def test_rule_tests_fail_when_a_failing_test_is_in_a_subfolder(
     run_lint: Callable[..., tuple[int, dict]],
