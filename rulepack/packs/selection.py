@@ -80,7 +80,9 @@ def add_packs(
     config: ResolvedConfig, names: list[str], arguments: list[SourceArgument]
 ) -> None:
     updated = configure_sources(config, arguments)
-    lock = lock_sources(config=updated, update=set())
+    lock = lock_sources(
+        config=updated, update=set(), previous=read_lock(config.lock_file)
+    )
     validate_pack_selection(updated, names, lock)
     path = config.file or config.root / CONFIG_FILE_NAME
     document = tomlkit.parse(
@@ -118,9 +120,7 @@ def remove_packs(config: ResolvedConfig, names: list[str]) -> None:
         write_pack_removal(config.file, removed, unused.intersection(configured))
 
     if stale_pins:
-        for name in stale_pins:
-            del lock.sources[name]
-        write_lock(config.lock_file, lock)
+        write_lock(config.lock_file, lock.without(stale_pins))
 
 
 def write_pack_removal(path: Path, removed: set[str], unused: set[str]) -> None:

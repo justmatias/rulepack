@@ -1,4 +1,5 @@
 import tomllib
+from collections.abc import Collection
 from pathlib import Path
 
 import tomlkit
@@ -8,6 +9,7 @@ from rulepack.config import ConfigError, GitSource, StrictModel
 from rulepack.utils import write_text_atomically
 
 LOCK_HEADER = "# Written by `rulepack packs lock`. Commit this file.\n\n"
+LOCK_COMMAND = "run `rulepack packs lock`"
 
 
 class LockEntry(StrictModel):
@@ -22,6 +24,25 @@ class LockEntry(StrictModel):
 
 class Lock(StrictModel):
     sources: dict[str, LockEntry] = Field(default_factory=dict)
+
+    def pin_for(self, name: str, source: GitSource) -> LockEntry:
+        """The pin for `name`, valid only for the source's current git URL and ref."""
+        entry = self.sources.get(name)
+        if entry is None:
+            raise ConfigError(f"source {name!r} is not in the lock; {LOCK_COMMAND}")
+        if not entry.matches(source):
+            raise ConfigError(
+                f"source {name!r} changed since it was locked "
+                f"({entry.git}@{entry.ref}); {LOCK_COMMAND}"
+            )
+        return entry
+
+    def without(self, names: Collection[str]) -> "Lock":
+        return Lock(
+            sources={
+                name: entry for name, entry in self.sources.items() if name not in names
+            }
+        )
 
 
 def read_lock(path: Path) -> Lock:

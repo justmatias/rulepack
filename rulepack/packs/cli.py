@@ -130,7 +130,11 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
                 source.name: configured.values.sources[source.name]
                 for source in arguments.source
             }
-            lock = lock_sources(config=configured, update=set())
+            lock = lock_sources(
+                config=configured,
+                update=set(),
+                previous=read_lock(config.lock_file),
+            )
             print_sources(describe_sources(configured, lock))
         return 0
     if arguments.command == "remove":
@@ -149,14 +153,19 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
         sys.stdout.write(upgrade_sources(config, selected, dry_run=arguments.dry_run))
         return 0
     if arguments.command == "lock":
-        lock = lock_sources(config=config, update=set())
+        lock = lock_sources(
+            config=config, update=set(), previous=read_lock(config.lock_file)
+        )
     else:
         update = set(select_git_sources(config, arguments.sources))
         if arguments.dry_run:
             sys.stdout.write(render_update_preview(config, update))
             return 0
         lock = lock_sources(
-            config=config, update=update, selected_only=bool(arguments.sources)
+            config=config,
+            update=update,
+            previous=read_lock(config.lock_file),
+            selected_only=bool(arguments.sources),
         )
     write_lock(config.lock_file, lock)
     logger.info("packs: locked %d source(s) in %s", len(lock.sources), config.lock_file)

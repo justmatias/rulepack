@@ -1,6 +1,7 @@
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
@@ -136,3 +137,32 @@ def _patch_rename_to_fail(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture(params=["update", "upgrade"])
 def pack_change_command(request: pytest.FixtureRequest) -> str:
     return request.param
+
+
+@pytest.fixture(
+    params=[["add", "team/python-core"], ["lock"], ["update"]], ids=" ".join
+)
+def lock_command(request: pytest.FixtureRequest) -> list[str]:
+    return request.param
+
+
+@pytest.fixture
+def lock_file(consumer: Path) -> Path:
+    return consumer / "rulepack.lock"
+
+
+@pytest.fixture
+def _write_empty_lock(lock_file: Path) -> None:
+    lock_file.write_text("[sources]\n", encoding="utf-8")
+
+
+@pytest.fixture
+def read_text_spy() -> MagicMock:
+    return create_autospec(Path.read_text, side_effect=Path.read_text)
+
+
+@pytest.fixture
+def _install_read_text_spy(
+    read_text_spy: MagicMock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Path, "read_text", read_text_spy)
