@@ -49,6 +49,11 @@ def scan_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
     return request.param
 
 
+@pytest.fixture(params=["on", "off", "yes", "no", "2024-01-01", "0o7"])
+def unquoted_test_directory_name(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
 @pytest.fixture
 def scan_print_target(
     lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
