@@ -7,9 +7,11 @@ from pathlib import Path
 from urllib.parse import quote
 
 import pytest
+from pydantic import TypeAdapter
 
+from rulepack.cli import main
 from rulepack.engine import Finding
-from rulepack.lint import STEPS
+from rulepack.lint import STEPS, StepResult
 from tests import run_command, run_git
 
 from .helpers import (
@@ -46,6 +48,19 @@ def test_json_reports_ok_skipped_and_findings_when_lint_runs(
     assert {tuple(sorted(step)) for step in report.values()} == {
         ("findings", "ok", "skipped")
     }
+
+
+@pytest.mark.usefixtures("_stub_failed_json_scan")
+def test_json_scan_reports_diagnostic_when_engine_output_is_unusable(
+    failed_json_scan_diagnostic: tuple[subprocess.CompletedProcess[str], str],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _, diagnostic = failed_json_scan_diagnostic
+    exit_code = main(["lint", "--json", "--only", "scan"])
+
+    report = TypeAdapter(dict[str, StepResult]).validate_json(capsys.readouterr().out)
+    assert exit_code == 1
+    assert report["scan"] == StepResult(ok=False, findings=[diagnostic])
 
 
 def test_json_keeps_the_original_finding_fields_when_the_scan_finds_a_match(

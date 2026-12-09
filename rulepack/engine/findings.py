@@ -2,14 +2,12 @@ import json
 import subprocess
 from urllib.parse import unquote
 
-from pydantic import ValidationError
-
 from .outcome import EngineError, Finding, ScanOutcome
-from .run import collect_output_lines
 from .sarif import SarifLog
 
 NOTE_LIMIT = 240
 INVALID_SARIF_MESSAGE = "ast-grep wrote no valid SARIF 2.1.0 report"
+INVALID_SCAN_OUTPUT_ERRORS = (AttributeError, KeyError, TypeError, ValueError)
 
 
 def flatten_note(note: str) -> str | None:
@@ -36,17 +34,27 @@ def parse_stream_finding(line: str) -> Finding:
     )
 
 
+def accepts_scan_exit(returncode: int, *, has_findings: bool) -> bool:
+    """ast-grep exits 0 on success or 1 with error-level findings."""
+    return returncode == 0 or (returncode == 1 and has_findings)
+
+
 def parse_json_stream(completed: subprocess.CompletedProcess) -> ScanOutcome:
-    """The `--json=stream` matches; a failed run that found none is an error."""
+    """The `--json=stream` matches, or an error for an unusable scan."""
     # Not splitlines(): JSON strings may hold U+2028 and other line breaks unescaped.
-    findings = [
-        parse_stream_finding(line)
-        for line in completed.stdout.split("\n")
-        if line.strip()
-    ]
-    if completed.returncode and not findings:
-        return EngineError(messages=collect_output_lines(completed))
-    return findings
+    lines = [line for line in completed.stdout.split("\n") if line.strip()]
+    diagnostics = [line for line in completed.stderr.splitlines() if line.strip()]
+    if not accepts_scan_exit(completed.returncode, has_findings=bool(lines)):
+        return EngineError(
+            messages=diagnostics
+            or [f"ast-grep scan exited with code {completed.returncode}"]
+        )
+    try:
+        return [parse_stream_finding(line) for line in lines]
+    except INVALID_SCAN_OUTPUT_ERRORS:
+        return EngineError(
+            messages=[*diagnostics, "ast-grep wrote invalid JSON stream output"]
+        )
 
 
 def parse_sarif_finding(result: dict) -> Finding:
@@ -59,7 +67,7 @@ def parse_sarif_finding(result: dict) -> Finding:
         line=location.get("region", {}).get("startLine", 0),
         rule=result.get("ruleId"),
         severity=result.get("level"),
-        message=result.get("message", {}).get("text"),
+        message=result["message"].get("text"),
     )
 
 
@@ -67,17 +75,14 @@ def parse_sarif(completed: subprocess.CompletedProcess) -> ScanOutcome:
     """The results of `ast-grep scan --format sarif`, or an error for a bad report."""
     try:
         runs = SarifLog.model_validate_json(completed.stdout).runs
-    except ValidationError:
-        runs = None
-    findings = [
-        parse_sarif_finding(result) for run in runs or [] for result in run.results
-    ]
-    # ast-grep exits 1 with results for error-level findings. Any other nonzero exit,
-    # exit 1 without results, or a report that is not SARIF is an engine error.
-    reported_findings_only = completed.returncode == 0 or (
-        completed.returncode == 1 and bool(findings)
-    )
-    if runs is None or not reported_findings_only:
+        findings = [
+            parse_sarif_finding(result) for run in runs for result in run.results
+        ]
+    except INVALID_SCAN_OUTPUT_ERRORS:
+        findings = None
+    if findings is None or not accepts_scan_exit(
+        completed.returncode, has_findings=bool(findings)
+    ):
         errors = [line for line in completed.stderr.splitlines() if line.strip()]
         return EngineError(messages=[*errors, INVALID_SARIF_MESSAGE])
     return findings
