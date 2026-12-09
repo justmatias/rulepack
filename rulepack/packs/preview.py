@@ -2,30 +2,30 @@ from rulepack.config import ResolvedConfig
 
 from .fetch import fetch_commit
 from .lock import LockEntry, read_lock
-from .manifest import MANIFEST_FILE_NAME, load_manifest
+from .manifest import MANIFEST_FILE_NAME
 from .sources import (
     Pack,
     build_pack,
-    discover_source_checks,
     group_selected_packs,
+    load_source_catalog,
     lock_sources,
 )
 
 
 def load_preview_packs(
-    source: str, names: list[str], entry: LockEntry | None
+    *, source: str, names: list[str], entry: LockEntry | None
 ) -> dict[str, Pack]:
     if entry is None or not names:
         return {}
     root = fetch_commit(entry.git, entry.commit)
     if not (root / MANIFEST_FILE_NAME).exists():
         return {}
-    manifest = load_manifest(root)
-    available = [name for name in names if name in manifest.packs]
-    if not available:
-        return {}
-    discovered = discover_source_checks(root)
-    return {name: build_pack(source, name, manifest, discovered) for name in available}
+    catalog = load_source_catalog(root)
+    return {
+        name: build_pack(source, name, catalog.manifest, catalog.discovered)
+        for name in names
+        if name in catalog.manifest.packs
+    }
 
 
 def render_pack_changes(
@@ -64,11 +64,11 @@ def render_source_changes(
         old_label = f"{old_entry.ref} ({old_label})"
         new_label = f"{new_entry.ref} ({new_label})"
     lines = [f"{source}: {old_label} -> {new_label}"]
-    old_packs = load_preview_packs(source, names, old_entry)
+    old_packs = load_preview_packs(source=source, names=names, entry=old_entry)
     new_packs = (
         old_packs
         if old_entry == new_entry
-        else load_preview_packs(source, names, new_entry)
+        else load_preview_packs(source=source, names=names, entry=new_entry)
     )
     for name in names:
         lines.extend(
