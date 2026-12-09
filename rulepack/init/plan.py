@@ -1,0 +1,262 @@
+import importlib.metadata
+import importlib.resources
+import logging
+import re
+import tomllib
+from collections.abc import Callable
+from pathlib import Path
+from typing import Literal
+
+import tomlkit
+import yaml
+from pydantic import Field
+
+from rulepack.config import CONFIG_FILE_NAME, GitSource, StrictModel, resolve_config
+from rulepack.packs import SourceArgument
+
+logger = logging.getLogger(__name__)
+
+Action = Literal["create", "append", "exists, skipped"]
+RULEPACK_REPOSITORY = "https://github.com/justmatias/rulepack"
+PRE_COMMIT_CONFIG = ".pre-commit-config.yaml"
+WORKFLOW = Path(".github/workflows/rulepack.yml")
+PYPROJECT = "pyproject.toml"
+POE_TASKS_FILE = "poe_tasks.toml"
+POE_TASK_HEADER = re.compile(r"^\[[^\]]*\.(?P<task>[A-Za-z0-9_-]+)\]$", re.MULTILINE)
+TOP_LEVEL_KEY = re.compile(r"^[^\s#-][^:]*:")
+LIST_ITEM = re.compile(r"^(?P<indent>\s*)-\s")
+
+
+class InitError(Exception):
+    pass
+
+
+class PlannedFile(StrictModel):
+    path: Path
+    action: Action
+    content: str = Field(
+        default="", description="The full content after the change; empty when skipped."
+    )
+
+
+class InitOptions(StrictModel):
+    sources: list[SourceArgument] = Field(description="The --source arguments.")
+    selects_packs: bool = Field(description="Whether --pack selects any packs.")
+    pre_commit: bool = Field(description="Add the rulepack pre-commit hooks.")
+    ci: Literal["github"] | None = Field(description="The CI workflow to write.")
+    poe: bool = Field(description="Add the rulepack poe tasks.")
+
+
+class PoeTasksTarget(StrictModel):
+    path: Path
+    table: str = Field(description="The dotted table the tasks live under.")
+
+
+class ReposInsertionPoint(StrictModel):
+    line_index: int
+    item_indent: str
+
+
+def render_template(name: str, **values: str) -> str:
+    text = (
+        importlib.resources
+        .files("rulepack.init")
+        .joinpath("templates", name)
+        .read_text(encoding="utf-8")
+    )
+    for key, value in values.items():
+        text = text.replace(f"{{{{{key}}}}}", value)
+    return text
+
+
+def plan_new_file(path: Path, content: str) -> PlannedFile:
+    if path.exists():
+        return PlannedFile(path=path, action="exists, skipped")
+    return PlannedFile(path=path, action="create", content=content)
+
+
+def render_sources(sources: list[SourceArgument]) -> str:
+    """An empty `packs` selection and a `[sources]` table per source."""
+    if not sources:
+        return ""
+    source_tables = {
+        source.name: source.model_dump(exclude={"name"}) for source in sources
+    }
+    return (
+        '# Select packs as "<source>/<pack>"; `rulepack packs list` shows them.\n'
+        + tomlkit.dumps({"packs": [], "sources": source_tables})
+        + "\n"
+    )
+
+
+def plan_layout(
+    root: Path, checks_dir: str | None, sources: list[SourceArgument]
+) -> list[PlannedFile]:
+    """The config, plus a local checks folder when the repo keeps its own checks."""
+    local_checks = (
+        tomlkit.dumps({"checks_dir": checks_dir}) + "\n" if checks_dir else ""
+    )
+    config = plan_new_file(
+        root / CONFIG_FILE_NAME,
+        render_template(
+            "rulepack.toml",
+            sources=render_sources(sources),
+            local_checks=local_checks,
+        ),
+    )
+    if checks_dir is None:
+        return [config]
+    checks = root / checks_dir
+    return [
+        config,
+        plan_new_file(checks / "rules" / ".gitkeep", ""),
+        plan_new_file(checks / "rule-tests" / ".gitkeep", ""),
+    ]
+
+
+def find_repos_insertion_point(lines: list[str]) -> ReposInsertionPoint:
+    """Where the rulepack entry goes in `repos:` and the indent its items use."""
+    start = next(
+        (index for index, line in enumerate(lines) if re.match(r"^repos:\s*$", line)),
+        None,
+    )
+    if start is None:
+        raise InitError(f"{PRE_COMMIT_CONFIG} has no top-level 'repos:' list")
+    end = next(
+        (
+            index
+            for index in range(start + 1, len(lines))
+            if TOP_LEVEL_KEY.match(lines[index])
+        ),
+        len(lines),
+    )
+    while end > start + 1 and not lines[end - 1].strip():
+        end -= 1
+    indent = next(
+        (
+            match["indent"]
+            for line in lines[start + 1 : end]
+            if (match := LIST_ITEM.match(line))
+        ),
+        "  ",
+    )
+    return ReposInsertionPoint(line_index=end, item_indent=indent)
+
+
+def append_pre_commit_entry(text: str, entry: str) -> str:
+    lines = text.splitlines()
+    insertion = find_repos_insertion_point(lines)
+    end = insertion.line_index
+    block = [
+        f"{insertion.item_indent}{line}" if line else line
+        for line in entry.splitlines()
+    ]
+    updated = "\n".join([*lines[:end], *block, *lines[end:]]) + "\n"
+    try:
+        before = (yaml.safe_load(text) or {}).get("repos") or []
+    except yaml.YAMLError as error:
+        raise InitError(f"{PRE_COMMIT_CONFIG} is not valid YAML: {error}") from error
+    after = (yaml.safe_load(updated) or {}).get("repos") or []
+    if len(after) != len(before) + 1 or after[: len(before)] != before:
+        raise InitError(f"could not append the rulepack hooks to {PRE_COMMIT_CONFIG}")
+    return updated
+
+
+def plan_pre_commit(root: Path, version: str) -> PlannedFile:
+    path = root / PRE_COMMIT_CONFIG
+    entry = render_template("pre-commit.yaml", version=version)
+    if not path.is_file():
+        indented = "".join(f"  {line}\n" for line in entry.splitlines())
+        return PlannedFile(path=path, action="create", content=f"repos:\n{indented}")
+    text = path.read_text(encoding="utf-8")
+    if RULEPACK_REPOSITORY in text:
+        return PlannedFile(path=path, action="exists, skipped")
+    return PlannedFile(
+        path=path, action="append", content=append_pre_commit_entry(text, entry)
+    )
+
+
+def plan_workflow(root: Path, version: str) -> PlannedFile:
+    return plan_new_file(
+        root / WORKFLOW, render_template("workflow.yml", version=version)
+    )
+
+
+def choose_poe_tasks_target(root: Path) -> PoeTasksTarget:
+    """pyproject.toml when the repo has one; otherwise poe's own poe_tasks.toml."""
+    pyproject = root / PYPROJECT
+    if pyproject.is_file():
+        return PoeTasksTarget(path=pyproject, table="tool.poe.tasks")
+    return PoeTasksTarget(path=root / POE_TASKS_FILE, table="tasks")
+
+
+def read_poe_task_names(text: str, target: PoeTasksTarget) -> set[str]:
+    try:
+        table = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as error:
+        raise InitError(f"{target.path.name} is not valid TOML: {error}") from error
+    for key in target.table.split("."):
+        table = table.get(key) or {}
+    return set(table)
+
+
+def split_poe_task_blocks(table: str) -> dict[str, str]:
+    """The template's blocks (separated by blank lines), by the task they define."""
+    blocks = render_template("poe-tasks.toml", table=table).strip().split("\n\n")
+    return {
+        match["task"]: block
+        for block in blocks
+        if (match := POE_TASK_HEADER.search(block))
+    }
+
+
+def plan_poe_tasks(root: Path) -> PlannedFile:
+    target = choose_poe_tasks_target(root)
+    path = target.path
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    defined = read_poe_task_names(text, target)
+    blocks = split_poe_task_blocks(target.table)
+    missing = [block for task, block in blocks.items() if task not in defined]
+    if not missing:
+        return PlannedFile(path=path, action="exists, skipped")
+    separator = "\n" if text and not text.endswith("\n") else ""
+    prefix = f"{text}{separator}\n" if text else ""
+    updated = prefix + "\n\n".join(missing) + "\n"
+    # Appended tables clash with tasks the file defines inline (`tasks = {...}`).
+    try:
+        tomllib.loads(updated)
+    except tomllib.TOMLDecodeError as error:
+        raise InitError(f"could not add the poe tasks to {path.name}") from error
+    return PlannedFile(
+        path=path, action="append" if text else "create", content=updated
+    )
+
+
+def build_plan(
+    *, root: Path, options: InitOptions, choose_checks_dir: Callable[[], str | None]
+) -> list[PlannedFile]:
+    """The files init would write; `choose_checks_dir` runs only for a new layout."""
+    plan: list[PlannedFile] = []
+    if (root / CONFIG_FILE_NAME).is_file():
+        if options.sources and not options.selects_packs:
+            configured_sources = resolve_config(start=root).values.sources
+            for source in options.sources:
+                if configured_sources.get(source.name) != GitSource(
+                    git=source.git, ref=source.ref
+                ):
+                    raise InitError(
+                        f"--source {source.name!r} does not match the existing layout. "
+                        f"Declare the source in {CONFIG_FILE_NAME} and run 'rulepack packs lock'."
+                    )
+        logger.info("init: %s already exists", CONFIG_FILE_NAME)
+    else:
+        sources = [] if options.selects_packs else options.sources
+        plan.extend(plan_layout(root, choose_checks_dir(), sources))
+    version = importlib.metadata.version("rulepack")
+    if options.pre_commit:
+        plan.append(plan_pre_commit(root, version))
+    if options.ci == "github":
+        plan.append(plan_workflow(root, version))
+    if options.poe:
+        plan.append(plan_poe_tasks(root))
+    return plan

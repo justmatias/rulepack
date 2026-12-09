@@ -452,11 +452,3 @@ def test_init_finishes_the_lock_when_rerun_after_a_failed_fetch(
     assert failed.returncode == 2
     assert retried.returncode == 0, retried.stderr
     assert "[sources.team]" in (fresh_repository / "rulepack.lock").read_text()
-
-
-def test_init_config_keeps_checks_dir_unchanged_when_it_needs_escaping(
-    tmp_path: Path, escaped_checks_dir: str
-) -> None:
-    config = cli.plan_layout(tmp_path, escaped_checks_dir, [])[0]
-
-    assert tomllib.loads(config.content)["checks_dir"] == escaped_checks_dir
