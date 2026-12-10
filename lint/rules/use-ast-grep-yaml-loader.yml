@@ -1,0 +1,10 @@
+id: use-ast-grep-yaml-loader
+language: python
+severity: error
+message: Use the YAML readers in rulepack.sgconfig to preserve ast-grep's YAML semantics.
+# rulepack/init/ is outside this scope because it reads pre-commit YAML.
+files:
+  - 'rulepack/lint/**/*.py'
+  - 'rulepack/packs/**/*.py'
+rule:
+  pattern: yaml.safe_load($$$ARGS)

@@ -1,0 +1,5 @@
+id: use-ast-grep-yaml-loader
+valid:
+  - data = read_sgconfig(sgconfig)
+invalid:
+  - data = yaml.safe_load(sgconfig.read_text(encoding="utf-8")) or {}
