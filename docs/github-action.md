@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - run: uvx --from git+https://github.com/justmatias/rulepack@v0.28.1 rulepack lint
+      - run: uvx --from git+https://github.com/justmatias/rulepack@v0.29.0 rulepack lint
 ```
 
 The same `uvx` command works on any CI provider. To scan only the files a pull request changed, check out with `fetch-depth: 0` and add `--changed --base-ref origin/${{ github.base_ref }}` ([`rulepack lint`](reference.md#rulepack-lint)).
@@ -30,7 +30,7 @@ Add `--sarif rulepack.sarif` to also write the scan's native SARIF report. Findi
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - run: uvx --from git+https://github.com/justmatias/rulepack@v0.28.1 rulepack lint --sarif rulepack.sarif
+      - run: uvx --from git+https://github.com/justmatias/rulepack@v0.29.0 rulepack lint --sarif rulepack.sarif
       - uses: github/codeql-action/upload-sarif@v4
         if: ${{ !cancelled() }}
         with:

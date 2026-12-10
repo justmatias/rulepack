@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.29.0 (2026-12-10)
+
+### Refactoring
+
+- Remove the root GitHub Action ([#219](https://github.com/justmatias/rulepack/pull/219),
+  [`d43d36f`](https://github.com/justmatias/rulepack/commit/d43d36fb2f6dc6ea24719f0bd6f9974413033dc0))
+
+
 ## v0.28.1 (2026-12-10)
 
 ### Bug Fixes
