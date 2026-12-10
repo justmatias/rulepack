@@ -35,15 +35,20 @@ Consider F19 only if a phase accounts for at least 25% of end-to-end p95
 (measure the phase in the samples around wall-clock p95) and a targeted
 experiment improves end-to-end p95 by at least 20% with identical findings.
 
-The workflow runs on pushes to `main` on Ubuntu, macOS, and Windows. A macOS
-profile failure does not block reporting for the other platforms. For each
-platform, the publishing job compares the two latest of the last ten main
-pushes that retain that platform's artifact with up to five earlier ones that
-report the same OS, Python and ast-grep versions. A run whose report finishes
-late therefore still sees newer runs. A workload
-regresses when both latest runs are at least 20% and 100 ms slower at
-wall-clock p95 than the slowest of those earlier runs. Comparing against the
-slowest run keeps shared-runner noise, which reaches 50% between runs on
-Windows, from reporting regressions without a code change. All regressions go
-into one issue titled "Latency regression on main", which later runs update in
-place while it stays open.
+The workflow runs on pushes to `main` and retains a JSONL artifact for each
+successful Ubuntu, macOS, and Windows benchmark. The reporter uses the latest
+available artifacts from the last ten main pushes, even when workflows finish
+out of order or a platform is missing. The two latest runs for each platform
+must contain the same workload and report the same OS, Python and ast-grep
+versions. A workload can alert once it has five earlier measurements from that
+environment. The second run confirms a regression when both measurements
+exceed the slowest baseline p95 by more than 20% and 100 ms. Using the slowest
+baseline accounts for some of the variation on shared runners.
+
+The reporter groups confirmed regressions in one open issue, "Latency regression
+on main". Each platform and workload gets a row with linked baseline, initial,
+and confirmation measurements, plus the initial and confirmation commits.
+Future runs update the issue in place while it stays open. The Actions job
+summary lists timed phases that account for at least 25% of the wall-clock p95
+sample in the latest available measurement for each platform. Those phases
+appear as optimization candidates even when there are no confirmed regressions.
