@@ -230,10 +230,12 @@ def _write_sgconfig_without_test_directory(
     )
 
 
-@pytest.fixture
-def _write_checks_dir_sgconfig_without_test_directory(lint_sandbox: Path) -> None:
+@pytest.fixture(params=["{}", "{test_dir: rule-tests}"], ids=["empty", "field-name"])
+def _write_checks_dir_sgconfig_without_test_directory(
+    request: pytest.FixtureRequest, lint_sandbox: Path
+) -> None:
     (lint_sandbox / "lint" / "sgconfig.yml").write_text(
-        "ruleDirs: [rules]\ntestConfigs: [{}]\n", encoding="utf-8"
+        f"ruleDirs: [rules]\ntestConfigs: [{request.param}]\n", encoding="utf-8"
     )
 
 

@@ -171,7 +171,8 @@ def read_sgconfig(path: Path) -> Sgconfig:
     if not isinstance(data, dict):
         raise ConfigError(f"{path}: the ast-grep config must be a mapping")
     try:
-        sgconfig = Sgconfig.model_validate(data)
+        # The file spells keys as ast-grep does, never as Python field names.
+        sgconfig = Sgconfig.model_validate(data, by_name=False)
     except ValidationError as error:
         raise ConfigError(f"{path}: {error}") from error
     return sgconfig.resolve_paths(path.parent)
