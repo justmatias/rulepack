@@ -26,7 +26,7 @@ from rulepack.sgconfig import list_rule_yaml, read_sgconfig
 from rulepack.utils import measure_phase
 
 from .changed_files import read_blobs
-from .models import LintError, LintRun, Mode, StepResult
+from .models import LintError, LintRun, StepResult
 from .source_packs import check_source_packs
 from .verdict import judge_scan
 
@@ -95,26 +95,24 @@ def list_relative_fixtures(config: ResolvedConfig) -> list[str]:
 
 
 def build_scan_arguments(run: LintRun) -> list[str]:
-    if run.mode == Mode.FULL:
-        # A leading slash anchors a fixture to the root, so it hides no namesake.
-        fixture_globs = [
-            f"/{fixture}" for fixture in list_relative_fixtures(run.config)
-        ]
-        excludes = ("/.git", *run.config.values.scan.exclude, *fixture_globs)
-        return [
-            "--no-ignore",
-            "hidden",
-            *[argument for glob in excludes for argument in ("--globs", f"!{glob}")],
-            ".",
-        ]
-    return ["--", *[os.path.relpath(path, run.config.root) for path in run.files]]
+    if run.files is not None:
+        return ["--", *[os.path.relpath(path, run.config.root) for path in run.files]]
+    # A leading slash anchors a fixture to the root, so it hides no namesake.
+    fixture_globs = [f"/{fixture}" for fixture in list_relative_fixtures(run.config)]
+    excludes = ("/.git", *run.config.values.scan.exclude, *fixture_globs)
+    return [
+        "--no-ignore",
+        "hidden",
+        *[argument for glob in excludes for argument in ("--globs", f"!{glob}")],
+        ".",
+    ]
 
 
 def write_staged_snapshot(run: LintRun, directory: Path) -> Path:
     git_root = run.config.git_root
     assert git_root is not None
-    contents = read_blobs(git_root, [run.staged_blobs[path] for path in run.files])
-    for path, content in zip(run.files, contents, strict=True):
+    contents = read_blobs(git_root, list(run.staged_blobs.values()))
+    for path, content in zip(run.staged_blobs, contents, strict=True):
         target = directory / path.relative_to(git_root)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
@@ -153,7 +151,7 @@ def skip_scan_step(run: LintRun, reason: str) -> StepResult:
 
 
 def run_scan_step(run: LintRun) -> StepResult:
-    if run.mode != Mode.FULL and not run.files:
+    if run.files is not None and not run.files:
         return skip_scan_step(run, "no changed files to scan")
     sgconfig = run.sgconfig
     if sgconfig is None:

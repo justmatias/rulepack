@@ -11,7 +11,7 @@ from rulepack.utils import measure_phase
 
 from .changed_files import ChangedFilesError, list_changed_files, read_staged_blobs
 from .merged_sgconfig import open_sgconfig
-from .models import LintError, LintRun, Mode, OutputFormat
+from .models import LintError, LintRun, OutputFormat
 from .report import report
 from .selection import matches_scan_config, select_files
 from .steps import STEPS, run_step, select_steps
@@ -25,7 +25,6 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
     if arguments.files is not None:
         return LintRun(
             config=config,
-            mode=Mode.FILES,
             files=select_files(config, [Path(name) for name in arguments.files]),
             output=arguments.output,
         )
@@ -41,7 +40,6 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
         }
         return LintRun(
             config=config,
-            mode=Mode.CHANGED,
             files=sorted(staged_blobs),
             staged_blobs=staged_blobs,
             output=arguments.output,
@@ -53,7 +51,6 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
     )
     return LintRun(
         config=config,
-        mode=Mode.CHANGED,
         files=select_files(config, changed),
         output=arguments.output,
     )
