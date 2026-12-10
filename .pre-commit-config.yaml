@@ -93,3 +93,10 @@ repos:
         entry: uv run --frozen rulepack lint --only scan --files
         language: system
         types: [python]
+      # The pack rules change only with the pin; the fixtures must still trip them.
+      - id: rulepack-rules
+        name: rulepack rules (rule tests and invalid fixtures)
+        entry: uv run --frozen rulepack lint --only test fixtures
+        language: system
+        pass_filenames: false
+        files: ^(\.rulepack\.toml|rulepack\.lock|tests/fixtures/invalid/.*)$
