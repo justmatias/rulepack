@@ -78,6 +78,10 @@ jobs:
       - name: Build documentation
         run: uv run poe docs
 
+  action:
+    name: Action
+    uses: ./.github/workflows/test-action.yml
+
   # The CLI must behave the same on every OS.
   portability:
     name: Portability (${{ matrix.os }})
@@ -168,7 +172,7 @@ jobs:
     name: Versioning
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint, tests, docs, portability, security]
+    needs: [lint, tests, docs, action, portability, security]
     # semantic-release reads the squash commits on main, so parallel pull
     # requests never compete for the same version. It pushes the release commit
     # with GH_TOKEN, which the main ruleset lets bypass the pull request rule.

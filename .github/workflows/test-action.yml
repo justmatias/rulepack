@@ -1,0 +1,139 @@
+name: Test action
+
+# CI calls this for pull requests and main. The push trigger covers the other
+# branches, because only outside a pull request does the action have no default
+# base ref.
+on:
+  workflow_call:
+  push:
+    branches-ignore: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  action:
+    name: Composite action
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # One violation is already on the base branch and one is new, so a full
+      # scan reports both and a changed scan only the new one. The CLI's own
+      # default base ref finds nothing, so the action has to pass one.
+      - name: Seed a repository
+        run: |
+          set -euo pipefail
+          mkdir seeded
+          cp -r tests/fixtures/lint seeded/
+          cp tests/fixtures/invalid/sample_error.py seeded/old.py
+          printf '[changed]\nbase_ref = "HEAD"\n' > seeded/.rulepack.toml
+          cd seeded
+          git init --quiet --initial-branch=main
+          git config user.email ci@example.invalid
+          git config user.name CI
+          git add --all
+          git commit --quiet -m base
+          git update-ref "refs/remotes/origin/${GITHUB_BASE_REF:-main}" HEAD
+          cp old.py new.py
+          git add new.py
+          git commit --quiet -m change
+
+      # A composite step reports only success or failure, so a trap records the
+      # exit code of its bash processes. The last one is the action's own.
+      - name: Record the exit code
+        run: |
+          echo "trap 'echo \$? > $GITHUB_WORKSPACE/bogus-exit' EXIT" > record-exit.sh
+
+      - name: Unknown mode
+        id: bogus
+        continue-on-error: true
+        uses: ./
+        env:
+          BASH_ENV: ${{ github.workspace }}/record-exit.sh
+        with:
+          working-directory: seeded
+          mode: bogus
+          sarif-file: bogus.sarif
+
+      - name: Default mode
+        id: default
+        continue-on-error: true
+        uses: ./
+        with:
+          working-directory: seeded
+          sarif-file: default.sarif
+
+      - name: Full mode
+        id: full
+        continue-on-error: true
+        uses: ./
+        with:
+          working-directory: seeded
+          mode: full
+          sarif-file: full.sarif
+
+      - name: Both mode
+        id: both
+        continue-on-error: true
+        uses: ./
+        with:
+          working-directory: seeded
+          mode: both
+          sarif-file: both.sarif
+
+      - name: Changed mode with a base ref
+        id: explicit
+        continue-on-error: true
+        uses: ./
+        with:
+          working-directory: seeded
+          mode: changed
+          base-ref: HEAD~1
+          sarif-file: explicit.sarif
+
+      - name: Changed mode without a base ref
+        id: implicit
+        continue-on-error: true
+        uses: ./
+        with:
+          working-directory: seeded
+          mode: changed
+          sarif-file: implicit.sarif
+
+      - name: Check exit statuses and reports
+        env:
+          BOGUS: ${{ steps.bogus.outcome }}
+          DEFAULT: ${{ steps.default.outcome }}
+          FULL: ${{ steps.full.outcome }}
+          BOTH: ${{ steps.both.outcome }}
+          EXPLICIT: ${{ steps.explicit.outcome }}
+          IMPLICIT: ${{ steps.implicit.outcome }}
+        run: |
+          set -euo pipefail
+          list_reported_files() {
+            if [[ ! -f "seeded/$1.sarif" ]]; then
+              echo "no report"
+              return
+            fi
+            jq -r '[.runs[].results[].locations[].physicalLocation.artifactLocation.uri]
+              | sort | join(" ")' "seeded/$1.sarif"
+          }
+          # A pull request supplies the default base ref; without one the action stops.
+          implicit="failure, no report"
+          if [[ -n "$GITHUB_BASE_REF" ]]; then implicit="failure, new.py"; fi
+          diff --unified \
+            <(printf '%s\n' \
+              "bogus: failure, exit 1, no report" \
+              "default: failure, new.py old.py" \
+              "full: failure, new.py old.py" \
+              "both: failure, new.py old.py" \
+              "explicit: failure, new.py" \
+              "implicit: $implicit") \
+            <(printf '%s\n' \
+              "bogus: $BOGUS, exit $(cat bogus-exit), $(list_reported_files bogus)" \
+              "default: $DEFAULT, $(list_reported_files default)" \
+              "full: $FULL, $(list_reported_files full)" \
+              "both: $BOTH, $(list_reported_files both)" \
+              "explicit: $EXPLICIT, $(list_reported_files explicit)" \
+              "implicit: $IMPLICIT, $(list_reported_files implicit)")
