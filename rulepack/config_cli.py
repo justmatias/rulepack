@@ -55,7 +55,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     arguments = parser.parse_args(argv)
 
-    config = resolve_config({"checks_dir": arguments.checks_dir})
+    config = resolve_config(checks_dir=arguments.checks_dir)
     description = describe(config)
     rules = describe_rules(config) if arguments.rules else None
     if arguments.json:

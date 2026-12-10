@@ -4,7 +4,6 @@ from .merged_sgconfig import (
     find_user_rules,
     iter_local_checks,
     open_sgconfig,
-    read_local_sgconfig,
 )
 from .models import OutputFormat, StepResult
 from .rules import describe_rules
@@ -24,6 +23,5 @@ __all__ = [
     "judge_scan",
     "list_changed_files",
     "open_sgconfig",
-    "read_local_sgconfig",
     "select_files",
 ]

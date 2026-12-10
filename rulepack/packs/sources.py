@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from rulepack.config import (
     CONFIG_FILE_NAME,
@@ -14,6 +14,7 @@ from rulepack.config import (
 )
 from rulepack.sgconfig import (
     RuleDocument,
+    Sgconfig,
     build_conventional_sgconfig,
     find_sgconfig,
     list_rule_yaml,
@@ -39,22 +40,7 @@ class SourceChecks(StrictModel):
     test_directories: tuple[Path, ...]
 
 
-class SourceTestConfig(BaseModel):
-    test_dir: Path = Field(alias="testDir")
-
-
-class SourceSgconfig(BaseModel):
-    rule_directories: list[Path] = Field(default_factory=list, alias="ruleDirs")
-    test_configs: list[SourceTestConfig] | None = Field(None, alias="testConfigs")
-
-
-class SourceLayout(StrictModel):
-    # The folder the sgconfig's relative paths start from.
-    base: Path
-    sgconfig: SourceSgconfig
-
-
-def read_source_layout(root: Path) -> SourceLayout:
+def read_source_sgconfig(root: Path) -> Sgconfig:
     """The source's ast-grep config, found the way `rulepack lint` finds it there."""
     config_file = resolve_inside(root, Path(CONFIG_FILE_NAME), CONFIG_FILE_NAME)
     settings = read_toml(config_file) if config_file.is_file() else {}
@@ -72,33 +58,23 @@ def read_source_layout(root: Path) -> SourceLayout:
         conventional = build_conventional_sgconfig(
             checks_dir, required="checks_dir" in settings
         )
-        return SourceLayout(
-            base=checks_dir, sgconfig=SourceSgconfig.model_validate(conventional)
-        )
+        return conventional or Sgconfig()
     # Resolved before reading: a symlink must not lead out of the source.
-    path = resolve_inside(root, found, "sgconfig")
-    try:
-        sgconfig = SourceSgconfig.model_validate(read_sgconfig(path))
-    except ValidationError as error:
-        raise ConfigError(f"{path}: {error}") from error
-    return SourceLayout(base=path.parent, sgconfig=sgconfig)
+    return read_sgconfig(resolve_inside(root, found, "sgconfig"))
 
 
 def discover_source_checks(root: Path) -> SourceChecks:
-    layout = read_source_layout(root)
-    sgconfig = layout.sgconfig
+    sgconfig = read_source_sgconfig(root)
     test_directories = tuple(
         dict.fromkeys(
-            resolve_inside(root, layout.base / entry.test_dir, "testDir")
-            for entry in sgconfig.test_configs or []
+            resolve_inside(root, directory, "testDir")
+            for directory in sgconfig.list_test_directories()
         )
     )
     files = dict.fromkeys(
         resolve_inside(root, path, "rule file")
         for directory in sgconfig.rule_directories
-        for path in list_rule_yaml(
-            resolve_inside(root, layout.base / directory, "ruleDir")
-        )
+        for path in list_rule_yaml(resolve_inside(root, directory, "ruleDir"))
     )
     checks: dict[str, RuleDocument] = {}
     for path in files:

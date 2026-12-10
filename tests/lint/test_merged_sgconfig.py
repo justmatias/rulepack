@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+import yaml
 
 from rulepack.config import ConfigError, resolve_config
 from rulepack.lint import (
@@ -14,9 +15,9 @@ from rulepack.lint import (
     iter_local_checks,
     merged_sgconfig,
     open_sgconfig,
-    read_local_sgconfig,
 )
 from rulepack.packs import load_packs, sources
+from rulepack.sgconfig import Sgconfig, read_sgconfig
 from tests import (
     publish_source,
     run_git,
@@ -30,13 +31,13 @@ def test_rule_readers_report_the_path_when_a_document_is_invalid(
 ) -> None:
     rules = invalid_rule_path.parent
     readers = {
-        "project": lambda: list(iter_local_checks({"ruleDirs": [str(rules)]})),
+        "project": lambda: list(iter_local_checks(Sgconfig(rule_directories=[rules]))),
         "pack": lambda: sources.discover_source_checks(tmp_path),
         "pack-test": lambda: merged_sgconfig.read_pack_test_cases(
             invalid_rule_path, {"example"}
         ),
         "user": lambda: merged_sgconfig.add_user_checks(
-            data={},
+            sgconfig=Sgconfig(),
             directory=tmp_path / "merged",
             user_rules=rules,
             project_ids=set(),
@@ -63,7 +64,7 @@ def test_sgconfig_paths_are_absolute_when_the_file_has_relative_ones(
         encoding="utf-8",
     )
 
-    assert read_local_sgconfig(path) == {
+    assert yaml.safe_load(read_sgconfig(path).dump_yaml()) == {
         "ruleDirs": [str(tmp_path / "rules")],
         "utilDirs": [str(tmp_path / "utils")],
         "testConfigs": [{"testDir": str(tmp_path / "rule-tests")}],
@@ -625,3 +626,17 @@ def test_lint_rejects_the_source_sgconfig_when_it_links_outside_the_source(
 
     assert completed.returncode == 2
     assert "sgconfig escapes the source" in completed.stderr
+
+
+@pytest.mark.usefixtures("_write_sgconfig_without_test_directory")
+def test_lint_names_the_sgconfig_when_a_test_config_has_no_test_directory(
+    path_consumer: Path,
+    sgconfig_without_test_directory: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert f"{sgconfig_without_test_directory.name}: " in completed.stderr
+    assert "testConfigs.0.testDir\n  Field required" in completed.stderr
+    assert "Traceback" not in completed.stderr

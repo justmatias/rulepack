@@ -65,11 +65,19 @@ def test_config_fails_when_key_is_unknown(
 
 
 @pytest.mark.usefixtures("_write_checks_dir_config", "_change_to_git_repository")
-def test_flag_overrides_file_when_both_set_a_key(git_repository: Path) -> None:
-    config = resolve_config({"checks_dir": Path("other")})
+def test_checks_dir_comes_from_flag_when_file_also_sets_it(
+    git_repository: Path,
+) -> None:
+    config = resolve_config(checks_dir=Path("other"))
 
     assert config.values.checks_dir == git_repository / "other"
     assert config.sources["checks_dir"] == "flag"
+
+
+def test_checks_dir_uses_home_when_flag_starts_with_tilde(git_repository: Path) -> None:
+    config = resolve_config(checks_dir=Path("~/checks"), start=git_repository)
+
+    assert config.values.checks_dir == Path.home() / "checks"
 
 
 @pytest.mark.usefixtures("_write_checks_dir_config")
@@ -81,20 +89,6 @@ def test_config_is_found_when_started_from_a_subfolder(git_repository: Path) -> 
 
     assert config.file == git_repository / ".rulepack.toml"
     assert config.values.checks_dir == git_repository / "checks"
-
-
-def test_severity_table_is_replaced_when_the_flag_is_empty(
-    git_repository: Path, write_config: Callable[..., Path]
-) -> None:
-    write_config('[pack_overrides.severity]\n"team.rule" = "warning"\n')
-    assert resolve_config(start=git_repository).values.pack_overrides.severity == {
-        "team.rule": "warning"
-    }
-
-    config = resolve_config({"pack_overrides.severity": {}}, start=git_repository)
-
-    assert config.values.pack_overrides.severity == {}
-    assert config.sources["pack_overrides.severity"] == "flag"
 
 
 def test_config_is_not_found_when_it_is_above_the_git_root(
@@ -136,11 +130,6 @@ def test_config_fails_when_the_file_is_not_valid_toml(
 
     with pytest.raises(ConfigError, match="invalid TOML"):
         resolve_config(start=git_repository)
-
-
-def test_config_fails_when_an_override_key_is_unknown(git_repository: Path) -> None:
-    with pytest.raises(ConfigError, match="unknown config key 'rule_dir'"):
-        resolve_config({"rule_dir": "rules"}, start=git_repository)
 
 
 # Each example rewrites the same config file, so sharing the repository is safe.
