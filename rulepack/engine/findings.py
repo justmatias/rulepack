@@ -1,12 +1,9 @@
 import json
 import subprocess
-from urllib.parse import unquote
 
 from .outcome import EngineError, Finding, ScanOutcome
-from .sarif import SarifLog
 
 NOTE_LIMIT = 240
-INVALID_SARIF_MESSAGE = "ast-grep wrote no valid SARIF 2.1.0 report"
 INVALID_SCAN_OUTPUT_ERRORS = (AttributeError, KeyError, TypeError, ValueError)
 
 
@@ -55,34 +52,3 @@ def parse_json_stream(completed: subprocess.CompletedProcess) -> ScanOutcome:
         return EngineError(
             messages=[*diagnostics, "ast-grep wrote invalid JSON stream output"]
         )
-
-
-def parse_sarif_finding(result: dict) -> Finding:
-    """One native SARIF result, with its percent-encoded URI decoded."""
-    locations = result.get("locations") or [{}]
-    location = locations[0].get("physicalLocation", {})
-    uri = location.get("artifactLocation", {}).get("uri")
-    return Finding(
-        file=None if uri is None else unquote(uri),
-        line=location.get("region", {}).get("startLine", 0),
-        rule=result.get("ruleId"),
-        severity=result.get("level"),
-        message=result["message"].get("text"),
-    )
-
-
-def parse_sarif(completed: subprocess.CompletedProcess) -> ScanOutcome:
-    """The results of `ast-grep scan --format sarif`, or an error for a bad report."""
-    try:
-        runs = SarifLog.model_validate_json(completed.stdout).runs
-        findings = [
-            parse_sarif_finding(result) for run in runs for result in run.results
-        ]
-    except INVALID_SCAN_OUTPUT_ERRORS:
-        findings = None
-    if findings is None or not accepts_scan_exit(
-        completed.returncode, has_findings=bool(findings)
-    ):
-        errors = [line for line in completed.stderr.splitlines() if line.strip()]
-        return EngineError(messages=[*errors, INVALID_SARIF_MESSAGE])
-    return findings
