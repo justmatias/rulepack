@@ -2,6 +2,69 @@
 
 <!-- version list -->
 
+## v0.28.1 (2026-12-10)
+
+### Bug Fixes
+
+- **sgconfig**: Read only ast-grep's key spellings from the file
+  ([#216](https://github.com/justmatias/rulepack/pull/216),
+  [`44a58d8`](https://github.com/justmatias/rulepack/commit/44a58d8f77197b7bcc4fef4b967f5b4805cc0c23))
+
+### Continuous Integration
+
+- Run lint, tests and docs as parallel jobs
+  ([#205](https://github.com/justmatias/rulepack/pull/205),
+  [`579a660`](https://github.com/justmatias/rulepack/commit/579a660eab81d75dee242b2f230ac668a2f827d4))
+
+- Run rule tests and fixture checks through pre-commit
+  ([#205](https://github.com/justmatias/rulepack/pull/205),
+  [`579a660`](https://github.com/justmatias/rulepack/commit/579a660eab81d75dee242b2f230ac668a2f827d4))
+
+- **portability**: Run the Windows job on pull requests
+  ([#214](https://github.com/justmatias/rulepack/pull/214),
+  [`73b92d2`](https://github.com/justmatias/rulepack/commit/73b92d2efbb0c1bc6c049c9925d267102e64c4a6))
+
+- **release**: Test the installed wheel before tagging
+  ([#203](https://github.com/justmatias/rulepack/pull/203),
+  [`b737a17`](https://github.com/justmatias/rulepack/commit/b737a170a9fd40ee3d45777c6ee3c82bceb90406))
+
+### Refactoring
+
+- **config**: Derive merge behavior from the settings model
+  ([#206](https://github.com/justmatias/rulepack/pull/206),
+  [`7cda29a`](https://github.com/justmatias/rulepack/commit/7cda29aa112656b0635b01caad33ca8409dee2f1))
+
+- **config**: Narrow the checks-dir override
+  ([#215](https://github.com/justmatias/rulepack/pull/215),
+  [`0e93f85`](https://github.com/justmatias/rulepack/commit/0e93f8566df89b3e88b9689d1f747b3e0b5e668c))
+
+- **engine**: Keep SARIF parsing with its schema
+  ([#213](https://github.com/justmatias/rulepack/pull/213),
+  [`ae97bc7`](https://github.com/justmatias/rulepack/commit/ae97bc74d6a106e69f5155b834a710c0be026ce5))
+
+- **sgconfig**: Parse the ast-grep config in one place
+  ([#216](https://github.com/justmatias/rulepack/pull/216),
+  [`44a58d8`](https://github.com/justmatias/rulepack/commit/44a58d8f77197b7bcc4fef4b967f5b4805cc0c23))
+
+### Testing
+
+- Add property tests for patch paths and config merge
+  ([#202](https://github.com/justmatias/rulepack/pull/202),
+  [`9a43979`](https://github.com/justmatias/rulepack/commit/9a4397954f0d7ad668e4ac8e04e02ff4d5c5b522))
+
+- Catch parser bugs that full branch coverage missed
+  ([#202](https://github.com/justmatias/rulepack/pull/202),
+  [`9a43979`](https://github.com/justmatias/rulepack/commit/9a4397954f0d7ad668e4ac8e04e02ff4d5c5b522))
+
+- **hook**: Generate longer patches and paths with separators
+  ([#202](https://github.com/justmatias/rulepack/pull/202),
+  [`9a43979`](https://github.com/justmatias/rulepack/commit/9a4397954f0d7ad668e4ac8e04e02ff4d5c5b522))
+
+- **sgconfig**: Cover a test config without testDir
+  ([#216](https://github.com/justmatias/rulepack/pull/216),
+  [`44a58d8`](https://github.com/justmatias/rulepack/commit/44a58d8f77197b7bcc4fef4b967f5b4805cc0c23))
+
+
 ## v0.28.0 (2026-12-10)
 
 ### Bug Fixes
