@@ -7,7 +7,6 @@ import yaml
 from rulepack.config import ConfigError, ResolvedConfig, StrictModel
 from rulepack.engine import ToolNotFoundError, find_tool, run_tool
 from rulepack.packs import load_packs
-from rulepack.sgconfig import Sgconfig, read_sgconfig
 
 from .merged_sgconfig import (
     apply_pack_severity,
@@ -60,11 +59,7 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
         packs = load_packs(config)
         with open_sgconfig(config=config, packs=packs, include_tests=False) as opened:
             selection = opened.pack_selection
-            sgconfig = (
-                read_sgconfig(opened.path)
-                if selection is None and opened.path is not None
-                else Sgconfig()
-            )
+            sgconfig = opened.sgconfig
             severities = (
                 inspect_rule_severities(opened.path, config.root) if opened.path else {}
             )
