@@ -7,8 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from rulepack.config import rules
-from rulepack.lint import merged_sgconfig
+from rulepack.lint import merged_sgconfig, rules
 
 
 def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(

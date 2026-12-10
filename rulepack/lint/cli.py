@@ -10,7 +10,7 @@ from rulepack.packs import load_packs
 from rulepack.utils import measure_phase
 
 from .changed_files import ChangedFilesError, list_changed_files, read_staged_blobs
-from .merged_sgconfig import open_sgconfig
+from .merged_sgconfig import find_user_rules, open_sgconfig
 from .models import LintError, LintRun, OutputFormat
 from .report import report
 from .selection import matches_scan_config, select_files
@@ -158,3 +158,8 @@ def main(
         return 2
     report(results, run.output)
     return 0 if all(result.ok for result in results.values()) else 1
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    raise SystemExit(main(user_rules=find_user_rules()))

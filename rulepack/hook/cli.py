@@ -20,11 +20,10 @@ from rulepack.config import (
     resolve_config,
 )
 from rulepack.engine import Finding
-from rulepack.lint import OutputFormat, StepResult, select_files
+from rulepack.lint import OutputFormat, StepResult, find_user_rules, select_files
 from rulepack.utils import TIMING_PREFIX, Settings, write_text_atomically
 
 from .payload import HookPayload
-from .scan import find_user_rules
 
 logger = logging.getLogger(__name__)
 
@@ -40,7 +39,7 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
         sys.executable,
         "-P",
         "-m",
-        "rulepack.hook.scan",
+        "rulepack.lint.cli",
         f"--{OutputFormat.JSON_DETAILS}",
         *arguments,
     ]

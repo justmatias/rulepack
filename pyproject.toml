@@ -46,10 +46,9 @@ root_package = "rulepack"
 [[tool.importlinter.contracts]]
 name = "Feature CLI imports are limited to their entry point callers"
 type = "protected"
-protected_modules = ["rulepack.*.cli"]
+protected_modules = ["rulepack.*.cli", "rulepack.config_cli"]
 allowed_importers = ["rulepack.cli"]
 ignore_imports = [
-    "rulepack.hook.scan -> rulepack.lint.cli",
     "rulepack.init.cli -> rulepack.lint.cli",
     "rulepack.init.cli -> rulepack.packs.cli",
     "rulepack.version -> rulepack.version.cli",
@@ -61,13 +60,8 @@ name = "Engine can only depend on utils within rulepack"
 type = "forbidden"
 source_modules = ["rulepack.engine"]
 forbidden_modules = ["rulepack.*"]
-ignore_imports = [
-    "rulepack.engine -> rulepack.utils",
-    "rulepack.engine -> rulepack.utils.**",
-    "rulepack.engine.** -> rulepack.utils",
-    "rulepack.engine.** -> rulepack.utils.**",
-]
-unmatched_ignore_imports_alerting = "none"
+ignore_imports = ["rulepack.engine.** -> rulepack.utils"]
+unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
 name = "Utils sit at the bottom of the package"
@@ -76,12 +70,16 @@ source_modules = ["rulepack.utils"]
 forbidden_modules = ["rulepack.*"]
 
 [[tool.importlinter.contracts]]
+name = "Config cannot import engine, lint, or packs"
+type = "forbidden"
+source_modules = ["rulepack.config"]
+forbidden_modules = ["rulepack.engine", "rulepack.lint", "rulepack.packs"]
+
+[[tool.importlinter.contracts]]
 name = "Hook internals are private"
 type = "protected"
 protected_modules = ["rulepack.hook.**"]
 allowed_importers = ["rulepack.hook", "rulepack.hook.**"]
-ignore_imports = ["rulepack.** -> rulepack.hook.cli"]
-unmatched_ignore_imports_alerting = "none"
 as_packages = false
 
 [[tool.importlinter.contracts]]
@@ -89,8 +87,6 @@ name = "Init internals are private"
 type = "protected"
 protected_modules = ["rulepack.init.**"]
 allowed_importers = ["rulepack.init", "rulepack.init.**"]
-ignore_imports = ["rulepack.** -> rulepack.init.cli"]
-unmatched_ignore_imports_alerting = "none"
 as_packages = false
 
 [[tool.importlinter.contracts]]
@@ -98,8 +94,8 @@ name = "Lint internals are private"
 type = "protected"
 protected_modules = ["rulepack.lint.**"]
 allowed_importers = ["rulepack.lint", "rulepack.lint.**"]
-ignore_imports = ["rulepack.** -> rulepack.lint.cli"]
-unmatched_ignore_imports_alerting = "none"
+ignore_imports = ["rulepack.init.cli -> rulepack.lint.cli"]
+unmatched_ignore_imports_alerting = "error"
 as_packages = false
 
 [[tool.importlinter.contracts]]
@@ -107,8 +103,8 @@ name = "Packs internals are private"
 type = "protected"
 protected_modules = ["rulepack.packs.**"]
 allowed_importers = ["rulepack.packs", "rulepack.packs.**"]
-ignore_imports = ["rulepack.** -> rulepack.packs.cli"]
-unmatched_ignore_imports_alerting = "none"
+ignore_imports = ["rulepack.init.cli -> rulepack.packs.cli"]
+unmatched_ignore_imports_alerting = "error"
 as_packages = false
 
 [build-system]

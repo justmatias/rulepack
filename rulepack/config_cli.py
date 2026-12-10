@@ -4,10 +4,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from .project_paths import CONFIG_FILE_NAME
-from .resolve import flatten, resolve_config
-from .rules import describe_rules
-from .settings import ResolvedConfig
+from .config import CONFIG_FILE_NAME, ResolvedConfig, flatten, resolve_config
+from .lint import describe_rules
 
 
 def display_value(value: Any, root: Path) -> Any:
