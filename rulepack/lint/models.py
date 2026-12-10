@@ -7,12 +7,6 @@ from rulepack.config import ResolvedConfig, StrictModel
 from rulepack.engine import Finding
 
 
-class Mode(StrEnum):
-    FULL = "full"
-    CHANGED = "changed"
-    FILES = "files"
-
-
 class OutputFormat(StrEnum):
     TEXT = "text"
     JSON = "json"
@@ -33,8 +27,9 @@ class LintRun(StrictModel):
     """What one `rulepack lint` invocation scans and how it reports."""
 
     config: ResolvedConfig
-    mode: Mode = Mode.FULL
-    files: list[Path] = Field(default_factory=list)
+    files: list[Path] | None = Field(
+        default=None, description="Selected paths, or None for a full scan."
+    )
     staged_blobs: dict[Path, str] = Field(default_factory=dict)
     output: OutputFormat = OutputFormat.TEXT
     sarif_path: Path | None = Field(
