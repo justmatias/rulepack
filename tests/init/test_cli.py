@@ -1,3 +1,5 @@
+import os
+import stat
 import subprocess
 import tomllib
 from collections.abc import Callable
@@ -120,13 +122,80 @@ def test_init_appends_hooks_when_pre_commit_config_exists(
     assert text.startswith(USER_PRE_COMMIT.split("\n\n", maxsplit=1)[0])
 
 
+@pytest.mark.usefixtures("_fail_pre_commit_replacement")
+def test_init_keeps_original_when_pre_commit_replacement_fails(
+    git_repository: Path, run_init_in_terminal: Callable[..., int]
+) -> None:
+    config = git_repository / ".pre-commit-config.yaml"
+    config.write_text(USER_PRE_COMMIT, encoding="utf-8")
+    original = config.read_bytes()
+    assert original == USER_PRE_COMMIT.replace("\n", os.linesep).encode("utf-8")
+
+    with pytest.raises(PermissionError, match="replacement denied"):
+        run_init_in_terminal("--yes", "--pre-commit", answers="")
+
+    assert config.read_bytes() == original
+    assert not list(git_repository.glob("*.tmp"))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows does not support POSIX modes")
+def test_init_preserves_pre_commit_mode_when_appending_hooks(
+    git_repository: Path, run_init: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    config = git_repository / ".pre-commit-config.yaml"
+    config.write_text(USER_PRE_COMMIT, encoding="utf-8")
+    config.chmod(0o640)
+    assert stat.S_IMODE(config.stat().st_mode) == 0o640
+
+    completed = run_init("--yes", "--pre-commit")
+
+    assert completed.returncode == 0, completed.stderr
+    assert stat.S_IMODE(config.stat().st_mode) == 0o640
+
+
+def test_init_updates_the_target_when_pre_commit_config_is_linked(
+    git_repository: Path, run_init: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    target = git_repository / "hooks.yaml"
+    target.write_text(USER_PRE_COMMIT, encoding="utf-8")
+    config = git_repository / ".pre-commit-config.yaml"
+    try:
+        config.symlink_to(target.name)
+    except OSError:
+        pytest.skip("this system cannot create symlinks")
+    assert config.is_symlink()
+
+    completed = run_init("--yes", "--pre-commit")
+
+    assert completed.returncode == 0, completed.stderr
+    assert config.is_symlink()
+    assert b"https://github.com/justmatias/rulepack" in target.read_bytes()
+
+
 def test_init_creates_pre_commit_config_when_it_is_missing(
     run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     run_init("--yes", "--pre-commit")
 
-    config = yaml.safe_load((git_repository / ".pre-commit-config.yaml").read_text())
+    content = (git_repository / ".pre-commit-config.yaml").read_bytes()
+    assert content.startswith(f"repos:{os.linesep}".encode())
+    config = yaml.safe_load(content)
     assert config["repos"][0]["hooks"][0]["id"] == "rulepack-lint"
+
+
+def test_init_uses_normal_file_mode_when_creating_config(
+    git_repository: Path, run_init: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    ordinary_file = git_repository / "ordinary.txt"
+    ordinary_file.touch()
+
+    completed = run_init("--yes")
+
+    assert completed.returncode == 0, completed.stderr
+    config = git_repository / ".rulepack.toml"
+    assert stat.S_IMODE(config.stat().st_mode) == stat.S_IMODE(
+        ordinary_file.stat().st_mode
+    )
 
 
 def test_init_skips_poe_task_when_pyproject_defines_it(
@@ -282,6 +351,9 @@ def test_init_writes_only_missing_files_when_some_already_exist(
 ) -> None:
     run_init("--yes", "--pre-commit")
     before = read_tree(git_repository)
+    pre_commit = git_repository / ".pre-commit-config.yaml"
+    pre_commit_before = pre_commit.stat()
+    pre_commit_bytes = pre_commit.read_bytes()
 
     completed = run_init("--yes", "--pre-commit", "--poe")
 
@@ -289,6 +361,8 @@ def test_init_writes_only_missing_files_when_some_already_exist(
     assert completed.returncode == 0, completed.stderr
     assert set(after) - set(before) == {"poe_tasks.toml"}
     assert {path: after[path] for path in before} == before
+    assert pre_commit.read_bytes() == pre_commit_bytes
+    assert pre_commit.stat().st_mtime_ns == pre_commit_before.st_mtime_ns
 
 
 def test_init_rejects_the_checks_dir_when_it_is_outside_the_repo(

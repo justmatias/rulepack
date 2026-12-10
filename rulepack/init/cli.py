@@ -1,5 +1,6 @@
 import argparse
 import logging
+import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -13,6 +14,7 @@ from rulepack.config import (
 from rulepack.lint import cli as lint_cli
 from rulepack.packs import add_packs, add_source_option
 from rulepack.packs import cli as packs_cli
+from rulepack.utils import write_text_atomically
 
 from .plan import (
     POE_TASKS_FILE,
@@ -62,7 +64,11 @@ def write_plan(plan: list[PlannedFile]) -> None:
         if planned.action == "exists, skipped":
             continue
         planned.path.parent.mkdir(parents=True, exist_ok=True)
-        planned.path.write_text(planned.content, encoding="utf-8")
+        write_text_atomically(
+            planned.path.resolve(),
+            planned.content.replace("\n", os.linesep),
+            creation_mode=0o666,
+        )
 
 
 def parse_relative_folder(value: str) -> str:

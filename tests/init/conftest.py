@@ -11,6 +11,18 @@ from .helpers import TerminalInput, UnusableConfig
 
 
 @pytest.fixture
+def _fail_pre_commit_replacement(monkeypatch: pytest.MonkeyPatch) -> None:
+    replace = Path.replace
+
+    def fail_pre_commit(path: Path, target: Path) -> Path:
+        if target.name == ".pre-commit-config.yaml":
+            raise PermissionError("replacement denied")
+        return replace(path, target)
+
+    monkeypatch.setattr(Path, "replace", fail_pre_commit)
+
+
+@pytest.fixture
 def run_init(git_repository: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
     def run(*arguments: str, answer: str = "") -> subprocess.CompletedProcess:
         return subprocess.run(
