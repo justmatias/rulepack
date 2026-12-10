@@ -8,14 +8,47 @@ from unittest.mock import patch
 
 import pytest
 
-from rulepack.config import resolve_config
-from rulepack.lint import cli, merged_sgconfig, open_sgconfig, read_local_sgconfig
-from rulepack.packs import load_packs
+from rulepack.config import ConfigError, resolve_config
+from rulepack.lint import (
+    cli,
+    iter_local_checks,
+    merged_sgconfig,
+    open_sgconfig,
+    read_local_sgconfig,
+)
+from rulepack.packs import load_packs, sources
 from tests import (
     publish_source,
     run_git,
     write_source,
 )
+
+
+@pytest.mark.usefixtures("_write_invalid_rule")
+def test_rule_readers_report_the_path_when_a_document_is_invalid(
+    tmp_path: Path, invalid_rule_path: Path, rule_reader: str
+) -> None:
+    rules = invalid_rule_path.parent
+    readers = {
+        "project": lambda: list(iter_local_checks({"ruleDirs": [str(rules)]})),
+        "pack": lambda: sources.discover_source_checks(tmp_path),
+        "pack-test": lambda: merged_sgconfig.read_pack_test_cases(
+            invalid_rule_path, {"example"}
+        ),
+        "user": lambda: merged_sgconfig.add_user_checks(
+            data={},
+            directory=tmp_path / "merged",
+            user_rules=rules,
+            project_ids=set(),
+        ),
+    }
+
+    with pytest.raises(ConfigError) as error:
+        readers[rule_reader]()
+
+    assert str(error.value) == (
+        f"{invalid_rule_path}: every rule document needs a non-empty string id"
+    )
 
 
 def test_sgconfig_paths_are_absolute_when_the_file_has_relative_ones(
@@ -374,7 +407,10 @@ def test_lint_names_the_file_when_a_pack_rule_has_no_id(
     completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
 
     assert completed.returncode == 2
-    assert "sample-error.yml has a rule with no id" in completed.stderr
+    assert (
+        "sample-error.yml: every rule document needs a non-empty string id"
+        in completed.stderr
+    )
 
 
 @pytest.mark.usefixtures("_break_pack_rule_tests")
@@ -394,8 +430,9 @@ def test_lint_names_the_file_when_a_pack_rule_test_is_not_a_mapping(
     completed = run_rulepack("lint", "--only", "test", working_directory=path_consumer)
 
     assert completed.returncode == 2
-    assert "sample-error-test.yml: every rule test must be a mapping" in (
-        completed.stderr
+    assert (
+        "sample-error-test.yml: every rule document needs a non-empty string id"
+        in completed.stderr
     )
 
 
@@ -410,8 +447,9 @@ def test_lint_names_the_file_when_a_pack_rule_test_id_is_a_list(
     completed = run_rulepack("lint", "--only", "test", working_directory=path_consumer)
 
     assert completed.returncode == 2
-    assert "sample-error-test.yml: every rule test needs a string id" in (
-        completed.stderr
+    assert (
+        "sample-error-test.yml: every rule document needs a non-empty string id"
+        in completed.stderr
     )
 
 
@@ -431,15 +469,15 @@ def test_lint_runs_pack_rule_tests_when_the_filename_differs_from_the_id(
     assert json.loads(completed.stdout)["test"]["skipped"] is None
 
 
-def test_lint_preserves_a_pack_check_id_when_it_is_a_plain_scalar(
+def test_lint_preserves_a_pack_check_id_when_it_is_a_string_scalar(
     path_consumer: Path,
-    plain_scalar_check_id: str,
+    scalar_check_id: str,
     scan: Callable[..., tuple[int, dict]],
 ) -> None:
     exit_code, report = scan(path_consumer)
 
     assert exit_code == 1
-    assert report["scan"]["findings"][0]["rule"] == plain_scalar_check_id
+    assert report["scan"]["findings"][0]["rule"] == scalar_check_id
 
 
 def test_lint_runs_a_pack_check_when_only_a_hidden_local_check_matches_its_id(

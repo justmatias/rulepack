@@ -149,7 +149,7 @@ def test_config_explains_why_a_rule_is_inactive_when_its_severity_is_off(
     )
 
 
-def test_config_leaves_out_a_document_when_it_has_no_id(
+def test_config_names_the_file_when_a_document_has_no_id(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     git_repository: Path,
     write_rule: Callable[..., None],
@@ -159,8 +159,11 @@ def test_config_leaves_out_a_document_when_it_has_no_id(
 
     completed = run_rulepack("config", "--rules", working_directory=git_repository)
 
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.endswith("# Rules\n(none)\n")
+    assert completed.returncode == 2
+    assert (
+        "ignored.yml: every rule document needs a non-empty string id"
+        in completed.stderr
+    )
 
 
 def test_config_fails_when_ast_grep_rejects_a_rule(
