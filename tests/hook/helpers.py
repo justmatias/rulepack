@@ -28,11 +28,15 @@ class GeneratedPatch(BaseModel):
 
 
 PATHS = st.lists(
-    st.text(string.ascii_lowercase + string.digits + "_-.", min_size=1, max_size=8),
+    st.one_of(
+        st.text(string.ascii_lowercase + string.digits + "_-.", min_size=1, max_size=8),
+        # The header ends at the first separator, so a path may hold another.
+        st.just("notes: draft"),
+    ),
     min_size=1,
     max_size=3,
 ).map("/".join)
-PADDING = st.text(alphabet=" \t", max_size=2)
+PADDING = st.sampled_from(["", " ", "\t "])
 HEADERS = st.sampled_from([
     "*** Add File: ",
     "*** Update File: ",
@@ -51,7 +55,7 @@ def generate_patches(draw: st.DrawFn) -> GeneratedPatch:
     lines = ["*** Begin Patch"]
     edited_paths: list[str] = []
     in_update_hunk = False
-    for _ in range(draw(st.integers(0, 5))):
+    for _ in range(draw(st.integers(0, 15))):
         operation = draw(
             st.sampled_from(["add", "update", "move", "delete", "stray-move", "other"])
         )
