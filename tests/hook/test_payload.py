@@ -1,6 +1,10 @@
 from pathlib import Path
 
+from hypothesis import given
+
 from rulepack.hook import HookPayload
+
+from .helpers import GeneratedPatch, generate_patches
 
 
 def test_directory_is_the_root_that_holds_the_file_when_there_are_several_roots(
@@ -28,3 +32,18 @@ def test_directory_is_the_current_one_when_the_payload_is_empty(
     current_directory: Path,
 ) -> None:
     assert HookPayload().resolve_directory() == current_directory
+
+
+@given(patch=generate_patches())
+def test_edited_paths_are_the_added_and_updated_files_when_any_patch_applies(
+    patch: GeneratedPatch,
+) -> None:
+    payload = HookPayload.model_validate({
+        "tool_name": "apply_patch",
+        "tool_input": {"command": patch.text},
+    })
+    directory = Path.cwd()
+
+    edited = payload.list_edited_paths(directory)
+
+    assert edited == [(directory / path).resolve() for path in patch.edited_paths]

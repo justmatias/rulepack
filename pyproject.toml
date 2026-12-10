@@ -29,6 +29,7 @@ repository = "https://github.com/justmatias/rulepack"
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.170.40",
     "import-linter>=2.17",
     "poethepoet>=0.49.0",
     "pre-commit>=4",
@@ -135,7 +136,7 @@ test = { cmd = "pytest -q -n 4 --cov --cov-report=term-missing:skip-covered", he
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # tests/fixtures/ holds a sample repo for the checks (some files break them on purpose).
-norecursedirs = ["tests/fixtures"]
+norecursedirs = [".hypothesis", "tests/fixtures"]
 
 ##################################
 # ruff configuration             #

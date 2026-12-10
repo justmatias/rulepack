@@ -1,9 +1,14 @@
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
+import tomlkit
+from hypothesis import HealthCheck, given, settings
 
-from rulepack.config import ConfigError, PathSource, resolve_config
+from rulepack.config import ConfigError, PathSource, ProjectConfig, resolve_config
+
+from .helpers import PROJECT_CONFIGS
 
 
 def test_config_uses_defaults_when_file_is_missing(git_repository: Path) -> None:
@@ -122,3 +127,18 @@ def test_config_fails_when_the_file_is_not_valid_toml(
 def test_config_fails_when_an_override_key_is_unknown(git_repository: Path) -> None:
     with pytest.raises(ConfigError, match="unknown config key 'rule_dir'"):
         resolve_config({"rule_dir": "rules"}, start=git_repository)
+
+
+# Each example rewrites the same config file, so sharing the repository is safe.
+@settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(file_values=PROJECT_CONFIGS)
+def test_config_values_equal_the_validated_file_when_its_paths_are_absolute(
+    git_repository: Path,
+    write_config: Callable[..., Path],
+    file_values: dict[str, Any],
+) -> None:
+    write_config(tomlkit.dumps(file_values))
+
+    config = resolve_config(start=git_repository)
+
+    assert config.values == ProjectConfig.model_validate(file_values)
