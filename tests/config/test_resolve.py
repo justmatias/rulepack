@@ -83,6 +83,20 @@ def test_config_is_found_when_started_from_a_subfolder(git_repository: Path) -> 
     assert config.values.checks_dir == git_repository / "checks"
 
 
+def test_severity_table_is_replaced_when_the_flag_is_empty(
+    git_repository: Path, write_config: Callable[..., Path]
+) -> None:
+    write_config('[pack_overrides.severity]\n"team.rule" = "warning"\n')
+    assert resolve_config(start=git_repository).values.pack_overrides.severity == {
+        "team.rule": "warning"
+    }
+
+    config = resolve_config({"pack_overrides.severity": {}}, start=git_repository)
+
+    assert config.values.pack_overrides.severity == {}
+    assert config.sources["pack_overrides.severity"] == "flag"
+
+
 def test_config_is_not_found_when_it_is_above_the_git_root(
     git_repository: Path,
 ) -> None:
