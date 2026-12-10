@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import Any
 
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
@@ -14,6 +13,7 @@ from rulepack.config import (
     read_toml,
 )
 from rulepack.sgconfig import (
+    RuleDocument,
     build_conventional_sgconfig,
     find_sgconfig,
     list_rule_yaml,
@@ -29,13 +29,13 @@ from .manifest import Manifest, load_manifest, resolve_inside
 class Pack(StrictModel):
     source: str
     name: str
-    checks: dict[str, dict[str, Any]]
+    checks: dict[str, RuleDocument]
     test_directories: tuple[Path, ...]
     commit: str | None = None
 
 
 class SourceChecks(StrictModel):
-    checks: dict[str, dict[str, Any]]
+    checks: dict[str, RuleDocument]
     test_directories: tuple[Path, ...]
 
 
@@ -100,14 +100,10 @@ def discover_source_checks(root: Path) -> SourceChecks:
             resolve_inside(root, layout.base / directory, "ruleDir")
         )
     )
-    checks: dict[str, dict[str, Any]] = {}
+    checks: dict[str, RuleDocument] = {}
     for path in files:
         for document in read_rule_documents(path):
-            if document is None:
-                continue
-            check_id = document.get("id") if isinstance(document, dict) else None
-            if not isinstance(check_id, str) or not check_id:
-                raise ConfigError(f"{path} has a rule with no id")
+            check_id = document.id
             if check_id in checks:
                 raise ConfigError(f"{path}: duplicate check id {check_id!r}")
             checks[check_id] = document
@@ -176,7 +172,7 @@ def build_pack(
 ) -> Pack:
     if name not in manifest.packs:
         raise ConfigError(f"source {source!r} has no pack {name!r}")
-    checks: dict[str, dict[str, Any]] = {}
+    checks: dict[str, RuleDocument] = {}
     for check_id in manifest.packs[name].checks:
         if check_id in checks:
             raise ConfigError(f"pack '{source}/{name}' lists check {check_id!r} twice")

@@ -10,6 +10,7 @@ import yaml
 from rulepack.config import ConfigError, PackOverrides, ResolvedConfig, StrictModel
 from rulepack.packs import Pack, resolve_inside
 from rulepack.sgconfig import (
+    RuleDocument,
     build_conventional_sgconfig,
     find_sgconfig,
     list_rule_yaml,
@@ -23,7 +24,7 @@ logger = logging.getLogger(__name__)
 class PackCheck(StrictModel):
     # `<source>/<pack>`, to name both packs when two define one id.
     pack: str
-    document: dict[str, Any]
+    document: RuleDocument
     test_directories: tuple[Path, ...]
     commit: str | None
 
@@ -32,7 +33,7 @@ class PackRuleSelection(StrictModel):
     checks: dict[str, PackCheck]
     selected: set[str]
     exclusions: dict[str, str]
-    project_checks: list[tuple[Path, dict[str, Any]]]
+    project_checks: list[tuple[Path, RuleDocument]]
 
 
 class OpenedSgconfig(StrictModel):
@@ -61,13 +62,12 @@ def read_local_sgconfig(path: Path) -> dict[str, Any]:
 
 def iter_local_checks(
     data: dict[str, Any], *, skip_unreadable: bool = False
-) -> Iterator[tuple[Path, dict[str, Any]]]:
+) -> Iterator[tuple[Path, RuleDocument]]:
     for directory in data.get("ruleDirs", []):
         for path in list_rule_yaml(Path(directory)):
             try:
-                for entry in read_rule_documents(path):
-                    if isinstance(entry, dict) and isinstance(entry.get("id"), str):
-                        yield path, entry
+                for document in read_rule_documents(path):
+                    yield path, document
             except (OSError, UnicodeError, yaml.YAMLError):
                 if not skip_unreadable:
                     raise
@@ -107,12 +107,11 @@ def resolve_pack_exclusions(
 
 
 def apply_pack_severity(
-    document: dict[str, Any], overrides: PackOverrides
-) -> dict[str, Any]:
-    check_id = document["id"]
-    if check_id in overrides.severity:
-        return {**document, "severity": overrides.severity[check_id]}
-    return document
+    document: RuleDocument, overrides: PackOverrides
+) -> dict[object, object]:
+    if document.id in overrides.severity:
+        return {**document.body, "severity": overrides.severity[document.id]}
+    return document.body
 
 
 def write_pack_checks(
@@ -146,34 +145,23 @@ def write_pack_tests(
             cases = read_pack_test_cases(resolved, check_ids)
             if cases:
                 (directory / f"{index}.yml").write_text(
-                    yaml.safe_dump_all(cases), encoding="utf-8"
+                    yaml.safe_dump_all(case.body for case in cases), encoding="utf-8"
                 )
                 index += 1
 
 
-def read_pack_test_cases(path: Path, check_ids: set[str]) -> list[dict[str, Any]]:
-    cases: list[dict[str, Any]] = []
-    for document in read_rule_documents(path):
-        if document is None:
-            continue
-        if not isinstance(document, dict):
-            raise ConfigError(f"{path}: every rule test must be a mapping")
-        check_id = document.get("id")
-        if not isinstance(check_id, str):
-            raise ConfigError(f"{path}: every rule test needs a string id")
-        if check_id in check_ids:
-            cases.append(document)
-    return cases
+def read_pack_test_cases(path: Path, check_ids: set[str]) -> list[RuleDocument]:
+    return [case for case in read_rule_documents(path) if case.id in check_ids]
 
 
 def select_pack_rules(
     *,
-    project_checks: list[tuple[Path, dict[str, Any]]],
+    project_checks: list[tuple[Path, RuleDocument]],
     packs: list[Pack],
     overrides: PackOverrides,
 ) -> PackRuleSelection:
     checks = collect_pack_checks(packs)
-    local_ids = {document["id"] for _, document in project_checks}
+    local_ids = {document.id for _, document in project_checks}
     exclusions = resolve_pack_exclusions(checks, local_ids, overrides)
     for check_id in sorted(local_ids & checks.keys()):
         logger.info("lint: the repo's check %s replaces the pack check", check_id)
@@ -215,16 +203,11 @@ def add_user_checks(
 ) -> dict[str, Any]:
     directory.mkdir()
     for index, path in enumerate(list_rule_yaml(user_rules)):
-        documents = []
-        for document in read_rule_documents(path):
-            if document is None:
-                continue
-            if not isinstance(document, dict) or not isinstance(
-                document.get("id"), str
-            ):
-                raise ConfigError(f"{path}: every user rule needs a string id")
-            if document["id"] not in project_ids:
-                documents.append(document)
+        documents = [
+            document.body
+            for document in read_rule_documents(path)
+            if document.id not in project_ids
+        ]
         if documents:
             (directory / f"{index}.yml").write_text(
                 yaml.safe_dump_all(documents), encoding="utf-8"
@@ -264,7 +247,7 @@ def open_sgconfig(
         return
     project_checks = list(iter_local_checks(data)) if needs_temporary_config else []
     # Selected pack checks count as the repo's own, so a user rule never repeats one.
-    project_ids = {document["id"] for _, document in project_checks}
+    project_ids = {document.id for _, document in project_checks}
     with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
         root = Path(directory)
         project_data = data

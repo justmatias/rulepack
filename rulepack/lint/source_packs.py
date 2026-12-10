@@ -50,10 +50,10 @@ def find_missing_examples(
     )
     for test_file in test_files:
         for case in read_pack_test_cases(test_file, exported):
-            covered[case["id"]].update(
+            covered[case.id].update(
                 side
                 for side in EXAMPLE_SIDES
-                if isinstance(case.get(side), list) and case[side]
+                if isinstance(case.body.get(side), list) and case.body[side]
             )
     return [
         f"check {check!r} has no {side} example in the rule tests"
