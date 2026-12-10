@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 jobs:
-  static-checks:
-    name: Static checks (Python ${{ matrix.python-version }})
+  lint:
+    name: Lint (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -25,12 +25,35 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      # The full Rulepack run below replaces the staged-files hook in CI.
       - name: Run pre-commit on all files
         env:
-          SKIP: no-commit-to-branch,rulepack-lint
+          SKIP: no-commit-to-branch
         run: uv run poe lint
 
+  tests:
+    name: Tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-python-env
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Tests
+        run: uv run poe test
+
+      - name: Test installed wheel
+        if: matrix.python-version == '3.12'
+        run: uv run pytest -m slow
+
+      # End-to-end check of the CLI on this repo: the rule tests and invalid
+      # fixtures steps the pre-commit hook skips, and the SARIF report's schema.
       - name: Run full Rulepack lint
         if: matrix.python-version == '3.12'
         run: uv run rulepack lint --sarif "$RUNNER_TEMP/rulepack.sarif"
@@ -42,16 +65,19 @@ jobs:
           --schemafile https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json
           "$RUNNER_TEMP/rulepack.sarif"
 
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-python-env
+        with:
+          python-version: "3.12"
+
       - name: Build documentation
-        if: matrix.python-version == '3.12'
         run: uv run poe docs
-
-      - name: Tests
-        run: uv run poe test
-
-      - name: Test installed wheel
-        if: matrix.python-version == '3.12'
-        run: uv run pytest -m slow
 
   # The CLI must behave the same on every OS.
   portability:
@@ -143,7 +169,7 @@ jobs:
     name: Versioning
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [static-checks, portability, security]
+    needs: [lint, tests, docs, portability, security]
     # semantic-release reads the squash commits on main, so parallel pull
     # requests never compete for the same version. It pushes the release commit
     # with GH_TOKEN, which the main ruleset lets bypass the pull request rule.
