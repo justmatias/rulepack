@@ -60,7 +60,7 @@ def test_json_scan_reports_diagnostic_when_engine_output_is_unusable(
 
     report = TypeAdapter(dict[str, StepResult]).validate_json(capsys.readouterr().out)
     assert exit_code == 1
-    assert report["scan"] == StepResult(ok=False, findings=[diagnostic])
+    assert report["scan"] == StepResult(ok=False, messages=[diagnostic])
 
 
 def test_json_keeps_the_original_finding_fields_when_the_scan_finds_a_match(
@@ -423,10 +423,7 @@ def test_lint_runs_rule_tests_when_test_directory_is_an_unquoted_scalar(
 
     assert exit_code == 1
     result = StepResult.model_validate(report["test"])
-    assert any(
-        isinstance(finding, str) and finding.startswith("FAIL sample-error")
-        for finding in result.findings
-    )
+    assert any(message.startswith("FAIL sample-error") for message in result.messages)
 
 
 @pytest.mark.usefixtures("_nest_failing_rule_test")

@@ -68,9 +68,7 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
         return results["scan"]
 
 
-def format_finding(finding: Finding | str) -> str:
-    if isinstance(finding, str):
-        return finding
+def format_finding(finding: Finding) -> str:
     location = (
         f"{finding.file}:{finding.line}:{finding.column}"
         f"-{finding.end_line}:{finding.end_column}"
@@ -78,28 +76,29 @@ def format_finding(finding: Finding | str) -> str:
     return f"{location}: {finding.rule}: {finding.message}"
 
 
-def list_rule_notes(findings: Iterable[Finding | str]) -> list[str]:
+def list_rule_notes(findings: Iterable[Finding]) -> list[str]:
     """One note per rule ID, taken from the first finding that carries one."""
     notes: dict[str, str] = {}
     for finding in findings:
-        if isinstance(finding, Finding) and finding.rule and finding.note:
+        if finding.rule and finding.note:
             notes.setdefault(finding.rule, finding.note)
     return [f"{rule} note: {note}" for rule, note in sorted(notes.items())]
 
 
 def format_findings(scans: Iterable[StepResult], *, include_notes: bool) -> list[str]:
     """Each failed project's distinct findings, then the rule notes if requested."""
-    failed_findings: list[list[Finding | str]] = [
-        scan.findings or ["scan failed"] for scan in scans if not scan.ok
-    ]
+    failed_scans = [scan for scan in scans if not scan.ok]
     lines = [
         line
-        for findings in failed_findings
-        for line in sorted({format_finding(finding) for finding in findings})
+        for scan in failed_scans
+        for line in sorted(
+            {*scan.messages, *(format_finding(finding) for finding in scan.findings)}
+            or {"scan failed"}
+        )
     ]
     if include_notes:
         lines += list_rule_notes(
-            finding for findings in failed_findings for finding in findings
+            finding for scan in failed_scans for finding in scan.findings
         )
     return lines
 

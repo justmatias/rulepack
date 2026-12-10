@@ -74,7 +74,6 @@ def scan_print_target(
         assert completed.returncode == 1
         report = TypeAdapter(dict[str, StepResult]).validate_json(completed.stdout)
         [finding] = report["scan"].findings
-        assert isinstance(finding, Finding)
         return finding
 
     return scan

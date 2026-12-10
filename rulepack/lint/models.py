@@ -1,7 +1,13 @@
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 
-from pydantic import Field
+from pydantic import (
+    Field,
+    SerializerFunctionWrapHandler,
+    model_serializer,
+    model_validator,
+)
 
 from rulepack.config import ResolvedConfig, StrictModel
 from rulepack.engine import Finding
@@ -18,9 +24,36 @@ class LintError(Exception):
 
 
 class StepResult(StrictModel):
+    """One step's outcome; its JSON lists the messages first under `findings`."""
+
     ok: bool
     skipped: str | None = None
-    findings: list[Finding | str] = Field(default_factory=list)
+    messages: list[str] = Field(
+        default_factory=list, description="Diagnostics from a step that went wrong."
+    )
+    findings: list[Finding] = Field(
+        default_factory=list, description="Check matches in the scanned code."
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def split_messages_from_findings(cls, data: Any) -> Any:
+        if not isinstance(data, dict) or "messages" in data:
+            return data
+        entries = data.get("findings", [])
+        return {
+            **data,
+            "messages": [entry for entry in entries if isinstance(entry, str)],
+            "findings": [entry for entry in entries if not isinstance(entry, str)],
+        }
+
+    @model_serializer(mode="wrap")
+    def merge_messages_into_findings(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        data["findings"] = [*data.pop("messages"), *data["findings"]]
+        return data
 
 
 class LintRun(StrictModel):

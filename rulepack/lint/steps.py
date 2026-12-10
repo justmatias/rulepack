@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 def build_step_result(completed: subprocess.CompletedProcess) -> StepResult:
     ok = completed.returncode == 0
-    return StepResult(ok=ok, findings=[] if ok else [*collect_output_lines(completed)])
+    return StepResult(ok=ok, messages=[] if ok else collect_output_lines(completed))
 
 
 def write_to_stream(stream: TextIO, output: str) -> None:
@@ -202,7 +202,7 @@ def run_fixtures_step(run: LintRun) -> StepResult:
     )
     outcome = parse_json_stream(completed)
     if isinstance(outcome, EngineError):
-        findings = outcome.messages
+        messages = outcome.messages
     else:
         matched_paths = [
             (run.config.root / finding.file).resolve()
@@ -216,10 +216,10 @@ def run_fixtures_step(run: LintRun) -> StepResult:
                 unmatched.append(fixture)
         if not unmatched:
             return StepResult(ok=True)
-        findings = [f"no check fired on the invalid fixtures: {', '.join(unmatched)}"]
-    for message in findings:
+        messages = [f"no check fired on the invalid fixtures: {', '.join(unmatched)}"]
+    for message in messages:
         logger.error("lint: fixtures: %s", message)
-    return StepResult(ok=False, findings=[*findings])
+    return StepResult(ok=False, messages=messages)
 
 
 def run_packs_step(run: LintRun) -> StepResult:
@@ -231,7 +231,7 @@ def run_packs_step(run: LintRun) -> StepResult:
     )
     for error in errors:
         logger.error("lint: packs: %s", error)
-    return StepResult(ok=not errors, findings=[*errors])
+    return StepResult(ok=not errors, messages=errors)
 
 
 STEP_FUNCTIONS: dict[str, Callable[[LintRun], StepResult]] = {
@@ -249,7 +249,7 @@ def run_step(name: str, run: LintRun) -> StepResult:
         return STEP_FUNCTIONS[name](run)
     except (LintError, ConfigError, ToolNotFoundError) as error:
         logger.error("lint: %s: %s", name, error)
-        return StepResult(ok=False, findings=[str(error)])
+        return StepResult(ok=False, messages=[str(error)])
 
 
 def select_steps(only: list[str] | None, skip: list[str] | None) -> list[str]:
