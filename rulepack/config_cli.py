@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from .config import CONFIG_FILE_NAME, ResolvedConfig, flatten, resolve_config
+from .config import CONFIG_FILE_NAME, ResolvedConfig, get_config_table, resolve_config
 from .lint import describe_rules
 
 
@@ -23,17 +23,16 @@ def display_value(value: Any, root: Path) -> Any:
 
 
 def describe(config: ResolvedConfig) -> dict[str, Any]:
-    values = flatten(config.values.model_dump())
+    values = config.values.model_dump()
+    settings = {}
+    for key, source in config.sources.items():
+        *parents, name = key.split(".")
+        value = get_config_table(values, parents)[name]
+        settings[key] = {"value": display_value(value, config.root), "source": source}
     return {
         "file": str(config.file) if config.file else None,
         "root": str(config.root),
-        "settings": {
-            key: {
-                "value": display_value(value, config.root),
-                "source": config.sources[key],
-            }
-            for key, value in values.items()
-        },
+        "settings": settings,
     }
 
 
