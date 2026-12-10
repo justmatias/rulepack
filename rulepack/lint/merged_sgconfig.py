@@ -38,8 +38,7 @@ class PackRuleSelection(StrictModel):
 
 class OpenedSgconfig(StrictModel):
     path: Path | None
-    sgconfig: Sgconfig
-    pack_selection: PackRuleSelection | None = None
+    pack_selection: PackRuleSelection
 
 
 def find_user_rules() -> Path | None:
@@ -222,27 +221,31 @@ def open_sgconfig(
     """
     needs_temporary_config = bool(packs) or user_rules is not None
     local = find_sgconfig(config.values.checks_dir)
-    sgconfig = load_local_sgconfig(config, local)
-    if sgconfig is None:
-        if not needs_temporary_config:
-            yield OpenedSgconfig(path=None, sgconfig=Sgconfig())
-            return
-        sgconfig = Sgconfig()
-    if local is not None and not needs_temporary_config:
-        yield OpenedSgconfig(path=local, sgconfig=sgconfig)
+    local_sgconfig = load_local_sgconfig(config, local)
+    sgconfig = local_sgconfig or Sgconfig()
+    # With no packs or user rules, ast-grep reads the rule files itself and skips
+    # any its `.ignore` lists, so a file only it can skip must not fail here.
+    project_checks = list(
+        iter_local_checks(sgconfig, skip_unreadable=not needs_temporary_config)
+    )
+    overrides = config.values.pack_overrides
+    selection = (
+        select_pack_rules(
+            project_checks=project_checks, packs=packs, overrides=overrides
+        )
+        if packs
+        else PackRuleSelection(
+            checks={}, selected=set(), exclusions={}, project_checks=project_checks
+        )
+    )
+    if not needs_temporary_config and (local is not None or local_sgconfig is None):
+        yield OpenedSgconfig(path=local, pack_selection=selection)
         return
-    project_checks = list(iter_local_checks(sgconfig)) if needs_temporary_config else []
     # Selected pack checks count as the repo's own, so a user rule never repeats one.
-    project_ids = {document.id for _, document in project_checks}
+    project_ids = {document.id for _, document in project_checks} | selection.selected
     with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
         root = Path(directory)
-        selection = None
         if packs:
-            overrides = config.values.pack_overrides
-            selection = select_pack_rules(
-                project_checks=project_checks, packs=packs, overrides=overrides
-            )
-            project_ids |= selection.selected
             sgconfig = add_pack_checks(
                 sgconfig=sgconfig,
                 directory=root,
@@ -259,4 +262,4 @@ def open_sgconfig(
             )
         path = root / "sgconfig.yml"
         path.write_text(sgconfig.dump_yaml(), encoding="utf-8")
-        yield OpenedSgconfig(path=path, sgconfig=sgconfig, pack_selection=selection)
+        yield OpenedSgconfig(path=path, pack_selection=selection)
