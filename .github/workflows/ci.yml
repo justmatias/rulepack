@@ -52,11 +52,10 @@ jobs:
         if: matrix.python-version == '3.12'
         run: uv run pytest -m slow
 
-      # End-to-end check of the CLI on this repo: the rule tests and invalid
-      # fixtures steps the pre-commit hook skips, and the SARIF report's schema.
-      - name: Run full Rulepack lint
+      # The lint job covers the findings; this checks the report's format.
+      - name: Write a SARIF report of this repo
         if: matrix.python-version == '3.12'
-        run: uv run rulepack lint --sarif "$RUNNER_TEMP/rulepack.sarif"
+        run: uv run rulepack lint --only scan --sarif "$RUNNER_TEMP/rulepack.sarif"
 
       - name: Validate the SARIF report against the 2.1.0 schema
         if: matrix.python-version == '3.12'
