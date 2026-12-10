@@ -54,15 +54,9 @@ def describe_missing_local_checks(run: LintRun) -> str:
 
 
 def has_rule_tests(sgconfig: Path) -> bool:
-    data = read_sgconfig(sgconfig)
-    test_directories = [
-        sgconfig.parent / entry["testDir"]
-        for entry in data.get("testConfigs") or []
-        if isinstance(entry, dict) and entry.get("testDir")
-    ]
     return any(
         list_rule_yaml(directory)
-        for directory in test_directories
+        for directory in read_sgconfig(sgconfig).list_test_directories()
         if directory.is_dir()
     )
 

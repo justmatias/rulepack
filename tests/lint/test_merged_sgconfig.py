@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+import yaml
 
 from rulepack.config import ConfigError, resolve_config
 from rulepack.lint import (
@@ -14,9 +15,9 @@ from rulepack.lint import (
     iter_local_checks,
     merged_sgconfig,
     open_sgconfig,
-    read_local_sgconfig,
 )
 from rulepack.packs import load_packs, sources
+from rulepack.sgconfig import Sgconfig, read_sgconfig
 from tests import (
     publish_source,
     run_git,
@@ -30,13 +31,13 @@ def test_rule_readers_report_the_path_when_a_document_is_invalid(
 ) -> None:
     rules = invalid_rule_path.parent
     readers = {
-        "project": lambda: list(iter_local_checks({"ruleDirs": [str(rules)]})),
+        "project": lambda: list(iter_local_checks(Sgconfig(rule_directories=[rules]))),
         "pack": lambda: sources.discover_source_checks(tmp_path),
         "pack-test": lambda: merged_sgconfig.read_pack_test_cases(
             invalid_rule_path, {"example"}
         ),
         "user": lambda: merged_sgconfig.add_user_checks(
-            data={},
+            sgconfig=Sgconfig(),
             directory=tmp_path / "merged",
             user_rules=rules,
             project_ids=set(),
@@ -63,7 +64,7 @@ def test_sgconfig_paths_are_absolute_when_the_file_has_relative_ones(
         encoding="utf-8",
     )
 
-    assert read_local_sgconfig(path) == {
+    assert yaml.safe_load(read_sgconfig(path).dump_yaml()) == {
         "ruleDirs": [str(tmp_path / "rules")],
         "utilDirs": [str(tmp_path / "utils")],
         "testConfigs": [{"testDir": str(tmp_path / "rule-tests")}],
