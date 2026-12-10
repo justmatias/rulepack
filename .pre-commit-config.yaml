@@ -59,6 +59,7 @@ repos:
         types: [python]
         exclude: ^tests/fixtures/
         additional_dependencies:
+          - hypothesis==6.170.40
           - pydantic==2.14.4
           - pydantic-settings==2.16.4
           - pytest==9.2.0
@@ -72,6 +73,7 @@ repos:
       - id: mypy
         exclude: ^tests/fixtures/
         additional_dependencies:
+          - hypothesis==6.170.40
           - pydantic==2.14.4
           - pydantic-settings==2.16.4
           - pytest==9.2.0
