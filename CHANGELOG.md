@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.29.1 (2026-12-10)
+
+### Bug Fixes
+
+- **lint**: Report a malformed local sgconfig as a config error
+  ([#220](https://github.com/justmatias/rulepack/pull/220),
+  [`60b471d`](https://github.com/justmatias/rulepack/commit/60b471d9ce92237cf1c7f991ed6db78f2d394961))
+
+
 ## v0.29.0 (2026-12-10)
 
 ### Refactoring
