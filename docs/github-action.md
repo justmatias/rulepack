@@ -1,6 +1,6 @@
 # GitHub Actions
 
-`rulepack init --ci github` writes this workflow (shortened here). The action runs full lint once on pushes and pull requests. Scan findings fail lint at every severity.
+`rulepack init --ci github` writes this workflow (shortened here). It runs full lint once on pushes and pull requests. Scan findings fail lint at every severity.
 
 ```yaml
 on:
@@ -13,16 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: justmatias/rulepack@v0.28.1
-        with:
-          mode: full
+      - uses: astral-sh/setup-uv@v7
+      - run: uvx --from git+https://github.com/justmatias/rulepack@v0.28.1 rulepack lint
 ```
 
-The default `mode` is `full`, and `both` is an alias for `full`. To scan only changed files, set `mode: changed` and check out with `fetch-depth: 0`. The `base-ref` input defaults to `origin/<the pull request's base branch>`. The action also accepts `rulepack-version` (default the action's own ref), `python-version`, and `working-directory`.
+The same `uvx` command works on any CI provider. To scan only the files a pull request changed, check out with `fetch-depth: 0` and add `--changed --base-ref origin/${{ github.base_ref }}` ([`rulepack lint`](reference.md#rulepack-lint)).
 
 ## Upload SARIF
 
-Set `sarif-file` to also write the scan's native SARIF report (see [`--sarif`](reference.md#rulepack-lint)). Findings still fail the step, so upload with `if: ${{ !cancelled() }}`. The report contains source snippets of each finding. Run the action from the repo root so the report's paths match the checkout.
+Add `--sarif rulepack.sarif` to also write the scan's native SARIF report. Findings still fail the step, so upload with `if: ${{ !cancelled() }}`. The report contains source snippets of each finding. Run lint from the repo root so the report's paths match the checkout.
 
 ```yaml
     permissions:
@@ -30,22 +29,15 @@ Set `sarif-file` to also write the scan's native SARIF report (see [`--sarif`](r
       security-events: write
     steps:
       - uses: actions/checkout@v7
-      - uses: justmatias/rulepack@v0.28.1
-        with:
-          sarif-file: rulepack.sarif
+      - uses: astral-sh/setup-uv@v7
+      - run: uvx --from git+https://github.com/justmatias/rulepack@v0.28.1 rulepack lint --sarif rulepack.sarif
       - uses: github/codeql-action/upload-sarif@v4
         if: ${{ !cancelled() }}
         with:
           sarif_file: rulepack.sarif
 ```
 
-Uploading, filtering findings to the pull request and commenting are the workflow's job, not the action's.
-
-On other CI providers, call the CLI directly.
-
-```bash
-uvx --from git+https://github.com/justmatias/rulepack@v0.28.1 rulepack lint
-```
+Uploading, filtering findings to the pull request and commenting are the workflow's job, not rulepack's.
 
 ## Automate upgrades
 

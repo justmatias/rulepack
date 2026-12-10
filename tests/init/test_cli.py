@@ -1,3 +1,4 @@
+import importlib.metadata
 import os
 import stat
 import subprocess
@@ -239,7 +240,7 @@ def test_init_reports_an_error_when_pyproject_defines_poe_tasks_inline(
     assert (git_repository / "pyproject.toml").read_text() == user_pyproject
 
 
-def test_init_pins_action_to_this_version_when_writing_workflow(
+def test_init_pins_cli_to_this_version_when_writing_workflow(
     run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     run_init("--yes", "--ci", "github")
@@ -247,9 +248,11 @@ def test_init_pins_action_to_this_version_when_writing_workflow(
     workflow = yaml.safe_load(
         (git_repository / ".github" / "workflows" / "rulepack.yml").read_text()
     )
-    steps = workflow["jobs"]["lint"]["steps"]
-    assert steps[1]["uses"].startswith("justmatias/rulepack@v")
-    assert steps[1]["with"]["mode"] == "full"
+    version = importlib.metadata.version("rulepack")
+    assert workflow["jobs"]["lint"]["steps"][-1]["run"] == (
+        f"uvx --from git+https://github.com/justmatias/rulepack@v{version} "
+        "rulepack lint"
+    )
 
 
 def test_init_writes_nothing_when_dry_run_is_set(

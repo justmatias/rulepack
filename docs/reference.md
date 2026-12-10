@@ -46,7 +46,7 @@ rulepack init [--checks-dir DIR] [--pre-commit] [--ci github] [--poe]
 | `--source NAME=URL@REF` | Declares a git source and pins it in `rulepack.lock`. Repeatable. The final `@` separates the URL and the ref. |
 | `--pack SOURCE/PACK` | Selects and locks a pack, including packs from sources supplied with `--source`. Repeatable. |
 | `--pre-commit` | The rulepack entry in `.pre-commit-config.yaml`, pinned to the installed version. An existing file gets the entry appended to `repos:`, unless it already names rulepack. |
-| `--ci github` | `.github/workflows/rulepack.yml`, which runs the rulepack action. |
+| `--ci github` | `.github/workflows/rulepack.yml`, which runs `rulepack lint`. |
 | `--poe` | `lint-rules` and `lint-rules-changed` poe tasks in `pyproject.toml`, or in `poe_tasks.toml` when the repo has no `pyproject.toml`. |
 
 `init` shows the plan and asks first: `--yes` skips the question and `--dry-run` writes nothing. Use `--pack` to update the pack selection in an existing config. Repeating the same command preserves the existing selection and pins. After writing, it runs `rulepack lint` on the new layout.
@@ -162,21 +162,9 @@ The exit code is 0 on success, whether or not anything changed, and 2 for a usag
 
 Neither declares a stage, so both run at every stage the repo installs. Set `default_stages: [pre-commit]` in `.pre-commit-config.yaml` to keep them out of the commit-msg stage.
 
-## GitHub Action
+## Upgrade action
 
-| Input | Default |
-| --- | --- |
-| `mode` | `full` runs `rulepack lint` once. `both` is an alias for `full`. `changed` runs `rulepack lint --changed --base-ref <base-ref>` and needs a checkout with `fetch-depth: 0`. |
-| `base-ref` | `origin/<the pull request's base branch>`. Required for `changed` outside pull requests. |
-| `rulepack-version` | The action's own ref, so the CLI and the action match. |
-| `python-version` | `3.12` |
-| `working-directory` | `.` |
-
-Every release moves the `v<major>` tag.
-
-### Upgrade action
-
-`justmatias/rulepack/.github/actions/upgrade` upgrades the sources on a pull request's branch ([workflow](github-action.md#automate-upgrades)).
+`justmatias/rulepack/.github/actions/upgrade` upgrades the sources on a pull request's branch ([workflow](github-action.md#automate-upgrades)). Every release moves the `v<major>` tag.
 
 | Input | Default |
 | --- | --- |
