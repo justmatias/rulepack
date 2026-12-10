@@ -38,6 +38,7 @@ class PackRuleSelection(StrictModel):
 
 class OpenedSgconfig(StrictModel):
     path: Path | None
+    sgconfig: Sgconfig
     pack_selection: PackRuleSelection | None = None
 
 
@@ -221,15 +222,15 @@ def open_sgconfig(
     """
     needs_temporary_config = bool(packs) or user_rules is not None
     local = find_sgconfig(config.values.checks_dir)
-    if local is not None and not needs_temporary_config:
-        yield OpenedSgconfig(path=local)
-        return
     sgconfig = load_local_sgconfig(config, local)
     if sgconfig is None:
         if not needs_temporary_config:
-            yield OpenedSgconfig(path=None)
+            yield OpenedSgconfig(path=None, sgconfig=Sgconfig())
             return
         sgconfig = Sgconfig()
+    if local is not None and not needs_temporary_config:
+        yield OpenedSgconfig(path=local, sgconfig=sgconfig)
+        return
     project_checks = list(iter_local_checks(sgconfig)) if needs_temporary_config else []
     # Selected pack checks count as the repo's own, so a user rule never repeats one.
     project_ids = {document.id for _, document in project_checks}
@@ -258,4 +259,4 @@ def open_sgconfig(
             )
         path = root / "sgconfig.yml"
         path.write_text(sgconfig.dump_yaml(), encoding="utf-8")
-        yield OpenedSgconfig(path=path, pack_selection=selection)
+        yield OpenedSgconfig(path=path, sgconfig=sgconfig, pack_selection=selection)

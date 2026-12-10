@@ -387,16 +387,20 @@ def test_lint_uses_checks_dir_sgconfig_when_it_exists(
     assert report["test"]["skipped"] == "the sgconfig has no rule tests"
 
 
-@pytest.mark.usefixtures("_write_checks_dir_sgconfig_without_test_directory")
-def test_rule_tests_fail_when_a_test_config_has_no_test_directory(
-    lint_sandbox: Path, run_lint: Callable[..., tuple[int, dict]]
+@pytest.mark.usefixtures("_write_malformed_checks_dir_sgconfig")
+def test_lint_fails_with_config_error_when_checks_dir_sgconfig_is_malformed(
+    *,
+    ast_grep_step: str,
+    lint_sandbox: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    exit_code, report = run_lint("--only", "test")
+    completed = run_rulepack(
+        "lint", "--only", ast_grep_step, working_directory=lint_sandbox
+    )
 
-    assert exit_code == 1
-    result = StepResult.model_validate(report["test"])
-    assert result.messages[0].startswith(f"{lint_sandbox / 'lint' / 'sgconfig.yml'}: ")
-    assert "testConfigs.0.testDir\n  Field required" in result.messages[0]
+    assert completed.returncode == 2, completed.stderr
+    sgconfig = lint_sandbox / "lint" / "sgconfig.yml"
+    assert f"rulepack lint: {sgconfig}: " in completed.stderr
 
 
 def test_rule_tests_skip_when_unquoted_on_directory_is_empty(

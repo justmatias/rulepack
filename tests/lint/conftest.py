@@ -230,13 +230,36 @@ def _write_sgconfig_without_test_directory(
     )
 
 
-@pytest.fixture(params=["{}", "{test_dir: rule-tests}"], ids=["empty", "field-name"])
-def _write_checks_dir_sgconfig_without_test_directory(
+@pytest.fixture(
+    params=[
+        "ruleDirs: rules",
+        "testConfigs: [{}]",
+        "testConfigs: [{test_dir: rule-tests}]",
+        "testConfigs: [rule-tests]",
+        "customLanguages: {mojo: {}}",
+        "customLanguages: {mojo: parser.so}",
+    ],
+    ids=[
+        "rule-dirs-not-a-list",
+        "test-dir-missing",
+        "test-dir-field-name",
+        "test-config-not-a-mapping",
+        "library-path-missing",
+        "language-not-a-mapping",
+    ],
+)
+def _write_malformed_checks_dir_sgconfig(
     request: pytest.FixtureRequest, lint_sandbox: Path
 ) -> None:
     (lint_sandbox / "lint" / "sgconfig.yml").write_text(
-        f"ruleDirs: [rules]\ntestConfigs: [{request.param}]\n", encoding="utf-8"
+        f"{request.param}\n", encoding="utf-8"
     )
+
+
+@pytest.fixture(params=["test", "scan", "fixtures"])
+def ast_grep_step(request: pytest.FixtureRequest) -> str:
+    step: str = request.param
+    return step
 
 
 @pytest.fixture(params=["scan", "fixtures"])
