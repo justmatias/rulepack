@@ -9,8 +9,6 @@ from rulepack.errors import ConfigError
 from .project_paths import find_config_path, find_git_root
 from .settings import PathSource, ProjectConfig, ResolvedConfig, Source, StrictModel
 
-# Keys whose values are paths (or lists of paths) relative to the config file.
-PATH_KEYS = {"checks_dir", "fixtures.invalid"}
 LOCK_FILE_NAME = "rulepack.lock"
 
 
@@ -38,11 +36,8 @@ def get_config_table(data: dict[str, Any], parents: list[str]) -> dict[str, Any]
     return data
 
 
-def absolute(value: Any, base: Path) -> Any:
-    if isinstance(value, list):
-        return [absolute(item, base) for item in value]
-    path = Path(value).expanduser()
-    return path if path.is_absolute() else base / path
+def resolve_path(path: Path, base: Path) -> Path:
+    return base / path.expanduser()
 
 
 def validate(data: dict[str, Any], origin: str) -> ProjectConfig:
@@ -53,13 +48,12 @@ def validate(data: dict[str, Any], origin: str) -> ProjectConfig:
 
 
 def resolve_config(
-    overrides: dict[str, Any] | None = None, start: Path | None = None
+    *, checks_dir: Path | None = None, start: Path | None = None
 ) -> ResolvedConfig:
-    """Merge built-in defaults, the repo config and flags, in that order.
+    """Resolve the project config and the optional checks_dir flag.
 
-    `overrides` maps dotted keys (`checks_dir`, `scan.exclude`) to flag values;
-    None means the flag was not given. Flag paths resolve against the current
-    directory, file and default paths against the config file's directory.
+    The flag path is relative to the current directory. File and default paths
+    are relative to the config root.
     """
     current_directory = Path.cwd()
     start = (start or current_directory).resolve()
@@ -67,35 +61,28 @@ def resolve_config(
     config_file = find_config_path(start, git_root)
     root = config_file.parent if config_file else (git_root or start)
 
-    file_config = validate(
+    project_config = validate(
         read_toml(config_file) if config_file else {}, str(config_file)
     )
-    for name, source in file_config.sources.items():
+    sources = collect_sources(project_config)
+    project_config.checks_dir = resolve_path(project_config.checks_dir, root)
+    project_config.fixtures.invalid = [
+        resolve_path(path, root) for path in project_config.fixtures.invalid
+    ]
+    for name, source in project_config.sources.items():
         if isinstance(source, PathSource):
-            file_config.sources[name] = source.model_copy(
-                update={"path": absolute(source.path, root)}
+            project_config.sources[name] = source.model_copy(
+                update={"path": resolve_path(source.path, root)}
             )
-    merged = file_config.model_dump()
-    sources = collect_sources(file_config)
-    for key in PATH_KEYS:
-        *parents, name = key.split(".")
-        table = get_config_table(merged, parents)
-        table[name] = absolute(table[name], root)
-    for key, value in (overrides or {}).items():
-        if value is None:
-            continue
-        if key not in sources:
-            raise ConfigError(f"unknown config key '{key}'")
-        *parents, name = key.split(".")
-        table = get_config_table(merged, parents)
-        table[name] = absolute(value, current_directory) if key in PATH_KEYS else value
-        sources[key] = "flag"
+    if checks_dir is not None:
+        project_config.checks_dir = resolve_path(checks_dir, current_directory)
+        sources["checks_dir"] = "flag"
 
     return ResolvedConfig(
         root=root,
         git_root=git_root,
         file=config_file,
         lock_file=root / LOCK_FILE_NAME,
-        values=validate(merged, "resolved config"),
+        values=project_config,
         sources=sources,
     )
