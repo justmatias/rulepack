@@ -2,6 +2,41 @@
 
 <!-- version list -->
 
+## v0.27.6 (2026-12-10)
+
+### Bug Fixes
+
+- **init**: Protect planned files from partial writes
+  ([#196](https://github.com/justmatias/rulepack/pull/196),
+  [`3620bfa`](https://github.com/justmatias/rulepack/commit/3620bfa3e581ef3c7f697f3e1754c16fb0feea50))
+
+### Chores
+
+- **config**: Autoupdate pre-commit hooks ([#194](https://github.com/justmatias/rulepack/pull/194),
+  [`c137600`](https://github.com/justmatias/rulepack/commit/c137600511abda485c421fe1158eeb2d45426a80))
+
+### Refactoring
+
+- **init**: Describe plan model fields with Field
+  ([#194](https://github.com/justmatias/rulepack/pull/194),
+  [`c137600`](https://github.com/justmatias/rulepack/commit/c137600511abda485c421fe1158eeb2d45426a80))
+
+- **init**: Move file planning into init/plan.py
+  ([#194](https://github.com/justmatias/rulepack/pull/194),
+  [`c137600`](https://github.com/justmatias/rulepack/commit/c137600511abda485c421fe1158eeb2d45426a80))
+
+- **init**: Separate file planning from the init command
+  ([#194](https://github.com/justmatias/rulepack/pull/194),
+  [`c137600`](https://github.com/justmatias/rulepack/commit/c137600511abda485c421fe1158eeb2d45426a80))
+
+- **lint**: Read project rule files once in open_sgconfig
+  ([#191](https://github.com/justmatias/rulepack/pull/191),
+  [`42627dd`](https://github.com/justmatias/rulepack/commit/42627dd91610c655dbac5d3462215ee44dc0a959))
+
+- **lint**: Simplify scan file selection ([#195](https://github.com/justmatias/rulepack/pull/195),
+  [`1e0dcfb`](https://github.com/justmatias/rulepack/commit/1e0dcfb59f30f04dc74a32015c8e01fd63354136))
+
+
 ## v0.27.5 (2026-12-09)
 
 ### Bug Fixes
