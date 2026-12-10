@@ -13,19 +13,21 @@ from rulepack.config import ConfigError
 def test_config_command_reports_sources_when_flags_and_file_are_set(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
+    subfolder = git_repository / "package"
+    subfolder.mkdir()
     completed = run_rulepack(
         "config",
         "--checks-dir",
         "other",
         "--json",
-        working_directory=git_repository,
+        working_directory=subfolder,
     )
 
     description = json.loads(completed.stdout)
     settings = description["settings"]
     assert completed.returncode == 0, completed.stderr
     assert "rules" not in description
-    assert settings["checks_dir"] == {"value": "other", "source": "flag"}
+    assert settings["checks_dir"] == {"value": "package/other", "source": "flag"}
     assert settings["scan.exclude"] == {"value": [], "source": "default"}
 
 
