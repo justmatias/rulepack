@@ -3,7 +3,6 @@ import logging
 import tempfile
 from collections.abc import Generator, Iterator
 from pathlib import Path
-from typing import Any
 
 import yaml
 
@@ -11,6 +10,7 @@ from rulepack.config import ConfigError, PackOverrides, ResolvedConfig, StrictMo
 from rulepack.packs import Pack, resolve_inside
 from rulepack.sgconfig import (
     RuleDocument,
+    Sgconfig,
     build_conventional_sgconfig,
     find_sgconfig,
     list_rule_yaml,
@@ -38,7 +38,6 @@ class PackRuleSelection(StrictModel):
 
 class OpenedSgconfig(StrictModel):
     path: Path | None
-    project_data: dict[str, Any] | None = None
     pack_selection: PackRuleSelection | None = None
 
 
@@ -47,24 +46,11 @@ def find_user_rules() -> Path | None:
     return directory if directory.is_dir() else None
 
 
-def read_local_sgconfig(path: Path) -> dict[str, Any]:
-    """The repo's sgconfig with absolute paths."""
-    data = read_sgconfig(path)
-    for key in ("ruleDirs", "utilDirs"):
-        if key in data:
-            data[key] = [str(path.parent / directory) for directory in data[key]]
-    for entry in data.get("testConfigs") or []:
-        entry["testDir"] = str(path.parent / entry["testDir"])
-    for entry in (data.get("customLanguages") or {}).values():
-        entry["libraryPath"] = str(path.parent / entry["libraryPath"])
-    return data
-
-
 def iter_local_checks(
-    data: dict[str, Any], *, skip_unreadable: bool = False
+    sgconfig: Sgconfig, *, skip_unreadable: bool = False
 ) -> Iterator[tuple[Path, RuleDocument]]:
-    for directory in data.get("ruleDirs", []):
-        for path in list_rule_yaml(Path(directory)):
+    for directory in sgconfig.rule_directories:
+        for path in list_rule_yaml(directory):
             try:
                 for document in read_rule_documents(path):
                     yield path, document
@@ -175,32 +161,29 @@ def select_pack_rules(
 
 def add_pack_checks(
     *,
-    data: dict[str, Any],
+    sgconfig: Sgconfig,
     directory: Path,
     selection: PackRuleSelection,
     overrides: PackOverrides,
     include_tests: bool,
-) -> dict[str, Any]:
+) -> Sgconfig:
     write_pack_checks(
         directory / "rules", selection.checks, selection.selected, overrides
     )
-    merged = {**data, "ruleDirs": [*data.get("ruleDirs", []), str(directory / "rules")]}
-    if include_tests:
-        write_pack_tests(directory / "tests", selection.checks, selection.selected)
-        merged["testConfigs"] = [
-            *(data.get("testConfigs") or []),
-            {"testDir": str(directory / "tests")},
-        ]
-    return merged
+    merged = sgconfig.add_rule_directory(directory / "rules")
+    if not include_tests:
+        return merged
+    write_pack_tests(directory / "tests", selection.checks, selection.selected)
+    return merged.add_test_directory(directory / "tests")
 
 
 def add_user_checks(
     *,
-    data: dict[str, Any],
+    sgconfig: Sgconfig,
     directory: Path,
     user_rules: Path,
     project_ids: set[str],
-) -> dict[str, Any]:
+) -> Sgconfig:
     directory.mkdir()
     for index, path in enumerate(list_rule_yaml(user_rules)):
         documents = [
@@ -212,12 +195,12 @@ def add_user_checks(
             (directory / f"{index}.yml").write_text(
                 yaml.safe_dump_all(documents), encoding="utf-8"
             )
-    return {**data, "ruleDirs": [*data.get("ruleDirs", []), str(directory)]}
+    return sgconfig.add_rule_directory(directory)
 
 
-def load_local_sgconfig(config: ResolvedConfig, local: Path | None) -> dict[str, Any]:
+def load_local_sgconfig(config: ResolvedConfig, local: Path | None) -> Sgconfig | None:
     if local is not None:
-        return read_local_sgconfig(local)
+        return read_sgconfig(local)
     return build_conventional_sgconfig(
         config.values.checks_dir, required=config.sources["checks_dir"] != "default"
     )
@@ -241,16 +224,17 @@ def open_sgconfig(
     if local is not None and not needs_temporary_config:
         yield OpenedSgconfig(path=local)
         return
-    data = load_local_sgconfig(config, local)
-    if not data and not needs_temporary_config:
-        yield OpenedSgconfig(path=None)
-        return
-    project_checks = list(iter_local_checks(data)) if needs_temporary_config else []
+    sgconfig = load_local_sgconfig(config, local)
+    if sgconfig is None:
+        if not needs_temporary_config:
+            yield OpenedSgconfig(path=None)
+            return
+        sgconfig = Sgconfig()
+    project_checks = list(iter_local_checks(sgconfig)) if needs_temporary_config else []
     # Selected pack checks count as the repo's own, so a user rule never repeats one.
     project_ids = {document.id for _, document in project_checks}
     with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
         root = Path(directory)
-        project_data = data
         selection = None
         if packs:
             overrides = config.values.pack_overrides
@@ -258,22 +242,20 @@ def open_sgconfig(
                 project_checks=project_checks, packs=packs, overrides=overrides
             )
             project_ids |= selection.selected
-            data = add_pack_checks(
-                data=data,
+            sgconfig = add_pack_checks(
+                sgconfig=sgconfig,
                 directory=root,
                 selection=selection,
                 overrides=overrides,
                 include_tests=include_tests,
             )
         if user_rules is not None:
-            data = add_user_checks(
-                data=data,
+            sgconfig = add_user_checks(
+                sgconfig=sgconfig,
                 directory=root / "user-rules",
                 user_rules=user_rules,
                 project_ids=project_ids,
             )
         path = root / "sgconfig.yml"
-        path.write_text(yaml.safe_dump(data), encoding="utf-8")
-        yield OpenedSgconfig(
-            path=path, project_data=project_data, pack_selection=selection
-        )
+        path.write_text(sgconfig.dump_yaml(), encoding="utf-8")
+        yield OpenedSgconfig(path=path, pack_selection=selection)
