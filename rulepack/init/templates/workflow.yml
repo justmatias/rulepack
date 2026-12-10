@@ -16,6 +16,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: justmatias/rulepack@v{{version}}
-        with:
-          mode: full
+      - uses: astral-sh/setup-uv@v7
+
+      - run: uvx --from git+https://github.com/justmatias/rulepack@v{{version}} rulepack lint

@@ -14,7 +14,7 @@ rulepack init --source mstack=https://github.com/justmatias/mstack@v8.6.0 \
 | `.rulepack.toml` | always | The config: the sources from `--source` and the packs from `--pack`. |
 | `rulepack.lock` | `--source`, `--pack` | The commit each git source's ref resolved to. `init` fetches it into the cache. |
 | `.pre-commit-config.yaml` | `--pre-commit` | The rulepack hooks, pinned to the installed version ([pre-commit](pre-commit.md)). An existing file gets a new entry in `repos:`. |
-| `.github/workflows/rulepack.yml` | `--ci github` | A workflow that runs the rulepack action on pushes to `main` and on pull requests ([GitHub Actions](github-action.md)). |
+| `.github/workflows/rulepack.yml` | `--ci github` | A workflow that runs `rulepack lint` on pushes to `main` and on pull requests ([GitHub Actions](github-action.md)). |
 
 ## Flags
 
