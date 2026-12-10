@@ -1,7 +1,10 @@
 import json
+import os
 import subprocess
 import sys
+from operator import itemgetter
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import TypedDict
 
 PLATFORMS = ("ubuntu-latest", "macos-latest", "windows-latest")
@@ -14,19 +17,25 @@ class BenchmarkRun(TypedDict):
     number: int
     databaseId: int
     url: str
+    headSha: str
+
+
+class WorkloadTiming(TypedDict):
+    p95: float
+    tail_phases: dict[str, float]
 
 
 class Measurement(TypedDict):
     run: BenchmarkRun
     environment: str
-    results: dict[str, float]
+    results: dict[str, WorkloadTiming]
 
 
 def run_github(*arguments: str) -> str:
     return subprocess.check_output(["gh", *arguments], encoding="utf-8")
 
 
-def read_results(path: Path) -> tuple[str, dict[str, float]]:
+def read_results(path: Path) -> tuple[str, dict[str, WorkloadTiming]]:
     environment, *lines = path.read_text(encoding="utf-8").splitlines()
     results = {}
     for line in lines:
@@ -35,7 +44,10 @@ def read_results(path: Path) -> tuple[str, dict[str, float]]:
             f"{row['mode']}, {row['source']}, cache {row['cache']}, "
             f"{row['files']} files, {row['rules']} rules, {row['samples']} samples"
         )
-        results[workload] = row["milliseconds"]["wall"]["p95"]
+        results[workload] = WorkloadTiming(
+            p95=row["milliseconds"]["wall"]["p95"],
+            tail_phases=row.get("wall_p95_sample_ms", {}),
+        )
     return environment, results
 
 
@@ -53,22 +65,31 @@ def list_main_runs() -> list[BenchmarkRun]:
             "--limit",
             str(HISTORY_LIMIT),
             "--json",
-            "number,databaseId,url",
+            "number,databaseId,url,headSha",
         )
     )
     return history
 
 
-def download_measurements(runs: list[BenchmarkRun]) -> dict[str, list[Measurement]]:
+def download_measurements(
+    runs: list[BenchmarkRun], root: Path
+) -> dict[str, list[Measurement]]:
     """Each platform's retained measurements, oldest run first."""
     measurements: dict[str, list[Measurement]] = {
         platform: [] for platform in PLATFORMS
     }
     for run in sorted(runs, key=lambda run: run["number"]):
-        directory = str(run["databaseId"])
+        run_id = str(run["databaseId"])
+        directory = root / run_id
         try:
             run_github(
-                "run", "download", directory, "--pattern", "latency-*", "-D", directory
+                "run",
+                "download",
+                run_id,
+                "--pattern",
+                "latency-*",
+                "-D",
+                str(directory),
             )
         except subprocess.CalledProcessError:
             continue
@@ -83,67 +104,127 @@ def download_measurements(runs: list[BenchmarkRun]) -> dict[str, list[Measuremen
 
 
 def find_regressions(platform: str, series: list[Measurement]) -> list[str]:
-    """Table rows for workloads slower in both latest runs than every baseline run."""
-    *earlier, previous, current = series
-    baseline = [
-        item for item in earlier if item["environment"] == current["environment"]
-    ][-BASELINE_RUNS:]
-    if not baseline or previous["environment"] != current["environment"]:
+    """Table rows for regressions confirmed in the two latest retained runs."""
+    if len(series) < 2:
         return []
+    *earlier, previous, current = series
+    if previous["environment"] != current["environment"]:
+        return []
+    comparable = [
+        item for item in earlier if item["environment"] == current["environment"]
+    ]
     rows = []
-    for workload, current_p95 in current["results"].items():
-        slowest_baseline = max(item["results"].get(workload, 0) for item in baseline)
-        previous_p95 = previous["results"].get(workload, 0)
-        if min(previous_p95, current_p95) < slowest_baseline + max(
+    for workload, timing in current["results"].items():
+        baseline = [
+            (item["results"][workload]["p95"], item["run"]["url"])
+            for item in comparable
+            if workload in item["results"]
+        ][-BASELINE_RUNS:]
+        previous_timing = previous["results"].get(workload)
+        if len(baseline) < BASELINE_RUNS or previous_timing is None:
+            continue
+        slowest_baseline, baseline_url = max(baseline, key=itemgetter(0))
+        previous_p95 = previous_timing["p95"]
+        current_p95 = timing["p95"]
+        if min(previous_p95, current_p95) <= slowest_baseline + max(
             100, slowest_baseline * 0.2
         ):
             continue
         rows.append(
-            f"| {platform} | {workload} | {slowest_baseline:.2f} "
-            f"| [{previous_p95:.2f}]({previous['run']['url']}) "
-            f"| [{current_p95:.2f}]({current['run']['url']}) |"
+            f"| {platform} | {workload} | {current['environment']} "
+            f"| [{slowest_baseline:.2f} ms]({baseline_url}) "
+            f"| [{previous_p95:.2f} ms]({previous['run']['url']}) "
+            f"`{previous['run']['headSha']}` "
+            f"| [{current_p95:.2f} ms]({current['run']['url']}) "
+            f"`{current['run']['headSha']}` |"
         )
     return rows
 
 
+def publish_regressions(rows: list[str]) -> None:
+    body = (
+        "Wall-clock p95 exceeded the baseline by more than 100 ms and 20% "
+        "in the two latest retained runs for each platform. "
+        f"The baseline is the slowest of {BASELINE_RUNS} comparable runs.\n\n"
+        "| Platform | Workload | Environment | Baseline | Initial | Confirmation |\n"
+        "| --- | --- | --- | --- | --- | --- |\n"
+        + "\n".join(rows)
+        + "\n\nThis issue is updated in place while it stays open. "
+        "Close it once the regressions are fixed or accepted."
+    )
+    pages = json.loads(
+        run_github(
+            "api",
+            "--paginate",
+            "--slurp",
+            "repos/{owner}/{repo}/issues?state=open&creator=github-actions%5Bbot%5D",
+        )
+    )
+    existing = next(
+        (
+            issue
+            for page in pages
+            for issue in page
+            if issue["title"] == ISSUE_TITLE and "pull_request" not in issue
+        ),
+        None,
+    )
+    if existing is None:
+        run_github("issue", "create", "--title", ISSUE_TITLE, "--body", body)
+    elif existing["body"] != body:
+        run_github("issue", "edit", str(existing["number"]), "--body", body)
+
+
+def summarize_candidates(measurements: dict[str, list[Measurement]]) -> str:
+    rows = []
+    for platform, series in measurements.items():
+        if not series:
+            continue
+        latest = series[-1]
+        for workload, timing in latest["results"].items():
+            phases = timing["tail_phases"]
+            wall = phases.get("wall", 0)
+            if wall <= 0:
+                continue
+            for phase, duration in phases.items():
+                if phase in {"wall", "unexplained"} or duration < wall * 0.25:
+                    continue
+                rows.append(
+                    f"| [{platform}]({latest['run']['url']}) | {workload} "
+                    f"| {phase} | {duration:.2f} ms | {duration / wall:.1%} |"
+                )
+    heading = "## Optimization candidates\n\n"
+    if not rows:
+        return (
+            heading
+            + "No measured phase accounted for 25% of the wall-clock p95 sample.\n"
+        )
+    return (
+        heading
+        + "Measured phases accounting for at least 25% of the wall-clock p95 sample.\n\n"
+        "| Platform | Workload | Phase | Duration | Share of wall time |\n"
+        "| --- | --- | --- | --- | --- |\n" + "\n".join(rows) + "\n"
+    )
+
+
 def main() -> None:
-    measurements = download_measurements(list_main_runs())
+    with TemporaryDirectory() as directory:
+        measurements = download_measurements(list_main_runs(), Path(directory))
+    summary = summarize_candidates(measurements)
+    if summary_path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(summary_path).open("a", encoding="utf-8") as output:
+            output.write(summary)
+    else:
+        sys.stdout.write(summary)
     rows = [
         row
         for platform, series in measurements.items()
-        if len(series) >= 3
         for row in find_regressions(platform, series)
     ]
-    if not rows:
-        sys.stdout.write("No sustained latency regression.\n")
-        return
-    body = (
-        "Wall-clock p95 in the two latest main runs is at least 100 ms and 20% "
-        f"slower than the slowest of the previous {BASELINE_RUNS} runs.\n\n"
-        "| Platform | Workload | Slowest baseline ms | Previous ms | Current ms |\n"
-        "| --- | --- | --- | --- | --- |\n" + "\n".join(rows) + "\n\n"
-        "This issue is updated in place while it stays open. "
-        "Close it once the regression is fixed or accepted."
-    )
-    open_issues = json.loads(
-        run_github(
-            "issue",
-            "list",
-            "--state",
-            "open",
-            "--limit",
-            "1000",
-            "--json",
-            "number,title",
-        )
-    )
-    existing = [
-        issue["number"] for issue in open_issues if issue["title"] == ISSUE_TITLE
-    ]
-    if existing:
-        run_github("issue", "edit", str(existing[0]), "--body", body)
+    if rows:
+        publish_regressions(rows)
     else:
-        run_github("issue", "create", "--title", ISSUE_TITLE, "--body", body)
+        sys.stdout.write("No sustained latency regression.\n")
 
 
 if __name__ == "__main__":

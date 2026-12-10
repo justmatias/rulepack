@@ -32,8 +32,11 @@ jobs:
 
   report-regressions:
     needs: profile
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    concurrency: latency-regression-issues
+    concurrency:
+      group: latency-regression-issues
+      queue: max
     permissions:
       actions: read
       contents: read

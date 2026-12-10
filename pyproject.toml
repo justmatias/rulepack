@@ -1,6 +1,6 @@
 [project]
 name = "rulepack"
-version = "0.27.6"
+version = "0.28.0"
 description = "Run ast-grep checks from shared, versioned rule packs in any repo."
 readme = "README.md"
 license = { text = "MIT" }
@@ -47,10 +47,9 @@ root_package = "rulepack"
 [[tool.importlinter.contracts]]
 name = "Feature CLI imports are limited to their entry point callers"
 type = "protected"
-protected_modules = ["rulepack.*.cli"]
+protected_modules = ["rulepack.*.cli", "rulepack.config_cli"]
 allowed_importers = ["rulepack.cli"]
 ignore_imports = [
-    "rulepack.hook.scan -> rulepack.lint.cli",
     "rulepack.init.cli -> rulepack.lint.cli",
     "rulepack.init.cli -> rulepack.packs.cli",
     "rulepack.version -> rulepack.version.cli",
@@ -62,13 +61,8 @@ name = "Engine can only depend on utils within rulepack"
 type = "forbidden"
 source_modules = ["rulepack.engine"]
 forbidden_modules = ["rulepack.*"]
-ignore_imports = [
-    "rulepack.engine -> rulepack.utils",
-    "rulepack.engine -> rulepack.utils.**",
-    "rulepack.engine.** -> rulepack.utils",
-    "rulepack.engine.** -> rulepack.utils.**",
-]
-unmatched_ignore_imports_alerting = "none"
+ignore_imports = ["rulepack.engine.** -> rulepack.utils"]
+unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
 name = "Utils sit at the bottom of the package"
@@ -77,12 +71,16 @@ source_modules = ["rulepack.utils"]
 forbidden_modules = ["rulepack.*"]
 
 [[tool.importlinter.contracts]]
+name = "Config cannot import engine, lint, or packs"
+type = "forbidden"
+source_modules = ["rulepack.config"]
+forbidden_modules = ["rulepack.engine", "rulepack.lint", "rulepack.packs"]
+
+[[tool.importlinter.contracts]]
 name = "Hook internals are private"
 type = "protected"
 protected_modules = ["rulepack.hook.**"]
 allowed_importers = ["rulepack.hook", "rulepack.hook.**"]
-ignore_imports = ["rulepack.** -> rulepack.hook.cli"]
-unmatched_ignore_imports_alerting = "none"
 as_packages = false
 
 [[tool.importlinter.contracts]]
@@ -90,8 +88,6 @@ name = "Init internals are private"
 type = "protected"
 protected_modules = ["rulepack.init.**"]
 allowed_importers = ["rulepack.init", "rulepack.init.**"]
-ignore_imports = ["rulepack.** -> rulepack.init.cli"]
-unmatched_ignore_imports_alerting = "none"
 as_packages = false
 
 [[tool.importlinter.contracts]]
@@ -99,8 +95,8 @@ name = "Lint internals are private"
 type = "protected"
 protected_modules = ["rulepack.lint.**"]
 allowed_importers = ["rulepack.lint", "rulepack.lint.**"]
-ignore_imports = ["rulepack.** -> rulepack.lint.cli"]
-unmatched_ignore_imports_alerting = "none"
+ignore_imports = ["rulepack.init.cli -> rulepack.lint.cli"]
+unmatched_ignore_imports_alerting = "error"
 as_packages = false
 
 [[tool.importlinter.contracts]]
@@ -108,8 +104,8 @@ name = "Packs internals are private"
 type = "protected"
 protected_modules = ["rulepack.packs.**"]
 allowed_importers = ["rulepack.packs", "rulepack.packs.**"]
-ignore_imports = ["rulepack.** -> rulepack.packs.cli"]
-unmatched_ignore_imports_alerting = "none"
+ignore_imports = ["rulepack.init.cli -> rulepack.packs.cli"]
+unmatched_ignore_imports_alerting = "error"
 as_packages = false
 
 [build-system]
@@ -131,12 +127,13 @@ include = [
 docs = { cmd = "uv run --locked --extra docs mkdocs build --strict", env = { NO_MKDOCS_2_WARNING = "1" }, help = "Build the documentation and check for warnings" }
 docs-serve = { cmd = "uv run --locked --extra docs mkdocs serve --strict", env = { NO_MKDOCS_2_WARNING = "1" }, help = "Serve a live preview of the documentation" }
 lint = { cmd = "pre-commit run --all-files", help = "Every pre-commit hook on every file" }
-test = { cmd = "pytest -q -n 4 --cov --cov-report=term-missing:skip-covered", help = "Run pytest in parallel with coverage" }
+test = { cmd = "pytest -q -n 4 -m 'not slow' --cov --cov-report=term-missing:skip-covered", help = "Run checkout tests in parallel with coverage" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # tests/fixtures/ holds a sample repo for the checks (some files break them on purpose).
 norecursedirs = [".hypothesis", "tests/fixtures"]
+markers = ["slow: builds and tests the installed wheel in a clean environment"]
 
 ##################################
 # ruff configuration             #

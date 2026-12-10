@@ -369,14 +369,12 @@ def _write_pack_rule_test_as_a_list(source_work: Path) -> None:
     test.write_text("- id: sample-error\n", encoding="utf-8")
 
 
-@pytest.fixture(params=["on", "0123", "false"])
-def plain_scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
-    check_id = request.param
+@pytest.fixture(params=[("on", "on"), ('"0123"', "0123"), ('"false"', "false")])
+def scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
+    yaml_id, check_id = request.param
     check = source_work / "lint" / "rules" / "sample-error.yml"
     check.write_text(
-        check.read_text(encoding="utf-8").replace(
-            "id: sample-error", f"id: {check_id}"
-        ),
+        check.read_text(encoding="utf-8").replace("id: sample-error", f"id: {yaml_id}"),
         encoding="utf-8",
     )
     manifest = source_work / "packs.toml"
@@ -565,3 +563,30 @@ def user_rules(
     _write_user_rules: None,  # pylint: disable=unused-argument  # the rules exist first
 ) -> Path:
     return tmp_path / "user-rules"
+
+
+@pytest.fixture
+def invalid_rule_path(tmp_path: Path) -> Path:
+    return tmp_path / "lint" / "rules" / "invalid.yml"
+
+
+@pytest.fixture(
+    params=[
+        "language: Python\n",
+        "- id: example\n",
+        "id: 123\n",
+        "id: ''\n",
+        "id: false\n",
+    ],
+    ids=["missing-id", "non-mapping", "numeric-id", "empty-id", "boolean-id"],
+)
+def _write_invalid_rule(
+    invalid_rule_path: Path, request: pytest.FixtureRequest
+) -> None:
+    invalid_rule_path.parent.mkdir(parents=True)
+    invalid_rule_path.write_text(request.param, encoding="utf-8")
+
+
+@pytest.fixture(params=["project", "pack", "pack-test", "user"])
+def rule_reader(request: pytest.FixtureRequest) -> str:
+    return request.param

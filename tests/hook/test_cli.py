@@ -518,7 +518,10 @@ def test_post_edit_warns_when_a_personal_rule_has_no_id(
     result = run_hook(lint_sandbox, "post-edit", tool_input={"file_path": "target.py"})
 
     assert (result.returncode, result.stdout) == (0, "")
-    assert "personal-error.yml: every user rule needs a string id" in result.stderr
+    assert (
+        "personal-error.yml: every rule document needs a non-empty string id"
+        in result.stderr
+    )
 
 
 def test_lint_does_not_start_when_the_time_budget_is_already_spent(

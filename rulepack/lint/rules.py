@@ -1,21 +1,19 @@
 import tempfile
 from collections import Counter
 from pathlib import Path
-from typing import Any
 
 import yaml
 
+from rulepack.config import ConfigError, ResolvedConfig, StrictModel
 from rulepack.engine import ToolNotFoundError, find_tool, run_tool
-from rulepack.errors import ConfigError
-from rulepack.lint import (
+from rulepack.packs import load_packs
+
+from .merged_sgconfig import (
     apply_pack_severity,
     iter_local_checks,
     open_sgconfig,
     read_local_sgconfig,
 )
-from rulepack.packs import load_packs
-
-from .settings import ResolvedConfig, StrictModel
 
 
 class RuleDescription(StrictModel):
@@ -77,8 +75,9 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
     )
     rules = [
         describe_rule(
-            document,
-            path.relative_to(config.root).as_posix()
+            check_id=document.id,
+            severity=document.body.get("severity"),
+            origin=path.relative_to(config.root).as_posix()
             if path.is_relative_to(config.root)
             else str(path),
         )
@@ -88,8 +87,9 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
         overrides = config.values.pack_overrides
         rules.extend(
             describe_rule(
-                apply_pack_severity(check.document, overrides),
-                check.pack,
+                check_id=check_id,
+                severity=apply_pack_severity(check.document, overrides).get("severity"),
+                origin=check.pack,
                 commit=check.commit,
                 reason=selection.exclusions.get(check_id),
             )
@@ -111,16 +111,17 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
 
 
 def describe_rule(
-    document: dict[str, Any],
-    origin: str,
     *,
+    check_id: str,
+    severity: object,
+    origin: str,
     commit: str | None = None,
     reason: str | None = None,
 ) -> RuleDescription:
-    if reason is None and document.get("severity") == "off":
+    if reason is None and severity == "off":
         reason = "disabled by severity: off"
     return RuleDescription(
-        id=document["id"],
+        id=check_id,
         origin=origin,
         commit=commit,
         reason=reason,

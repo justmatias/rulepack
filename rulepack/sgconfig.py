@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from pydantic import BaseModel, Field, ValidationError
 
 from rulepack.config import ConfigError
 
@@ -34,20 +35,27 @@ def open_ast_grep_yaml(path: Path) -> Generator[yaml.SafeLoader, None, None]:
         loader.dispose()
 
 
-def read_rule_documents(path: Path) -> Generator[Any, None, None]:
+class RuleDocument(BaseModel):
+    id: str = Field(strict=True, min_length=1, description="The ast-grep rule ID.")
+    body: dict[object, object] = Field(description="The original YAML mapping.")
+
+
+def read_rule_documents(path: Path) -> Generator[RuleDocument, None, None]:
     with open_ast_grep_yaml(path) as loader:
-        while loader.check_node():
-            node = loader.get_node()
-            if isinstance(node, yaml.MappingNode):
-                for key, value in node.value:
-                    if (
-                        isinstance(key, yaml.ScalarNode)
-                        and key.value == "id"
-                        and isinstance(value, yaml.ScalarNode)
-                        and value.tag != "tag:yaml.org,2002:null"
-                    ):
-                        value.tag = "tag:yaml.org,2002:str"
-            yield loader.construct_document(node)
+        while loader.check_data():
+            body = loader.get_data()
+            if body is None:
+                continue
+            try:
+                document = RuleDocument.model_validate({
+                    "id": body.get("id") if isinstance(body, dict) else None,
+                    "body": body,
+                })
+            except ValidationError as error:
+                raise ConfigError(
+                    f"{path}: every rule document needs a non-empty string id"
+                ) from error
+            yield document
 
 
 def list_rule_yaml(directory: Path) -> list[Path]:

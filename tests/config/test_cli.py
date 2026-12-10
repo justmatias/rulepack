@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.config import ConfigError, cli
+from rulepack import config_cli
+from rulepack.config import ConfigError
 
 
 @pytest.mark.usefixtures("_write_checks_dir_config")
@@ -148,7 +149,7 @@ def test_config_explains_why_a_rule_is_inactive_when_its_severity_is_off(
     )
 
 
-def test_config_leaves_out_a_document_when_it_has_no_id(
+def test_config_names_the_file_when_a_document_has_no_id(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     git_repository: Path,
     write_rule: Callable[..., None],
@@ -158,8 +159,11 @@ def test_config_leaves_out_a_document_when_it_has_no_id(
 
     completed = run_rulepack("config", "--rules", working_directory=git_repository)
 
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.endswith("# Rules\n(none)\n")
+    assert completed.returncode == 2
+    assert (
+        "ignored.yml: every rule document needs a non-empty string id"
+        in completed.stderr
+    )
 
 
 def test_config_fails_when_ast_grep_rejects_a_rule(
@@ -211,4 +215,4 @@ def test_config_fails_when_ast_grep_is_not_installed(
     write_rule("id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n")
 
     with pytest.raises(ConfigError, match="'ast-grep' was not found"):
-        cli.main(["--rules"])
+        config_cli.main(["--rules"])

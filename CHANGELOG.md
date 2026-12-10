@@ -2,6 +2,59 @@
 
 <!-- version list -->
 
+## v0.28.0 (2026-12-10)
+
+### Bug Fixes
+
+- **lint**: Reject invalid rule IDs consistently
+  ([#201](https://github.com/justmatias/rulepack/pull/201),
+  [`fdaa8ab`](https://github.com/justmatias/rulepack/commit/fdaa8ab6758c9e02ef8b6fd723d3ddc14d12d28c))
+
+### Build System
+
+- Enforce config and hook import boundaries
+  ([#200](https://github.com/justmatias/rulepack/pull/200),
+  [`85282ac`](https://github.com/justmatias/rulepack/commit/85282ac5a980dfb157f441c6e1fb7e31ee1c9375))
+
+### Chores
+
+- **config**: Autoupdate pre-commit hooks ([#200](https://github.com/justmatias/rulepack/pull/200),
+  [`85282ac`](https://github.com/justmatias/rulepack/commit/85282ac5a980dfb157f441c6e1fb7e31ee1c9375))
+
+- **config**: Autoupdate pre-commit hooks ([#199](https://github.com/justmatias/rulepack/pull/199),
+  [`5d3bf75`](https://github.com/justmatias/rulepack/commit/5d3bf759073ed04a0b8757bfb699dba1fae72a85))
+
+### Continuous Integration
+
+- **latency**: Give benchmark scripts a consistent module path
+  ([#197](https://github.com/justmatias/rulepack/pull/197),
+  [`3d2290f`](https://github.com/justmatias/rulepack/commit/3d2290f93f9ae85ff5deb6fbcaed0a9bc6d69e7b))
+
+- **latency**: Require a baseline for confirmed regression alerts
+  ([#197](https://github.com/justmatias/rulepack/pull/197),
+  [`3d2290f`](https://github.com/justmatias/rulepack/commit/3d2290f93f9ae85ff5deb6fbcaed0a9bc6d69e7b))
+
+### Refactoring
+
+- **lint**: Split step messages from findings
+  ([#198](https://github.com/justmatias/rulepack/pull/198),
+  [`aad14b4`](https://github.com/justmatias/rulepack/commit/aad14b4a6060f634b6618f7efe0650c815248f9f))
+
+### Testing
+
+- **latency**: Remove reporter tests ([#197](https://github.com/justmatias/rulepack/pull/197),
+  [`3d2290f`](https://github.com/justmatias/rulepack/commit/3d2290f93f9ae85ff5deb6fbcaed0a9bc6d69e7b))
+
+- **lint**: Guard against ast-grep YAML loader regressions
+  ([#199](https://github.com/justmatias/rulepack/pull/199),
+  [`5d3bf75`](https://github.com/justmatias/rulepack/commit/5d3bf759073ed04a0b8757bfb699dba1fae72a85))
+
+### Breaking Changes
+
+- **lint**: Quote IDs that YAML reads as numbers or booleans. Rule documents without a non-empty
+  string ID now fail when rulepack reads them.
+
+
 ## v0.27.6 (2026-12-10)
 
 ### Bug Fixes

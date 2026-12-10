@@ -31,6 +31,8 @@ rule:
   pattern: print($$$ARGS)
 ```
 
+Rule and rule test IDs must be non-empty YAML strings. Quote IDs such as `"0123"` and `"false"` so YAML reads them as strings.
+
 ## Test it
 
 A rule test lists code the check must accept and code it must report. Save this as `lint/rule-tests/no-print-test.yml`, with the same `id`:
