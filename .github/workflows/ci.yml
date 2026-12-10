@@ -49,6 +49,10 @@ jobs:
       - name: Tests
         run: uv run poe test
 
+      - name: Test installed wheel
+        if: matrix.python-version == '3.12'
+        run: uv run pytest -m slow
+
   # The CLI must behave the same on every OS.
   portability:
     name: Portability (${{ matrix.os }})

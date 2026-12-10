@@ -126,12 +126,13 @@ include = [
 docs = { cmd = "uv run --locked --extra docs mkdocs build --strict", env = { NO_MKDOCS_2_WARNING = "1" }, help = "Build the documentation and check for warnings" }
 docs-serve = { cmd = "uv run --locked --extra docs mkdocs serve --strict", env = { NO_MKDOCS_2_WARNING = "1" }, help = "Serve a live preview of the documentation" }
 lint = { cmd = "pre-commit run --all-files", help = "Every pre-commit hook on every file" }
-test = { cmd = "pytest -q -n 4 --cov --cov-report=term-missing:skip-covered", help = "Run pytest in parallel with coverage" }
+test = { cmd = "pytest -q -n 4 -m 'not slow' --cov --cov-report=term-missing:skip-covered", help = "Run checkout tests in parallel with coverage" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # tests/fixtures/ holds a sample repo for the checks (some files break them on purpose).
 norecursedirs = ["tests/fixtures"]
+markers = ["slow: builds and tests the installed wheel in a clean environment"]
 
 ##################################
 # ruff configuration             #
