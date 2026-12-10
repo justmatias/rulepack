@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.config import ConfigError, cli
+from rulepack import config_cli
+from rulepack.config import ConfigError
 
 
 @pytest.mark.usefixtures("_write_checks_dir_config")
@@ -211,4 +212,4 @@ def test_config_fails_when_ast_grep_is_not_installed(
     write_rule("id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n")
 
     with pytest.raises(ConfigError, match="'ast-grep' was not found"):
-        cli.main(["--rules"])
+        config_cli.main(["--rules"])

@@ -41,6 +41,11 @@ class OpenedSgconfig(StrictModel):
     pack_selection: PackRuleSelection | None = None
 
 
+def find_user_rules() -> Path | None:
+    directory = Path.home() / ".config" / "rulepack" / "lint" / "rules"
+    return directory if directory.is_dir() else None
+
+
 def read_local_sgconfig(path: Path) -> dict[str, Any]:
     """The repo's sgconfig with absolute paths."""
     data = read_sgconfig(path)

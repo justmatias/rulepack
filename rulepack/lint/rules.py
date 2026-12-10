@@ -5,17 +5,16 @@ from typing import Any
 
 import yaml
 
+from rulepack.config import ConfigError, ResolvedConfig, StrictModel
 from rulepack.engine import ToolNotFoundError, find_tool, run_tool
-from rulepack.errors import ConfigError
-from rulepack.lint import (
+from rulepack.packs import load_packs
+
+from .merged_sgconfig import (
     apply_pack_severity,
     iter_local_checks,
     open_sgconfig,
     read_local_sgconfig,
 )
-from rulepack.packs import load_packs
-
-from .settings import ResolvedConfig, StrictModel
 
 
 class RuleDescription(StrictModel):
