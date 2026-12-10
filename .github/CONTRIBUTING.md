@@ -30,6 +30,10 @@ uv run pre-commit install   # installs the pre-commit hooks
 
 4. Open the pull request and fill in the template.
 
+Run `uv run pytest -m slow` to build the wheel and test the installed CLI in a
+clean consumer project. CI runs this check on Python 3.12 on pull requests and
+pushes to `main`. The `versioning` job waits for it before creating a release tag.
+
 ## Documentation
 
 Run `uv run poe docs` for a strict build or `uv run poe docs-serve` for a live preview.
