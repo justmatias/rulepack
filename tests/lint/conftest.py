@@ -211,6 +211,32 @@ def _write_sgconfig_without_tests_to_checks_dir(lint_sandbox: Path) -> None:
     )
 
 
+@pytest.fixture(params=["consumer", "source"])
+def sgconfig_without_test_directory(
+    request: pytest.FixtureRequest, path_consumer: Path, source_work: Path
+) -> Path:
+    """The consumer's or the pack source's sgconfig path."""
+    root = path_consumer if request.param == "consumer" else source_work
+    return root / "lint" / "sgconfig.yml"
+
+
+@pytest.fixture
+def _write_sgconfig_without_test_directory(
+    sgconfig_without_test_directory: Path,
+) -> None:
+    sgconfig_without_test_directory.parent.mkdir(exist_ok=True)
+    sgconfig_without_test_directory.write_text(
+        "ruleDirs: []\ntestConfigs: [{}]\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def _write_checks_dir_sgconfig_without_test_directory(lint_sandbox: Path) -> None:
+    (lint_sandbox / "lint" / "sgconfig.yml").write_text(
+        "ruleDirs: [rules]\ntestConfigs: [{}]\n", encoding="utf-8"
+    )
+
+
 @pytest.fixture(params=["scan", "fixtures"])
 def scanning_step(request: pytest.FixtureRequest) -> str:
     step: str = request.param

@@ -625,3 +625,17 @@ def test_lint_rejects_the_source_sgconfig_when_it_links_outside_the_source(
 
     assert completed.returncode == 2
     assert "sgconfig escapes the source" in completed.stderr
+
+
+@pytest.mark.usefixtures("_write_sgconfig_without_test_directory")
+def test_lint_names_the_sgconfig_when_a_test_config_has_no_test_directory(
+    path_consumer: Path,
+    sgconfig_without_test_directory: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert f"{sgconfig_without_test_directory.name}: " in completed.stderr
+    assert "testConfigs.0.testDir\n  Field required" in completed.stderr
+    assert "Traceback" not in completed.stderr
