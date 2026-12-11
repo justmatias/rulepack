@@ -501,9 +501,10 @@ def _remove_manifest(source_work: Path) -> None:
     params=[
         ("packs.toml", "[packs\n", "packs.toml"),
         (".rulepack.toml", "checks_dir = 1\n", "invalid checks_dir path"),
+        (".rulepack.toml", 'checks_dir = "missing"\n', "no checks at"),
         ("lint/sgconfig.yml", "ruleDirs: 1\n", "sgconfig.yml"),
     ],
-    ids=["manifest", "checks-dir", "sgconfig"],
+    ids=["manifest", "checks-dir", "missing-checks-dir", "sgconfig"],
 )
 def broken_source_message(request: pytest.FixtureRequest, source_work: Path) -> str:
     """Break one source file; return the text its error must contain."""
