@@ -1,6 +1,5 @@
 import tomllib
 from pathlib import Path
-from typing import Any
 
 from pydantic import ValidationError
 
@@ -28,12 +27,6 @@ def collect_sources(model: StrictModel, prefix: str = "") -> dict[str, Source]:
         else:
             sources[key] = "file" if name in model.model_fields_set else "default"
     return sources
-
-
-def get_config_table(data: dict[str, Any], parents: list[str]) -> dict[str, Any]:
-    for parent in parents:
-        data = data[parent]
-    return data
 
 
 def resolve_path(path: Path, base: Path) -> Path:

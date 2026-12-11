@@ -1,9 +1,9 @@
 import subprocess
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 from urllib.parse import unquote
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, JsonValue
 
 from rulepack.utils import write_text_atomically
 
@@ -28,7 +28,7 @@ class SarifTool(BaseModel):
 
 class SarifRun(BaseModel):
     tool: SarifTool = Field(description="The tool that produced the run.")
-    results: list[dict[str, Any]] = Field(
+    results: list[dict[str, JsonValue]] = Field(
         description="The findings of one ast-grep run, as ast-grep wrote them."
     )
 

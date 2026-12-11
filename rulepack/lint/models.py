@@ -1,6 +1,5 @@
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
 
 from pydantic import (
     Field,
@@ -37,7 +36,7 @@ class StepResult(StrictModel):
 
     @model_validator(mode="before")
     @classmethod
-    def split_messages_from_findings(cls, data: Any) -> Any:
+    def split_messages_from_findings(cls, data: object) -> object:
         if not isinstance(data, dict) or "messages" in data:
             return data
         entries = data.get("findings", [])
@@ -50,10 +49,10 @@ class StepResult(StrictModel):
     @model_serializer(mode="wrap")
     def merge_messages_into_findings(
         self, handler: SerializerFunctionWrapHandler
-    ) -> dict[str, Any]:
-        data: dict[str, Any] = handler(self)
-        data["findings"] = [*data.pop("messages"), *data["findings"]]
-        return data
+    ) -> dict[str, object]:
+        data = handler(self)
+        messages = data.pop("messages")
+        return {**data, "findings": [*messages, *data["findings"]]}
 
 
 class LintRun(StrictModel):
