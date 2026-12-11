@@ -2,6 +2,35 @@
 
 <!-- version list -->
 
+## v0.29.2 (2026-12-11)
+
+### Bug Fixes
+
+- **sgconfig**: Support platform-specific parser paths
+  ([#223](https://github.com/justmatias/rulepack/pull/223),
+  [`4905573`](https://github.com/justmatias/rulepack/commit/4905573fb0d665c5dc0e47bcb00d8aa5875544f7))
+
+### Chores
+
+- **typing**: Reject explicit Any in package code
+  ([#227](https://github.com/justmatias/rulepack/pull/227),
+  [`bc1636d`](https://github.com/justmatias/rulepack/commit/bc1636d74d66d5aafc5fc72c1e0e2b05ce7f1957))
+
+### Refactoring
+
+- **config**: Type raw TOML at the validation boundary
+  ([#224](https://github.com/justmatias/rulepack/pull/224),
+  [`5970dd4`](https://github.com/justmatias/rulepack/commit/5970dd41ff0528729aee770d88e4b512e32d5f4a))
+
+- **lint**: Return pack selection from open_sgconfig
+  ([#221](https://github.com/justmatias/rulepack/pull/221),
+  [`b9c4e82`](https://github.com/justmatias/rulepack/commit/b9c4e82adb831b27e80fce58cab8fd871bfec97c))
+
+- **typing**: Replace explicit Any with precise types
+  ([#227](https://github.com/justmatias/rulepack/pull/227),
+  [`bc1636d`](https://github.com/justmatias/rulepack/commit/bc1636d74d66d5aafc5fc72c1e0e2b05ce7f1957))
+
+
 ## v0.29.1 (2026-12-10)
 
 ### Bug Fixes
