@@ -12,7 +12,7 @@ from .settings import PathSource, ProjectConfig, ResolvedConfig, Source, StrictM
 LOCK_FILE_NAME = "rulepack.lock"
 
 
-def read_toml(path: Path) -> dict[str, Any]:
+def read_toml(path: Path) -> dict[str, object]:
     try:
         return tomllib.loads(path.read_text(encoding="utf-8"))
     except tomllib.TOMLDecodeError as error:
@@ -40,7 +40,7 @@ def resolve_path(path: Path, base: Path) -> Path:
     return base / path.expanduser()
 
 
-def validate(data: dict[str, Any], origin: str) -> ProjectConfig:
+def validate(data: dict[str, object], origin: str) -> ProjectConfig:
     try:
         return ProjectConfig.model_validate(data)
     except ValidationError as error:

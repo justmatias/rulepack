@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag
 
@@ -50,7 +50,7 @@ class PathSource(StrictModel):
     path: Path
 
 
-def classify_source(value: Any) -> str:
+def classify_source(value: object) -> str:
     """A table with `path` is a path source; any other is a git source."""
     if isinstance(value, dict):
         return "path" if "path" in value else "git"
