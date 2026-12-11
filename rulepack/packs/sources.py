@@ -15,11 +15,10 @@ from rulepack.config import (
 from rulepack.sgconfig import (
     RuleDocument,
     Sgconfig,
-    build_conventional_sgconfig,
     find_sgconfig,
     list_rule_yaml,
+    load_checks_sgconfig,
     read_rule_documents,
-    read_sgconfig,
 )
 
 from .fetch import fetch_commit, resolve_ref
@@ -54,13 +53,13 @@ def read_source_sgconfig(root: Path) -> Sgconfig:
         root, configured or ProjectConfig().checks_dir, "checks_dir"
     )
     found = find_sgconfig(checks_dir)
-    if found is None:
-        conventional = build_conventional_sgconfig(
-            checks_dir, required="checks_dir" in settings
-        )
-        return conventional or Sgconfig()
-    # Resolved before reading: a symlink must not lead out of the source.
-    return read_sgconfig(resolve_inside(root, found, "sgconfig"))
+    sgconfig = load_checks_sgconfig(
+        checks_dir=checks_dir,
+        # Resolved before reading: a symlink must not lead out of the source.
+        sgconfig_path=found and resolve_inside(root, found, "sgconfig"),
+        configured="checks_dir" in settings,
+    )
+    return sgconfig or Sgconfig()
 
 
 def discover_source_checks(root: Path) -> SourceChecks:
