@@ -192,17 +192,23 @@ load-plugins = [
 
 [tool.mypy]
 python_version = "3.12"
+plugins = ["pydantic.mypy"]
 exclude = ["^tests/fixtures/"]
 disallow_untyped_defs = true
 show_error_codes = true
 no_implicit_optional = true
 warn_return_any = true
 warn_unused_ignores = true
+disallow_any_explicit = true
 disable_error_code = ["var-annotated"]
 
 [[tool.mypy.overrides]]
 module = ["tests.*"]
 warn_return_any = false
+disallow_any_explicit = false
+
+[tool.pydantic-mypy]
+init_typed = true
 
 ##################################
 # coverage configuration         #

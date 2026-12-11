@@ -2,13 +2,25 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Any
+from typing import NotRequired, TypedDict
 
-from .config import CONFIG_FILE_NAME, ResolvedConfig, get_config_table, resolve_config
+from .config import CONFIG_FILE_NAME, ResolvedConfig, resolve_config
 from .lint import describe_rules
 
 
-def display_value(value: Any, root: Path) -> Any:
+class SettingDescription(TypedDict):
+    value: object
+    source: str
+
+
+class ConfigDescription(TypedDict):
+    file: str | None
+    root: str
+    settings: dict[str, SettingDescription]
+    rules: NotRequired[list[dict[str, object]]]
+
+
+def display_value(value: object, root: Path) -> object:
     if isinstance(value, list):
         return [display_value(item, root) for item in value]
     if isinstance(value, dict):
@@ -22,12 +34,13 @@ def display_value(value: Any, root: Path) -> Any:
     return value
 
 
-def describe(config: ResolvedConfig) -> dict[str, Any]:
+def describe(config: ResolvedConfig) -> ConfigDescription:
     values = config.values.model_dump()
-    settings = {}
+    settings: dict[str, SettingDescription] = {}
     for key, source in config.sources.items():
-        *parents, name = key.split(".")
-        value = get_config_table(values, parents)[name]
+        value = values
+        for name in key.split("."):
+            value = value[name]
         settings[key] = {"value": display_value(value, config.root), "source": source}
     return {
         "file": str(config.file) if config.file else None,
