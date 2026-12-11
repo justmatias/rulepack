@@ -75,6 +75,26 @@ def test_add_preserves_files_when_a_pack_does_not_exist(
     assert (config.read_bytes(), lock.read_bytes()) == original
 
 
+def test_pack_command_preserves_files_when_a_pack_has_no_source(
+    locked_consumer: Path,
+    pack_selection_command: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    config = locked_consumer / ".rulepack.toml"
+    lock = locked_consumer / "rulepack.lock"
+    original = config.read_bytes(), lock.read_bytes()
+    result = run_rulepack(
+        "packs",
+        pack_selection_command,
+        "python-core",
+        working_directory=locked_consumer,
+    )
+
+    assert result.returncode == 2
+    assert "pack 'python-core': select packs as '<source>/<pack>'" in result.stderr
+    assert (config.read_bytes(), lock.read_bytes()) == original
+
+
 def test_add_preserves_files_when_the_source_conflicts(
     locked_consumer: Path,
     source_url: str,

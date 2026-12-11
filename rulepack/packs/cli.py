@@ -19,6 +19,7 @@ from .selection import (
     add_packs,
     add_source_option,
     configure_sources,
+    parse_pack_argument,
     remove_packs,
 )
 from .sources import lock_sources, resolve_source
@@ -106,12 +107,16 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     listing = commands.add_parser("list", help="List every source's packs and checks.")
     listing.add_argument("--json", action="store_true")
     add = commands.add_parser("add", help="Select packs and lock their sources.")
-    add.add_argument("packs", nargs="*", metavar="SOURCE/PACK")
+    add.add_argument(
+        "packs", nargs="*", type=parse_pack_argument, metavar="SOURCE/PACK"
+    )
     add_source_option(add, "Declare a source, or list its packs when no pack is given.")
     remove = commands.add_parser(
         "remove", help="Deselect packs and drop unused sources."
     )
-    remove.add_argument("packs", nargs="+", metavar="SOURCE/PACK")
+    remove.add_argument(
+        "packs", nargs="+", type=parse_pack_argument, metavar="SOURCE/PACK"
+    )
     arguments = parser.parse_args(argv)
     if arguments.command == "add" and not (arguments.packs or arguments.source):
         add.error("specify at least one pack or --source")

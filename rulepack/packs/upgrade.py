@@ -90,10 +90,10 @@ def render_upgrade(plan: UpgradePlan, previous: Lock, proposed: Lock) -> str:
         for name in sorted(plan.sources)
         if previous.sources.get(name) != proposed.sources[name]
         for line in render_source_changes(
-            name,
-            selected.get(name, []),
-            previous.sources.get(name),
-            proposed.sources[name],
+            source=name,
+            references=selected.get(name, []),
+            old_entry=previous.sources.get(name),
+            new_entry=proposed.sources[name],
         )
     ]
     if not lines:
@@ -121,10 +121,12 @@ def upgrade_sources(
     rendered = render_upgrade(plan, previous, proposed)
     if dry_run:
         return rendered
-    packs = [
-        pack for pack in config.values.packs if pack.partition("/")[0] in plan.sources
+    references = [
+        reference
+        for reference in config.values.packs
+        if reference.source in plan.sources
     ]
-    validate_pack_selection(plan.config, packs, proposed)
+    validate_pack_selection(plan.config, references, proposed)
     # Config first: after a crash, a rerun sees the old lock and reports every change.
     if plan.moved_refs:
         write_source_refs(config, plan.moved_refs)

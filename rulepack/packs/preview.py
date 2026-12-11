@@ -1,4 +1,4 @@
-from rulepack.config import ResolvedConfig
+from rulepack.config import PackReference, ResolvedConfig
 
 from .fetch import fetch_commit
 from .lock import LockEntry, read_lock
@@ -13,25 +13,25 @@ from .sources import (
 
 
 def load_preview_packs(
-    *, source: str, names: list[str], entry: LockEntry | None
-) -> dict[str, Pack]:
-    if entry is None or not names:
+    *, references: list[PackReference], entry: LockEntry | None
+) -> dict[PackReference, Pack]:
+    if entry is None or not references:
         return {}
     root = fetch_commit(entry.git, entry.commit)
     if not (root / MANIFEST_FILE_NAME).exists():
         return {}
     catalog = load_source_catalog(root)
     return {
-        name: build_pack(source, name, catalog.manifest, catalog.discovered)
-        for name in names
-        if name in catalog.manifest.packs
+        reference: build_pack(reference=reference, catalog=catalog)
+        for reference in references
+        if reference.name in catalog.manifest.packs
     }
 
 
 def render_pack_changes(
-    qualified_name: str, previous: Pack | None, proposed: Pack | None
+    reference: PackReference, previous: Pack | None, proposed: Pack | None
 ) -> list[str]:
-    heading = f"  {qualified_name}:"
+    heading = f"  {reference.qualified}:"
     if proposed is None:
         heading += " missing from proposed commit"
     previous_checks = previous.checks if previous else {}
@@ -56,7 +56,11 @@ def render_pack_changes(
 
 
 def render_source_changes(
-    source: str, names: list[str], old_entry: LockEntry | None, new_entry: LockEntry
+    *,
+    source: str,
+    references: list[PackReference],
+    old_entry: LockEntry | None,
+    new_entry: LockEntry,
 ) -> list[str]:
     old_label = old_entry.commit if old_entry else "(unlocked)"
     new_label = new_entry.commit
@@ -64,16 +68,16 @@ def render_source_changes(
         old_label = f"{old_entry.ref} ({old_label})"
         new_label = f"{new_entry.ref} ({new_label})"
     lines = [f"{source}: {old_label} -> {new_label}"]
-    old_packs = load_preview_packs(source=source, names=names, entry=old_entry)
+    old_packs = load_preview_packs(references=references, entry=old_entry)
     new_packs = (
         old_packs
         if old_entry == new_entry
-        else load_preview_packs(source=source, names=names, entry=new_entry)
+        else load_preview_packs(references=references, entry=new_entry)
     )
-    for name in names:
+    for reference in references:
         lines.extend(
             render_pack_changes(
-                f"{source}/{name}", old_packs.get(name), new_packs.get(name)
+                reference, old_packs.get(reference), new_packs.get(reference)
             )
         )
     return lines
@@ -92,10 +96,10 @@ def render_update_preview(config: ResolvedConfig, sources: set[str]) -> str:
     for source in sorted(sources):
         lines.extend(
             render_source_changes(
-                source,
-                selected.get(source, []),
-                previous.sources.get(source),
-                proposed.sources[source],
+                source=source,
+                references=selected.get(source, []),
+                old_entry=previous.sources.get(source),
+                new_entry=proposed.sources[source],
             )
         )
     return "\n".join(lines) + "\n"

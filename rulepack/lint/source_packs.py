@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from rulepack.config import ConfigError
+from rulepack.config import ConfigError, PackReference
 from rulepack.packs import (
     build_pack,
     load_source_catalog,
@@ -19,7 +19,9 @@ def check_source_packs(root: Path, *, require_examples: bool) -> list[str]:
     errors: list[str] = []
     for name in catalog.manifest.packs:
         try:
-            build_pack(root.name, name, catalog.manifest, catalog.discovered)
+            build_pack(
+                reference=PackReference(source=root.name, name=name), catalog=catalog
+            )
         except ConfigError as error:
             errors.append(str(error))
     listed = {

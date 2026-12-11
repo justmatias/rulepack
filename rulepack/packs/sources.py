@@ -6,6 +6,7 @@ from rulepack.config import (
     CONFIG_FILE_NAME,
     ConfigError,
     GitSource,
+    PackReference,
     PackSource,
     ProjectConfig,
     ResolvedConfig,
@@ -27,8 +28,7 @@ from .manifest import Manifest, load_manifest, resolve_inside
 
 
 class Pack(StrictModel):
-    source: str
-    name: str
+    reference: PackReference
     checks: dict[str, RuleDocument]
     test_directories: tuple[Path, ...]
     commit: str | None = None
@@ -138,46 +138,38 @@ def lock_sources(
 
 
 def build_pack(
-    source: str,
-    name: str,
-    manifest: Manifest,
-    discovered: SourceChecks,
-    *,
-    commit: str | None = None,
+    *, reference: PackReference, catalog: SourceCatalog, commit: str | None = None
 ) -> Pack:
-    if name not in manifest.packs:
-        raise ConfigError(f"source {source!r} has no pack {name!r}")
+    if reference.name not in catalog.manifest.packs:
+        raise ConfigError(f"source {reference.source!r} has no pack {reference.name!r}")
     checks: dict[str, RuleDocument] = {}
-    for check_id in manifest.packs[name].checks:
+    for check_id in catalog.manifest.packs[reference.name].checks:
         if check_id in checks:
-            raise ConfigError(f"pack '{source}/{name}' lists check {check_id!r} twice")
-        if check_id not in discovered.checks:
-            raise ConfigError(f"pack '{source}/{name}' is missing check {check_id!r}")
-        checks[check_id] = discovered.checks[check_id]
+            raise ConfigError(
+                f"pack '{reference.qualified}' lists check {check_id!r} twice"
+            )
+        if check_id not in catalog.discovered.checks:
+            raise ConfigError(
+                f"pack '{reference.qualified}' is missing check {check_id!r}"
+            )
+        checks[check_id] = catalog.discovered.checks[check_id]
     return Pack(
-        source=source,
-        name=name,
+        reference=reference,
         checks=checks,
-        test_directories=discovered.test_directories,
+        test_directories=catalog.discovered.test_directories,
         commit=commit,
     )
 
 
-def parse_pack_selection(selected: str) -> tuple[str, str]:
-    source, separator, name = selected.partition("/")
-    if not separator or not name or "/" in name:
-        raise ConfigError(f"pack {selected!r}: select packs as '<source>/<pack>'")
-    return source, name
-
-
-def group_selected_packs(config: ResolvedConfig) -> dict[str, list[str]]:
-    """The selected `<source>/<pack>` names grouped by source, in config order."""
-    by_source: dict[str, list[str]] = {}
-    for selected in dict.fromkeys(config.values.packs):
-        source, name = parse_pack_selection(selected)
-        if source not in config.values.sources:
-            raise ConfigError(f"pack {selected!r}: no source named {source!r}")
-        by_source.setdefault(source, []).append(name)
+def group_selected_packs(config: ResolvedConfig) -> dict[str, list[PackReference]]:
+    """The selected packs grouped by source, in config order."""
+    by_source: dict[str, list[PackReference]] = {}
+    for reference in dict.fromkeys(config.values.packs):
+        if reference.source not in config.values.sources:
+            raise ConfigError(
+                f"pack {reference.qualified!r}: no source named {reference.source!r}"
+            )
+        by_source.setdefault(reference.source, []).append(reference)
     return by_source
 
 
@@ -188,17 +180,11 @@ def load_packs(config: ResolvedConfig) -> list[Pack]:
         return []
     lock = read_lock(config.lock_file)
     packs: list[Pack] = []
-    for source, names in by_source.items():
+    for source, references in by_source.items():
         resolved = resolve_source(source, config.values.sources[source], lock)
         catalog = load_source_catalog(resolved.root)
         packs.extend(
-            build_pack(
-                source,
-                name,
-                catalog.manifest,
-                catalog.discovered,
-                commit=resolved.commit,
-            )
-            for name in names
+            build_pack(reference=reference, catalog=catalog, commit=resolved.commit)
+            for reference in references
         )
     return packs
