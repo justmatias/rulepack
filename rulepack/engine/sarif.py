@@ -26,6 +26,50 @@ class SarifTool(BaseModel):
     driver: SarifDriver = Field(description="The tool's main component.")
 
 
+class SarifRegion(BaseModel):
+    start_line: int = Field(
+        ge=1, validation_alias="startLine", description="The match's first line."
+    )
+
+
+class SarifArtifactLocation(BaseModel):
+    uri: str | None = Field(
+        default=None, description="The scanned file's percent-encoded path."
+    )
+
+
+class SarifPhysicalLocation(BaseModel):
+    artifact_location: SarifArtifactLocation = Field(
+        default_factory=SarifArtifactLocation,
+        validation_alias="artifactLocation",
+        description="The scanned file.",
+    )
+    region: SarifRegion = Field(description="Where the match is in the file.")
+
+
+class SarifLocation(BaseModel):
+    physical_location: SarifPhysicalLocation = Field(
+        validation_alias="physicalLocation", description="The match's position."
+    )
+
+
+class SarifMessage(BaseModel):
+    text: str | None = Field(default=None, description="The rule's message.")
+
+
+class SarifResult(BaseModel):
+    """One native ast-grep SARIF result, with the fields a finding needs."""
+
+    rule_id: str | None = Field(
+        default=None, validation_alias="ruleId", description="The rule that fired."
+    )
+    level: str | None = Field(default=None, description="The SARIF severity.")
+    message: SarifMessage = Field(description="What the rule reports.")
+    locations: list[SarifLocation] = Field(
+        min_length=1, description="Where the match is; the first one is used."
+    )
+
+
 class SarifRun(BaseModel):
     tool: SarifTool = Field(description="The tool that produced the run.")
     results: list[dict[str, JsonValue]] = Field(
@@ -46,17 +90,17 @@ def write_sarif_report(path: Path, document: str) -> None:
     write_text_atomically(path, document)
 
 
-def parse_sarif_finding(result: dict) -> Finding:
+def parse_sarif_finding(result: dict[str, JsonValue]) -> Finding:
     """One native SARIF result, with its percent-encoded URI decoded."""
-    locations = result.get("locations") or [{}]
-    location = locations[0].get("physicalLocation", {})
-    uri = location.get("artifactLocation", {}).get("uri")
+    sarif_result = SarifResult.model_validate(result)
+    location = sarif_result.locations[0].physical_location
+    uri = location.artifact_location.uri
     return Finding(
         file=None if uri is None else unquote(uri),
-        line=location.get("region", {}).get("startLine", 0),
-        rule=result.get("ruleId"),
-        severity=result.get("level"),
-        message=result["message"].get("text"),
+        line=location.region.start_line,
+        rule=sarif_result.rule_id,
+        severity=sarif_result.level,
+        message=sarif_result.message.text,
     )
 
 

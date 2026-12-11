@@ -23,8 +23,16 @@ def incomplete_sarif_document(request: pytest.FixtureRequest) -> str:
         (0, '{"message":{"text":"match"},"locations":[null]}'),
         (2, '{"message":{"text":"match"},"locations":[null]}'),
         (1, "{}"),
+        (1, '{"message":{"text":"match"},"locations":[{"physicalLocation":{}}]}'),
+        (1, '{"message":{"text":"match"},"locations":[]}'),
     ],
-    ids=["successful-exit", "operational-exit", "missing-message"],
+    ids=[
+        "successful-exit",
+        "operational-exit",
+        "missing-message",
+        "missing-region",
+        "missing-location",
+    ],
 )
 def scan_with_malformed_sarif_result(
     request: pytest.FixtureRequest,
