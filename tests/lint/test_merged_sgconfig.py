@@ -77,6 +77,31 @@ def test_sgconfig_paths_are_absolute_when_the_file_has_relative_ones(
     }
 
 
+def test_sgconfig_resolves_library_paths_when_they_are_keyed_by_platform(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "sgconfig.yml"
+    path.write_text(
+        "customLanguages:\n"
+        "  sample:\n"
+        "    libraryPath:\n"
+        "      x86_64-unknown-linux-gnu: parsers/sample.so\n"
+        "      aarch64-apple-darwin: parsers/sample.dylib\n"
+        "    extensions: [smp]\n",
+        encoding="utf-8",
+    )
+
+    config = yaml.safe_load(read_sgconfig(path).dump_yaml())
+
+    assert config["customLanguages"]["sample"] == {
+        "libraryPath": {
+            "x86_64-unknown-linux-gnu": str(tmp_path / "parsers/sample.so"),
+            "aarch64-apple-darwin": str(tmp_path / "parsers/sample.dylib"),
+        },
+        "extensions": ["smp"],
+    }
+
+
 def test_lint_fails_when_a_git_pack_check_finds_a_violation(
     locked_consumer: Path, scan: Callable[..., tuple[int, dict]]
 ) -> None:
