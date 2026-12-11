@@ -20,11 +20,12 @@ exclude = ["migrations/**"]
 
 ## Select packs
 
-Each entry in `packs` uses the form `<source>/<pack>` and must name a source declared under `[sources]`. Change the selection with the CLI, which checks the names against the source and updates the lock:
+Each entry in `packs` uses the form `<source>/<pack>` and must name a source declared under `[sources]`. `<source>/*` selects every pack the source offers, including packs a later version adds. Change the selection with the CLI, which checks the names against the source and updates the lock:
 
 ```bash
 rulepack packs add mstack/testing
 rulepack packs remove mstack/testing
+rulepack packs add 'mstack/*'   # quote it so the shell does not expand it
 ```
 
 `rulepack packs list` shows every pack and check the sources offer. [Pack sources and the lockfile](packs.md) covers declaring sources and updating their pins.

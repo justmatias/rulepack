@@ -4,8 +4,10 @@ from .fetch import fetch_commit
 from .lock import LockEntry, read_lock
 from .manifest import MANIFEST_FILE_NAME
 from .sources import (
+    ALL_PACKS,
     Pack,
     build_pack,
+    expand_pack_references,
     group_selected_packs,
     load_source_catalog,
     lock_sources,
@@ -23,7 +25,7 @@ def load_preview_packs(
     catalog = load_source_catalog(root)
     return {
         reference: build_pack(reference=reference, catalog=catalog)
-        for reference in references
+        for reference in expand_pack_references(references, catalog.manifest)
         if reference.name in catalog.manifest.packs
     }
 
@@ -74,7 +76,8 @@ def render_source_changes(
         if old_entry == new_entry
         else load_preview_packs(references=references, entry=new_entry)
     )
-    for reference in references:
+    named = [reference for reference in references if reference.name != ALL_PACKS]
+    for reference in dict.fromkeys([*named, *old_packs, *new_packs]):
         lines.extend(
             render_pack_changes(
                 reference=reference,

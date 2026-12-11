@@ -15,7 +15,12 @@ from rulepack.utils import write_text_atomically
 
 from .lock import Lock, read_lock, write_lock
 from .manifest import load_manifest
-from .sources import group_selected_packs, lock_sources, resolve_source
+from .sources import (
+    expand_pack_references,
+    group_selected_packs,
+    lock_sources,
+    resolve_source,
+)
 
 
 class SourceArgument(GitSource):
@@ -79,7 +84,7 @@ def validate_pack_selection(
     for source, packs in grouped.items():
         resolved = resolve_source(source, config.values.sources[source], lock)
         manifest = load_manifest(resolved.root)
-        for reference in packs:
+        for reference in expand_pack_references(packs, manifest):
             if reference.name not in manifest.packs:
                 raise ConfigError(f"source {source!r} has no pack {reference.name!r}")
 
