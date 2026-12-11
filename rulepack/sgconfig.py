@@ -80,11 +80,20 @@ class RuleTestConfig(BaseModel):
 class CustomLanguage(BaseModel):
     model_config = ConfigDict(extra="allow", validate_by_name=True)
 
-    library_path: Path = Field(
+    library_path: Path | dict[str, Path] = Field(
         validation_alias="libraryPath",
         serialization_alias="libraryPath",
-        description="The tree-sitter parser library.",
+        description="The tree-sitter parser library path or paths by target triple.",
     )
+
+    def resolve_library_path(self, base: Path) -> "CustomLanguage":
+        library_path = self.library_path
+        resolved = (
+            {target: base / path for target, path in library_path.items()}
+            if isinstance(library_path, dict)
+            else base / library_path
+        )
+        return self.model_copy(update={"library_path": resolved})
 
 
 class Sgconfig(BaseModel):
@@ -134,9 +143,7 @@ class Sgconfig(BaseModel):
             ]
         if self.custom_languages is not None:
             update["custom_languages"] = {
-                name: language.model_copy(
-                    update={"library_path": base / language.library_path}
-                )
+                name: language.resolve_library_path(base)
                 for name, language in self.custom_languages.items()
             }
         return self.model_copy(update=update)
