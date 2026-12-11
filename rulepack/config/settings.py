@@ -1,7 +1,17 @@
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Discriminator,
+    Field,
+    ModelWrapValidatorHandler,
+    Tag,
+    ValidationError,
+    model_serializer,
+    model_validator,
+)
 
 Source = Literal["default", "file", "flag"]
 
@@ -63,14 +73,47 @@ PackSource = Annotated[
 ]
 
 
+class PackReference(StrictModel, frozen=True):
+    """A pack selected as `<source>/<pack>`."""
+
+    source: str = Field(pattern=r"^[^/]*$")
+    name: str = Field(pattern=r"^[^/]+$")
+
+    @classmethod
+    def parse(cls, value: str) -> Self:
+        source, _, name = value.partition("/")
+        try:
+            return cls(source=source, name=name)
+        except ValidationError as error:
+            raise ValueError(
+                f"pack {value!r}: select packs as '<source>/<pack>'"
+            ) from error
+
+    @model_validator(mode="wrap")
+    @classmethod
+    def parse_qualified_name(
+        cls, value: object, handler: ModelWrapValidatorHandler[Self]
+    ) -> Self:
+        return cls.parse(value) if isinstance(value, str) else handler(value)
+
+    @property
+    def qualified(self) -> str:
+        return f"{self.source}/{self.name}"
+
+    @model_serializer
+    def serialize_qualified_name(self) -> str:
+        return self.qualified
+
+
 class PackOverrides(StrictModel):
     disable: list[str] = []
     severity: dict[str, Literal["error", "warning", "info", "hint"]] = {}
 
 
 class ProjectConfig(StrictModel):
-    # `<source>/<pack>` names, from `sources`.
-    packs: list[str] = []
+    packs: list[PackReference] = Field(
+        default=[], description="The selected packs, from `sources`."
+    )
     sources: dict[str, PackSource] = {}
     pack_overrides: PackOverrides = PackOverrides()
     # The repo's own checks: `rules/`, `rule-tests/` and an optional `sgconfig.yml`.

@@ -12,7 +12,7 @@ from rulepack.config import (
     resolve_config,
 )
 from rulepack.lint import cli as lint_cli
-from rulepack.packs import add_packs, add_source_option
+from rulepack.packs import add_packs, add_source_option, parse_pack_argument
 from rulepack.packs import cli as packs_cli
 from rulepack.utils import write_text_atomically
 
@@ -120,6 +120,7 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--pack",
+        type=parse_pack_argument,
         action="append",
         default=[],
         metavar="SOURCE/PACK",
@@ -140,7 +141,11 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
 
 def lock_init_sources(root: Path, arguments: argparse.Namespace) -> None:
     if arguments.pack:
-        add_packs(resolve_config(start=root), arguments.pack, arguments.source)
+        add_packs(
+            config=resolve_config(start=root),
+            references=arguments.pack,
+            arguments=arguments.source,
+        )
     elif arguments.source:
         # `packs lock` keeps pins it already has, so a rerun after a failed fetch
         # finishes the lock instead of skipping it.

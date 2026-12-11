@@ -4,17 +4,18 @@ from pathlib import Path
 
 import tomlkit
 
-from rulepack.config import CONFIG_FILE_NAME, ConfigError, GitSource, ResolvedConfig
+from rulepack.config import (
+    CONFIG_FILE_NAME,
+    ConfigError,
+    GitSource,
+    PackReference,
+    ResolvedConfig,
+)
 from rulepack.utils import write_text_atomically
 
 from .lock import Lock, read_lock, write_lock
 from .manifest import load_manifest
-from .sources import (
-    group_selected_packs,
-    lock_sources,
-    parse_pack_selection,
-    resolve_source,
-)
+from .sources import group_selected_packs, lock_sources, resolve_source
 
 
 class SourceArgument(GitSource):
@@ -32,6 +33,13 @@ def parse_source_argument(value: str) -> SourceArgument:
             "with a name of letters, digits, '-' or '_'"
         )
     return SourceArgument(name=name, git=git, ref=ref)
+
+
+def parse_pack_argument(value: str) -> PackReference:
+    try:
+        return PackReference.parse(value)
+    except ValueError as error:
+        raise ArgumentTypeError(str(error)) from error
 
 
 def add_source_option(parser: ArgumentParser, help_text: str) -> None:
@@ -62,34 +70,41 @@ def configure_sources(
 
 
 def validate_pack_selection(
-    config: ResolvedConfig, names: list[str], lock: Lock
+    *, config: ResolvedConfig, references: list[PackReference], lock: Lock
 ) -> None:
     selected = config.model_copy(
-        update={"values": config.values.model_copy(update={"packs": names})}
+        update={"values": config.values.model_copy(update={"packs": references})}
     )
     grouped = group_selected_packs(selected)
     for source, packs in grouped.items():
         resolved = resolve_source(source, config.values.sources[source], lock)
         manifest = load_manifest(resolved.root)
-        for pack in packs:
-            if pack not in manifest.packs:
-                raise ConfigError(f"source {source!r} has no pack {pack!r}")
+        for reference in packs:
+            if reference.name not in manifest.packs:
+                raise ConfigError(f"source {source!r} has no pack {reference.name!r}")
 
 
 def add_packs(
-    config: ResolvedConfig, names: list[str], arguments: list[SourceArgument]
+    *,
+    config: ResolvedConfig,
+    references: list[PackReference],
+    arguments: list[SourceArgument],
 ) -> None:
     updated = configure_sources(config, arguments)
     lock = lock_sources(
         config=updated, update=set(), previous=read_lock(config.lock_file)
     )
-    validate_pack_selection(updated, names, lock)
+    validate_pack_selection(config=updated, references=references, lock=lock)
     path = config.file or config.root / CONFIG_FILE_NAME
     document = tomlkit.parse(
         path.read_bytes().decode("utf-8") if path.is_file() else ""
     )
     missing = list(
-        dict.fromkeys(name for name in names if name not in config.values.packs)
+        dict.fromkeys(
+            reference
+            for reference in references
+            if reference not in config.values.packs
+        )
     )
     new_sources = updated.values.sources.keys() - config.values.sources.keys()
     if new_sources:
@@ -99,20 +114,22 @@ def add_packs(
             entry.update(updated.values.sources[name].model_dump())
             sources[name] = entry
     if missing:
-        document.setdefault("packs", tomlkit.array()).extend(missing)
+        document.setdefault("packs", tomlkit.array()).extend([
+            reference.qualified for reference in missing
+        ])
 
     write_lock(config.lock_file, lock)
     write_text_atomically(path, document.as_string())
 
 
-def remove_packs(config: ResolvedConfig, names: list[str]) -> None:
-    requested = {parse_pack_selection(selected)[0] for selected in names}
+def remove_packs(config: ResolvedConfig, references: list[PackReference]) -> None:
+    requested = {reference.source for reference in references}
 
-    removed = set(names).intersection(config.values.packs)
+    removed = set(references).intersection(config.values.packs)
     configured = config.values.sources
     remaining = set(config.values.packs) - removed
-    remaining_sources = {pack.partition("/")[0] for pack in remaining}
-    unused = {pack.partition("/")[0] for pack in removed} - remaining_sources
+    remaining_sources = {reference.source for reference in remaining}
+    unused = {reference.source for reference in removed} - remaining_sources
     lock = read_lock(config.lock_file)
     stale_pins = lock.sources.keys() & (unused | (requested - configured.keys()))
 
@@ -123,11 +140,14 @@ def remove_packs(config: ResolvedConfig, names: list[str]) -> None:
         write_lock(config.lock_file, lock.without(stale_pins))
 
 
-def write_pack_removal(path: Path, removed: set[str], unused: set[str]) -> None:
+def write_pack_removal(
+    path: Path, removed: set[PackReference], unused: set[str]
+) -> None:
     document = tomlkit.parse(path.read_bytes().decode("utf-8"))
     packs = document["packs"]
+    qualified = {reference.qualified for reference in removed}
     for index in reversed(range(len(packs))):
-        if packs[index] in removed:
+        if packs[index] in qualified:
             del packs[index]
     for name in unused:
         del document["sources"][name]

@@ -218,3 +218,19 @@ def test_config_fails_when_ast_grep_is_not_installed(
 
     with pytest.raises(ConfigError, match="'ast-grep' was not found"):
         config_cli.main(["--rules"])
+
+
+def test_config_command_shows_packs_as_source_slash_pack_when_packs_are_selected(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    write_config: Callable[..., Path],
+    git_repository: Path,
+) -> None:
+    write_config('packs = ["team/python-core"]\n')
+
+    completed = run_rulepack("config", "--json", working_directory=git_repository)
+
+    assert completed.returncode == 0, completed.stderr
+    assert json.loads(completed.stdout)["settings"]["packs"] == {
+        "value": ["team/python-core"],
+        "source": "file",
+    }
