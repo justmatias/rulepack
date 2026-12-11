@@ -191,15 +191,20 @@ def find_sgconfig(checks_dir: Path) -> Path | None:
     return path if path.is_file() else None
 
 
-def build_conventional_sgconfig(checks_dir: Path, *, required: bool) -> Sgconfig | None:
-    """Checks in `<checks_dir>/rules`, tests in `<checks_dir>/rule-tests`, absolute.
+def load_checks_sgconfig(
+    *, checks_dir: Path, sgconfig_path: Path | None, configured: bool
+) -> Sgconfig | None:
+    """The sgconfig at `sgconfig_path`, else the conventional layout of `checks_dir`.
 
-    None when there is no rules folder, unless `required`: a `checks_dir` the
-    config sets must hold one.
+    The conventional layout keeps checks in `<checks_dir>/rules` and tests in
+    `<checks_dir>/rule-tests`. With no `sgconfig_path`, None when there is no
+    rules folder, unless `configured`: a `checks_dir` the config sets must hold one.
     """
+    if sgconfig_path is not None:
+        return read_sgconfig(sgconfig_path)
     rules = checks_dir / "rules"
     if not rules.is_dir():
-        if not required:
+        if not configured:
             return None
         raise ConfigError(
             f"no checks at {rules} (fix checks_dir in .rulepack.toml, or add "

@@ -11,11 +11,10 @@ from rulepack.packs import Pack, load_packs, resolve_inside
 from rulepack.sgconfig import (
     RuleDocument,
     Sgconfig,
-    build_conventional_sgconfig,
     find_sgconfig,
     list_rule_yaml,
+    load_checks_sgconfig,
     read_rule_documents,
-    read_sgconfig,
 )
 from rulepack.utils import measure_phase
 
@@ -199,14 +198,6 @@ def add_user_checks(
     return sgconfig.add_rule_directory(directory)
 
 
-def load_local_sgconfig(config: ResolvedConfig, local: Path | None) -> Sgconfig | None:
-    if local is not None:
-        return read_sgconfig(local)
-    return build_conventional_sgconfig(
-        config.values.checks_dir, required=config.sources["checks_dir"] != "default"
-    )
-
-
 @contextlib.contextmanager
 def open_sgconfig(
     *,
@@ -222,7 +213,11 @@ def open_sgconfig(
     """
     needs_temporary_config = bool(packs) or user_rules is not None
     local = find_sgconfig(config.values.checks_dir)
-    local_sgconfig = load_local_sgconfig(config, local)
+    local_sgconfig = load_checks_sgconfig(
+        checks_dir=config.values.checks_dir,
+        sgconfig_path=local,
+        configured=config.sources["checks_dir"] != "default",
+    )
     sgconfig = local_sgconfig or Sgconfig()
     # With no packs or user rules, ast-grep reads the rule files itself and skips
     # any its `.ignore` lists, so a file only it can skip must not fail here.
