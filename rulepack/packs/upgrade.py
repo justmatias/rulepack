@@ -126,7 +126,7 @@ def upgrade_sources(
         for reference in config.values.packs
         if reference.source in plan.sources
     ]
-    validate_pack_selection(plan.config, references, proposed)
+    validate_pack_selection(config=plan.config, references=references, lock=proposed)
     # Config first: after a crash, a rerun sees the old lock and reports every change.
     if plan.moved_refs:
         write_source_refs(config, plan.moved_refs)

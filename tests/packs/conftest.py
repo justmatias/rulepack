@@ -166,8 +166,3 @@ def _install_read_text_spy(
     read_text_spy: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(Path, "read_text", read_text_spy)
-
-
-@pytest.fixture(params=["add", "remove"])
-def pack_selection_command(request: pytest.FixtureRequest) -> str:
-    return request.param

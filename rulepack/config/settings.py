@@ -8,6 +8,7 @@ from pydantic import (
     Field,
     ModelWrapValidatorHandler,
     Tag,
+    ValidationError,
     model_serializer,
     model_validator,
 )
@@ -75,15 +76,18 @@ PackSource = Annotated[
 class PackReference(StrictModel, frozen=True):
     """A pack selected as `<source>/<pack>`."""
 
-    source: str
-    name: str
+    source: str = Field(pattern=r"^[^/]*$")
+    name: str = Field(pattern=r"^[^/]+$")
 
     @classmethod
     def parse(cls, value: str) -> Self:
-        source, separator, name = value.partition("/")
-        if not separator or not name or "/" in name:
-            raise ValueError(f"pack {value!r}: select packs as '<source>/<pack>'")
-        return cls(source=source, name=name)
+        source, _, name = value.partition("/")
+        try:
+            return cls(source=source, name=name)
+        except ValidationError as error:
+            raise ValueError(
+                f"pack {value!r}: select packs as '<source>/<pack>'"
+            ) from error
 
     @model_validator(mode="wrap")
     @classmethod

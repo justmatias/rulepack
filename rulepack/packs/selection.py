@@ -70,7 +70,7 @@ def configure_sources(
 
 
 def validate_pack_selection(
-    config: ResolvedConfig, references: list[PackReference], lock: Lock
+    *, config: ResolvedConfig, references: list[PackReference], lock: Lock
 ) -> None:
     selected = config.model_copy(
         update={"values": config.values.model_copy(update={"packs": references})}
@@ -79,12 +79,13 @@ def validate_pack_selection(
     for source, packs in grouped.items():
         resolved = resolve_source(source, config.values.sources[source], lock)
         manifest = load_manifest(resolved.root)
-        for pack in packs:
-            if pack.name not in manifest.packs:
-                raise ConfigError(f"source {source!r} has no pack {pack.name!r}")
+        for reference in packs:
+            if reference.name not in manifest.packs:
+                raise ConfigError(f"source {source!r} has no pack {reference.name!r}")
 
 
 def add_packs(
+    *,
     config: ResolvedConfig,
     references: list[PackReference],
     arguments: list[SourceArgument],
@@ -93,7 +94,7 @@ def add_packs(
     lock = lock_sources(
         config=updated, update=set(), previous=read_lock(config.lock_file)
     )
-    validate_pack_selection(updated, references, lock)
+    validate_pack_selection(config=updated, references=references, lock=lock)
     path = config.file or config.root / CONFIG_FILE_NAME
     document = tomlkit.parse(
         path.read_bytes().decode("utf-8") if path.is_file() else ""

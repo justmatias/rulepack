@@ -29,7 +29,7 @@ def load_preview_packs(
 
 
 def render_pack_changes(
-    reference: PackReference, previous: Pack | None, proposed: Pack | None
+    *, reference: PackReference, previous: Pack | None, proposed: Pack | None
 ) -> list[str]:
     heading = f"  {reference.qualified}:"
     if proposed is None:
@@ -77,7 +77,9 @@ def render_source_changes(
     for reference in references:
         lines.extend(
             render_pack_changes(
-                reference, old_packs.get(reference), new_packs.get(reference)
+                reference=reference,
+                previous=old_packs.get(reference),
+                proposed=new_packs.get(reference),
             )
         )
     return lines

@@ -123,6 +123,15 @@ def test_config_fails_when_a_source_is_not_one_git_ref_or_one_path(
         resolve_config(start=git_repository)
 
 
+def test_config_fails_when_a_pack_table_names_more_than_one_pack(
+    git_repository: Path, write_config: Callable[..., Path]
+) -> None:
+    write_config('packs = [{source = "team", name = "core/extra"}]\n')
+
+    with pytest.raises(ConfigError, match=r"packs\.0"):
+        resolve_config(start=git_repository)
+
+
 def test_config_fails_when_the_file_is_not_valid_toml(
     git_repository: Path, write_config: Callable[..., Path]
 ) -> None:

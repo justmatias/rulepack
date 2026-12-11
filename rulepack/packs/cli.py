@@ -128,7 +128,9 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
     config = resolve_config(start=start)
     if arguments.command == "add":
         if arguments.packs:
-            add_packs(config, arguments.packs, arguments.source)
+            add_packs(
+                config=config, references=arguments.packs, arguments=arguments.source
+            )
         else:
             configured = configure_sources(config, arguments.source)
             configured.values.sources = {
