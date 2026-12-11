@@ -37,7 +37,7 @@ repos:
     rev: 1.9.4
     hooks:
       - id: bandit
-        args: ['-r', '-lll']
+        args: ['-r', '-ll']
         exclude: ^tests/fixtures/
 
   - repo: https://github.com/rhysd/actionlint
