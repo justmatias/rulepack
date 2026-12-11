@@ -14,9 +14,9 @@ from rulepack.lint import (
     cli,
     iter_local_checks,
     merged_sgconfig,
-    open_sgconfig,
+    open_lint_sgconfig,
 )
-from rulepack.packs import load_packs, sources
+from rulepack.packs import sources
 from rulepack.sgconfig import Sgconfig, read_sgconfig
 from tests import (
     publish_source,
@@ -309,11 +309,10 @@ def test_lint_uses_the_repo_check_when_it_has_a_pack_check_id(
 
 
 @pytest.mark.usefixtures("_write_local_check_with_pack_id")
-def test_open_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_are_set(
+def test_open_lint_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_are_set(
     locked_consumer: Path, user_rules: Path
 ) -> None:
     config = resolve_config(start=locked_consumer)
-    packs = load_packs(config)
     project_rule = (locked_consumer / "lint" / "rules" / "local.yml").resolve()
 
     with (
@@ -322,9 +321,7 @@ def test_open_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_are_s
             "read_rule_documents",
             wraps=merged_sgconfig.read_rule_documents,
         ) as read,
-        open_sgconfig(
-            config=config, packs=packs, include_tests=True, user_rules=user_rules
-        ),
+        open_lint_sgconfig(config=config, include_tests=True, user_rules=user_rules),
     ):
         reads = Counter(Path(call.args[0]).resolve() for call in read.call_args_list)
 

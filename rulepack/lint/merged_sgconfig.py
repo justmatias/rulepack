@@ -7,7 +7,7 @@ from pathlib import Path
 import yaml
 
 from rulepack.config import ConfigError, PackOverrides, ResolvedConfig, StrictModel
-from rulepack.packs import Pack, resolve_inside
+from rulepack.packs import Pack, load_packs, resolve_inside
 from rulepack.sgconfig import (
     RuleDocument,
     Sgconfig,
@@ -17,6 +17,7 @@ from rulepack.sgconfig import (
     read_rule_documents,
     read_sgconfig,
 )
+from rulepack.utils import measure_phase
 
 logger = logging.getLogger(__name__)
 
@@ -263,3 +264,23 @@ def open_sgconfig(
         path = root / "sgconfig.yml"
         path.write_text(sgconfig.dump_yaml(), encoding="utf-8")
         yield OpenedSgconfig(path=path, pack_selection=selection)
+
+
+@contextlib.contextmanager
+def open_lint_sgconfig(
+    *, config: ResolvedConfig, include_tests: bool, user_rules: Path | None = None
+) -> Generator[OpenedSgconfig, None, None]:
+    """Load the config's packs, then open the sgconfig that combines them."""
+    with measure_phase("packs"):
+        packs = load_packs(config)
+    with contextlib.ExitStack() as stack:
+        with measure_phase("merged_config"):
+            opened = stack.enter_context(
+                open_sgconfig(
+                    config=config,
+                    packs=packs,
+                    include_tests=include_tests,
+                    user_rules=user_rules,
+                )
+            )
+        yield opened

@@ -3,7 +3,7 @@ from .merged_sgconfig import (
     apply_pack_severity,
     find_user_rules,
     iter_local_checks,
-    open_sgconfig,
+    open_lint_sgconfig,
 )
 from .models import OutputFormat, StepResult
 from .rules import describe_rules
@@ -22,6 +22,6 @@ __all__ = [
     "iter_local_checks",
     "judge_scan",
     "list_changed_files",
-    "open_sgconfig",
+    "open_lint_sgconfig",
     "select_files",
 ]
