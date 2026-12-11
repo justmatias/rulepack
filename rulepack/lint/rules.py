@@ -6,9 +6,8 @@ import yaml
 
 from rulepack.config import ConfigError, ResolvedConfig, StrictModel
 from rulepack.engine import ToolNotFoundError, find_tool, run_tool
-from rulepack.packs import load_packs
 
-from .merged_sgconfig import apply_pack_severity, open_sgconfig
+from .merged_sgconfig import apply_pack_severity, open_lint_sgconfig
 
 
 class RuleDescription(StrictModel):
@@ -52,8 +51,7 @@ def inspect_rule_severities(sgconfig: Path, root: Path) -> dict[str, str]:
 
 def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
     try:
-        packs = load_packs(config)
-        with open_sgconfig(config=config, packs=packs, include_tests=False) as opened:
+        with open_lint_sgconfig(config=config, include_tests=False) as opened:
             severities = (
                 inspect_rule_severities(opened.path, config.root) if opened.path else {}
             )
