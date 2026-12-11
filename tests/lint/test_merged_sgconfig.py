@@ -36,12 +36,7 @@ def test_rule_readers_report_the_path_when_a_document_is_invalid(
         "pack-test": lambda: merged_sgconfig.read_pack_test_cases(
             invalid_rule_path, {"example"}
         ),
-        "user": lambda: merged_sgconfig.add_user_checks(
-            sgconfig=Sgconfig(),
-            directory=tmp_path / "merged",
-            user_rules=rules,
-            project_ids=set(),
-        ),
+        "user": lambda: merged_sgconfig.render_user_checks(rules, set()),
     }
 
     with pytest.raises(ConfigError) as error:
