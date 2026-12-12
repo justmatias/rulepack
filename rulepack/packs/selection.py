@@ -14,10 +14,11 @@ from rulepack.config import (
 from rulepack.utils import write_text_atomically
 
 from .lock import Lock, read_lock, write_lock
-from .manifest import load_manifest
 from .sources import (
+    build_pack,
     expand_pack_references,
     group_selected_packs,
+    load_source_catalog,
     lock_sources,
     resolve_source,
 )
@@ -85,10 +86,12 @@ def validate_pack_selection(
         resolved = resolve_source(
             name=source, source=config.values.sources[source], lock=lock
         )
-        manifest = load_manifest(resolved.root)
-        for reference in expand_pack_references(packs, manifest):
-            if reference.name not in manifest.packs:
-                raise ConfigError(f"source {source!r} has no pack {reference.name!r}")
+        catalog = load_source_catalog(resolved.root)
+        # Build every selected pack, as `lint` does: a pack that lists a check
+        # the source does not define, or one it lists twice, is refused here
+        # rather than by the next `lint`.
+        for reference in expand_pack_references(packs, catalog.manifest):
+            build_pack(reference=reference, catalog=catalog, commit=resolved.commit)
 
 
 def add_packs(
