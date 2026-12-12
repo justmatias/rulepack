@@ -1,3 +1,4 @@
+import re
 import tempfile
 from collections import Counter
 from pathlib import Path
@@ -8,6 +9,13 @@ from rulepack.config import ConfigError, ResolvedConfig, StrictModel
 from rulepack.engine import ToolNotFoundError, find_tool, run_tool
 
 from .merged_sgconfig import apply_pack_severity, open_lint_sgconfig
+
+RULE_SEVERITY_LINE = re.compile(
+    r"^sg: entity\|rule\|(?P<id>.+): finalSeverity=(?P<severity>\w+)$", re.MULTILINE
+)
+RULE_SUMMARY_LINE = re.compile(
+    r"^sg: summary\|rule: effectiveRuleCount=(?P<count>\d+)\b", re.MULTILINE
+)
 
 
 class RuleDescription(StrictModel):
@@ -39,13 +47,17 @@ def inspect_rule_severities(sgconfig: Path, root: Path) -> dict[str, str]:
         )
     if result.returncode:
         raise ConfigError(result.stderr.strip())
-    severities = {}
-    for line in result.stderr.splitlines():
-        if line.startswith("sg: entity|rule|"):
-            check_id, _, severity = line.removeprefix("sg: entity|rule|").rpartition(
-                ": finalSeverity="
-            )
-            severities[check_id] = severity.lower()
+    severities = {
+        match["id"]: match["severity"].lower()
+        for match in RULE_SEVERITY_LINE.finditer(result.stderr)
+    }
+    summary = RULE_SUMMARY_LINE.search(result.stderr)
+    if summary is None or int(summary["count"]) != len(severities):
+        raise ConfigError(
+            "unrecognized ast-grep --inspect output: expected one finalSeverity "
+            "line per rule in its effectiveRuleCount summary; this ast-grep "
+            f"version may be unsupported:\n{result.stderr.strip()}"
+        )
     return severities
 
 

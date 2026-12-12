@@ -64,6 +64,33 @@ jobs:
           --schemafile https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json
           "$RUNNER_TEMP/rulepack.sarif"
 
+  # rulepack parses ast-grep's output, so test both ends of the supported range.
+  ast-grep:
+    name: Tests (ast-grep ${{ matrix.ast-grep }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ast-grep: ["lowest", "highest"]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-python-env
+        with:
+          python-version: "3.12"
+
+      - name: Install the ${{ matrix.ast-grep }} supported ast-grep
+        env:
+          RESOLUTION: ${{ matrix.ast-grep }}
+        run: |
+          requirement=$(uv run --no-sync python -c 'import tomllib; print(next(d for d in tomllib.load(open("pyproject.toml", "rb"))["project"]["dependencies"] if d.startswith("ast-grep-cli")))')
+          uv pip install --resolution "$RESOLUTION" --upgrade "$requirement"
+          uv run --no-sync ast-grep --version
+
+      - name: Tests
+        run: uv run --no-sync poe test
+
   docs:
     name: Documentation
     runs-on: ubuntu-latest
@@ -168,7 +195,7 @@ jobs:
     name: Versioning
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint, tests, docs, portability, security]
+    needs: [lint, tests, ast-grep, docs, portability, security]
     # semantic-release reads the squash commits on main, so parallel pull
     # requests never compete for the same version. It pushes the release commit
     # with GH_TOKEN, which the main ruleset lets bypass the pull request rule.
