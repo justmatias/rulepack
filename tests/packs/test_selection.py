@@ -269,3 +269,37 @@ def test_remove_keeps_other_pins_when_a_source_becomes_unused(
     assert tomllib.loads(lock.read_text(encoding="utf-8"))["sources"] == {
         "other": pins["other"]
     }
+
+
+def test_add_refuses_a_pack_that_lists_a_check_the_source_does_not_define(
+    fresh_repository: Path,
+    tmp_path: Path,
+    source_work: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    """#247: `packs add` must refuse what `lint` would refuse."""
+    write_source(source_work, {"python-core": ["sample-error"]})
+    # A pack that lists a check the source has no rule file for: write_source
+    # copies a rule file for every check it is given, so this list is edited
+    # afterwards.
+    packs_toml = source_work / "packs.toml"
+    packs_toml.write_text(
+        packs_toml.read_text(encoding="utf-8").replace(
+            '["sample-error"]', '["sample-error", "ghost-check"]'
+        ),
+        encoding="utf-8",
+    )
+    source_url = publish_source(source_work, tmp_path / "source.git")
+
+    added = run_rulepack(
+        "packs",
+        "add",
+        "team/python-core",
+        "--source",
+        f"team={source_url}@main",
+        working_directory=fresh_repository,
+    )
+
+    assert added.returncode == 2
+    assert "is missing check 'ghost-check'" in added.stderr
+    assert not (fresh_repository / ".rulepack.toml").exists()
