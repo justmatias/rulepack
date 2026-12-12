@@ -27,13 +27,16 @@ repos:
     hooks:
       - id: gitleaks
 
-  # Checks the subject against Conventional Commits and the 72-character limit.
-  # Merge, revert and fixup! subjects pass unchecked.
-  - repo: https://github.com/commitizen-tools/commitizen
-    rev: v4.20.1
+  # Checks the message against .commitlintrc.yaml. The PR title workflow runs
+  # this hook too, so commits and titles follow one rule.
+  - repo: https://github.com/alessandrojcm/commitlint-pre-commit-hook
+    rev: v9.27.0
     hooks:
-      - id: commitizen
-        args: [--allow-abort, --message-length-limit, '72', --commit-msg-file]
+      - id: commitlint
+        stages: [commit-msg]
+        # Lint the file pre-commit passes, not .git/COMMIT_EDITMSG.
+        pass_filenames: true
+        additional_dependencies: ['@commitlint/config-conventional@21.3.0']
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: 'v0.17.7'
