@@ -2,6 +2,25 @@
 
 <!-- version list -->
 
+## v0.30.0 (2026-12-12)
+
+### Features
+
+- **packs**: Select every pack of a source with <source>/*
+  ([#244](https://github.com/justmatias/rulepack/pull/244),
+  [`a2fee46`](https://github.com/justmatias/rulepack/commit/a2fee46d0b9bb26455964b12108419c923d2c245))
+
+### Refactoring
+
+- **packs**: Parse the source/pack name in one type
+  ([#243](https://github.com/justmatias/rulepack/pull/243),
+  [`e8c4749`](https://github.com/justmatias/rulepack/commit/e8c474958c12941c88af840845ecb6ad680c4dcb))
+
+- **packs**: Reject malformed pack tables at the config boundary
+  ([#243](https://github.com/justmatias/rulepack/pull/243),
+  [`e8c4749`](https://github.com/justmatias/rulepack/commit/e8c474958c12941c88af840845ecb6ad680c4dcb))
+
+
 ## v0.29.3 (2026-12-11)
 
 ### Bug Fixes
