@@ -20,7 +20,6 @@ Run `lint` and `test` before you push, and fix everything they report.
 - `rulepack/`: the package. `cli.py` is the entry point; `packs/` loads and selects rule packs from sources; `lint/` and `sgconfig.py` build the ast-grep config; `config/` parses `.rulepack.toml`.
 - `tests/`: pytest suites that mirror the package layout. Shared fixtures live in `conftest.py`.
 - `docs/`: user documentation, built with MkDocs in strict mode.
-- `docs/specs/`: planned work. Each spec lists its dependencies and acceptance criteria. When a spec ships, delete it in the same PR and remove its row from `docs/specs/README.md`.
 
 ## Branches, commits and pull requests
 
@@ -35,3 +34,4 @@ Run `lint` and `test` before you push, and fix everything they report.
 - Do not hand-edit `rulepack.lock`; `rulepack packs upgrade` writes it.
 - Do not change a release version or `CHANGELOG.md` by hand; semantic-release does this after merge.
 - A change to commands, flags or configuration must update `docs/` in the same pull request.
+
