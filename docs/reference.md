@@ -170,7 +170,7 @@ The exit code is 0 on success, whether or not anything changed, and 2 for a usag
 | Hook | Runs | When |
 | --- | --- | --- |
 | `rulepack-lint` | `rulepack lint --files` on the staged files | every commit |
-| `rulepack-rules` | `rulepack test` | a staged `.yml` or `.yaml` file |
+| `rulepack-rules` | `rulepack test` | a staged YAML or TOML file, or `rulepack.lock` |
 
 Neither declares a stage, so both run at every stage the repo installs. Set `default_stages: [pre-commit]` in `.pre-commit-config.yaml` to keep them out of the commit-msg stage.
 

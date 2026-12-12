@@ -9,8 +9,8 @@
 
 - id: rulepack-rules
   name: rulepack rules (rulepack test)
-  description: Test the checks when a rule or its test changes.
+  description: Test the checks when a rule, its test, the config or the lock changes.
   entry: rulepack test
   language: python
   pass_filenames: false
-  files: \.ya?ml$
+  files: (\.ya?ml|\.toml|(^|/)rulepack\.lock)$
