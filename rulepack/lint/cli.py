@@ -44,7 +44,7 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
             output=arguments.output,
         )
     changed = list_changed_files(
-        config.git_root,
+        root=config.git_root,
         base_ref=arguments.base_ref,
         default_base_ref=config.values.changed.base_ref,
     )

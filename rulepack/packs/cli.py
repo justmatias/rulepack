@@ -42,7 +42,7 @@ def describe_sources(
 ) -> dict[str, SourceDescription]:
     described: dict[str, SourceDescription] = {}
     for name, source in sorted(config.values.sources.items()):
-        resolved = resolve_source(name, source, lock)
+        resolved = resolve_source(name=name, source=source, lock=lock)
         manifest = load_manifest(resolved.root)
         described[name] = SourceDescription(
             **source.model_dump(mode="json"),
@@ -157,7 +157,11 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
         return 0
     if arguments.command == "upgrade":
         selected = select_git_sources(config, arguments.sources)
-        sys.stdout.write(upgrade_sources(config, selected, dry_run=arguments.dry_run))
+        sys.stdout.write(
+            upgrade_sources(
+                config=config, git_sources=selected, dry_run=arguments.dry_run
+            )
+        )
         return 0
     if arguments.command == "lock":
         lock = lock_sources(

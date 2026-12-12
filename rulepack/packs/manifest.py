@@ -17,7 +17,7 @@ class Manifest(StrictModel):
     private: list[str] = Field(default_factory=list)
 
 
-def resolve_inside(root: Path, relative: Path, field_label: str) -> Path:
+def resolve_inside(*, root: Path, relative: Path, field_label: str) -> Path:
     """`root / relative`, which must not leave `root`."""
     path = (root / relative).resolve()
     if not path.is_relative_to(root.resolve()):

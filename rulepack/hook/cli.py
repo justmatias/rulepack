@@ -155,7 +155,7 @@ def find_new_stop_findings(
     digest = hashlib.sha256(json.dumps(findings).encode()).hexdigest()
     if marker.is_file() and marker.read_bytes() == digest.encode():
         return []
-    write_text_atomically(marker, digest)
+    write_text_atomically(path=marker, text=digest)
     return findings
 
 

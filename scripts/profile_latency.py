@@ -43,7 +43,7 @@ def commit_fixture(root: Path) -> None:
     )
 
 
-def create_workspace(root: Path, count: int, *, locked: bool) -> None:
+def create_workspace(*, root: Path, count: int, locked: bool) -> None:
     root.mkdir()
     settings = ""
     if locked:
@@ -218,7 +218,7 @@ def main() -> None:
             case = root / str(index)
             case.mkdir()
             workspace = case / "project"
-            create_workspace(workspace, count, locked=locked)
+            create_workspace(root=workspace, count=count, locked=locked)
             if mode == "staged":
                 for path in workspace.glob("sample_*.py"):
                     path.write_text("pass\n", encoding="utf-8")
