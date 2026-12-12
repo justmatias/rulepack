@@ -51,6 +51,7 @@ nav:
       - Configuration: configuration.md
       - Pack sources and the lockfile: packs.md
       - Run checks: lint.md
+      - Evaluate first-edit guidance: guidance-experiment.md
       - Profile lint and hooks: latency-experiment.md
       - Write checks for your repo: own-checks.md
       - Scaffold a repository: init.md
