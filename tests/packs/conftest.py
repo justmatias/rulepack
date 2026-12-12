@@ -14,6 +14,7 @@ from tests import (
 
 @pytest.fixture
 def publish_tag(
+    *,
     tmp_path: Path,
     source_work: Path,
     source_url: str,  # pylint: disable=unused-argument  # the remote exists first
@@ -78,6 +79,7 @@ def upgrade(
 
 @pytest.fixture
 def _evict_cached_source(
+    *,
     lock_text: str,  # pylint: disable=unused-argument  # lock populates the cache first
     cache_directory: Path,
     tmp_path: Path,
@@ -87,6 +89,7 @@ def _evict_cached_source(
 
 @pytest.fixture
 def _push_new_source_commit(
+    *,
     tmp_path: Path,
     source_work: Path,
     lock_text: str,  # pylint: disable=unused-argument  # the lock pins the old head first
@@ -97,6 +100,7 @@ def _push_new_source_commit(
 
 @pytest.fixture
 def _rewrite_source_history(
+    *,
     tmp_path: Path,
     source_work: Path,
     lock_text: str,  # pylint: disable=unused-argument  # the lock pins the old head first
@@ -115,7 +119,7 @@ def _rewrite_source_history(
 
 @pytest.fixture
 def _write_tag_object_to_lock(
-    locked_consumer: Path, lock_text: str, source_work: Path
+    *, locked_consumer: Path, lock_text: str, source_work: Path
 ) -> None:
     """Pin the id of a tag object, which is not the id of the commit it names."""
     run_git(source_work, "tag", "--annotate", "v1.0.0", "-m", "v1.0.0")

@@ -25,12 +25,16 @@ def user_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture
 def _write_personal_rule(user_home: Path, lint_sandbox: Path) -> None:
-    write_user_rule(user_home, lint_sandbox, "personal-error")
+    write_user_rule(
+        user_home=user_home, lint_sandbox=lint_sandbox, rule_id="personal-error"
+    )
 
 
 @pytest.fixture
 def _write_conflicting_personal_rule(user_home: Path, lint_sandbox: Path) -> None:
-    write_user_rule(user_home, lint_sandbox, "sample-error")
+    write_user_rule(
+        user_home=user_home, lint_sandbox=lint_sandbox, rule_id="sample-error"
+    )
 
 
 @pytest.fixture(params=["post-edit", "stop"])
@@ -60,7 +64,7 @@ def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> No
 @pytest.fixture
 def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
     def run(
-        repository: Path, event: str, *, notes: bool = False, **payload: object
+        *, repository: Path, event: str, notes: bool = False, **payload: object
     ) -> subprocess.CompletedProcess[str]:
         arguments = ["--notes"] if notes else []
         return subprocess.run(
@@ -99,7 +103,7 @@ def violating_target(lint_sandbox: Path, bare_except_source: str) -> Path:
 
 @pytest.fixture(params=["invalid/target.py", "target.txt"])
 def unscanned_target(
-    lint_sandbox: Path, bare_except_source: str, request: pytest.FixtureRequest
+    *, lint_sandbox: Path, bare_except_source: str, request: pytest.FixtureRequest
 ) -> Path:
     """A violating file that the sample config excludes or does not scan."""
     target = lint_sandbox / request.param

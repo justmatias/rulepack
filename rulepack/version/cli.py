@@ -14,6 +14,8 @@ def main(arguments: list[str]) -> int:
 
 
 class PrintVersion(argparse.Action):
+    # argparse calls an action with positional arguments.
+    # ast-grep-ignore: review-keyword-only-parameters
     def __call__(
         self,
         parser: argparse.ArgumentParser,

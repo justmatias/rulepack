@@ -85,6 +85,7 @@ def test_json_details_adds_the_range_and_note_when_the_scan_finds_a_match(
 
 
 def test_scan_fails_when_file_is_invalid(
+    *,
     run_lint: Callable[..., tuple[int, dict]],
     lint_sandbox: Path,
     sample_error_file: Path,
@@ -102,6 +103,7 @@ def test_scan_fails_when_file_is_invalid(
 
 
 def test_scan_fails_when_file_has_a_warning(
+    *,
     scan_arguments: tuple[str, ...],
     run_lint: Callable[..., tuple[int, dict]],
     lint_sandbox: Path,
@@ -121,6 +123,7 @@ def test_scan_fails_when_file_has_a_warning(
 
 
 def test_full_scan_passes_when_the_only_matching_rule_is_off(
+    *,
     run_lint: Callable[..., tuple[int, dict]],
     lint_sandbox: Path,
     sample_warning_file: Path,
@@ -138,6 +141,7 @@ def test_full_scan_passes_when_the_only_matching_rule_is_off(
 
 
 def test_full_scan_prints_the_warning_when_terminal_encoding_is_ascii(
+    *,
     monkeypatch: pytest.MonkeyPatch,
     lint_sandbox: Path,
     sample_warning_file: Path,
@@ -173,6 +177,7 @@ def test_files_skips_scan_when_extension_is_not_scanned(
 
 
 def test_scan_reports_javascript_when_extensions_are_unset(
+    *,
     run_lint: Callable[..., tuple[int, dict]],
     lint_sandbox: Path,
     scan_mode_arguments: tuple[str, ...],
@@ -195,6 +200,7 @@ def test_scan_reports_javascript_when_extensions_are_unset(
 
 
 def test_files_scan_fails_when_file_has_a_warning(
+    *,
     run_lint: Callable[..., tuple[int, dict]],
     lint_sandbox: Path,
     sample_warning_file: Path,
@@ -226,6 +232,7 @@ def test_lint_leaves_out_given_steps_when_skip_is_set(
 
 
 def test_files_skips_scan_when_file_is_an_invalid_fixture(
+    *,
     run_lint: Callable[..., tuple[int, dict]],
     sample_error_file: Path,
     sample_repository: Path,
@@ -309,6 +316,7 @@ def test_scan_still_reports_namesake_when_root_file_is_a_fixture(
 
 
 def test_fixtures_fails_when_repo_has_no_checks(
+    *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     git_repository: Path,
     write_config: Callable[..., Path],
@@ -349,6 +357,7 @@ def test_ast_grep_steps_are_skipped_when_repo_has_no_local_checks(
 
 
 def test_lint_fails_when_configured_checks_dir_is_missing(
+    *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     git_repository: Path,
     write_config: Callable[..., Path],
@@ -363,6 +372,7 @@ def test_lint_fails_when_configured_checks_dir_is_missing(
 
 @pytest.mark.usefixtures("_move_checks_to_custom_folder")
 def test_lint_runs_checks_and_rule_tests_when_checks_dir_is_custom(
+    *,
     run_lint: Callable[..., tuple[int, dict]],
     lint_sandbox: Path,
     sample_error_file: Path,
@@ -476,7 +486,10 @@ def test_step_reports_the_ast_grep_error_when_a_rule_is_broken(
 
 
 def test_files_scans_a_file_when_it_is_outside_the_repo(
-    run_lint: Callable[..., tuple[int, dict]], tmp_path: Path, sample_error_file: Path
+    *,
+    run_lint: Callable[..., tuple[int, dict]],
+    tmp_path: Path,
+    sample_error_file: Path,
 ) -> None:
     shutil.copy(sample_error_file, tmp_path / "outside.py")
 
@@ -513,6 +526,7 @@ def test_sarif_scan_fails_when_a_rule_fires_at_any_enabled_severity(
 
 @pytest.mark.usefixtures("_write_function_rule")
 def test_sarif_ranges_match_json_details_when_a_rule_fires_at_any_enabled_severity(
+    *,
     run_detailed_lint: Callable[..., tuple[int, dict]],
     run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
     sarif_path: Path,
@@ -529,6 +543,7 @@ def test_sarif_ranges_match_json_details_when_a_rule_fires_at_any_enabled_severi
 
 @pytest.mark.usefixtures("_stage_warning_then_clean_working_copy")
 def test_sarif_ranges_match_json_details_when_scan_uses_staged_files(
+    *,
     run_detailed_lint: Callable[..., tuple[int, dict]],
     run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
     sarif_path: Path,
@@ -544,6 +559,7 @@ def test_sarif_ranges_match_json_details_when_scan_uses_staged_files(
 
 
 def test_sarif_ranges_match_json_details_when_paths_are_not_ascii(
+    *,
     run_detailed_lint: Callable[..., tuple[int, dict]],
     run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
     sarif_path: Path,
@@ -606,6 +622,7 @@ def test_sarif_scan_fails_without_a_report_when_a_rule_is_broken(
 
 
 def test_sarif_is_rejected_when_the_scan_step_does_not_run(
+    *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     lint_sandbox: Path,
     sarif_path: Path,

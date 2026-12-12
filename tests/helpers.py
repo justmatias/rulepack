@@ -51,7 +51,9 @@ def write_consumer(repository: Path, source_settings: str) -> None:
     )
 
 
-def write_source(root: Path, packs: dict[str, list[str]], manifest: str = "") -> None:
+def write_source(
+    *, root: Path, packs: dict[str, list[str]], manifest: str = ""
+) -> None:
     """A source folder: a packs.toml and the sample checks and tests it lists."""
     (root / "lint" / "rules").mkdir(parents=True, exist_ok=True)
     (root / "lint" / "rule-tests").mkdir(parents=True, exist_ok=True)

@@ -379,6 +379,7 @@ def test_init_rejects_the_checks_dir_when_it_is_outside_the_repo(
 
 
 def test_init_writes_the_source_and_the_lock_when_a_source_is_given(
+    *,
     fresh_repository: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -396,6 +397,7 @@ def test_init_writes_the_source_and_the_lock_when_a_source_is_given(
 
 
 def test_init_locks_the_root_when_called_below_a_nested_config(
+    *,
     fresh_repository: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -415,6 +417,7 @@ def test_init_locks_the_root_when_called_below_a_nested_config(
 
 
 def test_init_rejects_an_undeclared_source_when_config_exists(
+    *,
     fresh_repository: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -432,7 +435,7 @@ def test_init_rejects_an_undeclared_source_when_config_exists(
 
 
 def test_init_skips_locking_when_the_user_declines_a_retry(
-    fresh_repository: Path, source_url: str, monkeypatch: pytest.MonkeyPatch
+    *, fresh_repository: Path, source_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     (fresh_repository / ".rulepack.toml").write_text(
         f'[sources.team]\ngit = "{source_url}"\nref = "main"\n', encoding="utf-8"
@@ -445,6 +448,7 @@ def test_init_skips_locking_when_the_user_declines_a_retry(
 
 
 def test_init_writes_valid_toml_when_the_ref_contains_astral_unicode(
+    *,
     fresh_repository: Path,
     source_work: Path,
     source_url: str,
@@ -462,6 +466,7 @@ def test_init_writes_valid_toml_when_the_ref_contains_astral_unicode(
 
 
 def test_init_keeps_checks_dir_at_the_top_level_when_checks_and_sources_are_given(
+    *,
     fresh_repository: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -479,6 +484,7 @@ def test_init_keeps_checks_dir_at_the_top_level_when_checks_and_sources_are_give
 
 
 def test_init_rejects_the_source_when_it_has_no_ref(
+    *,
     fresh_repository: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -494,6 +500,7 @@ def test_init_rejects_the_source_when_it_has_no_ref(
 
 
 def test_init_rejects_the_sources_when_two_share_a_name(
+    *,
     fresh_repository: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -510,6 +517,7 @@ def test_init_rejects_the_sources_when_two_share_a_name(
 
 
 def test_init_finishes_the_lock_when_rerun_after_a_failed_fetch(
+    *,
     fresh_repository: Path,
     source_work: Path,
     tmp_path: Path,

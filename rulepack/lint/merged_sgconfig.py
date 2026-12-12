@@ -100,7 +100,7 @@ def collect_pack_checks(packs: list[Pack]) -> dict[str, PackCheck]:
 
 
 def resolve_pack_exclusions(
-    checks: dict[str, PackCheck], local_ids: set[str], overrides: PackOverrides
+    *, checks: dict[str, PackCheck], local_ids: set[str], overrides: PackOverrides
 ) -> dict[str, str]:
     if unknown := (set(overrides.disable) | overrides.severity.keys()) - checks.keys():
         raise ConfigError(
@@ -138,7 +138,9 @@ def render_pack_tests(checks: dict[str, PackCheck], selected: set[str]) -> list[
     for tests_dir, check_ids in sorted(check_ids_by_directory.items()):
         for path in list_rule_yaml(tests_dir):
             resolved = resolve_inside(
-                tests_dir, path.relative_to(tests_dir), "rule test"
+                root=tests_dir,
+                relative=path.relative_to(tests_dir),
+                field_label="rule test",
             )
             if cases := read_pack_test_cases(resolved, check_ids):
                 texts.append(yaml.safe_dump_all(case.body for case in cases))
@@ -157,7 +159,9 @@ def select_pack_rules(
 ) -> PackRuleSelection:
     checks = collect_pack_checks(packs)
     local_ids = {document.id for _, document in project_checks}
-    exclusions = resolve_pack_exclusions(checks, local_ids, overrides)
+    exclusions = resolve_pack_exclusions(
+        checks=checks, local_ids=local_ids, overrides=overrides
+    )
     for check_id in sorted(local_ids & checks.keys()):
         logger.info("lint: the repo's check %s replaces the pack check", check_id)
     return PackRuleSelection(

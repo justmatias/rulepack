@@ -44,7 +44,7 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
             output=arguments.output,
         )
     changed = list_changed_files(
-        config.git_root,
+        root=config.git_root,
         base_ref=arguments.base_ref,
         default_base_ref=config.values.changed.base_ref,
     )
@@ -122,6 +122,8 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     return arguments
 
 
+# rulepack.cli calls every command's main with argv as its first argument.
+# ast-grep-ignore: review-keyword-only-parameters
 def main(
     argv: list[str] | None = None,
     *,
