@@ -1,11 +1,10 @@
-import tomllib
 from collections.abc import Collection
 from pathlib import Path
 
 import tomlkit
 from pydantic import Field, ValidationError
 
-from rulepack.config import ConfigError, GitSource, StrictModel
+from rulepack.config import ConfigError, GitSource, StrictModel, read_toml
 from rulepack.utils import write_text_atomically
 
 LOCK_HEADER = "# Written by `rulepack packs lock`. Commit this file.\n\n"
@@ -49,8 +48,8 @@ def read_lock(path: Path) -> Lock:
     if not path.is_file():
         return Lock()
     try:
-        return Lock.model_validate(tomllib.loads(path.read_text(encoding="utf-8")))
-    except (tomllib.TOMLDecodeError, ValidationError) as error:
+        return Lock.model_validate(read_toml(path))
+    except ValidationError as error:
         raise ConfigError(f"{path}: {error}") from error
 
 

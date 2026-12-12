@@ -2,6 +2,8 @@
 
 rulepack reads `.rulepack.toml`, found by walking up from the current directory to the git root, so commands work from any folder in the repo. Paths in the file are relative to it. Unknown keys are an error, so a typo fails loudly instead of being ignored. The [configuration reference](reference.md#configuration) lists every key and its default.
 
+Save `.rulepack.toml`, `rulepack.lock` and pack manifests (`packs.toml`) as UTF-8. If a file contains invalid UTF-8, rulepack names the file and exits with code 2.
+
 A typical config:
 
 ```toml
