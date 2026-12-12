@@ -5,6 +5,7 @@ from .resolve import LOCK_FILE_NAME, read_toml, resolve_config
 from .settings import (
     GitSource,
     PackOverrides,
+    PackReference,
     PackSource,
     PathSource,
     ProjectConfig,
@@ -18,6 +19,7 @@ __all__ = [
     "ConfigError",
     "GitSource",
     "PackOverrides",
+    "PackReference",
     "PackSource",
     "PathSource",
     "ProjectConfig",

@@ -17,11 +17,17 @@ NAMES = st.lists(
 ).map(".".join)
 TEXT = st.text(st.characters(exclude_categories=["Cc", "Cs"]), max_size=10)
 TEXTS = st.lists(TEXT, max_size=3)
+# Each pack is `<source>/<pack>`: a source with no slash, then a nonempty pack name.
+PACK_PART = st.text(
+    st.characters(exclude_categories=["Cc", "Cs"], exclude_characters="/"),
+    max_size=10,
+)
+PACKS = st.lists(st.tuples(PACK_PART, PACK_PART.filter(bool)).map("/".join), max_size=3)
 PROJECT_CONFIGS = st.fixed_dictionaries(
     # The default checks_dir is relative, so the file always sets it.
     {"checks_dir": ABSOLUTE_PATHS},
     optional={
-        "packs": TEXTS,
+        "packs": PACKS,
         "sources": st.dictionaries(
             NAMES,
             st.one_of(

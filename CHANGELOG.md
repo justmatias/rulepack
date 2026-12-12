@@ -2,6 +2,37 @@
 
 <!-- version list -->
 
+## v0.29.3 (2026-12-11)
+
+### Bug Fixes
+
+- **engine**: Reject SARIF results without a region
+  ([#245](https://github.com/justmatias/rulepack/pull/245),
+  [`9acbd24`](https://github.com/justmatias/rulepack/commit/9acbd240f5b5cbe90e00b0079396cc45f3c361ed))
+
+### Continuous Integration
+
+- **bandit**: Report medium-severity findings
+  ([#241](https://github.com/justmatias/rulepack/pull/241),
+  [`ca5495c`](https://github.com/justmatias/rulepack/commit/ca5495c41a5370cfc80760b25fc92a54d829b5ff))
+
+### Refactoring
+
+- **lint**: Load packs and open the sgconfig in one call
+  ([#240](https://github.com/justmatias/rulepack/pull/240),
+  [`f8858d8`](https://github.com/justmatias/rulepack/commit/f8858d8bc10d27e9b16c254b074bcab1b81f3de2))
+
+- **lint**: Share local sgconfig discovery with pack sources
+  ([#242](https://github.com/justmatias/rulepack/pull/242),
+  [`9bebcdc`](https://github.com/justmatias/rulepack/commit/9bebcdc4e0af4f5668544acbe7ad723e082d8dad))
+
+### Testing
+
+- **lint**: Cover a pack source whose checks_dir is missing
+  ([#242](https://github.com/justmatias/rulepack/pull/242),
+  [`9bebcdc`](https://github.com/justmatias/rulepack/commit/9bebcdc4e0af4f5668544acbe7ad723e082d8dad))
+
+
 ## v0.29.2 (2026-12-11)
 
 ### Bug Fixes

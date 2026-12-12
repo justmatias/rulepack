@@ -83,7 +83,7 @@ def collect_pack_checks(packs: list[Pack]) -> dict[str, PackCheck]:
     """Every pack check by id; one id in two packs is an error."""
     checks: dict[str, PackCheck] = {}
     for pack in packs:
-        qualified = f"{pack.source}/{pack.name}"
+        qualified = pack.reference.qualified
         for check_id, document in pack.checks.items():
             if check_id in checks:
                 raise ConfigError(
