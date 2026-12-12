@@ -170,15 +170,20 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
         )
     else:
         update = set(select_git_sources(config, arguments.sources))
-        if arguments.dry_run:
-            sys.stdout.write(render_update_preview(config, update))
-            return 0
+        previous = read_lock(config.lock_file)
         lock = lock_sources(
             config=config,
             update=update,
-            previous=read_lock(config.lock_file),
+            previous=previous,
             selected_only=bool(arguments.sources),
         )
+        if arguments.dry_run:
+            sys.stdout.write(
+                render_update_preview(
+                    config=config, sources=update, previous=previous, proposed=lock
+                )
+            )
+            return 0
     load_proposed_packs(config, lock)
     write_lock(config.lock_file, lock)
     logger.info("packs: locked %d source(s) in %s", len(lock.sources), config.lock_file)
