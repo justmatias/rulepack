@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from rulepack.errors import ConfigError
 
 from .project_paths import find_config_path, find_git_root
-from .settings import PathSource, ProjectConfig, ResolvedConfig, Source, StrictModel
+from .settings import Origin, PathSource, ProjectConfig, ResolvedConfig, StrictModel
 
 LOCK_FILE_NAME = "rulepack.lock"
 
@@ -18,15 +18,15 @@ def read_toml(path: Path) -> dict[str, object]:
         raise ConfigError(f"{path}: invalid TOML ({error})") from error
 
 
-def collect_sources(model: StrictModel, prefix: str = "") -> dict[str, Source]:
-    sources: dict[str, Source] = {}
+def collect_origins(model: StrictModel, prefix: str = "") -> dict[str, Origin]:
+    origins: dict[str, Origin] = {}
     for name, value in model:
         key = f"{prefix}{name}"
         if isinstance(value, StrictModel):
-            sources.update(collect_sources(value, f"{key}."))
+            origins.update(collect_origins(value, f"{key}."))
         else:
-            sources[key] = "file" if name in model.model_fields_set else "default"
-    return sources
+            origins[key] = "file" if name in model.model_fields_set else "default"
+    return origins
 
 
 def resolve_path(path: Path, base: Path) -> Path:
@@ -57,7 +57,7 @@ def resolve_config(
     project_config = validate(
         read_toml(config_file) if config_file else {}, str(config_file)
     )
-    sources = collect_sources(project_config)
+    origins = collect_origins(project_config)
     project_config.checks_dir = resolve_path(project_config.checks_dir, root)
     project_config.fixtures.invalid = [
         resolve_path(path, root) for path in project_config.fixtures.invalid
@@ -69,7 +69,7 @@ def resolve_config(
             )
     if checks_dir is not None:
         project_config.checks_dir = resolve_path(checks_dir, current_directory)
-        sources["checks_dir"] = "flag"
+        origins["checks_dir"] = "flag"
 
     return ResolvedConfig(
         root=root,
@@ -77,5 +77,5 @@ def resolve_config(
         file=config_file,
         lock_file=root / LOCK_FILE_NAME,
         values=project_config,
-        sources=sources,
+        origins=origins,
     )

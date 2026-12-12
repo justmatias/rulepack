@@ -17,7 +17,7 @@ def test_config_uses_defaults_when_file_is_missing(git_repository: Path) -> None
     assert config.file is None
     assert config.root == git_repository
     assert config.values.checks_dir == git_repository / "lint"
-    assert set(config.sources.values()) == {"default"}
+    assert set(config.origins.values()) == {"default"}
 
 
 def test_config_reads_rulepack_toml_when_it_exists(
@@ -29,9 +29,9 @@ def test_config_reads_rulepack_toml_when_it_exists(
 
     assert config.values.checks_dir == git_repository / "checks"
     assert config.values.scan.exclude == ["generated/**"]
-    assert config.sources["checks_dir"] == "file"
-    assert config.sources["scan.exclude"] == "file"
-    assert config.sources["scan.extensions"] == "default"
+    assert config.origins["checks_dir"] == "file"
+    assert config.origins["scan.exclude"] == "file"
+    assert config.origins["scan.extensions"] == "default"
 
 
 def test_invalid_fixtures_resolve_against_config_file_when_they_are_relative(
@@ -71,7 +71,7 @@ def test_checks_dir_comes_from_flag_when_file_also_sets_it(
     config = resolve_config(checks_dir=Path("other"))
 
     assert config.values.checks_dir == git_repository / "other"
-    assert config.sources["checks_dir"] == "flag"
+    assert config.origins["checks_dir"] == "flag"
 
 
 def test_checks_dir_uses_home_when_flag_starts_with_tilde(git_repository: Path) -> None:

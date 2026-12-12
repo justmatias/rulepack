@@ -40,7 +40,7 @@ def display_value(value: object, root: Path) -> object:
 def describe(config: ResolvedConfig) -> ConfigDescription:
     values = config.values.model_dump()
     settings: dict[str, SettingDescription] = {}
-    for key, source in config.sources.items():
+    for key, source in config.origins.items():
         value = values
         for name in key.split("."):
             value = value[name]

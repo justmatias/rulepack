@@ -13,7 +13,7 @@ from pydantic import (
     model_validator,
 )
 
-Source = Literal["default", "file", "flag"]
+Origin = Literal["default", "file", "flag"]
 
 
 class StrictModel(BaseModel):
@@ -135,4 +135,6 @@ class ResolvedConfig(StrictModel):
     # rulepack.lock, next to the config file.
     lock_file: Path
     values: ProjectConfig
-    sources: dict[str, Source]
+    origins: dict[str, Origin] = Field(
+        description="Where each setting came from, keyed by dotted setting name."
+    )
