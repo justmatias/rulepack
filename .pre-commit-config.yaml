@@ -82,6 +82,7 @@ repos:
           - types-pyyaml==6.0.12.20261122
 
   # rulepack lints itself with this checkout's code and the packs in .rulepack.toml.
+  # CI skips rulepack-lint and rulepack-rules here and runs them in the rulepack job.
   - repo: local
     hooks:
       - id: import-linter

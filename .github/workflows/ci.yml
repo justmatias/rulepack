@@ -25,10 +25,45 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      # The rulepack job runs rulepack on this repo once; its hooks are for commits.
       - name: Run pre-commit on all files
         env:
-          SKIP: no-commit-to-branch
+          SKIP: no-commit-to-branch,rulepack-lint,rulepack-rules
         run: uv run poe lint
+
+  # rulepack lints itself with the packs pinned in rulepack.lock: the rule tests,
+  # the scan and the invalid fixtures. A failure means a finding in this repo or
+  # a pack that fails its own tests at the pinned commit.
+  rulepack:
+    name: Rulepack lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-python-env
+        with:
+          python-version: "3.12"
+
+      # rulepack reads a locked commit already in this cache without the network.
+      - name: Cache the locked pack sources
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/rulepack/sources
+          key: rulepack-sources-${{ hashFiles('rulepack.lock') }}
+
+      - name: Run rulepack lint
+        id: lint
+        run: uv run rulepack lint --sarif "$RUNNER_TEMP/rulepack.sarif"
+
+      # Findings fail the lint step but still write a report. An ast-grep error
+      # writes none, so this step fails too.
+      - name: Validate the SARIF report against the 2.1.0 schema
+        if: ${{ !cancelled() && steps.lint.outcome != 'skipped' }}
+        run: >-
+          uvx --from check-jsonschema==0.39.0 check-jsonschema
+          --schemafile https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json
+          "$RUNNER_TEMP/rulepack.sarif"
 
   release-owned-files:
     name: Release-owned files
@@ -66,22 +101,6 @@ jobs:
       - name: Test installed wheel
         if: matrix.python-version == '3.12'
         run: uv run pytest -m slow
-
-      # The lint job covers the findings; this checks the report's format, so
-      # exit 1 (findings) passes. An ast-grep error or crash also exits 1 but
-      # leaves no report, so the next step fails.
-      - name: Write a SARIF report of this repo
-        if: matrix.python-version == '3.12'
-        run: >-
-          uv run rulepack lint --only scan --sarif "$RUNNER_TEMP/rulepack.sarif"
-          || test $? -eq 1
-
-      - name: Validate the SARIF report against the 2.1.0 schema
-        if: matrix.python-version == '3.12'
-        run: >-
-          uvx --from check-jsonschema==0.39.0 check-jsonschema
-          --schemafile https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json
-          "$RUNNER_TEMP/rulepack.sarif"
 
   # rulepack parses ast-grep's output, so test both ends of the supported range.
   ast-grep:
@@ -214,7 +233,7 @@ jobs:
     name: Versioning
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [lint, tests, ast-grep, docs, portability, security]
+    needs: [lint, rulepack, tests, ast-grep, docs, portability, security]
     # semantic-release reads the squash commits on main, so parallel pull
     # requests never compete for the same version. It pushes the release commit
     # with GH_TOKEN, which the main ruleset lets bypass the pull request rule.
