@@ -185,6 +185,7 @@ def _declare_missing_fixture(declare_invalid_fixture: Callable[[str], None]) -> 
 
 @pytest.fixture
 def _declare_root_fixture(
+    *,
     lint_sandbox: Path,
     sample_error_file: Path,
     declare_invalid_fixture: Callable[[str], None],
@@ -213,7 +214,7 @@ def _write_sgconfig_without_tests_to_checks_dir(lint_sandbox: Path) -> None:
 
 @pytest.fixture(params=["consumer", "source"])
 def sgconfig_without_test_directory(
-    request: pytest.FixtureRequest, path_consumer: Path, source_work: Path
+    *, request: pytest.FixtureRequest, path_consumer: Path, source_work: Path
 ) -> Path:
     """The consumer's or the pack source's sgconfig path."""
     root = path_consumer if request.param == "consumer" else source_work
@@ -306,6 +307,7 @@ def sarif_path(lint_sandbox: Path) -> Path:
 
 @pytest.fixture
 def run_sarif_lint(
+    *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     lint_sandbox: Path,
     sarif_path: Path,
@@ -344,7 +346,7 @@ def _write_function_rule(request: pytest.FixtureRequest, lint_sandbox: Path) -> 
 
 @pytest.fixture
 def _copy_findings_to_non_ascii_path(
-    lint_sandbox: Path, sample_error_file: Path, sample_warning_file: Path
+    *, lint_sandbox: Path, sample_error_file: Path, sample_warning_file: Path
 ) -> None:
     folder = lint_sandbox / "valid" / "módulo"
     folder.mkdir()
@@ -451,7 +453,7 @@ def lint_source_packs(
 
 @pytest.fixture
 def _list_missing_check(source_work: Path) -> None:
-    write_source(source_work, {"python-core": ["sample-error"], "core": []})
+    write_source(root=source_work, packs={"python-core": ["sample-error"], "core": []})
     manifest = source_work / "packs.toml"
     manifest.write_text(
         manifest.read_text(encoding="utf-8").replace(
@@ -488,7 +490,9 @@ def _mark_unlisted_check_private(
     source_work: Path,
 ) -> None:
     write_source(
-        source_work, {"python-core": ["sample-error"]}, 'private = ["sample-warning"]\n'
+        root=source_work,
+        packs={"python-core": ["sample-error"]},
+        manifest='private = ["sample-warning"]\n',
     )
 
 
@@ -540,7 +544,9 @@ def _require_examples(source_work: Path) -> None:
 
 @pytest.fixture
 def _export_check_without_tests(source_work: Path) -> None:
-    write_source(source_work, {"python-core": ["sample-error", "sample-warning"]})
+    write_source(
+        root=source_work, packs={"python-core": ["sample-error", "sample-warning"]}
+    )
     (source_work / "lint" / "rule-tests" / "sample-warning-test.yml").unlink()
 
 

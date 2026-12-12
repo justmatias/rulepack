@@ -19,6 +19,7 @@ def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
 
 
 def test_lock_leaves_the_file_unchanged_when_run_twice(
+    *,
     locked_consumer: Path,
     lock_text: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -31,6 +32,7 @@ def test_lock_leaves_the_file_unchanged_when_run_twice(
 
 @pytest.mark.usefixtures("_push_new_source_commit")
 def test_lock_keeps_the_pin_when_the_branch_moves(
+    *,
     locked_consumer: Path,
     lock_text: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -43,6 +45,7 @@ def test_lock_keeps_the_pin_when_the_branch_moves(
 
 @pytest.mark.usefixtures("_push_new_source_commit")
 def test_update_moves_the_pin_when_the_branch_has_a_new_commit(
+    *,
     locked_consumer: Path,
     source_work: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -57,14 +60,15 @@ def test_update_moves_the_pin_when_the_branch_has_a_new_commit(
 
 
 def test_update_previews_selected_rule_changes_when_the_branch_moves(
+    *,
     consumer: Path,
     source_work: Path,
     tmp_path: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     write_source(
-        source_work,
-        {"python-core": ["sample-error"], "retired": ["sample-warning"]},
+        root=source_work,
+        packs={"python-core": ["sample-error"], "retired": ["sample-warning"]},
     )
     publish_source(source_work, tmp_path / "source.git")
     config = consumer / ".rulepack.toml"
@@ -81,8 +85,8 @@ def test_update_previews_selected_rule_changes_when_the_branch_moves(
     before = [path.read_bytes() for path in project_files]
 
     write_source(
-        source_work,
-        {"python-core": ["sample-error", "sample-warning"], "unselected": []},
+        root=source_work,
+        packs={"python-core": ["sample-error", "sample-warning"], "unselected": []},
     )
     rule = source_work / "lint" / "rules" / "sample-error.yml"
     rule.write_text(
@@ -110,6 +114,7 @@ def test_update_previews_selected_rule_changes_when_the_branch_moves(
 
 
 def test_update_reports_the_selected_pack_missing_when_the_manifest_is_deleted(
+    *,
     locked_consumer: Path,
     source_work: Path,
     tmp_path: Path,
@@ -143,6 +148,7 @@ def test_update_fails_when_the_named_source_is_not_a_git_source(
 
 
 def test_update_skips_path_sources_when_no_source_is_named(
+    *,
     locked_consumer: Path,
     source_work: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -159,6 +165,7 @@ def test_update_skips_path_sources_when_no_source_is_named(
 
 
 def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(
+    *,
     locked_consumer: Path,
     source_work: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -240,6 +247,7 @@ def test_list_fetches_the_locked_commit_when_no_ref_points_at_it(
 
 
 def test_list_reports_no_commit_when_a_locked_source_became_a_path(
+    *,
     locked_consumer: Path,
     source_work: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -257,6 +265,7 @@ def test_list_reports_no_commit_when_a_locked_source_became_a_path(
 
 
 def test_update_ignores_unselected_sources_when_given_a_name(
+    *,
     locked_consumer: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -273,6 +282,7 @@ def test_update_ignores_unselected_sources_when_given_a_name(
 
 
 def test_list_rejects_the_lock_when_the_commit_is_a_mutable_ref(
+    *,
     locked_consumer: Path,
     lock_text: str,
     source_work: Path,
@@ -289,6 +299,7 @@ def test_list_rejects_the_lock_when_the_commit_is_a_mutable_ref(
 
 
 def test_lock_cleans_staging_when_clone_fails(
+    *,
     consumer: Path,
     cache_directory: Path,
     tmp_path: Path,
@@ -306,6 +317,7 @@ def test_lock_cleans_staging_when_clone_fails(
 
 
 def test_list_prints_packs_and_checks_when_json_is_not_set(
+    *,
     path_consumer: Path,
     source_work: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -342,6 +354,7 @@ def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
 
 @pytest.mark.usefixtures("_write_empty_lock", "_install_read_text_spy")
 def test_reads_lock_once_when_previewing_pack_changes(
+    *,
     pack_change_command: str,
     consumer: Path,
     lock_file: Path,
@@ -358,6 +371,7 @@ def test_reads_lock_once_when_previewing_pack_changes(
 
 @pytest.mark.usefixtures("_write_empty_lock", "_install_read_text_spy")
 def test_reads_lock_once_when_locking_sources(
+    *,
     lock_command: list[str],
     consumer: Path,
     lock_file: Path,

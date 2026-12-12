@@ -32,6 +32,7 @@ def test_config_command_reports_sources_when_flags_and_file_are_set(
 
 
 def test_command_exits_with_message_when_config_is_invalid(
+    *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     write_config: Callable[..., Path],
     git_repository: Path,
@@ -134,6 +135,7 @@ def test_config_prints_none_when_there_are_no_rules(
 
 
 def test_config_explains_why_a_rule_is_inactive_when_its_severity_is_off(
+    *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     git_repository: Path,
     write_rule: Callable[..., None],
@@ -152,6 +154,7 @@ def test_config_explains_why_a_rule_is_inactive_when_its_severity_is_off(
 
 
 def test_config_names_the_file_when_a_document_has_no_id(
+    *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     git_repository: Path,
     write_rule: Callable[..., None],
@@ -169,6 +172,7 @@ def test_config_names_the_file_when_a_document_has_no_id(
 
 
 def test_config_fails_when_ast_grep_rejects_a_rule(
+    *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     git_repository: Path,
     write_rule: Callable[..., None],
@@ -211,7 +215,7 @@ def test_config_fails_when_the_sgconfig_is_not_a_mapping(
 
 @pytest.mark.usefixtures("_patch_tool_directories", "_change_to_git_repository")
 def test_config_fails_when_ast_grep_is_not_installed(
-    write_rule: Callable[..., None], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    *, write_rule: Callable[..., None], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setenv("PATH", str(tmp_path))
     write_rule("id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n")
@@ -221,6 +225,7 @@ def test_config_fails_when_ast_grep_is_not_installed(
 
 
 def test_config_command_shows_packs_as_source_slash_pack_when_packs_are_selected(
+    *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     write_config: Callable[..., Path],
     git_repository: Path,
@@ -238,6 +243,7 @@ def test_config_command_shows_packs_as_source_slash_pack_when_packs_are_selected
 
 @pytest.mark.usefixtures("_stub_unrecognized_inspect_output")
 def test_config_fails_when_ast_grep_rule_inspection_output_is_unrecognized(
+    *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     git_repository: Path,
     write_rule: Callable[..., None],
