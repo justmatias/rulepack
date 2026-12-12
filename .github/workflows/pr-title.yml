@@ -7,13 +7,25 @@ on:
     types: [opened, synchronize, reopened, edited]
 
 permissions:
-  pull-requests: read
+  contents: read
 
 jobs:
   pr-title:
     name: Conventional PR title
     runs-on: ubuntu-latest
     steps:
-      - uses: amannn/action-semantic-pull-request@v6
+      - uses: actions/checkout@v7
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-python-env
+        with:
+          python-version: '3.12'
+
+      # The title becomes the squash commit on main, so it gets the same
+      # commitlint hook as local commit messages.
+      - name: Lint the title with the commit-msg hook
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/pr-title"
+          uv run --frozen pre-commit run commitlint --hook-stage commit-msg --commit-msg-filename "$RUNNER_TEMP/pr-title"

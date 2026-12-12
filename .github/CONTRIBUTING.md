@@ -42,7 +42,7 @@ Run `uv run poe docs` for a strict build or `uv run poe docs-serve` for a live p
 
 ## Commits and pull request titles
 
-Commit subjects and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope)!: summary`, in the imperative mood, at most 72 characters, with no trailing period. The `commit-msg` hook checks commit subjects, and the `PR title` workflow checks titles. If you cloned before the hook existed, run `uv run pre-commit install` again.
+Commit subjects and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope)!: summary`, in the imperative mood, at most 72 characters, with no trailing period. The `commit-msg` hook runs [commitlint](https://commitlint.js.org/) with [`.commitlintrc.yaml`](../.commitlintrc.yaml) on each commit message, and the `PR title` workflow runs the same hook on the title. If you cloned before the hook existed, run `uv run pre-commit install` again.
 
 Pull requests are squash-merged, so the title becomes the commit on `main` and decides the release (below). Write it for the changelog: say what changes for someone using rulepack.
 
