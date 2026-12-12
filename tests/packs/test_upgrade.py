@@ -6,7 +6,7 @@ import pytest
 
 from tests import write_source
 
-from .helpers import clear_selection, read_pin
+from .helpers import read_pin
 
 
 def test_upgrade_moves_to_the_newest_stable_version_when_ref_is_a_version(
@@ -245,23 +245,32 @@ def test_upgrade_prints_a_removed_pack_when_the_selection_is_a_wildcard(
     ]
 
 
-def test_upgrade_prints_every_rule_as_added_when_the_old_pin_has_no_manifest(
+def test_upgrade_keeps_project_files_when_the_old_pack_is_malformed(
     *,
-    consumer: Path,
-    source_work: Path,
+    publish_old_pin: Callable[[str | None], str],
     publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
+    read_project_files: Callable[[], list[bytes]],
     upgrade: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    clear_selection(consumer)
-    (source_work / "packs.toml").unlink()
-    old = publish_tag("v1.0.0")
-    lock_at_ref("v1.0.0")
-    config = consumer / ".rulepack.toml"
-    config.write_text(
-        config.read_text().replace("packs = []", 'packs = ["team/python-core"]')
-    )
-    write_source(root=source_work, packs={"python-core": ["sample-error"]})
+    publish_old_pin('[packs.python-core]\nchecks = ["missing"]\n')
+    publish_tag("v2.0.0")
+    before = read_project_files()
+
+    completed = upgrade()
+
+    assert completed.returncode != 0
+    assert "is missing check 'missing'" in completed.stderr
+    assert read_project_files() == before
+
+
+def test_upgrade_prints_every_rule_as_added_when_the_old_pin_lacks_the_pack(
+    *,
+    old_manifest: str | None,
+    publish_old_pin: Callable[[str | None], str],
+    publish_tag: Callable[[str], str],
+    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    old = publish_old_pin(old_manifest)
     new = publish_tag("v2.0.0")
 
     completed = upgrade("--dry-run")

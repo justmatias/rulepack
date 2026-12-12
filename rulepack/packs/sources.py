@@ -23,7 +23,7 @@ from rulepack.sgconfig import (
 
 from .fetch import fetch_commit, resolve_ref
 from .lock import Lock, LockEntry, read_lock
-from .manifest import Manifest, load_manifest, resolve_inside
+from .manifest import MANIFEST_FILE_NAME, Manifest, load_manifest, resolve_inside
 
 
 class Pack(StrictModel):
@@ -204,6 +204,39 @@ def group_selected_packs(config: ResolvedConfig) -> dict[str, list[PackReference
     return by_source
 
 
+def build_selected_packs(
+    *,
+    references: list[PackReference],
+    catalog: SourceCatalog,
+    commit: str | None = None,
+) -> list[Pack]:
+    return [
+        build_pack(reference=reference, catalog=catalog, commit=commit)
+        for reference in expand_pack_references(references, catalog.manifest)
+    ]
+
+
+def load_previous_packs(
+    *, references: list[PackReference], entry: LockEntry | None
+) -> dict[PackReference, Pack]:
+    """The selected packs at the old pin, skipping any that commit lacks."""
+    if entry is None or not references:
+        return {}
+    root = fetch_commit(entry.git, entry.commit)
+    if not (root / MANIFEST_FILE_NAME).exists():
+        return {}
+    catalog = load_source_catalog(root)
+    available = [
+        reference
+        for reference in references
+        if reference.name == ALL_PACKS or reference.name in catalog.manifest.packs
+    ]
+    return {
+        pack.reference: pack
+        for pack in build_selected_packs(references=available, catalog=catalog)
+    }
+
+
 def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]:
     """The selected packs at the pins in `lock`, or in the lock file by default.
 
@@ -221,7 +254,8 @@ def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]:
         )
         catalog = load_source_catalog(resolved.root)
         packs.extend(
-            build_pack(reference=reference, catalog=catalog, commit=resolved.commit)
-            for reference in expand_pack_references(references, catalog.manifest)
+            build_selected_packs(
+                references=references, catalog=catalog, commit=resolved.commit
+            )
         )
     return packs

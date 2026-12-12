@@ -12,7 +12,7 @@ from tests import (
     write_source,
 )
 
-from .helpers import UnbuildablePack, read_pin
+from .helpers import UnbuildablePack, clear_selection, read_pin
 
 
 @pytest.fixture
@@ -57,6 +57,37 @@ def lock_at_ref(
         assert completed.returncode == 0, completed.stderr
 
     return lock
+
+
+@pytest.fixture(params=[None, '[packs.other]\nchecks = ["sample-error"]\n'])
+def old_manifest(request: pytest.FixtureRequest) -> str | None:
+    return request.param
+
+
+@pytest.fixture
+def publish_old_pin(
+    *,
+    consumer: Path,
+    source_work: Path,
+    publish_tag: Callable[[str], str],
+    lock_at_ref: Callable[[str], None],
+) -> Callable[[str | None], str]:
+    def publish(manifest: str | None) -> str:
+        clear_selection(consumer)
+        if manifest is None:
+            (source_work / "packs.toml").unlink()
+        else:
+            write_source(root=source_work, packs={}, manifest=manifest)
+        old = publish_tag("v1.0.0")
+        lock_at_ref("v1.0.0")
+        config = consumer / ".rulepack.toml"
+        config.write_text(
+            config.read_text().replace("packs = []", 'packs = ["team/python-core"]')
+        )
+        write_source(root=source_work, packs={"python-core": ["sample-error"]})
+        return old
+
+    return publish
 
 
 @pytest.fixture

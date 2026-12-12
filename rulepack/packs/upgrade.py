@@ -4,14 +4,13 @@ from typing import NamedTuple
 
 from pydantic import Field
 
-from rulepack.config import GitSource, PackReference, ResolvedConfig, StrictModel
+from rulepack.config import GitSource, ResolvedConfig, StrictModel
 
-from .checks import load_proposed_packs
 from .edits import edit_config, update_refs
 from .fetch import fetch_clone, list_ref_names, read_commit_id
 from .lock import Lock, read_lock, write_lock
-from .preview import render_source_changes
-from .sources import Pack, group_selected_packs, lock_sources
+from .preview import compare_sources
+from .sources import lock_sources
 
 VERSION_PATTERN = re.compile(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?")
 
@@ -82,27 +81,7 @@ def plan_upgrade(
     )
 
 
-def render_upgrade(
-    *,
-    plan: UpgradePlan,
-    previous: Lock,
-    proposed: Lock,
-    proposed_packs: dict[PackReference, Pack],
-) -> str:
-    """The changed sources as a Markdown list, ready for a PR description."""
-    selected = group_selected_packs(plan.config)
-    lines = [
-        line
-        for name in sorted(plan.pins)
-        if previous.sources.get(name) != proposed.sources[name]
-        for line in render_source_changes(
-            source=name,
-            references=selected.get(name, []),
-            old_entry=previous.sources.get(name),
-            new_entry=proposed.sources[name],
-            proposed=proposed_packs,
-        )
-    ]
+def render_upgrade(lines: list[str]) -> str:
     if not lines:
         return "Nothing to upgrade.\n"
     return "".join(re.sub(r"^( *)", r"\1- ", line) + "\n" for line in lines)
@@ -122,10 +101,13 @@ def upgrade_sources(
         selected_only=True,
         pins=plan.pins,
     )
-    proposed_packs = load_proposed_packs(plan.config, proposed)
-    rendered = render_upgrade(
-        plan=plan, previous=previous, proposed=proposed, proposed_packs=proposed_packs
+    changed = {
+        name for name in sources if previous.sources.get(name) != proposed.sources[name]
+    }
+    lines = compare_sources(
+        config=plan.config, sources=changed, previous=previous, proposed=proposed
     )
+    rendered = render_upgrade(lines)
     if dry_run:
         return rendered
     # Config first: after a crash, a rerun sees the old lock and reports every change.

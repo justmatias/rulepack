@@ -1,35 +1,14 @@
 from rulepack.config import PackReference, ResolvedConfig
 
 from .checks import load_proposed_packs
-from .fetch import fetch_commit
-from .lock import LockEntry, read_lock
-from .manifest import MANIFEST_FILE_NAME
+from .lock import Lock, LockEntry, read_lock
 from .sources import (
     ALL_PACKS,
     Pack,
-    build_pack,
-    expand_pack_references,
     group_selected_packs,
-    load_source_catalog,
+    load_previous_packs,
     lock_sources,
 )
-
-
-def load_previous_packs(
-    *, references: list[PackReference], entry: LockEntry | None
-) -> dict[PackReference, Pack]:
-    """The selected packs at the old pin, skipping any that commit lacks."""
-    if entry is None or not references:
-        return {}
-    root = fetch_commit(entry.git, entry.commit)
-    if not (root / MANIFEST_FILE_NAME).exists():
-        return {}
-    catalog = load_source_catalog(root)
-    return {
-        reference: build_pack(reference=reference, catalog=catalog)
-        for reference in expand_pack_references(references, catalog.manifest)
-        if reference.name in catalog.manifest.packs
-    }
 
 
 def render_pack_changes(
@@ -59,37 +38,32 @@ def render_pack_changes(
     return [heading, *details]
 
 
-def render_source_changes(
-    *,
-    source: str,
-    references: list[PackReference],
-    old_entry: LockEntry | None,
-    new_entry: LockEntry,
-    proposed: dict[PackReference, Pack],
-) -> list[str]:
+def render_pin_heading(
+    *, source: str, old_entry: LockEntry | None, new_entry: LockEntry
+) -> str:
     old_label = old_entry.commit if old_entry else "(unlocked)"
     new_label = new_entry.commit
     if old_entry and old_entry.ref != new_entry.ref:
         old_label = f"{old_entry.ref} ({old_label})"
         new_label = f"{new_entry.ref} ({new_label})"
-    lines = [f"{source}: {old_label} -> {new_label}"]
-    new_packs = {
-        reference: pack
-        for reference, pack in proposed.items()
-        if reference.source == source
-    }
-    old_packs = (
-        new_packs
-        if old_entry == new_entry
-        else load_previous_packs(references=references, entry=old_entry)
-    )
+    return f"{source}: {old_label} -> {new_label}"
+
+
+def render_source_changes(
+    *,
+    heading: str,
+    references: list[PackReference],
+    previous: dict[PackReference, Pack],
+    proposed: dict[PackReference, Pack],
+) -> list[str]:
+    lines = [heading]
     named = [reference for reference in references if reference.name != ALL_PACKS]
-    for reference in dict.fromkeys([*named, *old_packs, *new_packs]):
+    for reference in dict.fromkeys([*named, *previous, *proposed]):
         lines.extend(
             render_pack_changes(
                 reference=reference,
-                previous=old_packs.get(reference),
-                proposed=new_packs.get(reference),
+                previous=previous.get(reference),
+                proposed=proposed.get(reference),
             )
         )
     return lines
@@ -99,21 +73,44 @@ def render_update_preview(config: ResolvedConfig, sources: set[str]) -> str:
     if not sources:
         return "No git sources to update.\n"
 
-    selected = group_selected_packs(config)
     previous = read_lock(config.lock_file)
     proposed = lock_sources(
         config=config, update=sources, previous=previous, selected_only=True
     )
+    lines = compare_sources(
+        config=config, sources=sources, previous=previous, proposed=proposed
+    )
+    return "\n".join(lines) + "\n"
+
+
+def compare_sources(
+    *, config: ResolvedConfig, sources: set[str], previous: Lock, proposed: Lock
+) -> list[str]:
+    selected = group_selected_packs(config)
     proposed_packs = load_proposed_packs(config, proposed)
     lines = []
     for source in sorted(sources):
+        references = selected.get(source, [])
+        old_entry = previous.sources.get(source)
+        new_entry = proposed.sources[source]
+        new_packs = {
+            reference: pack
+            for reference, pack in proposed_packs.items()
+            if reference.source == source
+        }
+        old_packs = (
+            new_packs
+            if old_entry == new_entry
+            else load_previous_packs(references=references, entry=old_entry)
+        )
         lines.extend(
             render_source_changes(
-                source=source,
-                references=selected.get(source, []),
-                old_entry=previous.sources.get(source),
-                new_entry=proposed.sources[source],
-                proposed=proposed_packs,
+                heading=render_pin_heading(
+                    source=source, old_entry=old_entry, new_entry=new_entry
+                ),
+                references=references,
+                previous=old_packs,
+                proposed=new_packs,
             )
         )
-    return "\n".join(lines) + "\n"
+    return lines
