@@ -199,12 +199,13 @@ def publish_manifest(
     tmp_path: Path,
     source_work: Path,
     source_url: str,  # pylint: disable=unused-argument  # the remote exists first
-) -> Callable[[str], None]:
-    """Push a source commit whose packs.toml is `manifest`."""
+) -> Callable[[str], str]:
+    """Push a source commit whose packs.toml is `manifest`; return the commit."""
 
-    def publish(manifest: str) -> None:
+    def publish(manifest: str) -> str:
         write_source(root=source_work, packs={}, manifest=manifest)
         publish_source(source_work, tmp_path / "source.git")
+        return read_head_commit(source_work)
 
     return publish
 
@@ -213,18 +214,53 @@ def publish_manifest(
     params=[["update"], ["update", "--dry-run"], ["upgrade"], ["upgrade", "--dry-run"]],
     ids=" ".join,
 )
+def pin_moving_arguments(request: pytest.FixtureRequest) -> list[str]:
+    return request.param
+
+
+@pytest.fixture
 def run_pin_moving_command(
     *,
-    request: pytest.FixtureRequest,
+    pin_moving_arguments: list[str],
     locked_consumer: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> Callable[[], subprocess.CompletedProcess[str]]:
     """Run a command that moves the pin, in a consumer locked to the current head."""
 
     def run() -> subprocess.CompletedProcess[str]:
-        return run_rulepack("packs", *request.param, working_directory=locked_consumer)
+        return run_rulepack(
+            "packs", *pin_moving_arguments, working_directory=locked_consumer
+        )
 
     return run
+
+
+@pytest.fixture
+def pin_manifest(
+    *,
+    locked_consumer: Path,
+    lock_text: str,
+    source_work: Path,
+    publish_manifest: Callable[[str], str],
+) -> Callable[[str], str]:
+    """Publish `manifest` and lock its commit unchecked, as an older release could."""
+
+    def pin(manifest: str) -> str:
+        locked = read_head_commit(source_work)
+        commit = publish_manifest(manifest)
+        (locked_consumer / "rulepack.lock").write_text(
+            lock_text.replace(locked, commit), encoding="utf-8"
+        )
+        return commit
+
+    return pin
+
+
+@pytest.fixture
+def unbuildable_pin(
+    pin_manifest: Callable[[str], str], unbuildable_pack: UnbuildablePack
+) -> str:
+    return pin_manifest(unbuildable_pack.manifest)
 
 
 @pytest.fixture(params=["update", "upgrade"])

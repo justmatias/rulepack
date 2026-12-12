@@ -217,12 +217,9 @@ def build_selected_packs(
 
 
 def load_previous_packs(
-    *, references: list[PackReference], entry: LockEntry | None
+    *, references: list[PackReference], root: Path
 ) -> dict[PackReference, Pack]:
-    """The selected packs at the old pin, skipping any that commit lacks."""
-    if entry is None or not references:
-        return {}
-    root = fetch_commit(entry.git, entry.commit)
+    """The selected packs in the old pin's checkout at `root`, skipping any it lacks."""
     if not (root / MANIFEST_FILE_NAME).exists():
         return {}
     catalog = load_source_catalog(root)

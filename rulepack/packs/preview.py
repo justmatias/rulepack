@@ -1,6 +1,7 @@
-from rulepack.config import PackReference, ResolvedConfig
+from rulepack.config import ConfigError, PackReference, ResolvedConfig
 
 from .checks import load_proposed_packs
+from .fetch import fetch_commit
 from .lock import Lock, LockEntry, read_lock
 from .sources import (
     ALL_PACKS,
@@ -69,6 +70,19 @@ def render_source_changes(
     return lines
 
 
+def render_proposed_packs(
+    *, heading: str, error: ConfigError, proposed: dict[PackReference, Pack]
+) -> list[str]:
+    """The proposed checks, for an old pin whose packs cannot be built to compare."""
+    lines = [heading, f"  rule diff unavailable: {error}"]
+    for reference, pack in proposed.items():
+        lines.extend([
+            f"  {reference.qualified}:",
+            f"    checks: {', '.join(sorted(pack.checks))}",
+        ])
+    return lines
+
+
 def render_update_preview(config: ResolvedConfig, sources: set[str]) -> str:
     if not sources:
         return "No git sources to update.\n"
@@ -88,29 +102,47 @@ def compare_sources(
 ) -> list[str]:
     selected = group_selected_packs(config)
     proposed_packs = load_proposed_packs(config, proposed)
-    lines = []
-    for source in sorted(sources):
-        references = selected.get(source, [])
-        old_entry = previous.sources.get(source)
-        new_entry = proposed.sources[source]
-        new_packs = {
-            reference: pack
-            for reference, pack in proposed_packs.items()
-            if reference.source == source
-        }
-        old_packs = (
-            new_packs
-            if old_entry == new_entry
-            else load_previous_packs(references=references, entry=old_entry)
+    return [
+        line
+        for source in sorted(sources)
+        for line in compare_source(
+            source=source,
+            references=selected.get(source, []),
+            old_entry=previous.sources.get(source),
+            new_entry=proposed.sources[source],
+            proposed={
+                reference: pack
+                for reference, pack in proposed_packs.items()
+                if reference.source == source
+            },
         )
-        lines.extend(
-            render_source_changes(
-                heading=render_pin_heading(
-                    source=source, old_entry=old_entry, new_entry=new_entry
-                ),
-                references=references,
-                previous=old_packs,
-                proposed=new_packs,
+    ]
+
+
+def compare_source(
+    *,
+    source: str,
+    references: list[PackReference],
+    old_entry: LockEntry | None,
+    new_entry: LockEntry,
+    proposed: dict[PackReference, Pack],
+) -> list[str]:
+    heading = render_pin_heading(
+        source=source, old_entry=old_entry, new_entry=new_entry
+    )
+    if old_entry == new_entry:
+        previous = proposed
+    elif old_entry is None or not references:
+        previous = {}
+    else:
+        # Outside the handler, so a git failure still stops the command.
+        root = fetch_commit(old_entry.git, old_entry.commit)
+        try:
+            previous = load_previous_packs(references=references, root=root)
+        except ConfigError as error:
+            return render_proposed_packs(
+                heading=heading, error=error, proposed=proposed
             )
-        )
-    return lines
+    return render_source_changes(
+        heading=heading, references=references, previous=previous, proposed=proposed
+    )

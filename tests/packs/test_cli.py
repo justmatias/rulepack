@@ -10,7 +10,7 @@ import pytest
 from rulepack.packs.cli import main
 from tests import publish_source, read_head_commit, write_source
 
-from .helpers import UnbuildablePack, clear_selection
+from .helpers import UnbuildablePack, clear_selection, read_pin
 
 
 def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
@@ -125,6 +125,109 @@ def test_pack_commands_save_nothing_when_the_new_commit_cannot_build_a_selected_
     assert completed.returncode == 2
     assert unbuildable_pack.error in completed.stderr
     assert not completed.stdout
+    assert read_project_files() == before
+
+
+def test_update_preview_reports_no_rule_changes_when_the_branch_has_not_moved(
+    *,
+    locked_consumer: Path,
+    source_work: Path,
+    read_project_files: Callable[[], list[bytes]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    locked = read_head_commit(source_work)
+    before = read_project_files()
+
+    completed = run_rulepack(
+        "packs", "update", "--dry-run", working_directory=locked_consumer
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines() == [
+        f"team: {locked} -> {locked}",
+        "  team/python-core:",
+        "    no rule changes",
+    ]
+    assert read_project_files() == before
+
+
+REPAIRED_MANIFEST = '[packs.python-core]\nchecks = ["sample-error"]\n'
+
+
+def test_pack_commands_move_the_pin_when_the_locked_commit_cannot_build_a_pack(
+    *,
+    unbuildable_pin: str,
+    run_pin_moving_command: Callable[[], subprocess.CompletedProcess[str]],
+    pin_moving_arguments: list[str],
+    publish_manifest: Callable[[str], str],
+    read_project_files: Callable[[], list[bytes]],
+) -> None:
+    before = read_project_files()
+    assert f'commit = "{unbuildable_pin}"'.encode() in before[1]
+    repaired = publish_manifest(REPAIRED_MANIFEST)
+
+    completed = run_pin_moving_command()
+
+    assert completed.returncode == 0, completed.stderr
+    after = read_project_files()
+    is_dry_run = "--dry-run" in pin_moving_arguments
+    assert (after == before) is is_dry_run
+    expected = unbuildable_pin if is_dry_run else repaired
+    assert f'commit = "{expected}"'.encode() in after[1]
+
+
+@pytest.mark.usefixtures("_push_new_source_commit")
+def test_update_preview_fails_when_the_old_pin_cannot_be_fetched(
+    *,
+    locked_consumer: Path,
+    lock_text: str,
+    read_project_files: Callable[[], list[bytes]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    locked = read_pin(locked_consumer)["commit"]
+    (locked_consumer / "rulepack.lock").write_text(
+        lock_text.replace(locked, "0" * 40), encoding="utf-8"
+    )
+    before = read_project_files()
+
+    completed = run_rulepack(
+        "packs", "update", "--dry-run", working_directory=locked_consumer
+    )
+
+    assert completed.returncode == 2
+    assert "0" * 40 in completed.stderr
+    assert not completed.stdout
+    assert read_project_files() == before
+
+
+def test_update_preview_reports_no_rule_diff_when_the_pin_misses_a_check(
+    *,
+    pin_manifest: Callable[[str], str],
+    publish_manifest: Callable[[str], str],
+    read_project_files: Callable[[], list[bytes]],
+    locked_consumer: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    broken = pin_manifest(
+        '[packs.python-core]\nchecks = ["sample-error", "typo-check"]\n'
+    )
+    repaired = publish_manifest(REPAIRED_MANIFEST)
+    before = read_project_files()
+
+    completed = run_rulepack(
+        "packs", "update", "--dry-run", working_directory=locked_consumer
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines() == [
+        f"team: {broken} -> {repaired}",
+        (
+            "  rule diff unavailable: pack 'team/python-core' is missing check "
+            "'typo-check'"
+        ),
+        "  team/python-core:",
+        "    checks: sample-error",
+    ]
     assert read_project_files() == before
 
 

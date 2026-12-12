@@ -245,22 +245,27 @@ def test_upgrade_prints_a_removed_pack_when_the_selection_is_a_wildcard(
     ]
 
 
-def test_upgrade_keeps_project_files_when_the_old_pack_is_malformed(
+def test_upgrade_reports_no_rule_diff_when_the_old_pack_is_malformed(
     *,
+    consumer: Path,
     publish_old_pin: Callable[[str | None], str],
     publish_tag: Callable[[str], str],
-    read_project_files: Callable[[], list[bytes]],
     upgrade: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    publish_old_pin('[packs.python-core]\nchecks = ["missing"]\n')
-    publish_tag("v2.0.0")
-    before = read_project_files()
+    old = publish_old_pin('[packs.python-core]\nchecks = ["missing"]\n')
+    new = publish_tag("v2.0.0")
+    assert read_pin(consumer)["commit"] == old
 
     completed = upgrade()
 
-    assert completed.returncode != 0
-    assert "is missing check 'missing'" in completed.stderr
-    assert read_project_files() == before
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines() == [
+        f"- team: v1.0.0 ({old}) -> v2.0.0 ({new})",
+        "  - rule diff unavailable: pack 'team/python-core' is missing check 'missing'",
+        "  - team/python-core:",
+        "    - checks: sample-error",
+    ]
+    assert read_pin(consumer)["commit"] == new
 
 
 def test_upgrade_prints_every_rule_as_added_when_the_old_pin_lacks_the_pack(
