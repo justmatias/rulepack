@@ -135,6 +135,37 @@ def test_upgrade_prints_rule_changes_and_writes_nothing_when_dry_run(
     assert read_project_files() == before
 
 
+def test_upgrade_prints_a_new_pack_when_the_selection_is_a_wildcard(
+    consumer: Path,
+    source_work: Path,
+    publish_tag: Callable[[str], str],
+    lock_at_ref: Callable[[str], None],
+    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    config = consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace("team/python-core", "team/*"),
+        encoding="utf-8",
+    )
+    old = publish_tag("v1.0.0")
+    lock_at_ref("v1.0.0")
+    write_source(
+        source_work, {"python-core": ["sample-error"], "style": ["sample-warning"]}
+    )
+    new = publish_tag("v2.0.0")
+
+    completed = upgrade("--dry-run")
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines() == [
+        f"- team: v1.0.0 ({old}) -> v2.0.0 ({new})",
+        "  - team/python-core:",
+        "    - no rule changes",
+        "  - team/style:",
+        "    - added: sample-warning",
+    ]
+
+
 def test_upgrade_changes_nothing_when_run_twice(
     publish_tag: Callable[[str], str],
     lock_at_ref: Callable[[str], None],

@@ -90,6 +90,26 @@ def test_add_preserves_files_when_a_pack_has_no_source(
     assert (config.read_bytes(), lock.read_bytes()) == original
 
 
+def test_add_selects_every_pack_when_the_pack_is_a_wildcard(
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_rulepack(
+        "packs",
+        "add",
+        "team/*",
+        "--source",
+        f"team={source_url}@main",
+        working_directory=fresh_repository,
+    )
+
+    assert result.returncode == 0, result.stderr
+    config = tomllib.loads((fresh_repository / ".rulepack.toml").read_text())
+    assert config["packs"] == ["team/*"]
+    assert "[sources.team]" in (fresh_repository / "rulepack.lock").read_text()
+
+
 def test_add_preserves_files_when_the_source_conflicts(
     locked_consumer: Path,
     source_url: str,

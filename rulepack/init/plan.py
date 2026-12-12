@@ -83,7 +83,8 @@ def render_sources(sources: list[SourceArgument]) -> str:
         source.name: source.model_dump(exclude={"name"}) for source in sources
     }
     return (
-        '# Select packs as "<source>/<pack>"; `rulepack packs list` shows them.\n'
+        '# Select packs as "<source>/<pack>", or all of a source as "<source>/*";\n'
+        "# `rulepack packs list` shows them.\n"
         + tomlkit.dumps({"packs": [], "sources": source_tables})
         + "\n"
     )

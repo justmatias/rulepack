@@ -161,6 +161,29 @@ def build_pack(
     )
 
 
+ALL_PACKS = "*"
+
+
+def expand_pack_references(
+    references: list[PackReference], manifest: Manifest
+) -> list[PackReference]:
+    """The references, with `<source>/*` standing for every pack in the manifest."""
+    return list(
+        dict.fromkeys(
+            expanded
+            for reference in references
+            for expanded in (
+                [
+                    PackReference(source=reference.source, name=name)
+                    for name in manifest.packs
+                ]
+                if reference.name == ALL_PACKS
+                else [reference]
+            )
+        )
+    )
+
+
 def group_selected_packs(config: ResolvedConfig) -> dict[str, list[PackReference]]:
     """The selected packs grouped by source, in config order."""
     by_source: dict[str, list[PackReference]] = {}
@@ -185,6 +208,6 @@ def load_packs(config: ResolvedConfig) -> list[Pack]:
         catalog = load_source_catalog(resolved.root)
         packs.extend(
             build_pack(reference=reference, catalog=catalog, commit=resolved.commit)
-            for reference in references
+            for reference in expand_pack_references(references, catalog.manifest)
         )
     return packs

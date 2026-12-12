@@ -112,7 +112,8 @@ class PackOverrides(StrictModel):
 
 class ProjectConfig(StrictModel):
     packs: list[PackReference] = Field(
-        default=[], description="The selected packs, from `sources`."
+        default=[],
+        description="The selected packs, from `sources`; `<source>/*` selects all.",
     )
     sources: dict[str, PackSource] = {}
     pack_overrides: PackOverrides = PackOverrides()
