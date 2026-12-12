@@ -8,9 +8,10 @@ from rulepack.config import (
     ResolvedConfig,
 )
 
+from .checks import load_proposed_packs
 from .edits import add_selection, edit_config, remove_selection
 from .lock import read_lock, write_lock
-from .sources import load_selected_packs, lock_sources
+from .sources import lock_sources
 
 
 class SourceArgument(GitSource):
@@ -74,7 +75,6 @@ def add_packs(
     lock = lock_sources(
         config=updated, update=set(), previous=read_lock(config.lock_file)
     )
-    load_selected_packs(config=updated, references=references, lock=lock)
     missing = list(
         dict.fromkeys(
             reference
@@ -82,6 +82,8 @@ def add_packs(
             if reference not in config.values.packs
         )
     )
+    updated.values.packs = [*config.values.packs, *missing]
+    load_proposed_packs(updated, lock)
     new_sources = updated.values.sources.keys() - config.values.sources.keys()
     write_lock(config.lock_file, lock)
     edit_config(
@@ -99,13 +101,15 @@ def remove_packs(config: ResolvedConfig, references: list[PackReference]) -> Non
 
     removed = set(references).intersection(config.values.packs)
     configured = config.values.sources
-    remaining = set(config.values.packs) - removed
+    remaining = [pack for pack in config.values.packs if pack not in removed]
     remaining_sources = {reference.source for reference in remaining}
     unused = {reference.source for reference in removed} - remaining_sources
     lock = read_lock(config.lock_file)
     stale_pins = lock.sources.keys() & (unused | (requested - configured.keys()))
 
     if removed and config.file is not None:
+        values = config.values.model_copy(update={"packs": remaining})
+        load_proposed_packs(config.model_copy(update={"values": values}), lock)
         edit_config(
             config,
             lambda document: remove_selection(

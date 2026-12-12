@@ -4,7 +4,7 @@ from pathlib import Path
 
 from tests import write_source
 
-from .helpers import read_pin
+from .helpers import clear_selection, read_pin
 
 
 def test_upgrade_moves_to_the_newest_stable_version_when_ref_is_a_version(
@@ -213,14 +213,20 @@ def test_upgrade_prints_a_removed_pack_when_the_selection_is_a_wildcard(
 
 def test_upgrade_prints_every_rule_as_added_when_the_old_pin_has_no_manifest(
     *,
+    consumer: Path,
     source_work: Path,
     publish_tag: Callable[[str], str],
     lock_at_ref: Callable[[str], None],
     upgrade: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
+    clear_selection(consumer)
     (source_work / "packs.toml").unlink()
     old = publish_tag("v1.0.0")
     lock_at_ref("v1.0.0")
+    config = consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text().replace("packs = []", 'packs = ["team/python-core"]')
+    )
     write_source(root=source_work, packs={"python-core": ["sample-error"]})
     new = publish_tag("v2.0.0")
 

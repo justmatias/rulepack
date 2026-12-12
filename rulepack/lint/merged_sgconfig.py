@@ -7,8 +7,14 @@ from pathlib import Path
 import yaml
 from pydantic import Field
 
-from rulepack.config import ConfigError, PackOverrides, ResolvedConfig, StrictModel
-from rulepack.packs import Pack, load_packs, resolve_inside
+from rulepack.config import PackOverrides, ResolvedConfig, StrictModel
+from rulepack.packs import (
+    Pack,
+    PackCheck,
+    collect_pack_checks,
+    load_packs,
+    resolve_inside,
+)
 from rulepack.sgconfig import (
     RuleDocument,
     Sgconfig,
@@ -19,14 +25,6 @@ from rulepack.sgconfig import (
 from rulepack.utils import measure_phase
 
 logger = logging.getLogger(__name__)
-
-
-class PackCheck(StrictModel):
-    # `<source>/<pack>`, to name both packs when two define one id.
-    pack: str
-    document: RuleDocument
-    test_directories: tuple[Path, ...]
-    commit: str | None
 
 
 class PackRuleSelection(StrictModel):
@@ -78,33 +76,9 @@ def iter_local_checks(
                     raise
 
 
-def collect_pack_checks(packs: list[Pack]) -> dict[str, PackCheck]:
-    """Every pack check by id; one id in two packs is an error."""
-    checks: dict[str, PackCheck] = {}
-    for pack in packs:
-        qualified = pack.reference.qualified
-        for check_id, document in pack.checks.items():
-            if check_id in checks:
-                raise ConfigError(
-                    f"check {check_id!r} is in pack {checks[check_id].pack!r} "
-                    f"and in pack {qualified!r}; select only one of them"
-                )
-            checks[check_id] = PackCheck(
-                pack=qualified,
-                document=document,
-                test_directories=pack.test_directories,
-                commit=pack.commit,
-            )
-    return checks
-
-
 def resolve_pack_exclusions(
     *, checks: dict[str, PackCheck], local_ids: set[str], overrides: PackOverrides
 ) -> dict[str, str]:
-    if unknown := (set(overrides.disable) | overrides.severity.keys()) - checks.keys():
-        raise ConfigError(
-            f"pack_overrides: unknown checks: {', '.join(sorted(unknown))}"
-        )
     return {
         **dict.fromkeys(overrides.disable, "disabled by pack_overrides.disable"),
         **dict.fromkeys(local_ids & checks.keys(), "replaced by a project rule"),
@@ -156,7 +130,7 @@ def select_pack_rules(
     packs: list[Pack],
     overrides: PackOverrides,
 ) -> PackRuleSelection:
-    checks = collect_pack_checks(packs)
+    checks = collect_pack_checks(packs, overrides)
     local_ids = {document.id for _, document in project_checks}
     exclusions = resolve_pack_exclusions(
         checks=checks, local_ids=local_ids, overrides=overrides

@@ -228,3 +228,11 @@ def _install_read_text_spy(
     read_text_spy: MagicMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(Path, "read_text", read_text_spy)
+
+
+@pytest.fixture(
+    params=[["other/python-core"], ["team/python-core", "other/python-core"]],
+    ids=["existing", "together"],
+)
+def colliding_references(request: pytest.FixtureRequest) -> list[str]:
+    return request.param

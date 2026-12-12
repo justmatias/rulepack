@@ -18,3 +18,11 @@ def read_pin(consumer: Path, source: str = "team") -> dict[str, str]:
     pin = lock["sources"][source]
     assert pin["ref"] == config["sources"][source]["ref"]
     return pin
+
+
+def clear_selection(consumer: Path) -> None:
+    config = consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace('"team/python-core"', ""),
+        encoding="utf-8",
+    )

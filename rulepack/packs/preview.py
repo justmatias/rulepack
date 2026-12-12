@@ -1,5 +1,6 @@
 from rulepack.config import PackReference, ResolvedConfig
 
+from .checks import load_proposed_packs
 from .fetch import fetch_commit
 from .lock import LockEntry, read_lock
 from .manifest import MANIFEST_FILE_NAME
@@ -10,7 +11,6 @@ from .sources import (
     expand_pack_references,
     group_selected_packs,
     load_source_catalog,
-    load_source_packs,
     lock_sources,
 )
 
@@ -104,7 +104,7 @@ def render_update_preview(config: ResolvedConfig, sources: set[str]) -> str:
     proposed = lock_sources(
         config=config, update=sources, previous=previous, selected_only=True
     )
-    proposed_packs = load_source_packs(config=config, sources=sources, lock=proposed)
+    proposed_packs = load_proposed_packs(config, proposed)
     lines = []
     for source in sorted(sources):
         lines.extend(

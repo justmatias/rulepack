@@ -3,11 +3,12 @@ from typing import NamedTuple
 
 from rulepack.config import GitSource, PackReference, ResolvedConfig, StrictModel
 
+from .checks import load_proposed_packs
 from .edits import edit_config, update_refs
 from .fetch import fetch_clone, list_ref_names
 from .lock import Lock, read_lock, write_lock
 from .preview import render_source_changes
-from .sources import Pack, group_selected_packs, load_source_packs, lock_sources
+from .sources import Pack, group_selected_packs, lock_sources
 
 VERSION_PATTERN = re.compile(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?")
 
@@ -114,9 +115,7 @@ def upgrade_sources(
     proposed = lock_sources(
         config=plan.config, update=plan.sources, previous=previous, selected_only=True
     )
-    proposed_packs = load_source_packs(
-        config=plan.config, sources=plan.sources, lock=proposed
-    )
+    proposed_packs = load_proposed_packs(plan.config, proposed)
     rendered = render_upgrade(
         plan=plan, previous=previous, proposed=proposed, proposed_packs=proposed_packs
     )

@@ -1,3 +1,4 @@
+from .checks import PackCheck, collect_pack_checks
 from .lock import Lock, LockEntry, read_lock, write_lock
 from .manifest import MANIFEST_FILE_NAME, resolve_inside
 from .selection import (
@@ -13,10 +14,12 @@ __all__ = [
     "Lock",
     "LockEntry",
     "Pack",
+    "PackCheck",
     "SourceArgument",
     "add_packs",
     "add_source_option",
     "build_pack",
+    "collect_pack_checks",
     "load_packs",
     "load_source_catalog",
     "parse_pack_argument",

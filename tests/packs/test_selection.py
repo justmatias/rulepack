@@ -260,7 +260,7 @@ def test_remove_keeps_other_pins_when_a_source_becomes_unused(
 ) -> None:
     settings = f'git = "{source_url}"\nref = "main"\n'
     (consumer / ".rulepack.toml").write_text(
-        'packs = ["team/python-core", "other/python-core"]\n\n'
+        'packs = ["team/python-core"]\n\n'
         f"[sources.team]\n{settings}\n[sources.other]\n{settings}",
         encoding="utf-8",
     )

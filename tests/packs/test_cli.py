@@ -10,7 +10,7 @@ import pytest
 from rulepack.packs.cli import main
 from tests import publish_source, read_head_commit, write_source
 
-from .helpers import UnbuildablePack
+from .helpers import UnbuildablePack, clear_selection
 
 
 def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
@@ -49,9 +49,12 @@ def test_lock_keeps_the_pin_when_the_branch_moves(
 def test_update_moves_the_pin_when_the_branch_has_a_new_commit(
     *,
     locked_consumer: Path,
+    scan: Callable[..., tuple[int, dict]],
+    lock_text: str,
     source_work: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
+    assert read_head_commit(source_work) not in lock_text
     completed = run_rulepack("packs", "update", working_directory=locked_consumer)
 
     assert completed.returncode == 0, completed.stderr
@@ -59,6 +62,12 @@ def test_update_moves_the_pin_when_the_branch_has_a_new_commit(
         f'commit = "{read_head_commit(source_work)}"'
         in (locked_consumer / "rulepack.lock").read_text()
     )
+
+    exit_code, report = scan(locked_consumer)
+    assert exit_code == 1
+    assert [finding["rule"] for finding in report["scan"]["findings"]] == [
+        "sample-error"
+    ]
 
 
 def test_update_previews_selected_rule_changes_when_the_branch_moves(
@@ -391,3 +400,94 @@ def test_reads_lock_once_when_locking_sources(
     ]
     assert lock_reads == [lock_file]
     assert "[sources.team]" in lock_file.read_bytes().decode()
+
+
+def test_add_preserves_files_when_packs_share_a_check(
+    *,
+    colliding_references: list[str],
+    locked_consumer: Path,
+    source_url: str,
+    read_project_files: Callable[[], list[bytes]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    if "team/python-core" in colliding_references:
+        clear_selection(locked_consumer)
+    before = read_project_files()
+
+    result = run_rulepack(
+        "packs",
+        "add",
+        *colliding_references,
+        "--source",
+        f"other={source_url}@main",
+        working_directory=locked_consumer,
+    )
+
+    assert result.returncode == 2
+    assert (
+        "check 'sample-error' is in pack 'team/python-core' and in pack 'other/python-core'"
+        in result.stderr
+    )
+    assert read_project_files() == before
+
+
+def test_pin_change_fails_when_an_overridden_check_disappears(
+    *,
+    run_pin_moving_command: Callable[[], subprocess.CompletedProcess[str]],
+    append_config: Callable[[str], None],
+    publish_manifest: Callable[[str], None],
+    read_project_files: Callable[[], list[bytes]],
+) -> None:
+    append_config('[pack_overrides]\ndisable = ["sample-error"]\n')
+    before = read_project_files()
+    publish_manifest("[packs.python-core]\nchecks = []\n")
+
+    result = run_pin_moving_command()
+
+    assert result.returncode == 2
+    assert "pack_overrides: unknown checks: sample-error" in result.stderr
+    assert not result.stdout
+    assert read_project_files() == before
+
+
+def test_remove_preserves_files_when_an_override_needs_the_pack(
+    *,
+    locked_consumer: Path,
+    append_config: Callable[[str], None],
+    read_project_files: Callable[[], list[bytes]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    append_config('[pack_overrides.severity]\nsample-error = "warning"\n')
+    before = read_project_files()
+
+    result = run_rulepack(
+        "packs", "remove", "team/python-core", working_directory=locked_consumer
+    )
+
+    assert result.returncode == 2
+    assert "pack_overrides: unknown checks: sample-error" in result.stderr
+    assert read_project_files() == before
+
+
+def test_lock_preserves_files_when_a_new_source_duplicates_a_check(
+    *,
+    locked_consumer: Path,
+    source_url: str,
+    read_project_files: Callable[[], list[bytes]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    config = locked_consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text().replace(
+            '"team/python-core"', '"team/python-core", "other/python-core"'
+        )
+        + f'\n[sources.other]\ngit = "{source_url}"\nref = "main"\n',
+        encoding="utf-8",
+    )
+    before = read_project_files()
+
+    result = run_rulepack("packs", "lock", working_directory=locked_consumer)
+
+    assert result.returncode == 2
+    assert "check 'sample-error' is in pack" in result.stderr
+    assert read_project_files() == before

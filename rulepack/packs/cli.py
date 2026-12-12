@@ -12,6 +12,7 @@ from rulepack.config import (
     resolve_config,
 )
 
+from .checks import load_proposed_packs
 from .lock import Lock, read_lock, write_lock
 from .manifest import load_manifest
 from .preview import render_update_preview
@@ -22,7 +23,7 @@ from .selection import (
     parse_pack_argument,
     remove_packs,
 )
-from .sources import load_source_packs, lock_sources, resolve_source
+from .sources import lock_sources, resolve_source
 from .upgrade import upgrade_sources
 
 logger = logging.getLogger(__name__)
@@ -178,7 +179,7 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
             previous=read_lock(config.lock_file),
             selected_only=bool(arguments.sources),
         )
-        load_source_packs(config=config, sources=update, lock=lock)
+    load_proposed_packs(config, lock)
     write_lock(config.lock_file, lock)
     logger.info("packs: locked %d source(s) in %s", len(lock.sources), config.lock_file)
     return 0

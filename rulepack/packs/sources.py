@@ -222,24 +222,3 @@ def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]:
             for reference in expand_pack_references(references, catalog.manifest)
         )
     return packs
-
-
-def load_selected_packs(
-    *, config: ResolvedConfig, references: list[PackReference], lock: Lock
-) -> list[Pack]:
-    """`references` built at the pins in `lock`, as if they were the whole selection."""
-    selection = config.values.model_copy(update={"packs": references})
-    return load_packs(config.model_copy(update={"values": selection}), lock=lock)
-
-
-def load_source_packs(
-    *, config: ResolvedConfig, sources: set[str], lock: Lock
-) -> dict[PackReference, Pack]:
-    """The selected packs of `sources`, built at the pins in `lock`."""
-    references = [
-        reference for reference in config.values.packs if reference.source in sources
-    ]
-    return {
-        pack.reference: pack
-        for pack in load_selected_packs(config=config, references=references, lock=lock)
-    }
