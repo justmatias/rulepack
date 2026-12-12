@@ -122,6 +122,8 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     return arguments
 
 
+# rulepack.cli calls every command's main with argv as its first argument.
+# ast-grep-ignore: review-keyword-only-parameters
 def main(
     argv: list[str] | None = None,
     *,
