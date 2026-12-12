@@ -41,7 +41,9 @@ class SourceChecks(StrictModel):
 
 def read_source_sgconfig(root: Path) -> Sgconfig:
     """The source's ast-grep config, found the way `rulepack lint` finds it there."""
-    config_file = resolve_inside(root, Path(CONFIG_FILE_NAME), CONFIG_FILE_NAME)
+    config_file = resolve_inside(
+        root=root, relative=Path(CONFIG_FILE_NAME), field_label=CONFIG_FILE_NAME
+    )
     settings = read_toml(config_file) if config_file.is_file() else {}
     try:
         configured = TypeAdapter(Path | None).validate_python(
@@ -50,13 +52,16 @@ def read_source_sgconfig(root: Path) -> Sgconfig:
     except ValidationError as error:
         raise ConfigError(f"{config_file}: invalid checks_dir path") from error
     checks_dir = resolve_inside(
-        root, configured or ProjectConfig().checks_dir, "checks_dir"
+        root=root,
+        relative=configured or ProjectConfig().checks_dir,
+        field_label="checks_dir",
     )
     found = find_sgconfig(checks_dir)
     sgconfig = load_checks_sgconfig(
         checks_dir=checks_dir,
         # Resolved before reading: a symlink must not lead out of the source.
-        sgconfig_path=found and resolve_inside(root, found, "sgconfig"),
+        sgconfig_path=found
+        and resolve_inside(root=root, relative=found, field_label="sgconfig"),
         configured="checks_dir" in settings,
     )
     return sgconfig or Sgconfig()
@@ -66,14 +71,16 @@ def discover_source_checks(root: Path) -> SourceChecks:
     sgconfig = read_source_sgconfig(root)
     test_directories = tuple(
         dict.fromkeys(
-            resolve_inside(root, directory, "testDir")
+            resolve_inside(root=root, relative=directory, field_label="testDir")
             for directory in sgconfig.list_test_directories()
         )
     )
     files = dict.fromkeys(
-        resolve_inside(root, path, "rule file")
+        resolve_inside(root=root, relative=path, field_label="rule file")
         for directory in sgconfig.rule_directories
-        for path in list_rule_yaml(resolve_inside(root, directory, "ruleDir"))
+        for path in list_rule_yaml(
+            resolve_inside(root=root, relative=directory, field_label="ruleDir")
+        )
     )
     checks: dict[str, RuleDocument] = {}
     for path in files:
@@ -102,7 +109,7 @@ class ResolvedSource(StrictModel):
     commit: str | None = None
 
 
-def resolve_source(name: str, source: PackSource, lock: Lock) -> ResolvedSource:
+def resolve_source(*, name: str, source: PackSource, lock: Lock) -> ResolvedSource:
     if not isinstance(source, GitSource):
         return ResolvedSource(root=source.path)
     entry = lock.pin_for(name, source)
@@ -204,7 +211,9 @@ def load_packs(config: ResolvedConfig) -> list[Pack]:
     lock = read_lock(config.lock_file)
     packs: list[Pack] = []
     for source, references in by_source.items():
-        resolved = resolve_source(source, config.values.sources[source], lock)
+        resolved = resolve_source(
+            name=source, source=config.values.sources[source], lock=lock
+        )
         catalog = load_source_catalog(resolved.root)
         packs.extend(
             build_pack(reference=reference, catalog=catalog, commit=resolved.commit)

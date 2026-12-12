@@ -76,7 +76,7 @@ def strip_remote_prefix(ref: str) -> str:
     return ref.split("/", 1)[1] if "/" in ref else ref
 
 
-def resolve_base_ref(root: Path, explicit: str | None, default: str) -> str | None:
+def resolve_base_ref(*, root: Path, explicit: str | None, default: str) -> str | None:
     if explicit is not None:
         if not ref_exists(root, explicit):
             raise ChangedFilesError(
@@ -90,7 +90,7 @@ def resolve_base_ref(root: Path, explicit: str | None, default: str) -> str | No
     return None
 
 
-def resolve_diff_base(root: Path, base_ref: str | None, explicit: bool) -> str:
+def resolve_diff_base(*, root: Path, base_ref: str | None, explicit: bool) -> str:
     if base_ref is not None:
         merge_base = run_git(root, "merge-base", base_ref, "HEAD")
         if merge_base.returncode == 0:
@@ -103,8 +103,8 @@ def resolve_diff_base(root: Path, base_ref: str | None, explicit: bool) -> str:
 
 
 def list_changed_files(
-    root: Path,
     *,
+    root: Path,
     base_ref: str | None = None,
     default_base_ref: str = "origin/main",
     staged: bool = False,
@@ -126,8 +126,12 @@ def list_changed_files(
     if staged:
         paths = set(read_staged_blobs(root))
     else:
-        resolved = resolve_base_ref(root, base_ref, default_base_ref)
-        base = resolve_diff_base(root, resolved, explicit=base_ref is not None)
+        resolved = resolve_base_ref(
+            root=root, explicit=base_ref, default=default_base_ref
+        )
+        base = resolve_diff_base(
+            root=root, base_ref=resolved, explicit=base_ref is not None
+        )
         names = read_git_paths(
             root, "diff", "--name-only", "--diff-filter=ACMR", base, "--"
         )

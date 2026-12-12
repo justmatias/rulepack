@@ -5,7 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 
-def write_text_atomically(path: Path, text: str, *, creation_mode: int = 0o600) -> None:
+def write_text_atomically(*, path: Path, text: str, creation_mode: int = 0o600) -> None:
     """Write through a temporary file and a rename; unchanged text is not rewritten."""
     existing_file = path.is_file()
     if existing_file and path.read_bytes() == text.encode("utf-8"):

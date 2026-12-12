@@ -61,4 +61,4 @@ def render_lock(lock: Lock) -> str:
 
 def write_lock(path: Path, lock: Lock) -> None:
     """Write through a temporary file and a rename; an unchanged lock is not touched."""
-    write_text_atomically(path, render_lock(lock))
+    write_text_atomically(path=path, text=render_lock(lock))

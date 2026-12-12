@@ -11,6 +11,7 @@ from rulepack.lint import merged_sgconfig, rules
 
 
 def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(
+    *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     locked_consumer: Path,
     append_config: Callable[[str], None],
@@ -41,6 +42,7 @@ def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(
 
 
 def test_config_explains_why_a_pack_rule_is_inactive_when_disabled(
+    *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     locked_consumer: Path,
     append_config: Callable[[str], None],

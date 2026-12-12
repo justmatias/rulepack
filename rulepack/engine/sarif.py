@@ -87,7 +87,7 @@ class SarifLog(BaseModel):
 def write_sarif_report(path: Path, document: str) -> None:
     """Write `document` to `path` atomically, creating its folder."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    write_text_atomically(path, document)
+    write_text_atomically(path=path, text=document)
 
 
 def parse_sarif_finding(result: dict[str, JsonValue]) -> Finding:

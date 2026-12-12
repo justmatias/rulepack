@@ -155,7 +155,7 @@ def published_source_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     template = tmp_path_factory.mktemp("published-source")
     work = template / "source"
     bare = template / "source.git"
-    write_source(work, SAMPLE_PACKS)
+    write_source(root=work, packs=SAMPLE_PACKS)
     with pytest.MonkeyPatch.context() as environment:
         environment.setenv("GIT_CONFIG_GLOBAL", devnull)
         publish_source(work, bare)
@@ -167,7 +167,7 @@ def published_source_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture
 def source_work(tmp_path: Path) -> Path:
     work = tmp_path / "source"
-    write_source(work, SAMPLE_PACKS)
+    write_source(root=work, packs=SAMPLE_PACKS)
     return work
 
 

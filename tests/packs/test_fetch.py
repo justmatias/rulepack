@@ -8,7 +8,7 @@ from tests import read_head_commit
 
 
 def test_fetch_clone_keeps_the_other_clone_when_a_parallel_run_finished_first(
-    source_url: str, source_work: Path, monkeypatch: pytest.MonkeyPatch
+    *, source_url: str, source_work: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     replace = Path.replace
 

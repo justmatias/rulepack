@@ -65,8 +65,8 @@ def write_plan(plan: list[PlannedFile]) -> None:
             continue
         planned.path.parent.mkdir(parents=True, exist_ok=True)
         write_text_atomically(
-            planned.path.resolve(),
-            planned.content.replace("\n", os.linesep),
+            path=planned.path.resolve(),
+            text=planned.content.replace("\n", os.linesep),
             creation_mode=0o666,
         )
 

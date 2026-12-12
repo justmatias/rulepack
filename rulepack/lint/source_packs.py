@@ -35,18 +35,22 @@ def check_source_packs(root: Path, *, require_examples: bool) -> list[str]:
     if require_examples:
         exported = listed & catalog.discovered.checks.keys()
         errors.extend(
-            find_missing_examples(root, catalog.discovered.test_directories, exported)
+            find_missing_examples(
+                root=root,
+                test_directories=catalog.discovered.test_directories,
+                exported=exported,
+            )
         )
     return errors
 
 
 def find_missing_examples(
-    root: Path, test_directories: tuple[Path, ...], exported: set[str]
+    *, root: Path, test_directories: tuple[Path, ...], exported: set[str]
 ) -> list[str]:
     """Each exported check and side that no document in the rule tests covers."""
     covered: dict[str, set[str]] = {check: set() for check in exported}
     test_files = dict.fromkeys(
-        resolve_inside(root, path, "rule test")
+        resolve_inside(root=root, relative=path, field_label="rule test")
         for directory in test_directories
         for path in list_rule_yaml(directory)
     )

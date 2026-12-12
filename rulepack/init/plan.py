@@ -91,7 +91,7 @@ def render_sources(sources: list[SourceArgument]) -> str:
 
 
 def plan_layout(
-    root: Path, checks_dir: str | None, sources: list[SourceArgument]
+    *, root: Path, checks_dir: str | None, sources: list[SourceArgument]
 ) -> list[PlannedFile]:
     """The config, plus a local checks folder when the repo keeps its own checks."""
     local_checks = (
@@ -252,7 +252,9 @@ def build_plan(
         logger.info("init: %s already exists", CONFIG_FILE_NAME)
     else:
         sources = [] if options.selects_packs else options.sources
-        plan.extend(plan_layout(root, choose_checks_dir(), sources))
+        plan.extend(
+            plan_layout(root=root, checks_dir=choose_checks_dir(), sources=sources)
+        )
     version = importlib.metadata.version("rulepack")
     if options.pre_commit:
         plan.append(plan_pre_commit(root, version))

@@ -40,7 +40,7 @@ def parse_version(tag: str) -> Version | None:
     return Version(int(major), int(minor), int(patch), prerelease is None)
 
 
-def choose_newest_tag(ref: str, current: Version, tags: set[str]) -> str:
+def choose_newest_tag(*, ref: str, current: Version, tags: set[str]) -> str:
     """The newest stable version tag, or `ref` when none is newer."""
     newer = {
         tag: version
@@ -51,7 +51,7 @@ def choose_newest_tag(ref: str, current: Version, tags: set[str]) -> str:
 
 
 def plan_upgrade(
-    config: ResolvedConfig, git_sources: dict[str, GitSource], previous: Lock
+    *, config: ResolvedConfig, git_sources: dict[str, GitSource], previous: Lock
 ) -> UpgradePlan:
     sources = config.values.sources.copy()
     moved_refs: dict[str, str] = {}
@@ -66,7 +66,7 @@ def plan_upgrade(
         current = parse_version(source.ref)
         if current is None:
             continue
-        newest = choose_newest_tag(source.ref, current, tags)
+        newest = choose_newest_tag(ref=source.ref, current=current, tags=tags)
         upgraded = source.model_copy(update={"ref": newest})
         sources[name] = upgraded
         if newest != source.ref:
@@ -82,7 +82,7 @@ def plan_upgrade(
     )
 
 
-def render_upgrade(plan: UpgradePlan, previous: Lock, proposed: Lock) -> str:
+def render_upgrade(*, plan: UpgradePlan, previous: Lock, proposed: Lock) -> str:
     """The changed sources as a Markdown list, ready for a PR description."""
     selected = group_selected_packs(plan.config)
     lines = [
@@ -106,19 +106,19 @@ def write_source_refs(config: ResolvedConfig, refs: dict[str, str]) -> None:
     document = tomlkit.parse(path.read_bytes().decode("utf-8"))
     for name, ref in refs.items():
         document["sources"][name]["ref"] = ref
-    write_text_atomically(path, document.as_string())
+    write_text_atomically(path=path, text=document.as_string())
 
 
 def upgrade_sources(
-    config: ResolvedConfig, git_sources: dict[str, GitSource], *, dry_run: bool
+    *, config: ResolvedConfig, git_sources: dict[str, GitSource], dry_run: bool
 ) -> str:
     """Move the named git sources to their newest versions; return the rule changes."""
     previous = read_lock(config.lock_file)
-    plan = plan_upgrade(config, git_sources, previous)
+    plan = plan_upgrade(config=config, git_sources=git_sources, previous=previous)
     proposed = lock_sources(
         config=plan.config, update=plan.sources, previous=previous, selected_only=True
     )
-    rendered = render_upgrade(plan, previous, proposed)
+    rendered = render_upgrade(plan=plan, previous=previous, proposed=proposed)
     if dry_run:
         return rendered
     references = [

@@ -5,7 +5,7 @@ from hypothesis import strategies as st
 from pydantic import BaseModel, Field
 
 
-def write_user_rule(user_home: Path, lint_sandbox: Path, rule_id: str) -> None:
+def write_user_rule(*, user_home: Path, lint_sandbox: Path, rule_id: str) -> None:
     rules = user_home / ".config" / "rulepack" / "lint" / "rules"
     rules.mkdir(parents=True, exist_ok=True)
     sample = (lint_sandbox / "lint" / "rules" / "sample-error.yml").read_text(

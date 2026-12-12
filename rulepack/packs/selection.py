@@ -83,7 +83,9 @@ def validate_pack_selection(
     )
     grouped = group_selected_packs(selected)
     for source, packs in grouped.items():
-        resolved = resolve_source(source, config.values.sources[source], lock)
+        resolved = resolve_source(
+            name=source, source=config.values.sources[source], lock=lock
+        )
         catalog = load_source_catalog(resolved.root)
         # Build every selected pack, as `lint` does: a pack that lists a check
         # the source does not define, or one it lists twice, is refused here
@@ -127,7 +129,7 @@ def add_packs(
         ])
 
     write_lock(config.lock_file, lock)
-    write_text_atomically(path, document.as_string())
+    write_text_atomically(path=path, text=document.as_string())
 
 
 def remove_packs(config: ResolvedConfig, references: list[PackReference]) -> None:
@@ -142,14 +144,18 @@ def remove_packs(config: ResolvedConfig, references: list[PackReference]) -> Non
     stale_pins = lock.sources.keys() & (unused | (requested - configured.keys()))
 
     if removed and config.file is not None:
-        write_pack_removal(config.file, removed, unused.intersection(configured))
+        write_pack_removal(
+            path=config.file,
+            removed=removed,
+            unused=unused.intersection(configured),
+        )
 
     if stale_pins:
         write_lock(config.lock_file, lock.without(stale_pins))
 
 
 def write_pack_removal(
-    path: Path, removed: set[PackReference], unused: set[str]
+    *, path: Path, removed: set[PackReference], unused: set[str]
 ) -> None:
     document = tomlkit.parse(path.read_bytes().decode("utf-8"))
     packs = document["packs"]
@@ -159,4 +165,4 @@ def write_pack_removal(
             del packs[index]
     for name in unused:
         del document["sources"][name]
-    write_text_atomically(path, document.as_string())
+    write_text_atomically(path=path, text=document.as_string())

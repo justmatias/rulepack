@@ -56,7 +56,7 @@ def test_pyproject_table_is_ignored_when_no_rulepack_toml(
 
 
 def test_config_fails_when_key_is_unknown(
-    git_repository: Path, write_config: Callable[..., Path], unknown_key_config: str
+    *, git_repository: Path, write_config: Callable[..., Path], unknown_key_config: str
 ) -> None:
     write_config(unknown_key_config)
 
@@ -115,7 +115,7 @@ def test_config_resolves_a_path_source_against_the_config_when_started_below_it(
 
 
 def test_config_fails_when_a_source_is_not_one_git_ref_or_one_path(
-    git_repository: Path, write_config: Callable[..., Path], invalid_source: str
+    *, git_repository: Path, write_config: Callable[..., Path], invalid_source: str
 ) -> None:
     write_config(invalid_source)
 
@@ -145,6 +145,7 @@ def test_config_fails_when_the_file_is_not_valid_toml(
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(file_values=PROJECT_CONFIGS)
 def test_config_values_equal_the_validated_file_when_its_paths_are_absolute(
+    *,
     git_repository: Path,
     write_config: Callable[..., Path],
     file_values: dict[str, Any],

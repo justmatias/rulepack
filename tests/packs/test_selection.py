@@ -7,12 +7,13 @@ from tests import publish_source, write_source
 
 
 def test_round_trip_preserves_config_when_managing_pack_selection(
+    *,
     fresh_repository: Path,
     tmp_path: Path,
     source_work: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    write_source(source_work, {"python-core": ["sample-error"], "extra": []})
+    write_source(root=source_work, packs={"python-core": ["sample-error"], "extra": []})
     source_url = publish_source(source_work, tmp_path / "source.git")
     config = fresh_repository / ".rulepack.toml"
     config.write_text(
@@ -91,6 +92,7 @@ def test_add_preserves_files_when_a_pack_has_no_source(
 
 
 def test_add_selects_every_pack_when_the_pack_is_a_wildcard(
+    *,
     fresh_repository: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -111,6 +113,7 @@ def test_add_selects_every_pack_when_the_pack_is_a_wildcard(
 
 
 def test_add_preserves_files_when_the_source_conflicts(
+    *,
     locked_consumer: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -133,6 +136,7 @@ def test_add_preserves_files_when_the_source_conflicts(
 
 
 def test_add_lists_packs_without_saving_when_only_a_source_is_given(
+    *,
     fresh_repository: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -152,6 +156,7 @@ def test_add_lists_packs_without_saving_when_only_a_source_is_given(
 
 
 def test_init_selects_the_requested_pack_when_a_source_is_given(
+    *,
     fresh_repository: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -173,6 +178,7 @@ def test_init_selects_the_requested_pack_when_a_source_is_given(
 
 
 def test_add_keeps_packs_at_top_level_when_existing_sources_use_dotted_keys(
+    *,
     fresh_repository: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -245,6 +251,7 @@ def test_remove_preserves_files_when_the_pack_is_not_selected(
 
 
 def test_remove_keeps_other_pins_when_a_source_becomes_unused(
+    *,
     consumer: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -271,14 +278,15 @@ def test_remove_keeps_other_pins_when_a_source_becomes_unused(
     }
 
 
-def test_add_refuses_a_pack_that_lists_a_check_the_source_does_not_define(
+def test_add_refuses_a_pack_when_the_source_lacks_one_of_its_checks(
+    *,
     fresh_repository: Path,
     tmp_path: Path,
     source_work: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     """#247: `packs add` must refuse what `lint` would refuse."""
-    write_source(source_work, {"python-core": ["sample-error"]})
+    write_source(root=source_work, packs={"python-core": ["sample-error"]})
     # A pack that lists a check the source has no rule file for: write_source
     # copies a rule file for every check it is given, so this list is edited
     # afterwards.
