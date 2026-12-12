@@ -31,9 +31,9 @@ jobs:
           SKIP: no-commit-to-branch,rulepack-lint,rulepack-rules
         run: uv run poe lint
 
-  # rulepack lints itself with the packs pinned in rulepack.lock: the rule tests,
-  # the scan and the invalid fixtures. A failure means a finding in this repo or
-  # a pack that fails its own tests at the pinned commit.
+  # rulepack checks itself with the packs pinned in rulepack.lock: the scan, then
+  # the rule tests and the invalid fixtures. A failure means a finding in this
+  # repo or a pack that fails its own tests at the pinned commit.
   rulepack:
     name: Rulepack lint
     runs-on: ubuntu-latest
@@ -64,6 +64,10 @@ jobs:
           uvx --from check-jsonschema==0.39.0 check-jsonschema
           --schemafile https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json
           "$RUNNER_TEMP/rulepack.sarif"
+
+      - name: Run rulepack test
+        if: ${{ !cancelled() }}
+        run: uv run rulepack test
 
   release-owned-files:
     name: Release-owned files

@@ -111,7 +111,7 @@ def read_result(
 def build_invocation(
     *, root: Path, count: int, mode: str
 ) -> tuple[list[str], str | None]:
-    lint = [*CLI, "lint", "--only", "scan", "--json"]
+    lint = [*CLI, "lint", "--json"]
     if mode == "staged":
         return [*lint, "--changed", "--staged"], None
     paths = [f"sample_{index}.py" for index in range(count)]

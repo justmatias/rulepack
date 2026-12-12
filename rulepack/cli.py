@@ -14,6 +14,7 @@ COMMANDS = {
     "init": "rulepack.init.cli",
     "lint": "rulepack.lint.cli",
     "packs": "rulepack.packs.cli",
+    "test": "rulepack.lint.verify_cli",
     "version": "rulepack.version.cli",
 }
 

@@ -223,7 +223,7 @@ def scan(
 ) -> Callable[..., tuple[int, dict]]:
     def run(repository: Path, *arguments: str) -> tuple[int, dict]:
         completed = run_rulepack(
-            "lint", "--only", "scan", "--json", *arguments, working_directory=repository
+            "lint", "--json", *arguments, working_directory=repository
         )
         return completed.returncode, json.loads(completed.stdout or "{}")
 

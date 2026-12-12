@@ -61,7 +61,7 @@ def has_rule_tests(sgconfig: Path) -> bool:
     )
 
 
-def run_test_step(run: LintRun) -> StepResult:
+def run_rule_tests_step(run: LintRun) -> StepResult:
     sgconfig = run.sgconfig
     if sgconfig is None:
         return StepResult(ok=True, skipped=describe_missing_local_checks(run))
@@ -212,7 +212,7 @@ def run_fixtures_step(run: LintRun) -> StepResult:
             return StepResult(ok=True)
         messages = [f"no check fired on the invalid fixtures: {', '.join(unmatched)}"]
     for message in messages:
-        logger.error("lint: fixtures: %s", message)
+        logger.error("test: fixtures: %s", message)
     return StepResult(ok=False, messages=messages)
 
 
@@ -224,31 +224,32 @@ def run_packs_step(run: LintRun) -> StepResult:
         require_examples=run.config.values.source_lint.require_examples,
     )
     for error in errors:
-        logger.error("lint: packs: %s", error)
+        logger.error("test: packs: %s", error)
     return StepResult(ok=not errors, messages=errors)
 
 
 STEP_FUNCTIONS: dict[str, Callable[[LintRun], StepResult]] = {
-    "test": run_test_step,
     "scan": run_scan_step,
+    "rules": run_rule_tests_step,
     "fixtures": run_fixtures_step,
     "packs": run_packs_step,
 }
-STEPS = tuple(STEP_FUNCTIONS)
+# The steps of `rulepack test`, which checks the checks; lint runs only the scan.
+TEST_STEPS = ("rules", "fixtures", "packs")
 
 
-def run_step(name: str, run: LintRun) -> StepResult:
-    logger.info("lint: running %s", name)
+def run_step(*, command: str, name: str, run: LintRun) -> StepResult:
+    logger.info("%s: running %s", command, name)
     try:
         return STEP_FUNCTIONS[name](run)
     except (LintError, ConfigError, ToolNotFoundError) as error:
-        logger.error("lint: %s: %s", name, error)
+        logger.error("%s: %s: %s", command, name, error)
         return StepResult(ok=False, messages=[str(error)])
 
 
-def select_steps(only: list[str] | None, skip: list[str] | None) -> list[str]:
+def select_test_steps(only: list[str] | None, skip: list[str] | None) -> list[str]:
     return [
         step
-        for step in STEPS
+        for step in TEST_STEPS
         if (not only or step in only) and step not in (skip or [])
     ]

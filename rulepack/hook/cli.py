@@ -127,7 +127,7 @@ def scan_edited_files(*, root: Path, edited: list[Path], started: float) -> Step
     files = select_files(config, edited)
     if not files:
         return StepResult(ok=True)
-    arguments = ["--files", *[str(path) for path in files], "--only", "scan"]
+    arguments = ["--files", *[str(path) for path in files]]
     return lint_within_budget(config=config, arguments=arguments, started=started)
 
 
@@ -144,9 +144,7 @@ def find_new_stop_findings(
     config = resolve_hook_config(directory)
     if config is None or (config.git_root is None and config.file is None):
         return []
-    scan = lint_within_budget(
-        config=config, arguments=["--changed", "--only", "scan"], started=started
-    )
+    scan = lint_within_budget(config=config, arguments=["--changed"], started=started)
     findings = format_findings([scan], include_notes=include_notes)
     marker = find_stop_marker_path(config.root, session)
     if not findings:

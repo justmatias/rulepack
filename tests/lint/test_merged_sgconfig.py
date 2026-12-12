@@ -145,23 +145,21 @@ def test_lint_fails_when_an_override_names_an_unknown_check(
 ) -> None:
     append_config('\n[pack_overrides]\ndisable = ["no-such-check"]\n')
 
-    completed = run_rulepack(
-        "lint", "--only", "scan", working_directory=locked_consumer
-    )
+    completed = run_rulepack("lint", working_directory=locked_consumer)
 
     assert completed.returncode == 2
     assert "unknown checks: no-such-check" in completed.stderr
 
 
-def test_lint_runs_the_pack_rule_tests_when_a_pack_is_selected(
+def test_test_runs_the_pack_rule_tests_when_a_pack_is_selected(
     locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     completed = run_rulepack(
-        "lint", "--only", "test", "--json", working_directory=locked_consumer
+        "test", "--only", "rules", "--json", working_directory=locked_consumer
     )
 
     assert completed.returncode == 0, completed.stderr
-    assert json.loads(completed.stdout)["test"] == {
+    assert json.loads(completed.stdout)["rules"] == {
         "ok": True,
         "skipped": None,
         "findings": [],
@@ -178,7 +176,7 @@ def test_lint_scans_with_a_path_source_when_the_folder_is_not_a_git_repo(
     assert not (path_consumer / "rulepack.lock").exists()
 
 
-def test_lint_runs_pack_tests_when_source_sgconfig_uses_custom_directories(
+def test_test_runs_pack_tests_when_source_sgconfig_uses_custom_directories(
     *,
     path_consumer: Path,
     source_work: Path,
@@ -201,11 +199,11 @@ def test_lint_runs_pack_tests_when_source_sgconfig_uses_custom_directories(
     case.write_text("id: sample-error\ninvalid: ['pass']\n", encoding="utf-8")
 
     completed = run_rulepack(
-        "lint", "--only", "test", "--json", working_directory=path_consumer
+        "test", "--only", "rules", "--json", working_directory=path_consumer
     )
 
     assert completed.returncode == 1, completed.stderr
-    result = json.loads(completed.stdout)["test"]
+    result = json.loads(completed.stdout)["rules"]
     assert not result["ok"]
     assert any("sample-error" in finding for finding in result["findings"])
 
@@ -230,7 +228,7 @@ def test_lint_rejects_the_manifest_when_a_pack_lists_the_same_check_twice(
         root=source_work, packs={"python-core": ["sample-error", "sample-error"]}
     )
 
-    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+    completed = run_rulepack("lint", working_directory=path_consumer)
 
     assert completed.returncode == 2
     assert "lists check 'sample-error' twice" in completed.stderr
@@ -239,7 +237,7 @@ def test_lint_rejects_the_manifest_when_a_pack_lists_the_same_check_twice(
 def test_lint_fails_with_the_lock_message_when_the_lock_is_missing(
     consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    completed = run_rulepack("lint", "--only", "scan", working_directory=consumer)
+    completed = run_rulepack("lint", working_directory=consumer)
 
     assert completed.returncode == 2
     assert "run `rulepack packs lock`" in completed.stderr
@@ -255,9 +253,7 @@ def test_lint_fails_with_the_lock_message_when_the_ref_changed(
     config = locked_consumer / ".rulepack.toml"
     config.write_text(config.read_text().replace('ref = "main"', 'ref = "other"'))
 
-    completed = run_rulepack(
-        "lint", "--only", "scan", working_directory=locked_consumer
-    )
+    completed = run_rulepack("lint", working_directory=locked_consumer)
 
     assert completed.returncode == 2
     assert "run `rulepack packs lock`" in completed.stderr
@@ -270,9 +266,7 @@ def test_lint_fails_when_a_selected_pack_is_not_in_the_source(
     config = locked_consumer / ".rulepack.toml"
     config.write_text(config.read_text().replace("team/python-core", "team/missing"))
 
-    completed = run_rulepack(
-        "lint", "--only", "scan", working_directory=locked_consumer
-    )
+    completed = run_rulepack("lint", working_directory=locked_consumer)
 
     assert completed.returncode == 2
     assert "source 'team' has no pack 'missing'" in completed.stderr
@@ -319,7 +313,7 @@ def test_lint_names_both_packs_when_two_packs_define_the_same_check(
         + '\n[sources.other]\npath = "../other"\n'
     )
 
-    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+    completed = run_rulepack("lint", working_directory=path_consumer)
 
     assert completed.returncode == 2
     assert "'team/python-core'" in completed.stderr
@@ -330,9 +324,7 @@ def test_lint_names_both_packs_when_two_packs_define_the_same_check(
 def test_lint_uses_the_repo_check_when_it_has_a_pack_check_id(
     locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    completed = run_rulepack(
-        "lint", "--only", "scan", working_directory=locked_consumer
-    )
+    completed = run_rulepack("lint", working_directory=locked_consumer)
 
     assert completed.returncode == 0, completed.stderr
     assert "the repo's check sample-error replaces the pack check" in completed.stderr
@@ -362,9 +354,7 @@ def test_open_lint_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_
 def test_lint_uses_the_pack_check_when_a_user_rule_shares_its_id(
     *, locked_consumer: Path, user_rules: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    exit_code = cli.main(
-        ["--only", "scan", "--json"], start=locked_consumer, user_rules=user_rules
-    )
+    exit_code = cli.main(["--json"], start=locked_consumer, user_rules=user_rules)
 
     assert exit_code == 1
     findings = json.loads(capsys.readouterr().out)["scan"]["findings"]
@@ -461,7 +451,7 @@ def test_lint_scans_each_files_own_index_content_when_several_are_staged(
 def test_lint_names_the_file_when_a_pack_rule_has_no_id(
     path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+    completed = run_rulepack("lint", working_directory=path_consumer)
 
     assert completed.returncode == 2
     assert (
@@ -481,10 +471,10 @@ def test_lint_scans_when_the_pack_rule_tests_are_broken(
 
 
 @pytest.mark.usefixtures("_write_pack_rule_test_as_a_list")
-def test_lint_names_the_file_when_a_pack_rule_test_is_not_a_mapping(
+def test_test_names_the_file_when_a_pack_rule_test_is_not_a_mapping(
     path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    completed = run_rulepack("lint", "--only", "test", working_directory=path_consumer)
+    completed = run_rulepack("test", "--only", "rules", working_directory=path_consumer)
 
     assert completed.returncode == 2
     assert (
@@ -493,7 +483,7 @@ def test_lint_names_the_file_when_a_pack_rule_test_is_not_a_mapping(
     )
 
 
-def test_lint_names_the_file_when_a_pack_rule_test_id_is_a_list(
+def test_test_names_the_file_when_a_pack_rule_test_id_is_a_list(
     *,
     path_consumer: Path,
     source_work: Path,
@@ -502,7 +492,7 @@ def test_lint_names_the_file_when_a_pack_rule_test_id_is_a_list(
     test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
     test.write_text("id: [sample-error]\n", encoding="utf-8")
 
-    completed = run_rulepack("lint", "--only", "test", working_directory=path_consumer)
+    completed = run_rulepack("test", "--only", "rules", working_directory=path_consumer)
 
     assert completed.returncode == 2
     assert (
@@ -511,7 +501,7 @@ def test_lint_names_the_file_when_a_pack_rule_test_id_is_a_list(
     )
 
 
-def test_lint_runs_pack_rule_tests_when_the_filename_differs_from_the_id(
+def test_test_runs_pack_rule_tests_when_the_filename_differs_from_the_id(
     *,
     path_consumer: Path,
     source_work: Path,
@@ -521,11 +511,11 @@ def test_lint_runs_pack_rule_tests_when_the_filename_differs_from_the_id(
     (tests / "sample-error-test.yml").rename(tests / "bare-except-cases.yaml")
 
     completed = run_rulepack(
-        "lint", "--only", "test", "--json", working_directory=path_consumer
+        "test", "--only", "rules", "--json", working_directory=path_consumer
     )
 
     assert completed.returncode == 0, completed.stderr
-    assert json.loads(completed.stdout)["test"]["skipped"] is None
+    assert json.loads(completed.stdout)["rules"]["skipped"] is None
 
 
 def test_lint_preserves_a_pack_check_id_when_it_is_a_string_scalar(
@@ -564,7 +554,7 @@ def test_lint_fails_when_a_source_file_is_invalid(
     broken_source_message: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+    completed = run_rulepack("lint", working_directory=path_consumer)
 
     assert completed.returncode == 2
     assert broken_source_message in completed.stderr
@@ -577,7 +567,7 @@ def test_lint_fails_when_the_selected_pack_name_is_invalid(
     invalid_pack_message: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+    completed = run_rulepack("lint", working_directory=path_consumer)
 
     assert completed.returncode == 2
     assert invalid_pack_message in completed.stderr
@@ -587,7 +577,7 @@ def test_lint_fails_when_the_selected_pack_name_is_invalid(
 def test_lint_fails_when_the_source_has_no_manifest(
     path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+    completed = run_rulepack("lint", working_directory=path_consumer)
 
     assert completed.returncode == 2
     assert "has no packs.toml" in completed.stderr
@@ -602,7 +592,7 @@ def test_lint_fails_when_two_source_files_define_the_same_check(
     rules = source_work / "lint" / "rules"
     shutil.copy(rules / "sample-error.yml", rules / "copy.yml")
 
-    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+    completed = run_rulepack("lint", working_directory=path_consumer)
 
     assert completed.returncode == 2
     assert "duplicate check id 'sample-error'" in completed.stderr
@@ -620,7 +610,7 @@ def test_lint_ignores_an_empty_document_when_it_is_in_a_pack_rule_file(
     assert report["scan"]["findings"][0]["rule"] == "sample-error"
 
 
-def test_lint_ignores_pack_rule_tests_when_they_are_empty_or_for_other_checks(
+def test_test_ignores_pack_rule_tests_when_they_are_empty_or_for_other_checks(
     *,
     path_consumer: Path,
     source_work: Path,
@@ -633,11 +623,11 @@ def test_lint_ignores_pack_rule_tests_when_they_are_empty_or_for_other_checks(
     )
 
     completed = run_rulepack(
-        "lint", "--only", "test", "--json", working_directory=path_consumer
+        "test", "--only", "rules", "--json", working_directory=path_consumer
     )
 
     assert completed.returncode == 0, completed.stderr
-    assert json.loads(completed.stdout)["test"]["skipped"] is None
+    assert json.loads(completed.stdout)["rules"]["skipped"] is None
 
 
 def test_lint_fails_when_a_local_rule_file_is_not_valid_yaml(
@@ -647,7 +637,7 @@ def test_lint_fails_when_a_local_rule_file_is_not_valid_yaml(
     rules.mkdir(parents=True)
     (rules / "broken.yml").write_text("id: [unclosed\n", encoding="utf-8")
 
-    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+    completed = run_rulepack("lint", working_directory=path_consumer)
 
     assert completed.returncode == 2
     assert "while parsing a flow sequence" in completed.stderr
@@ -676,7 +666,7 @@ def test_lint_rejects_the_rule_directory_when_it_escapes_the_source(
         "ruleDirs: [../../outside]\n", encoding="utf-8"
     )
 
-    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+    completed = run_rulepack("lint", working_directory=path_consumer)
 
     assert completed.returncode == 2
     assert "ruleDir escapes the source" in completed.stderr
@@ -686,7 +676,7 @@ def test_lint_rejects_the_rule_directory_when_it_escapes_the_source(
 def test_lint_rejects_the_source_sgconfig_when_it_links_outside_the_source(
     path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+    completed = run_rulepack("lint", working_directory=path_consumer)
 
     assert completed.returncode == 2
     assert "sgconfig escapes the source" in completed.stderr
@@ -699,7 +689,7 @@ def test_lint_names_the_sgconfig_when_a_test_config_has_no_test_directory(
     sgconfig_without_test_directory: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    completed = run_rulepack("lint", "--only", "scan", working_directory=path_consumer)
+    completed = run_rulepack("lint", working_directory=path_consumer)
 
     assert completed.returncode == 2
     assert f"{sgconfig_without_test_directory.name}: " in completed.stderr

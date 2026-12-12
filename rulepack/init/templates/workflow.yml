@@ -1,4 +1,4 @@
-# Written by `rulepack init --ci github`: full lint on pushes and pull requests.
+# Written by `rulepack init --ci github`: lint and test the checks on pushes and pull requests.
 name: rulepack
 
 on:
@@ -19,3 +19,5 @@ jobs:
       - uses: astral-sh/setup-uv@v7
 
       - run: uvx --from git+https://github.com/justmatias/rulepack@v{{version}} rulepack lint
+
+      - run: uvx --from git+https://github.com/justmatias/rulepack@v{{version}} rulepack test

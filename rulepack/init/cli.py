@@ -103,7 +103,7 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--ci",
         choices=["github"],
-        help=f"Write {WORKFLOW.as_posix()}, which runs rulepack lint.",
+        help=f"Write {WORKFLOW.as_posix()}, which runs rulepack lint and test.",
     )
     parser.add_argument(
         "--poe",

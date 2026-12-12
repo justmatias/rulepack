@@ -8,11 +8,11 @@ from .merged_sgconfig import (
 from .models import OutputFormat, StepResult
 from .rules import describe_rules
 from .selection import select_files
-from .steps import STEPS
+from .steps import TEST_STEPS
 from .verdict import judge_scan
 
 __all__ = [
-    "STEPS",
+    "TEST_STEPS",
     "ChangedFilesError",
     "OutputFormat",
     "StepResult",

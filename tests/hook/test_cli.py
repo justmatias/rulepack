@@ -184,8 +184,6 @@ def test_lint_ignores_personal_rules_when_user_rules_exist(
         "--json",
         "--files",
         "target.py",
-        "--only",
-        "scan",
         working_directory=lint_sandbox,
     )
 
@@ -617,6 +615,4 @@ def test_lint_does_not_start_when_the_time_budget_is_already_spent(
     config = resolve_config(start=lint_sandbox)
 
     with pytest.raises(subprocess.TimeoutExpired, match="'rulepack lint' timed out"):
-        cli.lint_within_budget(
-            config=config, arguments=["--only", "scan"], started=-math.inf
-        )
+        cli.lint_within_budget(config=config, arguments=[], started=-math.inf)

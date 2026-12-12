@@ -47,7 +47,7 @@ root_package = "rulepack"
 [[tool.importlinter.contracts]]
 name = "Feature CLI imports are limited to their entry point callers"
 type = "protected"
-protected_modules = ["rulepack.*.cli"]
+protected_modules = ["rulepack.*.cli", "rulepack.lint.verify_cli"]
 allowed_importers = ["rulepack.cli"]
 ignore_imports = [
     "rulepack.init.cli -> rulepack.lint.cli",

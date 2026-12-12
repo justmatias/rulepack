@@ -56,7 +56,7 @@ class StepResult(StrictModel):
 
 
 class LintRun(StrictModel):
-    """What one `rulepack lint` invocation scans and how it reports."""
+    """What one `rulepack lint` or `rulepack test` run checks and how it reports."""
 
     config: ResolvedConfig
     files: list[Path] | None = Field(

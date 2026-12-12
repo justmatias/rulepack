@@ -1,6 +1,6 @@
 # Rules as checks (written by `rulepack init --poe`).
 [{{table}}.lint-rules]
-help = "Run every rulepack check on the whole repo"
+help = "Scan the whole repo with the rulepack checks"
 cmd = "rulepack lint"
 
 # Only the files changed against the base branch; warnings fail too.

@@ -1,5 +1,4 @@
 import argparse
-import contextlib
 import logging
 from pathlib import Path
 
@@ -11,9 +10,9 @@ from rulepack.utils import measure_phase
 from .changed_files import ChangedFilesError, list_changed_files, read_staged_blobs
 from .merged_sgconfig import find_user_rules, open_lint_sgconfig
 from .models import LintError, LintRun, OutputFormat
-from .report import report
+from .report import add_output_flags, report
 from .selection import matches_scan_config, select_files
-from .steps import STEPS, run_step, select_steps
+from .steps import run_step
 
 logger = logging.getLogger(__name__)
 
@@ -59,10 +58,9 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="rulepack lint",
         description=(
-            "Run every check in order: the ast-grep rule tests, the ast-grep scan, "
-            "a scan of the invalid fixtures, then the repo's own packs.toml. All "
-            "steps run; the exit code is 1 if any failed. Scan findings fail "
-            "lint at every severity."
+            "Scan the repo with its own checks and the selected packs' checks. "
+            "Findings fail lint at every severity. Run 'rulepack test' to test "
+            "the checks themselves."
         ),
     )
     selection = parser.add_mutually_exclusive_group()
@@ -84,24 +82,7 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--staged", action="store_true", help="With --changed: only the staged files."
     )
-    parser.add_argument("--only", nargs="+", choices=STEPS, metavar="STEP")
-    parser.add_argument("--skip", nargs="+", choices=STEPS, metavar="STEP")
-    formats = parser.add_mutually_exclusive_group()
-    formats.add_argument(
-        f"--{OutputFormat.JSON}",
-        dest="output",
-        action="store_const",
-        const=OutputFormat.JSON,
-        default=OutputFormat.TEXT,
-        help="Print {step: {ok, skipped, findings}} as JSON.",
-    )
-    formats.add_argument(
-        f"--{OutputFormat.JSON_DETAILS}",
-        dest="output",
-        action="store_const",
-        const=OutputFormat.JSON_DETAILS,
-        help="Print JSON with scan ranges and bounded rule notes.",
-    )
+    add_output_flags(parser, OutputFormat.JSON, OutputFormat.JSON_DETAILS)
     parser.add_argument(
         "--sarif",
         type=Path,
@@ -114,8 +95,6 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     arguments = parser.parse_args(argv)
     if (arguments.base_ref or arguments.staged) and not arguments.changed:
         parser.error("--base-ref and --staged need --changed")
-    if arguments.sarif and "scan" not in select_steps(arguments.only, arguments.skip):
-        parser.error("--sarif needs the scan step")
     # SARIF has no rule notes and reports hint and info both as note.
     if arguments.sarif and arguments.output != OutputFormat.TEXT:
         parser.error("--sarif can't be combined with --json or --json-details")
@@ -138,23 +117,16 @@ def main(
         run = build_run(arguments, start).model_copy(
             update={"sarif_path": arguments.sarif}
         )
-        steps = select_steps(arguments.only, arguments.skip)
-        with contextlib.ExitStack() as stack:
-            if {"test", "scan", "fixtures"} & set(steps):
-                opened = stack.enter_context(
-                    open_lint_sgconfig(
-                        config=run.config,
-                        include_tests="test" in steps,
-                        user_rules=user_rules,
-                    )
-                )
-                run = run.model_copy(update={"sgconfig": opened.path})
-            results = {name: run_step(name, run) for name in steps}
+        with open_lint_sgconfig(
+            config=run.config, include_tests=False, user_rules=user_rules
+        ) as opened:
+            run = run.model_copy(update={"sgconfig": opened.path})
+            scan = run_step(command="lint", name="scan", run=run)
     except (LintError, ConfigError, ChangedFilesError, yaml.YAMLError) as error:
         logger.error("rulepack lint: %s", error)
         return 2
-    report(results, run.output)
-    return 0 if all(result.ok for result in results.values()) else 1
+    report(command="lint", results={"scan": scan}, output=run.output)
+    return 0 if scan.ok else 1
 
 
 if __name__ == "__main__":

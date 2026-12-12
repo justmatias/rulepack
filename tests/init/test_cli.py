@@ -249,10 +249,11 @@ def test_init_pins_cli_to_this_version_when_writing_workflow(
         (git_repository / ".github" / "workflows" / "rulepack.yml").read_text()
     )
     version = importlib.metadata.version("rulepack")
-    assert workflow["jobs"]["lint"]["steps"][-1]["run"] == (
-        f"uvx --from git+https://github.com/justmatias/rulepack@v{version} "
-        "rulepack lint"
-    )
+    command = f"uvx --from git+https://github.com/justmatias/rulepack@v{version}"
+    assert [step.get("run") for step in workflow["jobs"]["lint"]["steps"][-2:]] == [
+        f"{command} rulepack lint",
+        f"{command} rulepack test",
+    ]
 
 
 def test_init_writes_nothing_when_dry_run_is_set(

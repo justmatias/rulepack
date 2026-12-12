@@ -65,8 +65,6 @@ def scan_print_target(
         completed = run_rulepack(
             "lint",
             json_flag,
-            "--only",
-            "scan",
             "--files",
             "target.py",
             working_directory=lint_sandbox,
@@ -86,6 +84,19 @@ def run_lint(
     def run(*arguments: str) -> tuple[int, dict]:
         completed = run_rulepack(
             "lint", "--json", *arguments, working_directory=lint_sandbox
+        )
+        return completed.returncode, json.loads(completed.stdout)
+
+    return run
+
+
+@pytest.fixture
+def run_test(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
+) -> Callable[..., tuple[int, dict]]:
+    def run(*arguments: str) -> tuple[int, dict]:
+        completed = run_rulepack(
+            "test", "--json", *arguments, working_directory=lint_sandbox
         )
         return completed.returncode, json.loads(completed.stdout)
 
@@ -257,16 +268,14 @@ def _write_malformed_checks_dir_sgconfig(
     )
 
 
-@pytest.fixture(params=["test", "scan", "fixtures"])
-def ast_grep_step(request: pytest.FixtureRequest) -> str:
-    step: str = request.param
-    return step
-
-
-@pytest.fixture(params=["scan", "fixtures"])
-def scanning_step(request: pytest.FixtureRequest) -> str:
-    step: str = request.param
-    return step
+@pytest.fixture(
+    params=[("test", "--only", "rules"), ("lint",), ("test", "--only", "fixtures")],
+    ids=["rules", "scan", "fixtures"],
+)
+def ast_grep_command(request: pytest.FixtureRequest) -> tuple[str, ...]:
+    """A rulepack command that runs ast-grep with the merged sgconfig."""
+    command: tuple[str, ...] = request.param
+    return command
 
 
 @pytest.fixture
@@ -317,8 +326,6 @@ def run_sarif_lint(
     def run(*arguments: str) -> subprocess.CompletedProcess[str]:
         return run_rulepack(
             "lint",
-            "--only",
-            "scan",
             "--sarif",
             str(sarif_path),
             *arguments,
@@ -444,7 +451,7 @@ def lint_source_packs(
 ) -> Callable[[], tuple[int, dict]]:
     def run() -> tuple[int, dict]:
         completed = run_rulepack(
-            "lint", "--only", "packs", "--json", working_directory=source_work
+            "test", "--only", "packs", "--json", working_directory=source_work
         )
         return completed.returncode, json.loads(completed.stdout)["packs"]
 

@@ -48,7 +48,7 @@ invalid:
 Run the tests, then the whole lint:
 
 ```bash
-rulepack lint --only test
+rulepack test
 rulepack lint
 ```
 

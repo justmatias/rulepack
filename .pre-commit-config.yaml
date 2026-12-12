@@ -108,13 +108,13 @@ repos:
         always_run: true
       - id: rulepack-lint
         name: rulepack lint (ast-grep scan of the staged files)
-        entry: uv run --frozen rulepack lint --only scan --files
+        entry: uv run --frozen rulepack lint --files
         language: system
         types: [python]
       # The pack rules change only with the pin; the fixtures must still trip them.
       - id: rulepack-rules
-        name: rulepack rules (rule tests and invalid fixtures)
-        entry: uv run --frozen rulepack lint --only test fixtures
+        name: rulepack test (rule tests and invalid fixtures)
+        entry: uv run --frozen rulepack test
         language: system
         pass_filenames: false
         files: ^(\.rulepack\.toml|rulepack\.lock|tests/fixtures/invalid/.*)$

@@ -58,7 +58,7 @@ Always commit `.rulepack.toml` and `rulepack.lock` together. Once the workflow i
 
 ## Next steps
 
-- Run `rulepack lint` any time to check the whole repo ([Run checks](lint.md)).
+- Run `rulepack lint` any time to check the whole repo, and `rulepack test` after you change a check ([Run checks](lint.md)).
 - Change the selection with `rulepack packs add mstack/<pack>` and `rulepack packs remove mstack/<pack>`. Both update the config and the lock.
 - Turn off a check or lower its severity in [Configuration](configuration.md#override-a-check).
 - Let your coding agent see findings as it edits with [agent hooks](agent-hooks.md).
