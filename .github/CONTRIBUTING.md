@@ -19,6 +19,8 @@ uv run pre-commit install   # installs the pre-commit hooks
 
 ## Make a change
 
+Coding agents should also read [AGENTS.md](../AGENTS.md), which lists the layout and the rules a check cannot enforce.
+
 1. Branch from `main` as `type/short-description`, for example `fix/changed-scan-base-ref`. The hooks refuse commits to `main`.
 2. Keep each pull request to one logical change, with tests for the behavior it adds or fixes.
 3. Before you push, run both and fix everything they report:
