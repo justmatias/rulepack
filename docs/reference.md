@@ -81,7 +81,7 @@ To turn fixture files into rule tests, see [Migrate](migration.md#move-fixtures-
 Every command reads an optional `.rulepack.toml`, found by walking up from the current directory to the git root. A flag wins over the file, and the file over the defaults. Paths are relative to the file. Unknown keys are an error. rulepack ignores `.mstack.toml`.
 
 ```toml
-packs = []                       # "<source>/<pack>" names from [sources]
+packs = []                       # "<source>/<pack>" names from [sources]; "<source>/*" for all
 checks_dir = "lint"              # the repo's own checks in rules/, their tests in rule-tests/
 
 [sources.mstack]                 # a git source: a tag, branch or commit

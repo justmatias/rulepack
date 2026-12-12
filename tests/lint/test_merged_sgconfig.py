@@ -275,6 +275,30 @@ def test_lint_fails_when_a_selected_pack_is_not_in_the_source(
     assert "source 'team' has no pack 'missing'" in completed.stderr
 
 
+def test_lint_runs_every_pack_of_the_source_when_the_selection_is_a_wildcard(
+    path_consumer: Path,
+    source_work: Path,
+    scan: Callable[..., tuple[int, dict]],
+) -> None:
+    write_source(
+        source_work, {"python-core": ["sample-error"], "style": ["sample-warning"]}
+    )
+    (path_consumer / "greeting.py").write_text('print("hi")\n', encoding="utf-8")
+    config = path_consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace("team/python-core", "team/*"),
+        encoding="utf-8",
+    )
+
+    exit_code, report = scan(path_consumer)
+
+    assert exit_code == 1
+    assert Counter(finding["rule"] for finding in report["scan"]["findings"]) == {
+        "sample-error": 1,
+        "sample-warning": 1,
+    }
+
+
 def test_lint_names_both_packs_when_two_packs_define_the_same_check(
     tmp_path: Path,
     path_consumer: Path,
