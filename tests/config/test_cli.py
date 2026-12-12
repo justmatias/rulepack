@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from rulepack import config_cli
 from rulepack.config import ConfigError
+from rulepack.config import cli as config_cli
 
 
 @pytest.mark.usefixtures("_write_checks_dir_config")

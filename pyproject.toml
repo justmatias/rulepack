@@ -47,7 +47,7 @@ root_package = "rulepack"
 [[tool.importlinter.contracts]]
 name = "Feature CLI imports are limited to their entry point callers"
 type = "protected"
-protected_modules = ["rulepack.*.cli", "rulepack.config_cli"]
+protected_modules = ["rulepack.*.cli"]
 allowed_importers = ["rulepack.cli"]
 ignore_imports = [
     "rulepack.init.cli -> rulepack.lint.cli",
@@ -75,6 +75,9 @@ name = "Config cannot import engine, lint, or packs"
 type = "forbidden"
 source_modules = ["rulepack.config"]
 forbidden_modules = ["rulepack.engine", "rulepack.lint", "rulepack.packs"]
+# `rulepack config --rules` lists the rules that project lint resolves.
+ignore_imports = ["rulepack.config.cli -> rulepack.lint"]
+unmatched_ignore_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
 name = "Hook internals are private"
