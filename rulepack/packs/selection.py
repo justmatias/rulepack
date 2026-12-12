@@ -1,18 +1,14 @@
 import re
 from argparse import ArgumentParser, ArgumentTypeError
-from pathlib import Path
-
-import tomlkit
 
 from rulepack.config import (
-    CONFIG_FILE_NAME,
     ConfigError,
     GitSource,
     PackReference,
     ResolvedConfig,
 )
-from rulepack.utils import write_text_atomically
 
+from .edits import add_selection, edit_config, remove_selection
 from .lock import Lock, read_lock, write_lock
 from .manifest import load_manifest
 from .sources import (
@@ -102,10 +98,6 @@ def add_packs(
         config=updated, update=set(), previous=read_lock(config.lock_file)
     )
     validate_pack_selection(config=updated, references=references, lock=lock)
-    path = config.file or config.root / CONFIG_FILE_NAME
-    document = tomlkit.parse(
-        path.read_bytes().decode("utf-8") if path.is_file() else ""
-    )
     missing = list(
         dict.fromkeys(
             reference
@@ -114,19 +106,15 @@ def add_packs(
         )
     )
     new_sources = updated.values.sources.keys() - config.values.sources.keys()
-    if new_sources:
-        sources = document.setdefault("sources", tomlkit.table())
-        for name in sorted(new_sources):
-            entry = tomlkit.inline_table()
-            entry.update(updated.values.sources[name].model_dump())
-            sources[name] = entry
-    if missing:
-        document.setdefault("packs", tomlkit.array()).extend([
-            reference.qualified for reference in missing
-        ])
-
     write_lock(config.lock_file, lock)
-    write_text_atomically(path=path, text=document.as_string())
+    edit_config(
+        config,
+        lambda document: add_selection(
+            document=document,
+            missing=missing,
+            sources={name: updated.values.sources[name] for name in new_sources},
+        ),
+    )
 
 
 def remove_packs(config: ResolvedConfig, references: list[PackReference]) -> None:
@@ -141,25 +129,14 @@ def remove_packs(config: ResolvedConfig, references: list[PackReference]) -> Non
     stale_pins = lock.sources.keys() & (unused | (requested - configured.keys()))
 
     if removed and config.file is not None:
-        write_pack_removal(
-            path=config.file,
-            removed=removed,
-            unused=unused.intersection(configured),
+        edit_config(
+            config,
+            lambda document: remove_selection(
+                document=document,
+                removed=removed,
+                unused=unused.intersection(configured),
+            ),
         )
 
     if stale_pins:
         write_lock(config.lock_file, lock.without(stale_pins))
-
-
-def write_pack_removal(
-    *, path: Path, removed: set[PackReference], unused: set[str]
-) -> None:
-    document = tomlkit.parse(path.read_bytes().decode("utf-8"))
-    packs = document["packs"]
-    qualified = {reference.qualified for reference in removed}
-    for index in reversed(range(len(packs))):
-        if packs[index] in qualified:
-            del packs[index]
-    for name in unused:
-        del document["sources"][name]
-    write_text_atomically(path=path, text=document.as_string())

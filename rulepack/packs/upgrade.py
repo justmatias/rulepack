@@ -1,11 +1,9 @@
 import re
 from typing import NamedTuple
 
-import tomlkit
+from rulepack.config import GitSource, ResolvedConfig, StrictModel
 
-from rulepack.config import CONFIG_FILE_NAME, GitSource, ResolvedConfig, StrictModel
-from rulepack.utils import write_text_atomically
-
+from .edits import edit_config, update_refs
 from .fetch import fetch_clone, list_ref_names
 from .lock import Lock, read_lock, write_lock
 from .preview import render_source_changes
@@ -101,14 +99,6 @@ def render_upgrade(*, plan: UpgradePlan, previous: Lock, proposed: Lock) -> str:
     return "".join(re.sub(r"^( *)", r"\1- ", line) + "\n" for line in lines)
 
 
-def write_source_refs(config: ResolvedConfig, refs: dict[str, str]) -> None:
-    path = config.file or config.root / CONFIG_FILE_NAME
-    document = tomlkit.parse(path.read_bytes().decode("utf-8"))
-    for name, ref in refs.items():
-        document["sources"][name]["ref"] = ref
-    write_text_atomically(path=path, text=document.as_string())
-
-
 def upgrade_sources(
     *, config: ResolvedConfig, git_sources: dict[str, GitSource], dry_run: bool
 ) -> str:
@@ -129,7 +119,7 @@ def upgrade_sources(
     validate_pack_selection(config=plan.config, references=references, lock=proposed)
     # Config first: after a crash, a rerun sees the old lock and reports every change.
     if plan.moved_refs:
-        write_source_refs(config, plan.moved_refs)
+        edit_config(config, lambda document: update_refs(document, plan.moved_refs))
     if plan.sources:
         write_lock(config.lock_file, proposed)
     return rendered
