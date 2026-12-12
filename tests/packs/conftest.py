@@ -12,7 +12,7 @@ from tests import (
     write_source,
 )
 
-from .helpers import UnbuildablePack
+from .helpers import UnbuildablePack, read_pin
 
 
 @pytest.fixture
@@ -236,3 +236,32 @@ def _install_read_text_spy(
 )
 def colliding_references(request: pytest.FixtureRequest) -> list[str]:
     return request.param
+
+
+@pytest.fixture
+def git_trace(tmp_path: Path) -> Path:
+    return tmp_path / "git.trace"
+
+
+@pytest.fixture
+def _trace_git(monkeypatch: pytest.MonkeyPatch, git_trace: Path) -> None:
+    monkeypatch.setenv("GIT_TRACE", str(git_trace))
+
+
+@pytest.fixture
+def _lock_shared_sources(
+    *,
+    consumer: Path,
+    source_url: str,
+    source_work: Path,
+    publish_tag: Callable[[str], str],
+    lock_at_ref: Callable[[str], None],
+) -> None:
+    old = publish_tag("v1.0.0")
+    with (consumer / ".rulepack.toml").open("a", encoding="utf-8") as stream:
+        for name in ("release", "untouched"):
+            stream.write(f'\n[sources.{name}]\ngit = "{source_url}"\nref = "v1.0.0"\n')
+    lock_at_ref("main")
+    assert read_pin(consumer)["commit"] == old
+    assert read_pin(consumer, "release")["commit"] == old
+    run_git(source_work, "push", "origin", f"{old}:refs/heads/v2.0.0")

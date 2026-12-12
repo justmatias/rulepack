@@ -2,6 +2,8 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from tests import write_source
 
 from .helpers import clear_selection, read_pin
@@ -63,6 +65,38 @@ def test_upgrade_keeps_the_version_when_every_stable_one_is_older(
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout == "Nothing to upgrade.\n"
     assert read_project_files() == before
+
+
+@pytest.mark.usefixtures("_trace_git", "_lock_shared_sources")
+def test_upgrade_refreshes_once_per_run_when_branch_and_tag_share_a_url(
+    *,
+    consumer: Path,
+    git_trace: Path,
+    publish_tag: Callable[[str], str],
+    read_project_files: Callable[[], list[bytes]],
+    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    untouched = read_pin(consumer, "untouched")
+    before = read_project_files()
+    stable = publish_tag("v2.0.0")
+    git_trace.write_text("", encoding="utf-8")
+
+    preview = upgrade("team", "release", "--dry-run")
+
+    assert preview.returncode == 0, preview.stderr
+    assert read_project_files() == before
+    assert git_trace.read_text(encoding="utf-8").count("git fetch --quiet --prune") == 1
+    newest = publish_tag("v3.0.0-rc.1")
+    git_trace.write_text("", encoding="utf-8")
+
+    completed = upgrade("team", "release")
+
+    assert completed.returncode == 0, completed.stderr
+    assert git_trace.read_text(encoding="utf-8").count("git fetch --quiet --prune") == 1
+    assert read_pin(consumer)["commit"] == newest
+    release = read_pin(consumer, "release")
+    assert (release["ref"], release["commit"]) == ("v2.0.0", stable)
+    assert read_pin(consumer, "untouched") == untouched
 
 
 def test_upgrade_pins_the_newest_commit_when_ref_is_a_branch(

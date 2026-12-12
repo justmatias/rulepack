@@ -122,6 +122,7 @@ def lock_sources(
     update: set[str],
     previous: Lock,
     selected_only: bool = False,
+    pins: dict[str, str] | None = None,
 ) -> Lock:
     """Pin every git source: keep unchanged pins, re-resolve the ones in `update`."""
     lock = Lock(sources=previous.sources.copy()) if selected_only else Lock()
@@ -135,7 +136,9 @@ def lock_sources(
             entry = LockEntry(
                 git=source.git,
                 ref=source.ref,
-                commit=resolve_ref(source.git, source.ref),
+                commit=pins[name]
+                if pins is not None
+                else resolve_ref(source.git, source.ref),
             )
         fetch_commit(entry.git, entry.commit)
         lock.sources[name] = entry
