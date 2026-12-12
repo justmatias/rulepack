@@ -81,6 +81,7 @@ repos:
           - pyyaml==6.0.4
           - tomlkit==0.15.3
           - types-pyyaml==6.0.12.20261122
+          - wcmatch==13.0
 
   - repo: https://github.com/pre-commit/mirrors-mypy
     rev: v2.4.1
@@ -95,6 +96,7 @@ repos:
           - pyyaml==6.0.4
           - tomlkit==0.15.3
           - types-pyyaml==6.0.12.20261122
+          - wcmatch==13.0
 
   # rulepack lints itself with this checkout's code and the packs in .rulepack.toml.
   # CI skips rulepack-lint and rulepack-rules here and runs them in the rulepack job.

@@ -455,3 +455,22 @@ def test_sarif_is_rejected_when_combined_with_json_output(
 
     assert completed.returncode == 2
     assert "--sarif can't be combined with --json" in completed.stderr
+
+
+@pytest.mark.usefixtures("_stage_scan_files")
+def test_scan_reports_the_same_paths_when_only_the_mode_changes(
+    scan_paths: list[str], run_lint: Callable[..., tuple[int, dict]]
+) -> None:
+    expected = {"src/sub/bad.py", "sub/root.py", "adjacent.py"}
+    for arguments in (
+        (),
+        ("--files", *scan_paths),
+        ("--changed", "--base-ref", "HEAD"),
+        ("--changed", "--staged"),
+    ):
+        exit_code, report = run_lint(*arguments)
+        assert exit_code == 1
+        scan = StepResult.model_validate(report["scan"])
+        assert {
+            Path(finding.file or "").as_posix() for finding in scan.findings
+        } == expected, arguments

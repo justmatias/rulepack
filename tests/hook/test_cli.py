@@ -616,3 +616,32 @@ def test_lint_does_not_start_when_the_time_budget_is_already_spent(
 
     with pytest.raises(subprocess.TimeoutExpired, match="'rulepack lint' timed out"):
         cli.lint_within_budget(config=config, arguments=[], started=-math.inf)
+
+
+@pytest.mark.usefixtures("_stage_scan_files")
+def test_post_edit_skips_root_file_when_globstar_matches_zero_directories(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    result = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        notes=True,
+        tool_input={"file_path": "generated.py"},
+    )
+
+    assert (result.returncode, result.stdout, result.stderr) == QUIET
+
+
+@pytest.mark.usefixtures("_stage_scan_files")
+def test_post_edit_reports_nested_file_when_single_star_excludes_direct_children(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    result = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        notes=True,
+        tool_input={"file_path": "src/sub/bad.py"},
+    )
+
+    assert result.returncode == 2
+    assert "bad.py:1:1" in result.stderr
