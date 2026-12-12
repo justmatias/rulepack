@@ -52,10 +52,14 @@ jobs:
         if: matrix.python-version == '3.12'
         run: uv run pytest -m slow
 
-      # The lint job covers the findings; this checks the report's format.
+      # The lint job covers the findings; this checks the report's format, so
+      # exit 1 (findings) passes. An ast-grep error or crash also exits 1 but
+      # leaves no report, so the next step fails.
       - name: Write a SARIF report of this repo
         if: matrix.python-version == '3.12'
-        run: uv run rulepack lint --only scan --sarif "$RUNNER_TEMP/rulepack.sarif"
+        run: >-
+          uv run rulepack lint --only scan --sarif "$RUNNER_TEMP/rulepack.sarif"
+          || test $? -eq 1
 
       - name: Validate the SARIF report against the 2.1.0 schema
         if: matrix.python-version == '3.12'
