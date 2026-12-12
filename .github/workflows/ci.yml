@@ -30,6 +30,21 @@ jobs:
           SKIP: no-commit-to-branch
         run: uv run poe lint
 
+  release-owned-files:
+    name: Release-owned files
+    # semantic-release writes these files on main after merge.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Reject edits to CHANGELOG.md and the project version
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: bash scripts/check_release_owned_files.sh "origin/$BASE_REF"
+
   tests:
     name: Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
