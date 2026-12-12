@@ -2,5 +2,5 @@
 
 [sources.mstack]
 git = "https://github.com/justmatias/mstack"
-ref = "v9.6.0"
-commit = "068278128bc86ea444d7565798f4703f3552fe19"
+ref = "v9.7.0"
+commit = "92d490d6120d76a0473a3b03a70ca89b06dc9386"
