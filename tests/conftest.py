@@ -127,6 +127,36 @@ def lint_sandbox(lint_sandbox_path: Path, _copy_lint_sandbox: None) -> Path:
 
 
 @pytest.fixture
+def scan_paths() -> list[str]:
+    return [
+        "adjacent.py",
+        "generated.py",
+        "root.py",
+        "src/bad.py",
+        "src/sub/bad.py",
+        "sub/cache/bad.py",
+        "sub/generated.py",
+        "sub/root.py",
+        "sub/vendor/bad.py",
+    ]
+
+
+@pytest.fixture
+def _stage_scan_files(lint_sandbox: Path, scan_paths: list[str]) -> None:
+    config = lint_sandbox / ".rulepack.toml"
+    config.write_text(
+        'scan.exclude = ["src/*.py", "**/generated.py", "/root.py", "vendor", "cache/"]\n'
+        'fixtures.invalid = ["invalid"]\n',
+        encoding="utf-8",
+    )
+    for name in scan_paths:
+        path = lint_sandbox / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("print(1)\n", encoding="utf-8")
+    run_git(lint_sandbox, "add", "--", *scan_paths)
+
+
+@pytest.fixture
 def _patch_tool_directories(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Make rulepack look for its installed tools in a folder that has none."""
     monkeypatch.setattr("sysconfig.get_path", lambda _name: str(tmp_path))
