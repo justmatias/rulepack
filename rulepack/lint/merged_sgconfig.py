@@ -107,17 +107,25 @@ def render_pack_tests(checks: dict[str, PackCheck], selected: set[str]) -> list[
     for check_id in selected:
         for test_directory in checks[check_id].test_directories:
             check_ids_by_directory.setdefault(test_directory, set()).add(check_id)
-    texts: list[str] = []
-    for tests_dir, check_ids in sorted(check_ids_by_directory.items()):
-        for path in list_rule_yaml(tests_dir):
+    return [
+        yaml.safe_dump_all(case.body for case in cases)
+        for cases in iter_pack_test_documents_by_file(check_ids_by_directory)
+        if cases
+    ]
+
+
+def iter_pack_test_documents_by_file(
+    check_ids_by_directory: dict[Path, set[str]], *, source_root: Path | None = None
+) -> Iterator[list[RuleDocument]]:
+    check_ids_by_file: dict[Path, set[str]] = {}
+    for directory, check_ids in sorted(check_ids_by_directory.items()):
+        for path in list_rule_yaml(directory):
             resolved = resolve_inside(
-                root=tests_dir,
-                relative=path.relative_to(tests_dir),
-                field_label="rule test",
+                root=source_root or directory, relative=path, field_label="rule test"
             )
-            if cases := read_pack_test_cases(resolved, check_ids):
-                texts.append(yaml.safe_dump_all(case.body for case in cases))
-    return texts
+            check_ids_by_file.setdefault(resolved, set()).update(check_ids)
+    for path, check_ids in check_ids_by_file.items():
+        yield read_pack_test_cases(path, check_ids)
 
 
 def read_pack_test_cases(path: Path, check_ids: set[str]) -> list[RuleDocument]:

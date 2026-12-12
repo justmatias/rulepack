@@ -176,27 +176,61 @@ def test_lint_scans_with_a_path_source_when_the_folder_is_not_a_git_repo(
     assert not (path_consumer / "rulepack.lock").exists()
 
 
-def test_test_runs_pack_tests_when_source_sgconfig_uses_custom_directories(
+def test_pack_tests_combine_only_matching_ids_when_directories_overlap(
+    tmp_path: Path,
+) -> None:
+    parent = tmp_path / "tests"
+    nested = parent / "sub"
+    other = tmp_path / "other"
+    nested.mkdir(parents=True)
+    other.mkdir()
+    (nested / "cases.yml").write_text(
+        "id: outer\n---\nid: inner\n---\nid: unrelated\n", encoding="utf-8"
+    )
+
+    files = merged_sgconfig.iter_pack_test_documents_by_file({
+        parent: {"outer"},
+        nested: {"inner"},
+        other: {"unrelated"},
+    })
+
+    assert [[case.id for case in cases] for cases in files] == [["outer", "inner"]]
+
+
+@pytest.mark.usefixtures("_move_source_checks_to_custom_folder")
+def test_test_runs_pack_tests_once_when_custom_directories_overlap(
     *,
     path_consumer: Path,
     source_work: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    checks = source_work / "lint"
-    checks.rename(source_work / "custom")
     checks = source_work / "custom"
-    (source_work / ".rulepack.toml").write_text(
-        'checks_dir = "custom"\n', encoding="utf-8"
-    )
     (checks / "sgconfig.yml").write_text(
-        "ruleDirs: [empty, rules]\ntestConfigs: [{testDir: empty}, {testDir: rule-tests}]\n",
+        "ruleDirs: [empty, rules]\ntestConfigs: [{testDir: empty}, "
+        "{testDir: rule-tests}, {testDir: rule-tests/sub}]\n",
         encoding="utf-8",
     )
     (checks / "empty").mkdir()
     rule = checks / "rules" / "sample-error.yml"
     rule.rename(rule.with_name("different.yaml"))
     case = checks / "rule-tests" / "sample-error-test.yml"
-    case.write_text("id: sample-error\ninvalid: ['pass']\n", encoding="utf-8")
+    nested = case.parent / "sub"
+    nested.mkdir()
+    examples = [
+        {"id": "sample-error", "invalid": ["pass"]},
+        {"id": "sample-error", "valid": ["pass"]},
+    ]
+    case.write_text(yaml.safe_dump_all(examples), encoding="utf-8")
+    shutil.copy(case, nested)
+
+    config = resolve_config(start=path_consumer)
+    with open_lint_sgconfig(config=config, include_tests=True) as opened:
+        assert opened.path is not None
+        generated = (opened.path.parent / "tests").glob("*.yml")
+        assert [
+            list(yaml.safe_load_all(path.read_text(encoding="utf-8")))
+            for path in generated
+        ] == [examples, examples]
 
     completed = run_rulepack(
         "test", "--only", "rules", "--json", working_directory=path_consumer

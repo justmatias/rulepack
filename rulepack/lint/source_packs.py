@@ -1,14 +1,9 @@
 from pathlib import Path
 
 from rulepack.config import ConfigError, PackReference
-from rulepack.packs import (
-    build_pack,
-    load_source_catalog,
-    resolve_inside,
-)
-from rulepack.sgconfig import list_rule_yaml
+from rulepack.packs import build_pack, load_source_catalog
 
-from .merged_sgconfig import read_pack_test_cases
+from .merged_sgconfig import iter_pack_test_documents_by_file
 
 EXAMPLE_SIDES = ("valid", "invalid")
 
@@ -49,13 +44,11 @@ def find_missing_examples(
 ) -> list[str]:
     """Each exported check and side that no document in the rule tests covers."""
     covered: dict[str, set[str]] = {check: set() for check in exported}
-    test_files = dict.fromkeys(
-        resolve_inside(root=root, relative=path, field_label="rule test")
-        for directory in test_directories
-        for path in list_rule_yaml(directory)
-    )
-    for test_file in test_files:
-        for case in read_pack_test_cases(test_file, exported):
+    check_ids_by_directory = dict.fromkeys(test_directories, exported)
+    for cases in iter_pack_test_documents_by_file(
+        check_ids_by_directory, source_root=root
+    ):
+        for case in cases:
             covered[case.id].update(
                 side
                 for side in EXAMPLE_SIDES
