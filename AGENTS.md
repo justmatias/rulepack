@@ -35,3 +35,10 @@ Run `lint` and `test` before you push, and fix everything they report.
 - Do not change a release version or `CHANGELOG.md` by hand; semantic-release does this after merge.
 - A change to commands, flags or configuration must update `docs/` in the same pull request.
 
+## Review rules
+
+A reviewer checks these in every pull request. No linter enforces them yet.
+
+- **Reuse test setup.** Before writing setup in a test, look for a fixture in `tests/conftest.py` or the `conftest.py` of the test's package, and use it. Why: a copied setup drifts from the original, and a reviewer found one copy in #252.
+- **Assert the state before and after a change.** A test that changes state asserts the state before the action and the state after it. Why: checking only the exit code passes even when nothing changed.
+- **Build packs in one place.** Build selected packs through `load_packs` or the helper it uses, and do not add a new loop that calls `build_pack`. Why: a second loop drifts from the first, which is how `validate_pack_selection` came to skip checks that `lint` enforces (#247).
