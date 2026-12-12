@@ -2,7 +2,7 @@
 
 Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 
-- **Bugs and ideas.** Open an [issue](https://github.com/justmatias/rulepack/issues/new/choose). For a larger change, open one before you write the code, so we can agree on the shape first. Planned work lives in [`docs/specs/`](../docs/specs/README.md).
+- **Bugs and ideas.** Open an [issue](https://github.com/justmatias/rulepack/issues/new/choose). For a larger change, open one before you write the code, so we can agree on the shape first.
 - **Security problems.** Don't open a public issue. Follow [SECURITY.md](SECURITY.md).
 - **Conduct.** Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
@@ -18,6 +18,8 @@ uv run pre-commit install   # installs the pre-commit hooks
 ```
 
 ## Make a change
+
+Coding agents should also read [AGENTS.md](../AGENTS.md), which lists the layout and the rules a check cannot enforce.
 
 1. Branch from `main` as `type/short-description`, for example `fix/changed-scan-base-ref`. The hooks refuse commits to `main`.
 2. Keep each pull request to one logical change, with tests for the behavior it adds or fixes.

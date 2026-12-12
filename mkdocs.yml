@@ -7,7 +7,6 @@ edit_uri: edit/main/docs/
 
 exclude_docs: |
   /maintaining.md
-  /specs/
 
 theme:
   name: material
