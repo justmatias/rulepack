@@ -2,6 +2,27 @@
 
 <!-- version list -->
 
+## v0.30.1 (2026-12-12)
+
+### Bug Fixes
+
+- **config**: Fail when ast-grep rule inspection output is unrecognized
+  ([#251](https://github.com/justmatias/rulepack/pull/251),
+  [`c7a0ed2`](https://github.com/justmatias/rulepack/commit/c7a0ed273d5652090d2c227d61173b29d602378b))
+
+### Continuous Integration
+
+- **ast-grep**: Test both ends of the supported ast-grep range
+  ([#251](https://github.com/justmatias/rulepack/pull/251),
+  [`c7a0ed2`](https://github.com/justmatias/rulepack/commit/c7a0ed273d5652090d2c227d61173b29d602378b))
+
+### Refactoring
+
+- **lint**: Split open_sgconfig into a pure plan and a file writer
+  ([#246](https://github.com/justmatias/rulepack/pull/246),
+  [`b364aad`](https://github.com/justmatias/rulepack/commit/b364aadd63fb4a32ae601e6eac13672c1495133d))
+
+
 ## v0.30.0 (2026-12-12)
 
 ### Features
