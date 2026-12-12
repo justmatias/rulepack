@@ -42,3 +42,7 @@ A reviewer checks these in every pull request. No linter enforces them yet.
 - **Reuse test setup.** Before writing setup in a test, look for a fixture in `tests/conftest.py` or the `conftest.py` of the test's package, and use it. Why: a copied setup drifts from the original, and a reviewer found one copy in #252.
 - **Assert the state before and after a change.** A test that changes state asserts the state before the action and the state after it. Why: checking only the exit code passes even when nothing changed.
 - **Build packs in one place.** Build selected packs through `load_packs` or the helper it uses, and do not add a new loop that calls `build_pack`. Why: a second loop drifts from the first, which is how `validate_pack_selection` came to skip checks that `lint` enforces (#247).
+- **Model data with pydantic.** Use `pydantic.BaseModel` for data models, and describe each field with `Field(description=...)`, not a `#` comment above it. Why: the description appears in the JSON schema and in editor hovers, and a comment does not.
+- **Name the exception a test expects.** `pytest.raises` names the specific exception the behavior promises, not `Exception`. Why: a broad match passes for an unrelated failure.
+- **Keep unit tests off the network and the real clock.** Inject a fake clock or wait for the condition the test needs. Why: such tests flake and slow the suite.
+- **Delete a test that cannot fail.** A test that only asserts a mock it configured proves nothing. Why: it gives false confidence in the code.
