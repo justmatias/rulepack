@@ -16,9 +16,8 @@ from rulepack.config import (
 from rulepack.sgconfig import (
     RuleDocument,
     Sgconfig,
-    find_sgconfig,
     list_rule_yaml,
-    load_checks_sgconfig,
+    load_checks_root,
     read_rule_documents,
 )
 
@@ -56,15 +55,14 @@ def read_source_sgconfig(root: Path) -> Sgconfig:
         relative=configured or ProjectConfig().checks_dir,
         field_label="checks_dir",
     )
-    found = find_sgconfig(checks_dir)
-    sgconfig = load_checks_sgconfig(
+    checks = load_checks_root(
         checks_dir=checks_dir,
-        # Resolved before reading: a symlink must not lead out of the source.
-        sgconfig_path=found
-        and resolve_inside(root=root, relative=found, field_label="sgconfig"),
         configured="checks_dir" in settings,
+        resolve_sgconfig=lambda path: resolve_inside(
+            root=root, relative=path, field_label="sgconfig"
+        ),
     )
-    return sgconfig or Sgconfig()
+    return checks.sgconfig or Sgconfig()
 
 
 def discover_source_checks(root: Path) -> SourceChecks:

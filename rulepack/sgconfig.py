@@ -1,6 +1,6 @@
 import contextlib
 import re
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from pathlib import Path
 
 import yaml
@@ -185,31 +185,41 @@ def read_sgconfig(path: Path) -> Sgconfig:
     return sgconfig.resolve_paths(path.parent)
 
 
-def find_sgconfig(checks_dir: Path) -> Path | None:
-    """`<checks_dir>/sgconfig.yml`, when the checks need more than the conventions."""
-    path = checks_dir / "sgconfig.yml"
-    return path if path.is_file() else None
+class ChecksRoot(BaseModel):
+    sgconfig_path: Path | None = Field(
+        description="The file the sgconfig was read from, if any."
+    )
+    sgconfig: Sgconfig | None = Field(
+        description="Explicit or conventional checks, if any."
+    )
 
 
-def load_checks_sgconfig(
-    *, checks_dir: Path, sgconfig_path: Path | None, configured: bool
-) -> Sgconfig | None:
-    """The sgconfig at `sgconfig_path`, else the conventional layout of `checks_dir`.
+def load_checks_root(
+    *,
+    checks_dir: Path,
+    configured: bool,
+    resolve_sgconfig: Callable[[Path], Path] | None = None,
+) -> ChecksRoot:
+    """Prefer sgconfig.yml, falling back to rules/ and optional rule-tests/.
 
-    The conventional layout keeps checks in `<checks_dir>/rules` and tests in
-    `<checks_dir>/rule-tests`. With no `sgconfig_path`, None when there is no
-    rules folder, unless `configured`: a `checks_dir` the config sets must hold one.
+    Resolve a source's sgconfig path before reading it to enforce containment.
+    A configured directory without either sgconfig.yml or rules/ is an error.
     """
-    if sgconfig_path is not None:
-        return read_sgconfig(sgconfig_path)
+    path = checks_dir / "sgconfig.yml"
+    if path.is_file():
+        if resolve_sgconfig is not None:
+            path = resolve_sgconfig(path)
+        return ChecksRoot(sgconfig_path=path, sgconfig=read_sgconfig(path))
     rules = checks_dir / "rules"
     if not rules.is_dir():
         if not configured:
-            return None
+            return ChecksRoot(sgconfig_path=None, sgconfig=None)
         raise ConfigError(
             f"no checks at {rules} (fix checks_dir in .rulepack.toml, or add "
             "the folder)"
         )
     sgconfig = Sgconfig(rule_directories=[rules])
     tests = checks_dir / "rule-tests"
-    return sgconfig.add_test_directory(tests) if tests.is_dir() else sgconfig
+    if tests.is_dir():
+        sgconfig = sgconfig.add_test_directory(tests)
+    return ChecksRoot(sgconfig_path=None, sgconfig=sgconfig)

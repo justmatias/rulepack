@@ -12,9 +12,8 @@ from rulepack.packs import Pack, load_packs, resolve_inside
 from rulepack.sgconfig import (
     RuleDocument,
     Sgconfig,
-    find_sgconfig,
     list_rule_yaml,
-    load_checks_sgconfig,
+    load_checks_root,
     read_rule_documents,
 )
 from rulepack.utils import measure_phase
@@ -194,13 +193,11 @@ def plan_sgconfig(
 ) -> SgconfigPlan:
     """Select the rules, and the files a temporary config needs, without writing."""
     needs_temporary_config = bool(packs) or user_rules is not None
-    local = find_sgconfig(config.values.checks_dir)
-    local_sgconfig = load_checks_sgconfig(
+    local = load_checks_root(
         checks_dir=config.values.checks_dir,
-        sgconfig_path=local,
         configured=config.sources["checks_dir"] != "default",
     )
-    sgconfig = local_sgconfig or Sgconfig()
+    sgconfig = local.sgconfig or Sgconfig()
     # With no packs or user rules, ast-grep reads the rule files itself and skips
     # any its `.ignore` lists, so a file only it can skip must not fail here.
     project_checks = list(
@@ -216,8 +213,10 @@ def plan_sgconfig(
             checks={}, selected=set(), exclusions={}, project_checks=project_checks
         )
     )
-    if not needs_temporary_config and (local is not None or local_sgconfig is None):
-        return SgconfigPlan(selection=selection, source=local)
+    if not needs_temporary_config and (
+        local.sgconfig_path is not None or local.sgconfig is None
+    ):
+        return SgconfigPlan(selection=selection, source=local.sgconfig_path)
     rule_files: dict[str, list[str]] = {}
     test_files: dict[str, list[str]] = {}
     if packs:
