@@ -2,32 +2,15 @@
 
 rulepack runs prose rules as automated checks. The contributor rules live in [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md); this file adds what an agent needs before it edits code.
 
-## Setup and checks
+## Setup, checks and pull requests
 
-```bash
-uv sync                      # dev dependencies
-uv run pre-commit install    # the hooks refuse commits to main
-uv run poe lint              # every pre-commit hook on every file
-uv run poe test              # pytest with coverage, 100% minimum
-uv run pytest -m slow        # builds the wheel and tests the installed CLI
-uv run poe docs              # strict docs build
-```
-
-Run `lint` and `test` before you push, and fix everything they report.
+Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup, the checks to run, branch and commit names, commit and pull request titles, and the pull request template.
 
 ## Layout
 
 - `rulepack/`: the package. `cli.py` is the entry point; `packs/` loads and selects rule packs from sources; `lint/` and `sgconfig.py` build the ast-grep config; `config/` parses `.rulepack.toml`.
 - `tests/`: pytest suites that mirror the package layout. Shared fixtures live in `conftest.py`.
 - `docs/`: user documentation, built with MkDocs in strict mode.
-
-## Branches, commits and pull requests
-
-- Branch from `main` as `type/short-description`, for example `fix/changed-scan-base-ref`.
-- Commit subjects and PR titles use Conventional Commits: `type(scope)!: summary`, imperative, at most 72 characters, no trailing period. The `PR title` workflow checks titles.
-- Pull requests are squash-merged, so the title becomes the commit on `main` and decides the release. Write it for someone who uses rulepack.
-- Keep one logical change per pull request, with tests for the behavior it adds or fixes.
-- Fill in `.github/pull_request_template.md`.
 
 ## Rules to know before you edit
 
