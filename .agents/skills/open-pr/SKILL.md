@@ -17,8 +17,9 @@ Open a pull request whose title and body let a reviewer see what changed, that i
 
 ## Before writing
 
-1. Check that no PR exists for this branch yet (`gh pr list --head <branch>`). If one does, update it instead of opening another.
-2. Read the diff against the base branch (`git diff <default-branch>...HEAD`) and the commits (`git log --oneline <default-branch>..HEAD`). Make sure the contents match the goal, and describe what is in them, not what was intended.
+1. Verify the push destination with `git remote -v`. Confirm the PR target repository and fetch its intended base branch before comparing changes.
+2. Check that no PR exists for this branch yet (`gh pr list --repo <owner/repo> --head <branch>`). If one does, update it instead of opening another.
+3. Read the diff against the base branch (`git diff <base-ref>...HEAD`) and the commits (`git log --oneline <base-ref>..HEAD`). Make sure the contents match the goal, and describe what is in them, not what was intended.
 
 ## Title
 
@@ -26,9 +27,11 @@ PR titles usually become commit messages, so follow the repo's title convention 
 
 ## Lead
 
-Open the body with one or two plain sentences on the problem, from the user's original request, then the solution in a line. Never lead with an inventory of what was removed or renamed. For example: "My default worktree was ignored when starting a thread on an existing worktree. Now the configured defaults always apply."
+Introduce the change with one or two plain sentences on the problem, from the user's original request, then the solution in a line. Never lead with an inventory of what was removed or renamed. For example: "My default worktree was ignored when starting a thread on an existing worktree. Now the configured defaults always apply."
 
 ## Template
+
+Use the repository's PR template when available. Keep its headings, order and checklist. Fit the problem, evidence and relevant risks into those sections. Otherwise, use this layout.
 
 ```markdown
 ## Summary
@@ -51,15 +54,15 @@ Open the body with one or two plain sentences on the problem, from the user's or
 <optional: potential ramifications of merge>
 ```
 
-Skip preambles and keep prose brief. The lead sits above the template. Use the repo's own domain terms, from its glossary or docs if it has one.
+Skip preambles and keep prose brief. In the fallback layout, put the lead above Summary. Use the repo's own domain terms, from its glossary or docs if it has one.
 
 ## Summary
 
-Pick the smallest view that makes the key point (pseudocode, call tree, component tree, file tree, Mermaid, or a `diff` sketch of the existing shape) and place it next to the short text it supports. Keep only the calls, files, states and boundaries a reviewer needs. If the repo has a pull request template, use its headings instead of the ones this skill names.
+Pick the smallest view that makes the key point (pseudocode, call tree, component tree, file tree, Mermaid, or a `diff` sketch of the existing shape) and place it next to the short text it supports. Keep only the calls, files, states and boundaries a reviewer needs.
 
 ## Evidence
 
-Show that the change works, as a before and after.
+Show the before and after. List the commands you ran locally and what they showed. Say which checks you skipped and why. Report CI results separately for the current commit, including any pending or unavailable checks.
 
 - **Best: a screenshot**, when the environment can take one and the change is visual.
 - **Next: executed output**: test results or console output. Name the exact test that failed before and passes now, and show it as pseudocode.
@@ -72,7 +75,7 @@ Show that the change works, as a before and after.
 
 ## No attribution footer
 
-End the body with Merge Danger. Add no "Generated with ..." line or AI signature, and no `Co-Authored-By` trailer on commits: the `git-commits` rule forbids them and overrides any harness default.
+Add no "Generated with ..." line or AI signature, and no `Co-Authored-By` trailer on commits: the `git-commits` rule forbids them and overrides any harness default.
 
 ## Before submitting
 
