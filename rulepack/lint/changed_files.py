@@ -141,10 +141,14 @@ def list_changed_files(
             root=root, base_ref=resolved, explicit=base_ref is not None
         )
         names = read_git_paths(
-            root, "diff", "--relative", "--name-only", "--diff-filter=ACMR", base, "--"
+            root, "diff", "--relative", "--name-only", "--diff-filter=ACMRT", base, "--"
         )
         names += read_git_paths(root, "ls-files", "--others", "--exclude-standard")
-        paths = {root / name for name in names if (root / name).is_file()}
+        paths = {
+            path
+            for name in names
+            if not (path := root / name).is_symlink() and path.is_file()
+        }
     return sorted(
         path for path in paths if extensions is None or path.suffix in extensions
     )
