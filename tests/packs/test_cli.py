@@ -594,3 +594,45 @@ def test_lock_preserves_files_when_a_new_source_duplicates_a_check(
     assert result.returncode == 2
     assert "check 'sample-error' is in pack" in result.stderr
     assert read_project_files() == before
+
+
+def test_list_reports_the_file_when_toml_is_not_utf8(
+    *,
+    toml_input: Path,
+    path_consumer: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    path = toml_input
+    original = path.read_bytes() if path.exists() else b""
+    valid = original + "\n# café\n".encode()
+    path.write_bytes(valid)
+    completed = run_rulepack("packs", "list", working_directory=path_consumer)
+    assert completed.returncode == 0, completed.stderr
+    assert path.read_bytes() == valid
+
+    invalid = original + b"\n# caf\xe9\n"
+    path.write_bytes(invalid)
+    completed = run_rulepack("packs", "list", working_directory=path_consumer)
+    assert completed.returncode == 2
+    assert str(path) in completed.stderr
+    assert "UTF-8" in completed.stderr
+    assert "Traceback" not in completed.stderr
+    assert path.read_bytes() == invalid
+
+
+def test_list_identifies_the_manifest_when_a_field_has_the_wrong_type(
+    *,
+    path_consumer: Path,
+    source_work: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    manifest = source_work / "packs.toml"
+    invalid = 'private = "not a list"\n'
+    manifest.write_text(invalid, encoding="utf-8")
+
+    completed = run_rulepack("packs", "list", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert str(manifest) in completed.stderr
+    assert "private" in completed.stderr
+    assert manifest.read_text(encoding="utf-8") == invalid

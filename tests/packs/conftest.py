@@ -332,3 +332,11 @@ def _lock_shared_sources(
     assert read_pin(consumer)["commit"] == old
     assert read_pin(consumer, "release")["commit"] == old
     run_git(source_work, "push", "origin", f"{old}:refs/heads/v2.0.0")
+
+
+@pytest.fixture(params=[".rulepack.toml", "rulepack.lock", "packs.toml"])
+def toml_input(
+    *, request: pytest.FixtureRequest, path_consumer: Path, source_work: Path
+) -> Path:
+    root = source_work if request.param == "packs.toml" else path_consumer
+    return root / request.param
