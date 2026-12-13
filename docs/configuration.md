@@ -20,7 +20,7 @@ disable = ["no-module-docstring"]
 exclude = ["migrations/**"]
 ```
 
-For Git pack sources, neither `git` nor `ref` may start with a hyphen (`-`).
+In both `.rulepack.toml` and `rulepack.lock`, neither `git` nor `ref` may start with a hyphen (`-`).
 
 ## Select packs
 

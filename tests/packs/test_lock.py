@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.config import ConfigError
 from rulepack.packs import Lock, LockEntry, read_lock, write_lock
 
 
@@ -59,3 +60,10 @@ def test_write_fails_when_the_folder_is_missing(tmp_path: Path) -> None:
 
     with pytest.raises(FileNotFoundError):
         write_lock(path, Lock())
+
+
+def test_read_lock_fails_when_a_source_value_starts_with_a_dash(
+    invalid_source_lock: Path,
+) -> None:
+    with pytest.raises(ConfigError, match="must not start with"):
+        read_lock(invalid_source_lock)

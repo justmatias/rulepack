@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.packs import fetch
-from tests import read_head_commit
+from tests import read_head_commit, run_git
 
 
 def test_fetch_clone_keeps_the_other_clone_when_a_parallel_run_finished_first(
@@ -36,3 +36,25 @@ def test_fetch_clone_leaves_nothing_behind_when_the_rename_fails(
         fetch.fetch_clone(source_url)
 
     assert not list(cache_directory.glob("*/*"))
+
+
+@pytest.mark.usefixtures("_change_to_source_parent")
+def test_clone_succeeds_when_the_repository_path_starts_with_a_dash(
+    fresh_repository: Path, cache_directory: Path
+) -> None:
+    source = fresh_repository.rename(fresh_repository.with_name("--source"))
+    assert not cache_directory.exists()
+
+    clone = fetch.fetch_clone(source.name)
+
+    assert read_head_commit(clone) == read_head_commit(source)
+
+
+def test_read_commit_id_resolves_the_commit_when_the_ref_starts_with_a_dash(
+    fresh_repository: Path,
+) -> None:
+    run_git(fresh_repository, "update-ref", "refs/heads/--topic", "HEAD")
+
+    assert fetch.read_commit_id(fresh_repository, "--topic") == read_head_commit(
+        fresh_repository
+    )

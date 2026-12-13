@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.config import resolve_config
 from rulepack.lint import ChangedFilesError, list_changed_files
 from tests import list_relative_names, run_git
 
@@ -137,3 +138,21 @@ def test_compares_against_head_when_default_base_ref_has_no_merge_base(
     changed = list_changed_files(root=feature_repository, default_base_ref="main")
 
     assert list_relative_names(changed, feature_repository) == ["b.py"]
+
+
+def test_lists_committed_changes_when_the_configured_base_starts_with_a_dash(
+    feature_repository: Path, commit: Callable[..., None]
+) -> None:
+    (feature_repository / ".rulepack.toml").write_text(
+        '[changed]\nbase_ref = "--base"\n', encoding="utf-8"
+    )
+    commit(feature_repository)
+    run_git(feature_repository, "update-ref", "refs/heads/--base", "HEAD")
+    path = feature_repository / "a.py"
+    path.write_text("x = 2\n", encoding="utf-8")
+    commit(feature_repository)
+    config = resolve_config(start=feature_repository)
+
+    assert list_changed_files(
+        root=feature_repository, default_base_ref=config.values.changed.base_ref
+    ) == [path]

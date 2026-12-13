@@ -11,9 +11,7 @@ LOCK_HEADER = "# Written by `rulepack packs lock`. Commit this file.\n\n"
 LOCK_COMMAND = "run `rulepack packs lock`"
 
 
-class LockEntry(StrictModel):
-    git: str
-    ref: str
+class LockEntry(GitSource):
     commit: str = Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 
     def matches(self, source: GitSource) -> bool:
