@@ -13,7 +13,7 @@ import yaml
 from rulepack.init import cli
 from tests import publish_source, run_git
 
-from .helpers import UnusableConfig, read_tree
+from .helpers import EditedFile, UnusableConfig, read_tree
 
 USER_PRE_COMMIT = (
     "# my hooks\n"
@@ -348,6 +348,22 @@ def test_init_reports_an_error_when_pyproject_is_not_valid_toml(
 
     assert completed.returncode == 2
     assert "pyproject.toml is not valid TOML" in completed.stderr
+
+
+def test_init_reports_the_file_when_it_is_not_utf8(
+    *,
+    run_init: Callable[..., subprocess.CompletedProcess[str]],
+    edited_file: EditedFile,
+) -> None:
+    invalid = b"# caf\xe9\n"
+    edited_file.path.write_bytes(invalid)
+
+    completed = run_init("--yes", edited_file.option)
+
+    assert completed.returncode == 2
+    assert f"{edited_file.path.name} is not valid UTF-8" in completed.stderr
+    assert "Traceback" not in completed.stderr
+    assert edited_file.path.read_bytes() == invalid
 
 
 def test_init_writes_only_missing_files_when_some_already_exist(

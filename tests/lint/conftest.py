@@ -8,7 +8,9 @@ import pytest
 from pydantic import TypeAdapter
 
 from rulepack.engine import Finding
-from rulepack.lint import StepResult
+from rulepack.lint import StepResult, iter_local_checks, merged_sgconfig
+from rulepack.packs import sources
+from rulepack.sgconfig import Sgconfig
 from tests import (
     SAMPLE_CHECKS,
     init_git_repository,
@@ -652,6 +654,24 @@ def _write_invalid_rule(
     invalid_rule_path.write_text(request.param, encoding="utf-8")
 
 
+@pytest.fixture
+def _write_non_utf8_rule(invalid_rule_path: Path) -> None:
+    invalid_rule_path.parent.mkdir(parents=True)
+    invalid_rule_path.write_bytes(b"id: caf\xe9\n")
+
+
 @pytest.fixture(params=["project", "pack", "pack-test", "user"])
-def rule_reader(request: pytest.FixtureRequest) -> str:
-    return request.param
+def read_rules(
+    *, request: pytest.FixtureRequest, tmp_path: Path, invalid_rule_path: Path
+) -> Callable[[], object]:
+    """Reads the rule folder the way one of rulepack's rule readers does."""
+    rules = invalid_rule_path.parent
+    readers = {
+        "project": lambda: list(iter_local_checks(Sgconfig(rule_directories=[rules]))),
+        "pack": lambda: sources.discover_source_checks(tmp_path),
+        "pack-test": lambda: merged_sgconfig.read_pack_test_cases(
+            invalid_rule_path, {"example"}
+        ),
+        "user": lambda: merged_sgconfig.render_user_checks(rules, set()),
+    }
+    return readers[request.param]

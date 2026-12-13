@@ -12,12 +12,10 @@ import yaml
 from rulepack.config import ConfigError, resolve_config
 from rulepack.lint import (
     cli,
-    iter_local_checks,
     merged_sgconfig,
     open_lint_sgconfig,
 )
-from rulepack.packs import sources
-from rulepack.sgconfig import Sgconfig, read_sgconfig
+from rulepack.sgconfig import read_sgconfig
 from tests import (
     publish_source,
     run_git,
@@ -27,24 +25,24 @@ from tests import (
 
 @pytest.mark.usefixtures("_write_invalid_rule")
 def test_rule_readers_report_the_path_when_a_document_is_invalid(
-    *, tmp_path: Path, invalid_rule_path: Path, rule_reader: str
+    *, invalid_rule_path: Path, read_rules: Callable[[], object]
 ) -> None:
-    rules = invalid_rule_path.parent
-    readers = {
-        "project": lambda: list(iter_local_checks(Sgconfig(rule_directories=[rules]))),
-        "pack": lambda: sources.discover_source_checks(tmp_path),
-        "pack-test": lambda: merged_sgconfig.read_pack_test_cases(
-            invalid_rule_path, {"example"}
-        ),
-        "user": lambda: merged_sgconfig.render_user_checks(rules, set()),
-    }
-
     with pytest.raises(ConfigError) as error:
-        readers[rule_reader]()
+        read_rules()
 
     assert str(error.value) == (
         f"{invalid_rule_path}: every rule document needs a non-empty string id"
     )
+
+
+@pytest.mark.usefixtures("_write_non_utf8_rule")
+def test_rule_readers_report_the_path_when_a_rule_file_is_not_utf8(
+    *, invalid_rule_path: Path, read_rules: Callable[[], object]
+) -> None:
+    with pytest.raises(ConfigError) as error:
+        read_rules()
+
+    assert str(error.value) == f"{invalid_rule_path}: expected UTF-8 encoded YAML"
 
 
 def test_sgconfig_paths_are_absolute_when_the_file_has_relative_ones(
@@ -676,6 +674,22 @@ def test_lint_fails_when_a_local_rule_file_is_not_valid_yaml(
     assert completed.returncode == 2
     assert "while parsing a flow sequence" in completed.stderr
     assert "Traceback" not in completed.stderr
+
+
+def test_lint_fails_when_a_local_rule_file_is_not_utf8(
+    path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    rule = path_consumer / "lint" / "rules" / "broken.yml"
+    rule.parent.mkdir(parents=True)
+    invalid = b"id: caf\xe9\n"
+    rule.write_bytes(invalid)
+
+    completed = run_rulepack("lint", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert f"{rule}: expected UTF-8 encoded YAML" in completed.stderr
+    assert "Traceback" not in completed.stderr
+    assert rule.read_bytes() == invalid
 
 
 def test_lint_runs_pack_checks_when_the_local_sgconfig_is_empty(

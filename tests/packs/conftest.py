@@ -340,3 +340,13 @@ def toml_input(
 ) -> Path:
     root = source_work if request.param == "packs.toml" else path_consumer
     return root / request.param
+
+
+@pytest.fixture
+def toml_field(toml_input: Path) -> str:
+    """A top-level field of `toml_input` that must not be an integer."""
+    return {
+        ".rulepack.toml": "checks_dir",
+        "rulepack.lock": "sources",
+        "packs.toml": "private",
+    }[toml_input.name]
