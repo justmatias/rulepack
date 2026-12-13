@@ -23,7 +23,8 @@ WORKFLOW = Path(".github/workflows/rulepack.yml")
 PYPROJECT = "pyproject.toml"
 POE_TASKS_FILE = "poe_tasks.toml"
 POE_TASK_HEADER = re.compile(r"^\[[^\]]*\.(?P<task>[A-Za-z0-9_-]+)\]$", re.MULTILINE)
-TOP_LEVEL_KEY = re.compile(r"^[^\s#-][^:]*:")
+# A top-level key, or the `...` that ends the YAML document.
+REPOS_END = re.compile(r"^(?:[^\s#-][^:]*:|\.\.\.(?:\s|$))")
 LIST_ITEM = re.compile(r"^(?P<indent>\s*)-\s")
 
 
@@ -134,7 +135,7 @@ def find_repos_insertion_point(lines: list[str]) -> ReposInsertionPoint:
         (
             index
             for index in range(start + 1, len(lines))
-            if TOP_LEVEL_KEY.match(lines[index])
+            if REPOS_END.match(lines[index])
         ),
         len(lines),
     )
@@ -161,11 +162,18 @@ def append_pre_commit_entry(text: str, entry: str) -> str:
     ]
     updated = "\n".join([*lines[:end], *block, *lines[end:]]) + "\n"
     try:
-        before = (yaml.safe_load(text) or {}).get("repos") or []
+        before = yaml.safe_load(text) or {}
     except yaml.YAMLError as error:
         raise InitError(f"{PRE_COMMIT_CONFIG} is not valid YAML: {error}") from error
-    after = (yaml.safe_load(updated) or {}).get("repos") or []
-    if len(after) != len(before) + 1 or after[: len(before)] != before:
+    expected = {
+        **before,
+        "repos": [*(before.get("repos") or []), *yaml.safe_load(entry)],
+    }
+    try:
+        after = yaml.safe_load(updated)
+    except yaml.YAMLError:
+        after = None
+    if after != expected:
         raise InitError(f"could not append the rulepack hooks to {PRE_COMMIT_CONFIG}")
     return updated
 

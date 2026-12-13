@@ -55,8 +55,9 @@ def run_init_in_terminal(
     params=[
         ("default_stages: [pre-commit]\n", "has no top-level 'repos:' list"),
         ("repos:\n  - repo: a\nrepos:\n  - repo: b\n", "could not append"),
+        ("repos:\n  [{repo: a},\n   {repo: b}]\n", "could not append"),
     ],
-    ids=["no-repos", "repeated-repos"],
+    ids=["no-repos", "repeated-repos", "multiline-flow-repos"],
 )
 def unusable_pre_commit(
     request: pytest.FixtureRequest, git_repository: Path
