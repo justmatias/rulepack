@@ -1,3 +1,4 @@
+from functools import cache
 from pathlib import Path
 
 from pydantic import TypeAdapter, ValidationError
@@ -21,7 +22,7 @@ from rulepack.sgconfig import (
     read_rule_documents,
 )
 
-from .fetch import fetch_commit, resolve_ref
+from .fetch import fetch_clone, fetch_commit, read_commit_id
 from .lock import Lock, LockEntry, read_lock
 from .manifest import MANIFEST_FILE_NAME, Manifest, load_manifest, resolve_inside
 
@@ -126,6 +127,7 @@ def lock_sources(
 ) -> Lock:
     """Pin every git source: keep unchanged pins, re-resolve the ones in `update`."""
     lock = Lock(sources=previous.sources.copy()) if selected_only else Lock()
+    refresh = cache(fetch_clone)
     for name, source in sorted(config.values.sources.items()):
         if not isinstance(source, GitSource):
             continue
@@ -138,7 +140,7 @@ def lock_sources(
                 ref=source.ref,
                 commit=pins[name]
                 if pins is not None
-                else resolve_ref(source.git, source.ref),
+                else read_commit_id(refresh(source.git), source.ref),
             )
         fetch_commit(entry.git, entry.commit)
         lock.sources[name] = entry

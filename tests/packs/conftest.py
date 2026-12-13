@@ -12,7 +12,7 @@ from tests import (
     write_source,
 )
 
-from .helpers import UnbuildablePack, clear_selection, read_pin
+from .helpers import UnbuildablePack, append_git_sources, clear_selection, read_pin
 
 
 @pytest.fixture
@@ -350,9 +350,11 @@ def _lock_shared_sources(
     lock_at_ref: Callable[[str], None],
 ) -> None:
     old = publish_tag("v1.0.0")
-    with (consumer / ".rulepack.toml").open("a", encoding="utf-8") as stream:
-        for name in ("release", "untouched"):
-            stream.write(f'\n[sources.{name}]\ngit = "{source_url}"\nref = "v1.0.0"\n')
+    append_git_sources(
+        consumer=consumer,
+        url=source_url,
+        refs={"release": "v1.0.0", "untouched": "v1.0.0"},
+    )
     lock_at_ref("main")
     assert read_pin(consumer)["commit"] == old
     assert read_pin(consumer, "release")["commit"] == old
@@ -392,3 +394,41 @@ def invalid_source_lock(tmp_path: Path, request: pytest.FixtureRequest) -> Path:
         encoding="utf-8",
     )
     return path
+
+
+@pytest.fixture
+def _lock_aliased_sources(
+    *,
+    consumer: Path,
+    source_url: str,
+    source_work: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    """Lock `team` and `alias` on main and `topic` on another branch of one URL."""
+    run_git(source_work, "push", "--quiet", "origin", "HEAD:refs/heads/topic")
+    append_git_sources(
+        consumer=consumer, url=source_url, refs={"alias": "main", "topic": "topic"}
+    )
+    completed = run_rulepack("packs", "lock", working_directory=consumer)
+    assert completed.returncode == 0, completed.stderr
+
+
+@pytest.fixture
+def _advance_aliased_branch(
+    *,
+    source_work: Path,
+    _lock_aliased_sources: None,  # pylint: disable=unused-argument  # pins the old head
+) -> None:
+    (source_work / "notes.md").write_text("# Notes\n", encoding="utf-8")
+    publish_source(source_work, source_work.with_suffix(".git"))
+
+
+@pytest.fixture
+def _trace_git_after_advancing_aliases(
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    git_trace: Path,
+    _advance_aliased_branch: None,  # pylint: disable=unused-argument  # untraced setup
+) -> None:
+    git_trace.write_text("", encoding="utf-8")
+    monkeypatch.setenv("GIT_TRACE", str(git_trace))

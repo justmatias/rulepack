@@ -81,10 +81,6 @@ def list_ref_names(clone: Path, namespace: str) -> set[str]:
     }
 
 
-def resolve_ref(url: str, ref: str) -> str:
-    return read_commit_id(fetch_clone(url), ref)
-
-
 def fetch_commit(url: str, commit: str) -> Path:
     """The commit's files in the cache, extracted through a temporary folder."""
     final = locate_cache_directory(url) / commit

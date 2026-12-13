@@ -677,3 +677,58 @@ def test_list_identifies_the_file_when_a_field_has_the_wrong_type(
     assert str(toml_input) in completed.stderr
     assert toml_field in completed.stderr
     assert toml_input.read_text(encoding="utf-8") == invalid
+
+
+@pytest.mark.usefixtures("_trace_git_after_advancing_aliases")
+def test_update_preview_refreshes_once_per_url_when_sources_share_it(
+    *,
+    consumer: Path,
+    git_trace: Path,
+    read_project_files: Callable[[], list[bytes]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    before = read_project_files()
+
+    completed = run_rulepack("packs", "update", "--dry-run", working_directory=consumer)
+
+    assert completed.returncode == 0, completed.stderr
+    assert read_project_files() == before
+    assert git_trace.read_text(encoding="utf-8").count("git fetch --quiet --prune") == 1
+
+
+@pytest.mark.usefixtures("_trace_git_after_advancing_aliases")
+def test_update_refreshes_once_per_url_when_sources_share_it(
+    *,
+    consumer: Path,
+    source_work: Path,
+    git_trace: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    names = ("team", "alias", "topic")
+    old = read_pin(consumer)["commit"]
+    new = read_head_commit(source_work)
+    assert old != new
+    assert [read_pin(consumer, name)["commit"] for name in names] == [old, old, old]
+
+    completed = run_rulepack("packs", "update", working_directory=consumer)
+
+    assert completed.returncode == 0, completed.stderr
+    assert git_trace.read_text(encoding="utf-8").count("git fetch --quiet --prune") == 1
+    assert [read_pin(consumer, name)["commit"] for name in names] == [new, new, old]
+
+
+@pytest.mark.usefixtures("_trace_git_after_advancing_aliases")
+def test_lock_skips_the_refresh_when_every_pin_matches_its_ref(
+    *,
+    consumer: Path,
+    git_trace: Path,
+    read_project_files: Callable[[], list[bytes]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    before = read_project_files()
+
+    completed = run_rulepack("packs", "lock", working_directory=consumer)
+
+    assert completed.returncode == 0, completed.stderr
+    assert read_project_files() == before
+    assert "git fetch --quiet --prune" not in git_trace.read_text(encoding="utf-8")
