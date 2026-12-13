@@ -1,0 +1,18 @@
+id: no-real-clock-in-tests
+language: python
+severity: error
+message: Don't read the real clock in tests; inject the time or a fake clock
+note: |
+  A test that reads the wall or monotonic clock depends on when it runs, so its
+  result changes between runs. Pass the time in, or use a clock the test controls.
+files:
+  - "**/tests/**/*.py"
+  - "**/test_*.py"
+rule:
+  any:
+    - pattern: time.time()
+    - pattern: time.monotonic()
+    - pattern: datetime.now($$$)
+    - pattern: datetime.utcnow($$$)
+    - pattern: datetime.datetime.now($$$)
+    - pattern: datetime.datetime.utcnow($$$)

@@ -1,0 +1,8 @@
+id: no-real-clock-in-tests
+valid:
+  - assert fake_clock() == 1.0
+invalid:
+  - started = time.time()
+  - started = time.monotonic()
+  - stamped = datetime.now(tz=timezone.utc)
+  - stamped = datetime.datetime.utcnow()
