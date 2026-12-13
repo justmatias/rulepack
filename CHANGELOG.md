@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.31.5 (2026-12-13)
+
+### Bug Fixes
+
+- **config**: Report invalid UTF-8 in TOML inputs
+  ([#294](https://github.com/justmatias/rulepack/pull/294),
+  [`199f05a`](https://github.com/justmatias/rulepack/commit/199f05ac3877cdb04f256108a3068e68180f1cc3))
+
+
 ## v0.31.4 (2026-12-12)
 
 ### Bug Fixes
