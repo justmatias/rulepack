@@ -130,6 +130,11 @@ def lint_sandbox(lint_sandbox_path: Path, _copy_lint_sandbox: None) -> Path:
 def scan_paths() -> list[str]:
     return [
         "adjacent.py",
+        "./-bad.py",
+        "bad1.py",
+        "bad[1].py",
+        "cases{a,b}/bad.py",
+        "sub/cases{a,b}/bad.py",
         "generated.py",
         "root.py",
         "src/bad.py",
@@ -146,7 +151,7 @@ def _stage_scan_files(lint_sandbox: Path, scan_paths: list[str]) -> None:
     config = lint_sandbox / ".rulepack.toml"
     config.write_text(
         'scan.exclude = ["src/*.py", "**/generated.py", "/root.py", "vendor", "cache/"]\n'
-        'fixtures.invalid = ["invalid"]\n',
+        'fixtures.invalid = ["invalid", "-bad.py", "bad[1].py", "cases{a,b}"]\n',
         encoding="utf-8",
     )
     for name in scan_paths:

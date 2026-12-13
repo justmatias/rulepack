@@ -32,6 +32,8 @@ from .verdict import judge_scan
 
 logger = logging.getLogger(__name__)
 
+LITERAL_GLOB_CHARACTERS = str.maketrans({char: f"[{char}]" for char in "*?[]{}"})
+
 
 def build_step_result(completed: subprocess.CompletedProcess) -> StepResult:
     ok = completed.returncode == 0
@@ -92,7 +94,10 @@ def build_scan_arguments(run: LintRun) -> list[str]:
     if run.files is not None:
         return ["--", *[os.path.relpath(path, run.config.root) for path in run.files]]
     # A leading slash anchors a fixture to the root, so it hides no namesake.
-    fixture_globs = [f"/{fixture}" for fixture in list_relative_fixtures(run.config)]
+    fixture_globs = [
+        f"/{fixture.translate(LITERAL_GLOB_CHARACTERS)}"
+        for fixture in list_relative_fixtures(run.config)
+    ]
     excludes = ("/.git", *run.config.values.scan.exclude, *fixture_globs)
     return [
         "--no-ignore",
@@ -192,7 +197,7 @@ def run_fixtures_step(run: LintRun) -> StepResult:
         )
     command = [find_tool("ast-grep"), "scan", "-c", str(sgconfig), "--json=stream"]
     completed = run_tool(
-        command=[*command, *fixtures], root=run.config.root, capture_output=True
+        command=[*command, "--", *fixtures], root=run.config.root, capture_output=True
     )
     outcome = parse_json_stream(completed)
     if isinstance(outcome, EngineError):

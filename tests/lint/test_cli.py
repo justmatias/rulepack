@@ -489,7 +489,13 @@ def test_sarif_is_rejected_when_combined_with_json_output(
 def test_scan_reports_the_same_paths_when_only_the_mode_changes(
     scan_paths: list[str], run_lint: Callable[..., tuple[int, dict]]
 ) -> None:
-    expected = {"src/sub/bad.py", "sub/root.py", "adjacent.py"}
+    expected = {
+        "src/sub/bad.py",
+        "sub/root.py",
+        "adjacent.py",
+        "bad1.py",
+        "sub/cases{a,b}/bad.py",
+    }
     for arguments in (
         (),
         ("--files", *scan_paths),
