@@ -159,8 +159,9 @@ jobs:
           uv pip install --resolution "$RESOLUTION" --upgrade "$requirement"
           uv run --no-sync ast-grep --version
 
+      # Coverage is enforced once, in the tests job.
       - name: Tests
-        run: uv run --no-sync poe test
+        run: uv run --no-sync poe test --no-cov
 
   docs:
     name: Documentation
@@ -196,8 +197,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Coverage is enforced once, in the tests job.
       - name: Tests
-        run: uv run poe test
+        run: uv run poe test --no-cov
 
       - name: rulepack --version
         run: uv run rulepack --version
