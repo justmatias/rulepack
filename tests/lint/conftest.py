@@ -70,6 +70,27 @@ def sample_warning_file(sample_repository: Path) -> Path:
     return sample_repository / "invalid" / "sample_warning.py"
 
 
+@pytest.fixture(
+    params=[(), ("--staged",), ("--base-ref", "HEAD~1")],
+    ids=["changed", "staged", "committed"],
+)
+def scan_type_change(
+    *,
+    request: pytest.FixtureRequest,
+    lint_sandbox: Path,
+    run_lint: Callable[..., tuple[int, dict]],
+    commit: Callable[..., None],
+) -> Callable[[], tuple[int, dict]]:
+    def scan() -> tuple[int, dict]:
+        if "--base-ref" in request.param:
+            commit(lint_sandbox)
+        else:
+            run_git(lint_sandbox, "add", "--all")
+        return run_lint("--changed", *request.param)
+
+    return scan
+
+
 @pytest.fixture(params=[(), ("--changed",)], ids=["full", "changed"])
 def scan_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
     return request.param

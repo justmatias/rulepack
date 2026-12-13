@@ -163,6 +163,52 @@ def test_changed_skips_scan_when_nothing_changed(
     assert report["scan"]["skipped"] == "no changed files to scan"
 
 
+def test_changed_reports_a_warning_when_a_regular_file_replaces_a_symlink(
+    lint_sandbox: Path,
+    scan_type_change: Callable[[], tuple[int, dict]],
+) -> None:
+    run_git(lint_sandbox, "config", "core.symlinks", "true")
+    target = lint_sandbox / "target.py"
+    target.write_text("other.py", encoding="utf-8")
+    blob = run_git(lint_sandbox, "hash-object", "-w", target.name).strip()
+    run_git(
+        lint_sandbox, "update-index", "--add", "--cacheinfo", f"120000,{blob},target.py"
+    )
+    run_git(lint_sandbox, "commit", "-qm", "track symlink")
+    assert run_git(lint_sandbox, "ls-tree", "HEAD", target.name).startswith("120000")
+
+    target.write_text("print(1)\n", encoding="utf-8")
+
+    exit_code, report = scan_type_change()
+
+    assert exit_code == 1, report
+    assert report["scan"]["findings"] == [SAMPLE_WARNING_FIELDS]
+
+
+def test_changed_skips_scan_when_a_symlink_replaces_a_regular_file(
+    *,
+    lint_sandbox: Path,
+    commit: Callable[..., None],
+    scan_type_change: Callable[[], tuple[int, dict]],
+) -> None:
+    target = lint_sandbox / "target.py"
+    target.write_text("x = 1", encoding="utf-8")
+    (lint_sandbox / "other.py").write_text("print(1)", encoding="utf-8")
+    commit(lint_sandbox)
+    assert target.is_file() and not target.is_symlink()
+
+    target.unlink()
+    try:
+        target.symlink_to("other.py")
+    except OSError as error:
+        pytest.skip(f"Cannot create symlinks: {error}")
+
+    exit_code, report = scan_type_change()
+
+    assert exit_code == 0, report
+    assert report["scan"]["skipped"] == "no changed files to scan"
+
+
 def test_files_skips_scan_when_extension_is_not_scanned(
     run_lint: Callable[..., tuple[int, dict]], lint_sandbox: Path
 ) -> None:
