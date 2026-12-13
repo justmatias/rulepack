@@ -2,6 +2,29 @@
 
 <!-- version list -->
 
+## v0.31.8 (2026-12-13)
+
+### Bug Fixes
+
+- **packs**: Show removed pins in update previews
+  ([#293](https://github.com/justmatias/rulepack/pull/293),
+  [`d937b02`](https://github.com/justmatias/rulepack/commit/d937b022e6c2550572cb0c7062e67990a0b8d263))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#293](https://github.com/justmatias/rulepack/pull/293),
+  [`d937b02`](https://github.com/justmatias/rulepack/commit/d937b022e6c2550572cb0c7062e67990a0b8d263))
+
+- **packs**: Upgrade rule sources ([#306](https://github.com/justmatias/rulepack/pull/306),
+  [`468cb28`](https://github.com/justmatias/rulepack/commit/468cb280c49a9c9a6caa36db88c1efda05c3e475))
+
+### Refactoring
+
+- **config**: Describe model fields with Field descriptions
+  ([#306](https://github.com/justmatias/rulepack/pull/306),
+  [`468cb28`](https://github.com/justmatias/rulepack/commit/468cb280c49a9c9a6caa36db88c1efda05c3e475))
+
+
 ## v0.31.7 (2026-12-13)
 
 ### Bug Fixes
