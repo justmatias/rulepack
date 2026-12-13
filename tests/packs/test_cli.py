@@ -428,6 +428,32 @@ def test_update_ignores_unselected_sources_when_given_a_name(
     assert completed.returncode == 0, completed.stderr
 
 
+@pytest.mark.usefixtures("_push_new_source_commit")
+def test_named_update_saves_nothing_when_a_selection_names_an_undeclared_source(
+    *,
+    named_update_arguments: list[str],
+    locked_consumer: Path,
+    read_project_files: Callable[[], list[bytes]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    config = locked_consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text().replace(
+            '"team/python-core"', '"team/python-core", "gone/core"'
+        )
+    )
+    before = read_project_files()
+
+    completed = run_rulepack(
+        "packs", "update", *named_update_arguments, working_directory=locked_consumer
+    )
+
+    assert completed.returncode == 2
+    assert "pack 'gone/core': no source named 'gone'" in completed.stderr
+    assert not completed.stdout
+    assert read_project_files() == before
+
+
 def test_list_rejects_the_lock_when_the_commit_is_a_mutable_ref(
     *,
     locked_consumer: Path,

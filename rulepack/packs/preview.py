@@ -1,6 +1,5 @@
 from rulepack.config import ConfigError, PackReference, ResolvedConfig
 
-from .checks import load_proposed_packs
 from .fetch import fetch_commit
 from .lock import Lock, LockEntry
 from .sources import (
@@ -83,10 +82,19 @@ def render_proposed_packs(
 
 
 def render_update_preview(
-    *, config: ResolvedConfig, sources: set[str], previous: Lock, proposed: Lock
+    *,
+    config: ResolvedConfig,
+    sources: set[str],
+    previous: Lock,
+    proposed: Lock,
+    proposed_packs: dict[PackReference, Pack],
 ) -> str:
     lines = compare_sources(
-        config=config, sources=sources, previous=previous, proposed=proposed
+        config=config,
+        sources=sources,
+        previous=previous,
+        proposed=proposed,
+        proposed_packs=proposed_packs,
     )
     for name in sorted(previous.sources.keys() - proposed.sources.keys()):
         lines.append(f"{name}: {previous.sources[name].commit} -> (removed)")
@@ -96,10 +104,14 @@ def render_update_preview(
 
 
 def compare_sources(
-    *, config: ResolvedConfig, sources: set[str], previous: Lock, proposed: Lock
+    *,
+    config: ResolvedConfig,
+    sources: set[str],
+    previous: Lock,
+    proposed: Lock,
+    proposed_packs: dict[PackReference, Pack],
 ) -> list[str]:
     selected = group_selected_packs(config)
-    proposed_packs = load_proposed_packs(config, proposed)
     return [
         line
         for source in sorted(sources)

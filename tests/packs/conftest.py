@@ -284,6 +284,11 @@ def pin_moving_arguments(request: pytest.FixtureRequest) -> list[str]:
     return request.param
 
 
+@pytest.fixture(params=[["team"], ["--dry-run", "team"]], ids=" ".join)
+def named_update_arguments(request: pytest.FixtureRequest) -> list[str]:
+    return request.param
+
+
 @pytest.fixture
 def run_pin_moving_command(
     *,

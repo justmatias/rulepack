@@ -6,6 +6,7 @@ from pydantic import Field
 
 from rulepack.config import GitSource, ResolvedConfig, StrictModel
 
+from .checks import load_proposed_packs
 from .edits import edit_config, update_refs
 from .fetch import fetch_clone, list_ref_names, read_commit_id
 from .lock import Lock, read_lock, write_lock
@@ -105,7 +106,11 @@ def upgrade_sources(
         name for name in sources if previous.sources.get(name) != proposed.sources[name]
     }
     lines = compare_sources(
-        config=plan.config, sources=changed, previous=previous, proposed=proposed
+        config=plan.config,
+        sources=changed,
+        previous=previous,
+        proposed=proposed,
+        proposed_packs=load_proposed_packs(plan.config, proposed),
     )
     rendered = render_upgrade(lines)
     if dry_run:
