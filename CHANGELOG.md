@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.31.6 (2026-12-13)
+
+### Bug Fixes
+
+- **lint**: Deduplicate pack tests across overlapping directories
+  ([#292](https://github.com/justmatias/rulepack/pull/292),
+  [`9eb09e1`](https://github.com/justmatias/rulepack/commit/9eb09e1fffca5596bc24654397218dc651282b1a))
+
+### Continuous Integration
+
+- **lint**: Add unref hook to find unused Python definitions
+  ([#299](https://github.com/justmatias/rulepack/pull/299),
+  [`57286f3`](https://github.com/justmatias/rulepack/commit/57286f38691c173766c6a2fb22c63eab82d1db94))
+
+
 ## v0.31.5 (2026-12-13)
 
 ### Bug Fixes
