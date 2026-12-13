@@ -36,6 +36,20 @@ Run `uv run pytest -m slow` to build the wheel and test the installed CLI in a
 clean consumer project. CI runs this check on Python 3.12 on pull requests and
 pushes to `main`. The `versioning` job waits for it before creating a release tag.
 
+## Static analysis in CI
+
+Open **Python code quality** in the Actions run summary to compare the proposed
+merge with its base. CI scans only `rulepack/`. The job fails if Radon counts
+more functions or methods with cyclomatic complexity above 10, or if jscpd
+reports more than 3% duplicated lines and duplication increased. These are
+package totals, so removing one complex function can offset adding another.
+Mean complexity and maintainability are informational.
+
+Run `uvx radon==6.0.1 cc -s -n C rulepack` to locate complex code and
+`npx --yes jscpd@4.0.5 --format python rulepack` to locate duplicates.
+The Rulepack lint job also publishes validated SARIF to GitHub code scanning,
+including when findings fail lint. GitHub runs CodeQL separately.
+
 ## Documentation
 
 Run `uv run poe docs` for a strict build or `uv run poe docs-serve` for a live preview.
