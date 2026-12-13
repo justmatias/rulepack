@@ -625,3 +625,55 @@ def test_lock_preserves_files_when_a_new_source_duplicates_a_check(
     assert result.returncode == 2
     assert "check 'sample-error' is in pack" in result.stderr
     assert read_project_files() == before
+
+
+def test_list_succeeds_when_toml_has_non_ascii_utf8(
+    *,
+    toml_input: Path,
+    path_consumer: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    original = toml_input.read_bytes() if toml_input.exists() else b""
+    valid = original + "\n# café\n".encode()
+    toml_input.write_bytes(valid)
+
+    completed = run_rulepack("packs", "list", working_directory=path_consumer)
+
+    assert completed.returncode == 0, completed.stderr
+    assert toml_input.read_bytes() == valid
+
+
+def test_list_reports_the_file_when_toml_is_not_utf8(
+    *,
+    toml_input: Path,
+    path_consumer: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    original = toml_input.read_bytes() if toml_input.exists() else b""
+    invalid = original + b"\n# caf\xe9\n"
+    toml_input.write_bytes(invalid)
+
+    completed = run_rulepack("packs", "list", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert f"{toml_input}: expected UTF-8 encoded TOML" in completed.stderr
+    assert "Traceback" not in completed.stderr
+    assert toml_input.read_bytes() == invalid
+
+
+def test_list_identifies_the_file_when_a_field_has_the_wrong_type(
+    *,
+    toml_input: Path,
+    toml_field: str,
+    path_consumer: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    invalid = f"{toml_field} = 1\n"
+    toml_input.write_text(invalid, encoding="utf-8")
+
+    completed = run_rulepack("packs", "list", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert str(toml_input) in completed.stderr
+    assert toml_field in completed.stderr
+    assert toml_input.read_text(encoding="utf-8") == invalid

@@ -1,6 +1,6 @@
 [project]
 name = "rulepack"
-version = "0.31.4"
+version = "0.31.7"
 description = "Run ast-grep checks from shared, versioned rule packs in any repo."
 readme = "README.md"
 license = { text = "MIT" }
@@ -155,6 +155,14 @@ format.indent-style = "space"
 format.quote-style = "double"
 format.line-ending = "auto"
 format.skip-magic-trailing-comma = false
+
+##################################
+# unref configuration            #
+##################################
+
+[tool.unref]
+# tests/fixtures/ is a sample repo with deliberate violations, not project code.
+exclude = ["tests/fixtures/"]
 
 ##################################
 # pylint configuration           #

@@ -2,6 +2,45 @@
 
 <!-- version list -->
 
+## v0.31.7 (2026-12-13)
+
+### Bug Fixes
+
+- **init**: Report invalid UTF-8 in edited and rule files
+  ([#304](https://github.com/justmatias/rulepack/pull/304),
+  [`a73dea5`](https://github.com/justmatias/rulepack/commit/a73dea5371a8f62d56bce5f846aa5b638cf42754))
+
+### Testing
+
+- **packs**: Check one behavior per UTF-8 test
+  ([#304](https://github.com/justmatias/rulepack/pull/304),
+  [`a73dea5`](https://github.com/justmatias/rulepack/commit/a73dea5371a8f62d56bce5f846aa5b638cf42754))
+
+
+## v0.31.6 (2026-12-13)
+
+### Bug Fixes
+
+- **lint**: Deduplicate pack tests across overlapping directories
+  ([#292](https://github.com/justmatias/rulepack/pull/292),
+  [`9eb09e1`](https://github.com/justmatias/rulepack/commit/9eb09e1fffca5596bc24654397218dc651282b1a))
+
+### Continuous Integration
+
+- **lint**: Add unref hook to find unused Python definitions
+  ([#299](https://github.com/justmatias/rulepack/pull/299),
+  [`57286f3`](https://github.com/justmatias/rulepack/commit/57286f38691c173766c6a2fb22c63eab82d1db94))
+
+
+## v0.31.5 (2026-12-13)
+
+### Bug Fixes
+
+- **config**: Report invalid UTF-8 in TOML inputs
+  ([#294](https://github.com/justmatias/rulepack/pull/294),
+  [`199f05a`](https://github.com/justmatias/rulepack/commit/199f05ac3877cdb04f256108a3068e68180f1cc3))
+
+
 ## v0.31.4 (2026-12-12)
 
 ### Bug Fixes
