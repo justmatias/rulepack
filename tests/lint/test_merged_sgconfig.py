@@ -423,6 +423,49 @@ def test_lint_uses_the_pack_check_when_a_user_rule_shares_its_id(
     ]
 
 
+@pytest.mark.usefixtures("_ignore_local_check_with_pack_id")
+def test_lint_runs_the_pack_check_when_the_repo_check_with_its_id_is_ignored(
+    *,
+    locked_consumer: Path,
+    local_ignore_file: Path,
+    scan: Callable[..., tuple[int, dict]],
+) -> None:
+    exit_code, report = scan(locked_consumer)
+
+    assert exit_code == 1
+    assert [finding["rule"] for finding in report["scan"]["findings"]] == [
+        "sample-error"
+    ]
+
+    local_ignore_file.unlink()
+    exit_code, report = scan(locked_consumer)
+
+    assert exit_code == 0
+    assert report["scan"]["findings"] == []
+
+
+@pytest.mark.usefixtures("_ignore_local_check_with_pack_id")
+def test_lint_runs_the_personal_rule_when_the_repo_check_with_its_id_is_ignored(
+    *, locked_consumer: Path, user_rules: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    local_check = locked_consumer / "lint" / "rules" / "local.yml"
+    local_check.write_text(
+        local_check.read_text(encoding="utf-8").replace(
+            "id: sample-error", "id: personal-error"
+        ),
+        encoding="utf-8",
+    )
+
+    exit_code = cli.main(["--json"], start=locked_consumer, user_rules=user_rules)
+
+    assert exit_code == 1
+    findings = json.loads(capsys.readouterr().out)["scan"]["findings"]
+    assert sorted(finding["rule"] for finding in findings) == [
+        "personal-error",
+        "sample-error",
+    ]
+
+
 def test_lint_fetches_the_locked_commits_when_the_cache_is_cold(
     *,
     tmp_path: Path,

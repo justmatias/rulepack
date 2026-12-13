@@ -25,6 +25,8 @@ from rulepack.sgconfig import (
 )
 from rulepack.utils import measure_phase
 
+from .rule_inspection import inspect_rule_severities
+
 logger = logging.getLogger(__name__)
 
 
@@ -33,6 +35,10 @@ class PackRuleSelection(StrictModel):
     selected: set[str]
     exclusions: dict[str, str]
     project_checks: list[tuple[Path, RuleDocument]]
+    local_ids: set[str] = Field(
+        description="The IDs of project checks that ast-grep loads, which take "
+        "precedence over pack and personal rules."
+    )
 
 
 class GeneratedSgconfig(StrictModel):
@@ -133,14 +139,32 @@ def read_pack_test_cases(path: Path, check_ids: set[str]) -> list[RuleDocument]:
     return [case for case in read_rule_documents(path) if case.id in check_ids]
 
 
+def find_loaded_local_ids(
+    *, sgconfig: Sgconfig, root: Path, local_ids: set[str], rival_ids: set[str]
+) -> set[str]:
+    """The local IDs whose rule files ast-grep loads, not the ones it ignores.
+
+    Only an ID that a pack or personal rule shares changes which rule runs,
+    so ast-grep is asked only when there is one.
+    """
+    if not local_ids & rival_ids:
+        return local_ids
+    with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
+        path = write_generated_sgconfig(
+            Path(directory),
+            GeneratedSgconfig(sgconfig=sgconfig, rule_files={}, test_files={}),
+        )
+        loaded = inspect_rule_severities(sgconfig=path, root=root, enable_all=True)
+    return local_ids & loaded.keys()
+
+
 def select_pack_rules(
     *,
     project_checks: list[tuple[Path, RuleDocument]],
-    packs: list[Pack],
+    checks: dict[str, PackCheck],
+    local_ids: set[str],
     overrides: PackOverrides,
 ) -> PackRuleSelection:
-    checks = collect_pack_checks(packs, overrides)
-    local_ids = {document.id for _, document in project_checks}
     exclusions = resolve_pack_exclusions(
         checks=checks, local_ids=local_ids, overrides=overrides
     )
@@ -151,19 +175,24 @@ def select_pack_rules(
         selected=checks.keys() - exclusions.keys(),
         exclusions=exclusions,
         project_checks=project_checks,
+        local_ids=local_ids,
     )
 
 
-def render_user_checks(user_rules: Path, project_ids: set[str]) -> list[str]:
+def read_user_checks(user_rules: Path) -> list[list[RuleDocument]]:
+    return [list(read_rule_documents(path)) for path in list_rule_yaml(user_rules)]
+
+
+def render_user_checks(
+    user_checks: list[list[RuleDocument]], project_ids: set[str]
+) -> list[str]:
     texts: list[str] = []
-    for path in list_rule_yaml(user_rules):
-        documents = [
-            document.body
-            for document in read_rule_documents(path)
-            if document.id not in project_ids
+    for documents in user_checks:
+        bodies = [
+            document.body for document in documents if document.id not in project_ids
         ]
-        if documents:
-            texts.append(yaml.safe_dump_all(documents))
+        if bodies:
+            texts.append(yaml.safe_dump_all(bodies))
     return texts
 
 
@@ -174,7 +203,7 @@ def plan_sgconfig(
     include_tests: bool,
     user_rules: Path | None,
 ) -> SgconfigPlan:
-    """Select the rules, and the files a temporary config needs, without writing."""
+    """Select the rules, and the files a temporary config needs, without writing it."""
     needs_temporary_config = bool(packs) or user_rules is not None
     local = load_checks_root(
         checks_dir=config.values.checks_dir,
@@ -187,8 +216,20 @@ def plan_sgconfig(
         iter_local_checks(sgconfig, skip_unreadable=not needs_temporary_config)
     )
     overrides = config.values.pack_overrides
+    checks = collect_pack_checks(packs, overrides)
+    user_checks = read_user_checks(user_rules) if user_rules is not None else []
+    local_ids = find_loaded_local_ids(
+        sgconfig=sgconfig,
+        root=config.root,
+        local_ids={document.id for _, document in project_checks},
+        rival_ids=checks.keys()
+        | {document.id for documents in user_checks for document in documents},
+    )
     selection = select_pack_rules(
-        project_checks=project_checks, packs=packs, overrides=overrides
+        project_checks=project_checks,
+        checks=checks,
+        local_ids=local_ids,
+        overrides=overrides,
     )
     if not needs_temporary_config and (
         local.sgconfig_path is not None or local.sgconfig is None
@@ -206,14 +247,15 @@ def plan_sgconfig(
             )
     if user_rules is not None:
         # Selected pack checks count as the repo's own, so a user rule never repeats one.
-        project_ids = {document.id for _, document in project_checks}
         rule_files["user-rules"] = render_user_checks(
-            user_rules, project_ids | selection.selected
+            user_checks, local_ids | selection.selected
         )
-    generated = GeneratedSgconfig(
-        sgconfig=sgconfig, rule_files=rule_files, test_files=test_files
+    return SgconfigPlan(
+        selection=selection,
+        source=GeneratedSgconfig(
+            sgconfig=sgconfig, rule_files=rule_files, test_files=test_files
+        ),
     )
-    return SgconfigPlan(selection=selection, source=generated)
 
 
 def write_yaml_files(directory: Path, texts: list[str]) -> None:

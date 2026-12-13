@@ -1,6 +1,6 @@
 # Write checks for your repo
 
-Packs share checks across repos. For a rule only this repo needs, keep the check in the repo itself. Local checks run next to the selected packs' checks, and a local check replaces a pack check with the same ID.
+Packs share checks across repos. For a rule only this repo needs, keep the check in the repo itself. Local checks run next to the selected packs' checks, and a local check replaces a pack check with the same ID. A check in a file that ast-grep skips, such as one listed in a `.ignore` or `.gitignore` file, replaces nothing.
 
 ## Layout
 

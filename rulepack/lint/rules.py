@@ -1,21 +1,13 @@
-import re
-import tempfile
 from collections import Counter
-from pathlib import Path
 
 import yaml
 
 from rulepack.config import ConfigError, ResolvedConfig, StrictModel
-from rulepack.engine import ToolNotFoundError, find_tool, run_tool
 
 from .merged_sgconfig import apply_pack_severity, open_lint_sgconfig
+from .rule_inspection import inspect_rule_severities
 
-RULE_SEVERITY_LINE = re.compile(
-    r"^sg: entity\|rule\|(?P<id>.+): finalSeverity=(?P<severity>\w+)$", re.MULTILINE
-)
-RULE_SUMMARY_LINE = re.compile(
-    r"^sg: summary\|rule: effectiveRuleCount=(?P<count>\d+)\b", re.MULTILINE
-)
+SKIPPED_DURING_DISCOVERY = "skipped during ast-grep rule discovery"
 
 
 class RuleDescription(StrictModel):
@@ -26,46 +18,13 @@ class RuleDescription(StrictModel):
     reason: str | None = None
 
 
-def inspect_rule_severities(sgconfig: Path, root: Path) -> dict[str, str]:
-    try:
-        executable = find_tool("ast-grep")
-    except ToolNotFoundError as error:
-        raise ConfigError(str(error)) from error
-    with tempfile.TemporaryDirectory(prefix="rulepack-inspect-") as empty:
-        result = run_tool(
-            command=[
-                executable,
-                "scan",
-                "-c",
-                str(sgconfig),
-                "--inspect",
-                "entity",
-                empty,
-            ],
-            root=root,
-            capture_output=True,
-        )
-    if result.returncode:
-        raise ConfigError(result.stderr.strip())
-    severities = {
-        match["id"]: match["severity"].lower()
-        for match in RULE_SEVERITY_LINE.finditer(result.stderr)
-    }
-    summary = RULE_SUMMARY_LINE.search(result.stderr)
-    if summary is None or int(summary["count"]) != len(severities):
-        raise ConfigError(
-            "unrecognized ast-grep --inspect output: expected one finalSeverity "
-            "line per rule in its effectiveRuleCount summary; this ast-grep "
-            f"version may be unsupported:\n{result.stderr.strip()}"
-        )
-    return severities
-
-
 def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
     try:
         with open_lint_sgconfig(config=config, include_tests=False) as opened:
             severities = (
-                inspect_rule_severities(opened.path, config.root) if opened.path else {}
+                inspect_rule_severities(sgconfig=opened.path, root=config.root)
+                if opened.path
+                else {}
             )
     except (OSError, yaml.YAMLError) as error:
         raise ConfigError(str(error)) from error
@@ -78,6 +37,9 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
             origin=path.relative_to(config.root).as_posix()
             if path.is_relative_to(config.root)
             else str(path),
+            reason=None
+            if document.id in selection.local_ids
+            else SKIPPED_DURING_DISCOVERY,
         )
         for path, document in selection.project_checks
     ]
@@ -96,7 +58,7 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
         if rule.reason is None:
             severity = severities.get(rule.id)
             if severity is None:
-                rule.reason = "skipped during ast-grep rule discovery"
+                rule.reason = SKIPPED_DURING_DISCOVERY
             elif candidates[rule.id] > 1:
                 rule.reason = f"ambiguous origin for the active {severity} rule"
             else:

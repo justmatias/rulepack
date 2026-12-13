@@ -287,6 +287,20 @@ def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
     )
 
 
+@pytest.fixture
+def local_ignore_file(locked_consumer: Path) -> Path:
+    return locked_consumer / "lint" / "rules" / ".ignore"
+
+
+@pytest.fixture
+def _ignore_local_check_with_pack_id(
+    local_ignore_file: Path,
+    _write_local_check_with_pack_id: None,  # pylint: disable=unused-argument  # the rule folder exists first
+) -> None:
+    """An ignore file that makes ast-grep skip the repo's sample-error."""
+    local_ignore_file.write_text("local.yml\n", encoding="utf-8")
+
+
 @pytest.fixture(params=[["--help"], ["version", "--help"]])
 def help_arguments(request: pytest.FixtureRequest) -> list[str]:
     return request.param

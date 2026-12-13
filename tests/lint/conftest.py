@@ -737,6 +737,6 @@ def read_rules(
         "pack-test": lambda: merged_sgconfig.read_pack_test_cases(
             invalid_rule_path, {"example"}
         ),
-        "user": lambda: merged_sgconfig.render_user_checks(rules, set()),
+        "user": lambda: merged_sgconfig.read_user_checks(rules),
     }
     return readers[request.param]

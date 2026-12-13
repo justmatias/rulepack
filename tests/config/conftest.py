@@ -80,4 +80,6 @@ def _stub_unrecognized_inspect_output(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     completed = subprocess.CompletedProcess(["ast-grep"], 0, "", request.param)
-    monkeypatch.setattr("rulepack.lint.rules.run_tool", lambda **kwargs: completed)
+    monkeypatch.setattr(
+        "rulepack.lint.rule_inspection.run_tool", lambda **kwargs: completed
+    )
