@@ -17,6 +17,8 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup, the checks 
 - Do not hand-edit `rulepack.lock`; `rulepack packs upgrade` writes it.
 - Do not change a release version or `CHANGELOG.md` by hand; semantic-release does this after merge.
 - A change to commands, flags or configuration must update `docs/` in the same pull request.
+- When setup or contributor workflows change, update the affected instructions in the same pull request.
+- Run new or changed examples as written and check that the results match the docs. Update or remove references to renamed or deleted commands, scripts and files.
 
 ## Review rules
 
