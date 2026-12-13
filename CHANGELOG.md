@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.31.15 (2026-12-13)
+
+### Bug Fixes
+
+- **lint**: Scan regular files that replace symlinks
+  ([#324](https://github.com/justmatias/rulepack/pull/324),
+  [`7a4e5c6`](https://github.com/justmatias/rulepack/commit/7a4e5c672c12cf348333b16db47c2a59a0531950))
+
+
 ## v0.31.14 (2026-12-13)
 
 ### Bug Fixes
