@@ -31,6 +31,30 @@ def feature_repository(tmp_path: Path) -> Path:
     return repository
 
 
+@pytest.fixture(
+    params=[
+        ((), True, ["local.py"]),
+        (("--changed",), True, ["local.py"]),
+        (("--changed", "--staged"), True, ["local.py"]),
+        (("--files", "../b/other.py"), True, [str(Path("../b/other.py"))]),
+        (("--changed",), False, []),
+        (("--changed", "--staged"), False, []),
+    ],
+    ids=[
+        "full",
+        "changed",
+        "staged",
+        "explicit-sibling",
+        "changed-sibling-only",
+        "staged-sibling-only",
+    ],
+)
+def nested_scan_case(
+    request: pytest.FixtureRequest,
+) -> tuple[tuple[str, ...], bool, list[str]]:
+    return request.param
+
+
 @pytest.fixture
 def sample_error_file(sample_repository: Path) -> Path:
     return sample_repository / "invalid" / "sample_error.py"

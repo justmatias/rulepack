@@ -12,7 +12,7 @@ from pydantic import TypeAdapter
 from rulepack.cli import main
 from rulepack.engine import Finding
 from rulepack.lint import StepResult
-from tests import run_command, run_git
+from tests import init_git_repository, run_command, run_git
 
 from .helpers import (
     list_finding_ranges,
@@ -310,6 +310,34 @@ def test_scan_reports_the_ast_grep_error_when_a_rule_is_broken(
 
     assert (exit_code, report["scan"]["ok"]) == (1, False)
     assert any("broken.yml" in line for line in report["scan"]["findings"])
+
+
+def test_nested_project_scans_sibling_only_when_explicit(
+    *,
+    tmp_path: Path,
+    sample_repository: Path,
+    sample_error_file: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    nested_scan_case: tuple[tuple[str, ...], bool, list[str]],
+) -> None:
+    arguments, change_local, expected = nested_scan_case
+    project = shutil.copytree(sample_repository, tmp_path / "a")
+    sibling = tmp_path / "b"
+    shutil.copytree(
+        sample_repository, sibling, ignore=shutil.ignore_patterns("sample-error.yml")
+    )
+    init_git_repository(tmp_path)
+    shutil.copy(sample_error_file, sibling / "other.py")
+    if change_local:
+        shutil.copy(sample_error_file, project / "local.py")
+    run_git(tmp_path, "add", "a", "b")
+
+    completed = run_rulepack("lint", "--json", *arguments, working_directory=project)
+
+    scan = StepResult.model_validate(json.loads(completed.stdout)["scan"])
+    assert [finding.file for finding in scan.findings] == expected
+    if not expected:
+        assert scan.skipped == "no changed files to scan"
 
 
 def test_files_scans_a_file_when_it_is_outside_the_repo(

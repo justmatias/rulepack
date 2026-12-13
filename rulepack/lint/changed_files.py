@@ -37,6 +37,7 @@ def read_staged_blobs(root: Path) -> dict[Path, str]:
         root,
         "diff",
         "--cached",
+        "--relative",
         "--raw",
         "-z",
         "--no-abbrev",
@@ -117,7 +118,7 @@ def list_changed_files(
     staged: bool = False,
     extensions: list[str] | None = None,
 ) -> list[Path]:
-    """Changed files as absolute paths, sorted.
+    """Changed files under `root` as absolute paths, sorted.
 
     The Python API at `rulepack.lint.list_changed_files` supports `staged` and
     `extensions`. Use suffixes with the leading dot (for example, `[".py"]`).
@@ -140,7 +141,7 @@ def list_changed_files(
             root=root, base_ref=resolved, explicit=base_ref is not None
         )
         names = read_git_paths(
-            root, "diff", "--name-only", "--diff-filter=ACMR", base, "--"
+            root, "diff", "--relative", "--name-only", "--diff-filter=ACMR", base, "--"
         )
         names += read_git_paths(root, "ls-files", "--others", "--exclude-standard")
         paths = {root / name for name in names if (root / name).is_file()}
