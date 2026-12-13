@@ -228,3 +228,13 @@ def test_rule_tests_skip_when_the_test_tree_has_no_yaml(
         0,
         "the sgconfig has no rule tests",
     )
+
+
+@pytest.mark.usefixtures("_stage_scan_files")
+def test_fixtures_pass_when_names_contain_special_characters(
+    run_test: Callable[..., tuple[int, dict]],
+) -> None:
+    exit_code, report = run_test("--only", "fixtures")
+
+    assert exit_code == 0, report
+    assert StepResult.model_validate(report["fixtures"]).ok
