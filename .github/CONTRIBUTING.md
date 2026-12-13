@@ -38,15 +38,12 @@ pushes to `main`. The `versioning` job waits for it before creating a release ta
 
 ## Static analysis in CI
 
-Open **Python code quality** in the Actions run summary to compare the proposed
-merge with its base. CI scans only `rulepack/`. The job fails if Radon counts
-more functions or methods with cyclomatic complexity above 10, or if jscpd
-reports more than 3% duplicated lines and duplication increased. These are
-package totals, so removing one complex function can offset adding another.
-Mean complexity and maintainability are informational.
+The required **Lint (Python 3.12)** check fails when more than 3% of the Python
+lines scanned in `rulepack/` are duplicated. To run it locally, use Node.js with npm
+and run
+`npx --yes jscpd@5.4.3 --format python --threshold 3 --fail-on-empty rulepack`.
+Pylint checks complexity as part of lint.
 
-Run `uvx radon==6.0.1 cc -s -n C rulepack` to locate complex code and
-`npx --yes jscpd@4.0.5 --format python rulepack` to locate duplicates.
 The Rulepack lint job also publishes validated SARIF to GitHub code scanning,
 including when findings fail lint. GitHub runs CodeQL separately.
 

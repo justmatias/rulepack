@@ -31,6 +31,10 @@ jobs:
           SKIP: no-commit-to-branch,rulepack-lint,rulepack-rules
         run: uv run poe lint
 
+      - name: Check Python duplication
+        if: matrix.python-version == '3.12'
+        run: npx --yes jscpd@5.4.3 --format python --threshold 3 --fail-on-empty rulepack
+
   # rulepack checks itself with the packs pinned in rulepack.lock: the scan, then
   # the rule tests and the invalid fixtures. A failure means a finding in this
   # repo or a pack that fails its own tests at the pinned commit.
@@ -80,37 +84,6 @@ jobs:
       - name: Run rulepack test
         if: ${{ !cancelled() }}
         run: uv run rulepack test
-
-  quality:
-    name: Python code quality
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: "24"
-      - uses: astral-sh/setup-uv@v7
-        with:
-          version: '0.12.3'
-      - run: node --test scripts/quality.test.mjs
-      - name: Compare the PR merge with its first parent
-        run: |
-          for revision in HEAD^1 HEAD; do
-            output="$RUNNER_TEMP/$revision"
-            mkdir "$output"
-            git archive "$revision" rulepack | tar -x -C "$output"
-            (
-              cd "$output"
-              uvx radon==6.0.1 cc -j rulepack > cc.json
-              uvx radon==6.0.1 mi -j rulepack > mi.json
-              npx --yes jscpd@4.0.5 --format python --reporters json --output . rulepack
-            )
-          done
-          node scripts/quality.mjs "$RUNNER_TEMP/HEAD^1" "$RUNNER_TEMP/HEAD" >> "$GITHUB_STEP_SUMMARY"
 
   release-owned-files:
     name: Release-owned files
