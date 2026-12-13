@@ -24,9 +24,17 @@ for initial in "tTfF":
     ))
 
 
+class YamlEncodingError(ConfigError):
+    """A YAML file that is not valid UTF-8, so neither rulepack nor ast-grep reads it."""
+
+
 @contextlib.contextmanager
 def open_ast_grep_yaml(path: Path) -> Generator[yaml.SafeLoader, None, None]:
-    loader = yaml.SafeLoader(path.read_text(encoding="utf-8"))
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise YamlEncodingError(f"{path}: expected UTF-8 encoded YAML") from error
+    loader = yaml.SafeLoader(text)
     loader.yaml_implicit_resolvers = AST_GREP_RESOLVERS
     try:
         yield loader

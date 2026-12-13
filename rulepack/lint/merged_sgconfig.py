@@ -18,6 +18,7 @@ from rulepack.packs import (
 from rulepack.sgconfig import (
     RuleDocument,
     Sgconfig,
+    YamlEncodingError,
     list_rule_yaml,
     load_checks_root,
     read_rule_documents,
@@ -71,7 +72,7 @@ def iter_local_checks(
             try:
                 for document in read_rule_documents(path):
                     yield path, document
-            except (OSError, UnicodeError, yaml.YAMLError):
+            except (OSError, YamlEncodingError, yaml.YAMLError):
                 if not skip_unreadable:
                     raise
 

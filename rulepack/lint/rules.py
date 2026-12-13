@@ -67,7 +67,7 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
             severities = (
                 inspect_rule_severities(opened.path, config.root) if opened.path else {}
             )
-    except (OSError, UnicodeError, yaml.YAMLError) as error:
+    except (OSError, yaml.YAMLError) as error:
         raise ConfigError(str(error)) from error
     selection = opened.pack_selection
     overrides = config.values.pack_overrides
