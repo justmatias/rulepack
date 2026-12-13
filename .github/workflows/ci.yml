@@ -5,6 +5,12 @@ on:
     branches: ["main"]
   pull_request:
 
+# A new push to a pull request cancels its older run. Each push to main gets
+# its own group, so release runs are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # Read-only by default because PR jobs run code from the PR branch.
 permissions:
   contents: read
@@ -25,11 +31,33 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      # Hook environments link to this interpreter. A new patch release breaks
+      # them, so the cache key names the exact version.
+      - name: Read the exact Python version
+        id: python
+        run: echo "version=$(uv run --no-sync python -c 'import platform; print(platform.python_version())')" >> "$GITHUB_OUTPUT"
+
+      # Building the hook environments takes longer than running the hooks.
+      - name: Cache the pre-commit hook environments
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ env.ImageOS }}-python${{ steps.python.outputs.version }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
       # The rulepack job runs rulepack on this repo once; its hooks are for commits.
       - name: Run pre-commit on all files
+        if: matrix.python-version == '3.12'
         env:
           SKIP: no-commit-to-branch,rulepack-lint,rulepack-rules
         run: uv run poe lint
+
+      # Only pylint and mypy follow the running interpreter. The other hooks
+      # give the same result on every version.
+      - name: Run pylint and mypy on all files
+        if: matrix.python-version != '3.12'
+        run: |
+          uv run pre-commit run pylint --all-files
+          uv run pre-commit run mypy --all-files
 
       - name: Check Python duplication
         if: matrix.python-version == '3.12'
@@ -146,8 +174,9 @@ jobs:
           uv pip install --resolution "$RESOLUTION" --upgrade "$requirement"
           uv run --no-sync ast-grep --version
 
+      # Coverage is enforced once, in the tests job.
       - name: Tests
-        run: uv run --no-sync poe test
+        run: uv run --no-sync poe test --no-cov
 
   docs:
     name: Documentation
@@ -183,8 +212,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Coverage is enforced once, in the tests job.
       - name: Tests
-        run: uv run poe test
+        run: uv run poe test --no-cov
 
       - name: rulepack --version
         run: uv run rulepack --version
