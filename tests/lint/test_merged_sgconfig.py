@@ -149,6 +149,30 @@ def test_lint_fails_when_an_override_names_an_unknown_check(
     assert "unknown checks: no-such-check" in completed.stderr
 
 
+def test_lint_rejects_overrides_when_no_packs_are_selected(
+    *,
+    empty_pack_selection: str,
+    unknown_check_override: str,
+    path_consumer: Path,
+    source_work: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    write_source(root=source_work, packs={})
+    config = path_consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace(
+            '["team/python-core"]', empty_pack_selection
+        )
+        + f"\n[pack_overrides]\n{unknown_check_override}\n",
+        encoding="utf-8",
+    )
+
+    completed = run_rulepack("lint", working_directory=path_consumer)
+
+    assert completed.returncode == 2
+    assert "pack_overrides: unknown checks: missing" in completed.stderr
+
+
 def test_test_runs_the_pack_rule_tests_when_a_pack_is_selected(
     locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:

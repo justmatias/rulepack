@@ -575,6 +575,19 @@ def invalid_pack_message(request: pytest.FixtureRequest, path_consumer: Path) ->
     return message
 
 
+@pytest.fixture(params=["[]", '["team/*"]'], ids=["empty", "wildcard"])
+def empty_pack_selection(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture(
+    params=['disable = ["missing"]', 'severity = { missing = "warning" }'],
+    ids=["disable", "severity"],
+)
+def unknown_check_override(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
 @pytest.fixture
 def _require_examples(source_work: Path) -> None:
     (source_work / ".rulepack.toml").write_text(

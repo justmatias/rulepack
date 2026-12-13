@@ -187,14 +187,8 @@ def plan_sgconfig(
         iter_local_checks(sgconfig, skip_unreadable=not needs_temporary_config)
     )
     overrides = config.values.pack_overrides
-    selection = (
-        select_pack_rules(
-            project_checks=project_checks, packs=packs, overrides=overrides
-        )
-        if packs
-        else PackRuleSelection(
-            checks={}, selected=set(), exclusions={}, project_checks=project_checks
-        )
+    selection = select_pack_rules(
+        project_checks=project_checks, packs=packs, overrides=overrides
     )
     if not needs_temporary_config and (
         local.sgconfig_path is not None or local.sgconfig is None
