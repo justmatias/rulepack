@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.31.13 (2026-12-13)
+
+### Bug Fixes
+
+- **lint**: Treat invalid fixture paths literally
+  ([#320](https://github.com/justmatias/rulepack/pull/320),
+  [`17e5ff7`](https://github.com/justmatias/rulepack/commit/17e5ff74ec8f140e1a865ae094ad292ae1149c3f))
+
+### Refactoring
+
+- **engine**: Validate ast-grep stream output with pydantic
+  ([#322](https://github.com/justmatias/rulepack/pull/322),
+  [`a19f874`](https://github.com/justmatias/rulepack/commit/a19f8740d65746c251bac832bcf01efec60f84c7))
+
+
 ## v0.31.12 (2026-12-13)
 
 ### Bug Fixes
