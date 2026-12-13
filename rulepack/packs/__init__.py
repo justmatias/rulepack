@@ -7,9 +7,16 @@ from .selection import (
     add_source_option,
     parse_pack_argument,
 )
-from .sources import Pack, build_pack, load_packs, load_source_catalog
+from .sources import (
+    ALL_PACKS,
+    Pack,
+    build_packs,
+    load_packs,
+    load_source_catalog,
+)
 
 __all__ = [
+    "ALL_PACKS",
     "MANIFEST_FILE_NAME",
     "Lock",
     "LockEntry",
@@ -18,7 +25,7 @@ __all__ = [
     "SourceArgument",
     "add_packs",
     "add_source_option",
-    "build_pack",
+    "build_packs",
     "collect_pack_checks",
     "load_packs",
     "load_source_catalog",

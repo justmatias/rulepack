@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import Field, TypeAdapter, ValidationError
 
 from rulepack.config import (
     CONFIG_FILE_NAME,
@@ -204,16 +204,43 @@ def group_selected_packs(config: ResolvedConfig) -> dict[str, list[PackReference
     return by_source
 
 
+class BuiltPacks(StrictModel):
+    packs: list[Pack] = Field(description="The packs that built, in reference order.")
+    errors: list[str] = Field(
+        description="Why each pack that could not build failed, one message per pack."
+    )
+
+
+def build_packs(
+    *,
+    references: list[PackReference],
+    catalog: SourceCatalog,
+    commit: str | None = None,
+) -> BuiltPacks:
+    """Build each referenced pack, collecting the error of each one that fails."""
+    packs: list[Pack] = []
+    errors: list[str] = []
+    for reference in expand_pack_references(references, catalog.manifest):
+        try:
+            packs.append(
+                build_pack(reference=reference, catalog=catalog, commit=commit)
+            )
+        except ConfigError as error:
+            errors.append(str(error))
+    return BuiltPacks(packs=packs, errors=errors)
+
+
 def build_selected_packs(
     *,
     references: list[PackReference],
     catalog: SourceCatalog,
     commit: str | None = None,
 ) -> list[Pack]:
-    return [
-        build_pack(reference=reference, catalog=catalog, commit=commit)
-        for reference in expand_pack_references(references, catalog.manifest)
-    ]
+    """The referenced packs; raises the first error when any cannot build."""
+    built = build_packs(references=references, catalog=catalog, commit=commit)
+    if built.errors:
+        raise ConfigError(built.errors[0])
+    return built.packs
 
 
 def load_previous_packs(

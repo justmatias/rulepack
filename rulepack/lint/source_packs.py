@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from rulepack.config import ConfigError, PackReference
-from rulepack.packs import build_pack, load_source_catalog
+from rulepack.config import PackReference
+from rulepack.packs import ALL_PACKS, build_packs, load_source_catalog
 
 from .merged_sgconfig import iter_pack_test_documents_by_file
 
@@ -11,14 +11,9 @@ EXAMPLE_SIDES = ("valid", "invalid")
 def check_source_packs(root: Path, *, require_examples: bool) -> list[str]:
     """Load the repo's own packs.toml the way a consumer would, and report problems."""
     catalog = load_source_catalog(root)
-    errors: list[str] = []
-    for name in catalog.manifest.packs:
-        try:
-            build_pack(
-                reference=PackReference(source=root.name, name=name), catalog=catalog
-            )
-        except ConfigError as error:
-            errors.append(str(error))
+    errors = build_packs(
+        references=[PackReference(source=root.name, name=ALL_PACKS)], catalog=catalog
+    ).errors
     listed = {
         check for pack in catalog.manifest.packs.values() for check in pack.checks
     }

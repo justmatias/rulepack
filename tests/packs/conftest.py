@@ -197,25 +197,66 @@ def _patch_rename_to_fail(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Path, "replace", deny)
 
 
-@pytest.fixture(
-    params=[
-        UnbuildablePack(
-            manifest='[packs.renamed]\nchecks = ["sample-error"]\n',
-            error="source 'team' has no pack 'python-core'",
-        ),
+BROKEN_LISTED_PACKS = [
+    pytest.param(
         UnbuildablePack(
             manifest='[packs.python-core]\nchecks = ["sample-error", "typo-check"]\n',
             error="pack 'team/python-core' is missing check 'typo-check'",
         ),
+        id="missing-check",
+    ),
+    pytest.param(
         UnbuildablePack(
             manifest='[packs.python-core]\nchecks = ["sample-error", "sample-error"]\n',
             error="pack 'team/python-core' lists check 'sample-error' twice",
         ),
-    ],
-    ids=["missing-pack", "missing-check", "repeated-check"],
+        id="repeated-check",
+    ),
+]
+
+
+@pytest.fixture(
+    params=[
+        pytest.param(
+            UnbuildablePack(
+                manifest='[packs.renamed]\nchecks = ["sample-error"]\n',
+                error="source 'team' has no pack 'python-core'",
+            ),
+            id="missing-pack",
+        ),
+        *BROKEN_LISTED_PACKS,
+    ]
 )
 def unbuildable_pack(request: pytest.FixtureRequest) -> UnbuildablePack:
     return request.param
+
+
+@pytest.fixture(params=BROKEN_LISTED_PACKS)
+def broken_listed_pack(request: pytest.FixtureRequest) -> UnbuildablePack:
+    """A pack the manifest lists but the source cannot build."""
+    return request.param
+
+
+@pytest.fixture
+def add_team_pack(
+    *,
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> Callable[[], subprocess.CompletedProcess[str]]:
+    """Run `packs add team/python-core` from the published source in a fresh repo."""
+
+    def run() -> subprocess.CompletedProcess[str]:
+        return run_rulepack(
+            "packs",
+            "add",
+            "team/python-core",
+            "--source",
+            f"team={source_url}@main",
+            working_directory=fresh_repository,
+        )
+
+    return run
 
 
 @pytest.fixture

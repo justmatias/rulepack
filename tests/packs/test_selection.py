@@ -1,3 +1,4 @@
+import json
 import subprocess
 import tomllib
 from collections.abc import Callable
@@ -183,7 +184,7 @@ def test_add_keeps_packs_at_top_level_when_existing_sources_use_dotted_keys(
     *,
     fresh_repository: Path,
     source_url: str,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    add_team_pack: Callable[[], subprocess.CompletedProcess[str]],
 ) -> None:
     path = fresh_repository / ".rulepack.toml"
     path.write_text(
@@ -193,14 +194,7 @@ def test_add_keeps_packs_at_top_level_when_existing_sources_use_dotted_keys(
         encoding="utf-8",
     )
 
-    result = run_rulepack(
-        "packs",
-        "add",
-        "team/python-core",
-        "--source",
-        f"team={source_url}@main",
-        working_directory=fresh_repository,
-    )
+    result = add_team_pack()
 
     assert result.returncode == 0, result.stderr
     text = path.read_text(encoding="utf-8")
@@ -283,10 +277,9 @@ def test_remove_keeps_other_pins_when_a_source_becomes_unused(
 def test_add_preserves_files_when_the_source_cannot_build_the_pack(
     *,
     fresh_repository: Path,
-    source_url: str,
     unbuildable_pack: UnbuildablePack,
     publish_manifest: Callable[[str], None],
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    add_team_pack: Callable[[], subprocess.CompletedProcess[str]],
 ) -> None:
     publish_manifest(unbuildable_pack.manifest)
     config = fresh_repository / ".rulepack.toml"
@@ -294,16 +287,31 @@ def test_add_preserves_files_when_the_source_cannot_build_the_pack(
     assert not config.exists()
     assert not lock.exists()
 
-    added = run_rulepack(
-        "packs",
-        "add",
-        "team/python-core",
-        "--source",
-        f"team={source_url}@main",
-        working_directory=fresh_repository,
-    )
+    added = add_team_pack()
 
     assert added.returncode == 2
     assert unbuildable_pack.error in added.stderr
     assert not config.exists()
     assert not lock.exists()
+
+
+def test_add_and_source_lint_report_the_same_error_when_a_listed_pack_cannot_build(
+    *,
+    source_work: Path,
+    broken_listed_pack: UnbuildablePack,
+    publish_manifest: Callable[[str], None],
+    add_team_pack: Callable[[], subprocess.CompletedProcess[str]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    publish_manifest(broken_listed_pack.manifest)
+
+    added = add_team_pack()
+    linted = run_rulepack(
+        "test", "--only", "packs", "--json", working_directory=source_work
+    )
+
+    findings = json.loads(linted.stdout)["packs"]["findings"]
+    assert [
+        finding.replace(f"'{source_work.name}/", "'team/") for finding in findings
+    ] == [broken_listed_pack.error]
+    assert f"rulepack: {broken_listed_pack.error}" in added.stderr.splitlines()
