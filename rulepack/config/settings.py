@@ -26,9 +26,13 @@ class ScanSettings(StrictModel):
 
 
 class FixtureSettings(StrictModel):
-    # Folders or files of code that must break the checks: every scan skips them,
-    # and the `fixtures` lint step fails if they produce no findings.
-    invalid: list[Path] = []
+    invalid: list[Path] = Field(
+        default=[],
+        description=(
+            "Folders or files of code that must break the checks: every scan skips"
+            " them, and the `fixtures` lint step fails if they produce no findings."
+        ),
+    )
 
 
 class ChangedSettings(StrictModel):
@@ -117,8 +121,13 @@ class ProjectConfig(StrictModel):
     )
     sources: dict[str, PackSource] = {}
     pack_overrides: PackOverrides = PackOverrides()
-    # The repo's own checks: `rules/`, `rule-tests/` and an optional `sgconfig.yml`.
-    checks_dir: Path = Path("lint")
+    checks_dir: Path = Field(
+        default=Path("lint"),
+        description=(
+            "The repo's own checks: `rules/`, `rule-tests/` and an optional"
+            " `sgconfig.yml`."
+        ),
+    )
     scan: ScanSettings = ScanSettings()
     fixtures: FixtureSettings = FixtureSettings()
     source_lint: SourceLintSettings = SourceLintSettings()
@@ -132,8 +141,7 @@ class ResolvedConfig(StrictModel):
     root: Path
     git_root: Path | None
     file: Path | None
-    # rulepack.lock, next to the config file.
-    lock_file: Path
+    lock_file: Path = Field(description="rulepack.lock, next to the config file.")
     values: ProjectConfig
     origins: dict[str, Origin] = Field(
         description="Where each setting came from, keyed by dotted setting name."

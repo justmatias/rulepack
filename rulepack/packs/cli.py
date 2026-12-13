@@ -4,6 +4,8 @@ import logging
 import sys
 from pathlib import Path
 
+from pydantic import Field
+
 from rulepack.config import (
     ConfigError,
     GitSource,
@@ -34,8 +36,9 @@ class SourceDescription(StrictModel):
     ref: str | None = None
     path: str | None = None
     commit: str | None
-    # Each pack's check ids, by pack name.
-    packs: dict[str, list[str]]
+    packs: dict[str, list[str]] = Field(
+        description="Each pack's check ids, by pack name."
+    )
 
 
 def describe_sources(
