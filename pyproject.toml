@@ -203,7 +203,6 @@ load-plugins = [
 ##################################
 
 [tool.mypy]
-python_version = "3.12"
 plugins = ["pydantic.mypy"]
 exclude = ["^tests/fixtures/"]
 disallow_untyped_defs = true
