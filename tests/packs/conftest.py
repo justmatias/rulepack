@@ -90,6 +90,31 @@ def publish_old_pin(
     return publish
 
 
+@pytest.fixture(
+    params=[([], {"other"}), ([], {"team", "other"}), (["team"], set())],
+    ids=["remove-one", "remove-all", "named-update"],
+)
+def update_case(request: pytest.FixtureRequest) -> tuple[list[str], set[str]]:
+    return request.param
+
+
+@pytest.fixture
+def _lock_two_sources(
+    *,
+    consumer: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    config = consumer / ".rulepack.toml"
+    original = config.read_text()
+    config.write_text(
+        original + f'\n[sources.other]\ngit = "{source_url}"\nref = "main"\n'
+    )
+    pinned = run_rulepack("packs", "lock", working_directory=consumer)
+    assert pinned.returncode == 0, pinned.stderr
+    config.write_text(original)
+
+
 @pytest.fixture
 def read_project_files(consumer: Path) -> Callable[[], list[bytes]]:
     def read() -> list[bytes]:
