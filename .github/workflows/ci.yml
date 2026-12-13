@@ -38,11 +38,13 @@ jobs:
           SKIP: no-commit-to-branch,rulepack-lint,rulepack-rules
         run: uv run poe lint
 
-      # Only pylint follows the running interpreter: mypy pins python_version,
-      # and the other hooks give the same result on every version.
-      - name: Run pylint on all files
+      # Only pylint and mypy follow the running interpreter. The other hooks
+      # give the same result on every version.
+      - name: Run pylint and mypy on all files
         if: matrix.python-version != '3.12'
-        run: uv run pre-commit run pylint --all-files
+        run: |
+          uv run pre-commit run pylint --all-files
+          uv run pre-commit run mypy --all-files
 
       - name: Check Python duplication
         if: matrix.python-version == '3.12'
