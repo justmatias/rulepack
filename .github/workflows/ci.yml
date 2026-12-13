@@ -36,6 +36,9 @@ jobs:
   # repo or a pack that fails its own tests at the pinned commit.
   rulepack:
     name: Rulepack lint
+    permissions:
+      contents: read
+      security-events: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -59,11 +62,19 @@ jobs:
       # Findings fail the lint step but still write a report. An ast-grep error
       # writes none, so this step fails too.
       - name: Validate the SARIF report against the 2.1.0 schema
+        id: validate
         if: ${{ !cancelled() && steps.lint.outcome != 'skipped' }}
         run: >-
           uvx --from check-jsonschema==0.39.0 check-jsonschema
           --schemafile https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json
           "$RUNNER_TEMP/rulepack.sarif"
+
+      - name: Publish Rulepack findings to code scanning
+        if: ${{ !cancelled() && steps.validate.outcome == 'success' }}
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ runner.temp }}/rulepack.sarif
+          category: rulepack
 
       - name: Run rulepack test
         if: ${{ !cancelled() }}
