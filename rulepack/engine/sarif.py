@@ -3,11 +3,11 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import unquote
 
-from pydantic import BaseModel, Field, JsonValue
+from pydantic import BaseModel, Field, JsonValue, ValidationError
 
 from rulepack.utils import write_text_atomically
 
-from .findings import INVALID_SCAN_OUTPUT_ERRORS, accepts_scan_exit
+from .findings import accepts_scan_exit
 from .outcome import EngineError, Finding, ScanOutcome
 
 INVALID_SARIF_MESSAGE = "ast-grep wrote no valid SARIF 2.1.0 report"
@@ -111,7 +111,7 @@ def parse_sarif(completed: subprocess.CompletedProcess) -> ScanOutcome:
         findings = [
             parse_sarif_finding(result) for run in runs for result in run.results
         ]
-    except INVALID_SCAN_OUTPUT_ERRORS:
+    except ValidationError:
         findings = None
     if findings is None or not accepts_scan_exit(
         completed.returncode, has_findings=bool(findings)

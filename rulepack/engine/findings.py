@@ -1,10 +1,34 @@
-import json
 import subprocess
+
+from pydantic import BaseModel, Field, ValidationError
 
 from .outcome import EngineError, Finding, ScanOutcome
 
 NOTE_LIMIT = 240
-INVALID_SCAN_OUTPUT_ERRORS = (AttributeError, KeyError, TypeError, ValueError)
+INVALID_STREAM_MESSAGE = "ast-grep wrote invalid JSON stream output"
+
+
+class StreamPosition(BaseModel):
+    line: int = Field(description="Zero-based line.")
+    column: int = Field(description="Zero-based column, in code points.")
+
+
+class StreamRange(BaseModel):
+    start: StreamPosition = Field(description="Where the match starts.")
+    end: StreamPosition = Field(description="Where the match ends, exclusive.")
+
+
+class StreamMatch(BaseModel):
+    """One ast-grep `--json=stream` match, with the fields a finding needs."""
+
+    file: str | None = Field(default=None, description="The scanned file's path.")
+    rule_id: str | None = Field(
+        default=None, validation_alias="ruleId", description="The rule that fired."
+    )
+    severity: str | None = Field(default=None, description="The rule's severity.")
+    message: str | None = Field(default=None, description="The rule's message.")
+    note: str | None = Field(default=None, description="The rule author's note.")
+    range: StreamRange = Field(description="Where the match is in the file.")
 
 
 def flatten_note(note: str) -> str | None:
@@ -15,20 +39,28 @@ def flatten_note(note: str) -> str | None:
 
 def parse_stream_finding(line: str) -> Finding:
     """One ast-grep JSON match, with its zero-based range made one-based."""
-    match = json.loads(line)
-    start, end = match["range"]["start"], match["range"]["end"]
-    note = match.get("note")
+    match = StreamMatch.model_validate_json(line)
+    start, end = match.range.start, match.range.end
     return Finding(
-        file=match.get("file"),
-        line=start["line"] + 1,
-        rule=match.get("ruleId"),
-        severity=match.get("severity"),
-        message=match.get("message"),
-        column=start["column"] + 1,
-        end_line=end["line"] + 1,
-        end_column=end["column"] + 1,
-        note=flatten_note(note) if note else None,
+        file=match.file,
+        line=start.line + 1,
+        rule=match.rule_id,
+        severity=match.severity,
+        message=match.message,
+        column=start.column + 1,
+        end_line=end.line + 1,
+        end_column=end.column + 1,
+        note=flatten_note(match.note) if match.note else None,
     )
+
+
+def describe_validation_error(error: ValidationError) -> str:
+    """Each failed field of `error` with its reason, as `path: reason`."""
+    reasons = []
+    for detail in error.errors(include_url=False):
+        path = ".".join(str(part) for part in detail["loc"])
+        reasons.append(f"{path}: {detail['msg']}" if path else detail["msg"])
+    return "; ".join(reasons)
 
 
 def accepts_scan_exit(returncode: int, *, has_findings: bool) -> bool:
@@ -48,7 +80,8 @@ def parse_json_stream(completed: subprocess.CompletedProcess) -> ScanOutcome:
         )
     try:
         return [parse_stream_finding(line) for line in lines]
-    except INVALID_SCAN_OUTPUT_ERRORS:
+    except ValidationError as error:
+        detail = describe_validation_error(error)
         return EngineError(
-            messages=[*diagnostics, "ast-grep wrote invalid JSON stream output"]
+            messages=[*diagnostics, f"{INVALID_STREAM_MESSAGE}: {detail}"]
         )

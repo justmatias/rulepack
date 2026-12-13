@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter
 
-from rulepack.engine import Finding
+from rulepack.engine import INVALID_STREAM_MESSAGE, Finding
 from rulepack.lint import StepResult, iter_local_checks, merged_sgconfig
 from rulepack.packs import sources
 from rulepack.sgconfig import Sgconfig
@@ -136,8 +136,15 @@ def run_test(
             '{"range":{"start":{"line":0,"column":0},"end":{"line":0,"column":1}}}\n',
             "ast-grep: scan interrupted",
         ),
-        (0, "{\n", "ast-grep wrote invalid JSON stream output"),
-        (0, "{}\n", "ast-grep wrote invalid JSON stream output"),
+        (
+            0,
+            "{\n",
+            (
+                f"{INVALID_STREAM_MESSAGE}: Invalid JSON: "
+                "EOF while parsing an object at line 1 column 1"
+            ),
+        ),
+        (0, "{}\n", f"{INVALID_STREAM_MESSAGE}: range: Field required"),
         (1, "", "ast-grep scan exited with code 1"),
     ],
     ids=[
