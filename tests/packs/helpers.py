@@ -20,6 +20,13 @@ def read_pin(consumer: Path, source: str = "team") -> dict[str, str]:
     return pin
 
 
+def append_git_sources(*, consumer: Path, url: str, refs: dict[str, str]) -> None:
+    """Add a git source at `url` to the consumer's config for each name and ref."""
+    with (consumer / ".rulepack.toml").open("a", encoding="utf-8") as stream:
+        for name, ref in refs.items():
+            stream.write(f'\n[sources.{name}]\ngit = "{url}"\nref = "{ref}"\n')
+
+
 def clear_selection(consumer: Path) -> None:
     config = consumer / ".rulepack.toml"
     config.write_text(
