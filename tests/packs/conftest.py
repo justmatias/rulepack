@@ -2,10 +2,12 @@ import subprocess
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
+from typing import Self
 from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
+from rulepack.utils import Settings
 from tests import (
     publish_source,
     read_head_commit,
@@ -515,3 +517,60 @@ def _trace_git_after_advancing_aliases(
 ) -> None:
     git_trace.write_text("", encoding="utf-8")
     monkeypatch.setenv("GIT_TRACE", str(git_trace))
+
+
+@pytest.fixture
+def _set_git_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RULEPACK_GIT_TIMEOUT", "12.5")
+
+
+class _FakeStalledPopen:
+    def __init__(self, command: list[str], timeouts: list[float | None]) -> None:
+        self.args = command
+        self.pid = -1
+        self.returncode = 0
+        self.stdout = None
+        self.stderr = None
+        self.killed = False
+        self._timeouts = timeouts
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        return None
+
+    def communicate(self, timeout: float | None = None) -> tuple[bytes, bytes]:
+        self._timeouts.append(timeout)
+        if self.killed:
+            return b"", b""
+        raise subprocess.TimeoutExpired(self.args, timeout or 0.0)
+
+    def kill(self) -> None:
+        self.killed = True
+
+    def wait(self, timeout: float | None = None) -> int:
+        del timeout
+        return -9 if self.killed else 0
+
+
+@pytest.fixture
+def install_stalled_git(monkeypatch: pytest.MonkeyPatch) -> Callable[[], list[float | None]]:
+    """Replace `git` Popen with a synchronous fake that checks the timeout."""
+
+    def install() -> list[float | None]:
+        timeouts: list[float | None] = []
+        real_popen = subprocess.Popen
+
+        def popen_with_fake(
+            command: list[str], **kwargs: object
+        ) -> subprocess.Popen[bytes] | _FakeStalledPopen:
+            if command[:1] == ["git"]:
+                return _FakeStalledPopen(command, timeouts)
+            return real_popen(command, **kwargs)  # type: ignore[call-overload]
+
+        monkeypatch.setattr(subprocess, "Popen", popen_with_fake)
+        monkeypatch.setattr(Settings, "RULEPACK_GIT_TIMEOUT", 0.05)
+        return timeouts
+
+    return install
