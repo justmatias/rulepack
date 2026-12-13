@@ -157,6 +157,14 @@ format.line-ending = "auto"
 format.skip-magic-trailing-comma = false
 
 ##################################
+# unref configuration            #
+##################################
+
+[tool.unref]
+# tests/fixtures/ is a sample repo with deliberate violations, not project code.
+exclude = ["tests/fixtures/"]
+
+##################################
 # pylint configuration           #
 ##################################
 
