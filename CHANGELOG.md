@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.31.7 (2026-12-13)
+
+### Bug Fixes
+
+- **init**: Report invalid UTF-8 in edited and rule files
+  ([#304](https://github.com/justmatias/rulepack/pull/304),
+  [`a73dea5`](https://github.com/justmatias/rulepack/commit/a73dea5371a8f62d56bce5f846aa5b638cf42754))
+
+### Testing
+
+- **packs**: Check one behavior per UTF-8 test
+  ([#304](https://github.com/justmatias/rulepack/pull/304),
+  [`a73dea5`](https://github.com/justmatias/rulepack/commit/a73dea5371a8f62d56bce5f846aa5b638cf42754))
+
+
 ## v0.31.6 (2026-12-13)
 
 ### Bug Fixes
