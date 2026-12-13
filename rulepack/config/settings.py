@@ -9,6 +9,7 @@ from pydantic import (
     ModelWrapValidatorHandler,
     Tag,
     ValidationError,
+    field_validator,
     model_serializer,
     model_validator,
 )
@@ -52,6 +53,13 @@ class GitSource(StrictModel):
 
     git: str
     ref: str
+
+    @field_validator("git", "ref")
+    @classmethod
+    def reject_leading_dash(cls, value: str) -> str:
+        if value.startswith("-"):
+            raise ValueError("must not start with '-'")
+        return value
 
 
 class PathSource(StrictModel):

@@ -45,7 +45,13 @@ def fetch_clone(url: str) -> Path:
         with tempfile.TemporaryDirectory(dir=clone.parent, prefix="clone-") as name:
             pending = Path(name)
             run_git(
-                "clone", "--quiet", "--bare", "--filter=blob:none", url, str(pending)
+                "clone",
+                "--quiet",
+                "--bare",
+                "--filter=blob:none",
+                "--",
+                url,
+                str(pending),
             )
             move_into_place(pending, clone)
         return clone
@@ -59,7 +65,9 @@ def fetch_clone(url: str) -> Path:
 
 def read_commit_id(clone: Path, ref: str) -> str:
     return (
-        run_git("rev-parse", "--verify", f"{ref}^{{commit}}", cwd=clone)
+        run_git(
+            "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}", cwd=clone
+        )
         .decode()
         .strip()
     )

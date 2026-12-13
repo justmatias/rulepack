@@ -16,6 +16,7 @@ NAMES = st.lists(
     max_size=2,
 ).map(".".join)
 TEXT = st.text(st.characters(exclude_categories=["Cc", "Cs"]), max_size=10)
+GIT_VALUE = TEXT.filter(lambda value: not value.startswith("-"))
 TEXTS = st.lists(TEXT, max_size=3)
 # Each pack is `<source>/<pack>`: a source with no slash, then a nonempty pack name.
 PACK_PART = st.text(
@@ -31,7 +32,7 @@ PROJECT_CONFIGS = st.fixed_dictionaries(
         "sources": st.dictionaries(
             NAMES,
             st.one_of(
-                st.fixed_dictionaries({"git": TEXT, "ref": TEXT}),
+                st.fixed_dictionaries({"git": GIT_VALUE, "ref": GIT_VALUE}),
                 st.fixed_dictionaries({"path": ABSOLUTE_PATHS}),
             ),
             max_size=3,

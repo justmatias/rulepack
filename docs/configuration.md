@@ -20,6 +20,8 @@ disable = ["no-module-docstring"]
 exclude = ["migrations/**"]
 ```
 
+For Git pack sources, neither `git` nor `ref` may start with a hyphen (`-`).
+
 ## Select packs
 
 Each entry in `packs` uses the form `<source>/<pack>` and must name a source declared under `[sources]`. `<source>/*` selects every pack the source offers, including packs a later version adds. Change the selection with the CLI, which checks the names against the source and updates the lock:

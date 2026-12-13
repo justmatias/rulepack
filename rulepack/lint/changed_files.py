@@ -67,7 +67,14 @@ def read_blobs(root: Path, object_ids: list[str]) -> list[bytes]:
 
 
 def ref_exists(root: Path, ref: str) -> bool:
-    completed = run_git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    completed = run_git(
+        root,
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        "--end-of-options",
+        f"{ref}^{{commit}}",
+    )
     return completed.returncode == 0
 
 
@@ -92,7 +99,7 @@ def resolve_base_ref(*, root: Path, explicit: str | None, default: str) -> str |
 
 def resolve_diff_base(*, root: Path, base_ref: str | None, explicit: bool) -> str:
     if base_ref is not None:
-        merge_base = run_git(root, "merge-base", base_ref, "HEAD")
+        merge_base = run_git(root, "merge-base", "--", base_ref, "HEAD")
         if merge_base.returncode == 0:
             return merge_base.stdout.decode("ascii").strip()
         if explicit:
