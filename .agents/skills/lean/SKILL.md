@@ -64,7 +64,7 @@ When more than one candidate fully works, sketch each in a sentence with its est
 
 ## 5. Shrink before finishing
 
-Mark new files with `git add -N <file>` so the diff includes them, then read your own diff (`git diff HEAD`) line by line, and ask of each added line: can it go without changing behavior or breaking a test? Delete each one that can, merge what repeats, and inline any wrapper with one caller you introduced, unless its name explains a concept. Then run the tests and linters the repo names (`AGENTS.md`, `make lint`, `poe` tasks). A failure means the deletion was wrong: restore it, never edit a test to fit.
+Mark new files with `git add -N <file>` so the diff includes them, then read your own diff (`git diff HEAD`) line by line, and ask of each added line: can it go without changing behavior or breaking a test? Delete each one that can, merge what repeats, and inline any wrapper with one caller you introduced, unless its name explains a concept. Then run the tests and linters the repo names (`AGENTS.md` and `.github/CONTRIBUTING.md`, which name `uv run poe lint` and `uv run poe test`). A failure means the deletion was wrong: restore it, never edit a test to fit.
 
 ## Never cut
 
