@@ -7,7 +7,7 @@ import pytest
 
 from rulepack.init import cli
 
-from .helpers import TerminalInput, UnusableConfig
+from .helpers import EditedFile, TerminalInput, UnusableConfig
 
 
 @pytest.fixture
@@ -65,6 +65,15 @@ def unusable_pre_commit(
     path = git_repository / ".pre-commit-config.yaml"
     path.write_text(content, encoding="utf-8")
     return UnusableConfig(path=path, content=content, message=message)
+
+
+@pytest.fixture(
+    params=[(".pre-commit-config.yaml", "--pre-commit"), ("pyproject.toml", "--poe")],
+    ids=["pre-commit", "poe"],
+)
+def edited_file(request: pytest.FixtureRequest, git_repository: Path) -> EditedFile:
+    name, option = request.param
+    return EditedFile(path=git_repository / name, option=option)
 
 
 @pytest.fixture(

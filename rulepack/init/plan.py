@@ -31,6 +31,13 @@ class InitError(Exception):
     pass
 
 
+def read_existing_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as error:
+        raise InitError(f"{path.name} is not valid UTF-8") from error
+
+
 class PlannedFile(StrictModel):
     path: Path
     action: Action
@@ -169,7 +176,7 @@ def plan_pre_commit(root: Path, version: str) -> PlannedFile:
     if not path.is_file():
         indented = "".join(f"  {line}\n" for line in entry.splitlines())
         return PlannedFile(path=path, action="create", content=f"repos:\n{indented}")
-    text = path.read_text(encoding="utf-8")
+    text = read_existing_text(path)
     if RULEPACK_REPOSITORY in text:
         return PlannedFile(path=path, action="exists, skipped")
     return PlannedFile(
@@ -214,7 +221,7 @@ def split_poe_task_blocks(table: str) -> dict[str, str]:
 def plan_poe_tasks(root: Path) -> PlannedFile:
     target = choose_poe_tasks_target(root)
     path = target.path
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    text = read_existing_text(path) if path.is_file() else ""
     defined = read_poe_task_names(text, target)
     blocks = split_poe_task_blocks(target.table)
     missing = [block for task, block in blocks.items() if task not in defined]

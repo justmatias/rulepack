@@ -1,7 +1,7 @@
 import io
 from pathlib import Path
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 def read_tree(repository: Path) -> dict[str, str]:
@@ -17,6 +17,13 @@ class TerminalInput(io.StringIO):
 
     def isatty(self) -> bool:
         return True
+
+
+class EditedFile(BaseModel):
+    """An existing file that init reads before it adds to it."""
+
+    path: Path = Field(description="The file init reads.")
+    option: str = Field(description="The init option that makes init read the file.")
 
 
 class UnusableConfig(BaseModel):
