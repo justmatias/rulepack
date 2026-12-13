@@ -2,13 +2,12 @@ from rulepack.config import ConfigError, PackReference, ResolvedConfig
 
 from .checks import load_proposed_packs
 from .fetch import fetch_commit
-from .lock import Lock, LockEntry, read_lock
+from .lock import Lock, LockEntry
 from .sources import (
     ALL_PACKS,
     Pack,
     group_selected_packs,
     load_previous_packs,
-    lock_sources,
 )
 
 
@@ -83,17 +82,16 @@ def render_proposed_packs(
     return lines
 
 
-def render_update_preview(config: ResolvedConfig, sources: set[str]) -> str:
-    if not sources:
-        return "No git sources to update.\n"
-
-    previous = read_lock(config.lock_file)
-    proposed = lock_sources(
-        config=config, update=sources, previous=previous, selected_only=True
-    )
+def render_update_preview(
+    *, config: ResolvedConfig, sources: set[str], previous: Lock, proposed: Lock
+) -> str:
     lines = compare_sources(
         config=config, sources=sources, previous=previous, proposed=proposed
     )
+    for name in sorted(previous.sources.keys() - proposed.sources.keys()):
+        lines.append(f"{name}: {previous.sources[name].commit} -> (removed)")
+    if not lines:
+        return "No git sources to update.\n"
     return "\n".join(lines) + "\n"
 
 
