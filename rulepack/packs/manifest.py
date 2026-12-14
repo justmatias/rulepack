@@ -2,7 +2,7 @@ from pathlib import Path
 
 from pydantic import Field, ValidationError
 
-from rulepack.config import ConfigError, StrictModel, read_toml
+from rulepack.config import ConfigError, PackName, StrictModel, read_toml
 
 MANIFEST_FILE_NAME = "packs.toml"
 
@@ -12,7 +12,7 @@ class ManifestPack(StrictModel):
 
 
 class Manifest(StrictModel):
-    packs: dict[str, ManifestPack] = Field(default_factory=dict)
+    packs: dict[PackName, ManifestPack] = Field(default_factory=dict)
     private: list[str] = Field(default_factory=list)
 
 
