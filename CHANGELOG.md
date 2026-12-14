@@ -2,6 +2,44 @@
 
 <!-- version list -->
 
+## v0.31.19 (2026-12-14)
+
+### Bug Fixes
+
+- **packs**: Report invalid pack names when loading manifests
+  ([#347](https://github.com/justmatias/rulepack/pull/347),
+  [`c88069b`](https://github.com/justmatias/rulepack/commit/c88069b1e96e897b1693f99aa8a4710a32edb345))
+
+- **packs**: Validate pack names when loading manifests
+  ([#347](https://github.com/justmatias/rulepack/pull/347),
+  [`c88069b`](https://github.com/justmatias/rulepack/commit/c88069b1e96e897b1693f99aa8a4710a32edb345))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#347](https://github.com/justmatias/rulepack/pull/347),
+  [`c88069b`](https://github.com/justmatias/rulepack/commit/c88069b1e96e897b1693f99aa8a4710a32edb345))
+
+### Documentation
+
+- **hooks**: Clarify exit codes and repeated stop reports
+  ([#327](https://github.com/justmatias/rulepack/pull/327),
+  [`b6c3bdf`](https://github.com/justmatias/rulepack/commit/b6c3bdf40dce236d17b3bfd83ae07cf6766e433f))
+
+- **hooks**: Clarify exit codes for scan errors and timeouts
+  ([#327](https://github.com/justmatias/rulepack/pull/327),
+  [`b6c3bdf`](https://github.com/justmatias/rulepack/commit/b6c3bdf40dce236d17b3bfd83ae07cf6766e433f))
+
+- **hooks**: Explain when stop repeats a report
+  ([#327](https://github.com/justmatias/rulepack/pull/327),
+  [`b6c3bdf`](https://github.com/justmatias/rulepack/commit/b6c3bdf40dce236d17b3bfd83ae07cf6766e433f))
+
+### Testing
+
+- **packs**: Verify wildcard selection and traceback-free errors
+  ([#347](https://github.com/justmatias/rulepack/pull/347),
+  [`c88069b`](https://github.com/justmatias/rulepack/commit/c88069b1e96e897b1693f99aa8a4710a32edb345))
+
+
 ## v0.31.18 (2026-12-14)
 
 ### Bug Fixes
