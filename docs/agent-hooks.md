@@ -3,9 +3,9 @@
 Agent hooks show the checks' findings to a coding agent while it works, so it fixes them in the same session, before you see the diff.
 
 - `rulepack hook post-edit` scans the files the agent just edited.
-- `rulepack hook stop` scans the changed files when the agent finishes its turn, and reports the same findings only once per session.
+- `rulepack hook stop` scans the changed files when the agent finishes its turn.
 
-Both read the agent's hook payload on stdin. When they find something, they write the findings to stderr and exit 2, which Claude Code and Codex pass to the model. Otherwise they exit 0 and print nothing.
+Both read the agent's hook payload on stdin. Claude Code and Codex pass the hook's stderr to the model when it exits 2. See [When hooks run](#when-hooks-run) for exit codes and warnings.
 
 Findings show `file:start_line:start_column-end_line:end_column`. Lines and columns are one-based, columns count Unicode code points, and the end is exclusive. Add `--notes` to either hook command to show one rule author note per rule ID in each report. Notes are flattened to a single line and capped at 240 characters.
 
@@ -65,16 +65,17 @@ Add the hooks to `.cursor/hooks.json`:
 ## When hooks run
 
 - Hooks run in repos with a `.rulepack.toml`. `[hooks] enabled = false` turns them off for a repo.
-- When `rulepack lint` completes with a failed scan—either rule findings or an engine error such as a broken rule file—the hook writes those findings or diagnostic messages to stderr and exits 2.
-- On `stop`, that formatted output (including engine error messages) is deduplicated per session and project root: identical output is suppressed after the first report until a clean run resets the marker.
-- When the hook cannot run lint (invalid payload, missing pack or config error, or `rulepack lint` failing before producing scan results) or exceeds `[hooks] timeout` (10 seconds by default), it logs a warning to stderr and exits 0 so the agent can continue.
-- Hooks read the pack sources from the cache. When a locked commit is not cached yet, the hook fetches it within that time budget, so run `rulepack packs lock` once after cloning to fill the cache up front.
+- Hooks read pack sources from the cache. If a locked commit is missing, the hook fetches it within the `[hooks] timeout` budget (10 seconds by default). Run `rulepack packs lock` once after cloning to fill the cache up front.
 
-| Case | Exit code | Output and `stop` behavior |
+| Case | Exit code | Output |
 | --- | --- | --- |
-| Genuine finding | `2` | Writes formatted findings to stderr (`stop` reports once per session until resolved). |
-| Broken rule (engine error) | `2` | Writes lint diagnostic messages to stderr (`stop` reports once per session until resolved). |
-| Timeout (`[hooks] timeout`) or lint startup failure | `0` | Logs a warning to stderr and lets the agent continue; does not update `stop` deduplication. |
+| Clean scan | `0` | Prints nothing. |
+| Completed scan with rule findings | `2` | Writes formatted findings to stderr. |
+| Completed scan with an engine error, such as a broken rule | `2` | Writes diagnostics to stderr. |
+| `stop` report matches the last one | `0` | Suppresses the repeated report. |
+| Timeout or failure before lint returns a scan result (invalid payload, missing pack, or configuration error) | `0` | Warns on stderr and lets the agent continue without changing the last `stop` report. |
+
+For each session and project root, `stop` compares the entire formatted report, including engine errors, with the last report it sent. If the reports are A, B, then A again, all three reach the agent. A clean `stop` scan clears the marker.
 
 ## Personal rules
 
