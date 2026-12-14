@@ -2,6 +2,38 @@
 
 <!-- version list -->
 
+## v0.31.20 (2026-12-14)
+
+### Bug Fixes
+
+- **packs**: Allow removal from mixed and inline pack lists
+  ([#348](https://github.com/justmatias/rulepack/pull/348),
+  [`a808abb`](https://github.com/justmatias/rulepack/commit/a808abb7487b337e4ad9df4bcc8ece9fec9f8201))
+
+- **packs**: Capture git output in temp files to avoid pipe hangs
+  ([#349](https://github.com/justmatias/rulepack/pull/349),
+  [`663291a`](https://github.com/justmatias/rulepack/commit/663291ae40c54f107da4ea6a3358d13b63026863))
+
+- **packs**: Normalize pack entries when removing selections
+  ([#348](https://github.com/justmatias/rulepack/pull/348),
+  [`a808abb`](https://github.com/justmatias/rulepack/commit/a808abb7487b337e4ad9df4bcc8ece9fec9f8201))
+
+- **packs**: Time out network git calls during pack fetches
+  ([#349](https://github.com/justmatias/rulepack/pull/349),
+  [`663291a`](https://github.com/justmatias/rulepack/commit/663291ae40c54f107da4ea6a3358d13b63026863))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#349](https://github.com/justmatias/rulepack/pull/349),
+  [`663291a`](https://github.com/justmatias/rulepack/commit/663291ae40c54f107da4ea6a3358d13b63026863))
+
+### Testing
+
+- **packs**: Verify mixed removals from a shared locked setup
+  ([#348](https://github.com/justmatias/rulepack/pull/348),
+  [`a808abb`](https://github.com/justmatias/rulepack/commit/a808abb7487b337e4ad9df4bcc8ece9fec9f8201))
+
+
 ## v0.31.19 (2026-12-14)
 
 ### Bug Fixes
