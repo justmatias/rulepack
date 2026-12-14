@@ -148,7 +148,7 @@ Rulepack finds the source's ast-grep config the same way, from the source root's
 
 **The lock.** `rulepack.lock`, next to `.rulepack.toml`, records each git source's `git`, `ref` and the `commit` it resolved to. Commit it. `rulepack lint` never writes it, and fails with a message to run `rulepack packs lock` when a selected git source is missing from it or its `git` or `ref` differs from the config. It uses `\n` line endings, so it has the same bytes on every OS.
 
-**The cache.** Locked commits are extracted to `$XDG_CACHE_HOME/rulepack/sources/` (default `~/.cache/rulepack/sources/`), one folder per source URL and commit. A fetch writes to a temporary folder and renames it into place, so an interrupted or parallel fetch, such as from pre-commit hooks running at once, leaves nothing partial. `rulepack lint` needs no network once the locked commit is cached. git's own credentials cover private sources.
+**The cache.** Locked commits are extracted to `$XDG_CACHE_HOME/rulepack/sources/` (default `~/.cache/rulepack/sources/`), one folder per source URL and commit. A fetch writes to a temporary folder and renames it into place, so an interrupted or parallel fetch, such as from pre-commit hooks running at once, leaves nothing partial. `rulepack lint` needs no network once the locked commit is cached. Network git calls time out after 60 seconds by default; set `RULEPACK_GIT_TIMEOUT` to override the limit in seconds. git's own credentials cover private sources.
 
 ### Upgrading sources
 

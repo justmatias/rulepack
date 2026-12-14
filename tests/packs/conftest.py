@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
+from rulepack.utils import Settings
 from tests import (
     publish_source,
     read_head_commit,
@@ -515,3 +516,38 @@ def _trace_git_after_advancing_aliases(
 ) -> None:
     git_trace.write_text("", encoding="utf-8")
     monkeypatch.setenv("GIT_TRACE", str(git_trace))
+
+
+@pytest.fixture
+def _set_git_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RULEPACK_GIT_TIMEOUT", "12.5")
+
+
+@pytest.fixture
+def install_stalled_git(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[[], list[float]]:
+    """Replace timed `git` calls with a synchronous fake that raises TimeoutExpired."""
+
+    def install() -> list[float]:
+        timeouts: list[float] = []
+        real_run = subprocess.run
+
+        def run_with_fake(
+            command: list[str], *args: object, **kwargs: object
+        ) -> subprocess.CompletedProcess[bytes]:
+            timeout = kwargs.get("timeout")
+            if command[:1] == ["git"] and isinstance(timeout, float):
+                timeouts.append(timeout)
+                raise subprocess.TimeoutExpired(command, timeout)
+            return real_run(  # pylint: disable=subprocess-run-check  # caller passes check
+                command,
+                *args,
+                **kwargs,  # type: ignore[call-overload]
+            )
+
+        monkeypatch.setattr(subprocess, "run", run_with_fake)
+        monkeypatch.setattr(Settings, "RULEPACK_GIT_TIMEOUT", 0.05)
+        return timeouts
+
+    return install

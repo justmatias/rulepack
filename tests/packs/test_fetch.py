@@ -1,9 +1,18 @@
+import contextlib
+import os
 import shutil
+import signal
+import subprocess
+import sys
+import threading
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from rulepack.config import ConfigError
 from rulepack.packs import fetch
+from rulepack.utils.settings import RuntimeSettings
 from tests import read_head_commit, run_git
 
 
@@ -58,3 +67,147 @@ def test_read_commit_id_resolves_the_commit_when_the_ref_starts_with_a_dash(
     assert fetch.read_commit_id(fresh_repository, "--topic") == read_head_commit(
         fresh_repository
     )
+
+
+def test_fetch_clone_times_out_when_clone_stalls(
+    *,
+    source_url: str,
+    cache_directory: Path,
+    install_stalled_git: Callable[[], list[float]],
+) -> None:
+    assert not list(cache_directory.glob("*/*"))
+    timeouts = install_stalled_git()
+
+    with pytest.raises(ConfigError, match="timed out") as error_info:
+        fetch.fetch_clone(source_url)
+
+    message = str(error_info.value)
+    assert message.startswith("git clone ")
+    assert f"failed for {source_url}:" in message
+    assert timeouts[0] == pytest.approx(0.05)
+    assert not list(cache_directory.glob("*/*"))
+
+
+def test_fetch_clone_times_out_when_fetch_stalls(
+    source_url: str, install_stalled_git: Callable[[], list[float]]
+) -> None:
+    clone = fetch.fetch_clone(source_url)
+    assert clone.is_dir()
+    timeouts = install_stalled_git()
+
+    with pytest.raises(ConfigError, match="timed out") as error_info:
+        fetch.fetch_clone(source_url)
+
+    message = str(error_info.value)
+    assert message.startswith("git fetch ")
+    assert f"failed for {source_url}:" in message
+    assert timeouts[0] == pytest.approx(0.05)
+
+
+def test_fetch_commit_times_out_when_archive_stalls(
+    *,
+    source_url: str,
+    source_work: Path,
+    install_stalled_git: Callable[[], list[float]],
+) -> None:
+    fetch.fetch_clone(source_url)
+    commit = read_head_commit(source_work)
+    commit_directory = fetch.locate_cache_directory(source_url) / commit
+    assert not commit_directory.exists()
+    timeouts = install_stalled_git()
+
+    with pytest.raises(ConfigError, match="timed out") as error_info:
+        fetch.fetch_commit(source_url, commit)
+
+    message = str(error_info.value)
+    assert message.startswith("git archive ")
+    assert f"failed for {source_url}:" in message
+    assert timeouts[0] == pytest.approx(0.05)
+    assert not commit_directory.exists()
+
+
+def test_packs_lock_fails_with_timeout_error_when_git_stalls(
+    *,
+    consumer: Path,
+    lock_file: Path,
+    source_url: str,
+    install_stalled_git: Callable[[], list[float]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    assert not lock_file.exists()
+    timeouts = install_stalled_git()
+
+    completed = run_rulepack("packs", "lock", working_directory=consumer)
+
+    assert completed.returncode == 2
+    assert "git clone" in completed.stderr
+    assert source_url in completed.stderr
+    assert "timed out" in completed.stderr
+    assert timeouts[0] == pytest.approx(0.05)
+    assert not lock_file.exists()
+
+
+@pytest.mark.usefixtures("_set_git_timeout")
+def test_runtime_settings_reads_git_timeout_when_env_is_set() -> None:
+    assert RuntimeSettings().RULEPACK_GIT_TIMEOUT == pytest.approx(12.5)
+
+
+def test_run_git_timeout_interrupts_stub_when_child_holds_output_handles(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    child_ready = tmp_path / "child-ready.txt"
+    stub_finished = tmp_path / "stub-finished.txt"
+    child_script = tmp_path / "holding_child.py"
+    child_script.write_text(
+        "import os, pathlib, sys, threading\n"
+        "pathlib.Path(sys.argv[1]).write_text(str(os.getpid()), encoding='utf-8')\n"
+        "threading.Event().wait(30)\n",
+        encoding="utf-8",
+    )
+    stub = tmp_path / "git_with_child.py"
+    stub.write_text(
+        "import pathlib, subprocess, sys, threading\n"
+        f"subprocess.Popen([sys.executable, {str(child_script)!r}, "
+        f"{str(child_ready)!r}])\n"
+        "threading.Event().wait(30)\n"
+        f"pathlib.Path({str(stub_finished)!r}).write_text('done', encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    real_popen = subprocess.Popen
+
+    def popen_with_stub(
+        command: list[str], **kwargs: object
+    ) -> subprocess.Popen[bytes]:
+        process = real_popen(  # pylint: disable=consider-using-with  # caller closes Popen
+            [sys.executable, str(stub), *command[1:]],
+            **kwargs,  # type: ignore[call-overload]
+        )
+        waiter = threading.Event()
+        for _ in range(200):
+            if child_ready.is_file() and child_ready.read_text(encoding="utf-8"):
+                break
+            waiter.wait(0.05)
+        return process
+
+    monkeypatch.setattr(subprocess, "Popen", popen_with_stub)
+
+    try:
+        with pytest.raises(
+            ConfigError,
+            match=r"git clone https://example\.invalid/repo\.git failed: "
+            r"timed out after 0\.05s",
+        ):
+            fetch.run_git(
+                "clone",
+                "https://example.invalid/repo.git",
+                timeout=0.05,
+            )
+    finally:
+        if child_ready.is_file():
+            pid_text = child_ready.read_text(encoding="utf-8").strip()
+            if pid_text:
+                with contextlib.suppress(OSError):
+                    os.kill(int(pid_text), signal.SIGTERM)
+
+    assert child_ready.is_file()
+    assert not stub_finished.exists()
