@@ -315,3 +315,50 @@ def test_add_and_source_lint_report_the_same_error_when_a_listed_pack_cannot_bui
         finding.replace(f"'{source_work.name}/", "'team/") for finding in findings
     ] == [broken_listed_pack.error]
     assert f"rulepack: {broken_listed_pack.error}" in added.stderr.splitlines()
+
+
+def test_remove_handles_inline_pack_and_mixed_array_consistently(
+    *,
+    consumer: Path,
+    source_url: str,
+    publish_manifest: Callable[[str], None],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    publish_manifest('[packs.python-core]\nchecks = ["sample-error"]\n[packs.extra]\nchecks = []\n')
+    settings = f'git = "{source_url}"\nref = "main"\n'
+    config = consumer / ".rulepack.toml"
+    config.write_text(
+        "# Keep top comment\n"
+        "packs = [\n"
+        '  { source = "team", name = "python-core" },\n'
+        '  "other/extra", # Keep entry comment\n'
+        "]\n\n"
+        f"[sources.team]\n{settings}\n[sources.other]\n{settings}",
+        encoding="utf-8",
+    )
+    lock = consumer / "rulepack.lock"
+    locked = run_rulepack("packs", "lock", working_directory=consumer)
+    assert locked.returncode == 0, locked.stderr
+    pins = tomllib.loads(lock.read_text(encoding="utf-8"))["sources"]
+    assert pins.keys() == {"team", "other"}
+
+    removed_other = run_rulepack(
+        "packs", "remove", "other/extra", working_directory=consumer
+    )
+    assert removed_other.returncode == 0, removed_other.stderr
+    assert "# Keep top comment" in config.read_text(encoding="utf-8")
+    assert tomllib.loads(config.read_text(encoding="utf-8"))["packs"] == [
+        {"source": "team", "name": "python-core"}
+    ]
+    assert tomllib.loads(lock.read_text(encoding="utf-8"))["sources"] == {
+        "team": pins["team"]
+    }
+
+    removed_team = run_rulepack(
+        "packs", "remove", "team/python-core", working_directory=consumer
+    )
+    assert removed_team.returncode == 0, removed_team.stderr
+    updated_config = tomllib.loads(config.read_text(encoding="utf-8"))
+    assert updated_config["packs"] == []
+    assert updated_config.get("sources", {}) == {}
+    assert tomllib.loads(lock.read_text(encoding="utf-8")) == {"sources": {}}
