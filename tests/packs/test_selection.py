@@ -319,12 +319,11 @@ def test_add_and_source_lint_report_the_same_error_when_a_listed_pack_cannot_bui
     assert f"rulepack: {broken_listed_pack.error}" in added.stderr.splitlines()
 
 
-@pytest.mark.parametrize("bad_pack_name", ["bad/name", ""])
+@pytest.mark.usefixtures("_write_invalid_pack_manifest")
 def test_wildcard_fails_naming_manifest_when_pack_name_is_invalid(
     *,
     bad_pack_name: str,
     path_consumer: Path,
-    source_work: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     config = path_consumer / ".rulepack.toml"
@@ -332,9 +331,7 @@ def test_wildcard_fails_naming_manifest_when_pack_name_is_invalid(
         config.read_text(encoding="utf-8").replace("team/python-core", "team/*"),
         encoding="utf-8",
     )
-    (source_work / "packs.toml").write_text(
-        f'[packs."{bad_pack_name}"]\nchecks = []\n', encoding="utf-8"
-    )
+    assert tomllib.loads(config.read_text(encoding="utf-8"))["packs"] == ["team/*"]
 
     linted = run_rulepack("lint", "--json", working_directory=path_consumer)
 

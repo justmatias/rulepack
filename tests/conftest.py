@@ -206,6 +206,18 @@ def source_work(tmp_path: Path) -> Path:
     return work
 
 
+@pytest.fixture(params=["bad/name", ""], ids=["slash", "empty"])
+def bad_pack_name(request: pytest.FixtureRequest) -> str:
+    return str(request.param)
+
+
+@pytest.fixture
+def _write_invalid_pack_manifest(source_work: Path, bad_pack_name: str) -> None:
+    (source_work / "packs.toml").write_text(
+        f'[packs."{bad_pack_name}"]\nchecks = []\n', encoding="utf-8"
+    )
+
+
 @pytest.fixture
 def source_url(source_work: Path, published_source_template: Path) -> str:
     shutil.copytree(published_source_template / "source" / ".git", source_work / ".git")

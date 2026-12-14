@@ -507,6 +507,7 @@ def lint_source_packs(
         completed = run_rulepack(
             "test", "--only", "packs", "--json", working_directory=source_work
         )
+        assert "Traceback" not in completed.stderr
         return completed.returncode, json.loads(completed.stdout)["packs"]
 
     return run

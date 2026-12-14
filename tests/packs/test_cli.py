@@ -760,18 +760,13 @@ def test_lock_skips_the_refresh_when_every_pin_matches_its_ref(
     assert "git fetch --quiet --prune" not in git_trace.read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("bad_pack_name", ["bad/name", ""])
+@pytest.mark.usefixtures("_write_invalid_pack_manifest")
 def test_list_identifies_manifest_when_pack_name_is_invalid(
     *,
     bad_pack_name: str,
-    source_work: Path,
     path_consumer: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    (source_work / "packs.toml").write_text(
-        f'[packs."{bad_pack_name}"]\nchecks = []\n', encoding="utf-8"
-    )
-
     completed = run_rulepack("packs", "list", working_directory=path_consumer)
 
     assert completed.returncode == 2
