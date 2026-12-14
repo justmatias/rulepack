@@ -36,3 +36,31 @@ def test_preserves_input_when_removing_the_last_pack() -> None:
     assert selection.as_string() == original
     assert removed["packs"] == []
     assert "team" not in removed["sources"]
+
+
+def test_preserves_other_entry_and_comments_when_removing_from_mixed_packs(
+    mixed_pack_removal: tuple[str, str | dict[str, str], str],
+) -> None:
+    reference, survivor, comment = mixed_pack_removal
+    original = (
+        "# Keep header\n"
+        "packs = [\n"
+        '  { source = "team", name = "core" }, # inline\n'
+        '  "other/extra", # keep string\n'
+        "]\n"
+        '[sources.team]\npath = "."\n'
+        '[sources.other]\npath = "../other"\n'
+    )
+    selection = tomlkit.parse(original)
+
+    assert selection.as_string() == original
+    requested = PackReference.parse(reference)
+    removed = remove_selection(
+        document=selection, removed={requested}, unused={requested.source}
+    )
+
+    assert selection.as_string() == original
+    assert "# Keep header" in removed.as_string()
+    assert comment in removed.as_string()
+    assert removed["packs"] == [survivor]
+    assert list(removed["sources"]) == [PackReference.model_validate(survivor).source]
