@@ -189,7 +189,7 @@ It commits and pushes with the checkout's branch and token. It pushes nothing wh
 
 `rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex or Cursor hook payload on stdin. Post-edit scans the edited files. Stop scans changed files in Git.
 
-When a completed scan returns findings or an engine error such as a broken rule, the hook writes the findings or diagnostics to stderr and exits 2 so the agent can show them to the model. For each session and project root, `stop` compares the formatted output with its last report. If they match, `stop` exits 0 silently. Only the last report counts, so `stop` reports A again after B. A clean `stop` scan clears the marker.
+When a completed scan returns findings or an engine error such as a broken rule, the hook writes the findings or diagnostics to stderr and exits 2 so the agent can show them to the model. When the payload signals a continuation (`stop_hook_active: true` or `loop_count > 0`), `stop` exits 0 silently without scanning so automatic corrections run at most once per turn. Otherwise, for each session and project root, `stop` compares the formatted output with its last report. If they match, `stop` exits 0 silently. Only the last report counts, so `stop` reports A again after B on a new turn. A clean `stop` scan clears the marker.
 
 Each rule finding shows its [match range](agent-hooks.md), and `--notes` adds one bounded rule author note per rule ID. A run that times out after `[hooks] timeout` seconds or cannot run lint (such as an invalid payload, missing pack, or `rulepack lint` failing with an error before returning scan results) logs a warning to stderr and exits 0 so the agent continues. A locked commit missing from the cache is fetched within that time.
 

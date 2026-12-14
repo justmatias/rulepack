@@ -101,6 +101,13 @@ def violating_target(lint_sandbox: Path, bare_except_source: str) -> Path:
     return target
 
 
+@pytest.fixture
+def two_finding_target(lint_sandbox: Path, bare_except_source: str) -> Path:
+    target = lint_sandbox / "target.py"
+    target.write_text(bare_except_source + "print(1)\n", encoding="utf-8")
+    return target
+
+
 @pytest.fixture(params=["invalid/target.py", "target.txt"])
 def unscanned_target(
     *, lint_sandbox: Path, bare_except_source: str, request: pytest.FixtureRequest
@@ -131,3 +138,31 @@ def current_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     directory.mkdir()
     monkeypatch.chdir(directory)
     return Path.cwd()
+
+
+@pytest.fixture(
+    params=[
+        {},
+        {"stop_hook_active": False},
+        {"loop_count": 0},
+        {"stop_hook_active": False, "loop_count": 0},
+    ]
+)
+def non_continuation_payload(request: pytest.FixtureRequest) -> dict[str, object]:
+    return request.param
+
+
+@pytest.fixture(
+    params=[
+        {"stop_hook_active": True},
+        {"loop_count": 1},
+        {"stop_hook_active": False, "loop_count": 2},
+    ]
+)
+def continuation_payload(request: pytest.FixtureRequest) -> dict[str, object]:
+    return request.param
+
+
+@pytest.fixture(params=[{"stop_hook_active": False}, {}])
+def inactive_stop_flag(request: pytest.FixtureRequest) -> dict[str, object]:
+    return request.param
