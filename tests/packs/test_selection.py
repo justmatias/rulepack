@@ -251,27 +251,18 @@ def test_remove_preserves_files_when_the_pack_is_not_selected(
 def test_remove_keeps_other_pins_when_a_source_becomes_unused(
     *,
     consumer: Path,
-    source_url: str,
+    lock_file: Path,
+    lock_selection: Callable[[str], dict[str, dict[str, str]]],
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    settings = f'git = "{source_url}"\nref = "main"\n'
-    (consumer / ".rulepack.toml").write_text(
-        'packs = ["team/python-core"]\n\n'
-        f"[sources.team]\n{settings}\n[sources.other]\n{settings}",
-        encoding="utf-8",
-    )
-    lock = consumer / "rulepack.lock"
-    locked = run_rulepack("packs", "lock", working_directory=consumer)
-    assert locked.returncode == 0, locked.stderr
-    pins = tomllib.loads(lock.read_text(encoding="utf-8"))["sources"]
-    assert pins.keys() == {"team", "other"}
+    pins = lock_selection('packs = ["team/python-core"]\n')
 
     removed = run_rulepack(
         "packs", "remove", "team/python-core", working_directory=consumer
     )
 
     assert removed.returncode == 0, removed.stderr
-    assert tomllib.loads(lock.read_text(encoding="utf-8"))["sources"] == {
+    assert tomllib.loads(lock_file.read_text(encoding="utf-8"))["sources"] == {
         "other": pins["other"]
     }
 
@@ -341,40 +332,35 @@ def test_wildcard_fails_naming_manifest_when_pack_name_is_invalid(
     assert "Traceback" not in linted.stderr
 
 
-def test_remove_handles_inline_pack_and_mixed_array_consistently(
+def test_remove_prunes_only_unused_pins_when_pack_forms_are_mixed(
     *,
     consumer: Path,
-    source_url: str,
-    publish_manifest: Callable[[str], None],
+    lock_file: Path,
+    lock_selection: Callable[[str], dict[str, dict[str, str]]],
+    publish_manifest: Callable[[str], str],
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    publish_manifest('[packs.python-core]\nchecks = ["sample-error"]\n[packs.extra]\nchecks = []\n')
-    settings = f'git = "{source_url}"\nref = "main"\n'
-    config = consumer / ".rulepack.toml"
-    config.write_text(
-        "# Keep top comment\n"
-        "packs = [\n"
-        '  { source = "team", name = "python-core" },\n'
-        '  "other/extra", # Keep entry comment\n'
-        "]\n\n"
-        f"[sources.team]\n{settings}\n[sources.other]\n{settings}",
-        encoding="utf-8",
+    publish_manifest(
+        '[packs.python-core]\nchecks = ["sample-error"]\n[packs.extra]\nchecks = []\n'
     )
-    lock = consumer / "rulepack.lock"
-    locked = run_rulepack("packs", "lock", working_directory=consumer)
-    assert locked.returncode == 0, locked.stderr
-    pins = tomllib.loads(lock.read_text(encoding="utf-8"))["sources"]
-    assert pins.keys() == {"team", "other"}
+    config = consumer / ".rulepack.toml"
+    pins = lock_selection(
+        "# Keep top comment\n"
+        'packs = [{ source = "team", name = "python-core" }, "other/extra"]\n'
+    )
+    inline = {"source": "team", "name": "python-core"}
+    assert tomllib.loads(config.read_text(encoding="utf-8"))["packs"] == [
+        inline,
+        "other/extra",
+    ]
 
     removed_other = run_rulepack(
         "packs", "remove", "other/extra", working_directory=consumer
     )
     assert removed_other.returncode == 0, removed_other.stderr
     assert "# Keep top comment" in config.read_text(encoding="utf-8")
-    assert tomllib.loads(config.read_text(encoding="utf-8"))["packs"] == [
-        {"source": "team", "name": "python-core"}
-    ]
-    assert tomllib.loads(lock.read_text(encoding="utf-8"))["sources"] == {
+    assert tomllib.loads(config.read_text(encoding="utf-8"))["packs"] == [inline]
+    assert tomllib.loads(lock_file.read_text(encoding="utf-8"))["sources"] == {
         "team": pins["team"]
     }
 
@@ -385,4 +371,4 @@ def test_remove_handles_inline_pack_and_mixed_array_consistently(
     updated_config = tomllib.loads(config.read_text(encoding="utf-8"))
     assert updated_config["packs"] == []
     assert updated_config.get("sources", {}) == {}
-    assert tomllib.loads(lock.read_text(encoding="utf-8")) == {"sources": {}}
+    assert tomllib.loads(lock_file.read_text(encoding="utf-8")) == {"sources": {}}

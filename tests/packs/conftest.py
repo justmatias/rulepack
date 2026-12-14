@@ -1,4 +1,5 @@
 import subprocess
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import MagicMock, create_autospec
@@ -96,6 +97,42 @@ def publish_old_pin(
 )
 def update_case(request: pytest.FixtureRequest) -> tuple[list[str], set[str]]:
     return request.param
+
+
+@pytest.fixture(
+    params=[
+        ("team/core", "other/extra", "# keep string"),
+        ("other/extra", {"source": "team", "name": "core"}, "# inline"),
+    ],
+)
+def mixed_pack_removal(
+    request: pytest.FixtureRequest,
+) -> tuple[str, str | dict[str, str], str]:
+    return request.param
+
+
+@pytest.fixture
+def lock_selection(
+    *,
+    consumer: Path,
+    source_url: str,
+    lock_file: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> Callable[[str], dict[str, dict[str, str]]]:
+    def lock(packs: str) -> dict[str, dict[str, str]]:
+        (consumer / ".rulepack.toml").write_text(packs, encoding="utf-8")
+        append_git_sources(
+            consumer=consumer, url=source_url, refs={"team": "main", "other": "main"}
+        )
+        locked = run_rulepack("packs", "lock", working_directory=consumer)
+        assert locked.returncode == 0, locked.stderr
+        pins: dict[str, dict[str, str]] = tomllib.loads(
+            lock_file.read_text(encoding="utf-8")
+        )["sources"]
+        assert pins.keys() == {"team", "other"}
+        return pins
+
+    return lock
 
 
 @pytest.fixture

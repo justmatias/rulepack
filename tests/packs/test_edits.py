@@ -38,7 +38,10 @@ def test_preserves_input_when_removing_the_last_pack() -> None:
     assert "team" not in removed["sources"]
 
 
-def test_preserves_comments_and_other_entries_when_removing_inline_or_mixed_packs() -> None:
+def test_preserves_other_entry_and_comments_when_removing_from_mixed_packs(
+    mixed_pack_removal: tuple[str, str | dict[str, str], str],
+) -> None:
+    reference, survivor, comment = mixed_pack_removal
     original = (
         "# Keep header\n"
         "packs = [\n"
@@ -50,22 +53,14 @@ def test_preserves_comments_and_other_entries_when_removing_inline_or_mixed_pack
     )
     selection = tomlkit.parse(original)
 
-    removed_inline = remove_selection(
-        document=selection,
-        removed={PackReference.parse("team/core")},
-        unused={"team"},
+    assert selection.as_string() == original
+    requested = PackReference.parse(reference)
+    removed = remove_selection(
+        document=selection, removed={requested}, unused={requested.source}
     )
-    assert "# Keep header" in removed_inline.as_string()
-    assert "# keep string" in removed_inline.as_string()
-    assert removed_inline["packs"] == ["other/extra"]
-    assert list(removed_inline["sources"]) == ["other"]
 
-    removed_string = remove_selection(
-        document=selection,
-        removed={PackReference.parse("other/extra")},
-        unused={"other"},
-    )
-    assert "# Keep header" in removed_string.as_string()
-    assert "# inline" in removed_string.as_string()
-    assert removed_string["packs"] == [{"source": "team", "name": "core"}]
-    assert list(removed_string["sources"]) == ["team"]
+    assert selection.as_string() == original
+    assert "# Keep header" in removed.as_string()
+    assert comment in removed.as_string()
+    assert removed["packs"] == [survivor]
+    assert list(removed["sources"]) == [PackReference.model_validate(survivor).source]
