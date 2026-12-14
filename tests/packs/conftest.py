@@ -2,7 +2,6 @@ import subprocess
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
-from typing import Self
 from unittest.mock import MagicMock, create_autospec
 
 import pytest
@@ -524,52 +523,30 @@ def _set_git_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RULEPACK_GIT_TIMEOUT", "12.5")
 
 
-class _FakeStalledPopen:
-    def __init__(self, command: list[str], timeouts: list[float | None]) -> None:
-        self.args = command
-        self.pid = -1
-        self.returncode = 0
-        self.stdout = None
-        self.stderr = None
-        self.killed = False
-        self._timeouts = timeouts
-
-    def __enter__(self) -> Self:
-        return self
-
-    def __exit__(self, *_: object) -> None:
-        return None
-
-    def communicate(self, timeout: float | None = None) -> tuple[bytes, bytes]:
-        self._timeouts.append(timeout)
-        if self.killed:
-            return b"", b""
-        raise subprocess.TimeoutExpired(self.args, timeout or 0.0)
-
-    def kill(self) -> None:
-        self.killed = True
-
-    def wait(self, timeout: float | None = None) -> int:
-        del timeout
-        return -9 if self.killed else 0
-
-
 @pytest.fixture
-def install_stalled_git(monkeypatch: pytest.MonkeyPatch) -> Callable[[], list[float | None]]:
-    """Replace `git` Popen with a synchronous fake that checks the timeout."""
+def install_stalled_git(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[[], list[float]]:
+    """Replace timed `git` calls with a synchronous fake that raises TimeoutExpired."""
 
-    def install() -> list[float | None]:
-        timeouts: list[float | None] = []
-        real_popen = subprocess.Popen
+    def install() -> list[float]:
+        timeouts: list[float] = []
+        real_run = subprocess.run
 
-        def popen_with_fake(
-            command: list[str], **kwargs: object
-        ) -> subprocess.Popen[bytes] | _FakeStalledPopen:
-            if command[:1] == ["git"]:
-                return _FakeStalledPopen(command, timeouts)
-            return real_popen(command, **kwargs)  # type: ignore[call-overload]
+        def run_with_fake(
+            command: list[str], *args: object, **kwargs: object
+        ) -> subprocess.CompletedProcess[bytes]:
+            timeout = kwargs.get("timeout")
+            if command[:1] == ["git"] and isinstance(timeout, float):
+                timeouts.append(timeout)
+                raise subprocess.TimeoutExpired(command, timeout)
+            return real_run(  # pylint: disable=subprocess-run-check  # caller passes check
+                command,
+                *args,
+                **kwargs,  # type: ignore[call-overload]
+            )
 
-        monkeypatch.setattr(subprocess, "Popen", popen_with_fake)
+        monkeypatch.setattr(subprocess, "run", run_with_fake)
         monkeypatch.setattr(Settings, "RULEPACK_GIT_TIMEOUT", 0.05)
         return timeouts
 
