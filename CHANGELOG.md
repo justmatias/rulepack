@@ -2,6 +2,19 @@
 
 <!-- version list -->
 
+## v0.31.18 (2026-12-14)
+
+### Bug Fixes
+
+- **init**: Name a local input error before writing any file
+  ([#319](https://github.com/justmatias/rulepack/pull/319),
+  [`31feb05`](https://github.com/justmatias/rulepack/commit/31feb05689cd9fdeda6ec663d553f5208459dd10))
+
+- **init**: Validate existing pack sources before writing files
+  ([#319](https://github.com/justmatias/rulepack/pull/319),
+  [`31feb05`](https://github.com/justmatias/rulepack/commit/31feb05689cd9fdeda6ec663d553f5208459dd10))
+
+
 ## v0.31.17 (2026-12-14)
 
 ### Bug Fixes
