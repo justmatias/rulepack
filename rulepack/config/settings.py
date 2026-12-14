@@ -85,11 +85,15 @@ PackSource = Annotated[
 ]
 
 
+PACK_NAME_PATTERN = r"^[^/]+$"
+PackName = Annotated[str, Field(pattern=PACK_NAME_PATTERN)]
+
+
 class PackReference(StrictModel, frozen=True):
     """A pack selected as `<source>/<pack>`."""
 
     source: str = Field(pattern=r"^[^/]*$")
-    name: str = Field(pattern=r"^[^/]+$")
+    name: PackName
 
     @classmethod
     def parse(cls, value: str) -> Self:

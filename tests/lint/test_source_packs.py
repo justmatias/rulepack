@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
@@ -131,3 +132,21 @@ def test_strict_source_lint_fails_when_a_rule_test_links_outside_the_source(
 
     assert exit_code == 1
     assert "rule test escapes the source" in result["findings"][0]
+
+
+@pytest.mark.parametrize("bad_pack_name", ["bad/name", ""])
+def test_source_lint_fails_naming_manifest_when_pack_name_is_invalid(
+    *,
+    bad_pack_name: str,
+    source_work: Path,
+    lint_source_packs: Callable[[], tuple[int, dict]],
+) -> None:
+    (source_work / "packs.toml").write_text(
+        f'[packs."{bad_pack_name}"]\nchecks = []\n', encoding="utf-8"
+    )
+
+    exit_code, result = lint_source_packs()
+
+    assert (exit_code, result["ok"]) == (1, False)
+    assert "packs.toml" in result["findings"][0]
+    assert repr(bad_pack_name) in result["findings"][0]

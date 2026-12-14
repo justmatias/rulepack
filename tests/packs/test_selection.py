@@ -4,6 +4,8 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from tests import publish_source, write_source
 
 from .helpers import UnbuildablePack
@@ -315,3 +317,28 @@ def test_add_and_source_lint_report_the_same_error_when_a_listed_pack_cannot_bui
         finding.replace(f"'{source_work.name}/", "'team/") for finding in findings
     ] == [broken_listed_pack.error]
     assert f"rulepack: {broken_listed_pack.error}" in added.stderr.splitlines()
+
+
+@pytest.mark.parametrize("bad_pack_name", ["bad/name", ""])
+def test_wildcard_fails_naming_manifest_when_pack_name_is_invalid(
+    *,
+    bad_pack_name: str,
+    path_consumer: Path,
+    source_work: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    config = path_consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace("team/python-core", "team/*"),
+        encoding="utf-8",
+    )
+    (source_work / "packs.toml").write_text(
+        f'[packs."{bad_pack_name}"]\nchecks = []\n', encoding="utf-8"
+    )
+
+    linted = run_rulepack("lint", "--json", working_directory=path_consumer)
+
+    assert linted.returncode == 2
+    assert "packs.toml" in linted.stderr
+    assert repr(bad_pack_name) in linted.stderr
+    assert "Traceback" not in linted.stderr
