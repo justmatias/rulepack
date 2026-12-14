@@ -36,3 +36,36 @@ def test_preserves_input_when_removing_the_last_pack() -> None:
     assert selection.as_string() == original
     assert removed["packs"] == []
     assert "team" not in removed["sources"]
+
+
+def test_preserves_comments_and_other_entries_when_removing_inline_or_mixed_packs() -> None:
+    original = (
+        "# Keep header\n"
+        "packs = [\n"
+        '  { source = "team", name = "core" }, # inline\n'
+        '  "other/extra", # keep string\n'
+        "]\n"
+        '[sources.team]\npath = "."\n'
+        '[sources.other]\npath = "../other"\n'
+    )
+    selection = tomlkit.parse(original)
+
+    removed_inline = remove_selection(
+        document=selection,
+        removed={PackReference.parse("team/core")},
+        unused={"team"},
+    )
+    assert "# Keep header" in removed_inline.as_string()
+    assert "# keep string" in removed_inline.as_string()
+    assert removed_inline["packs"] == ["other/extra"]
+    assert list(removed_inline["sources"]) == ["other"]
+
+    removed_string = remove_selection(
+        document=selection,
+        removed={PackReference.parse("other/extra")},
+        unused={"other"},
+    )
+    assert "# Keep header" in removed_string.as_string()
+    assert "# inline" in removed_string.as_string()
+    assert removed_string["packs"] == [{"source": "team", "name": "core"}]
+    assert list(removed_string["sources"]) == ["team"]

@@ -44,9 +44,8 @@ def remove_selection(
 ) -> TOMLDocument:
     document = deepcopy(document)
     packs = document["packs"]
-    qualified = {reference.qualified for reference in removed}
     for index in reversed(range(len(packs))):
-        if packs[index] in qualified:
+        if PackReference.model_validate(packs[index]) in removed:
             del packs[index]
     for name in unused:
         del document["sources"][name]
