@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v0.32.0 (2026-12-14)
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#350](https://github.com/justmatias/rulepack/pull/350),
+  [`ea6fcfc`](https://github.com/justmatias/rulepack/commit/ea6fcfc357fb4c204cff3d85e47c8c3e41097771))
+
+### Features
+
+- **hooks**: Limit stop-hook continuations to one pass per turn
+  ([#350](https://github.com/justmatias/rulepack/pull/350),
+  [`ea6fcfc`](https://github.com/justmatias/rulepack/commit/ea6fcfc357fb4c204cff3d85e47c8c3e41097771))
+
+
 ## v0.31.20 (2026-12-14)
 
 ### Bug Fixes
