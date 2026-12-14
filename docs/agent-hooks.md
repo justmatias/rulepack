@@ -65,8 +65,16 @@ Add the hooks to `.cursor/hooks.json`:
 ## When hooks run
 
 - Hooks run in repos with a `.rulepack.toml`. `[hooks] enabled = false` turns them off for a repo.
-- A run that fails or takes longer than `[hooks] timeout` (10 seconds by default) logs a warning and lets the agent continue.
+- When `rulepack lint` completes with a failed scan—either rule findings or an engine error such as a broken rule file—the hook writes those findings or diagnostic messages to stderr and exits 2.
+- On `stop`, that formatted output (including engine error messages) is deduplicated per session and project root: identical output is suppressed after the first report until a clean run resets the marker.
+- When the hook cannot run lint (invalid payload, missing pack or config error, or `rulepack lint` failing before producing scan results) or exceeds `[hooks] timeout` (10 seconds by default), it logs a warning to stderr and exits 0 so the agent can continue.
 - Hooks read the pack sources from the cache. When a locked commit is not cached yet, the hook fetches it within that time budget, so run `rulepack packs lock` once after cloning to fill the cache up front.
+
+| Case | Exit code | Output and `stop` behavior |
+| --- | --- | --- |
+| Genuine finding | `2` | Writes formatted findings to stderr (`stop` reports once per session until resolved). |
+| Broken rule (engine error) | `2` | Writes lint diagnostic messages to stderr (`stop` reports once per session until resolved). |
+| Timeout (`[hooks] timeout`) or lint startup failure | `0` | Logs a warning to stderr and lets the agent continue; does not update `stop` deduplication. |
 
 ## Personal rules
 
