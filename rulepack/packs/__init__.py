@@ -5,12 +5,14 @@ from .selection import (
     SourceArgument,
     add_packs,
     add_source_option,
+    configure_sources,
     parse_pack_argument,
 )
 from .sources import (
     ALL_PACKS,
     Pack,
     build_packs,
+    group_selected_packs,
     load_packs,
     load_source_catalog,
 )
@@ -27,6 +29,8 @@ __all__ = [
     "add_source_option",
     "build_packs",
     "collect_pack_checks",
+    "configure_sources",
+    "group_selected_packs",
     "load_packs",
     "load_source_catalog",
     "parse_pack_argument",

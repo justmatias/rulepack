@@ -23,4 +23,6 @@ rulepack init --source mstack=https://github.com/justmatias/mstack@v8.6.0 \
 - `--checks-dir lint` also creates empty `lint/rules/` and `lint/rule-tests/` for [checks the repo keeps itself](own-checks.md). Without the flag, `init` at a terminal asks whether to keep them in `lint/`.
 - `--poe` adds `lint-rules` and `lint-rules-changed` [poe](https://poethepoet.natn.io/) tasks to `pyproject.toml` or, without one, to `poe_tasks.toml`.
 
+With `--pack`, `init` checks the sources of both existing and requested packs before writing any files. A missing source or a `--source` that conflicts with the config causes exit code 2, including on `--dry-run`. A dry run never fetches sources.
+
 The [`init` reference](reference.md#rulepack-init) has the details for each flag.

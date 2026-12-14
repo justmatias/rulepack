@@ -37,6 +37,22 @@ def run_init(git_repository: Path) -> Callable[..., subprocess.CompletedProcess[
     return run
 
 
+@pytest.fixture(params=[(), ("--dry-run",)], ids=["write", "dry-run"])
+def init_flags(request: pytest.FixtureRequest) -> tuple[str, ...]:
+    return request.param
+
+
+@pytest.fixture(params=["missing/core", "team/core"], ids=["requested", "configured"])
+def requested_pack(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture
+def _write_pack_config(requested_pack: str, write_config: Callable[..., Path]) -> None:
+    if requested_pack == "team/core":
+        write_config('packs = ["missing/core"]\n[sources.team]\npath = "."\n')
+
+
 @pytest.fixture
 def run_init_in_terminal(
     git_repository: Path, monkeypatch: pytest.MonkeyPatch
