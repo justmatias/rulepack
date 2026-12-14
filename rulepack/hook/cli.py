@@ -206,6 +206,8 @@ def main(argv: list[str] | None = None) -> int:
             findings = find_post_edit_findings(
                 payload=payload, started=started, include_notes=arguments.notes
             )
+        elif payload.is_stop_continuation():
+            findings = []
         else:
             findings = find_new_stop_findings(
                 directory=payload.resolve_directory(),

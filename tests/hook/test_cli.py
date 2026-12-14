@@ -645,3 +645,134 @@ def test_post_edit_reports_nested_file_when_single_star_excludes_direct_children
 
     assert result.returncode == 2
     assert "bad.py:1:1" in result.stderr
+
+
+def test_stop_is_silent_when_stop_hook_active_after_partial_fix(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    two_finding_target: Path,
+) -> None:
+    first = run_hook(
+        repository=lint_sandbox,
+        event="stop",
+        session_id="one",
+        stop_hook_active=False,
+    )
+    two_finding_target.write_text("print(1)\n", encoding="utf-8")
+
+    continued = run_hook(
+        repository=lint_sandbox,
+        event="stop",
+        session_id="one",
+        stop_hook_active=True,
+    )
+
+    assert first.returncode == 2
+    assert "sample-error" in first.stderr
+    assert "sample-warning" in first.stderr
+    assert (continued.returncode, continued.stdout, continued.stderr) == QUIET
+
+
+def test_stop_reports_remaining_findings_when_a_fresh_turn_starts(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    two_finding_target: Path,
+) -> None:
+    first = run_hook(
+        repository=lint_sandbox,
+        event="stop",
+        session_id="one",
+        stop_hook_active=False,
+    )
+    two_finding_target.write_text("print(1)\n", encoding="utf-8")
+    continued = run_hook(
+        repository=lint_sandbox,
+        event="stop",
+        session_id="one",
+        stop_hook_active=True,
+    )
+
+    fresh_turn = run_hook(
+        repository=lint_sandbox,
+        event="stop",
+        session_id="one",
+        stop_hook_active=False,
+    )
+
+    assert first.returncode == 2
+    assert (continued.returncode, continued.stdout, continued.stderr) == QUIET
+    assert fresh_turn.returncode == 2
+    assert "sample-warning" in fresh_turn.stderr
+    assert "sample-error" not in fresh_turn.stderr
+
+
+def test_stop_is_silent_when_cursor_loop_count_is_positive_after_partial_fix(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    two_finding_target: Path,
+) -> None:
+    first = run_hook(repository=lint_sandbox, event="stop", loop_count=0)
+    two_finding_target.write_text("print(1)\n", encoding="utf-8")
+
+    continued = run_hook(repository=lint_sandbox, event="stop", loop_count=1)
+
+    assert first.returncode == 2
+    assert "sample-error" in first.stderr
+    assert (continued.returncode, continued.stdout, continued.stderr) == QUIET
+
+
+@pytest.mark.usefixtures("violating_target")
+def test_stop_reports_gemini_after_agent_findings_when_not_a_continuation(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    inactive_stop_flag: dict[str, object],
+) -> None:
+    result = run_hook(
+        repository=lint_sandbox,
+        event="stop",
+        hook_event_name="AfterAgent",
+        session_id="gemini-session",
+        prompt="Fix the lint issues.",
+        prompt_response="Done.",
+        **inactive_stop_flag,
+    )
+
+    assert result.returncode == 2
+    assert "sample-error" in result.stderr
+
+
+def test_stop_is_silent_for_gemini_after_agent_when_stop_hook_active_after_partial_fix(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    two_finding_target: Path,
+) -> None:
+    first = run_hook(
+        repository=lint_sandbox,
+        event="stop",
+        hook_event_name="AfterAgent",
+        session_id="gemini-session",
+        prompt="Fix the lint issues.",
+        prompt_response="Attempt 1.",
+        stop_hook_active=False,
+    )
+    two_finding_target.write_text("print(1)\n", encoding="utf-8")
+
+    continued = run_hook(
+        repository=lint_sandbox,
+        event="stop",
+        hook_event_name="AfterAgent",
+        session_id="gemini-session",
+        prompt="Fix the lint issues.",
+        prompt_response="Attempt 2.",
+        stop_hook_active=True,
+    )
+
+    assert first.returncode == 2
+    assert "sample-error" in first.stderr
+    assert "sample-warning" in first.stderr
+    assert (continued.returncode, continued.stdout, continued.stderr) == QUIET

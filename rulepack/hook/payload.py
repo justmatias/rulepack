@@ -42,6 +42,18 @@ class HookPayload(BaseModel):
     tool_name: str | None = None
     tool_input: ToolInput = Field(default_factory=ToolInput)
     session_id: str = ""
+    stop_hook_active: bool = Field(
+        default=False,
+        description="True when a stop hook already continued the agent in this turn.",
+    )
+    loop_count: int = Field(
+        default=0,
+        description="Number of stop-hook follow-ups already run in this turn.",
+    )
+
+    def is_stop_continuation(self) -> bool:
+        """True when the harness already continued the agent after a stop hook."""
+        return self.stop_hook_active or self.loop_count > 0
 
     def resolve_directory(self) -> Path:
         """The agent's cwd, else the workspace root that holds the edited file."""

@@ -47,3 +47,19 @@ def test_edited_paths_are_the_added_and_updated_files_when_any_patch_applies(
     edited = payload.list_edited_paths(directory)
 
     assert edited == [(directory / path).resolve() for path in patch.edited_paths]
+
+
+def test_stop_continuation_is_false_when_signals_are_absent_or_inactive(
+    non_continuation_payload: dict[str, object],
+) -> None:
+    payload = HookPayload.model_validate(non_continuation_payload)
+
+    assert not payload.is_stop_continuation()
+
+
+def test_stop_continuation_is_true_when_a_continuation_signal_is_active(
+    continuation_payload: dict[str, object],
+) -> None:
+    payload = HookPayload.model_validate(continuation_payload)
+
+    assert payload.is_stop_continuation()
