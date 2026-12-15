@@ -57,8 +57,8 @@ def test_leaves_lint_cli_unloaded_when_importing_hook_cli(
 ) -> None:
     script = (
         "import sys\n"
-        "import rulepack.hook.cli\n"
-        "assert 'rulepack.lint.cli' not in sys.modules\n"
+        "import rulepack.cli.hook\n"
+        "assert 'rulepack.cli.lint' not in sys.modules\n"
     )
     completed = run_command([sys.executable, "-c", script], repository_root)
     assert completed.returncode == 0, completed.stderr

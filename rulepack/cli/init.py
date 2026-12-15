@@ -11,16 +11,7 @@ from rulepack.config import (
     find_git_root,
     resolve_config,
 )
-from rulepack.lint import lint_project
-from rulepack.packs import (
-    add_packs,
-    add_source_option,
-    lock_project_sources,
-    parse_pack_argument,
-)
-from rulepack.utils import write_text_atomically
-
-from .plan import (
+from rulepack.init import (
     POE_TASKS_FILE,
     PRE_COMMIT_CONFIG,
     PYPROJECT,
@@ -30,6 +21,14 @@ from .plan import (
     PlannedFile,
     build_plan,
 )
+from rulepack.lint import lint_project
+from rulepack.packs import (
+    add_packs,
+    add_source_option,
+    lock_project_sources,
+    parse_pack_argument,
+)
+from rulepack.utils import write_text_atomically
 
 logger = logging.getLogger(__name__)
 

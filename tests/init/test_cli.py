@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from rulepack.init import cli
+from rulepack.cli import init as cli
 from tests import publish_source, read_head_commit, run_git
 
 from .helpers import EditedFile, UnusableConfig, read_tree

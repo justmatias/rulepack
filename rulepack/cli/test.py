@@ -16,8 +16,7 @@ from rulepack.lint import (
     run_step,
 )
 from rulepack.utils import measure_phase
-
-from .steps import TEST_STEPS, VERIFY_STEPS, select_test_steps
+from rulepack.verify import TEST_STEPS, VERIFY_STEPS, select_test_steps
 
 logger = logging.getLogger(__name__)
 
