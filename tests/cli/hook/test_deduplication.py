@@ -32,6 +32,7 @@ def test_post_edit_and_stop_deduplicate_when_findings_change_across_edits(
     first = run_hook(
         repository=lint_sandbox,
         event="post-edit",
+        min_severity="warning",
         session_id="seq",
         tool_input={"file_path": "target.py"},
     )
@@ -44,6 +45,7 @@ def test_post_edit_and_stop_deduplicate_when_findings_change_across_edits(
     second = run_hook(
         repository=lint_sandbox,
         event="post-edit",
+        min_severity="warning",
         session_id="seq",
         tool_input={"file_path": "target.py"},
     )
@@ -57,6 +59,7 @@ def test_post_edit_and_stop_deduplicate_when_findings_change_across_edits(
     third = run_hook(
         repository=lint_sandbox,
         event="post-edit",
+        min_severity="warning",
         session_id="seq",
         tool_input={"file_path": "target.py"},
     )
@@ -67,6 +70,7 @@ def test_post_edit_and_stop_deduplicate_when_findings_change_across_edits(
     fourth = run_hook(
         repository=lint_sandbox,
         event="post-edit",
+        min_severity="warning",
         session_id="seq",
         tool_input={"file_path": "target.py"},
     )
@@ -90,6 +94,7 @@ def test_post_edit_suppresses_repeats_when_lines_shift_or_occurrences_repeat(
     first = run_hook(
         repository=lint_sandbox,
         event="post-edit",
+        min_severity="warning",
         session_id="lines",
         tool_input={"file_path": "target.py"},
     )
@@ -101,6 +106,7 @@ def test_post_edit_suppresses_repeats_when_lines_shift_or_occurrences_repeat(
     shifted = run_hook(
         repository=lint_sandbox,
         event="post-edit",
+        min_severity="warning",
         session_id="lines",
         tool_input={"file_path": "target.py"},
     )
@@ -111,6 +117,7 @@ def test_post_edit_suppresses_repeats_when_lines_shift_or_occurrences_repeat(
     reduced = run_hook(
         repository=lint_sandbox,
         event="post-edit",
+        min_severity="warning",
         session_id="lines",
         tool_input={"file_path": "target.py"},
     )
@@ -121,6 +128,7 @@ def test_post_edit_suppresses_repeats_when_lines_shift_or_occurrences_repeat(
     reintroduced = run_hook(
         repository=lint_sandbox,
         event="post-edit",
+        min_severity="warning",
         session_id="lines",
         tool_input={"file_path": "target.py"},
     )
@@ -140,6 +148,7 @@ def test_post_edit_preserves_state_when_scan_is_partial_or_times_out(
     first = run_hook(
         repository=lint_sandbox,
         event="post-edit",
+        min_severity="warning",
         session_id="partial",
         tool_input={"file_path": "a.py"},
     )
@@ -150,6 +159,7 @@ def test_post_edit_preserves_state_when_scan_is_partial_or_times_out(
     second = run_hook(
         repository=lint_sandbox,
         event="post-edit",
+        min_severity="warning",
         session_id="partial",
         tool_input={"file_path": "b.py"},
     )
@@ -162,6 +172,7 @@ def test_post_edit_preserves_state_when_scan_is_partial_or_times_out(
     timed_out = run_hook(
         repository=lint_sandbox,
         event="post-edit",
+        min_severity="warning",
         session_id="partial",
         tool_input={"file_path": "a.py"},
     )
