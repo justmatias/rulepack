@@ -12,8 +12,12 @@ from rulepack.config import (
     resolve_config,
 )
 from rulepack.lint import cli as lint_cli
-from rulepack.packs import add_packs, add_source_option, parse_pack_argument
-from rulepack.packs import cli as packs_cli
+from rulepack.packs import (
+    add_packs,
+    add_source_option,
+    lock_project_sources,
+    parse_pack_argument,
+)
 from rulepack.utils import write_text_atomically
 
 from .plan import (
@@ -147,10 +151,14 @@ def lock_init_sources(root: Path, arguments: argparse.Namespace) -> None:
             arguments=arguments.source,
         )
     elif arguments.source:
-        # `packs lock` keeps pins it already has, so a rerun after a failed fetch
+        # Keep pins already in rulepack.lock so a rerun after a failed fetch
         # finishes the lock instead of skipping it.
         logger.info("init: locking the sources in rulepack.lock")
-        packs_cli.main(["lock"], start=root)
+        config = resolve_config(start=root)
+        lock = lock_project_sources(config=config)
+        logger.info(
+            "packs: locked %d source(s) in %s", len(lock.sources), config.lock_file
+        )
 
 
 def main(argv: list[str] | None = None) -> int:

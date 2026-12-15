@@ -11,7 +11,7 @@ import pytest
 import yaml
 
 from rulepack.init import cli
-from tests import publish_source, run_git
+from tests import publish_source, read_head_commit, run_git
 
 from .helpers import EditedFile, UnusableConfig, read_tree
 
@@ -422,6 +422,8 @@ def test_init_locks_the_root_when_called_below_a_nested_config(
     nested = fresh_repository / "nested"
     nested.mkdir()
     (nested / ".rulepack.toml").write_text('checks_dir = "missing"\n', encoding="utf-8")
+    root_lock = fresh_repository / "rulepack.lock"
+    assert not root_lock.exists()
 
     completed = run_rulepack(
         "init", "--yes", "--source", f"team={source_url}@main",
@@ -429,7 +431,8 @@ def test_init_locks_the_root_when_called_below_a_nested_config(
     )  # fmt: skip
 
     assert completed.returncode == 0, completed.stderr
-    assert (fresh_repository / "rulepack.lock").is_file()
+    assert "[sources.team]" in root_lock.read_text(encoding="utf-8")
+    assert f"packs: locked 1 source(s) in {root_lock}" in completed.stderr
     assert not (nested / "rulepack.lock").exists()
 
 
@@ -554,6 +557,84 @@ def test_init_finishes_the_lock_when_rerun_after_a_failed_fetch(
     assert failed.returncode == 2
     assert retried.returncode == 0, retried.stderr
     assert "[sources.team]" in (fresh_repository / "rulepack.lock").read_text()
+
+
+def test_init_keeps_existing_pins_when_rerun_after_the_branch_moves(
+    *,
+    fresh_repository: Path,
+    source_work: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    source = f"team={source_url}@main"
+    lock_path = fresh_repository / "rulepack.lock"
+    first = run_rulepack(
+        "init", "--yes", "--source", source, working_directory=fresh_repository
+    )
+    assert first.returncode == 0, first.stderr
+    initial_lock = lock_path.read_bytes()
+    initial_commit = read_head_commit(source_work)
+    assert f'commit = "{initial_commit}"'.encode() in initial_lock
+
+    (source_work / "notes.md").write_text("# moved\n", encoding="utf-8")
+    publish_source(source_work, source_work.with_suffix(".git"))
+    assert read_head_commit(source_work) != initial_commit
+
+    retried = run_rulepack(
+        "init", "--yes", "--source", source, working_directory=fresh_repository
+    )
+
+    assert retried.returncode == 0, retried.stderr
+    assert "packs: locked 1 source(s)" in retried.stderr
+    assert lock_path.read_bytes() == initial_lock
+
+
+def test_init_leaves_lock_unchanged_when_selected_pack_cannot_build(
+    *,
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    (fresh_repository / ".rulepack.toml").write_text(
+        f'packs = ["team/missing"]\n\n[sources.team]\ngit = "{source_url}"\nref = "main"\n',
+        encoding="utf-8",
+    )
+    lock_path = fresh_repository / "rulepack.lock"
+    before_lock = b"[sources]\n"
+    lock_path.write_bytes(before_lock)
+
+    completed = run_rulepack(
+        "init",
+        "--yes",
+        "--source",
+        f"team={source_url}@main",
+        working_directory=fresh_repository,
+    )
+
+    assert completed.returncode == 2
+    assert "source 'team' has no pack 'missing'" in completed.stderr
+    assert lock_path.read_bytes() == before_lock
+
+
+def test_init_writes_nothing_when_dry_run_is_set_with_a_source(
+    *,
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    completed = run_rulepack(
+        "init",
+        "--dry-run",
+        "--source",
+        f"team={source_url}@main",
+        working_directory=fresh_repository,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert "lock sources     rulepack.lock" in completed.stderr
+    assert "init: dry run, nothing written" in completed.stderr
+    assert not (fresh_repository / ".rulepack.toml").exists()
+    assert not (fresh_repository / "rulepack.lock").exists()
 
 
 @pytest.mark.usefixtures("_write_pack_config")

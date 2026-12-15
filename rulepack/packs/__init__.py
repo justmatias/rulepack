@@ -6,6 +6,7 @@ from .selection import (
     add_packs,
     add_source_option,
     configure_sources,
+    lock_project_sources,
     parse_pack_argument,
 )
 from .sources import (
@@ -33,6 +34,7 @@ __all__ = [
     "group_selected_packs",
     "load_packs",
     "load_source_catalog",
+    "lock_project_sources",
     "parse_pack_argument",
     "read_lock",
     "resolve_inside",

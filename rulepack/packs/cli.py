@@ -14,15 +14,16 @@ from rulepack.config import (
     resolve_config,
 )
 
-from .checks import load_proposed_packs
-from .lock import Lock, read_lock, write_lock
+from .lock import Lock, read_lock
 from .manifest import load_manifest
 from .preview import render_update_preview
 from .selection import (
     add_packs,
     add_source_option,
     configure_sources,
+    lock_project_sources,
     parse_pack_argument,
+    plan_source_lock,
     remove_packs,
 )
 from .sources import lock_sources, resolve_source
@@ -169,25 +170,23 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
         return 0
     is_update = arguments.command == "update"
     update = set(select_git_sources(config, arguments.sources)) if is_update else set()
-    previous = read_lock(config.lock_file)
-    lock = lock_sources(
-        config=config,
-        update=update,
-        previous=previous,
-        selected_only=is_update and bool(arguments.sources),
-    )
-    proposed_packs = load_proposed_packs(config, lock)
+    selected_only = is_update and bool(arguments.sources)
     if is_update and arguments.dry_run:
+        planned = plan_source_lock(
+            config=config, update=update, selected_only=selected_only
+        )
         sys.stdout.write(
             render_update_preview(
                 config=config,
                 sources=update,
-                previous=previous,
-                proposed=lock,
-                proposed_packs=proposed_packs,
+                previous=planned.previous,
+                proposed=planned.lock,
+                proposed_packs=planned.proposed_packs,
             )
         )
         return 0
-    write_lock(config.lock_file, lock)
+    lock = lock_project_sources(
+        config=config, update=update, selected_only=selected_only
+    )
     logger.info("packs: locked %d source(s) in %s", len(lock.sources), config.lock_file)
     return 0
