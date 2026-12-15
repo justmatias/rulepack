@@ -10,12 +10,14 @@ from pathlib import Path
 import pytest
 
 from rulepack import cli
+from tests.packs import UnbuildablePack
 
 from .helpers import (
     SAMPLE_REPOSITORY,
     find_git_maintenance_locks_to_ignore,
     init_git_repository,
     publish_source,
+    read_head_commit,
     run_git,
     write_consumer,
     write_source,
@@ -346,3 +348,92 @@ def _move_checks_to_custom_folder(lint_sandbox: Path) -> None:
 @pytest.fixture
 def _remove_manifest(source_work: Path) -> None:
     (source_work / "packs.toml").unlink()
+
+
+@pytest.fixture
+def _write_checks_dir_config(write_config: Callable[..., Path]) -> None:
+    write_config('checks_dir = "checks"\n')
+
+
+@pytest.fixture
+def _change_to_git_repository(
+    git_repository: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(git_repository)
+
+
+@pytest.fixture
+def _write_path_source_config(write_config: Callable[..., Path]) -> None:
+    write_config('[sources.team]\npath = "packs/team"\n')
+
+
+@pytest.fixture
+def read_project_files(consumer: Path) -> Callable[[], list[bytes]]:
+    def read() -> list[bytes]:
+        return [
+            (consumer / name).read_bytes()
+            for name in (".rulepack.toml", "rulepack.lock")
+        ]
+
+    return read
+
+
+BROKEN_LISTED_PACKS = [
+    pytest.param(
+        UnbuildablePack(
+            manifest='[packs.python-core]\nchecks = ["sample-error", "typo-check"]\n',
+            error="pack 'team/python-core' is missing check 'typo-check'",
+        ),
+        id="missing-check",
+    ),
+    pytest.param(
+        UnbuildablePack(
+            manifest='[packs.python-core]\nchecks = ["sample-error", "sample-error"]\n',
+            error="pack 'team/python-core' lists check 'sample-error' twice",
+        ),
+        id="repeated-check",
+    ),
+]
+
+
+@pytest.fixture(
+    params=[
+        pytest.param(
+            UnbuildablePack(
+                manifest='[packs.renamed]\nchecks = ["sample-error"]\n',
+                error="source 'team' has no pack 'python-core'",
+            ),
+            id="missing-pack",
+        ),
+        *BROKEN_LISTED_PACKS,
+    ]
+)
+def unbuildable_pack(request: pytest.FixtureRequest) -> UnbuildablePack:
+    return request.param
+
+
+@pytest.fixture
+def publish_manifest(
+    *,
+    tmp_path: Path,
+    source_work: Path,
+    source_url: str,  # pylint: disable=unused-argument  # the remote exists first
+) -> Callable[[str], str]:
+    """Push a source commit whose packs.toml is `manifest`; return the commit."""
+
+    def publish(manifest: str) -> str:
+        write_source(root=source_work, packs={}, manifest=manifest)
+        publish_source(source_work, tmp_path / "source.git")
+        return read_head_commit(source_work)
+
+    return publish
+
+
+@pytest.fixture
+def lock_file(consumer: Path) -> Path:
+    return consumer / "rulepack.lock"
+
+
+@pytest.fixture
+def git_trace(tmp_path: Path) -> Path:
+    return tmp_path / "git.trace"

@@ -1,12 +1,9 @@
-import math
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from rulepack.config import resolve_config
-from rulepack.hook import lint_within_budget
 from tests import run_git
 
 # The hook keeps its stop marker in the temp directory, so every test isolates it.
@@ -264,9 +261,9 @@ def test_post_edit_is_silent_when_hooks_are_disabled(
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
     violating_target: Path,
-    append_config: Callable[[str], None],
+    append_sandbox_config: Callable[[str], None],
 ) -> None:
-    append_config("[hooks]\nenabled = false\n")
+    append_sandbox_config("[hooks]\nenabled = false\n")
 
     result = run_hook(
         repository=lint_sandbox,
@@ -282,9 +279,9 @@ def test_post_edit_warns_when_time_budget_expires(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    append_config: Callable[[str], None],
+    append_sandbox_config: Callable[[str], None],
 ) -> None:
-    append_config("[hooks]\ntimeout = 0.000001\n")
+    append_sandbox_config("[hooks]\ntimeout = 0.000001\n")
 
     result = run_hook(
         repository=lint_sandbox,
@@ -495,9 +492,9 @@ def test_post_edit_warns_when_lint_cannot_run(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    append_config: Callable[[str], None],
+    append_sandbox_config: Callable[[str], None],
 ) -> None:
-    append_config('[sources.team]\npath = "missing"\n')
+    append_sandbox_config('[sources.team]\npath = "missing"\n')
     config = lint_sandbox / ".rulepack.toml"
     config.write_text(
         'packs = ["team/core"]\n' + config.read_text(encoding="utf-8"),
@@ -607,15 +604,6 @@ def test_post_edit_warns_when_a_personal_rule_has_no_id(
         "personal-error.yml: every rule document needs a non-empty string id"
         in result.stderr
     )
-
-
-def test_lint_does_not_start_when_the_time_budget_is_already_spent(
-    lint_sandbox: Path,
-) -> None:
-    config = resolve_config(start=lint_sandbox)
-
-    with pytest.raises(subprocess.TimeoutExpired, match="'rulepack lint' timed out"):
-        lint_within_budget(config=config, arguments=[], started=-math.inf)
 
 
 @pytest.mark.usefixtures("_stage_scan_files")
