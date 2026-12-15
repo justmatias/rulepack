@@ -9,66 +9,6 @@ import pytest
 from tests import SAMPLE_CHECKS, write_source
 
 
-@pytest.fixture(params=["on", "off", "yes", "no", "2024-01-01", "0o7"])
-def unquoted_test_directory_name(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
-@pytest.fixture
-def run_test(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
-) -> Callable[..., tuple[int, dict]]:
-    def run(*arguments: str) -> tuple[int, dict]:
-        completed = run_rulepack(
-            "test", "--json", *arguments, working_directory=lint_sandbox
-        )
-        return completed.returncode, json.loads(completed.stdout)
-
-    return run
-
-
-@pytest.fixture
-def _clean_invalid_fixtures(lint_sandbox: Path) -> None:
-    for path in (lint_sandbox / "invalid").rglob("*.py"):
-        path.write_text("x = 1\n", encoding="utf-8")
-
-
-@pytest.fixture
-def _declare_missing_fixture(declare_invalid_fixture: Callable[[str], None]) -> None:
-    declare_invalid_fixture("missing")
-
-
-@pytest.fixture
-def _write_sgconfig_without_tests_to_checks_dir(lint_sandbox: Path) -> None:
-    (lint_sandbox / "lint" / "sgconfig.yml").write_text(
-        "ruleDirs: [rules]\n", encoding="utf-8"
-    )
-
-
-@pytest.fixture
-def _nest_failing_rule_test(lint_sandbox: Path) -> None:
-    """Move the rule tests one folder down and make sample-error's test fail."""
-    tests = lint_sandbox / "lint" / "rule-tests"
-    nested = tests / "nested"
-    nested.mkdir()
-    for path in tests.glob("*.yml"):
-        path.rename(nested / path.name)
-    test = nested / "sample-error-test.yml"
-    bare_except = "valid:\n  - |\n    try:\n        run()\n    except:\n        pass"
-    test.write_text(
-        test.read_text(encoding="utf-8").replace("valid:", bare_except, 1),
-        encoding="utf-8",
-    )
-
-
-@pytest.fixture
-def _remove_rule_tests_leaving_a_subfolder(lint_sandbox: Path) -> None:
-    tests = lint_sandbox / "lint" / "rule-tests"
-    for path in tests.glob("*.yml"):
-        path.unlink()
-    (tests / "nested").mkdir()
-
-
 @pytest.fixture
 def lint_source_packs(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], source_work: Path
