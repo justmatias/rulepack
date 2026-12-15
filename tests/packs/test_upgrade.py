@@ -85,18 +85,59 @@ def test_upgrade_refreshes_once_per_run_when_branch_and_tag_share_a_url(
 
     assert preview.returncode == 0, preview.stderr
     assert read_project_files() == before
-    assert git_trace.read_text(encoding="utf-8").count("git fetch --quiet --prune") == 1
+    preview_trace = git_trace.read_text(encoding="utf-8")
+    assert preview_trace.count("git fetch --quiet --prune") == 1
+    assert preview_trace.count("git for-each-ref '--format=%(refname)' refs/tags") == 1
+    assert preview_trace.count("git for-each-ref '--format=%(refname)' refs/heads") == 1
+    assert preview.stdout.splitlines() == [
+        f"- release: v1.0.0 ({untouched['commit']}) -> v2.0.0 ({stable})",
+        f"- team: {untouched['commit']} -> {stable}",
+        "  - team/python-core:",
+        "    - no rule changes",
+    ]
     newest = publish_tag("v3.0.0-rc.1")
     git_trace.write_text("", encoding="utf-8")
 
     completed = upgrade("team", "release")
 
     assert completed.returncode == 0, completed.stderr
-    assert git_trace.read_text(encoding="utf-8").count("git fetch --quiet --prune") == 1
+    upgrade_trace = git_trace.read_text(encoding="utf-8")
+    assert upgrade_trace.count("git fetch --quiet --prune") == 1
+    assert upgrade_trace.count("git for-each-ref '--format=%(refname)' refs/tags") == 1
+    assert upgrade_trace.count("git for-each-ref '--format=%(refname)' refs/heads") == 1
     assert read_pin(consumer)["commit"] == newest
     release = read_pin(consumer, "release")
     assert (release["ref"], release["commit"]) == ("v2.0.0", stable)
     assert read_pin(consumer, "untouched") == untouched
+
+
+@pytest.mark.usefixtures("_trace_git", "_lock_distinct_sources")
+def test_upgrade_isolates_ref_listings_when_sources_use_distinct_repositories(
+    *,
+    consumer: Path,
+    git_trace: Path,
+    publish_tag: Callable[[str], str],
+    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    other_v1 = read_pin(consumer, "other")["commit"]
+    team_v2 = publish_tag("v2.0.0")
+    git_trace.write_text("", encoding="utf-8")
+
+    completed = upgrade()
+
+    assert completed.returncode == 0, completed.stderr
+    trace = git_trace.read_text(encoding="utf-8")
+    assert trace.count("git for-each-ref '--format=%(refname)' refs/tags") == 2
+    assert trace.count("git for-each-ref '--format=%(refname)' refs/heads") == 2
+    assert {
+        name: (read_pin(consumer, name)["ref"], read_pin(consumer, name)["commit"])
+        for name in ("team", "team_alias", "other", "other_alias")
+    } == {
+        "team": ("v2.0.0", team_v2),
+        "team_alias": ("v2.0.0", team_v2),
+        "other": ("v1.0.0", other_v1),
+        "other_alias": ("v1.0.0", other_v1),
+    }
 
 
 def test_upgrade_pins_the_newest_commit_when_ref_is_a_branch(
