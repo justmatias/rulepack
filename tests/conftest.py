@@ -130,8 +130,17 @@ def lint_sandbox(lint_sandbox_path: Path, _copy_lint_sandbox: None) -> Path:
 
 
 @pytest.fixture
-def _patch_tool_directories(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make rulepack look for its installed tools in a folder that has none."""
+def tool_directory(tmp_path: Path) -> Path:
+    return tmp_path / "bin"
+
+
+@pytest.fixture
+def _patch_tool_directories(
+    *, tmp_path: Path, tool_directory: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Keep PATH separate from the empty bundled tool directories."""
+    tool_directory.mkdir()
+    monkeypatch.setenv("PATH", str(tool_directory))
     monkeypatch.setattr("sysconfig.get_path", lambda _name: str(tmp_path))
     monkeypatch.setattr(sys, "executable", str(tmp_path / "python"))
 
