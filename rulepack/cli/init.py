@@ -1,16 +1,10 @@
 import argparse
 import logging
-import os
 import sys
 from collections import Counter
 from pathlib import Path
 
-from rulepack.config import (
-    CONFIG_FILE_NAME,
-    LOCK_FILE_NAME,
-    find_git_root,
-    resolve_config,
-)
+from rulepack.config import CONFIG_FILE_NAME, LOCK_FILE_NAME, find_git_root
 from rulepack.init import (
     POE_TASKS_FILE,
     PRE_COMMIT_CONFIG,
@@ -20,10 +14,10 @@ from rulepack.init import (
     InitOptions,
     PlannedFile,
     build_plan,
+    lock_init_sources,
+    write_plan,
 )
 from rulepack.lint import lint_project
-from rulepack.packs import add_packs, lock_project_sources
-from rulepack.utils import write_text_atomically
 
 from .options import add_source_option, parse_pack_argument
 
@@ -57,18 +51,6 @@ def choose_checks_dir(arguments: argparse.Namespace) -> str | None:
         f"Keep this repo's own checks in {DEFAULT_CHECKS_DIR}/?"
     )
     return DEFAULT_CHECKS_DIR if keeps_own_checks else None
-
-
-def write_plan(plan: list[PlannedFile]) -> None:
-    for planned in plan:
-        if planned.action == "exists, skipped":
-            continue
-        planned.path.parent.mkdir(parents=True, exist_ok=True)
-        write_text_atomically(
-            path=planned.path.resolve(),
-            text=planned.content.replace("\n", os.linesep),
-            creation_mode=0o666,
-        )
 
 
 def parse_relative_folder(value: str) -> str:
@@ -139,24 +121,6 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     return arguments
 
 
-def lock_init_sources(root: Path, arguments: argparse.Namespace) -> None:
-    if arguments.pack:
-        add_packs(
-            config=resolve_config(start=root),
-            references=arguments.pack,
-            arguments=arguments.source,
-        )
-    elif arguments.source:
-        # Keep pins already in rulepack.lock so a rerun after a failed fetch
-        # finishes the lock instead of skipping it.
-        logger.info("init: locking the sources in rulepack.lock")
-        config = resolve_config(start=root)
-        lock = lock_project_sources(config=config)
-        logger.info(
-            "packs: locked %d source(s) in %s", len(lock.sources), config.lock_file
-        )
-
-
 def main(argv: list[str] | None = None) -> int:
     """`rulepack init`: scaffold the rules-as-checks layout in any repo.
 
@@ -197,6 +161,6 @@ def main(argv: list[str] | None = None) -> int:
         logger.info("init: nothing written")
         return 1
     write_plan(plan)
-    lock_init_sources(root, arguments)
+    lock_init_sources(root=root, packs=arguments.pack, sources=arguments.source)
     logger.info("init: done; running rulepack lint on the new layout")
     return lint_project(start=root)

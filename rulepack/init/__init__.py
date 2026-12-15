@@ -7,6 +7,8 @@ from .plan import (
     InitOptions,
     PlannedFile,
     build_plan,
+    lock_init_sources,
+    write_plan,
 )
 
 __all__ = [
@@ -18,4 +20,6 @@ __all__ = [
     "InitOptions",
     "PlannedFile",
     "build_plan",
+    "lock_init_sources",
+    "write_plan",
 ]

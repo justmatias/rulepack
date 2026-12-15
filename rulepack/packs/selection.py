@@ -11,11 +11,70 @@ from rulepack.config import (
 from .checks import load_proposed_packs
 from .edits import add_selection, edit_config, remove_selection
 from .lock import Lock, read_lock, write_lock
-from .sources import Pack, lock_sources
+from .manifest import load_manifest
+from .preview import render_update_preview
+from .sources import Pack, lock_sources, resolve_source
 
 
 class SourceArgument(GitSource):
     name: str
+
+
+class SourceDescription(StrictModel):
+    git: str | None = None
+    ref: str | None = None
+    path: str | None = None
+    commit: str | None
+    packs: dict[str, list[str]] = Field(
+        description="Each pack's check ids, by pack name."
+    )
+
+
+def describe_sources(
+    config: ResolvedConfig, lock: Lock
+) -> dict[str, SourceDescription]:
+    described: dict[str, SourceDescription] = {}
+    for name, source in sorted(config.values.sources.items()):
+        resolved = resolve_source(name=name, source=source, lock=lock)
+        manifest = load_manifest(resolved.root)
+        described[name] = SourceDescription(
+            **source.model_dump(mode="json"),
+            commit=resolved.commit,
+            packs={
+                pack: list(manifest.packs[pack].checks)
+                for pack in sorted(manifest.packs)
+            },
+        )
+    return described
+
+
+def describe_configured_sources(
+    config: ResolvedConfig, arguments: list[SourceArgument]
+) -> dict[str, SourceDescription]:
+    configured = configure_sources(config, arguments)
+    configured.values.sources = {
+        source.name: configured.values.sources[source.name] for source in arguments
+    }
+    lock = lock_sources(
+        config=configured,
+        update=set(),
+        previous=read_lock(config.lock_file),
+    )
+    return describe_sources(configured, lock)
+
+
+def select_git_sources(
+    config: ResolvedConfig, names: list[str]
+) -> dict[str, GitSource]:
+    """The named git sources, or every git source when none is named."""
+    git_sources = {
+        name: source
+        for name, source in config.values.sources.items()
+        if isinstance(source, GitSource)
+    }
+    if unknown := sorted(set(names) - git_sources.keys()):
+        raise ConfigError(f"no git source named {', '.join(unknown)}")
+    return {name: git_sources[name] for name in names or git_sources}
 
 
 def configure_sources(
@@ -75,6 +134,19 @@ def lock_project_sources(
     )
     write_lock(config.lock_file, planned.lock)
     return planned.lock
+
+
+def preview_source_updates(*, config: ResolvedConfig, names: list[str]) -> str:
+    """Preview pin and rule changes for the named git sources without writing."""
+    update = set(select_git_sources(config, names))
+    planned = plan_source_lock(config=config, update=update, selected_only=bool(names))
+    return render_update_preview(
+        config=config,
+        sources=update,
+        previous=planned.previous,
+        proposed=planned.lock,
+        proposed_packs=planned.proposed_packs,
+    )
 
 
 def add_packs(
