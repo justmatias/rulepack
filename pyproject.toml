@@ -219,7 +219,7 @@ test = { cmd = "pytest -q -n 4 -m 'not slow' --cov --cov-report=term-missing:ski
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # tests/fixtures/ holds a sample repo for the checks (some files break them on purpose).
-norecursedirs = [".hypothesis", "tests/fixtures"]
+norecursedirs = [".hypothesis", "tests/fixtures", "tests/wheel/fixtures"]
 markers = ["slow: builds and tests the installed wheel in a clean environment"]
 
 ##################################
@@ -229,7 +229,7 @@ markers = ["slow: builds and tests the installed wheel in a clean environment"]
 [tool.ruff]
 line-length = 88
 # tests/fixtures/ holds a sample repo with deliberate violations for the checks to catch.
-extend-exclude = ["tests/fixtures"]
+extend-exclude = ["tests/fixtures", "tests/wheel/fixtures"]
 preview = true
 fix = true
 # B: bugbear, PERF: performance, SIM: simplification, T20: no print(), UP: pyupgrade.
@@ -245,7 +245,7 @@ format.skip-magic-trailing-comma = false
 
 [tool.unref]
 # tests/fixtures/ is a sample repo with deliberate violations, not project code.
-exclude = ["tests/fixtures/"]
+exclude = ["tests/fixtures/", "tests/wheel/fixtures/"]
 
 ##################################
 # pylint configuration           #

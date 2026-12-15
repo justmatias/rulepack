@@ -1,0 +1,6 @@
+# Written by `rulepack packs lock`. Commit this file.
+
+[sources.frozen]
+git = "https://example.invalid/frozen-source.git"
+ref = "main"
+commit = "0000000000000000000000000000000000000000"

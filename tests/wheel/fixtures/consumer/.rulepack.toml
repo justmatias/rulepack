@@ -1,0 +1,6 @@
+# Frozen consumer config representing a released .rulepack.toml contract.
+packs = ["frozen/python-core"]
+
+[sources.frozen]
+git = "https://example.invalid/frozen-source.git"
+ref = "main"
