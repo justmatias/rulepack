@@ -107,7 +107,7 @@ def test_stop_is_silent_when_stop_hook_active_after_partial_fix(
     assert (continued.returncode, continued.stdout, continued.stderr) == QUIET
 
 
-def test_stop_reports_remaining_findings_when_a_fresh_turn_starts(
+def test_stop_reports_new_findings_when_a_fresh_turn_starts(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
@@ -119,7 +119,7 @@ def test_stop_reports_remaining_findings_when_a_fresh_turn_starts(
         session_id="one",
         stop_hook_active=False,
     )
-    two_finding_target.write_text("print(1)\n", encoding="utf-8")
+    two_finding_target.write_text("print(1)\nprint(2)\n", encoding="utf-8")
     continued = run_hook(
         repository=lint_sandbox,
         event="stop",
@@ -137,7 +137,8 @@ def test_stop_reports_remaining_findings_when_a_fresh_turn_starts(
     assert first.returncode == 2
     assert (continued.returncode, continued.stdout, continued.stderr) == QUIET
     assert fresh_turn.returncode == 2
-    assert "sample-warning" in fresh_turn.stderr
+    assert "target.py:2:1-2:9: sample-warning" in fresh_turn.stderr
+    assert "target.py:1:1-1:9: sample-warning" not in fresh_turn.stderr
     assert "sample-error" not in fresh_turn.stderr
 
 
