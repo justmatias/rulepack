@@ -1,3 +1,3 @@
-from .steps import TEST_STEPS, VERIFY_STEPS, select_test_steps
+from .steps import TEST_STEPS, verify_project
 
-__all__ = ["TEST_STEPS", "VERIFY_STEPS", "select_test_steps"]
+__all__ = ["TEST_STEPS", "verify_project"]
