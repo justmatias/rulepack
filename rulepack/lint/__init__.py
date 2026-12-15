@@ -8,7 +8,7 @@ from .merged_sgconfig import (
 from .models import OutputFormat, StepResult
 from .rules import describe_rules
 from .selection import select_files
-from .steps import TEST_STEPS
+from .steps import TEST_STEPS, lint_project
 from .verdict import judge_scan
 
 __all__ = [
@@ -21,6 +21,7 @@ __all__ = [
     "find_user_rules",
     "iter_local_checks",
     "judge_scan",
+    "lint_project",
     "list_changed_files",
     "open_lint_sgconfig",
     "select_files",

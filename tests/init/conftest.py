@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable
@@ -35,6 +36,21 @@ def run_init(git_repository: Path) -> Callable[..., subprocess.CompletedProcess[
         )
 
     return run
+
+
+@pytest.fixture
+def _write_personal_rule(
+    *, tmp_path: Path, sample_repository: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(home))
+    rules = home / ".config" / "rulepack" / "lint" / "rules"
+    rules.mkdir(parents=True)
+    shutil.copy(
+        sample_repository / "lint" / "rules" / "sample-error.yml",
+        rules / "personal-error.yml",
+    )
 
 
 @pytest.fixture(params=[(), ("--dry-run",)], ids=["write", "dry-run"])

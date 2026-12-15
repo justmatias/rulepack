@@ -8,7 +8,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TextIO
 
-from rulepack.config import ConfigError, ResolvedConfig
+import yaml
+
+from rulepack.config import ConfigError, ResolvedConfig, resolve_config
 from rulepack.engine import (
     EMPTY_SARIF_DOCUMENT,
     INVALID_SARIF_MESSAGE,
@@ -25,8 +27,10 @@ from rulepack.packs import MANIFEST_FILE_NAME
 from rulepack.sgconfig import list_rule_yaml, read_sgconfig
 from rulepack.utils import measure_phase
 
-from .changed_files import read_blobs
+from .changed_files import ChangedFilesError, read_blobs
+from .merged_sgconfig import open_lint_sgconfig
 from .models import LintError, LintRun, StepResult
+from .report import report
 from .source_packs import check_source_packs
 from .verdict import judge_scan
 
@@ -258,3 +262,39 @@ def select_test_steps(only: list[str] | None, skip: list[str] | None) -> list[st
         for step in TEST_STEPS
         if (not only or step in only) and step not in (skip or [])
     ]
+
+
+def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult:
+    """Open the merged ast-grep config for `run` and execute its scan step."""
+    with open_lint_sgconfig(
+        config=run.config, include_tests=False, user_rules=user_rules
+    ) as opened:
+        return run_step(
+            command="lint",
+            name="scan",
+            run=run.model_copy(update={"sgconfig": opened.path}),
+        )
+
+
+def run_lint_command(
+    build_run: Callable[[], LintRun], *, user_rules: Path | None = None
+) -> int:
+    """Build and run a lint scan, report its outcome, and return the CLI exit code."""
+    try:
+        run = build_run()
+        scan = run_lint_scan(run, user_rules=user_rules)
+    except (LintError, ConfigError, ChangedFilesError, yaml.YAMLError) as error:
+        logger.error("rulepack lint: %s", error)
+        return 2
+    report(command="lint", results={"scan": scan}, output=run.output)
+    return 0 if scan.ok else 1
+
+
+def lint_project(*, start: Path | None = None) -> int:
+    """Resolve config from `start` and run a default project lint scan."""
+
+    def build() -> LintRun:
+        with measure_phase("config"):
+            return LintRun(config=resolve_config(start=start))
+
+    return run_lint_command(build)

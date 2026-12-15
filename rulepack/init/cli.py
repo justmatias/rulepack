@@ -11,7 +11,7 @@ from rulepack.config import (
     find_git_root,
     resolve_config,
 )
-from rulepack.lint import cli as lint_cli
+from rulepack.lint import lint_project
 from rulepack.packs import (
     add_packs,
     add_source_option,
@@ -203,4 +203,4 @@ def main(argv: list[str] | None = None) -> int:
     write_plan(plan)
     lock_init_sources(root, arguments)
     logger.info("init: done; running rulepack lint on the new layout")
-    return lint_cli.main([], start=root)
+    return lint_project(start=root)
