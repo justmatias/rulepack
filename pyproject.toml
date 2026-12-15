@@ -65,6 +65,22 @@ allowed_importers = ["rulepack.cli", "rulepack.cli.**"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
+name = "Features cannot import cli"
+type = "forbidden"
+source_modules = [
+    "rulepack.config",
+    "rulepack.engine",
+    "rulepack.hook",
+    "rulepack.init",
+    "rulepack.lint",
+    "rulepack.packs",
+    "rulepack.rules",
+    "rulepack.utils",
+    "rulepack.verify",
+]
+forbidden_modules = ["rulepack.cli"]
+
+[[tool.importlinter.contracts]]
 name = "Engine can only depend on utils within rulepack"
 type = "forbidden"
 source_modules = ["rulepack.engine"]
@@ -79,16 +95,64 @@ source_modules = ["rulepack.utils"]
 forbidden_modules = ["rulepack.*"]
 
 [[tool.importlinter.contracts]]
-name = "Config cannot import engine, lint, packs, rules, or verify"
+name = "Config cannot import feature packages or engine"
 type = "forbidden"
 source_modules = ["rulepack.config"]
 forbidden_modules = [
     "rulepack.engine",
+    "rulepack.hook",
+    "rulepack.init",
     "rulepack.lint",
     "rulepack.packs",
     "rulepack.rules",
     "rulepack.verify",
 ]
+
+[[tool.importlinter.contracts]]
+name = "Lint cannot import verify"
+type = "forbidden"
+source_modules = ["rulepack.lint"]
+forbidden_modules = ["rulepack.verify"]
+
+[[tool.importlinter.contracts]]
+name = "Packs cannot import lint, rules, or verify"
+type = "forbidden"
+source_modules = ["rulepack.packs"]
+forbidden_modules = [
+    "rulepack.lint",
+    "rulepack.rules",
+    "rulepack.verify",
+]
+
+[[tool.importlinter.contracts]]
+name = "Rules cannot import lint or verify"
+type = "forbidden"
+source_modules = ["rulepack.rules"]
+forbidden_modules = [
+    "rulepack.lint",
+    "rulepack.verify",
+]
+
+[[tool.importlinter.contracts]]
+name = "Config internals are private"
+type = "protected"
+protected_modules = ["rulepack.config.**"]
+allowed_importers = ["rulepack.config", "rulepack.config.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Engine internals are private"
+type = "protected"
+protected_modules = ["rulepack.engine.**"]
+allowed_importers = ["rulepack.engine", "rulepack.engine.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Utils internals are private"
+type = "protected"
+protected_modules = ["rulepack.utils.**"]
+allowed_importers = ["rulepack.utils", "rulepack.utils.**"]
+as_packages = false
 
 [[tool.importlinter.contracts]]
 name = "Hook internals are private"
