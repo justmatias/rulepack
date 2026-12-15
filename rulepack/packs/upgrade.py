@@ -55,11 +55,12 @@ def plan_upgrade(
     moved_refs: dict[str, str] = {}
     pins: dict[str, str] = {}
     refresh = cache(fetch_clone)
+    list_refs = cache(list_ref_names)
     for name, source in sorted(git_sources.items()):
         clone = refresh(source.git)
-        tags = list_ref_names(clone, "refs/tags")
+        tags = list_refs(clone, "refs/tags")
         # git prefers a tag over a branch of the same name.
-        if source.ref in list_ref_names(clone, "refs/heads") - tags:
+        if source.ref in list_refs(clone, "refs/heads") - tags:
             pins[name] = read_commit_id(clone, source.ref)
             continue
         current = parse_version(source.ref)
@@ -70,8 +71,7 @@ def plan_upgrade(
         sources[name] = upgraded
         if newest != source.ref:
             moved_refs[name] = newest
-        entry = previous.sources.get(name)
-        if entry is None or not entry.matches(upgraded):
+        if name not in previous.sources or not previous.sources[name].matches(upgraded):
             pins[name] = read_commit_id(clone, newest)
     return UpgradePlan(
         config=config.model_copy(

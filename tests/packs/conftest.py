@@ -196,6 +196,41 @@ def _lock_shared_sources(
 
 
 @pytest.fixture
+def _lock_distinct_sources(
+    *,
+    consumer: Path,
+    source_work: Path,
+    source_url: str,
+    publish_tag: Callable[[str], str],
+    lock_at_ref: Callable[[str], None],
+) -> None:
+    other_work = source_work.parent / "other-work"
+    other_bare = source_work.parent / "other.git"
+    write_source(root=other_work, packs={"python-core": ["sample-error"]})
+    publish_source(other_work, other_bare)
+    run_git(other_work, "tag", "v1.0.0")
+    run_git(other_work, "push", "--quiet", "origin", "v1.0.0")
+    other_v1 = read_head_commit(other_work)
+    other_url = other_bare.resolve().as_uri()
+
+    team_v1 = publish_tag("v1.0.0")
+    run_git(source_work, "push", "origin", f"{team_v1}:refs/heads/v1.0.0")
+    append_git_sources(
+        consumer=consumer,
+        url=source_url,
+        refs={"team_alias": "v1.0.0"},
+    )
+    append_git_sources(
+        consumer=consumer,
+        url=other_url,
+        refs={"other": "v1.0.0", "other_alias": "v1.0.0"},
+    )
+    lock_at_ref("v1.0.0")
+    assert read_pin(consumer, "team")["commit"] == team_v1
+    assert read_pin(consumer, "other")["commit"] == other_v1
+
+
+@pytest.fixture
 def _change_to_source_parent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
 
