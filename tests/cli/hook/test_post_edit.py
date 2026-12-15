@@ -1,0 +1,377 @@
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from tests import run_git
+
+from .helpers import QUIET
+
+
+def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
+    lint_sandbox: Path, run_post_edit: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    (lint_sandbox / "target.py").write_bytes(
+        '"é😀"; print(1); print(2)\r\nprint(\r\n    "é😀"\r\n)\r\n'.encode()
+    )
+
+    result = run_post_edit(notes=True)
+
+    assert result.returncode == 2
+    assert {
+        line.split(": sample-warning")[0] for line in result.stderr.splitlines()
+    } == {
+        "target.py:1:7-1:15",
+        "target.py:1:17-1:25",
+        "target.py:2:1-4:2",
+    }
+
+
+@pytest.mark.usefixtures("_enable_timings")
+def test_post_edit_preserves_findings_when_timings_are_enabled(
+    violating_target: Path,
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_post_edit(violating_target.name)
+
+    assert (result.returncode, result.stdout) == (2, "")
+    expected_finding = (
+        "target.py:3:1-4:10: sample-error: "
+        "Sample error check: name the exception instead of a bare `except:`"
+    )
+    assert [
+        line
+        for line in result.stderr.splitlines()
+        if not line.startswith("rulepack timing ")
+    ] == [expected_finding]
+
+
+@pytest.mark.usefixtures("_enable_timings")
+def test_post_edit_reports_all_phases_when_timings_are_enabled(
+    violating_target: Path,
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_post_edit(violating_target.name)
+
+    timings = [
+        line.removeprefix("rulepack timing ").split()
+        for line in result.stderr.splitlines()
+        if line.startswith("rulepack timing ")
+    ]
+    assert {phase for phase, _ in timings} == {
+        "config",
+        "packs",
+        "merged_config",
+        "engine",
+    }
+    assert all(float(milliseconds) >= 0 for _, milliseconds in timings)
+
+
+@pytest.mark.usefixtures("_unset_timings")
+def test_post_edit_omits_timing_phases_when_timings_are_unset(
+    violating_target: Path,
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_post_edit(violating_target.name)
+
+    assert result.returncode == 2
+    assert "rulepack timing " not in result.stderr
+
+
+@pytest.mark.usefixtures(
+    "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
+)
+def test_post_edit_shows_one_capped_note_when_notes_are_requested(
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_post_edit(notes=True)
+
+    assert result.returncode == 2
+    assert [line for line in result.stderr.splitlines() if " note: " in line] == [
+        "sample-warning note: Use logging " + "x" * 228
+    ]
+
+
+@pytest.mark.usefixtures(
+    "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
+)
+def test_post_edit_omits_notes_when_notes_are_not_requested(
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_post_edit()
+
+    assert result.returncode == 2
+    assert "note:" not in result.stderr
+
+
+@pytest.mark.usefixtures("violating_target")
+def test_post_edit_reports_finding_when_file_violates_rule(
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_post_edit()
+
+    assert result.returncode == 2
+    assert "target.py:3:1-4:10: sample-error" in result.stderr
+
+
+def test_post_edit_checks_only_edited_file_when_other_file_has_exception(
+    *,
+    lint_sandbox: Path,
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    bare_except_source: str,
+) -> None:
+    (lint_sandbox / "other.py").write_text(
+        "# ast-grep-ignore: sample-error\n" + bare_except_source, encoding="utf-8"
+    )
+    (lint_sandbox / "target.py").write_text("value = 1\n", encoding="utf-8")
+
+    result = run_post_edit()
+
+    assert (result.returncode, result.stdout, result.stderr) == QUIET
+
+
+def test_post_edit_is_silent_when_repository_has_no_config(
+    *,
+    lint_sandbox: Path,
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    violating_target: Path,
+) -> None:
+    (lint_sandbox / ".rulepack.toml").unlink()
+
+    result = run_post_edit(str(violating_target))
+
+    assert (result.returncode, result.stdout, result.stderr) == QUIET
+
+
+def test_post_edit_is_silent_when_file_is_not_scanned(
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    unscanned_target: Path,
+) -> None:
+    result = run_post_edit(str(unscanned_target))
+
+    assert (result.returncode, result.stdout, result.stderr) == QUIET
+
+
+@pytest.mark.usefixtures("_write_personal_rule")
+def test_post_edit_is_silent_when_hooks_are_disabled(
+    *,
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    violating_target: Path,
+    append_sandbox_config: Callable[[str], None],
+) -> None:
+    append_sandbox_config("[hooks]\nenabled = false\n")
+
+    result = run_post_edit(str(violating_target))
+
+    assert (result.returncode, result.stdout, result.stderr) == QUIET
+
+
+@pytest.mark.usefixtures("violating_target")
+def test_post_edit_warns_when_time_budget_expires(
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    append_sandbox_config: Callable[[str], None],
+) -> None:
+    append_sandbox_config("[hooks]\ntimeout = 0.000001\n")
+
+    result = run_post_edit()
+
+    assert result.returncode == 0
+    assert "timed out" in result.stderr
+
+
+@pytest.mark.usefixtures("violating_target")
+def test_post_edit_warns_when_payload_is_malformed(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    result = run_hook(
+        repository=lint_sandbox, event="post-edit", tool_input="target.py"
+    )
+
+    assert (result.returncode, result.stdout) == (0, "")
+    assert "validation error" in result.stderr
+
+
+def test_post_edit_reports_finding_when_cursor_supplies_workspace_root(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    violating_target: Path,
+) -> None:
+    result = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        cwd=None,
+        workspace_roots=[str(lint_sandbox)],
+        file_path=str(violating_target),
+    )
+
+    assert result.returncode == 2
+    assert "sample-error" in result.stderr
+
+
+@pytest.mark.usefixtures("violating_target")
+def test_post_edit_uses_installed_cli_when_repo_has_matching_module(
+    lint_sandbox: Path, run_post_edit: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    (lint_sandbox / "rulepack.py").write_text("value = 1\n", encoding="utf-8")
+
+    result = run_post_edit()
+
+    assert result.returncode == 2
+    assert "sample-error" in result.stderr
+
+
+def test_post_edit_is_silent_when_nested_repo_has_no_config(
+    *,
+    lint_sandbox: Path,
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    bare_except_source: str,
+) -> None:
+    nested = lint_sandbox / "nested"
+    nested.mkdir()
+    run_git(nested, "init")
+    (nested / "target.py").write_text(bare_except_source, encoding="utf-8")
+
+    result = run_post_edit("nested/target.py")
+
+    assert (result.returncode, result.stdout, result.stderr) == QUIET
+
+
+def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    bare_except_source: str,
+) -> None:
+    for filename in ("first.py", "renamed file.py", "context.py"):
+        (lint_sandbox / filename).write_text(bare_except_source, encoding="utf-8")
+
+    result = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        tool_name="apply_patch",
+        tool_input={
+            "command": (
+                "*** Begin Patch\n"
+                "*** Add File: first.py\n"
+                "+try:\n"
+                "+    value = 1\n"
+                "+except:\n"
+                "+    raise\n"
+                "*** Update File: old.py\n"
+                "*** Move to: renamed file.py\n"
+                "@@\n"
+                " *** Add File: context.py\n"
+                "-except ValueError:\n"
+                "+except:\n"
+                "*** End Patch\n"
+            )
+        },
+    )
+
+    assert result.returncode == 2
+    assert "first.py:3:1-4:10: sample-error" in result.stderr
+    assert "renamed file.py:3:1-4:10: sample-error" in result.stderr
+    assert "context.py" not in result.stderr
+
+
+@pytest.mark.usefixtures("violating_target")
+def test_post_edit_is_silent_when_codex_patch_only_deletes_files(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    result = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        tool_name="apply_patch",
+        tool_input={
+            "command": "*** Begin Patch\n*** Delete File: target.py\n*** End Patch\n"
+        },
+    )
+
+    assert (result.returncode, result.stdout, result.stderr) == QUIET
+
+
+@pytest.mark.usefixtures("violating_target")
+def test_post_edit_reports_finding_when_codex_patch_header_has_padding(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    padded_add_header: str,
+    bare_except_source: str,
+) -> None:
+    added_lines = "".join(f"+{line}\n" for line in bare_except_source.splitlines())
+    patch = f"*** Begin Patch\n{padded_add_header}\n{added_lines}*** End Patch\n"
+
+    result = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        tool_name="apply_patch",
+        tool_input={"command": patch},
+    )
+
+    assert result.returncode == 2
+    assert "target.py:3:1-4:10: sample-error" in result.stderr
+
+
+@pytest.mark.usefixtures("violating_target")
+def test_post_edit_warns_when_lint_cannot_run(
+    *,
+    lint_sandbox: Path,
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    append_sandbox_config: Callable[[str], None],
+) -> None:
+    append_sandbox_config('[sources.team]\npath = "missing"\n')
+    config = lint_sandbox / ".rulepack.toml"
+    config.write_text(
+        'packs = ["team/core"]\n' + config.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+
+    result = run_post_edit()
+
+    assert (result.returncode, result.stdout) == (0, "")
+    assert "has no packs.toml" in result.stderr
+
+
+@pytest.mark.usefixtures("violating_target", "_write_broken_rule")
+def test_post_edit_reports_the_ast_grep_error_when_a_rule_is_broken(
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_post_edit()
+
+    assert result.returncode == 2
+    assert "broken.yml" in result.stderr
+
+
+def test_post_edit_is_silent_when_the_file_is_outside_the_workspace(
+    *,
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    tmp_path: Path,
+    bare_except_source: str,
+) -> None:
+    outside = tmp_path / "outside.py"
+    outside.write_text(bare_except_source, encoding="utf-8")
+
+    result = run_post_edit(str(outside))
+
+    assert (result.returncode, result.stdout, result.stderr) == QUIET
+
+
+@pytest.mark.usefixtures("_stage_scan_files")
+def test_post_edit_skips_root_file_when_globstar_matches_zero_directories(
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_post_edit("generated.py", notes=True)
+
+    assert (result.returncode, result.stdout, result.stderr) == QUIET
+
+
+@pytest.mark.usefixtures("_stage_scan_files")
+def test_post_edit_reports_nested_file_when_single_star_excludes_direct_children(
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_post_edit("src/sub/bad.py", notes=True)
+
+    assert result.returncode == 2
+    assert "bad.py:1:1" in result.stderr

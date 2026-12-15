@@ -1,47 +1,14 @@
-import json
 import subprocess
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import pytest
 
-from rulepack.cli.packs import main
 from tests import publish_source, read_head_commit, write_source
-from tests.packs.helpers import UnbuildablePack, clear_selection, read_pin
+from tests.packs.helpers import UnbuildablePack, read_pin
 
-
-def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
-    lock_text: str, source_work: Path
-) -> None:
-    assert f'commit = "{read_head_commit(source_work)}"' in lock_text
-    assert 'ref = "main"' in lock_text
-
-
-def test_lock_leaves_the_file_unchanged_when_run_twice(
-    *,
-    locked_consumer: Path,
-    lock_text: str,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    completed = run_rulepack("packs", "lock", working_directory=locked_consumer)
-
-    assert completed.returncode == 0, completed.stderr
-    assert (locked_consumer / "rulepack.lock").read_text() == lock_text
-
-
-@pytest.mark.usefixtures("_push_new_source_commit")
-def test_lock_keeps_the_pin_when_the_branch_moves(
-    *,
-    locked_consumer: Path,
-    lock_text: str,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    completed = run_rulepack("packs", "lock", working_directory=locked_consumer)
-
-    assert completed.returncode == 0, completed.stderr
-    assert (locked_consumer / "rulepack.lock").read_text() == lock_text
+REPAIRED_MANIFEST = '[packs.python-core]\nchecks = ["sample-error"]\n'
 
 
 @pytest.mark.usefixtures("_push_new_source_commit")
@@ -181,9 +148,6 @@ def test_update_preview_reports_no_rule_changes_when_the_branch_has_not_moved(
     assert read_project_files() == before
 
 
-REPAIRED_MANIFEST = '[packs.python-core]\nchecks = ["sample-error"]\n'
-
-
 def test_pack_commands_move_the_pin_when_the_locked_commit_cannot_build_a_pack(
     *,
     unbuildable_pin: str,
@@ -310,106 +274,6 @@ def test_update_skips_path_sources_when_no_source_is_named(
     assert "[sources.local]" not in (locked_consumer / "rulepack.lock").read_text()
 
 
-def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(
-    *,
-    locked_consumer: Path,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    completed = run_rulepack(
-        "packs", "list", "--json", working_directory=locked_consumer
-    )
-
-    team = json.loads(completed.stdout)["team"]
-    assert team["commit"] == read_head_commit(source_work)
-    assert team["packs"] == {"python-core": ["sample-error"]}
-
-
-def test_list_fails_with_the_lock_message_when_the_source_is_not_locked(
-    consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    completed = run_rulepack("packs", "list", working_directory=consumer)
-
-    assert completed.returncode == 2
-    assert "run `rulepack packs lock`" in completed.stderr
-
-
-def test_list_fails_with_the_lock_message_when_the_ref_changed_since_locking(
-    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    config = locked_consumer / ".rulepack.toml"
-    config.write_text(config.read_text().replace('ref = "main"', 'ref = "v2"'))
-
-    completed = run_rulepack("packs", "list", working_directory=locked_consumer)
-
-    assert completed.returncode == 2
-    assert "changed since it was locked" in completed.stderr
-    assert "run `rulepack packs lock`" in completed.stderr
-
-
-@pytest.mark.usefixtures("_evict_cached_source")
-def test_list_fetches_the_locked_commit_when_the_cache_is_cold(
-    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-
-    completed = run_rulepack(
-        "packs", "list", "--json", working_directory=locked_consumer
-    )
-
-    assert completed.returncode == 0, completed.stderr
-    assert "python-core" in json.loads(completed.stdout)["team"]["packs"]
-
-
-def test_list_reads_a_path_source_when_it_has_no_lock_entry(
-    path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    completed = run_rulepack("packs", "list", "--json", working_directory=path_consumer)
-
-    assert completed.returncode == 0, completed.stderr
-    assert json.loads(completed.stdout)["team"]["commit"] is None
-    assert not (path_consumer / "rulepack.lock").exists()
-
-
-def test_lock_writes_lf_line_endings_when_run_on_any_platform(
-    locked_consumer: Path,
-) -> None:
-    assert b"\r" not in (locked_consumer / "rulepack.lock").read_bytes()
-
-
-@pytest.mark.usefixtures("_rewrite_source_history", "_evict_cached_source")
-def test_list_fetches_the_locked_commit_when_no_ref_points_at_it(
-    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    locked = tomllib.loads((locked_consumer / "rulepack.lock").read_text())
-
-    completed = run_rulepack(
-        "packs", "list", "--json", working_directory=locked_consumer
-    )
-
-    assert completed.returncode == 0, completed.stderr
-    team = json.loads(completed.stdout)["team"]
-    assert team["commit"] == locked["sources"]["team"]["commit"]
-    assert "python-core" in team["packs"]
-
-
-def test_list_reports_no_commit_when_a_locked_source_became_a_path(
-    *,
-    locked_consumer: Path,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    (locked_consumer / ".rulepack.toml").write_text(
-        f'[sources.team]\npath = "{source_work.as_posix()}"\n'
-    )
-
-    completed = run_rulepack(
-        "packs", "list", "--json", working_directory=locked_consumer
-    )
-
-    assert completed.returncode == 0, completed.stderr
-    assert json.loads(completed.stdout)["team"]["commit"] is None
-
-
 def test_update_ignores_unselected_sources_when_given_a_name(
     *,
     locked_consumer: Path,
@@ -453,56 +317,6 @@ def test_named_update_saves_nothing_when_a_selection_names_an_undeclared_source(
     assert read_project_files() == before
 
 
-def test_list_rejects_the_lock_when_the_commit_is_a_mutable_ref(
-    *,
-    locked_consumer: Path,
-    lock_text: str,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    (locked_consumer / "rulepack.lock").write_text(
-        lock_text.replace(read_head_commit(source_work), "main"), encoding="utf-8"
-    )
-
-    completed = run_rulepack("packs", "list", working_directory=locked_consumer)
-
-    assert completed.returncode == 2
-    assert "sources.team.commit" in completed.stderr
-
-
-def test_lock_cleans_staging_when_clone_fails(
-    *,
-    consumer: Path,
-    cache_directory: Path,
-    tmp_path: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    missing = (tmp_path / "missing.git").as_uri()
-    (consumer / ".rulepack.toml").write_text(
-        f'[sources.team]\ngit = "{missing}"\nref = "main"\n', encoding="utf-8"
-    )
-
-    completed = run_rulepack("packs", "lock", working_directory=consumer)
-
-    assert completed.returncode == 2
-    assert not list(cache_directory.glob("*/clone-*"))
-
-
-def test_list_prints_packs_and_checks_when_json_is_not_set(
-    *,
-    path_consumer: Path,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    completed = run_rulepack("packs", "list", working_directory=path_consumer)
-
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.splitlines() == [
-        f"team: {source_work}",
-        "  team/python-core: sample-error",
-    ]
-
-
 def test_update_preview_reports_no_sources_when_none_is_a_git_source(
     path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -512,82 +326,6 @@ def test_update_preview_reports_no_sources_when_none_is_a_git_source(
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout == "No git sources to update.\n"
-
-
-@pytest.mark.usefixtures("_write_tag_object_to_lock")
-def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
-    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    completed = run_rulepack("packs", "list", working_directory=locked_consumer)
-
-    assert completed.returncode == 2
-    assert "does not name its own commit" in completed.stderr
-
-
-@pytest.mark.usefixtures("_write_empty_lock", "_install_read_text_spy")
-def test_reads_lock_once_when_previewing_pack_changes(
-    *,
-    pack_change_command: str,
-    consumer: Path,
-    lock_file: Path,
-    read_text_spy: MagicMock,
-) -> None:
-    assert main([pack_change_command, "--dry-run"], start=consumer) == 0
-    lock_reads = [
-        call.args[0]
-        for call in read_text_spy.call_args_list
-        if call.args[0] == lock_file
-    ]
-    assert lock_reads == [lock_file]
-
-
-@pytest.mark.usefixtures("_write_empty_lock", "_install_read_text_spy")
-def test_reads_lock_once_when_locking_sources(
-    *,
-    lock_command: list[str],
-    consumer: Path,
-    lock_file: Path,
-    read_text_spy: MagicMock,
-) -> None:
-    assert "[sources.team]" not in lock_file.read_bytes().decode()
-
-    assert main(lock_command, start=consumer) == 0
-    lock_reads = [
-        call.args[0]
-        for call in read_text_spy.call_args_list
-        if call.args[0] == lock_file
-    ]
-    assert lock_reads == [lock_file]
-    assert "[sources.team]" in lock_file.read_bytes().decode()
-
-
-def test_add_preserves_files_when_packs_share_a_check(
-    *,
-    colliding_references: list[str],
-    locked_consumer: Path,
-    source_url: str,
-    read_project_files: Callable[[], list[bytes]],
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    if "team/python-core" in colliding_references:
-        clear_selection(locked_consumer)
-    before = read_project_files()
-
-    result = run_rulepack(
-        "packs",
-        "add",
-        *colliding_references,
-        "--source",
-        f"other={source_url}@main",
-        working_directory=locked_consumer,
-    )
-
-    assert result.returncode == 2
-    assert (
-        "check 'sample-error' is in pack 'team/python-core' and in pack 'other/python-core'"
-        in result.stderr
-    )
-    assert read_project_files() == before
 
 
 def test_pin_change_fails_when_an_overridden_check_disappears(
@@ -607,101 +345,6 @@ def test_pin_change_fails_when_an_overridden_check_disappears(
     assert "pack_overrides: unknown checks: sample-error" in result.stderr
     assert not result.stdout
     assert read_project_files() == before
-
-
-def test_remove_preserves_files_when_an_override_needs_the_pack(
-    *,
-    locked_consumer: Path,
-    append_config: Callable[[str], None],
-    read_project_files: Callable[[], list[bytes]],
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    append_config('[pack_overrides.severity]\nsample-error = "warning"\n')
-    before = read_project_files()
-
-    result = run_rulepack(
-        "packs", "remove", "team/python-core", working_directory=locked_consumer
-    )
-
-    assert result.returncode == 2
-    assert "pack_overrides: unknown checks: sample-error" in result.stderr
-    assert read_project_files() == before
-
-
-def test_lock_preserves_files_when_a_new_source_duplicates_a_check(
-    *,
-    locked_consumer: Path,
-    source_url: str,
-    read_project_files: Callable[[], list[bytes]],
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    config = locked_consumer / ".rulepack.toml"
-    config.write_text(
-        config.read_text().replace(
-            '"team/python-core"', '"team/python-core", "other/python-core"'
-        )
-        + f'\n[sources.other]\ngit = "{source_url}"\nref = "main"\n',
-        encoding="utf-8",
-    )
-    before = read_project_files()
-
-    result = run_rulepack("packs", "lock", working_directory=locked_consumer)
-
-    assert result.returncode == 2
-    assert "check 'sample-error' is in pack" in result.stderr
-    assert read_project_files() == before
-
-
-def test_list_succeeds_when_toml_has_non_ascii_utf8(
-    *,
-    toml_input: Path,
-    path_consumer: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    original = toml_input.read_bytes() if toml_input.exists() else b""
-    valid = original + "\n# café\n".encode()
-    toml_input.write_bytes(valid)
-
-    completed = run_rulepack("packs", "list", working_directory=path_consumer)
-
-    assert completed.returncode == 0, completed.stderr
-    assert toml_input.read_bytes() == valid
-
-
-def test_list_reports_the_file_when_toml_is_not_utf8(
-    *,
-    toml_input: Path,
-    path_consumer: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    original = toml_input.read_bytes() if toml_input.exists() else b""
-    invalid = original + b"\n# caf\xe9\n"
-    toml_input.write_bytes(invalid)
-
-    completed = run_rulepack("packs", "list", working_directory=path_consumer)
-
-    assert completed.returncode == 2
-    assert f"{toml_input}: expected UTF-8 encoded TOML" in completed.stderr
-    assert "Traceback" not in completed.stderr
-    assert toml_input.read_bytes() == invalid
-
-
-def test_list_identifies_the_file_when_a_field_has_the_wrong_type(
-    *,
-    toml_input: Path,
-    toml_field: str,
-    path_consumer: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    invalid = f"{toml_field} = 1\n"
-    toml_input.write_text(invalid, encoding="utf-8")
-
-    completed = run_rulepack("packs", "list", working_directory=path_consumer)
-
-    assert completed.returncode == 2
-    assert str(toml_input) in completed.stderr
-    assert toml_field in completed.stderr
-    assert toml_input.read_text(encoding="utf-8") == invalid
 
 
 @pytest.mark.usefixtures("_trace_git_after_advancing_aliases")
@@ -740,35 +383,3 @@ def test_update_refreshes_once_per_url_when_sources_share_it(
     assert completed.returncode == 0, completed.stderr
     assert git_trace.read_text(encoding="utf-8").count("git fetch --quiet --prune") == 1
     assert [read_pin(consumer, name)["commit"] for name in names] == [new, new, old]
-
-
-@pytest.mark.usefixtures("_trace_git_after_advancing_aliases")
-def test_lock_skips_the_refresh_when_every_pin_matches_its_ref(
-    *,
-    consumer: Path,
-    git_trace: Path,
-    read_project_files: Callable[[], list[bytes]],
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    before = read_project_files()
-
-    completed = run_rulepack("packs", "lock", working_directory=consumer)
-
-    assert completed.returncode == 0, completed.stderr
-    assert read_project_files() == before
-    assert "git fetch --quiet --prune" not in git_trace.read_text(encoding="utf-8")
-
-
-@pytest.mark.usefixtures("_write_invalid_pack_manifest")
-def test_list_identifies_manifest_when_pack_name_is_invalid(
-    *,
-    bad_pack_name: str,
-    path_consumer: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    completed = run_rulepack("packs", "list", working_directory=path_consumer)
-
-    assert completed.returncode == 2
-    assert "packs.toml" in completed.stderr
-    assert repr(bad_pack_name) in completed.stderr
-    assert "Traceback" not in completed.stderr
