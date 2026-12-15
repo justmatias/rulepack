@@ -1,4 +1,6 @@
+import json
 import string
+from pathlib import Path
 
 from hypothesis import strategies as st
 from pydantic import BaseModel, Field
@@ -29,6 +31,16 @@ def render_findings(
         char_budget=budget,
         retrieval_command=command,
     ).format([ProjectScan(scan=scan)])
+
+
+def write_json(path: Path, payload: object) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def read_json(path: Path) -> object:
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 class GeneratedPatch(BaseModel):
