@@ -1,5 +1,6 @@
 import json
 import subprocess
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -192,3 +193,16 @@ def _remove_rule_tests_leaving_a_subfolder(lint_sandbox: Path) -> None:
     for path in tests.glob("*.yml"):
         path.unlink()
     (tests / "nested").mkdir()
+
+
+@pytest.fixture
+def protected_cli_modules(repository_root: Path) -> set[str]:
+    pyproject = tomllib.loads(
+        (repository_root / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    contracts = pyproject["tool"]["importlinter"]["contracts"]
+    contract_name = "Feature CLI imports are limited to their entry point callers"
+    for contract in contracts:
+        if contract["name"] == contract_name:
+            return set(contract["protected_modules"])
+    raise AssertionError(f"Missing import-linter contract {contract_name!r}")
