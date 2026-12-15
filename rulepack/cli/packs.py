@@ -13,21 +13,22 @@ from rulepack.config import (
     StrictModel,
     resolve_config,
 )
-
-from .lock import Lock, read_lock
-from .manifest import load_manifest
-from .preview import render_update_preview
-from .selection import (
+from rulepack.packs import (
+    Lock,
     add_packs,
     add_source_option,
     configure_sources,
+    load_manifest,
     lock_project_sources,
+    lock_sources,
     parse_pack_argument,
     plan_source_lock,
+    read_lock,
     remove_packs,
+    render_update_preview,
+    resolve_source,
+    upgrade_sources,
 )
-from .sources import lock_sources, resolve_source
-from .upgrade import upgrade_sources
 
 logger = logging.getLogger(__name__)
 
