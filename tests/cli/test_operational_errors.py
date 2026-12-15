@@ -39,17 +39,19 @@ def test_lint_exits_2_without_traceback_when_sarif_write_fails(
     capsys: pytest.CaptureFixture[str],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    blocker = tmp_path / "not-a-dir"
-    blocker.write_text("file\n", encoding="utf-8")
-    sarif_path = blocker / "report.sarif"
+    sarif_path = tmp_path / "report.sarif"
+
+    def fail_write(*, path: Path, text: str) -> None:
+        raise PermissionError(13, "Permission denied", str(path))
+
     monkeypatch.chdir(lint_sandbox)
+    monkeypatch.setattr("rulepack.engine.sarif.write_text_atomically", fail_write)
 
     assert cli.main(["lint", "--sarif", str(sarif_path)]) == 2
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "Traceback" not in captured.err
     assert str(sarif_path) in caplog.text
-    assert blocker.read_text(encoding="utf-8") == "file\n"
 
 
 def test_lint_json_exits_2_with_empty_stdout_when_tool_launch_fails(
