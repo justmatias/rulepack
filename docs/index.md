@@ -15,7 +15,7 @@ Prose rules in Markdown help, but an agent follows them only some of the time. r
 | **Check** | An ast-grep rule: a YAML file with an `id` that matches a code pattern and reports a message. |
 | **Rule test** | A YAML file that lists code the check must accept (`valid`) and reject (`invalid`). |
 | **Pack** | A named list of checks, such as `python-core`, declared in a source's `packs.toml`. |
-| **Source** | A git repo or local folder that publishes packs. Your config gives it a name, such as `mstack`. |
+| **Source** | A git repo or local folder that publishes packs. Your config gives it a name, such as `team`. |
 | **Lock** | `rulepack.lock` pins each git source to the exact commit its `ref` resolved to. |
 
 Your repo selects packs as `<source>/<pack>` in `.rulepack.toml`, and can keep [checks of its own](own-checks.md) next to them.

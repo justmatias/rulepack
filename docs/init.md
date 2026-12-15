@@ -1,10 +1,10 @@
 # Scaffold a repository
 
-`rulepack init` writes the files a repo needs to run rulepack. Run it from the repo root:
+`rulepack init` writes the files a repo needs to run rulepack. From the repo root, replace the example source URL, ref and pack name with ones offered by a pack source you trust:
 
 ```bash
-rulepack init --source mstack=https://github.com/justmatias/mstack@v8.6.0 \
-  --pack mstack/python-core --pre-commit --ci github
+rulepack init --source team=https://github.com/your-org/rules@v1.0.0 \
+  --pack team/python-core --pre-commit --ci github
 ```
 
 `init` shows the plan and asks before it writes (`--yes` skips the question, `--dry-run` writes nothing). It creates missing files, appends its entries to an existing pre-commit config or poe tasks, and leaves every other existing file alone, so rerunning the same command changes nothing. After writing, it runs `rulepack lint` on the new layout.

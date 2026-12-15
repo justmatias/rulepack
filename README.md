@@ -35,11 +35,11 @@ rulepack init --source NAME=URL@REF --pack NAME/PACK --pre-commit --ci github
 pre-commit install
 ```
 
-A source is any git repo or folder with a `packs.toml`, at a tag, branch or commit. For example, with the packs [mstack](https://github.com/justmatias/mstack) publishes:
+A source is any git repo or folder with a `packs.toml`, at a tag, branch or commit. In this example, replace the source URL, ref and pack names with ones offered by a pack source you trust:
 
 ```bash
-rulepack init --source mstack=https://github.com/justmatias/mstack@v8.6.0 \
-  --pack mstack/python-core --pack mstack/testing --pre-commit --ci github
+rulepack init --source team=https://github.com/your-org/rules@v1.0.0 \
+  --pack team/python-core --pack team/testing --pre-commit --ci github
 ```
 
 `init` writes `.rulepack.toml`, pins the source in `rulepack.lock`, adds the pre-commit hooks and a GitHub Actions workflow, then runs `rulepack lint`. Commit the files it wrote. To see a source's packs before you choose, run `rulepack packs add --source NAME=URL@REF`.

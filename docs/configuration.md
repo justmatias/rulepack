@@ -7,11 +7,11 @@ Save `.rulepack.toml`, `rulepack.lock`, pack manifests (`packs.toml`) and ast-gr
 A typical config:
 
 ```toml
-packs = ["mstack/python-core", "mstack/testing"]
+packs = ["team/python-core", "team/testing"]
 
-[sources.mstack]
-git = "https://github.com/justmatias/mstack"
-ref = "v8.6.0"
+[sources.team]
+git = "https://github.com/your-org/rules"
+ref = "v1.0.0"
 
 [pack_overrides]
 disable = ["no-module-docstring"]
@@ -27,9 +27,9 @@ In both `.rulepack.toml` and `rulepack.lock`, neither `git` nor `ref` may start 
 Each entry in `packs` uses the form `<source>/<pack>` and must name a source declared under `[sources]`. `<source>/*` selects every pack the source offers, including packs a later version adds. Change the selection with the CLI, which checks the names against the source and updates the lock:
 
 ```bash
-rulepack packs add mstack/testing
-rulepack packs remove mstack/testing
-rulepack packs add 'mstack/*'   # quote it so the shell does not expand it
+rulepack packs add team/testing
+rulepack packs remove team/testing
+rulepack packs add 'team/*'   # quote it so the shell does not expand it
 ```
 
 `rulepack packs list` shows every pack and check the sources offer. [Pack sources and the lockfile](packs.md) covers declaring sources and updating their pins.
@@ -82,9 +82,9 @@ See [agent hooks](agent-hooks.md).
 ```console
 $ rulepack config --rules
 ...
-no-module-docstring [mstack/python-core@ac466cc...]  disabled by pack_overrides.disable
+no-module-docstring [team/python-core@<commit>]  disabled by pack_overrides.disable
 no-print [lint/rules/no-print.yml]  error
-no-sleep-in-tests [mstack/testing@ac466cc...]  warning
+no-sleep-in-tests [team/testing@<commit>]  warning
 ```
 
 Use it when a check doesn't fire, or fires when you expected it off.
