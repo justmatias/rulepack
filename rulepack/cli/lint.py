@@ -7,13 +7,13 @@ from rulepack.lint import (
     LintError,
     LintRun,
     OutputFormat,
-    find_user_rules,
     list_changed_files,
     matches_scan_config,
     read_staged_blobs,
     run_lint_command,
     select_files,
 )
+from rulepack.rules import find_user_rules
 from rulepack.utils import measure_phase
 
 from .options import add_output_flags

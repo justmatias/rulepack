@@ -19,10 +19,10 @@ from rulepack.lint import (
     StepResult,
     describe_missing_local_checks,
     list_relative_fixtures,
-    open_lint_sgconfig,
     run_step,
 )
 from rulepack.packs import MANIFEST_FILE_NAME
+from rulepack.rules import open_lint_sgconfig
 from rulepack.sgconfig import list_rule_yaml, read_sgconfig
 from rulepack.utils import measure_phase
 

@@ -1,8 +1,8 @@
 from pathlib import Path
 
 from rulepack.config import PackReference
-from rulepack.lint import iter_pack_test_documents_by_file
 from rulepack.packs import ALL_PACKS, build_packs, load_source_catalog
+from rulepack.rules import iter_pack_test_documents_by_file
 
 EXAMPLE_SIDES = ("valid", "invalid")
 
