@@ -1,17 +1,20 @@
 import re
 from argparse import ArgumentParser, ArgumentTypeError
 
+from pydantic import Field
+
 from rulepack.config import (
     ConfigError,
     GitSource,
     PackReference,
     ResolvedConfig,
+    StrictModel,
 )
 
 from .checks import load_proposed_packs
 from .edits import add_selection, edit_config, remove_selection
-from .lock import read_lock, write_lock
-from .sources import lock_sources
+from .lock import Lock, read_lock, write_lock
+from .sources import Pack, lock_sources
 
 
 class SourceArgument(GitSource):
@@ -63,6 +66,49 @@ def configure_sources(
     return config.model_copy(
         update={"values": config.values.model_copy(update={"sources": sources})}
     )
+
+
+class PlannedLock(StrictModel):
+    previous: Lock = Field(description="Lock file contents before resolving sources.")
+    lock: Lock = Field(description="Validated lock ready to write or preview.")
+    proposed_packs: dict[PackReference, Pack] = Field(
+        description="Selected packs validated against the proposed lock."
+    )
+
+
+def plan_source_lock(
+    *,
+    config: ResolvedConfig,
+    update: set[str] | None = None,
+    selected_only: bool = False,
+) -> PlannedLock:
+    """Resolve and validate the proposed lock without writing it."""
+    previous = read_lock(config.lock_file)
+    lock = lock_sources(
+        config=config,
+        update=update or set(),
+        previous=previous,
+        selected_only=selected_only,
+    )
+    return PlannedLock(
+        previous=previous,
+        lock=lock,
+        proposed_packs=load_proposed_packs(config, lock),
+    )
+
+
+def lock_project_sources(
+    *,
+    config: ResolvedConfig,
+    update: set[str] | None = None,
+    selected_only: bool = False,
+) -> Lock:
+    """Resolve, validate, and write the lock file; return the written lock."""
+    planned = plan_source_lock(
+        config=config, update=update, selected_only=selected_only
+    )
+    write_lock(config.lock_file, planned.lock)
+    return planned.lock
 
 
 def add_packs(

@@ -49,7 +49,6 @@ protected_modules = ["rulepack.*.cli", "rulepack.lint.verify_cli"]
 allowed_importers = ["rulepack.cli"]
 ignore_imports = [
     "rulepack.init.cli -> rulepack.lint.cli",
-    "rulepack.init.cli -> rulepack.packs.cli",
     "rulepack.version -> rulepack.version.cli",
 ]
 as_packages = false
@@ -105,8 +104,6 @@ name = "Packs internals are private"
 type = "protected"
 protected_modules = ["rulepack.packs.**"]
 allowed_importers = ["rulepack.packs", "rulepack.packs.**"]
-ignore_imports = ["rulepack.init.cli -> rulepack.packs.cli"]
-unmatched_ignore_imports_alerting = "error"
 as_packages = false
 
 [build-system]
