@@ -2,21 +2,27 @@ import argparse
 import logging
 from pathlib import Path
 
-from rulepack.config import resolve_config
+import yaml
+
+from rulepack.config import ConfigError, resolve_config
 from rulepack.lint import (
+    ChangedFilesError,
     LintError,
     LintRun,
     OutputFormat,
     list_changed_files,
     matches_scan_config,
     read_staged_blobs,
-    run_lint_command,
+    run_lint_scan,
     select_files,
 )
 from rulepack.rules import find_user_rules
 from rulepack.utils import measure_phase
 
 from .options import add_output_flags
+from .report import report_results
+
+logger = logging.getLogger(__name__)
 
 
 def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintRun:
@@ -27,9 +33,14 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
             config=config,
             files=select_files(config, [Path(name) for name in arguments.files]),
             output=arguments.output,
+            sarif_path=arguments.sarif,
         )
     if not arguments.changed:
-        return LintRun(config=config, output=arguments.output)
+        return LintRun(
+            config=config,
+            output=arguments.output,
+            sarif_path=arguments.sarif,
+        )
     if config.git_root is None:
         raise LintError("--changed needs a git repository")
     if arguments.staged:
@@ -43,6 +54,7 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
             files=sorted(staged_blobs),
             staged_blobs=staged_blobs,
             output=arguments.output,
+            sarif_path=arguments.sarif,
         )
     changed = list_changed_files(
         root=config.root,
@@ -53,6 +65,7 @@ def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintR
         config=config,
         files=select_files(config, changed),
         output=arguments.output,
+        sarif_path=arguments.sarif,
     )
 
 
@@ -115,12 +128,14 @@ def main(
     if arguments.sarif:
         # A run that fails before the scan must not leave an old report to upload.
         arguments.sarif.unlink(missing_ok=True)
-    return run_lint_command(
-        lambda: build_run(arguments, start).model_copy(
-            update={"sarif_path": arguments.sarif}
-        ),
-        user_rules=user_rules,
-    )
+    try:
+        run = build_run(arguments, start)
+        scan = run_lint_scan(run, user_rules=user_rules)
+    except (LintError, ConfigError, ChangedFilesError, yaml.YAMLError) as error:
+        logger.error("rulepack lint: %s", error)
+        return 2
+    report_results(command="lint", results={"scan": scan}, output=run.output)
+    return 0 if scan.ok else 1
 
 
 if __name__ == "__main__":

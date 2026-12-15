@@ -8,8 +8,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TextIO
 
-import yaml
-
 from rulepack.config import ConfigError, ResolvedConfig, resolve_config
 from rulepack.engine import (
     EMPTY_SARIF_DOCUMENT,
@@ -25,9 +23,8 @@ from rulepack.engine import (
 from rulepack.rules import open_lint_sgconfig
 from rulepack.utils import measure_phase
 
-from .changed_files import ChangedFilesError, read_blobs
+from .changed_files import read_blobs
 from .models import LintError, LintRun, StepResult
-from .report import report_results
 from .verdict import judge_scan
 
 logger = logging.getLogger(__name__)
@@ -175,25 +172,8 @@ def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult
         )
 
 
-def run_lint_command(
-    build_run: Callable[[], LintRun], *, user_rules: Path | None = None
-) -> int:
-    """Build and run a lint scan, report its outcome, and return the CLI exit code."""
-    try:
-        run = build_run()
-        scan = run_lint_scan(run, user_rules=user_rules)
-    except (LintError, ConfigError, ChangedFilesError, yaml.YAMLError) as error:
-        logger.error("rulepack lint: %s", error)
-        return 2
-    report_results(command="lint", results={"scan": scan}, output=run.output)
-    return 0 if scan.ok else 1
-
-
-def lint_project(*, start: Path | None = None) -> int:
+def lint_project(*, start: Path | None = None) -> StepResult:
     """Resolve config from `start` and run a default project lint scan."""
-
-    def build() -> LintRun:
-        with measure_phase("config"):
-            return LintRun(config=resolve_config(start=start))
-
-    return run_lint_command(build)
+    with measure_phase("config"):
+        config = resolve_config(start=start)
+    return run_lint_scan(LintRun(config=config))
