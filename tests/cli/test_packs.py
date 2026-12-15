@@ -9,8 +9,7 @@ import pytest
 
 from rulepack.cli.packs import main
 from tests import publish_source, read_head_commit, write_source
-
-from .helpers import UnbuildablePack, clear_selection, read_pin
+from tests.packs.helpers import UnbuildablePack, clear_selection, read_pin
 
 
 def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
