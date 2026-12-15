@@ -31,7 +31,7 @@ def add_output_flags(
     parser.set_defaults(output=OutputFormat.TEXT)
 
 
-def report(
+def report_results(
     *, command: str, results: dict[str, StepResult], output: OutputFormat
 ) -> None:
     for name, result in results.items():

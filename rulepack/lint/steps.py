@@ -16,32 +16,23 @@ from rulepack.engine import (
     INVALID_SARIF_MESSAGE,
     EngineError,
     ToolNotFoundError,
-    collect_output_lines,
     find_tool,
     parse_json_stream,
     parse_sarif,
     run_tool,
     write_sarif_report,
 )
-from rulepack.packs import MANIFEST_FILE_NAME
-from rulepack.sgconfig import list_rule_yaml, read_sgconfig
 from rulepack.utils import measure_phase
 
 from .changed_files import ChangedFilesError, read_blobs
 from .merged_sgconfig import open_lint_sgconfig
 from .models import LintError, LintRun, StepResult
-from .report import report
-from .source_packs import check_source_packs
+from .report import report_results
 from .verdict import judge_scan
 
 logger = logging.getLogger(__name__)
 
 LITERAL_GLOB_CHARACTERS = str.maketrans({char: f"[{char}]" for char in "*?[]{}"})
-
-
-def build_step_result(completed: subprocess.CompletedProcess) -> StepResult:
-    ok = completed.returncode == 0
-    return StepResult(ok=ok, messages=[] if ok else collect_output_lines(completed))
 
 
 def write_to_stream(stream: TextIO, output: str) -> None:
@@ -57,34 +48,6 @@ def write_scan_diagnostics(completed: subprocess.CompletedProcess) -> None:
 def describe_missing_local_checks(run: LintRun) -> str:
     relative = os.path.relpath(run.config.values.checks_dir, run.config.root)
     return f"no local checks in {Path(relative).as_posix()}/"
-
-
-def has_rule_tests(sgconfig: Path) -> bool:
-    return any(
-        list_rule_yaml(directory)
-        for directory in read_sgconfig(sgconfig).list_test_directories()
-        if directory.is_dir()
-    )
-
-
-def run_rule_tests_step(run: LintRun) -> StepResult:
-    sgconfig = run.sgconfig
-    if sgconfig is None:
-        return StepResult(ok=True, skipped=describe_missing_local_checks(run))
-    if not has_rule_tests(sgconfig):
-        return StepResult(ok=True, skipped="the sgconfig has no rule tests")
-    completed = run_tool(
-        command=[
-            find_tool("ast-grep"),
-            "test",
-            "-c",
-            str(sgconfig),
-            "--skip-snapshot-tests",
-        ],
-        root=run.config.root,
-        capture_output=run.json_output,
-    )
-    return build_step_result(completed)
 
 
 def list_relative_fixtures(config: ResolvedConfig) -> list[str]:
@@ -184,84 +147,19 @@ def run_scan_step(run: LintRun) -> StepResult:
     return StepResult(ok=completed.returncode == 0 and not completed.stdout.strip())
 
 
-def run_fixtures_step(run: LintRun) -> StepResult:
-    """Require at least one finding under each declared fixture path."""
-    fixtures = list_relative_fixtures(run.config)
-    if not fixtures:
-        return StepResult(ok=True, skipped="no [fixtures].invalid paths")
-    if missing := [
-        fixture for fixture in fixtures if not (run.config.root / fixture).exists()
-    ]:
-        raise LintError(f"[fixtures].invalid paths not found: {', '.join(missing)}")
-    sgconfig = run.sgconfig
-    if sgconfig is None:
-        raise LintError(
-            f"no check can fire on the invalid fixtures: "
-            f"{describe_missing_local_checks(run)} and no selected packs"
-        )
-    command = [find_tool("ast-grep"), "scan", "-c", str(sgconfig), "--json=stream"]
-    completed = run_tool(
-        command=[*command, "--", *fixtures], root=run.config.root, capture_output=True
-    )
-    outcome = parse_json_stream(completed)
-    if isinstance(outcome, EngineError):
-        messages = outcome.messages
-    else:
-        matched_paths = [
-            (run.config.root / finding.file).resolve()
-            for finding in outcome
-            if finding.file is not None
-        ]
-        unmatched = []
-        for fixture in fixtures:
-            fixture_path = (run.config.root / fixture).resolve()
-            if not any(path.is_relative_to(fixture_path) for path in matched_paths):
-                unmatched.append(fixture)
-        if not unmatched:
-            return StepResult(ok=True)
-        messages = [f"no check fired on the invalid fixtures: {', '.join(unmatched)}"]
-    for message in messages:
-        logger.error("test: fixtures: %s", message)
-    return StepResult(ok=False, messages=messages)
-
-
-def run_packs_step(run: LintRun) -> StepResult:
-    if not (run.config.root / MANIFEST_FILE_NAME).is_file():
-        return StepResult(ok=True, skipped=f"no {MANIFEST_FILE_NAME}")
-    errors = check_source_packs(
-        run.config.root,
-        require_examples=run.config.values.source_lint.require_examples,
-    )
-    for error in errors:
-        logger.error("test: packs: %s", error)
-    return StepResult(ok=not errors, messages=errors)
-
-
-STEP_FUNCTIONS: dict[str, Callable[[LintRun], StepResult]] = {
-    "scan": run_scan_step,
-    "rules": run_rule_tests_step,
-    "fixtures": run_fixtures_step,
-    "packs": run_packs_step,
-}
-# The steps of `rulepack test`, which checks the checks; lint runs only the scan.
-TEST_STEPS = ("rules", "fixtures", "packs")
-
-
-def run_step(*, command: str, name: str, run: LintRun) -> StepResult:
+def run_step(
+    *,
+    command: str,
+    name: str,
+    run: LintRun,
+    action: Callable[[LintRun], StepResult],
+) -> StepResult:
     logger.info("%s: running %s", command, name)
     try:
-        return STEP_FUNCTIONS[name](run)
+        return action(run)
     except (LintError, ConfigError, ToolNotFoundError) as error:
         logger.error("%s: %s: %s", command, name, error)
         return StepResult(ok=False, messages=[str(error)])
-
-
-def select_test_steps(only: list[str] | None, skip: list[str] | None) -> list[str]:
-    return [
-        step
-        for step in TEST_STEPS
-        if (not only or step in only) and step not in (skip or [])
-    ]
 
 
 def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult:
@@ -273,6 +171,7 @@ def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult
             command="lint",
             name="scan",
             run=run.model_copy(update={"sgconfig": opened.path}),
+            action=run_scan_step,
         )
 
 
@@ -286,7 +185,7 @@ def run_lint_command(
     except (LintError, ConfigError, ChangedFilesError, yaml.YAMLError) as error:
         logger.error("rulepack lint: %s", error)
         return 2
-    report(command="lint", results={"scan": scan}, output=run.output)
+    report_results(command="lint", results={"scan": scan}, output=run.output)
     return 0 if scan.ok else 1
 
 

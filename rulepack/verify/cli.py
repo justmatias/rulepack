@@ -6,12 +6,18 @@ from pathlib import Path
 import yaml
 
 from rulepack.config import ConfigError, resolve_config
+from rulepack.lint import (
+    LintError,
+    LintRun,
+    OutputFormat,
+    add_output_flags,
+    open_lint_sgconfig,
+    report_results,
+    run_step,
+)
 from rulepack.utils import measure_phase
 
-from .merged_sgconfig import open_lint_sgconfig
-from .models import LintError, LintRun, OutputFormat
-from .report import add_output_flags, report
-from .steps import TEST_STEPS, run_step, select_test_steps
+from .steps import TEST_STEPS, VERIFY_STEPS, select_test_steps
 
 logger = logging.getLogger(__name__)
 
@@ -46,10 +52,13 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
                 )
                 run = run.model_copy(update={"sgconfig": opened.path})
             results = {
-                name: run_step(command="test", name=name, run=run) for name in steps
+                name: run_step(
+                    command="test", name=name, run=run, action=VERIFY_STEPS[name]
+                )
+                for name in steps
             }
     except (LintError, ConfigError, yaml.YAMLError) as error:
         logger.error("rulepack test: %s", error)
         return 2
-    report(command="test", results=results, output=run.output)
+    report_results(command="test", results=results, output=run.output)
     return 0 if all(result.ok for result in results.values()) else 1
