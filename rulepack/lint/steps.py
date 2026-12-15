@@ -24,7 +24,7 @@ from rulepack.rules import open_lint_sgconfig
 from rulepack.utils import measure_phase
 
 from .changed_files import read_blobs
-from .models import LintError, LintRun, StepResult
+from .models import LintError, LintRun, StepResult, StepRun
 from .verdict import judge_scan
 
 logger = logging.getLogger(__name__)
@@ -42,7 +42,7 @@ def write_scan_diagnostics(completed: subprocess.CompletedProcess[str]) -> None:
     write_to_stream(sys.stderr, completed.stderr)
 
 
-def describe_missing_local_checks(run: LintRun) -> str:
+def describe_missing_local_checks(run: StepRun) -> str:
     relative = os.path.relpath(run.config.values.checks_dir, run.config.root)
     return f"no local checks in {Path(relative).as_posix()}/"
 
@@ -144,12 +144,12 @@ def run_scan_step(run: LintRun) -> StepResult:
     return StepResult(ok=completed.returncode == 0 and not completed.stdout.strip())
 
 
-def run_step(
+def run_step[Run: StepRun](
     *,
     command: str,
     name: str,
-    run: LintRun,
-    action: Callable[[LintRun], StepResult],
+    run: Run,
+    action: Callable[[Run], StepResult],
 ) -> StepResult:
     logger.info("%s: running %s", command, name)
     try:

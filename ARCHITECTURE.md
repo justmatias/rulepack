@@ -52,7 +52,10 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
    such as invalid configuration.
 
 [Verification](rulepack/verify/steps.py) instead runs the selected rule tests,
-fixture checks and source pack validation. Rule tests and fixtures share the
+fixture checks and source pack validation. Its [StepRun](rulepack/lint/models.py)
+holds the project configuration, output format and optional ast-grep config path.
+Keep file selection, staged blobs and SARIF output on the lint-only subclass
+`LintRun`. Rule tests and fixtures share the
 configuration builder. A packs-only run checks the source project directly.
 
 ## How packs reach the scan
