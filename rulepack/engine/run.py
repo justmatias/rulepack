@@ -29,7 +29,7 @@ def find_tool(name: str) -> str:
 
 def run_tool(
     *, command: list[str], root: Path, capture_output: bool
-) -> subprocess.CompletedProcess:
+) -> subprocess.CompletedProcess[str]:
     logger.debug("run: %s", " ".join(command))
     return subprocess.run(
         command,
@@ -42,7 +42,7 @@ def run_tool(
     )
 
 
-def collect_output_lines(completed: subprocess.CompletedProcess) -> list[str]:
+def collect_output_lines(completed: subprocess.CompletedProcess[str]) -> list[str]:
     return [
         line
         for line in f"{completed.stdout or ''}{completed.stderr or ''}".splitlines()

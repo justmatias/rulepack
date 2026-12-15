@@ -1,6 +1,7 @@
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 import pytest
@@ -30,7 +31,7 @@ def test_sarif_scan_fails_when_a_rule_fires_at_any_enabled_severity(
 @pytest.mark.usefixtures("_write_function_rule")
 def test_sarif_ranges_match_json_details_when_a_rule_fires_at_any_enabled_severity(
     *,
-    run_detailed_lint: Callable[..., tuple[int, dict]],
+    run_detailed_lint: Callable[..., tuple[int, dict[str, Any]]],
     run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
     sarif_path: Path,
 ) -> None:
@@ -47,7 +48,7 @@ def test_sarif_ranges_match_json_details_when_a_rule_fires_at_any_enabled_severi
 @pytest.mark.usefixtures("_stage_warning_then_clean_working_copy")
 def test_sarif_ranges_match_json_details_when_scan_uses_staged_files(
     *,
-    run_detailed_lint: Callable[..., tuple[int, dict]],
+    run_detailed_lint: Callable[..., tuple[int, dict[str, Any]]],
     run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
     sarif_path: Path,
 ) -> None:
@@ -63,7 +64,7 @@ def test_sarif_ranges_match_json_details_when_scan_uses_staged_files(
 
 def test_sarif_ranges_match_json_details_when_paths_are_not_ascii(
     *,
-    run_detailed_lint: Callable[..., tuple[int, dict]],
+    run_detailed_lint: Callable[..., tuple[int, dict[str, Any]]],
     run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
     sarif_path: Path,
     non_ascii_finding_locations: list[tuple[str, str, int]],

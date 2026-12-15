@@ -3,6 +3,7 @@ import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import TypeAdapter
@@ -49,10 +50,10 @@ def scan_type_change(
     *,
     request: pytest.FixtureRequest,
     lint_sandbox: Path,
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
     commit: Callable[..., None],
-) -> Callable[[], tuple[int, dict]]:
-    def scan() -> tuple[int, dict]:
+) -> Callable[[], tuple[int, dict[str, Any]]]:
+    def scan() -> tuple[int, dict[str, Any]]:
         if "--base-ref" in request.param:
             commit(lint_sandbox)
         else:
@@ -93,8 +94,8 @@ def scan_print_target(
 @pytest.fixture
 def run_lint(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
-) -> Callable[..., tuple[int, dict]]:
-    def run(*arguments: str) -> tuple[int, dict]:
+) -> Callable[..., tuple[int, dict[str, Any]]]:
+    def run(*arguments: str) -> tuple[int, dict[str, Any]]:
         completed = run_rulepack(
             "lint", "--json", *arguments, working_directory=lint_sandbox
         )
@@ -152,8 +153,8 @@ def _stub_failed_json_scan(
 @pytest.fixture
 def run_detailed_lint(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
-) -> Callable[..., tuple[int, dict]]:
-    def run(*arguments: str) -> tuple[int, dict]:
+) -> Callable[..., tuple[int, dict[str, Any]]]:
+    def run(*arguments: str) -> tuple[int, dict[str, Any]]:
         completed = run_rulepack(
             "lint", "--json-details", *arguments, working_directory=lint_sandbox
         )
