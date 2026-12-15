@@ -13,7 +13,8 @@ from rulepack.cli import main
 from rulepack.engine import Finding
 from rulepack.lint import StepResult
 from tests import init_git_repository, run_command, run_git
-from tests.lint.helpers import (
+
+from .helpers import (
     list_finding_ranges,
     list_sarif_ranges,
     list_sarif_uris,

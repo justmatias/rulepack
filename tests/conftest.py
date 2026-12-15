@@ -129,52 +129,10 @@ def lint_sandbox(lint_sandbox_path: Path, _copy_lint_sandbox: None) -> Path:
 
 
 @pytest.fixture
-def scan_paths() -> list[str]:
-    return [
-        "adjacent.py",
-        "./-bad.py",
-        "bad1.py",
-        "bad[1].py",
-        "cases{a,b}/bad.py",
-        "sub/cases{a,b}/bad.py",
-        "generated.py",
-        "root.py",
-        "src/bad.py",
-        "src/sub/bad.py",
-        "sub/cache/bad.py",
-        "sub/generated.py",
-        "sub/root.py",
-        "sub/vendor/bad.py",
-    ]
-
-
-@pytest.fixture
-def _stage_scan_files(lint_sandbox: Path, scan_paths: list[str]) -> None:
-    config = lint_sandbox / ".rulepack.toml"
-    config.write_text(
-        'scan.exclude = ["src/*.py", "**/generated.py", "/root.py", "vendor", "cache/"]\n'
-        'fixtures.invalid = ["invalid", "-bad.py", "bad[1].py", "cases{a,b}"]\n',
-        encoding="utf-8",
-    )
-    for name in scan_paths:
-        path = lint_sandbox / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("print(1)\n", encoding="utf-8")
-    run_git(lint_sandbox, "add", "--", *scan_paths)
-
-
-@pytest.fixture
 def _patch_tool_directories(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Make rulepack look for its installed tools in a folder that has none."""
     monkeypatch.setattr("sysconfig.get_path", lambda _name: str(tmp_path))
     monkeypatch.setattr(sys, "executable", str(tmp_path / "python"))
-
-
-@pytest.fixture
-def _write_broken_rule(lint_sandbox: Path) -> None:
-    (lint_sandbox / "lint" / "rules" / "broken.yml").write_text(
-        "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
-    )
 
 
 @pytest.fixture(autouse=True)
@@ -286,63 +244,6 @@ def append_config(locked_consumer: Path) -> Callable[[str], None]:
         config.write_text(config.read_text(encoding="utf-8") + text, encoding="utf-8")
 
     return append
-
-
-@pytest.fixture
-def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
-    """The repo's own sample-error, which never matches."""
-    checks = locked_consumer / "lint"
-    (checks / "rules").mkdir(parents=True)
-    (checks / "sgconfig.yml").write_text("ruleDirs: [rules]\n", encoding="utf-8")
-    (checks / "rules" / "local.yml").write_text(
-        "id: sample-error\nlanguage: Python\nseverity: error\n"
-        "message: Local rule\nrule: {pattern: never_called()}\n",
-        encoding="utf-8",
-    )
-
-
-@pytest.fixture
-def local_ignore_file(locked_consumer: Path) -> Path:
-    return locked_consumer / "lint" / "rules" / ".ignore"
-
-
-@pytest.fixture
-def _ignore_local_check_with_pack_id(
-    local_ignore_file: Path,
-    _write_local_check_with_pack_id: None,  # pylint: disable=unused-argument  # the rule folder exists first
-) -> None:
-    """An ignore file that makes ast-grep skip the repo's sample-error."""
-    local_ignore_file.write_text("local.yml\n", encoding="utf-8")
-
-
-@pytest.fixture
-def sample_error_file(sample_repository: Path) -> Path:
-    return sample_repository / "invalid" / "sample_error.py"
-
-
-@pytest.fixture
-def declare_invalid_fixture(lint_sandbox: Path) -> Callable[[str], None]:
-    """Point the sandbox's [fixtures].invalid at one other path."""
-
-    def declare(name: str) -> None:
-        config = lint_sandbox / ".rulepack.toml"
-        content = config.read_text(encoding="utf-8")
-        config.write_text(
-            content.replace('invalid = ["invalid"]', f'invalid = ["{name}"]'),
-            encoding="utf-8",
-        )
-
-    return declare
-
-
-@pytest.fixture
-def _move_checks_to_custom_folder(lint_sandbox: Path) -> None:
-    (lint_sandbox / "lint").rename(lint_sandbox / "checks")
-    config = lint_sandbox / ".rulepack.toml"
-    config.write_text(
-        'checks_dir = "checks"\n' + config.read_text(encoding="utf-8"),
-        encoding="utf-8",
-    )
 
 
 @pytest.fixture

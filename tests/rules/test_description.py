@@ -1,4 +1,5 @@
 import json
+import logging
 import subprocess
 import tomllib
 from collections.abc import Callable
@@ -7,7 +8,8 @@ from unittest.mock import patch
 
 import pytest
 
-from rulepack.rules import description, merged_sgconfig
+from rulepack.config import resolve_config
+from rulepack.rules import describe_rules
 
 
 def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(
@@ -101,26 +103,31 @@ def test_config_reports_the_pack_rule_active_when_the_project_rule_is_ignored(
 
 @pytest.mark.usefixtures("_write_local_check_with_pack_id")
 def test_config_resolves_pack_selection_once_when_project_replaces_pack_rule(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], locked_consumer: Path
+    locked_consumer: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
-    with (
-        patch.object(
-            merged_sgconfig,
-            "collect_pack_checks",
-            wraps=merged_sgconfig.collect_pack_checks,
-        ) as collect,
-        patch.object(
-            merged_sgconfig,
-            "resolve_pack_exclusions",
-            wraps=merged_sgconfig.resolve_pack_exclusions,
-        ) as exclude,
-        patch.object(description, "collect_pack_checks", collect, create=True),
-        patch.object(description, "resolve_pack_exclusions", exclude, create=True),
-    ):
-        completed = run_rulepack(
-            "config", "--rules", "--json", working_directory=locked_consumer
-        )
+    local_rule = (locked_consumer / "lint" / "rules" / "local.yml").resolve()
+    lock_file = (locked_consumer / "rulepack.lock").resolve()
 
-    assert completed.returncode == 0, completed.stderr
-    collect.assert_called_once()
-    exclude.assert_called_once()
+    with (
+        caplog.at_level(logging.INFO),
+        patch.object(
+            Path, "read_text", autospec=True, side_effect=Path.read_text
+        ) as read,
+    ):
+        rules = describe_rules(resolve_config(start=locked_consumer))
+
+    assert [(rule.id, rule.origin, rule.severity, rule.reason) for rule in rules] == [
+        ("sample-error", "lint/rules/local.yml", "error", None),
+        ("sample-error", "team/python-core", None, "replaced by a project rule"),
+    ]
+    read_paths = [Path(call.args[0]).resolve() for call in read.call_args_list]
+    assert read_paths.count(local_rule) == 1
+    assert read_paths.count(lock_file) == 1
+    replacement_logs = [
+        record.getMessage()
+        for record in caplog.records
+        if "replaces the pack check" in record.getMessage()
+    ]
+    assert replacement_logs == [
+        "lint: the repo's check sample-error replaces the pack check"
+    ]
