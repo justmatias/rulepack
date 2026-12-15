@@ -4,8 +4,9 @@ import subprocess
 import sys
 import time
 from enum import IntEnum
+from typing import get_args
 
-from rulepack.config import ConfigError
+from rulepack.config import ConfigError, Severity
 from rulepack.hook import (
     HookPayload,
     find_new_stop_findings,
@@ -31,7 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--notes", action="store_true", help="Show bounded rule notes.")
     parser.add_argument(
         "--min-severity",
-        choices=("error", "warning", "info", "hint"),
+        choices=get_args(Severity),
         default=None,
         help=(
             "Minimum finding severity to report (overrides [hooks].post_edit_severity"

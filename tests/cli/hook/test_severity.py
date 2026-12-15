@@ -13,14 +13,9 @@ from .helpers import QUIET
 
 @pytest.mark.usefixtures("_write_all_severity_target")
 def test_post_edit_reports_only_errors_when_file_has_mixed_severities(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    result = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        notes=True,
-        tool_input={"file_path": "target.py"},
-    )
+    result = run_post_edit(notes=True)
 
     assert result.returncode == 2
     assert "sample-error" in result.stderr
@@ -46,13 +41,12 @@ def test_stop_reports_errors_and_warnings_when_file_has_mixed_severities(
 
 @pytest.mark.usefixtures("_write_repeated_warning_target")
 def test_post_edit_defers_warnings_to_stop_when_no_error_matches(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    post_edit = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        tool_input={"file_path": "target.py"},
-    )
+    post_edit = run_post_edit()
     stop = run_hook(repository=lint_sandbox, event="stop", session_id="defer")
 
     assert (post_edit.returncode, post_edit.stdout, post_edit.stderr) == QUIET
@@ -65,13 +59,10 @@ def test_hooks_stay_silent_while_lint_fails_when_only_low_severities_match(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    post_edit = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        tool_input={"file_path": "target.py"},
-    )
+    post_edit = run_post_edit()
     stop = run_hook(repository=lint_sandbox, event="stop", session_id="low")
     lint = run_rulepack(
         "lint", "--json", "--files", "target.py", working_directory=lint_sandbox
@@ -89,17 +80,14 @@ def test_config_hook_severity_retains_full_feedback_when_set_to_hint(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
     append_sandbox_config: Callable[[str], None],
 ) -> None:
     append_sandbox_config(
         '[hooks]\npost_edit_severity = "hint"\nstop_severity = "hint"\n'
     )
 
-    post_edit = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        tool_input={"file_path": "target.py"},
-    )
+    post_edit = run_post_edit()
     stop = run_hook(repository=lint_sandbox, event="stop", session_id="full")
 
     for result in (post_edit, stop):
@@ -173,6 +161,7 @@ def test_personal_warning_rule_defers_to_stop_when_project_has_no_config(
     user_home: Path,
     violating_target: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     write_user_rule(
         user_home=user_home,
@@ -183,11 +172,7 @@ def test_personal_warning_rule_defers_to_stop_when_project_has_no_config(
     (lint_sandbox / ".rulepack.toml").unlink()
     shutil.rmtree(lint_sandbox / "lint")
 
-    post_edit = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        tool_input={"file_path": violating_target.name},
-    )
+    post_edit = run_post_edit(violating_target.name)
     stop = run_hook(repository=lint_sandbox, event="stop", session_id="personal")
 
     assert (post_edit.returncode, post_edit.stdout, post_edit.stderr) == QUIET
