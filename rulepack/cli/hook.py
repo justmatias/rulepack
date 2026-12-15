@@ -6,12 +6,14 @@ import time
 from enum import IntEnum
 from typing import get_args
 
-from rulepack.config import ConfigError, Severity
+from rulepack.config import Severity
 from rulepack.hook import (
     HookPayload,
     find_new_stop_findings,
     find_post_edit_findings,
 )
+
+from .options import OPERATIONAL_ERRORS
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     except subprocess.TimeoutExpired:
         logger.warning("rulepack hook: timed out (time budget exhausted)")
         return HookExit.QUIET
-    except (ConfigError, OSError, RuntimeError, ValueError) as error:
+    except OPERATIONAL_ERRORS + (OSError, RuntimeError, ValueError) as error:
         logger.warning("rulepack hook: %s", error)
         return HookExit.QUIET
     if not findings:

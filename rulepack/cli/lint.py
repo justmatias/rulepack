@@ -2,11 +2,8 @@ import argparse
 import logging
 from pathlib import Path
 
-import yaml
-
-from rulepack.config import ConfigError, resolve_config
+from rulepack.config import resolve_config
 from rulepack.lint import (
-    ChangedFilesError,
     LintError,
     LintRun,
     OutputFormat,
@@ -19,7 +16,7 @@ from rulepack.lint import (
 from rulepack.rules import find_user_rules
 from rulepack.utils import measure_phase
 
-from .options import add_output_flags
+from .options import OPERATIONAL_ERRORS, add_output_flags
 from .report import report_results
 
 logger = logging.getLogger(__name__)
@@ -127,11 +124,19 @@ def main(
     arguments = parse_arguments(argv)
     if arguments.sarif:
         # A run that fails before the scan must not leave an old report to upload.
-        arguments.sarif.unlink(missing_ok=True)
+        try:
+            arguments.sarif.unlink(missing_ok=True)
+        except OSError as error:
+            logger.error(
+                "rulepack lint: cannot remove SARIF destination '%s': %s",
+                arguments.sarif,
+                error,
+            )
+            return 2
     try:
         run = build_run(arguments, start)
         scan = run_lint_scan(run, user_rules=user_rules)
-    except (LintError, ConfigError, ChangedFilesError, yaml.YAMLError) as error:
+    except OPERATIONAL_ERRORS as error:
         logger.error("rulepack lint: %s", error)
         return 2
     report_results(command="lint", results={"scan": scan}, output=run.output)

@@ -21,6 +21,7 @@ from rulepack.config import (
     StrictModel,
     resolve_config,
 )
+from rulepack.errors import OperationalError
 from rulepack.packs import (
     SourceArgument,
     add_packs,
@@ -44,7 +45,7 @@ REPOS_END = re.compile(r"^(?:[^\s#-][^:]*:|\.\.\.(?:\s|$))")
 LIST_ITEM = re.compile(r"^(?P<indent>\s*)-\s")
 
 
-class InitError(Exception):
+class InitError(OperationalError):
     pass
 
 

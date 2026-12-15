@@ -4,24 +4,22 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-import yaml
-
-from rulepack.config import CONFIG_FILE_NAME, LOCK_FILE_NAME, ConfigError, find_git_root
+from rulepack.config import CONFIG_FILE_NAME, LOCK_FILE_NAME, find_git_root
+from rulepack.errors import OperationalError
 from rulepack.init import (
     POE_TASKS_FILE,
     PRE_COMMIT_CONFIG,
     PYPROJECT,
     WORKFLOW,
-    InitError,
     InitOptions,
     PlannedFile,
     build_plan,
     lock_init_sources,
     write_plan,
 )
-from rulepack.lint import LintError, OutputFormat, lint_project
+from rulepack.lint import OutputFormat, lint_project
 
-from .options import add_source_option, parse_pack_argument
+from .options import OPERATIONAL_ERRORS, add_source_option, parse_pack_argument
 from .report import report_results
 
 logger = logging.getLogger(__name__)
@@ -144,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
             ),
             choose_checks_dir=lambda: choose_checks_dir(arguments),
         )
-    except InitError as error:
+    except OperationalError as error:
         logger.error("rulepack init: %s", error)
         return 2
     logger.info("init: plan for %s", root)
@@ -168,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     logger.info("init: done; running rulepack lint on the new layout")
     try:
         scan = lint_project(start=root)
-    except (LintError, ConfigError, yaml.YAMLError) as error:
+    except OPERATIONAL_ERRORS as error:
         logger.error("rulepack lint: %s", error)
         return 2
     report_results(command="lint", results={"scan": scan}, output=OutputFormat.TEXT)
