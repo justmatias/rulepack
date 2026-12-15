@@ -1,4 +1,6 @@
 :root {
+  --sl-font: "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --sl-font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --sl-color-accent-low: #382c62;
   --sl-color-accent: #9371ef;
   --sl-color-accent-high: #c0aaff;
