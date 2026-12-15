@@ -1,6 +1,7 @@
 import importlib.metadata
 import importlib.resources
 import logging
+import os
 import re
 import tomllib
 from collections.abc import Callable
@@ -20,7 +21,14 @@ from rulepack.config import (
     StrictModel,
     resolve_config,
 )
-from rulepack.packs import SourceArgument, configure_sources, group_selected_packs
+from rulepack.packs import (
+    SourceArgument,
+    add_packs,
+    configure_sources,
+    group_selected_packs,
+    lock_project_sources,
+)
+from rulepack.utils import write_text_atomically
 
 logger = logging.getLogger(__name__)
 
@@ -302,3 +310,35 @@ def build_plan(
     if options.poe:
         plan.append(plan_poe_tasks(root))
     return plan
+
+
+def write_plan(plan: list[PlannedFile]) -> None:
+    for planned in plan:
+        if planned.action == "exists, skipped":
+            continue
+        planned.path.parent.mkdir(parents=True, exist_ok=True)
+        write_text_atomically(
+            path=planned.path.resolve(),
+            text=planned.content.replace("\n", os.linesep),
+            creation_mode=0o666,
+        )
+
+
+def lock_init_sources(
+    *, root: Path, packs: list[PackReference], sources: list[SourceArgument]
+) -> None:
+    if packs:
+        add_packs(
+            config=resolve_config(start=root),
+            references=packs,
+            arguments=sources,
+        )
+    elif sources:
+        # Keep pins already in rulepack.lock so a rerun after a failed fetch
+        # finishes the lock instead of skipping it.
+        logger.info("init: locking the sources in rulepack.lock")
+        config = resolve_config(start=root)
+        lock = lock_project_sources(config=config)
+        logger.info(
+            "packs: locked %d source(s) in %s", len(lock.sources), config.lock_file
+        )

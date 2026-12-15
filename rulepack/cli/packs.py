@@ -4,61 +4,23 @@ import logging
 import sys
 from pathlib import Path
 
-from pydantic import Field
-
-from rulepack.config import (
-    ConfigError,
-    GitSource,
-    ResolvedConfig,
-    StrictModel,
-    resolve_config,
-)
+from rulepack.config import resolve_config
 from rulepack.packs import (
-    Lock,
+    SourceDescription,
     add_packs,
-    configure_sources,
-    load_manifest,
+    describe_configured_sources,
+    describe_sources,
     lock_project_sources,
-    lock_sources,
-    plan_source_lock,
+    preview_source_updates,
     read_lock,
     remove_packs,
-    render_update_preview,
-    resolve_source,
+    select_git_sources,
     upgrade_sources,
 )
 
 from .options import add_source_option, parse_pack_argument
 
 logger = logging.getLogger(__name__)
-
-
-class SourceDescription(StrictModel):
-    git: str | None = None
-    ref: str | None = None
-    path: str | None = None
-    commit: str | None
-    packs: dict[str, list[str]] = Field(
-        description="Each pack's check ids, by pack name."
-    )
-
-
-def describe_sources(
-    config: ResolvedConfig, lock: Lock
-) -> dict[str, SourceDescription]:
-    described: dict[str, SourceDescription] = {}
-    for name, source in sorted(config.values.sources.items()):
-        resolved = resolve_source(name=name, source=source, lock=lock)
-        manifest = load_manifest(resolved.root)
-        described[name] = SourceDescription(
-            **source.model_dump(mode="json"),
-            commit=resolved.commit,
-            packs={
-                pack: list(manifest.packs[pack].checks)
-                for pack in sorted(manifest.packs)
-            },
-        )
-    return described
 
 
 def print_sources(described: dict[str, SourceDescription]) -> None:
@@ -71,20 +33,6 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
         sys.stdout.write(f"{name}: {origin}\n")
         for pack, checks in source.packs.items():
             sys.stdout.write(f"  {name}/{pack}: {', '.join(checks) or '(no checks)'}\n")
-
-
-def select_git_sources(
-    config: ResolvedConfig, names: list[str]
-) -> dict[str, GitSource]:
-    """The named git sources, or every git source when none is named."""
-    git_sources = {
-        name: source
-        for name, source in config.values.sources.items()
-        if isinstance(source, GitSource)
-    }
-    if unknown := sorted(set(names) - git_sources.keys()):
-        raise ConfigError(f"no git source named {', '.join(unknown)}")
-    return {name: git_sources[name] for name in names or git_sources}
 
 
 def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
@@ -138,17 +86,7 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
                 config=config, references=arguments.packs, arguments=arguments.source
             )
         else:
-            configured = configure_sources(config, arguments.source)
-            configured.values.sources = {
-                source.name: configured.values.sources[source.name]
-                for source in arguments.source
-            }
-            lock = lock_sources(
-                config=configured,
-                update=set(),
-                previous=read_lock(config.lock_file),
-            )
-            print_sources(describe_sources(configured, lock))
+            print_sources(describe_configured_sources(config, arguments.source))
         return 0
     if arguments.command == "remove":
         remove_packs(config, arguments.packs)
@@ -170,24 +108,14 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
         )
         return 0
     is_update = arguments.command == "update"
-    update = set(select_git_sources(config, arguments.sources)) if is_update else set()
-    selected_only = is_update and bool(arguments.sources)
     if is_update and arguments.dry_run:
-        planned = plan_source_lock(
-            config=config, update=update, selected_only=selected_only
-        )
-        sys.stdout.write(
-            render_update_preview(
-                config=config,
-                sources=update,
-                previous=planned.previous,
-                proposed=planned.lock,
-                proposed_packs=planned.proposed_packs,
-            )
-        )
+        sys.stdout.write(preview_source_updates(config=config, names=arguments.sources))
         return 0
+    update = set(select_git_sources(config, arguments.sources)) if is_update else set()
     lock = lock_project_sources(
-        config=config, update=update, selected_only=selected_only
+        config=config,
+        update=update,
+        selected_only=is_update and bool(arguments.sources),
     )
     logger.info("packs: locked %d source(s) in %s", len(lock.sources), config.lock_file)
     return 0
