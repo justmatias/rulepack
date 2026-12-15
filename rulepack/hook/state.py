@@ -45,7 +45,7 @@ def normalize_file_key(path: str | Path, *, root: Path) -> str:
             return resolved.relative_to(root.resolve()).as_posix()
         except ValueError:
             return resolved.as_posix()
-    return candidate.as_posix()
+    return candidate.as_posix().replace("\\", "/")
 
 
 def finding_key(finding: Finding) -> str:
