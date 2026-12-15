@@ -19,25 +19,6 @@ def make_finding(severity: str | None, *, rule: str = "rule") -> Finding:
     )
 
 
-def build_finding(
-    *,
-    file: str = "src/service.py",
-    line: int = 1,
-    rule: str = "no-print",
-    message: str = "Use logging instead of print.",
-) -> Finding:
-    return Finding(
-        file=file,
-        line=line,
-        rule=rule,
-        severity="warning",
-        message=message,
-        column=1,
-        end_line=line,
-        end_column=9,
-    )
-
-
 class GeneratedPatch(BaseModel):
     text: str = Field(description="An apply_patch command.")
     edited_paths: list[str] = Field(

@@ -1,8 +1,38 @@
+import os
 from pathlib import Path
 
 import pytest
+from polyfactory.factories.pydantic_factory import ModelFactory
+from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.config import Severity
+from rulepack.engine import Finding
+from rulepack.hook.state import STATE_FILE_PREFIX
+
+
+@register_fixture
+class FindingFactory(ModelFactory[Finding]):
+    __model__ = Finding
+    file = "src/service.py"
+    severity = "warning"
+
+
+@pytest.fixture
+def repo_root(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    root.mkdir()
+    return root
+
+
+@pytest.fixture
+def stale_state_files(tmp_path: Path) -> list[Path]:
+    created: list[Path] = []
+    for index in range(5):
+        candidate = tmp_path / f"{STATE_FILE_PREFIX}{index}.json"
+        candidate.write_text("{}", encoding="utf-8")
+        os.utime(candidate, (1000 + index, 1000 + index))
+        created.append(candidate)
+    return created
 
 
 @pytest.fixture

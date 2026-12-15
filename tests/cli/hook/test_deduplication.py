@@ -6,74 +6,42 @@ import pytest
 
 from .helpers import QUIET
 
-EXTRA_RULE = """\
-id: sample-eval
-language: Python
-severity: warning
-message: Avoid eval
-rule:
-  pattern: eval($$$)
-"""
 
-
+@pytest.mark.usefixtures("_write_sample_eval_rule")
 def test_post_edit_and_stop_deduplicate_when_findings_change_across_edits(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    two_finding_target: Path,
     bare_except_source: str,
 ) -> None:
-    (lint_sandbox / "lint" / "rules" / "sample-eval.yml").write_text(
-        EXTRA_RULE, encoding="utf-8"
-    )
-    target = lint_sandbox / "target.py"
-
     # A + B
-    target.write_text(bare_except_source + "print(1)\n", encoding="utf-8")
-    first = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        min_severity="warning",
-        session_id="seq",
-        tool_input={"file_path": "target.py"},
-    )
+    first = run_session_post_edit(session_id="seq")
     assert first.returncode == 2
     assert "sample-error" in first.stderr
     assert "sample-warning" in first.stderr
 
     # A + B + C
-    target.write_text(bare_except_source + "print(1)\neval('1')\n", encoding="utf-8")
-    second = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        min_severity="warning",
-        session_id="seq",
-        tool_input={"file_path": "target.py"},
+    two_finding_target.write_text(
+        bare_except_source + "print(1)\neval('1')\n", encoding="utf-8"
     )
+    second = run_session_post_edit(session_id="seq")
     assert second.returncode == 2
     assert "sample-eval" in second.stderr
     assert "sample-error" not in second.stderr
     assert "sample-warning" not in second.stderr
 
     # A + C (B removed) -> silence
-    target.write_text(bare_except_source + "eval('1')\n", encoding="utf-8")
-    third = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        min_severity="warning",
-        session_id="seq",
-        tool_input={"file_path": "target.py"},
-    )
+    two_finding_target.write_text(bare_except_source + "eval('1')\n", encoding="utf-8")
+    third = run_session_post_edit(session_id="seq")
     assert (third.returncode, third.stdout, third.stderr) == QUIET
 
     # A + B + C (B reintroduced) -> emit B only
-    target.write_text(bare_except_source + "print(1)\neval('1')\n", encoding="utf-8")
-    fourth = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        min_severity="warning",
-        session_id="seq",
-        tool_input={"file_path": "target.py"},
+    two_finding_target.write_text(
+        bare_except_source + "print(1)\neval('1')\n", encoding="utf-8"
     )
+    fourth = run_session_post_edit(session_id="seq")
     assert fourth.returncode == 2
     assert "sample-warning" in fourth.stderr
     assert "sample-error" not in fourth.stderr
@@ -86,96 +54,51 @@ def test_post_edit_and_stop_deduplicate_when_findings_change_across_edits(
 
 def test_post_edit_suppresses_repeats_when_lines_shift_or_occurrences_repeat(
     *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    two_warning_target: Path,
 ) -> None:
-    target = lint_sandbox / "target.py"
-    target.write_text("print(1)\nprint(2)\n", encoding="utf-8")
-    first = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        min_severity="warning",
-        session_id="lines",
-        tool_input={"file_path": "target.py"},
-    )
+    first = run_session_post_edit(session_id="lines")
     assert first.returncode == 2
     assert len(first.stderr.splitlines()) == 2
 
     # Shift lines down without changing findings -> silence
-    target.write_text("\n\n\nprint(1)\nprint(2)\n", encoding="utf-8")
-    shifted = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        min_severity="warning",
-        session_id="lines",
-        tool_input={"file_path": "target.py"},
-    )
+    two_warning_target.write_text("\n\n\nprint(1)\nprint(2)\n", encoding="utf-8")
+    shifted = run_session_post_edit(session_id="lines")
     assert (shifted.returncode, shifted.stdout, shifted.stderr) == QUIET
 
     # Remove one occurrence -> silence
-    target.write_text("\n\n\nprint(2)\n", encoding="utf-8")
-    reduced = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        min_severity="warning",
-        session_id="lines",
-        tool_input={"file_path": "target.py"},
-    )
+    two_warning_target.write_text("\n\n\nprint(2)\n", encoding="utf-8")
+    reduced = run_session_post_edit(session_id="lines")
     assert (reduced.returncode, reduced.stdout, reduced.stderr) == QUIET
 
     # Reintroduce second occurrence -> emits only the new one
-    target.write_text("\n\n\nprint(2)\nprint(3)\n", encoding="utf-8")
-    reintroduced = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        min_severity="warning",
-        session_id="lines",
-        tool_input={"file_path": "target.py"},
-    )
+    two_warning_target.write_text("\n\n\nprint(2)\nprint(3)\n", encoding="utf-8")
+    reintroduced = run_session_post_edit(session_id="lines")
     assert reintroduced.returncode == 2
     assert len(reintroduced.stderr.splitlines()) == 1
 
 
+@pytest.mark.usefixtures("_write_two_warning_files")
 def test_post_edit_preserves_state_when_scan_is_partial_or_times_out(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
     append_sandbox_config: Callable[[str], None],
 ) -> None:
-    (lint_sandbox / "a.py").write_text("print(1)\n", encoding="utf-8")
-    (lint_sandbox / "b.py").write_text("print(2)\n", encoding="utf-8")
-
-    first = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        min_severity="warning",
-        session_id="partial",
-        tool_input={"file_path": "a.py"},
-    )
+    first = run_session_post_edit(session_id="partial", file_path="a.py")
     assert first.returncode == 2
     assert "a.py" in first.stderr
 
     # Editing b.py must not clear a.py's reported state
-    second = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        min_severity="warning",
-        session_id="partial",
-        tool_input={"file_path": "b.py"},
-    )
+    second = run_session_post_edit(session_id="partial", file_path="b.py")
     assert second.returncode == 2
     assert "b.py" in second.stderr
 
     # Timeout must not clear state
     original_config = (lint_sandbox / ".rulepack.toml").read_text(encoding="utf-8")
     append_sandbox_config("[hooks]\ntimeout = 0.000001\n")
-    timed_out = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        min_severity="warning",
-        session_id="partial",
-        tool_input={"file_path": "a.py"},
-    )
+    timed_out = run_session_post_edit(session_id="partial", file_path="a.py")
     assert timed_out.returncode == 0
     assert "timed out" in timed_out.stderr
 
