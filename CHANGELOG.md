@@ -2,6 +2,31 @@
 
 <!-- version list -->
 
+## v0.33.0 (2026-12-15)
+
+### Documentation
+
+- Map Rulepack architecture for contributors
+  ([#418](https://github.com/justmatias/rulepack/pull/418),
+  [`1c7ce77`](https://github.com/justmatias/rulepack/commit/1c7ce773435e21dbd19c5ebaeaed6804c2db9f51))
+
+### Features
+
+- **hooks**: Filter agent feedback by severity and hook event
+  ([#360](https://github.com/justmatias/rulepack/pull/360),
+  [`52ba266`](https://github.com/justmatias/rulepack/commit/52ba266dc32d1e2a41cbb36dfa253c0fbba4983b))
+
+### Refactoring
+
+- **hooks**: Derive severity choices and reuse post-edit fixture
+  ([#360](https://github.com/justmatias/rulepack/pull/360),
+  [`52ba266`](https://github.com/justmatias/rulepack/commit/52ba266dc32d1e2a41cbb36dfa253c0fbba4983b))
+
+- **verify**: Keep scan-only options out of verification
+  ([#419](https://github.com/justmatias/rulepack/pull/419),
+  [`fd2b745`](https://github.com/justmatias/rulepack/commit/fd2b745a934fdce75db9eac6c07e814798acd8aa))
+
+
 ## v0.32.2 (2026-12-15)
 
 ### Bug Fixes
