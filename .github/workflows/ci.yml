@@ -192,6 +192,19 @@ jobs:
       - name: Build documentation
         run: uv run poe docs
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+
+      - name: Build website and validate links
+        working-directory: website
+        run: |
+          npm ci
+          npm run build
+          npm test
+
   # The CLI must behave the same on every OS.
   portability:
     name: Portability (${{ matrix.os }})

@@ -1,13 +1,14 @@
 <h1 align="center">rulepack</h1>
 
 <p align="center">
+  <strong>Review once. Enforce it everywhere.</strong><br>
   Run <a href="https://ast-grep.github.io/">ast-grep</a> checks from shared, versioned rule packs in any repository—on the command line, in pre-commit, in CI, and inside coding agents as they edit.
 </p>
 
 <p align="center">
   <a href="https://pypi.org/project/rulepack/"><img alt="PyPI" src="https://img.shields.io/pypi/v/rulepack"></a>
   <a href="https://github.com/justmatias/rulepack/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/justmatias/rulepack/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://github.com/justmatias/rulepack/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+  <a href="https://github.com/justmatias/rulepack/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-c0aaff"></a>
 </p>
 
 <p align="center">

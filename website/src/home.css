@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+body {
+  --iris: #c0aaff;
+  background: radial-gradient(ellipse at 78% 35%, #302453, transparent 48%), #100f20;
+  color: #f9f6ff;
+  font-family: Arial, sans-serif;
+  max-width: 1230px;
+  margin: auto;
+  padding: 0 5%;
+}
+header { height: 88px; }
+.brand { font-size: 25px; font-weight: 700; letter-spacing: -.06em; }
+nav, footer { font-size: 15px; }
+a:hover, button:hover { color: var(--iris); }
+.hero { padding: clamp(44px, 7vw, 108px) 0; }
+.label { color: var(--iris); font: 12px monospace; letter-spacing: .12em; text-transform: uppercase; }
+h1 { margin: 24px 0; font-size: clamp(43px, 5.7vw, 78px); line-height: .99; letter-spacing: -.065em; font-weight: 650; }
+em { color: var(--iris); font-style: normal; }
+.intro, .step p, footer { color: #c4bdd8; line-height: 1.6; }
+.intro { margin-bottom: 32px; font-size: 18px; max-width: 460px; }
+.primary { background: var(--iris); color: #100f20; padding: 14px 20px; border-radius: 9px; font-weight: 700; }
+.primary:hover { background: white; color: #100f20; }
+.terminal { background: #100d19; border: 1px solid #51476b; border-radius: 16px; box-shadow: 0 28px 60px #0004; font: clamp(13px, 1.2vw, 16px)/1.9 monospace; }
+.bar { padding: 14px 22px; color: #c4bdd8; background: #211c34; border-radius: 16px 16px 0 0; font-size: 12px; }
+.pane { padding: clamp(16px, 2.3vw, 32px); border-top: 1px solid #37314b; }
+code { white-space: pre-wrap; }
+code span { color: #998fb3; }
+b, button, .terminal:has([aria-pressed=true]) #result p { color: var(--iris); }
+strong { font-weight: normal; color: #ffdc94; }
+#result { margin: 16px 0 24px; color: #ded9ec; }
+#result p { color: #ff9ea9; }
+button { border-bottom: 1px dashed; }
+h2 { font-size: 23px; font-weight: bold; margin: 14px 0 6px; letter-spacing: -.04em; }

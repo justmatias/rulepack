@@ -1,0 +1,81 @@
+---
+import '../home.css';
+const repo = 'https://github.com/justmatias/rulepack';
+const steps = [
+  ['Write a check', 'Match a code pattern with ast-grep and explain how to fix it.', 'own-checks'],
+  ['Share a pack', 'Group checks in a Git repository and pin a version in each project.', 'writing-a-pack'],
+  ['Run it everywhere', 'Give developers and coding agents the same feedback before review.', 'agent-hooks'],
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Turn recurring review comments into versioned ast-grep checks for your editor, coding agents and CI." />
+    <link rel="icon" href="/mark.svg" />
+    <title>rulepack — Shared checks for your codebase</title>
+  </head>
+  <body>
+    <header class="flex items-center justify-between">
+      <a class="brand flex items-center gap-2" href="/"><img src="/mark.svg" width="32" height="32" alt="" />rulepack</a>
+      <nav class="flex gap-5 sm:gap-9">
+        <a href="/overview/">Docs</a><a class="hidden sm:inline" href="/reference/">Reference</a><a href={repo}>GitHub ↗</a>
+      </nav>
+    </header>
+    <main>
+      <section class="hero grid items-center gap-12 lg:grid-cols-2">
+        <div>
+          <p class="label">Shared checks for your codebase</p>
+          <h1>Review once.<br/><em>Enforce it<br class="hidden lg:block"/> everywhere.</em></h1>
+          <p class="intro">Turn recurring review comments into versioned ast-grep checks. Run them in pre-commit, GitHub Actions and coding agent hooks.</p>
+          <div class="flex flex-wrap items-center gap-6">
+            <a class="primary" href="/getting-started/">Get started &nbsp; →</a>
+            <a href="/overview/">Read the docs</a>
+          </div>
+        </div>
+        <div class="terminal">
+          <div class="bar flex items-center justify-between"><span>● ● ●</span>app.py<span>Python</span></div>
+          <div class="pane">
+            <code><span id="imports" hidden>01  <b>import</b> logging<br/>02<br/></span><span id="line">01</span>  <strong id="snippet">print("Ready")</strong></code>
+          </div>
+          <div class="pane">
+            <code><b>$</b> rulepack lint</code>
+            <div aria-live="polite" id="result">
+              <p>× &nbsp; no-print</p>Use logging instead of print.
+            </div>
+            <button type="button" class="cursor-pointer" aria-pressed="false">Show fix →</button>
+          </div>
+        </div>
+      </section>
+      <section aria-label="How it works" class="grid gap-8 border-t border-white/15 py-12 md:grid-cols-3">
+        {steps.map(([title, description, slug], index) => (
+          <a href={'/' + slug + '/'} class="step">
+            <span class="label">0{index + 1} /</span>
+            <h2>{title} ↗</h2>
+            <p>{description}</p>
+          </a>
+        ))}
+      </section>
+    </main>
+    <footer class="flex flex-wrap justify-between gap-4 border-t border-white/15 py-8">
+      <span>rulepack · MIT license</span>
+      <div class="flex gap-6"><a href="/changelog/">Changelog</a><a href="https://pypi.org/project/rulepack/">PyPI ↗</a></div>
+    </footer>
+    <script>
+      const button = document.querySelector('button')!;
+      const snippet = document.querySelector('#snippet')!;
+      const result = document.querySelector('#result')!;
+      const violation = result.innerHTML;
+      button.addEventListener('click', () => {
+        const fixed = button.getAttribute('aria-pressed') !== 'true';
+        button.setAttribute('aria-pressed', String(fixed));
+        button.textContent = fixed ? 'Show violation ↺' : 'Show fix →';
+        document.querySelector('#imports')!.toggleAttribute('hidden', !fixed);
+        document.querySelector('#line')!.textContent = fixed ? '03' : '01';
+        snippet.textContent = fixed ? 'logging.info("Ready")' : 'print("Ready")';
+        result.innerHTML = fixed ? '<p>✓ &nbsp; no-print</p>No violations found.' : violation;
+      });
+    </script>
+  </body>
+</html>

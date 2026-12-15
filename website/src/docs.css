@@ -1,0 +1,11 @@
+:root {
+  --sl-color-accent-low: #382c62;
+  --sl-color-accent: #9371ef;
+  --sl-color-accent-high: #c0aaff;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #eee8ff;
+  --sl-color-accent: #6236bc;
+  --sl-color-accent-high: #41207e;
+}
+.site-title { letter-spacing: -0.05em; font-weight: 750; }

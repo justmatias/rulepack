@@ -51,6 +51,10 @@ including when findings fail lint. GitHub runs CodeQL separately.
 
 Run `uv run poe docs` for a strict build or `uv run poe docs-serve` for a live preview.
 
+The Astro website and Read the Docs share the Markdown in `docs/`. Edit those
+files directly. The website generates Starlight pages at startup. Restart the
+dev server after editing Markdown. See [website setup](../website/README.md).
+
 ## Commits and pull request titles
 
 Commit subjects and pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/): `type(scope)!: summary`, in the imperative mood, at most 72 characters, with no trailing period. The `commit-msg` hook runs [commitlint](https://commitlint.js.org/) with [`.commitlintrc.yaml`](../.commitlintrc.yaml) on each commit message, and the `PR title` workflow runs the same hook on the title. If you cloned before the hook existed, run `uv run pre-commit install` again.
