@@ -1,54 +1,245 @@
-<div align="center">
+<h1 align="center">rulepack</h1>
 
-# rulepack
+<p align="center">
+  Run <a href="https://ast-grep.github.io/">ast-grep</a> checks from shared, versioned rule packs in any repository—on the command line, in pre-commit, in CI, and inside coding agents as they edit.
+</p>
 
-**Run ast-grep checks from shared, versioned rule packs in any repo.**
+<p align="center">
+  <a href="https://pypi.org/project/rulepack/"><img alt="PyPI" src="https://img.shields.io/pypi/v/rulepack"></a>
+  <a href="https://github.com/justmatias/rulepack/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/justmatias/rulepack/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="https://github.com/justmatias/rulepack/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
 
-[![PyPI](https://img.shields.io/pypi/v/rulepack)](https://pypi.org/project/rulepack/)
-[![CI](https://github.com/justmatias/rulepack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/justmatias/rulepack/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/justmatias/rulepack/blob/main/LICENSE)
+<p align="center">
+  <a href="#quick-start">Quick start</a> |
+  <a href="#example">Example</a> |
+  <a href="#how-it-works">How it works</a> |
+  <a href="#trust-model">Trust model</a> |
+  <a href="#scope-and-limits">Scope and limits</a> |
+  <a href="https://rulepack.readthedocs.io/">Docs</a> |
+  <a href="https://github.com/justmatias/rulepack/blob/main/CHANGELOG.md">Changelog</a>
+</p>
 
-[Documentation](https://rulepack.readthedocs.io/) · [Getting started](https://rulepack.readthedocs.io/en/latest/getting-started/) · [Reference](https://rulepack.readthedocs.io/en/latest/reference/) · [Changelog](https://github.com/justmatias/rulepack/blob/main/CHANGELOG.md)
+> **Try rulepack and help shape it.** If you are tired of repeating the same review comments to coding agents, point rulepack at a pack source or a few of your own ast-grep checks and let it catch them before you see the diff.
+>
+> If you hit a bug, a rough edge, or a workflow that doesn't fit cleanly, [open an issue](https://github.com/justmatias/rulepack/issues/new/choose) (or ask your coding agent to file one) with a small reproducer.
+>
+> [Changelog](https://github.com/justmatias/rulepack/blob/main/CHANGELOG.md) | [Contributing](https://github.com/justmatias/rulepack/blob/main/.github/CONTRIBUTING.md) | [Issues](https://github.com/justmatias/rulepack/issues)
 
-</div>
+---
 
-## Why
+Agents write more of the code now, and reviewing it often means repeating the same corrections: a naming habit, a test layout, an exception style. Prose rules in Markdown help, but an agent follows them only some of the time. rulepack turns those preferences into static, deterministic [ast-grep](https://ast-grep.github.io/) checks configured in `.rulepack.toml` and pinned in `rulepack.lock`, so a broken rule fails the same way every time and the agent fixes it before you see the diff.
 
-Agents write more of the code now, and reviewing it means correcting the same preferences again and again: a naming habit, a test layout, an exception style. If an agent writes the code and you review it, it should write the code the way you would.
-
-Prose rules in Markdown help, but an agent follows them only some of the time. rulepack turns those preferences into static, deterministic checks wherever a check can express them, so a broken rule fails the same way every time and the agent fixes it before you see the diff.
-
-## Features
-
-- **Shared packs.** Write checks once in a git repo or folder with a `packs.toml`, and select them from any repo.
-- **Pinned.** `rulepack.lock` pins each source to a commit, so a check changes only when you upgrade it.
-- **Runs everywhere.** The same checks run in `rulepack lint`, pre-commit, GitHub Actions and coding agent hooks.
-- **Your own checks too.** Keep ast-grep rules that only one repo needs next to the packs.
+- **Share and pin checks.** Write checks once in a Git repo or local folder with a `packs.toml`, select them in `.rulepack.toml`, and lock each Git source to an exact commit in `rulepack.lock`.
+- **Scan deterministically.** `rulepack lint` runs ast-grep rules with zero LLM calls on the CLI, in pre-commit, and in CI—supporting `--changed`, `--files`, JSON, and SARIF 2.1.0 output.
+- **Catch violations as agents edit.** `rulepack hook post-edit` and `rulepack hook stop` feed findings back to Claude Code, Codex, and Cursor while they work.
+- **Test the checks themselves.** `rulepack test` runs ast-grep rule tests, verifies invalid fixtures still fire, and validates `packs.toml` manifests.
 
 ## Quick start
 
-Install with [uv](https://docs.astral.sh/uv/), then, from your repository root, point rulepack at a pack source and select its packs:
+1. **Install rulepack** (requires Python 3.12+ and Git; bundles `ast-grep`):
+
+   ```bash
+   uv tool install rulepack
+   ```
+
+2. **Initialize your repository** from the repo root by pointing at a pack source and selecting its packs. A source is any Git repo or folder with a `packs.toml`, at a tag, branch, or commit. Replace the source URL, ref, and pack names below with ones from a pack source you trust:
+
+   ```bash
+   rulepack init --source team=https://github.com/your-org/rules@v1.0.0 \
+     --pack team/python-core --pack team/testing \
+     --pre-commit --ci github
+   ```
+
+   `init` previews its plan and asks before writing `.rulepack.toml`, pinning the source in `rulepack.lock`, adding hooks to `.pre-commit-config.yaml`, creating `.github/workflows/rulepack.yml`, and running `rulepack lint`. To inspect a source's packs before selecting any, run `rulepack packs add --source NAME=URL@REF`.
+
+3. **Enable pre-commit hooks and commit the setup:**
+
+   ```bash
+   pre-commit install
+   git add .rulepack.toml rulepack.lock .pre-commit-config.yaml .github/workflows/rulepack.yml
+   git commit -m "ci: run rulepack checks"
+   ```
+
+### Agent hooks
+
+To show findings to a coding agent while it works, wire `rulepack hook post-edit` and `rulepack hook stop` into your agent's hook config (`.claude/settings.json` for Claude Code, `.codex/hooks.json` for Codex, or `.cursor/hooks.json` for Cursor). Add `--notes` to include one rule author note per rule ID.
+
+Personal ast-grep rules in `~/.config/rulepack/lint/rules/` run automatically in agent hooks across every repo, even without a `.rulepack.toml`, while project rules with the same ID take precedence. See [Agent hooks](https://rulepack.readthedocs.io/en/latest/agent-hooks/) for copy-paste configs and hook behavior.
+
+<details>
+<summary>Other install and setup methods (uvx, pip, repo-only checks)</summary>
+
+**Run without installing:**
 
 ```bash
-uv tool install rulepack
-rulepack init --source NAME=URL@REF --pack NAME/PACK --pre-commit --ci github
-pre-commit install
+uvx rulepack lint
 ```
 
-A source is any git repo or folder with a `packs.toml`, at a tag, branch or commit. In this example, replace the source URL, ref and pack names with ones offered by a pack source you trust:
+**Install with pip:**
 
 ```bash
-rulepack init --source team=https://github.com/your-org/rules@v1.0.0 \
-  --pack team/python-core --pack team/testing --pre-commit --ci github
+pip install rulepack
 ```
 
-`init` writes `.rulepack.toml`, pins the source in `rulepack.lock`, adds the pre-commit hooks and a GitHub Actions workflow, then runs `rulepack lint`. Commit the files it wrote. To see a source's packs before you choose, run `rulepack packs add --source NAME=URL@REF`.
+**Repo-only checks (no shared source yet):**
 
-No source yet? [Write a pack](https://rulepack.readthedocs.io/en/latest/writing-a-pack/) or keep [checks in your repo](https://rulepack.readthedocs.io/en/latest/own-checks/).
+```bash
+rulepack init --checks-dir lint
+```
+
+This creates `lint/rules/` and `lint/rule-tests/` for checks that only this repository needs. See [Write checks for your repo](https://rulepack.readthedocs.io/en/latest/own-checks/) or [Write a pack](https://rulepack.readthedocs.io/en/latest/writing-a-pack/).
+
+</details>
+
+## Example
+
+A repository can combine shared packs with repo-local checks in `.rulepack.toml`:
+
+```toml
+packs = ["team/python-core"]
+checks_dir = "lint"
+
+[sources.team]
+git = "https://github.com/your-org/rules"
+ref = "v1.0.0"
+```
+
+A repo-local check in `lint/rules/no-print.yml` forbids `print()` calls and explains what to use instead:
+
+```yaml
+id: no-print
+language: python
+severity: error
+message: Use logging instead of print.
+note: Replace print() with logger.info() or logger.debug().
+rule:
+  pattern: print($$$ARGS)
+```
+
+An edit in `app.py` calls `print()`:
+
+```python
+def start() -> None:
+    print("server ready")
+```
+
+`rulepack lint` reports the violation, shows the rule note, and exits non-zero:
+
+```console
+$ rulepack lint
+lint: running scan
+error[no-print]: Use logging instead of print.
+  ┌─ app.py:2:5
+  │
+2 │     print("server ready")
+  │     ^^^^^^^^^^^^^^^^^^^^^
+  │
+  = Replace print() with logger.info() or logger.debug().
+
+Error: 1 error(s) found in code.
+Help: Scan succeeded and found error level diagnostics in the codebase.
+lint: scan FAILED
+$ echo $?
+1
+```
+
+<details>
+<summary>What an agent sees after editing (<code>rulepack hook post-edit --notes</code>)</summary>
+
+```console
+$ rulepack hook post-edit --notes
+app.py:2:5-2:26: no-print: Use logging instead of print.
+no-print note: Replace print() with logger.info() or logger.debug().
+$ echo $?
+2
+```
+
+Claude Code and Codex pass stderr back to the model when a hook exits `2`, so the agent fixes the violation before you review the diff.
+
+</details>
+
+`rulepack lint` never edits `rulepack.lock` and fails if a source is unlocked or mismatched. See [Trust model](#trust-model).
+
+## How it works
+
+The day-to-day workflow is three commands:
+
+1. **Configure and lock:** `.rulepack.toml` declares sources, selected `<source>/<pack>` packs, overrides, and optional local checks; `rulepack packs add` / `rulepack packs lock` pin every Git source to its exact commit in `rulepack.lock`.
+2. **Scan everywhere:** `rulepack lint` resolves the active rule set from cached pack commits and local rules, then runs `ast-grep scan`—locally, in pre-commit, in CI, or via agent hooks.
+3. **Test and upgrade:** `rulepack test` runs rule tests, invalid fixtures, and `packs.toml` validation; `rulepack packs upgrade` moves sources to newer versions with a rule diff and aborts without writing if any selected pack fails to build.
+
+### Rule layers
+
+rulepack layers repo-local checks, pack overrides, selected packs, and optional personal hook rules on top of `ast-grep`:
+
+```text
+┌────────────────────────────────────────────────────────────────────────────┐
+│  Repo-local checks   <checks_dir>/rules/ (default: lint/rules/)            │
+│  Repo-specific ast-grep rules; replaces a pack check with the same ID      │
+└────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────┐
+│  Pack overrides   .rulepack.toml [pack_overrides]                          │
+│  Disable specific pack check IDs or adjust their severity                  │
+└────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────┐
+│  Selected packs   <source>/<pack> via rulepack.lock or local path source   │
+│  Versioned, pinned rule packs fetched into the local source cache          │
+└────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────┐
+│  Personal rules   ~/.config/rulepack/lint/rules/                           │
+│  Agent hooks only; active project rules with the same ID take precedence   │
+└────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────┐
+│  Engine   ast-grep (bundled via ast-grep-cli)                              │
+│  Deterministic AST scanning, rule tests, JSON details, and SARIF 2.1.0     │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Concept | Files / Syntax | Role |
+| --- | --- | --- |
+| **Check** | `<checks_dir>/rules/*.yml` | An ast-grep YAML rule with an `id` that matches a code pattern and reports a diagnostic. |
+| **Rule test** | `<checks_dir>/rule-tests/*.yml` | A YAML test file listing `valid` and `invalid` snippets for a check's `id`. |
+| **Pack** | `packs.toml` (`[packs.<name>]`) | A named list of check IDs published by a source. |
+| **Source** | `.rulepack.toml` (`[sources.<name>]`) | A Git repository (`git` + `ref`) or local folder (`path`) that publishes packs. |
+| **Lock** | `rulepack.lock` | Pins each Git source to the exact commit SHA its `ref` resolved to. |
+| **Hook** | `rulepack hook post-edit` / `stop` | Scans edited or changed files for coding agents and returns findings on stderr. |
+
+Run `rulepack config --rules` to inspect every resolved rule, its origin, locked commit, and effective severity. See the [Reference](https://rulepack.readthedocs.io/en/latest/reference/) for every command, flag, and config key.
+
+## Trust model
+
+- **Pinned commits.** Every Git source is locked to an exact commit SHA in `rulepack.lock`. `rulepack lint` never writes the lockfile and fails with exit code `2` if a selected Git source is missing from it or its `git` or `ref` differs from `.rulepack.toml`.
+- **Atomic cache and offline scans.** Locked commits are extracted to `$XDG_CACHE_HOME/rulepack/sources/` (default `~/.cache/rulepack/sources/`) via a temporary folder and rename, so interrupted or parallel fetches leave nothing partial. Once cached, `rulepack lint` needs no network.
+- **Fail-closed lint, fail-open hooks.** `rulepack lint` fails on findings at every enabled severity (`error`, `warning`, `info`, `hint`) and on ast-grep engine errors. Agent hooks exit `2` on findings or engine errors so the agent fixes them, while timeouts (`[hooks].timeout`, default `10s`) or setup errors warn on stderr and exit `0` so the agent is not blocked.
+- **Real enforcement happens in CI and review.** An agent with shell access can skip local hooks or edit `.rulepack.toml`. Run `rulepack lint` and `rulepack test` in CI, and review changes to `.rulepack.toml`, `rulepack.lock`, and your checks directory.
+
+## Scope and limits
+
+rulepack enforces only what ast-grep can express and statically scan:
+
+- **Static AST patterns only.** Checks match syntax trees. rulepack does not run test suites, type checkers, or cross-file dataflow analysis.
+- **Does not enforce prose.** Prose guidelines that cannot be expressed as an ast-grep rule still belong in documentation and code review.
+- **Respects ast-grep ignore files.** Files skipped by `.gitignore` or `.ignore` are not scanned—and an ignored local rule file will not override a pack check.
+- **Path sources are not locked.** Local `path = "..."` sources always read from disk and are never recorded in `rulepack.lock`.
+- **Personal rules stay local.** Rules in `~/.config/rulepack/lint/rules/` run only in agent hooks, never in `rulepack lint`, pre-commit, or CI.
+
+## Language support
+
+rulepack runs on [ast-grep](https://ast-grep.github.io/) (bundled via `ast-grep-cli`), so it supports every language ast-grep supports out of the box—including **Python**, **TypeScript / JavaScript**, **Rust**, **Go**, **C / C++**, **Java**, **Kotlin**, **Swift**, **C#**, **Ruby**, **Bash**, **HTML**, **CSS**, **YAML**, and **JSON**—plus `customLanguages` when configured in `<checks_dir>/sgconfig.yml`.
+
+Set `[scan].extensions` in `.rulepack.toml` to restrict targeted scans (`--changed`, `--files`, and agent hooks) to specific file extensions.
+
+## Documentation
+
+- **Full docs:** [rulepack.readthedocs.io](https://rulepack.readthedocs.io/)
+- **Guides:** [Getting started](https://rulepack.readthedocs.io/en/latest/getting-started/) · [Run checks](https://rulepack.readthedocs.io/en/latest/lint/) · [pre-commit](https://rulepack.readthedocs.io/en/latest/pre-commit/) · [GitHub Actions](https://rulepack.readthedocs.io/en/latest/github-action/) · [Agent hooks](https://rulepack.readthedocs.io/en/latest/agent-hooks/)
+- **Authoring:** [Write checks for your repo](https://rulepack.readthedocs.io/en/latest/own-checks/) · [Write a pack](https://rulepack.readthedocs.io/en/latest/writing-a-pack/) · [Configuration](https://rulepack.readthedocs.io/en/latest/configuration/)
+- **Reference & history:** [CLI and config reference](https://rulepack.readthedocs.io/en/latest/reference/) · [Changelog](https://github.com/justmatias/rulepack/blob/main/CHANGELOG.md)
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. [CONTRIBUTING.md](https://github.com/justmatias/rulepack/blob/main/.github/CONTRIBUTING.md) covers the setup, the checks to run and how a pull request title decides the release. Report security problems privately, as [SECURITY.md](https://github.com/justmatias/rulepack/blob/main/.github/SECURITY.md) describes, and follow the [Code of Conduct](https://github.com/justmatias/rulepack/blob/main/.github/CODE_OF_CONDUCT.md).
+Bug reports, ideas, and pull requests are welcome. [CONTRIBUTING.md](https://github.com/justmatias/rulepack/blob/main/.github/CONTRIBUTING.md) covers setup, the checks to run, and how a pull request title decides the release. Report security problems privately as [SECURITY.md](https://github.com/justmatias/rulepack/blob/main/.github/SECURITY.md) describes, and follow the [Code of Conduct](https://github.com/justmatias/rulepack/blob/main/.github/CODE_OF_CONDUCT.md).
 
 ## License
 
