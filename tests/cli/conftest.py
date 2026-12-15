@@ -13,9 +13,82 @@ from rulepack.cli import init as init_cli
 from rulepack.engine import INVALID_STREAM_MESSAGE, Finding
 from rulepack.lint import StepResult
 from tests import publish_source, read_head_commit, run_git
-from tests.hook.helpers import write_user_rule
 from tests.init.helpers import EditedFile, TerminalInput, UnusableConfig
 from tests.packs.helpers import UnbuildablePack, append_git_sources
+
+from .helpers import write_user_rule
+
+
+@pytest.fixture
+def scan_paths() -> list[str]:
+    return [
+        "adjacent.py",
+        "./-bad.py",
+        "bad1.py",
+        "bad[1].py",
+        "cases{a,b}/bad.py",
+        "sub/cases{a,b}/bad.py",
+        "generated.py",
+        "root.py",
+        "src/bad.py",
+        "src/sub/bad.py",
+        "sub/cache/bad.py",
+        "sub/generated.py",
+        "sub/root.py",
+        "sub/vendor/bad.py",
+    ]
+
+
+@pytest.fixture
+def _stage_scan_files(lint_sandbox: Path, scan_paths: list[str]) -> None:
+    config = lint_sandbox / ".rulepack.toml"
+    config.write_text(
+        'scan.exclude = ["src/*.py", "**/generated.py", "/root.py", "vendor", "cache/"]\n'
+        'fixtures.invalid = ["invalid", "-bad.py", "bad[1].py", "cases{a,b}"]\n',
+        encoding="utf-8",
+    )
+    for name in scan_paths:
+        path = lint_sandbox / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("print(1)\n", encoding="utf-8")
+    run_git(lint_sandbox, "add", "--", *scan_paths)
+
+
+@pytest.fixture
+def _write_broken_rule(lint_sandbox: Path) -> None:
+    (lint_sandbox / "lint" / "rules" / "broken.yml").write_text(
+        "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def sample_error_file(sample_repository: Path) -> Path:
+    return sample_repository / "invalid" / "sample_error.py"
+
+
+@pytest.fixture
+def declare_invalid_fixture(lint_sandbox: Path) -> Callable[[str], None]:
+    """Point the sandbox's [fixtures].invalid at one other path."""
+
+    def declare(name: str) -> None:
+        config = lint_sandbox / ".rulepack.toml"
+        content = config.read_text(encoding="utf-8")
+        config.write_text(
+            content.replace('invalid = ["invalid"]', f'invalid = ["{name}"]'),
+            encoding="utf-8",
+        )
+
+    return declare
+
+
+@pytest.fixture
+def _move_checks_to_custom_folder(lint_sandbox: Path) -> None:
+    (lint_sandbox / "lint").rename(lint_sandbox / "checks")
+    config = lint_sandbox / ".rulepack.toml"
+    config.write_text(
+        'checks_dir = "checks"\n' + config.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
 
 
 @pytest.fixture(params=[["--help"], ["version", "--help"]])
@@ -46,9 +119,7 @@ def _stub_unrecognized_inspect_output(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     completed = subprocess.CompletedProcess(["ast-grep"], 0, "", request.param)
-    monkeypatch.setattr(
-        "rulepack.rules.inspection.run_tool", lambda **kwargs: completed
-    )
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: completed)
 
 
 @pytest.fixture
@@ -398,7 +469,7 @@ def _stub_failed_json_scan(
 ) -> None:
     completed, _ = failed_json_scan_diagnostic
     monkeypatch.chdir(lint_sandbox)
-    monkeypatch.setattr("rulepack.lint.steps.run_tool", lambda **kwargs: completed)
+    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: completed)
 
 
 @pytest.fixture

@@ -170,6 +170,33 @@ def invalid_rule_path(tmp_path: Path) -> Path:
     return tmp_path / "lint" / "rules" / "invalid.yml"
 
 
+@pytest.fixture
+def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
+    """The repo's own sample-error, which never matches."""
+    checks = locked_consumer / "lint"
+    (checks / "rules").mkdir(parents=True)
+    (checks / "sgconfig.yml").write_text("ruleDirs: [rules]\n", encoding="utf-8")
+    (checks / "rules" / "local.yml").write_text(
+        "id: sample-error\nlanguage: Python\nseverity: error\n"
+        "message: Local rule\nrule: {pattern: never_called()}\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def local_ignore_file(locked_consumer: Path) -> Path:
+    return locked_consumer / "lint" / "rules" / ".ignore"
+
+
+@pytest.fixture
+def _ignore_local_check_with_pack_id(
+    local_ignore_file: Path,
+    _write_local_check_with_pack_id: None,  # pylint: disable=unused-argument  # the rule folder exists first
+) -> None:
+    """An ignore file that makes ast-grep skip the repo's sample-error."""
+    local_ignore_file.write_text("local.yml\n", encoding="utf-8")
+
+
 @pytest.fixture(
     params=[
         "language: Python\n",
@@ -177,8 +204,16 @@ def invalid_rule_path(tmp_path: Path) -> Path:
         "id: 123\n",
         "id: ''\n",
         "id: false\n",
+        "id: [example]\n",
     ],
-    ids=["missing-id", "non-mapping", "numeric-id", "empty-id", "boolean-id"],
+    ids=[
+        "missing-id",
+        "non-mapping",
+        "numeric-id",
+        "empty-id",
+        "boolean-id",
+        "list-id",
+    ],
 )
 def _write_invalid_rule(
     invalid_rule_path: Path, request: pytest.FixtureRequest
