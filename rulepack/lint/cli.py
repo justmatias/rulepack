@@ -2,19 +2,15 @@ import argparse
 import logging
 from pathlib import Path
 
-import yaml
-
-from rulepack.config import ConfigError, resolve_config
+from rulepack.config import resolve_config
 from rulepack.utils import measure_phase
 
-from .changed_files import ChangedFilesError, list_changed_files, read_staged_blobs
-from .merged_sgconfig import find_user_rules, open_lint_sgconfig
+from .changed_files import list_changed_files, read_staged_blobs
+from .merged_sgconfig import find_user_rules
 from .models import LintError, LintRun, OutputFormat
-from .report import add_output_flags, report
+from .report import add_output_flags
 from .selection import matches_scan_config, select_files
-from .steps import run_step
-
-logger = logging.getLogger(__name__)
+from .steps import run_lint_command
 
 
 def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintRun:
@@ -113,20 +109,12 @@ def main(
     if arguments.sarif:
         # A run that fails before the scan must not leave an old report to upload.
         arguments.sarif.unlink(missing_ok=True)
-    try:
-        run = build_run(arguments, start).model_copy(
+    return run_lint_command(
+        lambda: build_run(arguments, start).model_copy(
             update={"sarif_path": arguments.sarif}
-        )
-        with open_lint_sgconfig(
-            config=run.config, include_tests=False, user_rules=user_rules
-        ) as opened:
-            run = run.model_copy(update={"sgconfig": opened.path})
-            scan = run_step(command="lint", name="scan", run=run)
-    except (LintError, ConfigError, ChangedFilesError, yaml.YAMLError) as error:
-        logger.error("rulepack lint: %s", error)
-        return 2
-    report(command="lint", results={"scan": scan}, output=run.output)
-    return 0 if scan.ok else 1
+        ),
+        user_rules=user_rules,
+    )
 
 
 if __name__ == "__main__":

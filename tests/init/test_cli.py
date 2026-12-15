@@ -1,5 +1,6 @@
 import importlib.metadata
 import os
+import shutil
 import stat
 import subprocess
 import tomllib
@@ -103,6 +104,63 @@ def test_init_verifies_the_root_layout_when_run_below_a_nested_config(
 
     assert completed.returncode == 0, completed.stderr
     assert "no local checks in lint/" in completed.stderr
+
+
+def test_init_exits_one_when_the_post_init_scan_finds_a_violation(
+    *,
+    git_repository: Path,
+    sample_repository: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    shutil.copytree(sample_repository / "lint", git_repository / "lint")
+    shutil.copy(
+        sample_repository / "invalid" / "sample_error.py", git_repository / "bad.py"
+    )
+    assert not (git_repository / ".rulepack.toml").exists()
+
+    completed = run_rulepack("init", "--yes", working_directory=git_repository)
+
+    assert completed.returncode == 1
+    assert (git_repository / ".rulepack.toml").is_file()
+    assert "sample-error" in completed.stdout
+    assert "lint: scan FAILED" in completed.stderr
+
+
+def test_init_exits_two_when_the_post_init_scan_configuration_is_invalid(
+    git_repository: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    checks = git_repository / "lint"
+    checks.mkdir()
+    (checks / "sgconfig.yml").write_text("ruleDirs: 1\n", encoding="utf-8")
+    assert not (git_repository / ".rulepack.toml").exists()
+
+    completed = run_rulepack("init", "--yes", working_directory=git_repository)
+
+    assert completed.returncode == 2
+    assert (git_repository / ".rulepack.toml").is_file()
+    assert "rulepack lint:" in completed.stderr
+    assert "Traceback" not in completed.stderr
+
+
+@pytest.mark.usefixtures("_write_personal_rule")
+def test_init_ignores_personal_rules_when_user_rules_exist(
+    *,
+    git_repository: Path,
+    sample_repository: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    shutil.copy(
+        sample_repository / "invalid" / "sample_error.py", git_repository / "bad.py"
+    )
+
+    completed = run_rulepack(
+        "init", "--yes", "--checks-dir", "lint", working_directory=git_repository
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert "lint: scan OK" in completed.stderr
+    assert "sample-error" not in completed.stdout
 
 
 def test_init_appends_hooks_when_pre_commit_config_exists(

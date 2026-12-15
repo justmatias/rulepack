@@ -48,7 +48,6 @@ type = "protected"
 protected_modules = ["rulepack.*.cli", "rulepack.lint.verify_cli"]
 allowed_importers = ["rulepack.cli"]
 ignore_imports = [
-    "rulepack.init.cli -> rulepack.lint.cli",
     "rulepack.version -> rulepack.version.cli",
 ]
 as_packages = false
@@ -95,8 +94,6 @@ name = "Lint internals are private"
 type = "protected"
 protected_modules = ["rulepack.lint.**"]
 allowed_importers = ["rulepack.lint", "rulepack.lint.**"]
-ignore_imports = ["rulepack.init.cli -> rulepack.lint.cli"]
-unmatched_ignore_imports_alerting = "error"
 as_packages = false
 
 [[tool.importlinter.contracts]]
