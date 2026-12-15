@@ -2,6 +2,158 @@
 
 <!-- version list -->
 
+## v0.32.1 (2026-12-15)
+
+### Build System
+
+- Validate package metadata and use PEP 639 license
+  ([#402](https://github.com/justmatias/rulepack/pull/402),
+  [`c6c7a61`](https://github.com/justmatias/rulepack/commit/c6c7a61cc324bc73e1954f7c31d6d93c63a6dd44))
+
+### Chores
+
+- **config**: Autoupdate pre-commit hooks ([#363](https://github.com/justmatias/rulepack/pull/363),
+  [`15d2a94`](https://github.com/justmatias/rulepack/commit/15d2a94b47b3970c6c82816bab7f73bfc70e2e44))
+
+- **config**: Autoupdate pre-commit hooks ([#356](https://github.com/justmatias/rulepack/pull/356),
+  [`93e48d4`](https://github.com/justmatias/rulepack/commit/93e48d42fc8078b8363389b5eb5e6de527d22e36))
+
+- **config**: Autoupdate pre-commit hooks ([#357](https://github.com/justmatias/rulepack/pull/357),
+  [`7ab2779`](https://github.com/justmatias/rulepack/commit/7ab277937807f72151a3c1af99e64501cd8cb853))
+
+- **deps**: Bump actions/setup-node from 6 to 7
+  ([#355](https://github.com/justmatias/rulepack/pull/355),
+  [`3993e2b`](https://github.com/justmatias/rulepack/commit/3993e2bdd05175762b4e4c7b0a1e44fda58bef6c))
+
+- **deps-dev**: Bump hypothesis from 6.170.40 to 6.173.2
+  ([#356](https://github.com/justmatias/rulepack/pull/356),
+  [`93e48d4`](https://github.com/justmatias/rulepack/commit/93e48d42fc8078b8363389b5eb5e6de527d22e36))
+
+- **deps-dev**: Bump pytest-xdist from 3.8.0 to 3.9.0
+  ([#358](https://github.com/justmatias/rulepack/pull/358),
+  [`fecfbf3`](https://github.com/justmatias/rulepack/commit/fecfbf300e8e8f370a066503bbacefabbc691904))
+
+- **deps-dev**: Bump types-pyyaml ([#357](https://github.com/justmatias/rulepack/pull/357),
+  [`7ab2779`](https://github.com/justmatias/rulepack/commit/7ab277937807f72151a3c1af99e64501cd8cb853))
+
+- **deps-dev**: Bump types-pyyaml to 6.0.12.20261206
+  ([#357](https://github.com/justmatias/rulepack/pull/357),
+  [`7ab2779`](https://github.com/justmatias/rulepack/commit/7ab277937807f72151a3c1af99e64501cd8cb853))
+
+- **lint**: Expand Ruff rules for bugbear, perf, sim and pyupgrade
+  ([#410](https://github.com/justmatias/rulepack/pull/410),
+  [`7013611`](https://github.com/justmatias/rulepack/commit/7013611a2603d8078d7cdd5914202155f8de8ebb))
+
+- **mypy**: Enable stricter checks and parameterize bare generics
+  ([#411](https://github.com/justmatias/rulepack/pull/411),
+  [`d2857dd`](https://github.com/justmatias/rulepack/commit/d2857dd22dbe970d733baa76e760abbecaedab6f))
+
+### Documentation
+
+- Add a rulepack website with searchable guides and Vercel builds
+  ([#354](https://github.com/justmatias/rulepack/pull/354),
+  [`f664e05`](https://github.com/justmatias/rulepack/commit/f664e05d44bd03d8246a6ac570d22586707b7dc7))
+
+- Decouple guides from migration history ([#353](https://github.com/justmatias/rulepack/pull/353),
+  [`1b1e2f9`](https://github.com/justmatias/rulepack/commit/1b1e2f976c4d374c5670765b83a760df6b565055))
+
+- Move rulepack guides and package links to Vercel
+  ([#359](https://github.com/justmatias/rulepack/pull/359),
+  [`0bd1cf0`](https://github.com/justmatias/rulepack/commit/0bd1cf0810cd4d45051ea739fd8b6142a68161fb))
+
+- Restructure README with quick start, example, and trust model
+  ([#352](https://github.com/justmatias/rulepack/pull/352),
+  [`d15a715`](https://github.com/justmatias/rulepack/commit/d15a7155e2ff0e2737c0581386fee1c1aba02450))
+
+- **website**: Redesign home page, navbar, and footer
+  ([#361](https://github.com/justmatias/rulepack/pull/361),
+  [`97d7a36`](https://github.com/justmatias/rulepack/commit/97d7a36a35bf1ef704b7e85c6481037e880d7158))
+
+- **website**: Tighten borders and switch to Geist fonts
+  ([#361](https://github.com/justmatias/rulepack/pull/361),
+  [`97d7a36`](https://github.com/justmatias/rulepack/commit/97d7a36a35bf1ef704b7e85c6481037e880d7158))
+
+### Performance Improvements
+
+- **packs**: Reuse git ref listings during pack upgrades
+  ([#412](https://github.com/justmatias/rulepack/pull/412),
+  [`794781f`](https://github.com/justmatias/rulepack/commit/794781f4ee6ebe204e519470845dfe680df2dee1))
+
+### Refactoring
+
+- Enforce package dependency direction and privacy contracts
+  ([#375](https://github.com/justmatias/rulepack/pull/375),
+  [`e3a86e4`](https://github.com/justmatias/rulepack/commit/e3a86e48a7d6376e224641da141eaaba8152b7fb))
+
+- **cli**: Consolidate command handlers into rulepack.cli
+  ([#367](https://github.com/justmatias/rulepack/pull/367),
+  [`e70bc4f`](https://github.com/justmatias/rulepack/commit/e70bc4f7f926297e53d2f62e9dd296e9ec541667))
+
+- **cli**: Extract init and packs operations from CLI
+  ([#373](https://github.com/justmatias/rulepack/pull/373),
+  [`b199a5f`](https://github.com/justmatias/rulepack/commit/b199a5fd9d01fafe9a5030e08361b4a45a44bf49))
+
+- **cli**: Move argparse option helpers into rulepack.cli
+  ([#371](https://github.com/justmatias/rulepack/pull/371),
+  [`35a39bf`](https://github.com/justmatias/rulepack/commit/35a39bf3d0d2fdf9e0f6cb3fe5de61bee4853517))
+
+- **hook**: Separate hook orchestration from CLI
+  ([#365](https://github.com/justmatias/rulepack/pull/365),
+  [`54fb2dc`](https://github.com/justmatias/rulepack/commit/54fb2dcdff0507433af3f0ec05606b5869cc593c))
+
+- **lint**: Separate scan execution from CLI reporting
+  ([#403](https://github.com/justmatias/rulepack/pull/403),
+  [`ed8b8f5`](https://github.com/justmatias/rulepack/commit/ed8b8f518214d6e444986e1c692088673613a538))
+
+- **lint**: Share project scan execution with init
+  ([#363](https://github.com/justmatias/rulepack/pull/363),
+  [`15d2a94`](https://github.com/justmatias/rulepack/commit/15d2a94b47b3970c6c82816bab7f73bfc70e2e44))
+
+- **packs**: Share source locking between init and packs
+  ([#362](https://github.com/justmatias/rulepack/pull/362),
+  [`4006519`](https://github.com/justmatias/rulepack/commit/400651943a905f28c42b58de1544dcbef6697d7a))
+
+- **rules**: Extract shared rule resolution into rulepack.rules
+  ([#374](https://github.com/justmatias/rulepack/pull/374),
+  [`dc0912f`](https://github.com/justmatias/rulepack/commit/dc0912fe8a76472eae7b6211f7446fc4ce876f98))
+
+- **tests**: Simplify distinct-repository pin assertions
+  ([#412](https://github.com/justmatias/rulepack/pull/412),
+  [`794781f`](https://github.com/justmatias/rulepack/commit/794781f4ee6ebe204e519470845dfe680df2dee1))
+
+- **verify**: Move verification orchestration into rulepack.verify
+  ([#372](https://github.com/justmatias/rulepack/pull/372),
+  [`cde4a1c`](https://github.com/justmatias/rulepack/commit/cde4a1cb8ef5b81d6fcb03c49bd2a626707ef5e3))
+
+- **verify**: Separate check verification from lint
+  ([#364](https://github.com/justmatias/rulepack/pull/364),
+  [`f95c335`](https://github.com/justmatias/rulepack/commit/f95c33561153dcf442bf6cfedf2992b81f7c8637))
+
+### Testing
+
+- Decouple pack-selection assertions and clean up stale fixtures
+  ([#404](https://github.com/justmatias/rulepack/pull/404),
+  [`e5f5c7b`](https://github.com/justmatias/rulepack/commit/e5f5c7bf2cc1d8b58de24b0e942a4c0fd5a1ded9))
+
+- Mirror command CLI and hook runner tests ([#393](https://github.com/justmatias/rulepack/pull/393),
+  [`255abea`](https://github.com/justmatias/rulepack/commit/255abea7704dbb6caf11da1ea8e3374c65925697))
+
+- Mirror verify and cli packages in tests ([#368](https://github.com/justmatias/rulepack/pull/368),
+  [`60f6b34`](https://github.com/justmatias/rulepack/commit/60f6b342e4e1677e81a7257c7f7e9f07631fd5bc))
+
+- **cli**: Detect drift between command registry and import contract
+  ([#413](https://github.com/justmatias/rulepack/pull/413),
+  [`cc43753`](https://github.com/justmatias/rulepack/commit/cc43753977ca99579b9a24270c283b223ebb1b51))
+
+- **cli**: Scope command fixtures and split large test modules
+  ([#405](https://github.com/justmatias/rulepack/pull/405),
+  [`7984e8e`](https://github.com/justmatias/rulepack/commit/7984e8e18a61a3757212d7a3304b0cbb95b3bcfb))
+
+- **wheel**: Cover version, config, test, and hook commands
+  ([#408](https://github.com/justmatias/rulepack/pull/408),
+  [`f5c227c`](https://github.com/justmatias/rulepack/commit/f5c227c5571f747c1ae7c99c7ac763c7beb83967))
+
+
 ## v0.32.0 (2026-12-14)
 
 ### Chores
