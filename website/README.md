@@ -11,23 +11,18 @@ npm run dev
 ```
 
 Open http://localhost:4321. Edit the landing page in `src/pages/index.astro`.
-Edit guides in the repository's `docs/` directory and restart the dev server.
-The build generates `src/content/docs/` from those guides and the release
-changelog. Add new public guides to the sidebar in `astro.config.mjs`.
-The Documentation job builds both sites on pull requests and main.
+Edit Markdown guides in `src/content/docs/`. Give each page a title in its
+frontmatter and add it to the sidebar in `astro.config.mjs`. The dev server
+picks up guide edits automatically. The changelog page is generated from the
+repository's release changelog at startup.
 
-## Deploy with Vercel
+The Documentation job builds the site and checks links on pull requests
+and pushes to main. A failed build blocks release versioning.
 
-Import the GitHub repository into Vercel. Set the root directory to
-`website`, the framework to Astro, Node.js to 24.x and the production branch
-to `main`. Keep **Include source files outside of the Root Directory in the
-Build Step** enabled for the shared Markdown and changelog. Leave the ignored
-build step unset so documentation-only changes trigger builds. Keep system
-environment variables exposed for the production sitemap.
+## Deployment
 
-Vercel's Git integration builds previews for pull requests and publishes
-production deployments from main. No GitHub deployment token is needed.
-For a project created before this branch lands, main lacks the website
-directory. Deploy the PR branch as a preview and verify the landing page,
-search and reference links before switching any public links. Read the Docs
-continues serving existing URLs during rollout.
+Vercel's Git integration creates pull request previews and publishes
+[rulepack.vercel.app](https://rulepack.vercel.app/) from `main`. The project
+uses the Astro preset, Node.js 24.x and `website` as its root. Keep **Include
+source files outside of the Root Directory in the Build Step** enabled so
+the build can read the release changelog.

@@ -1,4 +1,6 @@
-# Write checks for your repo
+---
+title: "Write checks for your repo"
+---
 
 Packs share checks across repos. For a rule only this repo needs, keep the check in the repo itself. Local checks run next to the selected packs' checks, and a local check replaces a pack check with the same ID. A check in a file that ast-grep skips, such as one listed in a `.ignore` or `.gitignore` file, replaces nothing.
 
@@ -77,8 +79,8 @@ The main scan skips these paths. The `fixtures` step scans them with the same ch
 
 ## Utilities and custom languages
 
-For ast-grep features the default layout doesn't cover, such as `utilDirs`, `customLanguages` or extra rule folders, add an `sgconfig.yml` to the checks folder. rulepack uses it instead of the default layout ([reference](reference.md#configuration)).
+For ast-grep features the default layout doesn't cover, such as `utilDirs`, `customLanguages` or extra rule folders, add an `sgconfig.yml` to the checks folder. rulepack uses it instead of the default layout ([reference](/reference/#configuration)).
 
 ## Share the checks
 
-When another repo wants the same checks, move them into a pack source: [Write a pack](writing-a-pack.md).
+When another repo wants the same checks, move them into a pack source: [Write a pack](/writing-a-pack/).

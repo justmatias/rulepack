@@ -1,4 +1,6 @@
-# Lint and hook latency experiment
+---
+title: "Lint and hook latency experiment"
+---
 
 Run `uv run --frozen python scripts/profile_latency.py` locally on Windows,
 macOS, or Linux. The harness uses two fixture rules,

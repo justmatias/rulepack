@@ -1,6 +1,8 @@
-# Reference
+---
+title: "Reference"
+---
 
-Every command, flag and configuration key. To add rulepack to a repo, start with [Getting started](getting-started.md).
+Every command, flag and configuration key. To add rulepack to a repo, start with [Getting started](/getting-started/).
 
 ## Commands
 
@@ -66,7 +68,7 @@ Lint runs one step, `scan`: `ast-grep scan` with the repo's checks and the selec
 - **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID unless ast-grep skips its file through an ignore file, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
 - **Exit codes.** 1 when the scan fails, 2 for a usage, config, lock or git error. `--json` prints `{"scan": {ok, skipped, findings}}`.
 - **ast-grep scan exits.** JSON-stream and SARIF scans accept valid output from ast-grep exit 0, or exit 1 with findings. Any other exit or malformed output fails the scan as an engine error. Findings emitted before an engine failure are discarded.
-- `--json-details` adds [match ranges and bounded notes](lint.md) to scan findings.
+- `--json-details` adds [match ranges and bounded notes](/lint/) to scan findings.
 - **SARIF.** `--sarif FILE` writes ast-grep's native SARIF 2.1.0 report of the scan to `FILE`, from the same single scan. Any result still fails the scan, at every enabled severity (`hint` and `info` appear as `note`). A skipped scan writes a valid report with no results. Lint removes an old report first, and an ast-grep error or invalid output writes none. `--sarif` can't be combined with `--json` or `--json-details`. URIs are relative to the folder lint runs in. The report contains source snippets of each finding, so treat it like the code.
 - **Tools.** ast-grep comes from the environment rulepack runs in.
 
@@ -87,7 +89,7 @@ Test checks the checks, not the repo's code, so it takes no file selection.
 - **All steps run**, even after a failure. The exit code is 1 if any failed, 2 for a usage, config, lock or git error. `--json` prints `{step: {ok, skipped, findings}}`.
 - `--only` and `--skip` choose the steps.
 
-For the rule test format and where to save tests, see [Write checks for your repo](own-checks.md#test-it).
+For the rule test format and where to save tests, see [Write checks for your repo](/own-checks/#test-it).
 
 ## Configuration
 
@@ -177,7 +179,7 @@ Neither declares a stage, so both run at every stage the repo installs. Set `def
 
 ## Upgrade action
 
-`justmatias/rulepack/.github/actions/upgrade` upgrades the sources on a pull request's branch ([workflow](github-action.md#automate-upgrades)). Every release moves the `v<major>` tag.
+`justmatias/rulepack/.github/actions/upgrade` upgrades the sources on a pull request's branch ([workflow](/github-action/#automate-upgrades)). Every release moves the `v<major>` tag.
 
 | Input | Default |
 | --- | --- |
@@ -191,6 +193,6 @@ It commits and pushes with the checkout's branch and token. It pushes nothing wh
 
 When a completed scan returns findings or an engine error such as a broken rule, the hook writes the findings or diagnostics to stderr and exits 2 so the agent can show them to the model. When the payload signals a continuation (`stop_hook_active: true` or `loop_count > 0`), `stop` exits 0 silently without scanning so automatic corrections run at most once per turn. Otherwise, for each session and project root, `stop` compares the formatted output with its last report. If they match, `stop` exits 0 silently. Only the last report counts, so `stop` reports A again after B on a new turn. A clean `stop` scan clears the marker.
 
-Each rule finding shows its [match range](agent-hooks.md), and `--notes` adds one bounded rule author note per rule ID. A run that times out after `[hooks] timeout` seconds or cannot run lint (such as an invalid payload, missing pack, or `rulepack lint` failing with an error before returning scan results) logs a warning to stderr and exits 0 so the agent continues. A locked commit missing from the cache is fetched within that time.
+Each rule finding shows its [match range](/agent-hooks/), and `--notes` adds one bounded rule author note per rule ID. A run that times out after `[hooks] timeout` seconds or cannot run lint (such as an invalid payload, missing pack, or `rulepack lint` failing with an error before returning scan results) logs a warning to stderr and exits 0 so the agent continues. A locked commit missing from the cache is fetched within that time.
 
 Hooks run when the project has a `.rulepack.toml` or the user has a `~/.config/rulepack/lint/rules/` directory. Place personal ast-grep rule YAML files in that directory. Hooks scan with those rules alongside repo rules and selected packs. An active project rule with the same ID takes precedence. Set `[hooks] enabled = false` to turn off hooks for a repo. Personal rules are loaded exclusively by agent hooks.

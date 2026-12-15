@@ -49,11 +49,8 @@ including when findings fail lint. GitHub runs CodeQL separately.
 
 ## Documentation
 
-Run `uv run poe docs` for a strict build or `uv run poe docs-serve` for a live preview.
-
-The Astro website and Read the Docs share the Markdown in `docs/`. Edit those
-files directly. The website generates Starlight pages at startup. Restart the
-dev server after editing Markdown. See [website setup](../website/README.md).
+Edit the Starlight guides in `website/src/content/docs/`. See the
+[website setup](../website/README.md) for local previews and the build checks.
 
 ## Commits and pull request titles
 

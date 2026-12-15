@@ -18,14 +18,11 @@ dependencies = [
     "wcmatch>=13.0",
 ]
 
-[project.optional-dependencies]
-docs = ["mkdocs>=1.6,<2", "mkdocs-material>=9.6,<10"]
-
 [project.scripts]
 rulepack = "rulepack.cli:main"
 
 [project.urls]
-Documentation = "https://rulepack.readthedocs.io/"
+Documentation = "https://rulepack.vercel.app/"
 repository = "https://github.com/justmatias/rulepack"
 
 [dependency-groups]
@@ -128,8 +125,6 @@ include = [
 ]
 
 [tool.poe.tasks]
-docs = { cmd = "uv run --locked --extra docs mkdocs build --strict", env = { NO_MKDOCS_2_WARNING = "1" }, help = "Build the documentation and check for warnings" }
-docs-serve = { cmd = "uv run --locked --extra docs mkdocs serve --strict", env = { NO_MKDOCS_2_WARNING = "1" }, help = "Serve a live preview of the documentation" }
 lint = { cmd = "pre-commit run --all-files", help = "Every pre-commit hook on every file" }
 test = { cmd = "pytest -q -n 4 -m 'not slow' --cov --cov-report=term-missing:skip-covered", help = "Run checkout tests in parallel with coverage" }
 
@@ -246,7 +241,7 @@ allow_zero_version = true
 major_on_zero = false
 version_toml = ["pyproject.toml:project.version"]
 # The CI guide pins `rulepack@v<version>` and the pre-commit guide pins `rev: v<version>`.
-version_variables = ["docs/github-action.md:rulepack:tf", "docs/pre-commit.md:rev:tf"]
+version_variables = ["website/src/content/docs/github-action.md:rulepack:tf", "website/src/content/docs/pre-commit.md:rev:tf"]
 build_command = "uv lock --upgrade-package rulepack && git add uv.lock"
 
 [tool.semantic_release.branches.main]

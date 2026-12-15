@@ -9,7 +9,7 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup, the checks 
 ## Rules to know before you edit
 
 - Do not hand-edit `rulepack.lock`; `rulepack packs upgrade` writes it.
-- A change to commands, flags or configuration must update `docs/` in the same pull request.
+- A change to commands, flags or configuration must update `website/src/content/docs/` in the same pull request.
 - When setup or contributor workflows change, update the affected instructions in the same pull request.
 - Run new or changed examples as written and check that the results match the docs. Update or remove references to renamed or deleted commands, scripts and files.
 

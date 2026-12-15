@@ -1,15 +1,14 @@
+import { readFileSync, writeFileSync } from 'node:fs';
 import starlight from '@astrojs/starlight';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig } from 'astro/config';
 import linksValidator from 'starlight-links-validator';
-import { syncDocs } from './sync-docs.mjs';
 
-syncDocs();
+const changelog = readFileSync('../CHANGELOG.md', 'utf8');
+writeFileSync('src/content/docs/changelog.md', changelog.replace(/^# CHANGELOG/, '---\ntitle: Changelog\n---'));
 
 export default defineConfig({
-  site: process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL
-    : undefined,
+  site: 'https://rulepack.vercel.app',
   vite: { plugins: [tailwindcss()] },
   integrations: [
     starlight({

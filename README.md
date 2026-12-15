@@ -17,7 +17,7 @@
   <a href="#how-it-works">How it works</a> |
   <a href="#trust-model">Trust model</a> |
   <a href="#scope-and-limits">Scope and limits</a> |
-  <a href="https://rulepack.readthedocs.io/">Docs</a> |
+  <a href="https://rulepack.vercel.app/">Docs</a> |
   <a href="https://github.com/justmatias/rulepack/blob/main/CHANGELOG.md">Changelog</a>
 </p>
 
@@ -66,7 +66,7 @@ Agents write more of the code now, and reviewing it often means repeating the sa
 
 To show findings to a coding agent while it works, wire `rulepack hook post-edit` and `rulepack hook stop` into your agent's hook config (`.claude/settings.json` for Claude Code, `.codex/hooks.json` for Codex, or `.cursor/hooks.json` for Cursor). Add `--notes` to include one rule author note per rule ID.
 
-Personal ast-grep rules in `~/.config/rulepack/lint/rules/` run automatically in agent hooks across every repo, even without a `.rulepack.toml`, while project rules with the same ID take precedence. See [Agent hooks](https://rulepack.readthedocs.io/en/latest/agent-hooks/) for copy-paste configs and hook behavior.
+Personal ast-grep rules in `~/.config/rulepack/lint/rules/` run automatically in agent hooks across every repo, even without a `.rulepack.toml`, while project rules with the same ID take precedence. See [Agent hooks](https://rulepack.vercel.app/agent-hooks/) for copy-paste configs and hook behavior.
 
 <details>
 <summary>Other install and setup methods (uvx, pip, repo-only checks)</summary>
@@ -89,7 +89,7 @@ pip install rulepack
 rulepack init --checks-dir lint
 ```
 
-This creates `lint/rules/` and `lint/rule-tests/` for checks that only this repository needs. See [Write checks for your repo](https://rulepack.readthedocs.io/en/latest/own-checks/) or [Write a pack](https://rulepack.readthedocs.io/en/latest/writing-a-pack/).
+This creates `lint/rules/` and `lint/rule-tests/` for checks that only this repository needs. See [Write checks for your repo](https://rulepack.vercel.app/own-checks/) or [Write a pack](https://rulepack.vercel.app/writing-a-pack/).
 
 </details>
 
@@ -206,7 +206,7 @@ rulepack layers repo-local checks, pack overrides, selected packs, and optional 
 | **Lock** | `rulepack.lock` | Pins each Git source to the exact commit SHA its `ref` resolved to. |
 | **Hook** | `rulepack hook post-edit` / `stop` | Scans edited or changed files for coding agents and returns findings on stderr. |
 
-Run `rulepack config --rules` to inspect every resolved rule, its origin, locked commit, and effective severity. See the [Reference](https://rulepack.readthedocs.io/en/latest/reference/) for every command, flag, and config key.
+Run `rulepack config --rules` to inspect every resolved rule, its origin, locked commit, and effective severity. See the [Reference](https://rulepack.vercel.app/reference/) for every command, flag, and config key.
 
 ## Trust model
 
@@ -233,10 +233,10 @@ Set `[scan].extensions` in `.rulepack.toml` to restrict targeted scans (`--chang
 
 ## Documentation
 
-- **Full docs:** [rulepack.readthedocs.io](https://rulepack.readthedocs.io/)
-- **Guides:** [Getting started](https://rulepack.readthedocs.io/en/latest/getting-started/) · [Run checks](https://rulepack.readthedocs.io/en/latest/lint/) · [pre-commit](https://rulepack.readthedocs.io/en/latest/pre-commit/) · [GitHub Actions](https://rulepack.readthedocs.io/en/latest/github-action/) · [Agent hooks](https://rulepack.readthedocs.io/en/latest/agent-hooks/)
-- **Authoring:** [Write checks for your repo](https://rulepack.readthedocs.io/en/latest/own-checks/) · [Write a pack](https://rulepack.readthedocs.io/en/latest/writing-a-pack/) · [Configuration](https://rulepack.readthedocs.io/en/latest/configuration/)
-- **Reference & history:** [CLI and config reference](https://rulepack.readthedocs.io/en/latest/reference/) · [Changelog](https://github.com/justmatias/rulepack/blob/main/CHANGELOG.md)
+- **Full docs:** [rulepack.vercel.app](https://rulepack.vercel.app/)
+- **Guides:** [Getting started](https://rulepack.vercel.app/getting-started/) · [Run checks](https://rulepack.vercel.app/lint/) · [pre-commit](https://rulepack.vercel.app/pre-commit/) · [GitHub Actions](https://rulepack.vercel.app/github-action/) · [Agent hooks](https://rulepack.vercel.app/agent-hooks/)
+- **Authoring:** [Write checks for your repo](https://rulepack.vercel.app/own-checks/) · [Write a pack](https://rulepack.vercel.app/writing-a-pack/) · [Configuration](https://rulepack.vercel.app/configuration/)
+- **Reference & history:** [CLI and config reference](https://rulepack.vercel.app/reference/) · [Changelog](https://github.com/justmatias/rulepack/blob/main/CHANGELOG.md)
 
 ## Contributing
 

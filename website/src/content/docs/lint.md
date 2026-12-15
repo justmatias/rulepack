@@ -1,4 +1,6 @@
-# Run checks
+---
+title: "Run checks"
+---
 
 Run `rulepack lint` from your repository root to scan the whole repository with your checks and the selected packs' checks. Findings fail the command at every severity.
 
@@ -7,7 +9,7 @@ Run `rulepack lint` from your repository root to scan the whole repository with 
 - Run `rulepack lint --changed` to scan changed files.
 - Run `rulepack lint --files FILE ...` to scan given files.
 
-See the [lint reference](reference.md#rulepack-lint) for file selection, exit codes, and additional flags.
+See the [lint reference](/reference/#rulepack-lint) for file selection, exit codes, and additional flags.
 
 ## Test the checks
 
@@ -16,8 +18,8 @@ See the [lint reference](reference.md#rulepack-lint) for file selection, exit co
 - Run `rulepack test` to run every step.
 - Run `rulepack test --only rules` to run only the rule tests.
 
-See the [test reference](reference.md#rulepack-test) for the steps.
+See the [test reference](/reference/#rulepack-test) for the steps.
 
 ## Check agent edits
 
-To show findings to a coding agent as it edits, set up [agent hooks](agent-hooks.md).
+To show findings to a coding agent as it edits, set up [agent hooks](/agent-hooks/).

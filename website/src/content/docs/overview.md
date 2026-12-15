@@ -1,4 +1,6 @@
-# rulepack
+---
+title: "Overview"
+---
 
 rulepack runs [ast-grep](https://ast-grep.github.io/) checks from shared, versioned rule packs in any repo: on the command line, in pre-commit, in CI and inside coding agents as they edit.
 
@@ -18,12 +20,12 @@ Prose rules in Markdown help, but an agent follows them only some of the time. r
 | **Source** | A git repo or local folder that publishes packs. Your config gives it a name, such as `team`. |
 | **Lock** | `rulepack.lock` pins each git source to the exact commit its `ref` resolved to. |
 
-Your repo selects packs as `<source>/<pack>` in `.rulepack.toml`, and can keep [checks of its own](own-checks.md) next to them.
+Your repo selects packs as `<source>/<pack>` in `.rulepack.toml`, and can keep [checks of its own](/own-checks/) next to them.
 
 ## Where to go next
 
-- [Getting started](getting-started.md) sets up a repo in a few minutes.
-- [Run checks](lint.md) covers `rulepack lint` day to day.
-- [pre-commit](pre-commit.md), [GitHub Actions](github-action.md) and [agent hooks](agent-hooks.md) run the checks automatically.
-- [Write a pack](writing-a-pack.md) shares your own checks with other repos.
-- The [reference](reference.md) lists every command, flag and configuration key.
+- [Getting started](/getting-started/) sets up a repo in a few minutes.
+- [Run checks](/lint/) covers `rulepack lint` day to day.
+- [pre-commit](/pre-commit/), [GitHub Actions](/github-action/) and [agent hooks](/agent-hooks/) run the checks automatically.
+- [Write a pack](/writing-a-pack/) shares your own checks with other repos.
+- The [reference](/reference/) lists every command, flag and configuration key.
