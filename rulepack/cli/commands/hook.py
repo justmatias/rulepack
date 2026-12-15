@@ -11,6 +11,8 @@ from rulepack.config import Severity
 from rulepack.hook import (
     HookRunner,
     ProjectScan,
+    format_status_report,
+    inspect_hook_status,
     select_harness,
 )
 
@@ -19,32 +21,59 @@ logger = logging.getLogger(__name__)
 HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, sqlite3.OperationalError, ValueError)
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Deliver findings using the harness response format."""
-    started = time.monotonic()
+def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="rulepack hook", description="Run checks for agent edits and stops."
+        prog="rulepack hook", description="Run or inspect agent hooks."
     )
-    parser.add_argument("event", choices=("post-edit", "stop"))
-    parser.add_argument("--notes", action="store_true", help="Show bounded rule notes.")
-    parser.add_argument(
-        "--min-severity",
-        choices=get_args(Severity),
-        help=(
-            "Minimum finding severity to report (default: 'error' for post-edit,"
-            " 'warning' for stop). Use 'hint' for full feedback."
-        ),
+    commands = parser.add_subparsers(dest="command", required=True)
+    for event in ("post-edit", "stop"):
+        event_parser = commands.add_parser(
+            event, help=f"Run checks for agent {event} events."
+        )
+        event_parser.add_argument(
+            "--notes", action="store_true", help="Show bounded rule notes."
+        )
+        event_parser.add_argument(
+            "--min-severity",
+            choices=get_args(Severity),
+            default=None,
+            help=(
+                "Minimum finding severity to report (default: 'error' for post-edit,"
+                " 'warning' for stop). Use 'hint' for full feedback."
+            ),
+        )
+    status_parser = commands.add_parser(
+        "status",
+        help="Show configured agent hooks across project and global settings.",
     )
-    arguments = parser.parse_args(argv)
+    status_parser.add_argument(
+        "--json", action="store_true", help="Print the hook inventory as JSON."
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run an agent hook event or inspect configured hooks."""
+    started = time.monotonic()
+    arguments = parse_arguments(argv)
+    if arguments.command == "status":
+        report = inspect_hook_status()
+        output = (
+            report.model_dump_json(indent=2) + "\n"
+            if arguments.json
+            else format_status_report(report)
+        )
+        sys.stdout.write(output)
+        return 0
     runner = HookRunner(
         started=started,
         min_severity=arguments.min_severity,
         include_notes=arguments.notes,
-        event=arguments.event,
+        event=arguments.command,
     )
     scans: list[ProjectScan] = []
     try:
-        harness = select_harness(sys.stdin.read(), arguments.event)
+        harness = select_harness(sys.stdin.read(), arguments.command)
         payload = harness.normalize()
         scans.extend(
             item

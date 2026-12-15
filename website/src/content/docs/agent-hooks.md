@@ -6,6 +6,7 @@ Agent hooks show the checks' findings to a coding agent while it works, so it fi
 
 - `rulepack hook post-edit` scans the files the agent just edited.
 - `rulepack hook stop` scans the changed files when the agent finishes its turn.
+- `rulepack hook status` inspects project and global hook configuration files without running any hooks.
 
 Both read the agent's hook payload on stdin. Claude Code and Codex pass the hook's stderr to the model when it exits 2. See [When hooks run](#when-hooks-run) for exit codes and warnings.
 
@@ -138,6 +139,53 @@ For example, take one session where `post-edit` and `stop` use the same severity
 A scan records only the findings that meet its threshold. With the defaults, `post-edit` reports errors and `stop` reports warnings, so a warning first appears at `stop`.
 
 Each history holds up to 256 files and 256 findings per file, and rulepack keeps the 128 most recently updated histories, one per session and project. A finding dropped from the history is reported again the next time a scan finds it.
+
+## Inspecting configured hooks
+
+Run `rulepack hook status` (or `rulepack hook status --json`) for a read-only inventory of project and global hook settings for Claude Code, Codex, Cursor and Gemini CLI. It reports configuration paths, scopes, events, matchers, disabled project hooks, unreadable files, and missing or duplicate registrations without printing unrelated settings or secrets.
+
+`rulepack hook status` inspects static configuration only and does not verify runtime hook execution. When Gemini CLI registers `AfterTool` or `AfterAgent` in both project (`.gemini/settings.json`) and global (`~/.gemini/settings.json`) settings, it flags `possible_overlap` rather than claiming verified duplicate delivery.
+
+```text
+Inspection: Static configuration inspection only; runtime hook execution is not verified.
+Project root: /path/to/repo
+Project hooks: enabled - enabled via .rulepack.toml (/path/to/repo/.rulepack.toml)
+
+Claude Code:
+  [project] /path/to/repo/.claude/settings.json (present)
+  [global] /home/user/.claude/settings.json (missing)
+  Registrations:
+    - [project] PostToolUse matcher="Edit|MultiEdit|Write" -> rulepack hook post-edit (/path/to/repo/.claude/settings.json)
+    - [project] Stop matcher=(none) -> rulepack hook stop (/path/to/repo/.claude/settings.json)
+
+Codex:
+  [project] /path/to/repo/.codex/hooks.json (missing)
+  [global] /home/user/.codex/hooks.json (missing)
+  Registrations: (none)
+  Issues:
+    - missing: PostToolUse (not registered in project or global settings)
+    - missing: Stop (not registered in project or global settings)
+
+Cursor:
+  [project] /path/to/repo/.cursor/hooks.json (missing)
+  [global] /home/user/.cursor/hooks.json (missing)
+  Registrations: (none)
+  Issues:
+    - missing: afterFileEdit (not registered in project or global settings)
+    - missing: stop (not registered in project or global settings)
+
+Gemini CLI:
+  [project] /path/to/repo/.gemini/settings.json (present)
+  [global] /home/user/.gemini/settings.json (present)
+  Registrations:
+    - [project] AfterTool matcher="write_file|replace" -> rulepack hook post-edit (/path/to/repo/.gemini/settings.json)
+    - [project] AfterAgent matcher=(none) -> rulepack hook stop (/path/to/repo/.gemini/settings.json)
+    - [global] AfterTool matcher="write_file|replace" -> rulepack hook post-edit (/home/user/.gemini/settings.json)
+    - [global] AfterAgent matcher=(none) -> rulepack hook stop (/home/user/.gemini/settings.json)
+  Issues:
+    - possible_overlap: AfterTool (registered in both project and global settings; possible overlap, duplicate delivery not verified)
+    - possible_overlap: AfterAgent (registered in both project and global settings; possible overlap, duplicate delivery not verified)
+```
 
 ## Personal rules
 

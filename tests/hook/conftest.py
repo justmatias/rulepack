@@ -17,6 +17,8 @@ from rulepack.hook.state import (
 )
 from tests.conftest import FindingFactory
 
+from .helpers import write_user_rule
+
 
 @register_fixture
 class PrintFindingFactory(FindingFactory):
@@ -115,6 +117,23 @@ def stale_state_files(tmp_path: Path) -> list[Path]:
         os.utime(candidate, (1000 + index, 1000 + index))
         created.append(candidate)
     return created
+
+
+@pytest.fixture(autouse=True)
+def user_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    home = tmp_path / "home"
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(home))
+    return home
+
+
+@pytest.fixture
+def _write_personal_rule(user_home: Path, sample_repository: Path) -> None:
+    write_user_rule(
+        user_home=user_home,
+        lint_sandbox=sample_repository,
+        rule_id="personal-error",
+    )
 
 
 @pytest.fixture
