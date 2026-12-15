@@ -3,19 +3,20 @@ import importlib
 import logging
 import sys
 
-from .errors import ConfigError
+from rulepack.errors import ConfigError
+
 from .version import PrintVersion
 
 logger = logging.getLogger(__name__)
 
 COMMANDS = {
-    "config": "rulepack.config.cli",
-    "hook": "rulepack.hook.cli",
-    "init": "rulepack.init.cli",
-    "lint": "rulepack.lint.cli",
-    "packs": "rulepack.packs.cli",
-    "test": "rulepack.verify.cli",
-    "version": "rulepack.version.cli",
+    "config": "rulepack.cli.config",
+    "hook": "rulepack.cli.hook",
+    "init": "rulepack.cli.init",
+    "lint": "rulepack.cli.lint",
+    "packs": "rulepack.cli.packs",
+    "test": "rulepack.cli.test",
+    "version": "rulepack.cli.version",
 }
 
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.init import cli
+from rulepack.cli import init as cli
 
 from .helpers import EditedFile, TerminalInput, UnusableConfig
 

@@ -27,7 +27,7 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
         sys.executable,
         "-P",
         "-m",
-        "rulepack.lint.cli",
+        "rulepack.cli.lint",
         f"--{OutputFormat.JSON_DETAILS}",
         *arguments,
     ]

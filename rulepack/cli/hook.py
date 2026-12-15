@@ -6,9 +6,11 @@ import time
 from enum import IntEnum
 
 from rulepack.config import ConfigError
-
-from .payload import HookPayload
-from .runner import find_new_stop_findings, find_post_edit_findings
+from rulepack.hook import (
+    HookPayload,
+    find_new_stop_findings,
+    find_post_edit_findings,
+)
 
 logger = logging.getLogger(__name__)
 

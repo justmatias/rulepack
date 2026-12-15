@@ -4,11 +4,8 @@ import sys
 from pathlib import Path
 from typing import NotRequired, TypedDict
 
+from rulepack.config import CONFIG_FILE_NAME, ResolvedConfig, resolve_config
 from rulepack.lint import describe_rules
-
-from .project_paths import CONFIG_FILE_NAME
-from .resolve import resolve_config
-from .settings import ResolvedConfig
 
 
 class SettingDescription(TypedDict):
