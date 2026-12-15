@@ -9,6 +9,23 @@ Agent hooks show the checks' findings to a coding agent while it works, so it fi
 
 Both read the agent's hook payload on stdin. Claude Code and Codex pass the hook's stderr to the model when it exits 2. See [When hooks run](#when-hooks-run) for exit codes and warnings.
 
+By default, agent hooks filter findings by severity so low-severity checks do not interrupt every edit:
+
+- `post-edit` reports `error` findings and defers `warning` findings to `stop`.
+- `stop` reports `error` and `warning` findings.
+- Engine errors (such as a broken rule) and findings with a missing or unrecognized severity are always reported.
+- Standalone `rulepack lint`, pre-commit and CI keep the full verdict and fail on every enabled severity.
+
+To retain full feedback (including `info` and `hint`), set the minimum severity in `.rulepack.toml` or pass `--min-severity`:
+
+```toml
+[hooks]
+post_edit_severity = "hint"
+stop_severity = "hint"
+```
+
+Passing `--min-severity hint` on the hook command overrides `.rulepack.toml` and also applies in repos without a config file.
+
 Findings show `file:start_line:start_column-end_line:end_column`. Lines and columns are one-based, columns count Unicode code points, and the end is exclusive. Add `--notes` to either hook command to show one rule author note per rule ID in each report. Notes are flattened to a single line and capped at 240 characters.
 
 ## Claude Code
@@ -72,8 +89,8 @@ Cursor runs both hooks, but its hooks documentation doesn't say it passes a hook
 
 | Case | Exit code | Output |
 | --- | --- | --- |
-| Clean scan | `0` | Prints nothing. |
-| Completed scan with rule findings | `2` | Writes formatted findings to stderr. |
+| Clean scan or only filtered severities | `0` | Prints nothing. |
+| Completed scan with reportable rule findings | `2` | Writes formatted findings to stderr. |
 | Completed scan with an engine error, such as a broken rule | `2` | Writes diagnostics to stderr. |
 | `stop` continuation (`stop_hook_active` is `true`, or `loop_count` > `0`) | `0` | Exits silently without scanning, limiting automatic stop corrections to one pass per turn. |
 | `stop` report matches the last one | `0` | Suppresses the repeated report. |

@@ -10,13 +10,19 @@ from .helpers import QUIET
 
 
 def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
-    lint_sandbox: Path, run_post_edit: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     (lint_sandbox / "target.py").write_bytes(
         '"é😀"; print(1); print(2)\r\nprint(\r\n    "é😀"\r\n)\r\n'.encode()
     )
 
-    result = run_post_edit(notes=True)
+    result = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        notes=True,
+        min_severity="warning",
+        tool_input={"file_path": "target.py"},
+    )
 
     assert result.returncode == 2
     assert {
@@ -83,9 +89,15 @@ def test_post_edit_omits_timing_phases_when_timings_are_unset(
     "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
 )
 def test_post_edit_shows_one_capped_note_when_notes_are_requested(
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    result = run_post_edit(notes=True)
+    result = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        notes=True,
+        min_severity="warning",
+        tool_input={"file_path": "target.py"},
+    )
 
     assert result.returncode == 2
     assert [line for line in result.stderr.splitlines() if " note: " in line] == [
@@ -97,9 +109,14 @@ def test_post_edit_shows_one_capped_note_when_notes_are_requested(
     "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
 )
 def test_post_edit_omits_notes_when_notes_are_not_requested(
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    result = run_post_edit()
+    result = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        min_severity="warning",
+        tool_input={"file_path": "target.py"},
+    )
 
     assert result.returncode == 2
     assert "note:" not in result.stderr
@@ -369,9 +386,15 @@ def test_post_edit_skips_root_file_when_globstar_matches_zero_directories(
 
 @pytest.mark.usefixtures("_stage_scan_files")
 def test_post_edit_reports_nested_file_when_single_star_excludes_direct_children(
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    result = run_post_edit("src/sub/bad.py", notes=True)
+    result = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        notes=True,
+        min_severity="warning",
+        tool_input={"file_path": "src/sub/bad.py"},
+    )
 
     assert result.returncode == 2
     assert "bad.py:1:1" in result.stderr

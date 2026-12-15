@@ -3,6 +3,21 @@ import string
 from hypothesis import strategies as st
 from pydantic import BaseModel, Field
 
+from rulepack.engine import Finding
+
+
+def make_finding(severity: str | None, *, rule: str = "rule") -> Finding:
+    return Finding(
+        file="src/app.py",
+        line=1,
+        column=1,
+        end_line=1,
+        end_column=5,
+        rule=rule,
+        severity=severity,
+        message="msg",
+    )
+
 
 class GeneratedPatch(BaseModel):
     text: str = Field(description="An apply_patch command.")
