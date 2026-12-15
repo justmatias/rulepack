@@ -1,6 +1,8 @@
-# Configuration
+---
+title: "Configuration"
+---
 
-rulepack reads `.rulepack.toml`, found by walking up from the current directory to the git root, so commands work from any folder in the repo. Paths in the file are relative to it. Unknown keys are an error, so a typo fails loudly instead of being ignored. The [configuration reference](reference.md#configuration) lists every key and its default.
+rulepack reads `.rulepack.toml`, found by walking up from the current directory to the git root, so commands work from any folder in the repo. Paths in the file are relative to it. Unknown keys are an error, so a typo fails loudly instead of being ignored. The [configuration reference](/reference/#configuration) lists every key and its default.
 
 Save `.rulepack.toml`, `rulepack.lock`, pack manifests (`packs.toml`) and ast-grep rule and config files as UTF-8. If a file contains invalid UTF-8, rulepack names the file and exits with code 2.
 
@@ -32,7 +34,7 @@ rulepack packs remove team/testing
 rulepack packs add 'team/*'   # quote it so the shell does not expand it
 ```
 
-`rulepack packs list` shows every pack and check the sources offer. [Pack sources and the lockfile](packs.md) covers declaring sources and updating their pins.
+`rulepack packs list` shows every pack and check the sources offer. [Pack sources and the lockfile](/packs/) covers declaring sources and updating their pins.
 
 ## Override a check
 
@@ -73,7 +75,7 @@ enabled = true   # false turns the agent hooks off for this repo
 timeout = 10.0   # seconds a hook may run before it lets the agent continue
 ```
 
-See [agent hooks](agent-hooks.md).
+See [agent hooks](/agent-hooks/).
 
 ## See the resolved config
 

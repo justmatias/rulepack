@@ -1,4 +1,6 @@
-# pre-commit
+---
+title: "pre-commit"
+---
 
 `rulepack init --pre-commit` adds this entry to `.pre-commit-config.yaml`, or appends it to `repos:` in an existing file. pre-commit installs rulepack at that tag in its own environment, so the repo needs nothing else:
 

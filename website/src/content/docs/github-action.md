@@ -1,4 +1,6 @@
-# GitHub Actions
+---
+title: "GitHub Actions"
+---
 
 `rulepack init --ci github` writes this workflow (shortened here). It runs full lint, then tests the checks, on pushes and pull requests. Scan findings fail lint at every severity.
 
@@ -18,7 +20,7 @@ jobs:
       - run: uvx --from git+https://github.com/justmatias/rulepack@v0.32.0 rulepack test
 ```
 
-The same `uvx` command works on any CI provider. To scan only the files a pull request changed, check out with `fetch-depth: 0` and add `--changed --base-ref origin/${{ github.base_ref }}` ([`rulepack lint`](reference.md#rulepack-lint)).
+The same `uvx` command works on any CI provider. To scan only the files a pull request changed, check out with `fetch-depth: 0` and add `--changed --base-ref origin/${{ github.base_ref }}` ([`rulepack lint`](/reference/#rulepack-lint)).
 
 ## Upload SARIF
 
@@ -66,4 +68,4 @@ jobs:
 
 `GH_TOKEN` is a fine-grained token with write access to the repo's contents. Don't use `GITHUB_TOKEN`: its push doesn't start CI, so the upgraded code goes unchecked. For Dependabot pull requests, add the token as a Dependabot secret too.
 
-New rules can fail code the pull request didn't touch. To upgrade only some sources, set the action's `sources` input ([reference](reference.md#upgrade-action)).
+New rules can fail code the pull request didn't touch. To upgrade only some sources, set the action's `sources` input ([reference](/reference/#upgrade-action)).

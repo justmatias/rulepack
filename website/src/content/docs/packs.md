@@ -1,4 +1,6 @@
-# Pack sources and the lockfile
+---
+title: "Pack sources and the lockfile"
+---
 
 Use `rulepack packs list` to see the packs and check IDs offered by each source.
 

@@ -1,4 +1,6 @@
-# Agent hooks
+---
+title: "Agent hooks"
+---
 
 Agent hooks show the checks' findings to a coding agent while it works, so it fixes them in the same session, before you see the diff.
 
@@ -59,8 +61,9 @@ Add the hooks to `.cursor/hooks.json`:
 }
 ```
 
-!!! warning
-    Cursor runs both hooks, but its hooks documentation doesn't say it passes a hook's stderr to the agent, so the agent may not see the findings. Cursor's stop payload also has no `session_id`, so the stop hook can't tell one session's findings from another's.
+:::caution
+Cursor runs both hooks, but its hooks documentation doesn't say it passes a hook's stderr to the agent, so the agent may not see the findings. Cursor's stop payload also has no `session_id`, so the stop hook can't tell one session's findings from another's.
+:::
 
 ## When hooks run
 
