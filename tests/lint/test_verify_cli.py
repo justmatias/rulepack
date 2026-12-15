@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.lint import TEST_STEPS, StepResult
+from rulepack.lint import StepResult
+from rulepack.verify import TEST_STEPS
 
 
 def test_test_passes_when_the_checks_pass_their_tests(
