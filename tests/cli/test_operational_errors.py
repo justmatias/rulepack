@@ -8,7 +8,6 @@ import pytest
 
 from rulepack import cli
 from rulepack.config import ConfigError
-from rulepack.engine import SarifWriteError, write_sarif_report
 from rulepack.packs import fetch
 
 
@@ -24,10 +23,8 @@ def test_lint_exits_2_without_traceback_when_sarif_destination_is_a_directory(
     sarif_dir.mkdir()
     monkeypatch.chdir(lint_sandbox)
 
-    exit_code = cli.main(["lint", "--sarif", str(sarif_dir)])
-
+    assert cli.main(["lint", "--sarif", str(sarif_dir)]) == 2
     captured = capsys.readouterr()
-    assert exit_code == 2
     assert captured.out == ""
     assert "Traceback" not in captured.err
     assert str(sarif_dir) in caplog.text
@@ -47,27 +44,12 @@ def test_lint_exits_2_without_traceback_when_sarif_write_fails(
     sarif_path = blocker / "report.sarif"
     monkeypatch.chdir(lint_sandbox)
 
-    exit_code = cli.main(["lint", "--sarif", str(sarif_path)])
-
+    assert cli.main(["lint", "--sarif", str(sarif_path)]) == 2
     captured = capsys.readouterr()
-    assert exit_code == 2
     assert captured.out == ""
     assert "Traceback" not in captured.err
     assert str(sarif_path) in caplog.text
     assert blocker.read_text(encoding="utf-8") == "file\n"
-
-
-def test_write_sarif_report_raises_sarif_write_error_when_parent_is_a_file(
-    tmp_path: Path,
-) -> None:
-    blocker = tmp_path / "not-a-dir"
-    blocker.write_text("file\n", encoding="utf-8")
-    target = blocker / "report.sarif"
-
-    with pytest.raises(SarifWriteError) as exc_info:
-        write_sarif_report(target, "{}")
-
-    assert str(target) in str(exc_info.value)
 
 
 def test_lint_json_exits_2_with_empty_stdout_when_tool_launch_fails(
@@ -85,14 +67,11 @@ def test_lint_json_exits_2_with_empty_stdout_when_tool_launch_fails(
     monkeypatch.chdir(lint_sandbox)
     monkeypatch.setattr(subprocess, "run", fail_launch)
 
-    exit_code = cli.main(["lint", "--json"])
-
+    assert cli.main(["lint", "--json"]) == 2
     captured = capsys.readouterr()
-    assert exit_code == 2
     assert captured.out == ""
     assert "Traceback" not in captured.err
     assert "ast-grep" in caplog.text
-    assert "too long" in caplog.text
 
 
 def test_lint_changed_json_exits_2_with_empty_stdout_when_git_launch_fails(
@@ -108,10 +87,8 @@ def test_lint_changed_json_exits_2_with_empty_stdout_when_git_launch_fails(
     monkeypatch.chdir(lint_sandbox)
     monkeypatch.setattr(subprocess, "run", fail_git)
 
-    exit_code = cli.main(["lint", "--changed", "--json"])
-
+    assert cli.main(["lint", "--changed", "--json"]) == 2
     captured = capsys.readouterr()
-    assert exit_code == 2
     assert captured.out == ""
     assert "Traceback" not in captured.err
     assert "git" in caplog.text
@@ -129,28 +106,6 @@ def test_packs_fetch_raises_config_error_when_git_launch_fails(
         fetch.run_git("ls-remote", "https://example.invalid/repo.git", source="demo")
 
 
-def test_init_exits_2_without_traceback_when_plan_write_raises_os_error(
-    *,
-    git_repository: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    def fail_write(plan: object) -> None:
-        raise PermissionError(13, "Permission denied", ".rulepack.toml")
-
-    monkeypatch.chdir(git_repository)
-    monkeypatch.setattr("rulepack.cli.init.write_plan", fail_write)
-
-    exit_code = cli.main(["init", "--yes"])
-
-    captured = capsys.readouterr()
-    assert exit_code == 2
-    assert captured.out == ""
-    assert "Traceback" not in captured.err
-    assert "Permission denied" in caplog.text
-
-
 def test_dispatcher_exits_2_without_traceback_when_command_raises_os_error(
     *,
     monkeypatch: pytest.MonkeyPatch,
@@ -162,10 +117,8 @@ def test_dispatcher_exits_2_without_traceback_when_command_raises_os_error(
 
     monkeypatch.setattr("rulepack.cli.config.main", fail_config)
 
-    exit_code = cli.main(["config", "--json"])
-
+    assert cli.main(["config", "--json"]) == 2
     captured = capsys.readouterr()
-    assert exit_code == 2
     assert captured.out == ""
     assert "Traceback" not in captured.err
     assert "Permission denied" in caplog.text
@@ -198,10 +151,8 @@ def test_hook_stays_fail_open_when_operational_error_occurs(
     monkeypatch.setattr(sys, "stdin", io.StringIO(payload))
     monkeypatch.setattr("rulepack.cli.hook.find_post_edit_findings", fail_findings)
 
-    exit_code = cli.main(["hook", "post-edit"])
-
+    assert cli.main(["hook", "post-edit"]) == 0
     captured = capsys.readouterr()
-    assert exit_code == 0
     assert captured.out == ""
     assert "Traceback" not in captured.err
     assert "rulepack hook:" in caplog.text

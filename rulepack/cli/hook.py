@@ -17,6 +17,13 @@ from .options import OPERATIONAL_ERRORS
 
 logger = logging.getLogger(__name__)
 
+HOOK_ERRORS: tuple[type[Exception], ...] = (
+    *OPERATIONAL_ERRORS,
+    OSError,
+    RuntimeError,
+    ValueError,
+)
+
 
 class HookExit(IntEnum):
     QUIET = 0
@@ -64,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     except subprocess.TimeoutExpired:
         logger.warning("rulepack hook: timed out (time budget exhausted)")
         return HookExit.QUIET
-    except OPERATIONAL_ERRORS + (OSError, RuntimeError, ValueError) as error:
+    except HOOK_ERRORS as error:
         logger.warning("rulepack hook: %s", error)
         return HookExit.QUIET
     if not findings:
