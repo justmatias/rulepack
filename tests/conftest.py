@@ -6,6 +6,7 @@ import sys
 from collections.abc import Callable
 from os import devnull
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -227,8 +228,8 @@ def path_consumer(tmp_path: Path, source_work: Path) -> Path:
 @pytest.fixture
 def scan(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> Callable[..., tuple[int, dict]]:
-    def run(repository: Path, *arguments: str) -> tuple[int, dict]:
+) -> Callable[..., tuple[int, dict[str, Any]]]:
+    def run(repository: Path, *arguments: str) -> tuple[int, dict[str, Any]]:
         completed = run_rulepack(
             "lint", "--json", *arguments, working_directory=repository
         )

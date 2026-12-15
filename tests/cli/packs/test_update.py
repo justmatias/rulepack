@@ -2,6 +2,7 @@ import subprocess
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -15,7 +16,7 @@ REPAIRED_MANIFEST = '[packs.python-core]\nchecks = ["sample-error"]\n'
 def test_update_moves_the_pin_when_the_branch_has_a_new_commit(
     *,
     locked_consumer: Path,
-    scan: Callable[..., tuple[int, dict]],
+    scan: Callable[..., tuple[int, dict[str, Any]]],
     lock_text: str,
     source_work: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],

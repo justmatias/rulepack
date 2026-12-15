@@ -37,7 +37,7 @@ def write_to_stream(stream: TextIO, output: str) -> None:
     stream.write(output.encode(encoding, errors="backslashreplace").decode(encoding))
 
 
-def write_scan_diagnostics(completed: subprocess.CompletedProcess) -> None:
+def write_scan_diagnostics(completed: subprocess.CompletedProcess[str]) -> None:
     write_to_stream(sys.stdout, completed.stdout)
     write_to_stream(sys.stderr, completed.stderr)
 
@@ -85,7 +85,7 @@ def write_staged_snapshot(run: LintRun, directory: Path) -> Path:
 
 
 def finish_sarif_scan(
-    completed: subprocess.CompletedProcess, sarif_path: Path
+    completed: subprocess.CompletedProcess[str], sarif_path: Path
 ) -> StepResult:
     """Keep a valid native report; fail on an engine error or any result."""
     write_to_stream(sys.stderr, completed.stderr)

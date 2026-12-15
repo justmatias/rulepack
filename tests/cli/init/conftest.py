@@ -23,7 +23,7 @@ def _fail_pre_commit_replacement(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def run_init(git_repository: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
-    def run(*arguments: str, answer: str = "") -> subprocess.CompletedProcess:
+    def run(*arguments: str, answer: str = "") -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, "-m", "rulepack", "init", *arguments],
             cwd=git_repository,

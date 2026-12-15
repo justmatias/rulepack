@@ -31,7 +31,7 @@ from .source_packs import check_source_packs
 logger = logging.getLogger(__name__)
 
 
-def build_step_result(completed: subprocess.CompletedProcess) -> StepResult:
+def build_step_result(completed: subprocess.CompletedProcess[str]) -> StepResult:
     ok = completed.returncode == 0
     return StepResult(ok=ok, messages=[] if ok else collect_output_lines(completed))
 

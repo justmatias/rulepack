@@ -68,7 +68,7 @@ def accepts_scan_exit(returncode: int, *, has_findings: bool) -> bool:
     return returncode == 0 or (returncode == 1 and has_findings)
 
 
-def parse_json_stream(completed: subprocess.CompletedProcess) -> ScanOutcome:
+def parse_json_stream(completed: subprocess.CompletedProcess[str]) -> ScanOutcome:
     """The `--json=stream` matches, or an error for an unusable scan."""
     # Not splitlines(): JSON strings may hold U+2028 and other line breaks unescaped.
     lines = [line for line in completed.stdout.split("\n") if line.strip()]

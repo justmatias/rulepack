@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 from urllib.parse import unquote
 
 from rulepack.engine import SarifLog
@@ -12,19 +13,21 @@ SAMPLE_WARNING_FIELDS = {
 }
 
 
-def read_sarif_results(path: Path) -> list[dict]:
+def read_sarif_results(path: Path) -> list[dict[str, Any]]:
     log = SarifLog.model_validate_json(path.read_text(encoding="utf-8"))
     return [result for run in log.runs for result in run.results]
 
 
-def list_sarif_uris(results: list[dict]) -> list[str]:
+def list_sarif_uris(results: list[dict[str, Any]]) -> list[str]:
     return [
         result["locations"][0]["physicalLocation"]["artifactLocation"]["uri"]
         for result in results
     ]
 
 
-def list_sarif_ranges(results: list[dict]) -> list[tuple]:
+def list_sarif_ranges(
+    results: list[dict[str, Any]],
+) -> list[tuple[str, str, int, int, int, int]]:
     """Each result's rule, decoded path and one-based range, sorted."""
     ranges = []
     for result in results:
@@ -41,7 +44,9 @@ def list_sarif_ranges(results: list[dict]) -> list[tuple]:
     return sorted(ranges)
 
 
-def list_finding_ranges(findings: list[dict]) -> list[tuple]:
+def list_finding_ranges(
+    findings: list[dict[str, Any]],
+) -> list[tuple[str, str, int, int, int, int]]:
     """Each --json-details finding's rule, path and one-based range, sorted."""
     return sorted(
         (

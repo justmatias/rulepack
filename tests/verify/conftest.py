@@ -3,6 +3,7 @@ import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -12,8 +13,8 @@ from tests import SAMPLE_CHECKS, write_source
 @pytest.fixture
 def lint_source_packs(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], source_work: Path
-) -> Callable[[], tuple[int, dict]]:
-    def run() -> tuple[int, dict]:
+) -> Callable[[], tuple[int, dict[str, Any]]]:
+    def run() -> tuple[int, dict[str, Any]]:
         completed = run_rulepack(
             "test", "--only", "packs", "--json", working_directory=source_work
         )

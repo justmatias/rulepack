@@ -3,6 +3,7 @@ import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -11,7 +12,7 @@ from rulepack.verify import TEST_STEPS
 
 
 def test_test_passes_when_the_checks_pass_their_tests(
-    run_test: Callable[..., tuple[int, dict]],
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     exit_code, report = run_test()
 
@@ -22,7 +23,7 @@ def test_test_passes_when_the_checks_pass_their_tests(
 
 def test_test_passes_when_the_repo_code_has_findings(
     *,
-    run_test: Callable[..., tuple[int, dict]],
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
     lint_sandbox: Path,
     sample_error_file: Path,
 ) -> None:
@@ -35,7 +36,7 @@ def test_test_passes_when_the_repo_code_has_findings(
 
 
 def test_test_runs_given_steps_when_only_is_set(
-    run_test: Callable[..., tuple[int, dict]],
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     _, report = run_test("--only", "rules")
 
@@ -43,7 +44,7 @@ def test_test_runs_given_steps_when_only_is_set(
 
 
 def test_test_leaves_out_given_steps_when_skip_is_set(
-    run_test: Callable[..., tuple[int, dict]],
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     _, report = run_test("--skip", "rules")
 
@@ -64,7 +65,7 @@ def test_rule_tests_are_skipped_when_repo_has_no_local_checks(
 
 @pytest.mark.usefixtures("_move_checks_to_custom_folder")
 def test_rule_tests_run_when_checks_dir_is_custom(
-    run_test: Callable[..., tuple[int, dict]],
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     exit_code, report = run_test("--only", "rules")
 
@@ -74,7 +75,7 @@ def test_rule_tests_run_when_checks_dir_is_custom(
 
 @pytest.mark.usefixtures("_write_broken_rule")
 def test_fixtures_reports_the_ast_grep_error_when_a_rule_is_broken(
-    run_test: Callable[..., tuple[int, dict]],
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     exit_code, report = run_test("--only", "fixtures")
 
@@ -84,7 +85,7 @@ def test_fixtures_reports_the_ast_grep_error_when_a_rule_is_broken(
 
 @pytest.mark.usefixtures("_clean_invalid_fixtures")
 def test_fixtures_fails_when_no_check_fires_on_invalid_fixtures(
-    run_test: Callable[..., tuple[int, dict]],
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     exit_code, report = run_test("--only", "fixtures")
 
@@ -95,7 +96,7 @@ def test_fixtures_fails_when_no_check_fires_on_invalid_fixtures(
 
 
 def test_fixtures_reports_unmatched_entries_when_another_entry_matches(
-    lint_sandbox: Path, run_test: Callable[..., tuple[int, dict]]
+    lint_sandbox: Path, run_test: Callable[..., tuple[int, dict[str, Any]]]
 ) -> None:
     clean_directory = lint_sandbox / "clean"
     clean_directory.mkdir()
@@ -120,7 +121,7 @@ def test_fixtures_reports_unmatched_entries_when_another_entry_matches(
 
 @pytest.mark.usefixtures("_declare_missing_fixture")
 def test_fixtures_fails_when_invalid_path_is_missing(
-    run_test: Callable[..., tuple[int, dict]],
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     exit_code, report = run_test("--only", "fixtures")
 
@@ -162,7 +163,7 @@ def test_fixtures_fails_when_repo_has_no_checks(
 
 @pytest.mark.usefixtures("_write_sgconfig_without_tests_to_checks_dir")
 def test_rule_tests_use_checks_dir_sgconfig_when_it_exists(
-    run_test: Callable[..., tuple[int, dict]],
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     _, report = run_test("--only", "rules")
 
@@ -188,7 +189,7 @@ def test_rule_tests_run_when_test_directory_is_an_unquoted_scalar(
     *,
     unquoted_test_directory_name: str,
     lint_sandbox: Path,
-    run_test: Callable[..., tuple[int, dict]],
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     checks_dir = lint_sandbox / "lint"
     test_directory = checks_dir / unquoted_test_directory_name
@@ -210,7 +211,7 @@ def test_rule_tests_run_when_test_directory_is_an_unquoted_scalar(
 
 @pytest.mark.usefixtures("_nest_failing_rule_test")
 def test_rule_tests_fail_when_a_failing_test_is_in_a_subfolder(
-    run_test: Callable[..., tuple[int, dict]],
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     exit_code, report = run_test("--only", "rules")
 
@@ -221,7 +222,7 @@ def test_rule_tests_fail_when_a_failing_test_is_in_a_subfolder(
 
 @pytest.mark.usefixtures("_remove_rule_tests_leaving_a_subfolder")
 def test_rule_tests_skip_when_the_test_tree_has_no_yaml(
-    run_test: Callable[..., tuple[int, dict]],
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     exit_code, report = run_test("--only", "rules")
 
@@ -233,7 +234,7 @@ def test_rule_tests_skip_when_the_test_tree_has_no_yaml(
 
 @pytest.mark.usefixtures("_stage_scan_files")
 def test_fixtures_pass_when_names_contain_special_characters(
-    run_test: Callable[..., tuple[int, dict]],
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     exit_code, report = run_test("--only", "fixtures")
 

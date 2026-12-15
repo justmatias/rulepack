@@ -104,7 +104,7 @@ def parse_sarif_finding(result: dict[str, JsonValue]) -> Finding:
     )
 
 
-def parse_sarif(completed: subprocess.CompletedProcess) -> ScanOutcome:
+def parse_sarif(completed: subprocess.CompletedProcess[str]) -> ScanOutcome:
     """The results of `ast-grep scan --format sarif`, or an error for a bad report."""
     try:
         runs = SarifLog.model_validate_json(completed.stdout).runs

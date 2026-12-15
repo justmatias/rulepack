@@ -4,6 +4,7 @@ import subprocess
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -18,7 +19,7 @@ def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(
     locked_consumer: Path,
     append_config: Callable[[str], None],
     lock_text: str,
-    scan: Callable[..., tuple[int, dict]],
+    scan: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     append_config('\n[pack_overrides]\nseverity = { sample-error = "warning" }\n')
 
