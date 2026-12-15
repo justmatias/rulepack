@@ -11,6 +11,7 @@ from .settings import (
     PathSource,
     ProjectConfig,
     ResolvedConfig,
+    Severity,
     StrictModel,
 )
 
@@ -26,6 +27,7 @@ __all__ = [
     "PathSource",
     "ProjectConfig",
     "ResolvedConfig",
+    "Severity",
     "StrictModel",
     "find_config_path",
     "find_git_root",

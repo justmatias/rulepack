@@ -11,6 +11,7 @@ from pydantic import TypeAdapter
 
 from rulepack.config import (
     ResolvedConfig,
+    Severity,
     find_config_path,
     find_git_root,
     resolve_config,
@@ -21,6 +22,7 @@ from rulepack.rules import find_user_rules
 from rulepack.utils import TIMING_PREFIX, Settings, write_text_atomically
 
 from .payload import HookPayload
+from .policy import filter_scan_result
 
 
 def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
@@ -109,7 +111,13 @@ def lint_within_budget(
     return run_lint(root=config.root, arguments=arguments, timeout=remaining)
 
 
-def scan_edited_files(*, root: Path, edited: list[Path], started: float) -> StepResult:
+def scan_edited_files(
+    *,
+    root: Path,
+    edited: list[Path],
+    started: float,
+    min_severity: Severity | None = None,
+) -> StepResult:
     config = resolve_hook_config(root)
     if config is None:
         return StepResult(ok=True)
@@ -117,7 +125,10 @@ def scan_edited_files(*, root: Path, edited: list[Path], started: float) -> Step
     if not files:
         return StepResult(ok=True)
     arguments = ["--files", *[str(path) for path in files]]
-    return lint_within_budget(config=config, arguments=arguments, started=started)
+    scan = lint_within_budget(config=config, arguments=arguments, started=started)
+    return filter_scan_result(
+        scan, min_severity=min_severity or config.values.hooks.post_edit_severity
+    )
 
 
 def find_stop_marker_path(root: Path, session: str) -> Path:
@@ -127,14 +138,22 @@ def find_stop_marker_path(root: Path, session: str) -> Path:
 
 
 def find_new_stop_findings(
-    *, directory: Path, session: str, started: float, include_notes: bool
+    *,
+    directory: Path,
+    session: str,
+    started: float,
+    include_notes: bool,
+    min_severity: Severity | None = None,
 ) -> list[str]:
     """The changed files' findings, unless this session's last stop reported them."""
     config = resolve_hook_config(directory)
     if config is None or (config.git_root is None and config.file is None):
         return []
     scan = lint_within_budget(config=config, arguments=["--changed"], started=started)
-    findings = format_findings([scan], include_notes=include_notes)
+    filtered = filter_scan_result(
+        scan, min_severity=min_severity or config.values.hooks.stop_severity
+    )
+    findings = format_findings([filtered], include_notes=include_notes)
     marker = find_stop_marker_path(config.root, session)
     if not findings:
         marker.unlink(missing_ok=True)
@@ -167,13 +186,22 @@ def group_paths_by_project(
 
 
 def find_post_edit_findings(
-    *, payload: HookPayload, started: float, include_notes: bool
+    *,
+    payload: HookPayload,
+    started: float,
+    include_notes: bool,
+    min_severity: Severity | None = None,
 ) -> list[str]:
     directory = payload.resolve_directory()
     projects = group_paths_by_project(directory, payload.list_edited_paths(directory))
     return format_findings(
         (
-            scan_edited_files(root=root, edited=paths, started=started)
+            scan_edited_files(
+                root=root,
+                edited=paths,
+                started=started,
+                min_severity=min_severity,
+            )
             for root, paths in projects.items()
         ),
         include_notes=include_notes,

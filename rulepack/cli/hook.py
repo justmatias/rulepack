@@ -4,8 +4,9 @@ import subprocess
 import sys
 import time
 from enum import IntEnum
+from typing import get_args
 
-from rulepack.config import ConfigError
+from rulepack.config import ConfigError, Severity
 from rulepack.hook import (
     HookPayload,
     find_new_stop_findings,
@@ -29,12 +30,24 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("event", choices=("post-edit", "stop"))
     parser.add_argument("--notes", action="store_true", help="Show bounded rule notes.")
+    parser.add_argument(
+        "--min-severity",
+        choices=get_args(Severity),
+        default=None,
+        help=(
+            "Minimum finding severity to report (overrides [hooks].post_edit_severity"
+            " or [hooks].stop_severity). Use 'hint' for full feedback."
+        ),
+    )
     arguments = parser.parse_args(argv)
     try:
         payload = HookPayload.model_validate_json(sys.stdin.read())
         if arguments.event == "post-edit":
             findings = find_post_edit_findings(
-                payload=payload, started=started, include_notes=arguments.notes
+                payload=payload,
+                started=started,
+                include_notes=arguments.notes,
+                min_severity=arguments.min_severity,
             )
         elif payload.is_stop_continuation():
             findings = []
@@ -44,6 +57,7 @@ def main(argv: list[str] | None = None) -> int:
                 session=payload.session_id,
                 started=started,
                 include_notes=arguments.notes,
+                min_severity=arguments.min_severity,
             )
     except subprocess.TimeoutExpired:
         logger.warning("rulepack hook: timed out (time budget exhausted)")

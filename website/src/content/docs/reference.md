@@ -19,7 +19,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack packs upgrade [--dry-run] [SOURCE ...]` | Moves the named git sources (default: all) to their newest version and prints the rule changes as a Markdown list ([details](#upgrading-sources)). With `--dry-run`, writes nothing. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
 | `rulepack config [--checks-dir DIR] [--rules] [--json]` | Prints the resolved config and where each value comes from. |
-| `rulepack hook post-edit [--notes]`, `rulepack hook stop [--notes]` | Agent hooks (below). |
+| `rulepack hook post-edit [--notes] [--min-severity LEVEL]`, `rulepack hook stop [--notes] [--min-severity LEVEL]` | Agent hooks (below). |
 
 Add `--rules` to see the rules resolved for project lint. Each entry shows the
 rule ID, its project file or `source/pack` origin, the locked commit for a git
@@ -123,6 +123,8 @@ require_examples = false         # with a packs.toml: every check a pack lists n
 [hooks]
 enabled = true
 timeout = 10.0                   # seconds per agent hook run
+post_edit_severity = "error"     # minimum severity for post-edit: "error" | "warning" | "info" | "hint"
+stop_severity = "warning"        # minimum severity for stop: "error" | "warning" | "info" | "hint"
 
 [changed]
 base_ref = "origin/main"
@@ -191,7 +193,7 @@ It commits and pushes with the checkout's branch and token. It pushes nothing wh
 
 `rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex or Cursor hook payload on stdin. Post-edit scans the edited files. Stop scans changed files in Git.
 
-When a completed scan returns findings or an engine error such as a broken rule, the hook writes the findings or diagnostics to stderr and exits 2 so the agent can show them to the model. When the payload signals a continuation (`stop_hook_active: true` or `loop_count > 0`), `stop` exits 0 silently without scanning so automatic corrections run at most once per turn. Otherwise, for each session and project root, `stop` compares the formatted output with its last report. If they match, `stop` exits 0 silently. Only the last report counts, so `stop` reports A again after B on a new turn. A clean `stop` scan clears the marker.
+When a completed scan returns findings meeting the event's severity policy (`[hooks].post_edit_severity`, default `"error"`, for `post-edit`; `[hooks].stop_severity`, default `"warning"`, for `stop`), findings with a missing or unrecognized severity, or an engine error such as a broken rule, the hook writes the findings or diagnostics to stderr and exits 2 so the agent can show them to the model. Filtered-only scans exit 0 silently without interrupting the agent; set `post_edit_severity = "hint"` and `stop_severity = "hint"` in `.rulepack.toml` or pass `--min-severity hint` to retain full feedback. When the payload signals a continuation (`stop_hook_active: true` or `loop_count > 0`), `stop` exits 0 silently without scanning so automatic corrections run at most once per turn. Otherwise, for each session and project root, `stop` compares the formatted output with its last report. If they match, `stop` exits 0 silently. Only the last report counts, so `stop` reports A again after B on a new turn. A clean or filtered-only `stop` scan clears the marker.
 
 Each rule finding shows its [match range](/agent-hooks/), and `--notes` adds one bounded rule author note per rule ID. A run that times out after `[hooks] timeout` seconds or cannot run lint (such as an invalid payload, missing pack, or `rulepack lint` failing with an error before returning scan results) logs a warning to stderr and exits 0 so the agent continues. A locked commit missing from the cache is fetched within that time.
 

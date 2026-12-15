@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 Origin = Literal["default", "file", "flag"]
+Severity = Literal["error", "warning", "info", "hint"]
 
 
 class StrictModel(BaseModel):
@@ -50,6 +51,14 @@ class SourceLintSettings(StrictModel):
 class HookSettings(StrictModel):
     enabled: bool = True
     timeout: float = Field(default=10.0, gt=0, allow_inf_nan=False)
+    post_edit_severity: Severity = Field(
+        default="error",
+        description="Minimum finding severity reported by `rulepack hook post-edit`.",
+    )
+    stop_severity: Severity = Field(
+        default="warning",
+        description="Minimum finding severity reported by `rulepack hook stop`.",
+    )
 
 
 class GitSource(StrictModel):
@@ -123,7 +132,7 @@ class PackReference(StrictModel, frozen=True):
 
 class PackOverrides(StrictModel):
     disable: list[str] = []
-    severity: dict[str, Literal["error", "warning", "info", "hint"]] = {}
+    severity: dict[str, Severity] = {}
 
 
 class ProjectConfig(StrictModel):

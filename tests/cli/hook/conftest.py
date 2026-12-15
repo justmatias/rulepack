@@ -50,9 +50,16 @@ def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> No
 @pytest.fixture
 def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
     def run(
-        *, repository: Path, event: str, notes: bool = False, **payload: object
+        *,
+        repository: Path,
+        event: str,
+        notes: bool = False,
+        min_severity: str | None = None,
+        **payload: object,
     ) -> subprocess.CompletedProcess[str]:
         arguments = ["--notes"] if notes else []
+        if min_severity is not None:
+            arguments.extend(["--min-severity", min_severity])
         return subprocess.run(
             [sys.executable, "-m", "rulepack", "hook", event, *arguments],
             cwd=tmp_path,
@@ -138,3 +145,51 @@ def padded_add_header(request: pytest.FixtureRequest) -> str:
 @pytest.fixture(params=[{"stop_hook_active": False}, {}])
 def inactive_stop_flag(request: pytest.FixtureRequest) -> dict[str, object]:
     return request.param
+
+
+@pytest.fixture
+def _write_info_and_hint_rules(lint_sandbox: Path) -> None:
+    rules_dir = lint_sandbox / "lint" / "rules"
+    (rules_dir / "sample-info.yml").write_text(
+        "id: sample-info\n"
+        "language: Python\n"
+        "severity: info\n"
+        "message: Sample info check\n"
+        "note: Info note\n"
+        "rule:\n"
+        "  pattern: info_call($ARG)\n",
+        encoding="utf-8",
+    )
+    (rules_dir / "sample-hint.yml").write_text(
+        "id: sample-hint\n"
+        "language: Python\n"
+        "severity: hint\n"
+        "message: Sample hint check\n"
+        "note: Hint note\n"
+        "rule:\n"
+        "  pattern: hint_call($ARG)\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _write_all_severity_target(
+    *,
+    lint_sandbox: Path,
+    bare_except_source: str,
+    _write_info_and_hint_rules: None,  # pylint: disable=unused-argument  # rules exist first
+) -> None:
+    (lint_sandbox / "target.py").write_text(
+        bare_except_source + "print(1)\ninfo_call(1)\nhint_call(1)\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _write_low_severity_target(
+    lint_sandbox: Path,
+    _write_info_and_hint_rules: None,  # pylint: disable=unused-argument  # rules exist first
+) -> None:
+    (lint_sandbox / "target.py").write_text(
+        "info_call(1)\nhint_call(1)\n", encoding="utf-8"
+    )
