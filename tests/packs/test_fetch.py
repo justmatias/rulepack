@@ -149,7 +149,7 @@ def test_packs_lock_fails_with_timeout_error_when_git_stalls(
 
 @pytest.mark.usefixtures("_set_git_timeout")
 def test_runtime_settings_reads_git_timeout_when_env_is_set() -> None:
-    assert RuntimeSettings().RULEPACK_GIT_TIMEOUT == pytest.approx(12.5)
+    assert pytest.approx(12.5) == RuntimeSettings().RULEPACK_GIT_TIMEOUT
 
 
 def test_run_git_timeout_interrupts_stub_when_child_holds_output_handles(

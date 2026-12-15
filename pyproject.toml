@@ -232,8 +232,8 @@ line-length = 88
 extend-exclude = ["tests/fixtures"]
 preview = true
 fix = true
-# T20: no print() left in code; use logging.
-lint.extend-select = ["T20"]
+# B: bugbear, PERF: performance, SIM: simplification, T20: no print(), UP: pyupgrade.
+lint.extend-select = ["B", "PERF", "SIM", "T20", "UP"]
 format.indent-style = "space"
 format.quote-style = "double"
 format.line-ending = "auto"
