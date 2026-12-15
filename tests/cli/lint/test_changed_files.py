@@ -3,6 +3,7 @@ import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -13,7 +14,7 @@ from .helpers import SAMPLE_WARNING_FIELDS
 
 
 def test_changed_skips_scan_when_nothing_changed(
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     _, report = run_lint("--changed", "--base-ref", "main")
 
@@ -22,7 +23,7 @@ def test_changed_skips_scan_when_nothing_changed(
 
 def test_changed_reports_a_warning_when_a_regular_file_replaces_a_symlink(
     lint_sandbox: Path,
-    scan_type_change: Callable[[], tuple[int, dict]],
+    scan_type_change: Callable[[], tuple[int, dict[str, Any]]],
 ) -> None:
     run_git(lint_sandbox, "config", "core.symlinks", "true")
     target = lint_sandbox / "target.py"
@@ -46,7 +47,7 @@ def test_changed_skips_scan_when_a_symlink_replaces_a_regular_file(
     *,
     lint_sandbox: Path,
     commit: Callable[..., None],
-    scan_type_change: Callable[[], tuple[int, dict]],
+    scan_type_change: Callable[[], tuple[int, dict[str, Any]]],
 ) -> None:
     target = lint_sandbox / "target.py"
     target.write_text("x = 1", encoding="utf-8")
@@ -67,7 +68,7 @@ def test_changed_skips_scan_when_a_symlink_replaces_a_regular_file(
 
 
 def test_files_skips_scan_when_extension_is_not_scanned(
-    run_lint: Callable[..., tuple[int, dict]], lint_sandbox: Path
+    run_lint: Callable[..., tuple[int, dict[str, Any]]], lint_sandbox: Path
 ) -> None:
     (lint_sandbox / "notes.md").write_text("# Notes\n", encoding="utf-8")
 
@@ -78,7 +79,7 @@ def test_files_skips_scan_when_extension_is_not_scanned(
 
 def test_scan_reports_javascript_when_extensions_are_unset(
     *,
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
     lint_sandbox: Path,
     scan_mode_arguments: tuple[str, ...],
 ) -> None:
@@ -101,7 +102,7 @@ def test_scan_reports_javascript_when_extensions_are_unset(
 
 def test_files_scan_fails_when_file_has_a_warning(
     *,
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
     lint_sandbox: Path,
     sample_warning_file: Path,
 ) -> None:
@@ -117,7 +118,7 @@ def test_files_scan_fails_when_file_has_a_warning(
 
 def test_files_skips_scan_when_file_is_an_invalid_fixture(
     *,
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
     sample_error_file: Path,
     sample_repository: Path,
 ) -> None:
@@ -169,7 +170,7 @@ def test_nested_project_scans_sibling_only_when_explicit(
 
 def test_files_scans_a_file_when_it_is_outside_the_repo(
     *,
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
     tmp_path: Path,
     sample_error_file: Path,
 ) -> None:
@@ -194,7 +195,7 @@ def test_changed_fails_when_the_folder_is_not_a_git_repository(
 
 @pytest.mark.usefixtures("_stage_scan_files")
 def test_scan_reports_the_same_paths_when_only_the_mode_changes(
-    scan_paths: list[str], run_lint: Callable[..., tuple[int, dict]]
+    scan_paths: list[str], run_lint: Callable[..., tuple[int, dict[str, Any]]]
 ) -> None:
     expected = {
         "src/sub/bad.py",

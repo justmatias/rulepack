@@ -4,6 +4,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import TypeAdapter
@@ -17,7 +18,7 @@ from .helpers import SAMPLE_WARNING_FIELDS
 
 
 def test_lint_passes_when_repository_is_clean(
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     exit_code, report = run_lint()
 
@@ -27,7 +28,7 @@ def test_lint_passes_when_repository_is_clean(
 
 
 def test_json_reports_ok_skipped_and_findings_when_lint_runs(
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     _, report = run_lint()
 
@@ -72,7 +73,7 @@ def test_json_details_adds_the_range_and_note_when_the_scan_finds_a_match(
 
 def test_scan_fails_when_file_is_invalid(
     *,
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
     lint_sandbox: Path,
     sample_error_file: Path,
 ) -> None:
@@ -90,7 +91,7 @@ def test_scan_fails_when_file_is_invalid(
 def test_scan_fails_when_file_has_a_warning(
     *,
     scan_arguments: tuple[str, ...],
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
     lint_sandbox: Path,
     sample_warning_file: Path,
 ) -> None:
@@ -109,7 +110,7 @@ def test_scan_fails_when_file_has_a_warning(
 
 def test_full_scan_passes_when_the_only_matching_rule_is_off(
     *,
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
     lint_sandbox: Path,
     sample_warning_file: Path,
 ) -> None:
@@ -143,7 +144,7 @@ def test_full_scan_prints_the_warning_when_terminal_encoding_is_ascii(
 
 @pytest.mark.usefixtures("_declare_root_fixture")
 def test_scan_still_reports_namesake_when_root_file_is_a_fixture(
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     _, report = run_lint()
 
@@ -179,7 +180,7 @@ def test_lint_fails_when_configured_checks_dir_is_missing(
 @pytest.mark.usefixtures("_move_checks_to_custom_folder")
 def test_lint_runs_checks_when_checks_dir_is_custom(
     *,
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
     lint_sandbox: Path,
     sample_error_file: Path,
 ) -> None:
@@ -209,7 +210,7 @@ def test_command_fails_with_config_error_when_checks_dir_sgconfig_is_malformed(
 
 @pytest.mark.usefixtures("_write_broken_rule")
 def test_scan_reports_the_ast_grep_error_when_a_rule_is_broken(
-    run_lint: Callable[..., tuple[int, dict]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     exit_code, report = run_lint()
 

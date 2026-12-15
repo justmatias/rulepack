@@ -293,8 +293,11 @@ show_error_codes = true
 no_implicit_optional = true
 warn_return_any = true
 warn_unused_ignores = true
+warn_redundant_casts = true
+warn_unreachable = true
+strict_equality = true
 disallow_any_explicit = true
-disable_error_code = ["var-annotated"]
+disallow_any_generics = true
 
 [[tool.mypy.overrides]]
 module = ["tests.*"]

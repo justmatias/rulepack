@@ -2,6 +2,7 @@ import json
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -141,8 +142,8 @@ def unquoted_test_directory_name(request: pytest.FixtureRequest) -> str:
 @pytest.fixture
 def run_test(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
-) -> Callable[..., tuple[int, dict]]:
-    def run(*arguments: str) -> tuple[int, dict]:
+) -> Callable[..., tuple[int, dict[str, Any]]]:
+    def run(*arguments: str) -> tuple[int, dict[str, Any]]:
         completed = run_rulepack(
             "test", "--json", *arguments, working_directory=lint_sandbox
         )
