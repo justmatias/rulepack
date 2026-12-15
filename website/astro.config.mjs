@@ -13,6 +13,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'rulepack',
+      logo: { src: './public/mark.svg', alt: 'rulepack' },
       favicon: '/mark.svg',
       customCss: ['./src/docs.css'],
       plugins: [linksValidator()],

@@ -8,4 +8,15 @@
   --sl-color-accent: #6236bc;
   --sl-color-accent-high: #41207e;
 }
-.site-title { letter-spacing: -0.05em; font-weight: 750; }
+.site-title {
+  letter-spacing: -0.05em;
+  font-weight: 750;
+  gap: 0.65rem;
+}
+.site-title img {
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sl-color-accent-high) 28%, transparent);
+}
+header.header {
+  border-bottom: 1px solid color-mix(in srgb, var(--sl-color-accent-high) 18%, var(--sl-color-hairline));
+}
