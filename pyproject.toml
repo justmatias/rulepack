@@ -3,7 +3,8 @@ name = "rulepack"
 version = "0.32.0"
 description = "Run ast-grep checks from shared, versioned rule packs in any repo."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
   { name = "Matias Gimenez", email = "matiasgimenez.dev@gmail.com" },
 ]
