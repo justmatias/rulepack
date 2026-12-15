@@ -3,8 +3,7 @@ import logging
 import sys
 
 from rulepack.engine import Finding
-
-from .models import OutputFormat, StepResult
+from rulepack.lint import OutputFormat, StepResult
 
 logger = logging.getLogger(__name__)
 
