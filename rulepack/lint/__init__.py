@@ -11,7 +11,7 @@ from .merged_sgconfig import (
     open_lint_sgconfig,
 )
 from .models import LintError, LintRun, OutputFormat, StepResult
-from .report import add_output_flags, report_results
+from .report import report_results
 from .rules import describe_rules
 from .selection import matches_scan_config, select_files
 from .steps import (
@@ -29,7 +29,6 @@ __all__ = [
     "LintRun",
     "OutputFormat",
     "StepResult",
-    "add_output_flags",
     "apply_pack_severity",
     "describe_missing_local_checks",
     "describe_rules",

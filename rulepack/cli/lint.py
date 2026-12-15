@@ -7,7 +7,6 @@ from rulepack.lint import (
     LintError,
     LintRun,
     OutputFormat,
-    add_output_flags,
     find_user_rules,
     list_changed_files,
     matches_scan_config,
@@ -16,6 +15,8 @@ from rulepack.lint import (
     select_files,
 )
 from rulepack.utils import measure_phase
+
+from .options import add_output_flags
 
 
 def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintRun:

@@ -45,8 +45,23 @@ root_package = "rulepack"
 [[tool.importlinter.contracts]]
 name = "Feature CLI imports are limited to their entry point callers"
 type = "protected"
-protected_modules = ["rulepack.cli.*"]
+protected_modules = [
+    "rulepack.cli.config",
+    "rulepack.cli.hook",
+    "rulepack.cli.init",
+    "rulepack.cli.lint",
+    "rulepack.cli.packs",
+    "rulepack.cli.test",
+    "rulepack.cli.version",
+]
 allowed_importers = ["rulepack.cli"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "CLI internals are private"
+type = "protected"
+protected_modules = ["rulepack.cli.**"]
+allowed_importers = ["rulepack.cli", "rulepack.cli.**"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
