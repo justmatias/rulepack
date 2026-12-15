@@ -4,8 +4,8 @@ import yaml
 
 from rulepack.config import ConfigError, ResolvedConfig, StrictModel
 
+from .inspection import inspect_rule_severities
 from .merged_sgconfig import apply_pack_severity, open_lint_sgconfig
-from .rule_inspection import inspect_rule_severities
 
 SKIPPED_DURING_DISCOVERY = "skipped during ast-grep rule discovery"
 

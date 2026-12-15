@@ -25,7 +25,7 @@ from rulepack.sgconfig import (
 )
 from rulepack.utils import measure_phase
 
-from .rule_inspection import inspect_rule_severities
+from .inspection import inspect_rule_severities
 
 logger = logging.getLogger(__name__)
 

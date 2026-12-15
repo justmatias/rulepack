@@ -22,10 +22,10 @@ from rulepack.engine import (
     run_tool,
     write_sarif_report,
 )
+from rulepack.rules import open_lint_sgconfig
 from rulepack.utils import measure_phase
 
 from .changed_files import ChangedFilesError, read_blobs
-from .merged_sgconfig import open_lint_sgconfig
 from .models import LintError, LintRun, StepResult
 from .report import report_results
 from .verdict import judge_scan

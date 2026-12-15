@@ -16,7 +16,8 @@ from rulepack.config import (
     resolve_config,
 )
 from rulepack.engine import Finding
-from rulepack.lint import OutputFormat, StepResult, find_user_rules, select_files
+from rulepack.lint import OutputFormat, StepResult, select_files
+from rulepack.rules import find_user_rules
 from rulepack.utils import TIMING_PREFIX, Settings, write_text_atomically
 
 from .payload import HookPayload

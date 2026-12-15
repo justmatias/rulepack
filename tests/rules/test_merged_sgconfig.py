@@ -11,7 +11,7 @@ import yaml
 
 from rulepack.cli import lint as cli
 from rulepack.config import ConfigError, resolve_config
-from rulepack.lint import (
+from rulepack.rules import (
     merged_sgconfig,
     open_lint_sgconfig,
 )

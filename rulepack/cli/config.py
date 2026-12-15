@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import NotRequired, TypedDict
 
 from rulepack.config import CONFIG_FILE_NAME, ResolvedConfig, resolve_config
-from rulepack.lint import describe_rules
+from rulepack.rules import describe_rules
 
 
 class SettingDescription(TypedDict):
