@@ -1,10 +1,106 @@
 ---
 import '../home.css';
+
 const repo = 'https://github.com/justmatias/rulepack';
+const pypi = 'https://pypi.org/project/rulepack/';
+const installCommand = 'uv tool install rulepack';
+const githubIconPath =
+  'M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-1.04-.01-1.88-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05a9.35 9.35 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.38-.01 2.49-.01 2.83 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z';
+
+const navLinks = [
+  { label: 'Docs', href: '/overview/' },
+  { label: 'Guides', href: '/configuration/' },
+  { label: 'Agent hooks', href: '/agent-hooks/' },
+  { label: 'Reference', href: '/reference/' },
+  { label: 'Changelog', href: '/changelog/' },
+];
+
+const surfaces = [
+  {
+    title: 'Coding agents',
+    description: 'Run post-edit and stop hooks in Claude Code, Codex, and Cursor to catch violations before review.',
+    href: '/agent-hooks/',
+    cta: 'Configure hooks',
+    icon: 'agent',
+  },
+  {
+    title: 'CLI & pre-commit',
+    description: 'Scan only --changed files in milliseconds with bundled ast-grep and zero LLM calls.',
+    href: '/pre-commit/',
+    cta: 'Add pre-commit',
+    icon: 'terminal',
+  },
+  {
+    title: 'GitHub Actions',
+    description: 'Run checks on every pull request and upload validated SARIF 2.1.0 to code scanning.',
+    href: '/github-action/',
+    cta: 'Wire up CI',
+    icon: 'ci',
+  },
+  {
+    title: 'Tested checks',
+    description: 'Run ast-grep rule tests and verify invalid fixtures keep tripping before you publish.',
+    href: '/own-checks/',
+    cta: 'Test rules',
+    icon: 'shield',
+  },
+];
+
 const steps = [
-  ['Write a check', 'Match a code pattern with ast-grep and explain how to fix it.', 'own-checks'],
-  ['Share a pack', 'Group checks in a Git repository and pin a version in each project.', 'writing-a-pack'],
-  ['Run it everywhere', 'Give developers and coding agents the same feedback before review.', 'agent-hooks'],
+  {
+    number: '01',
+    title: 'Write a check',
+    description: 'Turn a recurring review comment into an ast-grep rule with a clear fix message.',
+    href: '/own-checks/',
+    cta: 'Write checks',
+    snippet: `id: no-print\nlanguage: python\nrule:\n  pattern: print($$$ARGS)`,
+  },
+  {
+    number: '02',
+    title: 'Share & pin a pack',
+    description: 'Group rules in a Git repository and lock every consumer to an exact commit in rulepack.lock.',
+    href: '/writing-a-pack/',
+    cta: 'Build a pack',
+    snippet: `packs = ["team/python-core"]\n\n[sources.team]\ngit = "https://github.com/org/rules"\nref = "v1.0.0"`,
+  },
+  {
+    number: '03',
+    title: 'Enforce everywhere',
+    description: 'Give humans and coding agents the exact same deterministic feedback before review.',
+    href: '/agent-hooks/',
+    cta: 'Run everywhere',
+    snippet: `$ rulepack lint --changed\n$ rulepack test\n# hook: "rulepack hook post-edit"`,
+  },
+];
+
+const footerColumns = [
+  {
+    heading: 'Documentation',
+    links: [
+      { label: 'Overview', href: '/overview/' },
+      { label: 'Getting started', href: '/getting-started/' },
+      { label: 'Configuration', href: '/configuration/' },
+      { label: 'CLI reference', href: '/reference/' },
+    ],
+  },
+  {
+    heading: 'Workflows',
+    links: [
+      { label: 'Pack sources', href: '/packs/' },
+      { label: 'Write checks', href: '/own-checks/' },
+      { label: 'Agent hooks', href: '/agent-hooks/' },
+      { label: 'GitHub Action', href: '/github-action/' },
+    ],
+  },
+  {
+    heading: 'Project',
+    links: [
+      { label: 'Changelog', href: '/changelog/' },
+      { label: 'GitHub', href: repo, external: true },
+      { label: 'PyPI', href: pypi, external: true },
+      { label: 'Issues', href: `${repo}/issues`, external: true },
+    ],
+  },
 ];
 ---
 <!doctype html>
@@ -14,68 +110,368 @@ const steps = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Turn recurring review comments into versioned ast-grep checks for your editor, coding agents and CI." />
     <link rel="icon" href="/mark.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700;800&display=swap" />
     <title>rulepack — Shared checks for your codebase</title>
   </head>
   <body>
-    <header class="flex items-center justify-between">
-      <a class="brand flex items-center gap-2" href="/"><img src="/mark.svg" width="32" height="32" alt="" />rulepack</a>
-      <nav class="flex gap-5 sm:gap-9">
-        <a href="/overview/">Docs</a><a class="hidden sm:inline" href="/reference/">Reference</a><a href={repo}>GitHub ↗</a>
-      </nav>
-    </header>
-    <main>
-      <section class="hero grid items-center gap-12 lg:grid-cols-2">
-        <div>
-          <p class="label">Shared checks for your codebase</p>
-          <h1>Review once.<br/><em>Enforce it<br class="hidden lg:block"/> everywhere.</em></h1>
-          <p class="intro">Turn recurring review comments into versioned ast-grep checks. Run them in pre-commit, GitHub Actions and coding agent hooks.</p>
-          <div class="flex flex-wrap items-center gap-6">
-            <a class="primary" href="/getting-started/">Get started &nbsp; →</a>
-            <a href="/overview/">Read the docs</a>
-          </div>
+    <div class="page-backdrop" aria-hidden="true"></div>
+    <div class="page-grid" aria-hidden="true"></div>
+
+    <header class="site-header">
+      <div class="container-shell flex h-[72px] items-center justify-between gap-6">
+        <a class="brand-link flex shrink-0 items-center gap-2.5" href="/">
+          <img class="brand-mark" src="/mark.svg" width="30" height="30" alt="" />
+          <span>rulepack</span>
+        </a>
+
+        <nav aria-label="Primary" class="hidden items-center gap-7 lg:flex">
+          {navLinks.map((link) => (
+            <a class="nav-link" href={link.href}>{link.label}</a>
+          ))}
+        </nav>
+
+        <div class="flex items-center gap-2.5">
+          <a class="nav-ghost hidden sm:inline-flex" href={repo} aria-label="GitHub repository">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d={githubIconPath} />
+            </svg>
+            <span class="hidden lg:inline">GitHub</span>
+          </a>
+          <a class="nav-cta" href="/getting-started/">
+            <span>Get started</span>
+            <span aria-hidden="true">→</span>
+          </a>
+          <button
+            id="menu-toggle"
+            type="button"
+            class="nav-ghost lg:hidden"
+            aria-expanded="false"
+            aria-controls="mobile-nav"
+            aria-label="Toggle navigation menu"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
         </div>
-        <div class="terminal">
-          <div class="bar flex items-center justify-between"><span>● ● ●</span>app.py<span>Python</span></div>
-          <div class="pane">
-            <code><span id="imports" hidden>01  <b>import</b> logging<br/>02<br/></span><span id="line">01</span>  <strong id="snippet">print("Ready")</strong></code>
-          </div>
-          <div class="pane">
-            <code><b>$</b> rulepack lint</code>
-            <div aria-live="polite" id="result">
-              <p>× &nbsp; no-print</p>Use logging instead of print.
+      </div>
+
+      <div id="mobile-nav" class="mobile-drawer hidden lg:hidden">
+        <nav aria-label="Mobile" class="container-shell flex flex-col divide-y divide-white/[0.06] py-2">
+          {navLinks.map((link) => (
+            <a class="py-3 text-sm font-medium text-[#d8d2ec] hover:text-[#c0aaff]" href={link.href}>
+              {link.label}
+            </a>
+          ))}
+          <a class="py-3 text-sm font-medium text-[#d8d2ec] hover:text-[#c0aaff]" href={repo}>
+            GitHub ↗
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="container-shell pt-14 pb-16 sm:pt-20 sm:pb-24">
+        <div class="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+          <div class="min-w-0 lg:col-span-6">
+            <p class="eyebrow">
+              <span class="eyebrow-mark" aria-hidden="true"></span>
+              <span>ast-grep checks · Zero LLM calls</span>
+            </p>
+            <h1 class="hero-title">
+              Review once.<br />
+              <em class="hero-accent">Enforce it everywhere.</em>
+            </h1>
+            <p class="hero-intro">
+              Turn recurring review comments into versioned ast-grep checks. Run them on the CLI, in pre-commit, GitHub Actions, and coding agent hooks.
+            </p>
+
+            <div class="mt-8 flex flex-wrap items-center gap-3">
+              <a class="btn-primary" href="/getting-started/">
+                <span>Get started</span>
+                <span aria-hidden="true">→</span>
+              </a>
+              <a class="btn-secondary" href="/overview/">
+                <span>Read the docs</span>
+              </a>
             </div>
-            <button type="button" class="cursor-pointer" aria-pressed="false">Show fix →</button>
+
+            <div class="mt-7">
+              <div class="install-bar">
+                <code class="min-w-0 truncate text-[#e6e1f7]"><span class="mr-2 text-[#c0aaff] select-none">$</span>{installCommand}</code>
+                <button id="copy-install" type="button" class="copy-btn shrink-0" data-command={installCommand} aria-label="Copy install command">
+                  Copy
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="terminal-wrap min-w-0 lg:col-span-6">
+            <div class="terminal">
+              <div class="terminal-bar">
+                <span class="traffic-dots" aria-hidden="true">
+                  <i style="background:#ff5f57"></i>
+                  <i style="background:#febc2e"></i>
+                  <i style="background:#28c840"></i>
+                </span>
+                <span class="text-[#f7f5ff]">app.py <span class="text-[#8d85a8]">· Python</span></span>
+                <span id="status-badge" class="status-indicator">1 error</span>
+              </div>
+
+              <div class="code-pane">
+                <div id="imports" hidden>
+                  <div class="code-line">
+                    <span class="line-num">01</span>
+                    <code><span class="tok-kw">import</span> logging</code>
+                  </div>
+                  <div class="code-line">
+                    <span class="line-num">02</span>
+                    <code>&nbsp;</code>
+                  </div>
+                </div>
+                <div class="code-line highlight">
+                  <span id="line" class="line-num">01</span>
+                  <code id="snippet"><span class="tok-fn">print</span>(<span class="tok-str">"Ready"</span>)</code>
+                </div>
+              </div>
+
+              <div class="output-pane">
+                <code class="text-[#d6cff0]"><span class="mr-2 text-[#c0aaff]">$</span>rulepack lint</code>
+                <div aria-live="polite" id="result" class="diagnostic-block">
+                  <div class="diagnostic-head">
+                    <span>×</span>
+                    <span class="rule-name">no-print</span>
+                    <span class="text-xs font-normal text-[#ff8fa3]/80">app.py:1</span>
+                  </div>
+                  <p class="diagnostic-msg">Use logging instead of print.</p>
+                  <p class="diagnostic-note">note: Replace print() with logging.info() or logging.debug().</p>
+                </div>
+                <button id="toggle-fix" type="button" class="fix-toggle-btn" aria-pressed="false">
+                  Show fix →
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
-      <section aria-label="How it works" class="grid gap-8 border-t border-white/15 py-12 md:grid-cols-3">
-        {steps.map(([title, description, slug], index) => (
-          <a href={'/' + slug + '/'} class="step">
-            <span class="label">0{index + 1} /</span>
-            <h2>{title} ↗</h2>
-            <p>{description}</p>
-          </a>
-        ))}
+
+      <section aria-labelledby="where-heading" class="container-shell py-10 sm:py-14">
+        <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="section-eyebrow">Runs everywhere</p>
+            <h2 id="where-heading" class="section-title">One rule set across every workflow</h2>
+          </div>
+          <p class="max-w-md text-sm leading-relaxed text-[#beb7d6]">
+            Keep editors, coding agents, pre-commit, and CI locked to the same checks so violations are caught before review.
+          </p>
+        </div>
+
+        <div class="hairline-grid sm:grid-cols-2 lg:grid-cols-4">
+          {surfaces.map((item) => (
+            <a href={item.href} class="hairline-cell">
+              <div class="feature-icon" aria-hidden="true">
+                {item.icon === 'agent' && (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1" />
+                    <rect x="4" y="9" width="16" height="11" rx="2" />
+                    <path d="M9 14h.01M15 14h.01M9.5 17.2c1.5.9 3.5.9 5 0" />
+                  </svg>
+                )}
+                {item.icon === 'terminal' && (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="m7 9 3 3-3 3M13 15h4" />
+                  </svg>
+                )}
+                {item.icon === 'ci' && (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="6" cy="6" r="2.5" />
+                    <circle cx="18" cy="6" r="2.5" />
+                    <circle cx="12" cy="18" r="2.5" />
+                    <path d="M8.5 6h7M7.2 8.2 10.8 15.8M16.8 8.2l-3.6 7.6" />
+                  </svg>
+                )}
+                {item.icon === 'shield' && (
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Z" />
+                    <path d="m9 12 2 2 4-4" />
+                  </svg>
+                )}
+              </div>
+              <h3 class="mt-4 text-base font-bold tracking-[-0.02em] text-[#f7f5ff]">{item.title}</h3>
+              <p class="mt-2 text-sm leading-relaxed text-[#beb7d6]">{item.description}</p>
+              <span class="card-arrow">{item.cta} <span aria-hidden="true">→</span></span>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="how-heading" class="container-shell py-12 sm:py-16">
+        <div class="mb-9 max-w-3xl">
+          <p class="section-eyebrow">How it works</p>
+          <h2 id="how-heading" class="section-title">From review comment to versioned guard</h2>
+          <p class="mt-3 max-w-2xl text-base leading-relaxed text-[#beb7d6]">
+            Author static checks once, pin a pack commit in each repository, and run the same rules locally and in CI.
+          </p>
+        </div>
+
+        <div class="hairline-grid md:grid-cols-3">
+          {steps.map((step) => (
+            <a href={step.href} class="hairline-cell">
+              <div class="flex items-center justify-between gap-2">
+                <span class="step-num">{step.number} /</span>
+                <span class="text-xs font-medium text-[#8d85a8]">Guide ↗</span>
+              </div>
+              <h3 class="mt-4 text-xl font-bold tracking-[-0.03em] text-[#f7f5ff]">{step.title}</h3>
+              <p class="mt-2 text-sm leading-relaxed text-[#beb7d6]">{step.description}</p>
+              <pre class="mini-code"><code>{step.snippet}</code></pre>
+              <span class="card-arrow">{step.cta} <span aria-hidden="true">→</span></span>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      <section aria-label="Get started" class="container-shell pt-8 pb-4">
+        <div class="cta-band flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
+          <div class="max-w-xl">
+            <p class="section-eyebrow">Ready in minutes</p>
+            <h2 class="mt-2 text-2xl font-bold tracking-[-0.035em] text-[#f7f5ff] sm:text-3xl">
+              Stop repeating the same review comments.
+            </h2>
+            <p class="mt-3 text-sm leading-relaxed text-[#beb7d6] sm:text-base">
+              Initialize a repository with <code class="bg-white/10 px-1.5 py-0.5 font-mono text-xs text-[#e7dfff]">rulepack init</code>, lock a shared pack or start with repo-local checks, and keep every diff clean.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <a class="btn-primary" href="/getting-started/">
+              <span>Get started</span>
+              <span aria-hidden="true">→</span>
+            </a>
+            <a class="btn-secondary" href={repo}>
+              <span>View on GitHub ↗</span>
+            </a>
+          </div>
+        </div>
       </section>
     </main>
-    <footer class="flex flex-wrap justify-between gap-4 border-t border-white/15 py-8">
-      <span>rulepack · MIT license</span>
-      <div class="flex gap-6"><a href="/changelog/">Changelog</a><a href="https://pypi.org/project/rulepack/">PyPI ↗</a></div>
+
+    <footer class="site-footer">
+      <div class="container-shell py-14 sm:py-16">
+        <div class="grid gap-10 md:grid-cols-12">
+          <div class="md:col-span-5">
+            <a class="brand-link inline-flex items-center gap-2.5" href="/">
+              <img class="brand-mark" src="/mark.svg" width="30" height="30" alt="" />
+              <span>rulepack</span>
+            </a>
+            <p class="mt-4 max-w-sm text-sm leading-relaxed text-[#beb7d6]">
+              Shared, versioned ast-grep checks for your CLI, pre-commit hooks, GitHub Actions, and coding agents.
+            </p>
+            <p class="footer-meta mt-4">MIT License · Python 3.12+ · Bundled ast-grep</p>
+            <div class="mt-5 flex items-center gap-5">
+              <a class="social-link" href={repo}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d={githubIconPath} />
+                </svg>
+                <span>GitHub</span>
+              </a>
+              <a class="social-link" href={pypi}>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" />
+                  <path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" />
+                </svg>
+                <span>PyPI</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
+            {footerColumns.map((column) => (
+              <div>
+                <h2 class="footer-heading">{column.heading}</h2>
+                <ul class="space-y-2.5">
+                  {column.links.map((link) => (
+                    <li>
+                      <a class="footer-link" href={link.href}>
+                        <span>{link.label}</span>
+                        {link.external && <span class="text-xs opacity-70" aria-hidden="true">↗</span>}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-[#8d85a8]">
+          <span>rulepack · Released under the MIT License</span>
+          <div class="flex flex-wrap items-center gap-4">
+            <a class="hover:text-[#c0aaff]" href="https://ast-grep.github.io/">Powered by ast-grep ↗</a>
+            <span aria-hidden="true">·</span>
+            <a class="hover:text-[#c0aaff]" href="/overview/">Documentation</a>
+          </div>
+        </div>
+      </div>
     </footer>
+
     <script>
-      const button = document.querySelector('button')!;
-      const snippet = document.querySelector('#snippet')!;
-      const result = document.querySelector('#result')!;
-      const violation = result.innerHTML;
-      button.addEventListener('click', () => {
-        const fixed = button.getAttribute('aria-pressed') !== 'true';
-        button.setAttribute('aria-pressed', String(fixed));
-        button.textContent = fixed ? 'Show violation ↺' : 'Show fix →';
-        document.querySelector('#imports')!.toggleAttribute('hidden', !fixed);
-        document.querySelector('#line')!.textContent = fixed ? '03' : '01';
-        snippet.textContent = fixed ? 'logging.info("Ready")' : 'print("Ready")';
-        result.innerHTML = fixed ? '<p>✓ &nbsp; no-print</p>No violations found.' : violation;
-      });
+      const toggleFix = document.querySelector<HTMLButtonElement>('#toggle-fix');
+      const snippet = document.querySelector('#snippet');
+      const result = document.querySelector('#result');
+      const statusBadge = document.querySelector('#status-badge');
+      const importsBlock = document.querySelector('#imports');
+      const lineNum = document.querySelector('#line');
+
+      if (toggleFix && snippet && result && statusBadge && importsBlock && lineNum) {
+        const violationHtml = result.innerHTML;
+        const violationCode = snippet.innerHTML;
+
+        toggleFix.addEventListener('click', () => {
+          const fixed = toggleFix.getAttribute('aria-pressed') !== 'true';
+          toggleFix.setAttribute('aria-pressed', String(fixed));
+          toggleFix.textContent = fixed ? 'Show violation ↺' : 'Show fix →';
+          statusBadge.textContent = fixed ? '0 errors' : '1 error';
+          importsBlock.toggleAttribute('hidden', !fixed);
+          lineNum.textContent = fixed ? '03' : '01';
+          snippet.innerHTML = fixed
+            ? 'logging.<span class="tok-fn">info</span>(<span class="tok-str">"Ready"</span>)'
+            : violationCode;
+          result.innerHTML = fixed
+            ? '<div class="diagnostic-head"><span>✓</span><span class="rule-name">no-print</span><span class="text-xs font-normal text-[#6ee7b7]/80">passed</span></div><p class="diagnostic-msg">No violations found across 1 file.</p>'
+            : violationHtml;
+        });
+      }
+
+      const copyButton = document.querySelector<HTMLButtonElement>('#copy-install');
+      if (copyButton) {
+        copyButton.addEventListener('click', async () => {
+          const command = copyButton.dataset.command ?? '';
+          if (!command || !navigator.clipboard) return;
+          try {
+            await navigator.clipboard.writeText(command);
+            copyButton.dataset.copied = 'true';
+            copyButton.textContent = 'Copied ✓';
+            window.setTimeout(() => {
+              delete copyButton.dataset.copied;
+              copyButton.textContent = 'Copy';
+            }, 2000);
+          } catch {
+            copyButton.textContent = 'Copy';
+          }
+        });
+      }
+
+      const menuToggle = document.querySelector<HTMLButtonElement>('#menu-toggle');
+      const mobileNav = document.querySelector('#mobile-nav');
+      if (menuToggle && mobileNav) {
+        menuToggle.addEventListener('click', () => {
+          const open = menuToggle.getAttribute('aria-expanded') === 'true';
+          menuToggle.setAttribute('aria-expanded', String(!open));
+          mobileNav.classList.toggle('hidden', open);
+        });
+      }
     </script>
   </body>
 </html>

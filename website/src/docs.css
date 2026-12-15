@@ -1,4 +1,6 @@
 :root {
+  --sl-font: "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --sl-font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --sl-color-accent-low: #382c62;
   --sl-color-accent: #9371ef;
   --sl-color-accent-high: #c0aaff;
@@ -8,4 +10,15 @@
   --sl-color-accent: #6236bc;
   --sl-color-accent-high: #41207e;
 }
-.site-title { letter-spacing: -0.05em; font-weight: 750; }
+.site-title {
+  letter-spacing: -0.05em;
+  font-weight: 750;
+  gap: 0.65rem;
+}
+.site-title img {
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sl-color-accent-high) 28%, transparent);
+}
+header.header {
+  border-bottom: 1px solid color-mix(in srgb, var(--sl-color-accent-high) 18%, var(--sl-color-hairline));
+}
