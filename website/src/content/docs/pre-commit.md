@@ -7,7 +7,7 @@ title: "pre-commit"
 ```yaml
 repos:
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.32.1   # a release tag; init writes the installed version
+    rev: v0.32.2   # a release tag; init writes the installed version
     hooks:
       - id: rulepack-lint    # ast-grep scan of the staged files; warnings fail too
       - id: rulepack-rules   # rulepack test, when a rule, config or lock changes

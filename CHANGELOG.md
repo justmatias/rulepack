@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.32.2 (2026-12-15)
+
+### Bug Fixes
+
+- **website**: Override css-what to ^8.1.0 for GHSA-9j36-46c5-8qff
+  ([#415](https://github.com/justmatias/rulepack/pull/415),
+  [`f6ae6cf`](https://github.com/justmatias/rulepack/commit/f6ae6cf148ea82fd534b578b4f8a9164b45cf936))
+
+### Refactoring
+
+- **cli**: Extract dispatcher and standardize initializer
+  ([#414](https://github.com/justmatias/rulepack/pull/414),
+  [`9f5061e`](https://github.com/justmatias/rulepack/commit/9f5061e824fc88c1ccb5d4a2ffc2b095fb469646))
+
+
 ## v0.32.1 (2026-12-15)
 
 ### Build System
