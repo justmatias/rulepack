@@ -313,6 +313,36 @@ def _ignore_local_check_with_pack_id(
     local_ignore_file.write_text("local.yml\n", encoding="utf-8")
 
 
-@pytest.fixture(params=[["--help"], ["version", "--help"]])
-def help_arguments(request: pytest.FixtureRequest) -> list[str]:
-    return request.param
+@pytest.fixture
+def sample_error_file(sample_repository: Path) -> Path:
+    return sample_repository / "invalid" / "sample_error.py"
+
+
+@pytest.fixture
+def declare_invalid_fixture(lint_sandbox: Path) -> Callable[[str], None]:
+    """Point the sandbox's [fixtures].invalid at one other path."""
+
+    def declare(name: str) -> None:
+        config = lint_sandbox / ".rulepack.toml"
+        content = config.read_text(encoding="utf-8")
+        config.write_text(
+            content.replace('invalid = ["invalid"]', f'invalid = ["{name}"]'),
+            encoding="utf-8",
+        )
+
+    return declare
+
+
+@pytest.fixture
+def _move_checks_to_custom_folder(lint_sandbox: Path) -> None:
+    (lint_sandbox / "lint").rename(lint_sandbox / "checks")
+    config = lint_sandbox / ".rulepack.toml"
+    config.write_text(
+        'checks_dir = "checks"\n' + config.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _remove_manifest(source_work: Path) -> None:
+    (source_work / "packs.toml").unlink()

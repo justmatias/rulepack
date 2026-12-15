@@ -5,8 +5,7 @@ from pathlib import Path
 import pytest
 
 from rulepack import cli
-
-from .helpers import run_command
+from tests import run_command
 
 
 def test_prints_package_version_when_called_with_version_flag(
