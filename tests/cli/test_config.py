@@ -215,9 +215,8 @@ def test_config_fails_when_the_sgconfig_is_not_a_mapping(
 
 @pytest.mark.usefixtures("_patch_tool_directories", "_change_to_git_repository")
 def test_config_fails_when_ast_grep_is_not_installed(
-    *, write_rule: Callable[..., None], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    write_rule: Callable[..., None],
 ) -> None:
-    monkeypatch.setenv("PATH", str(tmp_path))
     write_rule("id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n")
 
     with pytest.raises(ConfigError, match="'ast-grep' was not found"):

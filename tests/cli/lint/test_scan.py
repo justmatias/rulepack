@@ -126,13 +126,11 @@ def test_full_scan_passes_when_the_only_matching_rule_is_off(
     assert (exit_code, report["scan"]["findings"]) == (0, [])
 
 
+@pytest.mark.usefixtures("_set_ascii_terminal_encoding")
 def test_full_scan_prints_the_warning_when_terminal_encoding_is_ascii(
-    *,
-    monkeypatch: pytest.MonkeyPatch,
     lint_sandbox: Path,
     sample_warning_file: Path,
 ) -> None:
-    monkeypatch.setenv("PYTHONIOENCODING", "ascii")
     shutil.copy(sample_warning_file, lint_sandbox / "valid" / "greeting.py")
 
     completed = run_command([sys.executable, "-m", "rulepack", "lint"], lint_sandbox)

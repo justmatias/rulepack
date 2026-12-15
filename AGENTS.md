@@ -8,6 +8,7 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup, the checks 
 
 ## Rules to know before you edit
 
+- Keep checks specific to rulepack in `lint/`. Add reusable checks and their tests to the appropriate mstack pack. When moving an existing check, upgrade the pack pin in the same change that removes the local copy so enforcement continues.
 - Do not hand-edit `rulepack.lock`; `rulepack packs upgrade` writes it.
 - A change to commands, flags or configuration must update `website/src/content/docs/` in the same pull request.
 - When setup or contributor workflows change, update the affected instructions in the same pull request.

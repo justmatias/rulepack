@@ -13,6 +13,11 @@ from rulepack.lint import StepResult
 from tests import run_git
 
 
+@pytest.fixture
+def _set_ascii_terminal_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PYTHONIOENCODING", "ascii")
+
+
 @pytest.fixture(
     params=[
         ((), True, ["local.py"]),
