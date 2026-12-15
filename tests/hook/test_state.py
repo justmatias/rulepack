@@ -154,8 +154,15 @@ def test_reconcile_leaves_findings_undelivered_when_truncated(
     ]
     scanned = {"src/service.py"}
 
-    first = reconcile_findings(
+    none = reconcile_findings(
         state=SessionState(),
+        findings=findings,
+        root=tmp_path,
+        scanned_files=scanned,
+        max_delivered=0,
+    )
+    first = reconcile_findings(
+        state=none.state,
         findings=findings,
         root=tmp_path,
         scanned_files=scanned,
@@ -168,6 +175,8 @@ def test_reconcile_leaves_findings_undelivered_when_truncated(
         scanned_files=scanned,
     )
 
+    assert none.new_findings == []
+    assert none.state == SessionState()
     assert [f.rule for f in first.new_findings] == ["rule-a", "rule-b"]
     assert [f.rule for f in second.new_findings] == ["rule-c"]
 
