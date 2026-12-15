@@ -55,7 +55,7 @@ protected_modules = [
     "rulepack.cli.test",
     "rulepack.cli.version",
 ]
-allowed_importers = ["rulepack.cli"]
+allowed_importers = ["rulepack.cli.dispatcher"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
