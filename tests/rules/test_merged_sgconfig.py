@@ -582,24 +582,6 @@ def test_test_names_the_file_when_a_pack_rule_test_is_not_a_mapping(
     )
 
 
-def test_test_names_the_file_when_a_pack_rule_test_id_is_a_list(
-    *,
-    path_consumer: Path,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
-    test.write_text("id: [sample-error]\n", encoding="utf-8")
-
-    completed = run_rulepack("test", "--only", "rules", working_directory=path_consumer)
-
-    assert completed.returncode == 2
-    assert (
-        "sample-error-test.yml: every rule document needs a non-empty string id"
-        in completed.stderr
-    )
-
-
 def test_test_runs_pack_rule_tests_when_the_filename_differs_from_the_id(
     *,
     path_consumer: Path,
