@@ -4,13 +4,12 @@ from .changed_files import (
     read_staged_blobs,
 )
 from .models import LintError, LintRun, OutputFormat, StepResult
-from .report import report_results
 from .selection import matches_scan_config, select_files
 from .steps import (
     describe_missing_local_checks,
     lint_project,
     list_relative_fixtures,
-    run_lint_command,
+    run_lint_scan,
     run_step,
 )
 from .verdict import judge_scan
@@ -28,8 +27,7 @@ __all__ = [
     "list_relative_fixtures",
     "matches_scan_config",
     "read_staged_blobs",
-    "report_results",
-    "run_lint_command",
+    "run_lint_scan",
     "run_step",
     "select_files",
 ]

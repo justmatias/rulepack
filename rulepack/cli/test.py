@@ -5,10 +5,11 @@ from pathlib import Path
 import yaml
 
 from rulepack.config import ConfigError
-from rulepack.lint import LintError, OutputFormat, report_results
+from rulepack.lint import LintError, OutputFormat
 from rulepack.verify import TEST_STEPS, verify_project
 
 from .options import add_output_flags
+from .report import report_results
 
 logger = logging.getLogger(__name__)
 

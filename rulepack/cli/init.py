@@ -4,7 +4,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from rulepack.config import CONFIG_FILE_NAME, LOCK_FILE_NAME, find_git_root
+import yaml
+
+from rulepack.config import CONFIG_FILE_NAME, LOCK_FILE_NAME, ConfigError, find_git_root
 from rulepack.init import (
     POE_TASKS_FILE,
     PRE_COMMIT_CONFIG,
@@ -17,9 +19,10 @@ from rulepack.init import (
     lock_init_sources,
     write_plan,
 )
-from rulepack.lint import lint_project
+from rulepack.lint import LintError, OutputFormat, lint_project
 
 from .options import add_source_option, parse_pack_argument
+from .report import report_results
 
 logger = logging.getLogger(__name__)
 
@@ -163,4 +166,10 @@ def main(argv: list[str] | None = None) -> int:
     write_plan(plan)
     lock_init_sources(root=root, packs=arguments.pack, sources=arguments.source)
     logger.info("init: done; running rulepack lint on the new layout")
-    return lint_project(start=root)
+    try:
+        scan = lint_project(start=root)
+    except (LintError, ConfigError, yaml.YAMLError) as error:
+        logger.error("rulepack lint: %s", error)
+        return 2
+    report_results(command="lint", results={"scan": scan}, output=OutputFormat.TEXT)
+    return 0 if scan.ok else 1
