@@ -4,7 +4,7 @@ packs = ["mstack/*"]
 
 [sources.mstack]
 git = "https://github.com/justmatias/mstack"
-ref = "v9.9.1"
+ref = "v9.10.0"
 
 [fixtures]
 # tests/fixtures/invalid/ breaks the checks on purpose: the scan skips it, and the
