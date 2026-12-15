@@ -10,13 +10,14 @@ from rulepack.lint import (
     LintError,
     LintRun,
     OutputFormat,
-    add_output_flags,
     open_lint_sgconfig,
     report_results,
     run_step,
 )
 from rulepack.utils import measure_phase
 from rulepack.verify import TEST_STEPS, VERIFY_STEPS, select_test_steps
+
+from .options import add_output_flags
 
 logger = logging.getLogger(__name__)
 

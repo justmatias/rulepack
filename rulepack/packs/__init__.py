@@ -5,10 +5,8 @@ from .preview import render_update_preview
 from .selection import (
     SourceArgument,
     add_packs,
-    add_source_option,
     configure_sources,
     lock_project_sources,
-    parse_pack_argument,
     plan_source_lock,
     remove_packs,
 )
@@ -33,7 +31,6 @@ __all__ = [
     "PackCheck",
     "SourceArgument",
     "add_packs",
-    "add_source_option",
     "build_packs",
     "collect_pack_checks",
     "configure_sources",
@@ -43,7 +40,6 @@ __all__ = [
     "load_source_catalog",
     "lock_project_sources",
     "lock_sources",
-    "parse_pack_argument",
     "plan_source_lock",
     "read_lock",
     "remove_packs",

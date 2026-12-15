@@ -22,13 +22,10 @@ from rulepack.init import (
     build_plan,
 )
 from rulepack.lint import lint_project
-from rulepack.packs import (
-    add_packs,
-    add_source_option,
-    lock_project_sources,
-    parse_pack_argument,
-)
+from rulepack.packs import add_packs, lock_project_sources
 from rulepack.utils import write_text_atomically
+
+from .options import add_source_option, parse_pack_argument
 
 logger = logging.getLogger(__name__)
 

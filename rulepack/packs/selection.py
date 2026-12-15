@@ -1,6 +1,3 @@
-import re
-from argparse import ArgumentParser, ArgumentTypeError
-
 from pydantic import Field
 
 from rulepack.config import (
@@ -19,37 +16,6 @@ from .sources import Pack, lock_sources
 
 class SourceArgument(GitSource):
     name: str
-
-
-def parse_source_argument(value: str) -> SourceArgument:
-    name, separator, location = value.partition("=")
-    git, ref_separator, ref = location.rpartition("@")
-    if not (separator and ref_separator and git and ref) or not re.fullmatch(
-        r"[A-Za-z0-9_-]+", name
-    ):
-        raise ArgumentTypeError(
-            f"'{value}' must look like <name>=<git url>@<ref>, "
-            "with a name of letters, digits, '-' or '_'"
-        )
-    return SourceArgument(name=name, git=git, ref=ref)
-
-
-def parse_pack_argument(value: str) -> PackReference:
-    try:
-        return PackReference.parse(value)
-    except ValueError as error:
-        raise ArgumentTypeError(str(error)) from error
-
-
-def add_source_option(parser: ArgumentParser, help_text: str) -> None:
-    parser.add_argument(
-        "--source",
-        type=parse_source_argument,
-        action="append",
-        default=[],
-        metavar="NAME=URL@REF",
-        help=help_text,
-    )
 
 
 def configure_sources(

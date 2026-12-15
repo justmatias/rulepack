@@ -16,12 +16,10 @@ from rulepack.config import (
 from rulepack.packs import (
     Lock,
     add_packs,
-    add_source_option,
     configure_sources,
     load_manifest,
     lock_project_sources,
     lock_sources,
-    parse_pack_argument,
     plan_source_lock,
     read_lock,
     remove_packs,
@@ -29,6 +27,8 @@ from rulepack.packs import (
     resolve_source,
     upgrade_sources,
 )
+
+from .options import add_source_option, parse_pack_argument
 
 logger = logging.getLogger(__name__)
 
