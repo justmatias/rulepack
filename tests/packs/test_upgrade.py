@@ -129,25 +129,15 @@ def test_upgrade_isolates_ref_listings_when_sources_use_distinct_repositories(
     trace = git_trace.read_text(encoding="utf-8")
     assert trace.count("git for-each-ref '--format=%(refname)' refs/tags") == 2
     assert trace.count("git for-each-ref '--format=%(refname)' refs/heads") == 2
-    assert (
-        read_pin(consumer, "team")["ref"],
-        read_pin(consumer, "team")["commit"],
-    ) == (
-        "v2.0.0",
-        team_v2,
-    )
-    assert (
-        read_pin(consumer, "team_alias")["ref"],
-        read_pin(consumer, "team_alias")["commit"],
-    ) == ("v2.0.0", team_v2)
-    assert (
-        read_pin(consumer, "other")["ref"],
-        read_pin(consumer, "other")["commit"],
-    ) == ("v1.0.0", other_v1)
-    assert (
-        read_pin(consumer, "other_alias")["ref"],
-        read_pin(consumer, "other_alias")["commit"],
-    ) == ("v1.0.0", other_v1)
+    assert {
+        name: (read_pin(consumer, name)["ref"], read_pin(consumer, name)["commit"])
+        for name in ("team", "team_alias", "other", "other_alias")
+    } == {
+        "team": ("v2.0.0", team_v2),
+        "team_alias": ("v2.0.0", team_v2),
+        "other": ("v1.0.0", other_v1),
+        "other_alias": ("v1.0.0", other_v1),
+    }
 
 
 def test_upgrade_pins_the_newest_commit_when_ref_is_a_branch(
