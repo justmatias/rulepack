@@ -55,18 +55,11 @@ class StepResult(StrictModel):
         return {**data, "findings": [*messages, *data["findings"]]}
 
 
-class LintRun(StrictModel):
-    """What one `rulepack lint` or `rulepack test` run checks and how it reports."""
+class StepRun(StrictModel):
+    """Inputs shared by scans and verification steps."""
 
     config: ResolvedConfig
-    files: list[Path] | None = Field(
-        default=None, description="Selected paths, or None for a full scan."
-    )
-    staged_blobs: dict[Path, str] = Field(default_factory=dict)
     output: OutputFormat = OutputFormat.TEXT
-    sarif_path: Path | None = Field(
-        default=None, description="Where the scan writes its native SARIF report."
-    )
     sgconfig: Path | None = Field(
         default=None,
         description="The ast-grep config to run; None when there are no checks.",
@@ -75,3 +68,13 @@ class LintRun(StrictModel):
     @property
     def json_output(self) -> bool:
         return self.output != OutputFormat.TEXT
+
+
+class LintRun(StepRun):
+    files: list[Path] | None = Field(
+        default=None, description="Selected paths, or None for a full scan."
+    )
+    staged_blobs: dict[Path, str] = Field(default_factory=dict)
+    sarif_path: Path | None = Field(
+        default=None, description="Where the scan writes its native SARIF report."
+    )

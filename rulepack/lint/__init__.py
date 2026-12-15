@@ -3,7 +3,7 @@ from .changed_files import (
     list_changed_files,
     read_staged_blobs,
 )
-from .models import LintError, LintRun, OutputFormat, StepResult
+from .models import LintError, LintRun, OutputFormat, StepResult, StepRun
 from .selection import matches_scan_config, select_files
 from .steps import (
     describe_missing_local_checks,
@@ -20,6 +20,7 @@ __all__ = [
     "LintRun",
     "OutputFormat",
     "StepResult",
+    "StepRun",
     "describe_missing_local_checks",
     "judge_scan",
     "lint_project",
