@@ -1,6 +1,6 @@
 # Getting started
 
-This guide adds shared packs to a repo and runs them on every commit through pre-commit and on every pull request in CI. The examples use the packs [mstack](https://github.com/justmatias/mstack) publishes; any repo or folder with a `packs.toml` works the same way.
+This guide adds shared packs to a repo and runs them on every commit through pre-commit and on every pull request in CI. Replace the example source URL, ref and pack names with ones offered by a pack source you trust; any repo or folder with a `packs.toml` works the same way.
 
 ## 1. Install
 
@@ -18,10 +18,7 @@ Or run any command without installing, with `uvx rulepack <command>`.
 `packs add` with only `--source` lists a source's packs and their checks without writing anything:
 
 ```console
-$ rulepack packs add --source mstack=https://github.com/justmatias/mstack@v8.6.0
-mstack: https://github.com/justmatias/mstack@v8.6.0 (ac466cc60f8b8771b2cced0f6670799b56273a29)
-  mstack/python-core: no-bare-except, no-isort-off, no-manual-init-boilerplate, ...
-  mstack/testing: conftest-has-only-fixtures, no-bool-literal-assert, ...
+$ rulepack packs add --source team=https://github.com/your-org/rules@v1.0.0
 ```
 
 `--source NAME=URL@REF` names the source and points at a git repo at a tag, branch or commit. The last `@` separates the URL and the ref.
@@ -31,8 +28,8 @@ mstack: https://github.com/justmatias/mstack@v8.6.0 (ac466cc60f8b8771b2cced0f667
 From the repo root, pick the packs you want:
 
 ```bash
-rulepack init --source mstack=https://github.com/justmatias/mstack@v8.6.0 \
-  --pack mstack/python-core --pack mstack/testing \
+rulepack init --source team=https://github.com/your-org/rules@v1.0.0 \
+  --pack team/python-core --pack team/testing \
   --pre-commit --ci github
 ```
 
@@ -59,7 +56,7 @@ Always commit `.rulepack.toml` and `rulepack.lock` together. Once the workflow i
 ## Next steps
 
 - Run `rulepack lint` any time to check the whole repo, and `rulepack test` after you change a check ([Run checks](lint.md)).
-- Change the selection with `rulepack packs add mstack/<pack>` and `rulepack packs remove mstack/<pack>`. Both update the config and the lock.
+- Change the selection with `rulepack packs add team/<pack>` and `rulepack packs remove team/<pack>`. Both update the config and the lock.
 - Turn off a check or lower its severity in [Configuration](configuration.md#override-a-check).
 - Let your coding agent see findings as it edits with [agent hooks](agent-hooks.md).
 - Keep checks that only this repo needs in [your own checks folder](own-checks.md).

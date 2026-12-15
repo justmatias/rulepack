@@ -87,21 +87,21 @@ Test checks the checks, not the repo's code, so it takes no file selection.
 - **All steps run**, even after a failure. The exit code is 1 if any failed, 2 for a usage, config, lock or git error. `--json` prints `{step: {ok, skipped, findings}}`.
 - `--only` and `--skip` choose the steps.
 
-To turn fixture files into rule tests, see [Migrate](migration.md#move-fixtures-to-rule-tests).
+For the rule test format and where to save tests, see [Write checks for your repo](own-checks.md#test-it).
 
 ## Configuration
 
-Every command reads an optional `.rulepack.toml`, found by walking up from the current directory to the git root. A flag wins over the file, and the file over the defaults. Paths are relative to the file. Unknown keys are an error. rulepack ignores `.mstack.toml`.
+Every command reads an optional `.rulepack.toml`, found by walking up from the current directory to the git root. A flag wins over the file, and the file over the defaults. Paths are relative to the file. Unknown keys are an error.
 
 ```toml
 packs = []                       # "<source>/<pack>" names from [sources]; "<source>/*" for all
 checks_dir = "lint"              # the repo's own checks in rules/, their tests in rule-tests/
 
-[sources.mstack]                 # a git source: a tag, branch or commit
-git = "https://github.com/justmatias/mstack"
-ref = "v8.6.0"
+[sources.team]                   # a git source: a tag, branch or commit
+git = "https://github.com/your-org/rules"
+ref = "v1.0.0"
 
-[sources.team]                   # a path source, never locked
+[sources.local]                  # a path source, never locked
 path = "../team-rules"
 
 [pack_overrides]
