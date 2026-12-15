@@ -1,8 +1,10 @@
+import contextlib
 import logging
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+from rulepack.config import resolve_config
 from rulepack.engine import (
     EngineError,
     collect_output_lines,
@@ -13,12 +15,16 @@ from rulepack.engine import (
 from rulepack.lint import (
     LintError,
     LintRun,
+    OutputFormat,
     StepResult,
     describe_missing_local_checks,
     list_relative_fixtures,
+    open_lint_sgconfig,
+    run_step,
 )
 from rulepack.packs import MANIFEST_FILE_NAME
 from rulepack.sgconfig import list_rule_yaml, read_sgconfig
+from rulepack.utils import measure_phase
 
 from .source_packs import check_source_packs
 
@@ -116,7 +122,7 @@ VERIFY_STEPS: dict[str, Callable[[LintRun], StepResult]] = {
     "fixtures": run_fixtures_step,
     "packs": run_packs_step,
 }
-TEST_STEPS = ("rules", "fixtures", "packs")
+TEST_STEPS = tuple(VERIFY_STEPS)
 
 
 def select_test_steps(only: list[str] | None, skip: list[str] | None) -> list[str]:
@@ -125,3 +131,29 @@ def select_test_steps(only: list[str] | None, skip: list[str] | None) -> list[st
         for step in TEST_STEPS
         if (not only or step in only) and step not in (skip or [])
     ]
+
+
+def verify_project(
+    *,
+    only: list[str] | None = None,
+    skip: list[str] | None = None,
+    output: OutputFormat = OutputFormat.TEXT,
+    start: Path | None = None,
+) -> dict[str, StepResult]:
+    """Run the selected verification steps and return each step's result."""
+    steps = select_test_steps(only, skip)
+    with measure_phase("config"):
+        config = resolve_config(start=start)
+    run = LintRun(config=config, output=output)
+    with contextlib.ExitStack() as stack:
+        if {"rules", "fixtures"} & set(steps):
+            opened = stack.enter_context(
+                open_lint_sgconfig(config=config, include_tests="rules" in steps)
+            )
+            run = run.model_copy(update={"sgconfig": opened.path})
+        return {
+            name: run_step(
+                command="test", name=name, run=run, action=VERIFY_STEPS[name]
+            )
+            for name in steps
+        }
