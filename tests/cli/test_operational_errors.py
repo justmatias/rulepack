@@ -109,7 +109,7 @@ def test_hook_stays_fail_open_when_operational_error_occurs(
 ) -> None:
     monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
     monkeypatch.setattr(
-        "rulepack.cli.hook.scan_edited_projects",
+        "rulepack.cli.hook.HookRunner.scan",
         Mock(side_effect=hook_operational_error),
     )
 

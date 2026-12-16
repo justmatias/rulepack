@@ -4,7 +4,12 @@ from hypothesis import strategies as st
 from pydantic import BaseModel, Field
 
 from rulepack.engine import Finding
-from rulepack.hook import STOP_CHAR_BUDGET, FindingsReport, ProjectScan, format_findings
+from rulepack.hook import (
+    STOP_CHAR_BUDGET,
+    FindingsFormatter,
+    FindingsReport,
+    ProjectScan,
+)
 from rulepack.lint import StepResult
 
 RETRIEVAL_COMMAND = "rulepack lint --json-details"
@@ -19,12 +24,11 @@ def render_findings(
     command: str = RETRIEVAL_COMMAND,
 ) -> FindingsReport:
     scan = StepResult(ok=False, findings=findings or [], messages=messages or [])
-    return format_findings(
-        scans=[ProjectScan(scan=scan)],
+    return FindingsFormatter(
         include_notes=notes,
         char_budget=budget,
         retrieval_command=command,
-    )
+    ).format([ProjectScan(scan=scan)])
 
 
 class GeneratedPatch(BaseModel):

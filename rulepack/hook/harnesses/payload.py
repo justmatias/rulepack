@@ -3,32 +3,33 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict, Field
 
 
-def parse_patch_paths(patch: str) -> list[str]:
-    """The files an apply_patch command adds or updates, after any move."""
-    paths: list[str] = []
-    updating = False
-    for line in patch.split("\n"):
-        # Leading whitespace in an update hunk marks unchanged file content.
-        header, _, path = (line.rstrip() if updating else line.strip()).partition(": ")
-        if not path:
-            continue
-        match header:
-            case "*** Update File":
-                paths.append(path)
-                updating = True
-            case "*** Add File":
-                paths.append(path)
-                updating = False
-            case "*** Delete File":
-                updating = False
-            case "*** Move to" if updating:
-                paths[-1] = path
-    return paths
-
-
 class ToolInput(BaseModel):
     file_path: Path | None = None
     command: str | None = None
+
+    def parse_patch_paths(self) -> list[str]:
+        """The files an apply_patch command adds or updates, after any move."""
+        paths: list[str] = []
+        updating = False
+        for line in (self.command or "").split("\n"):
+            # Leading whitespace in an update hunk marks unchanged file content.
+            header, _, path = (line.rstrip() if updating else line.strip()).partition(
+                ": "
+            )
+            if not path:
+                continue
+            match header:
+                case "*** Update File":
+                    paths.append(path)
+                    updating = True
+                case "*** Add File":
+                    paths.append(path)
+                    updating = False
+                case "*** Delete File":
+                    updating = False
+                case "*** Move to" if updating:
+                    paths[-1] = path
+        return paths
 
 
 class HookPayload(BaseModel):
@@ -43,6 +44,7 @@ class HookPayload(BaseModel):
     tool_name: str | None = None
     tool_input: ToolInput = Field(default_factory=ToolInput)
     session_id: str = ""
+    conversation_id: str = ""
     stop_hook_active: bool = Field(
         default=False,
         description="True when a stop hook already continued the agent in this turn.",
@@ -69,7 +71,9 @@ class HookPayload(BaseModel):
 
     def list_edited_paths(self, directory: Path) -> list[Path]:
         if self.tool_name == "apply_patch":
-            patch = self.tool_input.command or ""
-            return [(directory / path).resolve() for path in parse_patch_paths(patch)]
+            return [
+                (directory / path).resolve()
+                for path in self.tool_input.parse_patch_paths()
+            ]
         path = self.tool_input.file_path or self.file_path
         return [(directory / path).resolve()] if path else []

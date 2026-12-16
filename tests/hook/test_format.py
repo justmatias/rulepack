@@ -3,8 +3,8 @@ from pathlib import Path
 from rulepack.hook import (
     POST_EDIT_CHAR_BUDGET,
     STOP_CHAR_BUDGET,
+    FindingsFormatter,
     ProjectScan,
-    format_findings,
 )
 from rulepack.hook.format import (
     MAX_ERROR_CHARS,
@@ -20,12 +20,13 @@ from .helpers import RETRIEVAL_COMMAND, render_findings
 
 def test_is_silent_when_all_scans_pass() -> None:
     assert (
-        format_findings(
-            scans=[ProjectScan(scan=StepResult(ok=True))],
+        FindingsFormatter(
             include_notes=True,
             char_budget=STOP_CHAR_BUDGET,
             retrieval_command=RETRIEVAL_COMMAND,
-        ).lines
+        )
+        .format([ProjectScan(scan=StepResult(ok=True))])
+        .lines
         == []
     )
 
@@ -210,12 +211,15 @@ def test_separates_projects_when_file_paths_collide(
         ),
     ]
 
-    lines = format_findings(
-        scans=scans,
-        include_notes=False,
-        char_budget=STOP_CHAR_BUDGET,
-        retrieval_command=RETRIEVAL_COMMAND,
-    ).lines
+    lines = (
+        FindingsFormatter(
+            include_notes=False,
+            char_budget=STOP_CHAR_BUDGET,
+            retrieval_command=RETRIEVAL_COMMAND,
+        )
+        .format(scans)
+        .lines
+    )
 
     assert lines == [
         "[service-a] engine failed",
@@ -229,14 +233,13 @@ def test_recovery_names_each_project_root_when_a_project_is_omitted(
     print_finding_factory: type[PrintFindingFactory],
 ) -> None:
     scan = StepResult(ok=False, findings=[print_finding_factory.build()])
-    report = format_findings(
-        scans=[
-            ProjectScan(project=name, scan=scan) for name in ("api", "web", "worker")
-        ],
+    report = FindingsFormatter(
         include_notes=False,
         char_budget=180,
         retrieval_command=RETRIEVAL_COMMAND,
-    )
+    ).format([
+        ProjectScan(project=name, scan=scan) for name in ("api", "web", "worker")
+    ])
     assert report.lines[0].startswith("api/")
     assert report.omitted == {"web": scan.findings, "worker": scan.findings}
     assert "`rulepack lint --json-details` at each project root." in report.lines[-1]
@@ -472,14 +475,11 @@ def test_lists_omitted_findings_when_locations_are_trimmed(
         for line in range(1, 50)
     ]
 
-    report = format_findings(
-        scans=[
-            ProjectScan(project="api", scan=StepResult(ok=False, findings=findings))
-        ],
+    report = FindingsFormatter(
         include_notes=False,
         char_budget=200,
         retrieval_command=RETRIEVAL_COMMAND,
-    )
+    ).format([ProjectScan(project="api", scan=StepResult(ok=False, findings=findings))])
 
     assert len("\n".join(report.lines)) <= 200
     assert "(+" in report.lines[0]

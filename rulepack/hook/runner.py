@@ -2,12 +2,10 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Iterator
-from contextlib import nullcontext
-from operator import attrgetter
+from collections.abc import Iterator
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from rulepack.config import (
     ResolvedConfig,
@@ -16,7 +14,6 @@ from rulepack.config import (
     find_git_root,
     resolve_config,
 )
-from rulepack.engine import Finding
 from rulepack.lint import OutputFormat, StepResult, select_files
 from rulepack.rules import find_user_rules
 from rulepack.utils import TIMING_PREFIX, Settings
@@ -24,24 +21,13 @@ from rulepack.utils import TIMING_PREFIX, Settings
 from .format import (
     POST_EDIT_CHAR_BUDGET,
     STOP_CHAR_BUDGET,
+    FindingsFormatter,
     ProjectScan,
-    format_findings,
     format_project_label,
 )
-from .payload import HookPayload
+from .harnesses import HookInput
 from .policy import filter_scan_result
-from .state import (
-    ReconciledFindings,
-    find_session_state_path,
-    load_session_state,
-    lock_session_states,
-    reconcile_findings,
-    save_session_state,
-)
-
-
-class HookScan(StepResult):
-    files: set[str] = Field(description="Project-relative files selected by lint.")
+from .session import HookScan, HookSession
 
 
 def run_lint(*, root: Path, arguments: list[str], timeout: float) -> HookScan:
@@ -83,156 +69,6 @@ def resolve_hook_config(start: Path) -> ResolvedConfig | None:
     return None
 
 
-def get_remaining_budget(config: ResolvedConfig, started: float) -> float:
-    budget = config.values.hooks.timeout
-    remaining = budget - (time.monotonic() - started)
-    if remaining <= 0:
-        raise subprocess.TimeoutExpired("rulepack lint", budget)
-    return remaining
-
-
-def lint_within_budget(
-    *, config: ResolvedConfig, arguments: list[str], started: float
-) -> HookScan:
-    """Lint with what is left of the hook's time budget, which starts at `started`."""
-    return run_lint(
-        root=config.root,
-        arguments=arguments,
-        timeout=get_remaining_budget(config, started),
-    )
-
-
-class PreparedDelivery(ProjectScan):
-    record: Callable[[list[Finding]], None] = Field(
-        description="Save delivered occurrences."
-    )
-
-
-class TrackedProject(ProjectScan):
-    scan: HookScan = Field(description="Scan with the files covered by lint.")
-    path: Path = Field(description="Session state file.")
-    root: Path = Field(description="Project root.")
-    threshold: Severity = Field(description="Minimum severity to report.")
-    deadline: float = Field(
-        description="Monotonic deadline for acquiring the session lock."
-    )
-
-    def prepare_delivery(self) -> PreparedDelivery:
-        state = load_session_state(self.path)
-
-        def reconcile(findings: list[Finding]) -> ReconciledFindings:
-            return reconcile_findings(
-                state=state,
-                findings=findings,
-                root=self.root,
-                scanned_files=self.scan.files,
-                min_severity=self.threshold,
-            )
-
-        result = reconcile(self.scan.findings)
-        visible = StepResult(ok=not result.new_findings, findings=result.new_findings)
-
-        def record(omitted: list[Finding]) -> None:
-            delivered = result
-            if omitted:
-                location = attrgetter(
-                    "file",
-                    "rule",
-                    "message",
-                    "line",
-                    "column",
-                    "end_line",
-                    "end_column",
-                )
-                hidden = {location(item) for item in omitted}
-                delivered = reconcile([
-                    item for item in self.scan.findings if location(item) not in hidden
-                ])
-            save_session_state(path=self.path, state=delivered.state)
-
-        return PreparedDelivery(project=self.project, scan=visible, record=record)
-
-
-def scan_files(
-    *,
-    config: ResolvedConfig,
-    arguments: list[str],
-    session: str,
-    started: float,
-    min_severity: Severity,
-) -> ProjectScan:
-    scan = lint_within_budget(config=config, arguments=arguments, started=started)
-    if (
-        not session.strip()
-        or scan.skipped
-        or scan.messages
-        or (not scan.ok and not scan.findings)
-    ):
-        return ProjectScan(scan=filter_scan_result(scan, min_severity=min_severity))
-    path = find_session_state_path(root=config.root, session=session)
-    return TrackedProject(
-        scan=scan,
-        path=path,
-        root=config.root,
-        threshold=min_severity,
-        deadline=started + config.values.hooks.timeout,
-    )
-
-
-def report_pending_deliveries(
-    *,
-    pending: list[ProjectScan],
-    include_notes: bool,
-    event: str,
-) -> list[str]:
-    """Format the projects' new findings and record the ones the report showed."""
-    command = "rulepack lint --json-details"
-    if find_user_rules():
-        command += " --personal-rules"
-    if event == "stop":
-        command += " --changed"
-    tracked = [item for item in pending if isinstance(item, TrackedProject)]
-    lock = (
-        lock_session_states(
-            tracked[0].path.parent,
-            timeout=max(0.0, min(item.deadline for item in tracked) - time.monotonic()),
-        )
-        if tracked
-        else nullcontext()
-    )
-    with lock:
-        prepared = {item.project: item.prepare_delivery() for item in tracked}
-        report = format_findings(
-            scans=[prepared.get(item.project, item) for item in pending],
-            include_notes=include_notes,
-            char_budget=STOP_CHAR_BUDGET if event == "stop" else POST_EDIT_CHAR_BUDGET,
-            retrieval_command=command,
-        )
-        for item in prepared.values():
-            item.record(report.omitted.get(item.project, []))
-        return report.lines
-
-
-def scan_changed_files(
-    *,
-    directory: Path,
-    session: str,
-    started: float,
-    min_severity: Severity | None = None,
-) -> ProjectScan:
-    """The changed files' findings not yet reported in this session."""
-    config = resolve_hook_config(directory)
-    if config is None or (config.git_root is None and config.file is None):
-        return ProjectScan(scan=StepResult(ok=True))
-    return scan_files(
-        config=config,
-        arguments=["--changed"],
-        session=session,
-        started=started,
-        min_severity=min_severity or config.values.hooks.stop_severity,
-    )
-
-
 def group_paths_by_project(
     directory: Path, paths: list[Path]
 ) -> dict[Path, list[Path]]:
@@ -253,29 +89,106 @@ def group_paths_by_project(
     return projects
 
 
-def scan_edited_projects(
-    *,
-    payload: HookPayload,
-    started: float,
-    min_severity: Severity | None = None,
-) -> Iterator[ProjectScan]:
-    directory = payload.resolve_directory()
-    projects = group_paths_by_project(directory, payload.list_edited_paths(directory))
-    for root, paths in sorted(projects.items()):
-        config = resolve_hook_config(root)
-        if config is None:
-            continue
-        files = select_files(config, paths)
-        if files:
-            delivery = scan_files(
-                config=config,
-                arguments=["--files", *[str(path) for path in files]],
-                session=payload.session_id,
-                started=started,
-                min_severity=min_severity or config.values.hooks.post_edit_severity,
+class HookRunner(BaseModel):
+    started: float = Field(description="Monotonic start shared by all project scans.")
+    min_severity: Severity | None = Field(
+        default=None, description="Optional CLI threshold override."
+    )
+    include_notes: bool = Field(
+        default=False, description="Show rule notes in the report."
+    )
+    event: str = Field(description="Hook operation requested by the CLI.")
+
+    def scan(self, payload: HookInput) -> Iterator[ProjectScan]:
+        if self.event == "post-edit":
+            yield from self._scan_edited_projects(payload)
+        elif not payload.continuation:
+            yield self._scan_changed_files(
+                directory=payload.directory, session=payload.session_id
             )
-            if len(projects) > 1:
-                delivery.project = format_project_label(
-                    root=root, workspace=find_git_root(directory) or directory
+
+    def report(self, pending: list[ProjectScan]) -> list[str]:
+        command = "rulepack lint --json-details"
+        if find_user_rules():
+            command += " --personal-rules"
+        if self.event == "stop":
+            command += " --changed"
+        formatter = FindingsFormatter(
+            include_notes=self.include_notes,
+            char_budget=STOP_CHAR_BUDGET
+            if self.event == "stop"
+            else POST_EDIT_CHAR_BUDGET,
+            retrieval_command=command,
+        )
+        return HookSession.report(pending, formatter)
+
+    def _scan_files(
+        self,
+        *,
+        config: ResolvedConfig,
+        arguments: list[str],
+        session: str,
+        min_severity: Severity,
+    ) -> ProjectScan:
+        budget = config.values.hooks.timeout
+        deadline = self.started + budget
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired("rulepack lint", budget)
+        scan = run_lint(root=config.root, arguments=arguments, timeout=remaining)
+        if (
+            not session.strip()
+            or scan.skipped
+            or scan.messages
+            or (not scan.ok and not scan.findings)
+        ):
+            return ProjectScan(scan=filter_scan_result(scan, min_severity=min_severity))
+        return HookSession(
+            scan=scan,
+            session=session,
+            root=config.root,
+            threshold=min_severity,
+            deadline=deadline,
+        )
+
+    def _scan_changed_files(
+        self,
+        *,
+        directory: Path,
+        session: str,
+    ) -> ProjectScan:
+        """The changed files' findings not yet reported in this session."""
+        config = resolve_hook_config(directory)
+        if config is None or (config.git_root is None and config.file is None):
+            return ProjectScan(scan=StepResult(ok=True))
+        return self._scan_files(
+            config=config,
+            arguments=["--changed"],
+            session=session,
+            min_severity=self.min_severity or config.values.hooks.stop_severity,
+        )
+
+    def _scan_edited_projects(
+        self,
+        payload: HookInput,
+    ) -> Iterator[ProjectScan]:
+        directory = payload.directory
+        projects = group_paths_by_project(directory, payload.paths)
+        for root, paths in sorted(projects.items()):
+            config = resolve_hook_config(root)
+            if config is None:
+                continue
+            files = select_files(config, paths)
+            if files:
+                delivery = self._scan_files(
+                    config=config,
+                    arguments=["--files", *[str(path) for path in files]],
+                    session=payload.session_id,
+                    min_severity=self.min_severity
+                    or config.values.hooks.post_edit_severity,
                 )
-            yield delivery
+                if len(projects) > 1:
+                    delivery.project = format_project_label(
+                        root=root, workspace=find_git_root(directory) or directory
+                    )
+                yield delivery

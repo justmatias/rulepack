@@ -71,6 +71,39 @@ Once a source is available, the packs package reads its catalog and builds the s
 packs. Keep validation in `build_packs` so selection and
 [source checks](rulepack/verify/source_packs.py) enforce the same rules.
 
+## Follow an agent hook
+
+1. The [CLI](rulepack/cli/hook.py) starts the clock, parses arguments and passes
+   stdin to [select_harness](rulepack/hook/harnesses/). The adapter normalizes
+   the working directory, edited paths, session identity and continuation flag
+   into a `HookInput`. Each [provider](rulepack/hook/harnesses/providers/) has its own
+   module. Claude Code and Codex inherit the same
+   response from `Harness` because their stop payloads can be indistinguishable.
+   Cursor can use
+   a conversation ID. Gemini encodes edit feedback as additional context.
+2. [HookRunner.scan](rulepack/hook/runner.py) yields one scan per edited project
+   or scans changed files on a fresh stop. Each timeout counts from the same
+   start. The CLI keeps completed scans if a later one fails.
+3. `HookRunner.report` chooses the budget and recovery command.
+   [HookSession.report](rulepack/hook/session.py) takes one lock across tracked
+   projects using the earliest deadline. Each session prepares new occurrences
+   using [history matching](rulepack/hook/state.py) and [severity policy](rulepack/hook/policy.py).
+4. [FindingsFormatter.format](rulepack/hook/format.py) fits errors, grouped
+   locations and optional notes into one report. Each prepared delivery uses
+   the omitted occurrences to exclude unseen findings before saving history
+   atomically under the lock. The CLI hands the lines to the adapter's `write`.
+
+### Verification boundary
+
+[Sanitized CLI cases](tests/cli/hook/test_harnesses.py) replay representative
+payloads and check process output, history and continuation suppression.
+They are synthetic examples. Live Cursor feedback and conversation identity
+remain open in [#128](https://github.com/justmatias/rulepack/issues/128).
+Gemini event mapping is tracked in [#345](https://github.com/justmatias/rulepack/issues/345).
+Only `AfterTool` adds JSON context. `AfterAgent` uses stderr and exit 2.
+Preservation of tool results and actual retry counts need live verification
+in [#346](https://github.com/justmatias/rulepack/issues/346).
+
 ## Tests and compatibility
 
 Mirror the owning package under [tests](tests/). Test a verdict in

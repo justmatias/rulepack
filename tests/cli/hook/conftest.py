@@ -9,6 +9,8 @@ import pytest
 from rulepack.hook.state import SESSION_LOCK_NAME
 from tests.cli.helpers import write_user_rule
 
+from .helpers import HarnessPayloads
+
 
 @pytest.fixture(autouse=True)
 def _isolate_temp_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -289,3 +291,53 @@ def failing_project_settings(request: pytest.FixtureRequest) -> str:
 @pytest.fixture
 def _block_session_lock(tmp_path: Path) -> None:
     (tmp_path / SESSION_LOCK_NAME).mkdir()
+
+
+@pytest.fixture(
+    params=[
+        (
+            {
+                "hook_event_name": "PostToolUse",
+                "tool_name": "Edit",
+                "tool_input": {"file_path": "target.py"},
+                "session_id": "claude",
+            },
+            {"hook_event_name": "Stop", "session_id": "claude"},
+            {"stop_hook_active": True},
+        ),
+        (
+            {
+                "hook_event_name": "PostToolUse",
+                "tool_name": "apply_patch",
+                "tool_input": {
+                    "command": "*** Begin Patch\n*** Update File: target.py\n*** End Patch"
+                },
+                "session_id": "codex",
+            },
+            {"hook_event_name": "Stop", "session_id": "codex"},
+            {"stop_hook_active": True},
+        ),
+        (
+            {
+                "hook_event_name": "afterFileEdit",
+                "file_path": "target.py",
+                "conversation_id": "cursor",
+            },
+            {"hook_event_name": "stop", "conversation_id": "cursor"},
+            {"loop_count": 1},
+        ),
+        (
+            {
+                "hook_event_name": "AfterTool",
+                "tool_name": "write_file",
+                "tool_input": {"file_path": "target.py"},
+                "session_id": "gemini",
+            },
+            {"hook_event_name": "AfterAgent", "session_id": "gemini"},
+            {"stop_hook_active": True},
+        ),
+    ],
+    ids=["claude", "codex", "cursor", "gemini"],
+)
+def harness_payloads(request: pytest.FixtureRequest) -> HarnessPayloads:
+    return request.param
