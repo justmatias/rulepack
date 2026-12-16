@@ -309,3 +309,22 @@ def _stage_warning_then_clean_working_copy(
     shutil.copy(sample_warning_file, target)
     run_git(lint_sandbox, "add", "valid/staged.py")
     target.write_text("x = 1\n", encoding="utf-8")
+
+
+@pytest.fixture(
+    params=[
+        ("--changed", "--staged", "--base-ref", "missing-ref"),
+        ("--changed", "--base-ref", "missing-ref", "--staged"),
+    ],
+    ids=["staged-first", "base-ref-first"],
+)
+def staged_and_base_ref_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
+    arguments: tuple[str, ...] = request.param
+    return arguments
+
+
+@pytest.fixture
+def _configure_missing_default_base_ref(lint_sandbox: Path) -> None:
+    (lint_sandbox / ".rulepack.toml").write_text(
+        '[changed]\nbase_ref = "missing-ref"\n', encoding="utf-8"
+    )

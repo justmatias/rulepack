@@ -216,3 +216,42 @@ def test_scan_reports_the_same_paths_when_only_the_mode_changes(
         assert {
             Path(finding.file or "").as_posix() for finding in scan.findings
         } == expected, arguments
+
+
+@pytest.mark.usefixtures("_write_stale_sarif_report")
+def test_lint_rejects_staged_before_touching_the_report_when_base_ref_is_given(
+    *,
+    run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
+    sarif_path: Path,
+    staged_and_base_ref_arguments: tuple[str, ...],
+) -> None:
+    assert sarif_path.read_text(encoding="utf-8") == "stale"
+
+    completed = run_sarif_lint(*staged_and_base_ref_arguments)
+
+    assert completed.returncode == 2
+    assert "--staged can't be combined with --base-ref" in completed.stderr
+    assert sarif_path.read_text(encoding="utf-8") == "stale"
+
+
+@pytest.mark.usefixtures(
+    "_configure_missing_default_base_ref", "_stage_warning_then_clean_working_copy"
+)
+def test_staged_scan_reports_findings_when_the_configured_base_ref_is_missing(
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
+) -> None:
+    exit_code, report = run_lint("--changed", "--staged")
+
+    assert exit_code == 1, report
+    assert [finding["file"] for finding in report["scan"]["findings"]] == [
+        str(Path("valid/staged.py"))
+    ]
+
+
+def test_lint_fails_when_an_empty_base_ref_is_given_without_changed(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
+) -> None:
+    completed = run_rulepack("lint", "--base-ref", "", working_directory=lint_sandbox)
+
+    assert completed.returncode == 2
+    assert "need --changed" in completed.stderr

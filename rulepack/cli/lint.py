@@ -89,10 +89,15 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--base-ref",
-        help="With --changed: compare against this ref (default: [changed].base_ref).",
+        help=(
+            "With --changed: compare against this ref (default: [changed].base_ref). "
+            "Not with --staged."
+        ),
     )
     parser.add_argument(
-        "--staged", action="store_true", help="With --changed: only the staged files."
+        "--staged",
+        action="store_true",
+        help="With --changed: only the staged files. Not with --base-ref.",
     )
     add_output_flags(parser, OutputFormat.JSON, OutputFormat.JSON_DETAILS)
     parser.add_argument(
@@ -105,8 +110,14 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         ),
     )
     arguments = parser.parse_args(argv)
-    if (arguments.base_ref or arguments.staged) and not arguments.changed:
+    has_base_ref = arguments.base_ref is not None
+    if (has_base_ref or arguments.staged) and not arguments.changed:
         parser.error("--base-ref and --staged need --changed")
+    if has_base_ref and arguments.staged:
+        parser.error(
+            "--staged can't be combined with --base-ref: "
+            "--staged scans the index, so drop one of them"
+        )
     # SARIF has no rule notes and reports hint and info both as note.
     if arguments.sarif and arguments.output != OutputFormat.TEXT:
         parser.error("--sarif can't be combined with --json or --json-details")
