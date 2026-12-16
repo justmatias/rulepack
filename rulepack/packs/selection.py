@@ -94,6 +94,7 @@ def configure_sources(
 
 
 class PlannedLock(StrictModel):
+    updated: set[str] = Field(description="Git sources re-resolved to their ref.")
     previous: Lock = Field(description="Lock file contents before resolving sources.")
     lock: Lock = Field(description="Validated lock ready to write or preview.")
     proposed_packs: dict[PackReference, Pack] = Field(
@@ -102,55 +103,50 @@ class PlannedLock(StrictModel):
 
 
 def plan_source_lock(
-    *,
-    config: ResolvedConfig,
-    update: set[str] | None = None,
-    selected_only: bool = False,
+    *, config: ResolvedConfig, update: set[str], selected_only: bool
 ) -> PlannedLock:
     """Resolve and validate the proposed lock without writing it."""
     previous = read_lock(config.lock_file)
     lock = lock_sources(
-        config=config,
-        update=update or set(),
-        previous=previous,
-        selected_only=selected_only,
+        config=config, update=update, previous=previous, selected_only=selected_only
     )
     return PlannedLock(
+        updated=update,
         previous=previous,
         lock=lock,
         proposed_packs=load_proposed_packs(config, lock),
     )
 
 
+def plan_source_updates(*, config: ResolvedConfig, names: list[str]) -> PlannedLock:
+    """Plan re-resolving the named git sources, or every git source when none is named."""
+    return plan_source_lock(
+        config=config,
+        update=set(select_git_sources(config, names)),
+        selected_only=bool(names),
+    )
+
+
 def lock_project_sources(*, config: ResolvedConfig) -> Lock:
     """Resolve, validate, and write the lock file; return the written lock."""
-    planned = plan_source_lock(config=config)
+    planned = plan_source_lock(config=config, update=set(), selected_only=False)
     write_lock(config.lock_file, planned.lock)
     return planned.lock
 
 
-def plan_source_updates(
-    *, config: ResolvedConfig, names: list[str]
-) -> tuple[set[str], PlannedLock]:
-    """Resolve named (or all) git sources and validate the proposed lock."""
-    update = set(select_git_sources(config, names))
-    planned = plan_source_lock(config=config, update=update, selected_only=bool(names))
-    return update, planned
-
-
 def update_project_sources(*, config: ResolvedConfig, names: list[str]) -> Lock:
-    """Re-resolve, validate, and write the lock file for named (or all) git sources."""
-    _, planned = plan_source_updates(config=config, names=names)
+    """Re-resolve, validate, and write the named (or all) git sources' pins."""
+    planned = plan_source_updates(config=config, names=names)
     write_lock(config.lock_file, planned.lock)
     return planned.lock
 
 
 def preview_source_updates(*, config: ResolvedConfig, names: list[str]) -> str:
     """Preview pin and rule changes for the named git sources without writing."""
-    update, planned = plan_source_updates(config=config, names=names)
+    planned = plan_source_updates(config=config, names=names)
     return render_update_preview(
         config=config,
-        sources=update,
+        sources=planned.updated,
         previous=planned.previous,
         proposed=planned.lock,
         proposed_packs=planned.proposed_packs,

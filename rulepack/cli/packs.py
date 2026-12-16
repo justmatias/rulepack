@@ -108,14 +108,14 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
             )
         )
         return 0
-    if arguments.command == "update":
-        if arguments.dry_run:
-            sys.stdout.write(
-                preview_source_updates(config=config, names=arguments.sources)
-            )
-            return 0
-        lock = update_project_sources(config=config, names=arguments.sources)
-    else:
-        lock = lock_project_sources(config=config)
+    is_update = arguments.command == "update"
+    if is_update and arguments.dry_run:
+        sys.stdout.write(preview_source_updates(config=config, names=arguments.sources))
+        return 0
+    lock = (
+        update_project_sources(config=config, names=arguments.sources)
+        if is_update
+        else lock_project_sources(config=config)
+    )
     logger.info("packs: locked %d source(s) in %s", len(lock.sources), config.lock_file)
     return 0
