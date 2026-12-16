@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from contextlib import nullcontext
+from operator import itemgetter
 from pathlib import Path
 from time import perf_counter
 
@@ -96,7 +97,7 @@ def read_result(
     else:
         report = json.loads(completed.stdout)
         findings = report["scan"]["findings"]
-        findings.sort(key=lambda finding: finding["file"])
+        findings.sort(key=itemgetter("file"))
         normalized_output = json.dumps(report)
         valid = (
             completed.returncode == 1

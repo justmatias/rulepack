@@ -28,6 +28,7 @@ repository = "https://github.com/justmatias/rulepack"
 
 [dependency-groups]
 dev = [
+    "deptry>=0.25.1",
     "hypothesis>=6.170.40",
     "import-linter>=2.17",
     "poethepoet>=0.49.0",
@@ -40,6 +41,10 @@ dev = [
 ]
 # The versioning job runs this exact version; Dependabot proposes bumps.
 release = ["python-semantic-release==10.7.0"]
+
+[tool.deptry]
+# The engine runs ast-grep as a subprocess.
+per_rule_ignores = { DEP002 = ["ast-grep-cli"] }
 
 [tool.importlinter]
 root_package = "rulepack"
@@ -238,7 +243,8 @@ extend-exclude = ["tests/fixtures"]
 preview = true
 fix = true
 # B: bugbear, PERF: performance, SIM: simplification, T20: no print(), UP: pyupgrade.
-lint.extend-select = ["B", "PERF", "SIM", "T20", "UP"]
+# C901: cyclomatic complexity, FURB: refurb.
+lint.extend-select = ["B", "C901", "FURB", "PERF", "SIM", "T20", "UP"]
 format.indent-style = "space"
 format.quote-style = "double"
 format.line-ending = "auto"

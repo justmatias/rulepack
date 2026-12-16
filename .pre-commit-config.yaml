@@ -110,6 +110,12 @@ repos:
   # CI skips rulepack-lint and rulepack-rules here and runs them in the rulepack job.
   - repo: local
     hooks:
+      - id: deptry
+        name: Check Python dependencies
+        entry: uv run --locked deptry .
+        language: system
+        pass_filenames: false
+        files: ^(.*\.pyi?|pyproject\.toml|uv\.lock)$
       - id: import-linter
         name: Check package import boundaries
         entry: uv run --locked lint-imports
