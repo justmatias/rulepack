@@ -1,17 +1,26 @@
 from rulepack.config import Severity
-from rulepack.hook import filter_scan_result, meets_severity
+from rulepack.hook import filter_scan_result
 from rulepack.lint import StepResult
 from tests.conftest import FindingFactory
 
 
-def test_meets_severity_classifies_finding_when_threshold_is_applied(
-    severity_threshold_case: tuple[str | None, Severity, bool],
+def test_filter_keeps_unclassified_and_matching_findings_when_severities_are_mixed(
+    severity_threshold_case: tuple[Severity, int],
     finding_factory: type[FindingFactory],
 ) -> None:
-    severity, min_severity, expected = severity_threshold_case
-    finding = finding_factory.build(severity=severity)
+    threshold, visible = severity_threshold_case
+    unclassified = [
+        finding_factory.build(severity=value) for value in (None, "unknown")
+    ]
+    ranked = [
+        finding_factory.build(severity=value)
+        for value in ("error", "Warning", "info", "hint")
+    ]
+    scan = StepResult(ok=False, findings=unclassified + ranked)
 
-    assert meets_severity(finding, min_severity=min_severity) is expected
+    result = filter_scan_result(scan, min_severity=threshold)
+
+    assert result == StepResult(ok=False, findings=unclassified + ranked[:visible])
 
 
 def test_filter_scan_result_returns_unchanged_when_scan_is_clean() -> None:
@@ -54,16 +63,3 @@ def test_filter_scan_result_keeps_messages_when_findings_are_filtered_out(
     result = filter_scan_result(scan, min_severity="error")
 
     assert result == StepResult(ok=False, messages=["engine error"], findings=[])
-
-
-def test_filter_scan_result_keeps_missing_severity_when_filtering_lower_severities(
-    finding_factory: type[FindingFactory],
-) -> None:
-    error = finding_factory.build(severity="error")
-    warning = finding_factory.build(severity="warning")
-    missing = finding_factory.build(severity=None)
-    scan = StepResult(ok=False, findings=[error, warning, missing])
-
-    result = filter_scan_result(scan, min_severity="error")
-
-    assert result == StepResult(ok=False, findings=[error, missing])
