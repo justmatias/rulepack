@@ -2,6 +2,37 @@
 
 <!-- version list -->
 
+## v0.34.3 (2026-12-16)
+
+### Bug Fixes
+
+- **cli**: Align version command argv with dispatcher
+  ([#427](https://github.com/justmatias/rulepack/pull/427),
+  [`7425e0b`](https://github.com/justmatias/rulepack/commit/7425e0b370aad49146b2e7ff7b192cbe52ac1557))
+
+- **test**: Scope coverage gate to rulepack
+  ([#427](https://github.com/justmatias/rulepack/pull/427),
+  [`7425e0b`](https://github.com/justmatias/rulepack/commit/7425e0b370aad49146b2e7ff7b192cbe52ac1557))
+
+### Chores
+
+- **comments**: Remove redundant code comments
+  ([#427](https://github.com/justmatias/rulepack/pull/427),
+  [`7425e0b`](https://github.com/justmatias/rulepack/commit/7425e0b370aad49146b2e7ff7b192cbe52ac1557))
+
+- **comments**: Remove redundant comments ([#427](https://github.com/justmatias/rulepack/pull/427),
+  [`7425e0b`](https://github.com/justmatias/rulepack/commit/7425e0b370aad49146b2e7ff7b192cbe52ac1557))
+
+- **coverage**: Include tests in coverage reports
+  ([#427](https://github.com/justmatias/rulepack/pull/427),
+  [`7425e0b`](https://github.com/justmatias/rulepack/commit/7425e0b370aad49146b2e7ff7b192cbe52ac1557))
+
+### Code Style
+
+- **test**: Format keyword-only CLI calls ([#427](https://github.com/justmatias/rulepack/pull/427),
+  [`7425e0b`](https://github.com/justmatias/rulepack/commit/7425e0b370aad49146b2e7ff7b192cbe52ac1557))
+
+
 ## v0.34.2 (2026-12-16)
 
 ### Bug Fixes
