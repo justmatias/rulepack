@@ -5,7 +5,8 @@ import yaml
 from rulepack.config import ConfigError, ResolvedConfig, StrictModel
 
 from .inspection import inspect_rule_severities
-from .merged_sgconfig import apply_pack_severity, open_lint_sgconfig
+from .merged_sgconfig import open_lint_sgconfig
+from .selection import apply_pack_severity
 
 SKIPPED_DURING_DISCOVERY = "skipped during ast-grep rule discovery"
 
@@ -28,7 +29,7 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
             )
     except (OSError, yaml.YAMLError) as error:
         raise ConfigError(str(error)) from error
-    selection = opened.pack_selection
+    selection = opened.selection
     overrides = config.values.pack_overrides
     rules = [
         describe_rule(
