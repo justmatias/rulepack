@@ -83,31 +83,67 @@ def test_reconcile_suppresses_finding_when_lines_shift(
 def test_reconcile_tracks_occurrences_when_findings_are_identical(
     *, tmp_path: Path, base_finding: Finding, scanned_service_file: set[str]
 ) -> None:
-    occ_2 = base_finding.model_copy(update={"line": 2})
-    occ_3 = base_finding.model_copy(update={"line": 3})
+    second_occurrence = base_finding.model_copy(update={"line": 2})
+    third_occurrence = base_finding.model_copy(update={"line": 3})
 
     initial = reconcile_findings(
         state=SessionState(),
-        findings=[base_finding, occ_2],
+        findings=[base_finding, second_occurrence],
         root=tmp_path,
         scanned_files=scanned_service_file,
     )
     fixed_one = reconcile_findings(
         state=initial.state,
-        findings=[occ_2],
+        findings=[second_occurrence],
         root=tmp_path,
         scanned_files=scanned_service_file,
     )
     reintroduced = reconcile_findings(
         state=fixed_one.state,
-        findings=[occ_2, occ_3],
+        findings=[second_occurrence, third_occurrence],
         root=tmp_path,
         scanned_files=scanned_service_file,
     )
 
     assert len(initial.new_findings) == 2
     assert fixed_one.new_findings == []
-    assert reintroduced.new_findings == [occ_3]
+    assert reintroduced.new_findings == [third_occurrence]
+
+
+def test_reconcile_suppresses_seven_repeats_when_ten_findings_persist_across_eight_edits(
+    *, tmp_path: Path, base_finding: Finding, scanned_service_file: set[str]
+) -> None:
+    ten_findings = [
+        base_finding.model_copy(update={"line": index}) for index in range(1, 11)
+    ]
+    state = SessionState()
+    emitted_counts: list[int] = []
+    for _ in range(8):
+        reconciled = reconcile_findings(
+            state=state,
+            findings=ten_findings,
+            root=tmp_path,
+            scanned_files=scanned_service_file,
+        )
+        state = reconciled.state
+        emitted_counts.append(len(reconciled.new_findings))
+
+    after_fix = reconcile_findings(
+        state=state,
+        findings=ten_findings[:-1],
+        root=tmp_path,
+        scanned_files=scanned_service_file,
+    )
+    after_reintroduce = reconcile_findings(
+        state=after_fix.state,
+        findings=ten_findings,
+        root=tmp_path,
+        scanned_files=scanned_service_file,
+    )
+
+    assert emitted_counts == [10, 0, 0, 0, 0, 0, 0, 0]
+    assert after_fix.new_findings == []
+    assert len(after_reintroduce.new_findings) == 1
 
 
 def test_reconcile_preserves_unscanned_files_when_scan_is_partial(
@@ -202,8 +238,8 @@ def test_normalize_file_key_resolves_paths_when_relative_or_absolute(
     assert normalize_file_key(outside, root=repo_root) == outside.resolve().as_posix()
 
 
-def test_session_state_persists_and_prunes_when_saved(
-    tmp_path: Path, stale_state_files: list[Path]
+def test_load_session_state_returns_empty_when_file_is_missing_or_invalid(
+    tmp_path: Path,
 ) -> None:
     state_path = tmp_path / f"{STATE_FILE_PREFIX}one.json"
     assert load_session_state(state_path) == SessionState()
@@ -211,7 +247,11 @@ def test_session_state_persists_and_prunes_when_saved(
     state_path.write_text("{not-valid-json", encoding="utf-8")
     assert load_session_state(state_path) == SessionState()
 
+
+def test_save_session_state_persists_and_unlinks_when_empty(tmp_path: Path) -> None:
+    state_path = tmp_path / f"{STATE_FILE_PREFIX}one.json"
     state = SessionState(files={"a.py": {'["r","m"]': 1}})
+
     save_session_state(path=state_path, state=state)
     assert state_path.is_file()
     assert load_session_state(state_path) == state
@@ -219,6 +259,10 @@ def test_session_state_persists_and_prunes_when_saved(
     save_session_state(path=state_path, state=SessionState())
     assert not state_path.exists()
 
+
+def test_prune_session_states_keeps_newest_when_limit_exceeded(
+    tmp_path: Path, stale_state_files: list[Path]
+) -> None:
     prune_session_states(tmp_path, keep=2)
     remaining = sorted(tmp_path.glob(f"{STATE_FILE_PREFIX}*.json"))
     assert remaining == stale_state_files[-2:]

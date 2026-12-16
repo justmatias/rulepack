@@ -79,12 +79,11 @@ def test_post_edit_suppresses_repeats_when_lines_shift_or_occurrences_repeat(
 
 
 @pytest.mark.usefixtures("_write_two_warning_files")
-def test_post_edit_preserves_state_when_scan_is_partial_or_times_out(
+def test_post_edit_preserves_unscanned_file_state_when_scan_is_partial(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
     run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
-    append_sandbox_config: Callable[[str], None],
 ) -> None:
     first = run_session_post_edit(session_id="partial", file_path="a.py")
     assert first.returncode == 2
@@ -95,16 +94,30 @@ def test_post_edit_preserves_state_when_scan_is_partial_or_times_out(
     assert second.returncode == 2
     assert "b.py" in second.stderr
 
-    # Timeout must not clear state
+    stop = run_hook(repository=lint_sandbox, event="stop", session_id="partial")
+    assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
+
+
+@pytest.mark.usefixtures("_write_two_warning_files")
+def test_post_edit_preserves_session_state_when_scan_times_out(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    append_sandbox_config: Callable[[str], None],
+) -> None:
+    first = run_session_post_edit(session_id="timeout", file_path="a.py")
+    assert first.returncode == 2
+
     original_config = (lint_sandbox / ".rulepack.toml").read_text(encoding="utf-8")
     append_sandbox_config("[hooks]\ntimeout = 0.000001\n")
-    timed_out = run_session_post_edit(session_id="partial", file_path="a.py")
+    timed_out = run_session_post_edit(session_id="timeout", file_path="a.py")
     assert timed_out.returncode == 0
     assert "timed out" in timed_out.stderr
 
     (lint_sandbox / ".rulepack.toml").write_text(original_config, encoding="utf-8")
-    stop = run_hook(repository=lint_sandbox, event="stop", session_id="partial")
-    assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
+    stop = run_hook(repository=lint_sandbox, event="stop", session_id="timeout")
+    assert "a.py" not in stop.stderr
 
 
 @pytest.mark.usefixtures("violating_target")

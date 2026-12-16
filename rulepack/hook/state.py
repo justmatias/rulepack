@@ -65,10 +65,10 @@ def reconcile_findings(
         key=lambda f: (f.line, f.column or 0, f.end_line or 0, f.end_column or 0),
     ):
         file_key = normalize_file_key(finding.file or "", root=root)
-        fkey = json.dumps(
+        finding_key = json.dumps(
             [finding.rule or "", finding.message or ""], separators=(",", ":")
         )
-        grouped[file_key][fkey].append(finding)
+        grouped[file_key][finding_key].append(finding)
 
     next_files = (
         {
@@ -82,14 +82,14 @@ def reconcile_findings(
     new_findings: list[Finding] = []
     for file_key in sorted(grouped):
         updated: dict[str, int] = {}
-        for fkey, occurrences in sorted(grouped[file_key].items()):
-            reported = state.files.get(file_key, {}).get(fkey, 0)
+        for finding_key, occurrences in sorted(grouped[file_key].items()):
+            reported = state.files.get(file_key, {}).get(finding_key, 0)
             delivered = occurrences[reported:]
             if max_delivered is not None:
                 delivered = delivered[: max(0, max_delivered - len(new_findings))]
             new_findings.extend(delivered)
             if reported or delivered:
-                updated[fkey] = min(len(occurrences), reported) + len(delivered)
+                updated[finding_key] = min(len(occurrences), reported) + len(delivered)
         if updated:
             next_files[file_key] = dict(list(updated.items())[-MAX_FINDINGS_PER_FILE:])
 
@@ -127,7 +127,7 @@ def prune_session_states(directory: Path, *, keep: int = MAX_STATE_FILES) -> Non
     )
     for stale in ranked[keep:]:
         with contextlib.suppress(OSError):
-            stale.unlink(missing_ok=True)
+            stale.unlink()
 
 
 def save_session_state(*, path: Path, state: SessionState) -> None:
