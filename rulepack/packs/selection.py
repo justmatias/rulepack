@@ -122,24 +122,32 @@ def plan_source_lock(
     )
 
 
-def lock_project_sources(
-    *,
-    config: ResolvedConfig,
-    update: set[str] | None = None,
-    selected_only: bool = False,
-) -> Lock:
+def lock_project_sources(*, config: ResolvedConfig) -> Lock:
     """Resolve, validate, and write the lock file; return the written lock."""
-    planned = plan_source_lock(
-        config=config, update=update, selected_only=selected_only
-    )
+    planned = plan_source_lock(config=config)
+    write_lock(config.lock_file, planned.lock)
+    return planned.lock
+
+
+def plan_source_updates(
+    *, config: ResolvedConfig, names: list[str]
+) -> tuple[set[str], PlannedLock]:
+    """Resolve named (or all) git sources and validate the proposed lock."""
+    update = set(select_git_sources(config, names))
+    planned = plan_source_lock(config=config, update=update, selected_only=bool(names))
+    return update, planned
+
+
+def update_project_sources(*, config: ResolvedConfig, names: list[str]) -> Lock:
+    """Re-resolve, validate, and write the lock file for named (or all) git sources."""
+    _, planned = plan_source_updates(config=config, names=names)
     write_lock(config.lock_file, planned.lock)
     return planned.lock
 
 
 def preview_source_updates(*, config: ResolvedConfig, names: list[str]) -> str:
     """Preview pin and rule changes for the named git sources without writing."""
-    update = set(select_git_sources(config, names))
-    planned = plan_source_lock(config=config, update=update, selected_only=bool(names))
+    update, planned = plan_source_updates(config=config, names=names)
     return render_update_preview(
         config=config,
         sources=update,

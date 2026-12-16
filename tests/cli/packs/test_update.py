@@ -384,3 +384,44 @@ def test_update_refreshes_once_per_url_when_sources_share_it(
     assert completed.returncode == 0, completed.stderr
     assert git_trace.read_text(encoding="utf-8").count("git fetch --quiet --prune") == 1
     assert [read_pin(consumer, name)["commit"] for name in names] == [new, new, old]
+
+
+def test_update_preview_and_apply_agree_on_stale_pins_when_scope_changes(
+    *,
+    locked_consumer: Path,
+    read_project_files: Callable[[], list[bytes]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    lock_file = locked_consumer / "rulepack.lock"
+    stale_pin = (
+        '\n[sources.stale]\ngit = "https://example.invalid/stale.git"\n'
+        'ref = "main"\ncommit = "' + "0" * 40 + '"\n'
+    )
+    lock_file.write_text(
+        lock_file.read_text(encoding="utf-8") + stale_pin, encoding="utf-8"
+    )
+    before = read_project_files()
+
+    named_preview = run_rulepack(
+        "packs", "update", "--dry-run", "team", working_directory=locked_consumer
+    )
+    assert named_preview.returncode == 0, named_preview.stderr
+    assert "(removed)" not in named_preview.stdout
+    assert read_project_files() == before
+
+    named_apply = run_rulepack(
+        "packs", "update", "team", working_directory=locked_consumer
+    )
+    assert named_apply.returncode == 0, named_apply.stderr
+    assert "[sources.stale]" in lock_file.read_text(encoding="utf-8")
+
+    all_preview = run_rulepack(
+        "packs", "update", "--dry-run", working_directory=locked_consumer
+    )
+    assert all_preview.returncode == 0, all_preview.stderr
+    assert "stale:" in all_preview.stdout and "(removed)" in all_preview.stdout
+    assert "[sources.stale]" in lock_file.read_text(encoding="utf-8")
+
+    all_apply = run_rulepack("packs", "update", working_directory=locked_consumer)
+    assert all_apply.returncode == 0, all_apply.stderr
+    assert "[sources.stale]" not in lock_file.read_text(encoding="utf-8")
