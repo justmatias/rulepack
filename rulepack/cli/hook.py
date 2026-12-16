@@ -15,16 +15,11 @@ from rulepack.hook import (
 )
 from rulepack.lint import StepResult
 
-from .options import OPERATIONAL_ERRORS
+from .dispatcher import OPERATIONAL_ERRORS
 
 logger = logging.getLogger(__name__)
 
-HOOK_ERRORS: tuple[type[Exception], ...] = (
-    *OPERATIONAL_ERRORS,
-    OSError,
-    RuntimeError,
-    ValueError,
-)
+HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, ValueError)
 
 
 class HookExit(IntEnum):
