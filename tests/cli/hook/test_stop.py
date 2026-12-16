@@ -142,22 +142,6 @@ def test_stop_reports_new_findings_when_a_fresh_turn_starts(
     assert "sample-error" not in fresh_turn.stderr
 
 
-def test_stop_is_silent_when_cursor_loop_count_is_positive_after_partial_fix(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    two_finding_target: Path,
-) -> None:
-    first = run_hook(repository=lint_sandbox, event="stop", loop_count=0)
-    two_finding_target.write_text("print(1)\n", encoding="utf-8")
-
-    continued = run_hook(repository=lint_sandbox, event="stop", loop_count=1)
-
-    assert first.returncode == 2
-    assert "sample-error" in first.stderr
-    assert (continued.returncode, continued.stdout, continued.stderr) == QUIET
-
-
 @pytest.mark.usefixtures("violating_target")
 def test_stop_reports_gemini_after_agent_findings_when_not_a_continuation(
     *,

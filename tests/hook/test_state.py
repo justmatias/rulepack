@@ -16,6 +16,8 @@ from rulepack.hook.state import (
     STATE_FILE_PREFIX,
 )
 
+from .conftest import SessionStateFactory
+
 
 def test_reconcile_emits_only_new_findings_when_findings_change_across_edits(
     *, tmp_path: Path, three_findings: list[Finding], scanned_service_file: set[str]
@@ -248,9 +250,12 @@ def test_load_session_state_returns_empty_when_file_is_missing_or_invalid(
     assert load_session_state(state_path) == SessionState()
 
 
-def test_save_session_state_persists_and_unlinks_when_empty(tmp_path: Path) -> None:
+def test_save_session_state_persists_and_unlinks_when_empty(
+    tmp_path: Path, session_state_factory: type[SessionStateFactory]
+) -> None:
     state_path = tmp_path / f"{STATE_FILE_PREFIX}one.json"
-    state = SessionState(files={"a.py": {'["r","m"]': 1}})
+    state = session_state_factory.build()
+    assert state.files
 
     save_session_state(path=state_path, state=state)
     assert state_path.is_file()

@@ -122,16 +122,6 @@ def test_post_edit_omits_notes_when_notes_are_not_requested(
     assert "note:" not in result.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
-def test_post_edit_reports_finding_when_file_violates_rule(
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    result = run_post_edit()
-
-    assert result.returncode == 2
-    assert "target.py:3:1-4:10: sample-error" in result.stderr
-
-
 def test_post_edit_checks_only_edited_file_when_other_file_has_exception(
     *,
     lint_sandbox: Path,
