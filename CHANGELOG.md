@@ -2,6 +2,36 @@
 
 <!-- version list -->
 
+## v0.33.1 (2026-12-16)
+
+### Bug Fixes
+
+- **cli**: Report operational failures consistently without tracebacks
+  ([#422](https://github.com/justmatias/rulepack/pull/422),
+  [`3aa2f84`](https://github.com/justmatias/rulepack/commit/3aa2f848bd76019e10a9263f7a73e4c70999b420))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#422](https://github.com/justmatias/rulepack/pull/422),
+  [`3aa2f84`](https://github.com/justmatias/rulepack/commit/3aa2f848bd76019e10a9263f7a73e4c70999b420))
+
+### Refactoring
+
+- **cli**: Extract HOOK_ERRORS constant and simplify tests
+  ([#422](https://github.com/justmatias/rulepack/pull/422),
+  [`3aa2f84`](https://github.com/justmatias/rulepack/commit/3aa2f848bd76019e10a9263f7a73e4c70999b420))
+
+### Testing
+
+- Isolate tool lookup and terminal encoding in fixtures
+  ([#421](https://github.com/justmatias/rulepack/pull/421),
+  [`ce4f7b3`](https://github.com/justmatias/rulepack/commit/ce4f7b326a6f520a0268841d6232fc9541e73567))
+
+- **cli**: Make SARIF write failure test deterministic on POSIX
+  ([#422](https://github.com/justmatias/rulepack/pull/422),
+  [`3aa2f84`](https://github.com/justmatias/rulepack/commit/3aa2f848bd76019e10a9263f7a73e4c70999b420))
+
+
 ## v0.33.0 (2026-12-15)
 
 ### Documentation
