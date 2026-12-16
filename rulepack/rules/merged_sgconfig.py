@@ -25,7 +25,7 @@ from rulepack.sgconfig import (
 from rulepack.utils import measure_phase
 
 from .inspection import inspect_rule_severities
-from .selection import RuleSelection, apply_pack_severity, select_rules
+from .selection import RuleSelection, apply_pack_severity
 
 logger = logging.getLogger(__name__)
 
@@ -168,7 +168,7 @@ def plan_sgconfig(
         rival_ids=checks.keys()
         | {document.id for documents in user_checks for document in documents},
     )
-    selection = select_rules(
+    selection = RuleSelection.select(
         project_checks=project_checks,
         local_ids=local_ids,
         checks=checks,

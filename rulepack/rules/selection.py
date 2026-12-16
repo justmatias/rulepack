@@ -33,32 +33,33 @@ class RuleSelection(StrictModel):
         """The IDs of the pack checks that run."""
         return self.checks.keys() - self.exclusions.keys()
 
-
-def select_rules(
-    *,
-    project_checks: list[tuple[Path, RuleDocument]],
-    local_ids: set[str],
-    checks: dict[str, PackCheck],
-    user_checks: list[list[RuleDocument]],
-    overrides: PackOverrides,
-) -> RuleSelection:
-    """Apply precedence: project checks, then selected pack checks, then personal rules."""
-    exclusions = {
-        **dict.fromkeys(overrides.disable, "disabled by pack_overrides.disable"),
-        **dict.fromkeys(local_ids & checks.keys(), "replaced by a project rule"),
-    }
-    taken_ids = local_ids | (checks.keys() - exclusions.keys())
-    kept_user_checks = [
-        [document for document in documents if document.id not in taken_ids]
-        for documents in user_checks
-    ]
-    return RuleSelection(
-        project_checks=project_checks,
-        local_ids=local_ids,
-        checks=checks,
-        exclusions=exclusions,
-        user_checks=[documents for documents in kept_user_checks if documents],
-    )
+    @classmethod
+    def select(
+        cls,
+        *,
+        project_checks: list[tuple[Path, RuleDocument]],
+        local_ids: set[str],
+        checks: dict[str, PackCheck],
+        user_checks: list[list[RuleDocument]],
+        overrides: PackOverrides,
+    ) -> "RuleSelection":
+        """Apply precedence: project checks, then selected pack checks, then personal rules."""
+        exclusions = {
+            **dict.fromkeys(overrides.disable, "disabled by pack_overrides.disable"),
+            **dict.fromkeys(local_ids & checks.keys(), "replaced by a project rule"),
+        }
+        taken_ids = local_ids | (checks.keys() - exclusions.keys())
+        kept_user_checks = [
+            [document for document in documents if document.id not in taken_ids]
+            for documents in user_checks
+        ]
+        return cls(
+            project_checks=project_checks,
+            local_ids=local_ids,
+            checks=checks,
+            exclusions=exclusions,
+            user_checks=[documents for documents in kept_user_checks if documents],
+        )
 
 
 def apply_pack_severity(
