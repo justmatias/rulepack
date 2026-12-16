@@ -207,14 +207,11 @@ def test_stop_preserves_history_when_post_edit_filters_warnings(
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("violating_target", "_block_session_lock")
 def test_hook_warns_when_session_lock_cannot_open(
-    *,
-    tmp_path: Path,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    (tmp_path / "rulepack-hook.lock").mkdir()
     result = run_hook(repository=lint_sandbox, event="stop", session_id="locked")
     assert result.returncode == 0
-    assert "scan incomplete" in result.stderr
+    assert "report unavailable" in result.stderr

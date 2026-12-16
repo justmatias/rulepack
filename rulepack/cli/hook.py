@@ -74,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
             pending=scans, include_notes=arguments.notes, event=arguments.event
         )
     except HOOK_ERRORS as error:
-        logger.warning("rulepack hook: scan incomplete: %s", error)
+        logger.warning("rulepack hook: report unavailable: %s", error)
         return 0
     if not findings:
         return 0

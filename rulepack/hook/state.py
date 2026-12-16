@@ -13,12 +13,14 @@ from rulepack.config import Severity
 from rulepack.engine import Finding
 from rulepack.utils import write_text_atomically
 
+from .format import build_group_key
 from .policy import meets_severity
 
 STATE_FILE_PREFIX = "rulepack-hook-state-"
 MAX_TRACKED_FILES = 256
-# A bounded stop report can show more than 256 sparse locations in one file.
-MAX_FINDINGS_PER_FILE = 512
+SESSION_LOCK_NAME = "rulepack-hook.lock"
+# One displayed range can cover arbitrarily many occurrences. Evict whole groups.
+MAX_GROUPS_PER_FILE = 256
 MAX_STATE_FILES = 128
 
 
@@ -106,7 +108,7 @@ def reconcile_findings(  # pylint: disable=too-many-arguments
     }
     new_findings: list[Finding] = []
     for path, matches in sorted(grouped.items()):
-        updated: Counter[str] = Counter()
+        updated: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
         for key, finding, reported in match_occurrences(
             path=root / path, findings=matches, previous=state.files.get(path, {})
         ):
@@ -118,9 +120,13 @@ def reconcile_findings(  # pylint: disable=too-many-arguments
                 if max_delivered is not None and len(new_findings) >= max_delivered:
                     continue
                 new_findings.append(finding)
-            updated[key] += 1
+            updated[build_group_key(finding)][key] += 1
         if updated:
-            next_files[path] = dict(list(updated.items())[-MAX_FINDINGS_PER_FILE:])
+            next_files[path] = {
+                key: count
+                for group in list(updated.values())[-MAX_GROUPS_PER_FILE:]
+                for key, count in group.items()
+            }
 
     return ReconciledFindings(
         state=SessionState(files=dict(list(next_files.items())[-MAX_TRACKED_FILES:])),
@@ -142,7 +148,7 @@ def lock_session_states(
 ) -> Generator[None, None, None]:
     """Use SQLite's cross-process writer lock for updates and pruning."""
     with contextlib.closing(
-        sqlite3.connect(directory / "rulepack-hook.lock", timeout=timeout)
+        sqlite3.connect(directory / SESSION_LOCK_NAME, timeout=timeout)
     ) as lock:
         lock.execute("BEGIN IMMEDIATE")
         yield

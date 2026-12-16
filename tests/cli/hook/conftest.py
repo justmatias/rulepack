@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.hook.state import SESSION_LOCK_NAME
 from tests.cli.helpers import write_user_rule
 
 
@@ -283,3 +284,8 @@ def run_two_project_patch(
 @pytest.fixture(params=["timeout = 0.000001", 'enabled = "invalid"'])
 def failing_project_settings(request: pytest.FixtureRequest) -> str:
     return request.param
+
+
+@pytest.fixture
+def _block_session_lock(tmp_path: Path) -> None:
+    (tmp_path / SESSION_LOCK_NAME).mkdir()

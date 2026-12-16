@@ -11,7 +11,7 @@ from rulepack.config import Severity
 from rulepack.engine import Finding
 from rulepack.hook import ReconciledFindings, SessionState, reconcile_findings
 from rulepack.hook.state import (
-    MAX_FINDINGS_PER_FILE,
+    MAX_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
     STATE_FILE_PREFIX,
 )
@@ -88,7 +88,7 @@ def two_file_findings(
 def excess_file_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
     return [
         finding_factory.build(file="big.py", line=index, rule=f"r-{index:04d}")
-        for index in range(MAX_FINDINGS_PER_FILE + 10)
+        for index in range(MAX_GROUPS_PER_FILE + 10)
     ]
 
 

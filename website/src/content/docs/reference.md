@@ -192,7 +192,7 @@ It commits and pushes with the checkout's branch and token. It pushes nothing wh
 
 ## Agent hooks
 
-`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex or Cursor hook payload on stdin. Post-edit scans the edited files. Stop scans changed files in Git.
+`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex, Cursor or Gemini CLI hook payload on stdin. Post-edit scans the edited files. Stop scans changed files in Git.
 
 When a completed scan returns findings meeting the event's severity policy (`[hooks].post_edit_severity`, default `"error"`, for `post-edit`; `[hooks].stop_severity`, default `"warning"`, for `stop`), findings with a missing or unrecognized severity, or an engine error such as a broken rule, the hook writes the findings or diagnostics to stderr and exits 2 so the agent can show them to the model. Filtered-only scans exit 0 silently without interrupting the agent; set `post_edit_severity = "hint"` and `stop_severity = "hint"` in `.rulepack.toml` or pass `--min-severity hint` to retain full feedback. When the payload signals a continuation (`stop_hook_active: true` or `loop_count > 0`), `stop` exits 0 silently without scanning so automatic corrections run at most once per turn. Otherwise, for each session and project root, both hooks report only findings not yet reported in that session and exit 0 silently when none remain. Findings left out of a bounded report stay unreported, so a later report includes them. Engine errors are always reported. Each scan updates only the files it checked.
 

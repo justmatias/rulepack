@@ -186,6 +186,10 @@ def _format_prefix(
     return f"{path} {rule}: {text} {label}" if text else f"{path} {rule}: {label}"
 
 
+def build_group_key(finding: Finding) -> tuple[str, str]:
+    return finding.rule or "<unknown>", collapse_text(finding.message or "")
+
+
 def _collect_finding_groups(
     failed_scans: list[ProjectScan],
 ) -> tuple[list[FindingGroup], bool]:
@@ -195,8 +199,7 @@ def _collect_finding_groups(
             key = (
                 entry.project,
                 finding.file or "<unknown>",
-                finding.rule or "<unknown>",
-                collapse_text(finding.message or ""),
+                *build_group_key(finding),
             )
             grouped[key].append(finding)
 
@@ -295,29 +298,30 @@ def _format_within_budget(
     )
     lines: list[str] = []
 
-    def append(line: str) -> bool:
+    def append(line: str, *, fallback: str | None = None) -> bool:
         nonlocal remaining
         if len(line) > remaining:
             if not lines and remaining > 0:
-                lines.append(truncate_text(line, limit=remaining))
+                lines.append(truncate_text(fallback or line, limit=remaining))
             return False
         lines.append(line)
         remaining -= len(line) + 1
         return True
 
     while error_lines and append(error_lines[0]):
-        error_lines.pop(0)
+        error_lines = error_lines[1:]
     while groups and not error_lines:
         group = groups[0]
         limit = group.fit(remaining)
-        if not append(group.render(limit)):
+        if not append(group.render(limit), fallback=group.prefix):
             break
         if limit < len(group.tokens):
-            group.tokens = group.tokens[limit:]
+            rest = group.model_copy(update={"tokens": group.tokens[limit:]})
+            groups = [rest, *groups[1:]]
             break
-        groups.pop(0)
+        groups = groups[1:]
     while note_lines and not (error_lines or groups) and append(note_lines[0]):
-        note_lines.pop(0)
+        note_lines = note_lines[1:]
     return FindingsReport(
         lines=[*lines, truncate_text(footer(), limit=char_budget)],
         omitted=_collect_omitted_findings(groups),

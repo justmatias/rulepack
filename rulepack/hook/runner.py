@@ -4,6 +4,7 @@ import tempfile
 import time
 from collections.abc import Callable, Iterator
 from contextlib import nullcontext
+from operator import attrgetter
 from pathlib import Path
 
 from pydantic import Field
@@ -101,7 +102,14 @@ def lint_within_budget(
     )
 
 
-class TrackedScan(HookScan):
+class PreparedDelivery(ProjectScan):
+    record: Callable[[list[Finding]], None] = Field(
+        description="Save delivered occurrences."
+    )
+
+
+class TrackedProject(ProjectScan):
+    scan: HookScan = Field(description="Scan with the files covered by lint.")
     path: Path = Field(description="Session state file.")
     root: Path = Field(description="Project root.")
     threshold: Severity = Field(description="Minimum severity to report.")
@@ -109,7 +117,7 @@ class TrackedScan(HookScan):
         description="Monotonic deadline for acquiring the session lock."
     )
 
-    def prepare(self, delivery: ProjectScan) -> Callable[[list[Finding]], None]:
+    def prepare_delivery(self) -> PreparedDelivery:
         state = load_session_state(self.path)
 
         def reconcile(findings: list[Finding]) -> ReconciledFindings:
@@ -117,25 +125,32 @@ class TrackedScan(HookScan):
                 state=state,
                 findings=findings,
                 root=self.root,
-                scanned_files=self.files,
+                scanned_files=self.scan.files,
                 min_severity=self.threshold,
             )
 
-        result = reconcile(self.findings)
-        delivery.scan = StepResult(
-            ok=not result.new_findings, findings=result.new_findings
-        )
+        result = reconcile(self.scan.findings)
+        visible = StepResult(ok=not result.new_findings, findings=result.new_findings)
 
         def record(omitted: list[Finding]) -> None:
             delivered = result
             if omitted:
-                hidden = {id(item) for item in omitted}
+                location = attrgetter(
+                    "file",
+                    "rule",
+                    "message",
+                    "line",
+                    "column",
+                    "end_line",
+                    "end_column",
+                )
+                hidden = {location(item) for item in omitted}
                 delivered = reconcile([
-                    item for item in self.findings if id(item) not in hidden
+                    item for item in self.scan.findings if location(item) not in hidden
                 ])
             save_session_state(path=self.path, state=delivered.state)
 
-        return record
+        return PreparedDelivery(project=self.project, scan=visible, record=record)
 
 
 def scan_files(
@@ -155,16 +170,12 @@ def scan_files(
     ):
         return ProjectScan(scan=filter_scan_result(scan, min_severity=min_severity))
     path = find_session_state_path(root=config.root, session=session)
-    return ProjectScan(
-        scan=TrackedScan(
-            ok=scan.ok,
-            findings=scan.findings,
-            files=scan.files,
-            path=path,
-            root=config.root,
-            threshold=min_severity,
-            deadline=started + config.values.hooks.timeout,
-        )
+    return TrackedProject(
+        scan=scan,
+        path=path,
+        root=config.root,
+        threshold=min_severity,
+        deadline=started + config.values.hooks.timeout,
     )
 
 
@@ -180,29 +191,25 @@ def report_pending_deliveries(
         command += " --personal-rules"
     if event == "stop":
         command += " --changed"
-    tracked = [item.scan for item in pending if isinstance(item.scan, TrackedScan)]
+    tracked = [item for item in pending if isinstance(item, TrackedProject)]
     lock = (
         lock_session_states(
-            Path(tempfile.gettempdir()),
+            tracked[0].path.parent,
             timeout=max(0.0, min(item.deadline for item in tracked) - time.monotonic()),
         )
         if tracked
         else nullcontext()
     )
     with lock:
-        records = {
-            item.project: item.scan.prepare(item)
-            for item in pending
-            if isinstance(item.scan, TrackedScan)
-        }
+        prepared = {item.project: item.prepare_delivery() for item in tracked}
         report = format_findings(
-            scans=pending,
+            scans=[prepared.get(item.project, item) for item in pending],
             include_notes=include_notes,
             char_budget=STOP_CHAR_BUDGET if event == "stop" else POST_EDIT_CHAR_BUDGET,
             retrieval_command=command,
         )
-        for project, record in records.items():
-            record(report.omitted.get(project, []))
+        for item in prepared.values():
+            item.record(report.omitted.get(item.project, []))
         return report.lines
 
 

@@ -411,6 +411,15 @@ def test_clips_footer_when_no_entry_fits() -> None:
     assert tiny[0].endswith("...")
 
 
+def test_hides_partial_locations_when_the_first_range_cannot_fit(
+    print_finding_factory: type[PrintFindingFactory],
+) -> None:
+    findings = [print_finding_factory.build(line=line) for line in range(10, 110, 2)]
+    report = render_findings(findings=findings, budget=153)
+    assert "Lines 10" not in report.lines[0]
+    assert report.omitted[""] == findings
+
+
 def test_counts_hidden_locations_when_first_path_is_clipped(
     print_finding_factory: type[PrintFindingFactory],
 ) -> None:

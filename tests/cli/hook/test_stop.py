@@ -196,3 +196,13 @@ def test_stop_advances_when_changed_files_exceed_session_capacity(
     second = run_hook(repository=lint_sandbox, event="stop", session_id="one")
     assert "file000.py" not in second.stderr
     assert "sample-warning" in second.stderr
+
+
+def test_stop_stays_quiet_when_a_long_consecutive_run_was_reported(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    (lint_sandbox / "target.py").write_text("print(1)\n" * 600, encoding="utf-8")
+    first = run_hook(repository=lint_sandbox, event="stop", session_id="long")
+    assert "Lines 1-600." in first.stderr
+    second = run_hook(repository=lint_sandbox, event="stop", session_id="long")
+    assert (second.returncode, second.stdout, second.stderr) == QUIET
