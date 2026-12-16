@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.config import resolve_config
 from tests.init.helpers import read_tree
 
 
@@ -201,13 +202,22 @@ def test_init_leaves_layout_as_it_is_when_config_exists(
     assert "already exists" in completed.stderr
 
 
-def test_init_creates_local_checks_when_terminal_user_keeps_checks_here(
-    run_init_in_terminal: Callable[..., int], git_repository: Path
+def test_init_offers_and_creates_the_discovered_checks_dir_when_terminal_user_agrees(
+    *,
+    run_init_in_terminal: Callable[..., int],
+    git_repository: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
+    discovered = resolve_config(start=git_repository).values.checks_dir
+    assert not discovered.exists()
+
     exit_code = run_init_in_terminal(answers="y\ny\n")
 
     assert exit_code == 0
-    assert (git_repository / "lint" / "rules").is_dir()
+    folder = discovered.relative_to(git_repository.resolve()).as_posix()
+    assert f"Keep this repo's own checks in {folder}/?" in capsys.readouterr().err
+    assert (discovered / "rules").is_dir()
+    assert (discovered / "rule-tests").is_dir()
 
 
 def test_init_writes_only_config_when_terminal_user_keeps_checks_elsewhere(

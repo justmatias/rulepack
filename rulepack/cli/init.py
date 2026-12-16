@@ -4,7 +4,12 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from rulepack.config import CONFIG_FILE_NAME, LOCK_FILE_NAME, find_git_root
+from rulepack.config import (
+    CONFIG_FILE_NAME,
+    LOCK_FILE_NAME,
+    ProjectConfig,
+    find_git_root,
+)
 from rulepack.errors import OperationalError
 from rulepack.init import (
     POE_TASKS_FILE,
@@ -23,8 +28,6 @@ from .options import OPERATIONAL_ERRORS, add_source_option, parse_pack_argument
 from .report import report_results
 
 logger = logging.getLogger(__name__)
-
-DEFAULT_CHECKS_DIR = "lint"
 
 
 def show_plan(plan: list[PlannedFile], root: Path) -> None:
@@ -48,10 +51,11 @@ def choose_checks_dir(arguments: argparse.Namespace) -> str | None:
     can_ask = sys.stdin.isatty() and not arguments.yes and not arguments.dry_run
     if checks_dir is not None or not can_ask:
         return checks_dir
+    default_checks_dir = ProjectConfig().checks_dir.as_posix()
     keeps_own_checks = ask_yes_no(
-        f"Keep this repo's own checks in {DEFAULT_CHECKS_DIR}/?"
+        f"Keep this repo's own checks in {default_checks_dir}/?"
     )
-    return DEFAULT_CHECKS_DIR if keeps_own_checks else None
+    return default_checks_dir if keeps_own_checks else None
 
 
 def parse_relative_folder(value: str) -> str:
