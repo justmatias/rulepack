@@ -2,6 +2,25 @@
 
 <!-- version list -->
 
+## v0.34.1 (2026-12-16)
+
+### Bug Fixes
+
+- **cli**: Reject --staged combined with --base-ref in lint
+  ([#423](https://github.com/justmatias/rulepack/pull/423),
+  [`c13809f`](https://github.com/justmatias/rulepack/commit/c13809f3f228e44e8ffecc3390b194b1a962ed25))
+
+- **hooks**: Preserve completed findings when a later scan fails
+  ([#424](https://github.com/justmatias/rulepack/pull/424),
+  [`85aae49`](https://github.com/justmatias/rulepack/commit/85aae49faca33273fcfacda21d296759b1302893))
+
+### Chores
+
+- **lint**: Enable Pylint checks that no longer need suppressing
+  ([#425](https://github.com/justmatias/rulepack/pull/425),
+  [`c5fbe4f`](https://github.com/justmatias/rulepack/commit/c5fbe4f75c0b5064cd95ee4145a960733fa214f3))
+
+
 ## v0.34.0 (2026-12-16)
 
 ### Bug Fixes
