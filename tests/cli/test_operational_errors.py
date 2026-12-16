@@ -49,7 +49,7 @@ def test_lint_names_destination_when_sarif_write_fails(
     assert_operational_error(result, f"cannot write SARIF report '{report}'")
 
 
-def test_json_identifies_tool_when_launch_fails(
+def test_inspection_identifies_tool_when_launch_fails(
     *,
     inspection_arguments: tuple[str, ...],
     lint_sandbox: Path,
@@ -59,9 +59,7 @@ def test_json_identifies_tool_when_launch_fails(
     error = OSError(206, "The filename or extension is too long")
     monkeypatch.setattr(subprocess, "run", Mock(side_effect=error))
 
-    result = run_rulepack(
-        *inspection_arguments, "--json", working_directory=lint_sandbox
-    )
+    result = run_rulepack(*inspection_arguments, working_directory=lint_sandbox)
 
     assert_operational_error(result, "ast-grep")
     assert str(error) in result.stderr
