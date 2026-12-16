@@ -259,11 +259,9 @@ disable = [
   "missing-module-docstring",
   "missing-function-docstring",
   "too-few-public-methods",
-  "astroid-error",
   "consider-using-assignment-expr",
+  # pytest fixtures take other fixtures as same-named parameters.
   "redefined-outer-name",
-  "broad-exception-caught",
-  "import-error",
 ]
 
 load-plugins = [
