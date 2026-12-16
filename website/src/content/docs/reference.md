@@ -88,7 +88,7 @@ Test checks the checks, not the repo's code, so it takes no file selection.
 | `packs` | loads the repo's own `packs.toml` the way a consumer does. Fails when a listed check ID is missing or a check is absent from all packs and `private`. With `[source_lint].require_examples`, also fails for each check a pack lists that has no `valid` or no `invalid` example in the rule tests. | the repo root has no `packs.toml` |
 
 - **All steps run**, even after a failure. The exit code is 1 if any failed, 2 for a usage, config, lock or git error. `--json` prints `{step: {ok, skipped, findings}}`.
-- `--only` and `--skip` choose the steps.
+- `--only` and `--skip` choose the steps and must leave at least one. When they leave none, the command exits 2, writes the diagnostic to stderr, and writes nothing to stdout, in text and JSON modes. A selected step with nothing to run, such as `fixtures` when `[fixtures].invalid` is empty, is skipped and still counts as selected.
 
 For the rule test format and where to save tests, see [Write checks for your repo](/own-checks/#test-it).
 

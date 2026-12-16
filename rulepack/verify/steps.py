@@ -126,11 +126,17 @@ TEST_STEPS = tuple(VERIFY_STEPS)
 
 
 def select_test_steps(only: list[str] | None, skip: list[str] | None) -> list[str]:
-    return [
+    steps = [
         step
         for step in TEST_STEPS
         if (not only or step in only) and step not in (skip or [])
     ]
+    if steps:
+        return steps
+    names = ", ".join(TEST_STEPS)
+    raise LintError(
+        f"no test step selected; --only and --skip must leave at least one of: {names}"
+    )
 
 
 def verify_project(
