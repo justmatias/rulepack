@@ -21,6 +21,8 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack config [--checks-dir DIR] [--rules] [--json]` | Prints the resolved config and where each value comes from. If `--rules` cannot launch ast-grep, the command exits with code 2 and writes the error to stderr. Stdout stays empty. |
 | `rulepack hook post-edit [--notes] [--min-severity LEVEL]`, `rulepack hook stop [--notes] [--min-severity LEVEL]` | Agent hooks (below). |
 
+Every command except `version` reads the `RULEPACK_GIT_TIMEOUT` and `RULEPACK_TIMING_ENABLED` environment variables before it starts. An invalid value, such as `RULEPACK_GIT_TIMEOUT=0`, stops the command with exit code 2 and an error naming the variable, before it changes anything. The agent hooks warn and exit 0 instead.
+
 Add `--rules` to see the rules resolved for project lint. Each entry shows the
 rule ID, its project file or `source/pack` origin, the locked commit for a git
 pack, and either its effective severity or the reason it is inactive. A project

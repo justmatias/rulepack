@@ -12,7 +12,7 @@ import pytest
 
 from rulepack.config import ConfigError
 from rulepack.packs import fetch
-from rulepack.utils.settings import RuntimeSettings
+from rulepack.utils import RuntimeSettings
 from tests import read_head_commit, run_git
 
 

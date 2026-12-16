@@ -231,3 +231,32 @@ def _fail_git_launch(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture(params=[("lint",), ("config", "--rules")])
 def inspection_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
     return request.param
+
+
+@pytest.fixture(
+    params=[
+        ("RULEPACK_GIT_TIMEOUT", "0", "Input should be greater than 0"),
+        (
+            "RULEPACK_TIMING_ENABLED",
+            "maybe",
+            "Input should be a valid boolean, unable to interpret input",
+        ),
+    ],
+    ids=["non-positive-timeout", "unparsable-boolean"],
+)
+def invalid_setting(request: pytest.FixtureRequest) -> tuple[str, str, str]:
+    return request.param
+
+
+@pytest.fixture
+def _set_invalid_setting(
+    invalid_setting: tuple[str, str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    name, value, _ = invalid_setting
+    monkeypatch.setenv(name, value)
+
+
+@pytest.fixture
+def invalid_setting_message(invalid_setting: tuple[str, str, str]) -> str:
+    name, value, problem = invalid_setting
+    return f"invalid {name}='{value}': {problem}"

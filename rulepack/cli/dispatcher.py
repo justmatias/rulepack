@@ -23,6 +23,9 @@ COMMANDS = {
     "version": "rulepack.cli.version",
 }
 
+# version reads no settings, and hook reports them under its own failure policy.
+COMMANDS_WITHOUT_SETTINGS_CHECK = frozenset({"version", "hook"})
+
 
 def main(argv: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if argv is None else argv
@@ -42,6 +45,11 @@ def main(argv: list[str] | None = None) -> int:
     parsed = parser.parse_args(arguments[:1])
     command = importlib.import_module(COMMANDS[parsed.command])
     try:
+        if parsed.command not in COMMANDS_WITHOUT_SETTINGS_CHECK:
+            # Imported on demand so --help and version skip pydantic.
+            importlib.import_module(
+                "rulepack.cli.runtime_settings"
+            ).check_runtime_settings()
         return int(command.main(argv=arguments[1:]))
     except OPERATIONAL_ERRORS as error:
         logger.error("rulepack: %s", error)

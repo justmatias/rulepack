@@ -1,3 +1,5 @@
+from functools import cache
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -14,4 +16,7 @@ class RuntimeSettings(BaseSettings):
     )
 
 
-Settings = RuntimeSettings()  # pylint: disable=invalid-name
+@cache
+def load_settings() -> RuntimeSettings:
+    """Read the environment once, when a command first needs it."""
+    return RuntimeSettings()

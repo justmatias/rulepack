@@ -17,7 +17,7 @@ from rulepack.config import (
 from rulepack.engine import Finding
 from rulepack.lint import OutputFormat, StepResult, select_files
 from rulepack.rules import find_user_rules
-from rulepack.utils import TIMING_PREFIX, Settings
+from rulepack.utils import TIMING_PREFIX, load_settings
 
 from .payload import HookPayload
 from .policy import filter_scan_result
@@ -57,7 +57,7 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> HookScan:
         if completed.returncode:
             errors.seek(0)
             raise RuntimeError(errors.read().decode("utf-8", errors="replace").strip())
-        if Settings.RULEPACK_TIMING_ENABLED:
+        if load_settings().RULEPACK_TIMING_ENABLED:
             errors.seek(0)
             for line in errors.read().decode("utf-8", errors="replace").splitlines():
                 if line.startswith(TIMING_PREFIX):

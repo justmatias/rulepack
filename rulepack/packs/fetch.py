@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import cast
 
 from rulepack.config import ConfigError
-from rulepack.utils import Settings
+from rulepack.utils import load_settings
 
 
 def locate_cache_directory(url: str) -> Path:
@@ -82,7 +82,7 @@ def fetch_clone(url: str) -> Path:
                 "--",
                 url,
                 str(pending),
-                timeout=Settings.RULEPACK_GIT_TIMEOUT,
+                timeout=load_settings().RULEPACK_GIT_TIMEOUT,
                 source=url,
             )
             move_into_place(pending, clone)
@@ -91,7 +91,7 @@ def fetch_clone(url: str) -> Path:
         "fetch", "--quiet", "--prune", "--filter=blob:none", "origin",
         "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*",
         cwd=clone,
-        timeout=Settings.RULEPACK_GIT_TIMEOUT,
+        timeout=load_settings().RULEPACK_GIT_TIMEOUT,
         source=url,
     )  # fmt: skip
     return clone
@@ -133,7 +133,7 @@ def fetch_commit(url: str, commit: str) -> Path:
         "--format=tar",
         commit,
         cwd=clone,
-        timeout=Settings.RULEPACK_GIT_TIMEOUT,
+        timeout=load_settings().RULEPACK_GIT_TIMEOUT,
         source=url,
     )
     with tempfile.TemporaryDirectory(dir=final.parent, prefix="commit-") as name:

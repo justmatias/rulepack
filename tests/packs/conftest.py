@@ -8,7 +8,7 @@ from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.packs import LockEntry, Pack
-from rulepack.utils import Settings
+from rulepack.utils import load_settings
 from tests import publish_source, read_head_commit, run_git, write_source
 from tests.conftest import BROKEN_LISTED_PACKS
 
@@ -289,7 +289,7 @@ def install_stalled_git(
             )
 
         monkeypatch.setattr(subprocess, "run", run_with_fake)
-        monkeypatch.setattr(Settings, "RULEPACK_GIT_TIMEOUT", 0.05)
+        monkeypatch.setattr(load_settings(), "RULEPACK_GIT_TIMEOUT", 0.05)
         return timeouts
 
     return install

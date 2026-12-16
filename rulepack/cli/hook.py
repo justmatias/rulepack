@@ -17,6 +17,7 @@ from rulepack.hook import (
 from rulepack.lint import StepResult
 
 from .dispatcher import OPERATIONAL_ERRORS
+from .runtime_settings import check_runtime_settings
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +49,7 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
     scans: list[StepResult] = []
     try:
+        check_runtime_settings()
         payload = HookPayload.model_validate_json(sys.stdin.read())
         if arguments.event == "post-edit":
             # extend retains completed scans if a later project raises.
