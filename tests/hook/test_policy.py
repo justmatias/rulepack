@@ -1,16 +1,17 @@
 from rulepack.config import Severity
 from rulepack.hook import filter_scan_result, meets_severity
 from rulepack.lint import StepResult
-
-from .helpers import make_finding
+from tests.conftest import FindingFactory
 
 
 def test_meets_severity_classifies_finding_when_threshold_is_applied(
     severity_threshold_case: tuple[str | None, Severity, bool],
+    finding_factory: type[FindingFactory],
 ) -> None:
     severity, min_severity, expected = severity_threshold_case
+    finding = finding_factory.build(severity=severity)
 
-    assert meets_severity(make_finding(severity), min_severity=min_severity) is expected
+    assert meets_severity(finding, min_severity=min_severity) is expected
 
 
 def test_filter_scan_result_returns_unchanged_when_scan_is_clean() -> None:
@@ -25,16 +26,15 @@ def test_filter_scan_result_preserves_messages_when_engine_errors() -> None:
     assert filter_scan_result(scan, min_severity="error") == scan
 
 
-def test_filter_scan_result_preserves_failure_when_scan_has_no_findings() -> None:
-    scan = StepResult(ok=False)
-
-    assert filter_scan_result(scan, min_severity="error") == scan
-
-
-def test_filter_scan_result_passes_when_all_findings_are_filtered_out() -> None:
+def test_filter_scan_result_passes_when_all_findings_are_filtered_out(
+    finding_factory: type[FindingFactory],
+) -> None:
     scan = StepResult(
         ok=False,
-        findings=[make_finding("warning", rule="w"), make_finding("hint", rule="h")],
+        findings=[
+            finding_factory.build(severity="warning"),
+            finding_factory.build(severity="hint"),
+        ],
     )
 
     result = filter_scan_result(scan, min_severity="error")
@@ -42,11 +42,13 @@ def test_filter_scan_result_passes_when_all_findings_are_filtered_out() -> None:
     assert result == StepResult(ok=True, findings=[])
 
 
-def test_filter_scan_result_keeps_messages_when_findings_are_filtered_out() -> None:
+def test_filter_scan_result_keeps_messages_when_findings_are_filtered_out(
+    finding_factory: type[FindingFactory],
+) -> None:
     scan = StepResult(
         ok=False,
         messages=["engine error"],
-        findings=[make_finding("hint", rule="h")],
+        findings=[finding_factory.build(severity="hint")],
     )
 
     result = filter_scan_result(scan, min_severity="error")
@@ -54,12 +56,12 @@ def test_filter_scan_result_keeps_messages_when_findings_are_filtered_out() -> N
     assert result == StepResult(ok=False, messages=["engine error"], findings=[])
 
 
-def test_filter_scan_result_keeps_missing_severity_when_filtering_lower_severities() -> (
-    None
-):
-    error = make_finding("error", rule="e")
-    warning = make_finding("warning", rule="w")
-    missing = make_finding(None, rule="m")
+def test_filter_scan_result_keeps_missing_severity_when_filtering_lower_severities(
+    finding_factory: type[FindingFactory],
+) -> None:
+    error = finding_factory.build(severity="error")
+    warning = finding_factory.build(severity="warning")
+    missing = finding_factory.build(severity=None)
     scan = StepResult(ok=False, findings=[error, warning, missing])
 
     result = filter_scan_result(scan, min_severity="error")

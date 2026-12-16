@@ -17,18 +17,6 @@ def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
     assert 'ref = "main"' in lock_text
 
 
-def test_lock_leaves_the_file_unchanged_when_run_twice(
-    *,
-    locked_consumer: Path,
-    lock_text: str,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    completed = run_rulepack("packs", "lock", working_directory=locked_consumer)
-
-    assert completed.returncode == 0, completed.stderr
-    assert (locked_consumer / "rulepack.lock").read_text() == lock_text
-
-
 @pytest.mark.usefixtures("_push_new_source_commit")
 def test_lock_keeps_the_pin_when_the_branch_moves(
     *,

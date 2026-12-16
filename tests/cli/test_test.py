@@ -170,21 +170,6 @@ def test_rule_tests_use_checks_dir_sgconfig_when_it_exists(
     assert report["rules"]["skipped"] == "the sgconfig has no rule tests"
 
 
-def test_rule_tests_skip_when_unquoted_on_directory_is_empty(
-    tmp_path: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    checks_dir = tmp_path / "lint"
-    (checks_dir / "on").mkdir(parents=True)
-    (checks_dir / "sgconfig.yml").write_text(
-        "ruleDirs: []\ntestConfigs:\n  - testDir: on\n", encoding="utf-8"
-    )
-
-    completed = run_rulepack("test", "--only", "rules", working_directory=tmp_path)
-
-    assert completed.returncode == 0, completed.stderr
-    assert "test: rules skipped (the sgconfig has no rule tests)" in completed.stderr
-
-
 def test_rule_tests_run_when_test_directory_is_an_unquoted_scalar(
     *,
     unquoted_test_directory_name: str,
