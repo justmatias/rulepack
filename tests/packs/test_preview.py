@@ -1,15 +1,18 @@
 from rulepack.config import PackReference
-from rulepack.packs import Pack
 from rulepack.packs.preview import render_source_changes
 
+from .conftest import PackFactory
 
-def test_preview_lists_named_packs_first_when_a_wildcard_spans_changed_pins() -> None:
+
+def test_preview_lists_named_packs_first_when_a_wildcard_spans_changed_pins(
+    pack_factory: type[PackFactory],
+) -> None:
     named, retired, added, wildcard = [
         PackReference(source="team", name=name)
         for name in ("named", "retired", "added", "*")
     ]
     packs = {
-        reference: Pack(reference=reference, checks={}, test_directories=())
+        reference: pack_factory.build(reference=reference, checks={})
         for reference in (named, retired, added)
     }
 

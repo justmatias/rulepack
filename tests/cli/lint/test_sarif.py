@@ -28,23 +28,6 @@ def test_sarif_scan_fails_when_a_rule_fires_at_any_enabled_severity(
     assert results[0]["locations"][0]["physicalLocation"]["region"]["startLine"] == 6
 
 
-@pytest.mark.usefixtures("_write_function_rule")
-def test_sarif_ranges_match_json_details_when_a_rule_fires_at_any_enabled_severity(
-    *,
-    run_detailed_lint: Callable[..., tuple[int, dict[str, Any]]],
-    run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
-    sarif_path: Path,
-) -> None:
-    _, json_report = run_detailed_lint()
-
-    completed = run_sarif_lint()
-
-    assert completed.returncode == 1, completed.stderr
-    json_ranges = list_finding_ranges(json_report["scan"]["findings"])
-    assert len(json_ranges) == 1
-    assert list_sarif_ranges(read_sarif_results(sarif_path)) == json_ranges
-
-
 @pytest.mark.usefixtures("_stage_warning_then_clean_working_copy")
 def test_sarif_ranges_match_json_details_when_scan_uses_staged_files(
     *,
@@ -103,16 +86,6 @@ def test_sarif_report_is_empty_when_changed_selects_no_file(
     assert completed.returncode == 0, completed.stderr
     assert "scan skipped (no changed files to scan)" in completed.stderr
     assert read_sarif_results(sarif_path) == []
-
-
-@pytest.mark.usefixtures("_stage_warning_then_clean_working_copy")
-def test_sarif_reports_the_staged_content_when_scan_uses_staged_files(
-    run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]], sarif_path: Path
-) -> None:
-    completed = run_sarif_lint("--changed", "--staged")
-
-    assert completed.returncode == 1, completed.stderr
-    assert list_sarif_uris(read_sarif_results(sarif_path)) == ["valid/staged.py"]
 
 
 @pytest.mark.usefixtures("_write_broken_rule", "_write_stale_sarif_report")

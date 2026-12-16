@@ -7,17 +7,18 @@ from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.config import Severity
 from rulepack.engine import Finding
+from rulepack.hook import SessionState
 from rulepack.hook.state import (
     MAX_FINDINGS_PER_FILE,
     MAX_TRACKED_FILES,
     STATE_FILE_PREFIX,
 )
+from tests.conftest import FindingFactory
 
 
 @register_fixture
-class FindingFactory(ModelFactory[Finding]):
-    file = "src/service.py"
-    severity = "warning"
+class SessionStateFactory(ModelFactory[SessionState]):
+    pass
 
 
 @pytest.fixture

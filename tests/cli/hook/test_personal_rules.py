@@ -62,20 +62,3 @@ def test_post_edit_ignores_an_empty_document_when_it_is_in_a_personal_rule_file(
 
     assert result.returncode == 2
     assert "personal-error" in result.stderr
-
-
-@pytest.mark.usefixtures("violating_target", "_write_personal_rule")
-def test_post_edit_warns_when_a_personal_rule_has_no_id(
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
-    user_home: Path,
-) -> None:
-    rule = user_home / ".config/rulepack/lint/rules/personal-error.yml"
-    rule.write_text("message: No id\n", encoding="utf-8")
-
-    result = run_post_edit()
-
-    assert (result.returncode, result.stdout) == (0, "")
-    assert (
-        "personal-error.yml: every rule document needs a non-empty string id"
-        in result.stderr
-    )

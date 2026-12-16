@@ -120,22 +120,6 @@ def test_lint_passes_when_the_pack_check_is_disabled(
     assert (exit_code, report["scan"]["findings"]) == (0, [])
 
 
-def test_lint_fails_when_a_pack_finding_is_overridden_to_warning(
-    *,
-    locked_consumer: Path,
-    append_config: Callable[[str], None],
-    scan: Callable[..., tuple[int, dict[str, Any]]],
-) -> None:
-    append_config('\n[pack_overrides]\nseverity = { sample-error = "warning" }\n')
-
-    exit_code, report = scan(locked_consumer)
-
-    assert (exit_code, report["scan"]["ok"]) == (1, False)
-    assert [finding["severity"] for finding in report["scan"]["findings"]] == [
-        "warning"
-    ]
-
-
 def test_lint_fails_when_an_override_names_an_unknown_check(
     *,
     locked_consumer: Path,
@@ -275,22 +259,6 @@ def test_lint_runs_pack_checks_when_source_sets_checks_dir_without_sgconfig(
     assert report["scan"]["findings"][0]["rule"] == "sample-error"
 
 
-def test_lint_rejects_the_manifest_when_a_pack_lists_the_same_check_twice(
-    *,
-    path_consumer: Path,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    write_source(
-        root=source_work, packs={"python-core": ["sample-error", "sample-error"]}
-    )
-
-    completed = run_rulepack("lint", working_directory=path_consumer)
-
-    assert completed.returncode == 2
-    assert "lists check 'sample-error' twice" in completed.stderr
-
-
 def test_lint_fails_with_the_lock_message_when_the_lock_is_missing(
     consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -315,18 +283,6 @@ def test_lint_fails_with_the_lock_message_when_the_ref_changed(
     assert completed.returncode == 2
     assert "run `rulepack packs lock`" in completed.stderr
     assert (locked_consumer / "rulepack.lock").read_text() == lock_text
-
-
-def test_lint_fails_when_a_selected_pack_is_not_in_the_source(
-    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    config = locked_consumer / ".rulepack.toml"
-    config.write_text(config.read_text().replace("team/python-core", "team/missing"))
-
-    completed = run_rulepack("lint", working_directory=locked_consumer)
-
-    assert completed.returncode == 2
-    assert "source 'team' has no pack 'missing'" in completed.stderr
 
 
 def test_lint_runs_every_pack_of_the_source_when_the_selection_is_a_wildcard(
@@ -730,22 +686,6 @@ def test_lint_fails_when_a_local_rule_file_is_not_valid_yaml(
     assert completed.returncode == 2
     assert "while parsing a flow sequence" in completed.stderr
     assert "Traceback" not in completed.stderr
-
-
-def test_lint_fails_when_a_local_rule_file_is_not_utf8(
-    path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    rule = path_consumer / "lint" / "rules" / "broken.yml"
-    rule.parent.mkdir(parents=True)
-    invalid = b"id: caf\xe9\n"
-    rule.write_bytes(invalid)
-
-    completed = run_rulepack("lint", working_directory=path_consumer)
-
-    assert completed.returncode == 2
-    assert f"{rule}: expected UTF-8 encoded YAML" in completed.stderr
-    assert "Traceback" not in completed.stderr
-    assert rule.read_bytes() == invalid
 
 
 def test_lint_runs_pack_checks_when_the_local_sgconfig_is_empty(

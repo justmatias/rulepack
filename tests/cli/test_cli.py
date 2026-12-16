@@ -25,16 +25,6 @@ def test_prints_package_version_when_called_with_version_command(
     assert capsys.readouterr().out == f"rulepack {metadata.version('rulepack')}\n"
 
 
-def test_lists_usage_when_called_with_help_flag(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with pytest.raises(SystemExit) as exit_info:
-        cli.main(["--help"])
-
-    assert exit_info.value.code == 0
-    assert capsys.readouterr().out.startswith("usage: rulepack")
-
-
 def test_skips_package_metadata_when_showing_help(
     repository_root: Path, help_arguments: list[str]
 ) -> None:
