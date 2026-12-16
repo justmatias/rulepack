@@ -1,0 +1,32 @@
+from pathlib import Path
+
+import pytest
+
+from rulepack.config import resolve_config
+from rulepack.lint import LintError, LintRun, run_lint_scan
+
+
+@pytest.mark.usefixtures("_write_stale_sarif_report", "_interrupt_scan_engine")
+def test_lint_scan_removes_the_old_report_when_the_scan_is_interrupted(
+    lint_sandbox: Path, sarif_path: Path
+) -> None:
+    assert sarif_path.is_file()
+    run = LintRun(config=resolve_config(start=lint_sandbox), sarif_path=sarif_path)
+
+    with pytest.raises(KeyboardInterrupt):
+        run_lint_scan(run)
+
+    assert not sarif_path.exists()
+
+
+def test_lint_scan_keeps_the_project_config_when_it_is_the_report_destination(
+    lint_sandbox: Path,
+) -> None:
+    config_file = lint_sandbox / ".rulepack.toml"
+    original = config_file.read_bytes()
+    run = LintRun(config=resolve_config(start=lint_sandbox), sarif_path=config_file)
+
+    with pytest.raises(LintError, match="is the project config"):
+        run_lint_scan(run)
+
+    assert config_file.read_bytes() == original
