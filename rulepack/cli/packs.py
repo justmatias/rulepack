@@ -14,7 +14,6 @@ from rulepack.packs import (
     preview_source_updates,
     read_lock,
     remove_packs,
-    select_git_sources,
     update_project_sources,
     upgrade_sources,
 )
@@ -101,10 +100,9 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
             print_sources(described)
         return 0
     if arguments.command == "upgrade":
-        selected = select_git_sources(config, arguments.sources)
         sys.stdout.write(
             upgrade_sources(
-                config=config, git_sources=selected, dry_run=arguments.dry_run
+                config=config, names=arguments.sources, dry_run=arguments.dry_run
             )
         )
         return 0
