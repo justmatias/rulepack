@@ -1,3 +1,4 @@
+import subprocess
 from pathlib import Path
 
 
@@ -25,3 +26,12 @@ def write_user_rule(
     (rules / f"{rule_id}.yml").write_text(
         rule.replace("id: sample-error", f"id: {rule_id}"), encoding="utf-8"
     )
+
+
+def assert_operational_error(
+    result: subprocess.CompletedProcess[str], detail: str
+) -> None:
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "Traceback" not in result.stderr
+    assert detail in result.stderr
