@@ -78,7 +78,7 @@ def download_measurements(
     measurements: dict[str, list[Measurement]] = {
         platform: [] for platform in PLATFORMS
     }
-    for run in sorted(runs, key=lambda run: run["number"]):
+    for run in sorted(runs, key=itemgetter("number")):
         run_id = str(run["databaseId"])
         directory = root / run_id
         try:
