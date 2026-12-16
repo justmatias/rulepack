@@ -136,12 +136,7 @@ class HookRunner(BaseModel):
         if remaining <= 0:
             raise subprocess.TimeoutExpired("rulepack lint", budget)
         scan = run_lint(root=config.root, arguments=arguments, timeout=remaining)
-        if (
-            not session.strip()
-            or scan.skipped
-            or scan.messages
-            or (not scan.ok and not scan.findings)
-        ):
+        if not session.strip() or scan.skipped or scan.has_engine_error():
             return ProjectScan(scan=filter_scan_result(scan, min_severity=min_severity))
         return HookSession(
             scan=scan,
