@@ -2,6 +2,81 @@
 
 <!-- version list -->
 
+## v0.35.0 (2026-12-16)
+
+### Bug Fixes
+
+- **hook**: Retain complete diagnostic groups across reports
+  ([#351](https://github.com/justmatias/rulepack/pull/351),
+  [`10162a7`](https://github.com/justmatias/rulepack/commit/10162a7f10420fc1a6b5d816f754e5a7306601ad))
+
+- **lint**: Reject non-array findings instead of splitting them
+  ([#461](https://github.com/justmatias/rulepack/pull/461),
+  [`3dba515`](https://github.com/justmatias/rulepack/commit/3dba5150295fe6dc0337aab73c6481787d316075))
+
+### Chores
+
+- **config**: Autoupdate pre-commit hooks ([#351](https://github.com/justmatias/rulepack/pull/351),
+  [`10162a7`](https://github.com/justmatias/rulepack/commit/10162a7f10420fc1a6b5d816f754e5a7306601ad))
+
+- **config**: Autoupdate pre-commit hooks ([#454](https://github.com/justmatias/rulepack/pull/454),
+  [`5752e4d`](https://github.com/justmatias/rulepack/commit/5752e4d5eebb4b95abde8e45046cb5ceb7f06d5a))
+
+- **lint**: Resolve Polyfactory types in the mypy hook
+  ([#454](https://github.com/justmatias/rulepack/pull/454),
+  [`5752e4d`](https://github.com/justmatias/rulepack/commit/5752e4d5eebb4b95abde8e45046cb5ceb7f06d5a))
+
+- **packs**: Upgrade rule sources ([#351](https://github.com/justmatias/rulepack/pull/351),
+  [`10162a7`](https://github.com/justmatias/rulepack/commit/10162a7f10420fc1a6b5d816f754e5a7306601ad))
+
+- **packs**: Upgrade rule sources ([#456](https://github.com/justmatias/rulepack/pull/456),
+  [`4c196e3`](https://github.com/justmatias/rulepack/commit/4c196e3d07fbd0604b5edf45354f28fdba62eaf4))
+
+### Continuous Integration
+
+- Check dependencies and enable Ruff complexity and Refurb rules
+  ([#456](https://github.com/justmatias/rulepack/pull/456),
+  [`4c196e3`](https://github.com/justmatias/rulepack/commit/4c196e3d07fbd0604b5edf45354f28fdba62eaf4))
+
+### Documentation
+
+- **hooks**: Add deduplication example and history limits
+  ([#459](https://github.com/justmatias/rulepack/pull/459),
+  [`4b8a767`](https://github.com/justmatias/rulepack/commit/4b8a7677e3aaf5b76a849fb324e5f14b01a46bc3))
+
+- **hooks**: Align reference.md with per-finding session deduplication
+  ([#459](https://github.com/justmatias/rulepack/pull/459),
+  [`4b8a767`](https://github.com/justmatias/rulepack/commit/4b8a7677e3aaf5b76a849fb324e5f14b01a46bc3))
+
+- **hooks**: Explain per-finding deduplication with an example
+  ([#459](https://github.com/justmatias/rulepack/pull/459),
+  [`4b8a767`](https://github.com/justmatias/rulepack/commit/4b8a7677e3aaf5b76a849fb324e5f14b01a46bc3))
+
+### Features
+
+- **hook**: Group agent diagnostics and bound hook output
+  ([#351](https://github.com/justmatias/rulepack/pull/351),
+  [`10162a7`](https://github.com/justmatias/rulepack/commit/10162a7f10420fc1a6b5d816f754e5a7306601ad))
+
+- **hook**: Group diagnostics and isolate harness delivery
+  ([#351](https://github.com/justmatias/rulepack/pull/351),
+  [`10162a7`](https://github.com/justmatias/rulepack/commit/10162a7f10420fc1a6b5d816f754e5a7306601ad))
+
+### Refactoring
+
+- **packs**: Carry the update scope in the planned lock
+  ([#460](https://github.com/justmatias/rulepack/pull/460),
+  [`f2ded71`](https://github.com/justmatias/rulepack/commit/f2ded712ffb030f46d17dfffba3aa852d0eb46b0))
+
+- **packs**: Centralize named source selection for update and dry-run
+  ([#460](https://github.com/justmatias/rulepack/pull/460),
+  [`f2ded71`](https://github.com/justmatias/rulepack/commit/f2ded712ffb030f46d17dfffba3aa852d0eb46b0))
+
+- **packs**: Centralize source selection for update and dry-run
+  ([#460](https://github.com/justmatias/rulepack/pull/460),
+  [`f2ded71`](https://github.com/justmatias/rulepack/commit/f2ded712ffb030f46d17dfffba3aa852d0eb46b0))
+
+
 ## v0.34.4 (2026-12-16)
 
 ### Bug Fixes
