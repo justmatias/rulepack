@@ -33,7 +33,7 @@ from rulepack.utils import write_text_atomically
 
 logger = logging.getLogger(__name__)
 
-Action = Literal["create", "append", "exists, skipped"]
+Action = Literal["create", "append", "skip"]
 RULEPACK_REPOSITORY = "https://github.com/justmatias/rulepack"
 PRE_COMMIT_CONFIG = ".pre-commit-config.yaml"
 WORKFLOW = Path(".github/workflows/rulepack.yml")
@@ -96,7 +96,7 @@ def render_template(name: str, **values: str) -> str:
 
 def plan_new_file(path: Path, content: str) -> PlannedFile:
     if path.exists():
-        return PlannedFile(path=path, action="exists, skipped")
+        return PlannedFile(path=path, action="skip")
     return PlannedFile(path=path, action="create", content=content)
 
 
@@ -203,7 +203,7 @@ def plan_pre_commit(root: Path, version: str) -> PlannedFile:
         return PlannedFile(path=path, action="create", content=f"repos:\n{indented}")
     text = read_existing_text(path)
     if RULEPACK_REPOSITORY in text:
-        return PlannedFile(path=path, action="exists, skipped")
+        return PlannedFile(path=path, action="skip")
     return PlannedFile(
         path=path, action="append", content=append_pre_commit_entry(text, entry)
     )
@@ -251,7 +251,7 @@ def plan_poe_tasks(root: Path) -> PlannedFile:
     blocks = split_poe_task_blocks(target.table)
     missing = [block for task, block in blocks.items() if task not in defined]
     if not missing:
-        return PlannedFile(path=path, action="exists, skipped")
+        return PlannedFile(path=path, action="skip")
     separator = "\n" if text and not text.endswith("\n") else ""
     prefix = f"{text}{separator}\n" if text else ""
     updated = prefix + "\n\n".join(missing) + "\n"
@@ -289,57 +289,81 @@ def validate_requested_sources(config: ResolvedConfig, options: InitOptions) -> 
             )
 
 
+class InitPlan(StrictModel):
+    """Everything init would change, which it previews and then applies."""
+
+    root: Path
+    files: list[PlannedFile]
+    packs: list[PackReference] = Field(
+        description="Packs to add to the selection and lock."
+    )
+    sources: list[SourceArgument] = Field(description="Sources to declare and lock.")
+
+    @property
+    def locks_sources(self) -> bool:
+        return bool(self.packs or self.sources)
+
+    @property
+    def changes_nothing(self) -> bool:
+        return not self.locks_sources and all(
+            planned.action == "skip" for planned in self.files
+        )
+
+    def apply(self) -> None:
+        """Write the planned files, then select the packs and lock the sources."""
+        self._write_files()
+        self._lock_sources()
+
+    def _write_files(self) -> None:
+        for planned in self.files:
+            if planned.action == "skip":
+                continue
+            planned.path.parent.mkdir(parents=True, exist_ok=True)
+            write_text_atomically(
+                path=planned.path.resolve(),
+                text=planned.content.replace("\n", os.linesep),
+                creation_mode=0o666,
+            )
+
+    def _lock_sources(self) -> None:
+        if self.packs:
+            add_packs(
+                config=resolve_config(start=self.root),
+                references=self.packs,
+                arguments=self.sources,
+            )
+        elif self.sources:
+            # Keep pins already in rulepack.lock so a rerun after a failed fetch
+            # finishes the lock instead of skipping it.
+            logger.info("init: locking the sources in rulepack.lock")
+            config = resolve_config(start=self.root)
+            lock = lock_project_sources(config=config)
+            logger.info(
+                "packs: locked %d source(s) in %s", len(lock.sources), config.lock_file
+            )
+
+
 def build_plan(
     *, root: Path, options: InitOptions, choose_checks_dir: Callable[[], str | None]
-) -> list[PlannedFile]:
-    """The files init would write; `choose_checks_dir` runs only for a new layout."""
-    plan: list[PlannedFile] = []
+) -> InitPlan:
+    """What init would change; `choose_checks_dir` runs only for a new layout."""
+    files: list[PlannedFile] = []
     config = resolve_config(start=root)
     validate_requested_sources(config, options)
     if config.file is not None:
         logger.info("init: %s already exists", CONFIG_FILE_NAME)
     else:
         sources = [] if options.packs else options.sources
-        plan.extend(
+        files.extend(
             plan_layout(root=root, checks_dir=choose_checks_dir(), sources=sources)
         )
     version = importlib.metadata.version("rulepack")
     if options.pre_commit:
-        plan.append(plan_pre_commit(root, version))
+        files.append(plan_pre_commit(root, version))
     if options.ci == "github":
-        plan.append(plan_workflow(root, version))
+        files.append(plan_workflow(root, version))
     if options.poe:
-        plan.append(plan_poe_tasks(root))
-    return plan
-
-
-def write_plan(plan: list[PlannedFile]) -> None:
-    for planned in plan:
-        if planned.action == "exists, skipped":
-            continue
-        planned.path.parent.mkdir(parents=True, exist_ok=True)
-        write_text_atomically(
-            path=planned.path.resolve(),
-            text=planned.content.replace("\n", os.linesep),
-            creation_mode=0o666,
-        )
-
-
-def lock_init_sources(
-    *, root: Path, packs: list[PackReference], sources: list[SourceArgument]
-) -> None:
-    if packs:
-        add_packs(
-            config=resolve_config(start=root),
-            references=packs,
-            arguments=sources,
-        )
-    elif sources:
-        # Keep pins already in rulepack.lock so a rerun after a failed fetch
-        # finishes the lock instead of skipping it.
-        logger.info("init: locking the sources in rulepack.lock")
-        config = resolve_config(start=root)
-        lock = lock_project_sources(config=config)
-        logger.info(
-            "packs: locked %d source(s) in %s", len(lock.sources), config.lock_file
-        )
+        files.append(plan_poe_tasks(root))
+    return InitPlan(
+        root=root, files=files, packs=options.packs, sources=options.sources
+    )

@@ -8,6 +8,8 @@ import pytest
 from rulepack.cli import init as init_cli
 from tests.init.helpers import EditedFile, TerminalInput, UnusableConfig
 
+from .helpers import InitSetup, UnconfirmedRun
+
 
 @pytest.fixture
 def _fail_pre_commit_replacement(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -90,3 +92,36 @@ def unusable_pre_commit(
 def edited_file(request: pytest.FixtureRequest, git_repository: Path) -> EditedFile:
     name, option = request.param
     return EditedFile(path=git_repository / name, option=option)
+
+
+@pytest.fixture(params=["fresh", "existing", "pack-only"])
+def init_setup(
+    *, request: pytest.FixtureRequest, git_repository: Path, source_url: str
+) -> InitSetup:
+    """A repository without a layout, one with files init extends, or one with a source."""
+    if request.param == "fresh":
+        return InitSetup(arguments=("--source", f"team={source_url}@main", "--poe"))
+    if request.param == "existing":
+        (git_repository / ".rulepack.toml").write_text("[scan]\n", encoding="utf-8")
+        (git_repository / "pyproject.toml").write_text(
+            '[project]\nname = "demo"\n', encoding="utf-8"
+        )
+        (git_repository / ".pre-commit-config.yaml").write_text(
+            "repos:\n  - repo: local\n    hooks: []\n", encoding="utf-8"
+        )
+        return InitSetup(arguments=("--pre-commit", "--poe", "--ci", "github"))
+    (git_repository / ".rulepack.toml").write_text(
+        f'[sources.team]\ngit = "{source_url}"\nref = "main"\n', encoding="utf-8"
+    )
+    return InitSetup(arguments=("--pack", "team/python-core"))
+
+
+@pytest.fixture(
+    params=[
+        UnconfirmedRun(flags=("--dry-run",), answer="", exit_code=0),
+        UnconfirmedRun(flags=(), answer="n\n", exit_code=1),
+    ],
+    ids=["dry-run", "declined"],
+)
+def unconfirmed_run(request: pytest.FixtureRequest) -> UnconfirmedRun:
+    return request.param
