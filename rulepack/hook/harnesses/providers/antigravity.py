@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field, StrictBool
 from rulepack.hook.harnesses.harness import Harness
 from rulepack.hook.harnesses.payload import HookPayload
 
+EVENT_NAME_KEY = "hookEventName"
+
 
 class ToolCall(BaseModel):
     name: str
@@ -14,7 +16,7 @@ class ToolCall(BaseModel):
 
 
 class AntigravityEvent(BaseModel):
-    name: str = Field(alias="hookEventName")
+    name: str = Field(alias=EVENT_NAME_KEY)
     conversation: str = Field(default="", alias="conversationId")
     cwd: Path | None = None
     workspaces: list[Path] = Field(default_factory=list, alias="workspacePaths")
@@ -22,6 +24,10 @@ class AntigravityEvent(BaseModel):
     continuation: StrictBool = Field(default=False, alias="continuationActive")
     error: str = ""
     result: str | None = None
+
+    @staticmethod
+    def matches(data: object) -> bool:
+        return isinstance(data, dict) and EVENT_NAME_KEY in data
 
     def edited_path(self) -> Path | None:
         if self.error or self.result is None or self.tool is None:
@@ -37,8 +43,7 @@ class Antigravity(Harness):
     result: str | None = Field(description="Original tool output, absent for Stop.")
 
     @classmethod
-    def parse_event(cls, data: dict[str, object], event: str) -> "Antigravity":
-        request = AntigravityEvent.model_validate(data)
+    def from_event(cls, request: AntigravityEvent, event: str) -> "Antigravity":
         editing = event == "post-edit"
         if request.name != ("PostToolUse" if editing else "Stop"):
             raise ValueError("Unexpected Antigravity hook event")

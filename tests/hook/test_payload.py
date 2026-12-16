@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from hypothesis import given
+from pydantic import ValidationError
 
 from rulepack.hook.harnesses import HookPayload, select_harness
 
@@ -107,3 +108,10 @@ def test_rejects_stop_when_workspace_or_event_is_invalid(
 ) -> None:
     with pytest.raises(ValueError, match="Antigravity"):
         select_harness(json.dumps(invalid_stop), "stop")
+
+
+def test_rejects_payload_when_antigravity_continuation_is_a_string() -> None:
+    with pytest.raises(ValidationError):
+        select_harness(
+            '{"hookEventName":"Stop","cwd":".","continuationActive":"false"}', "stop"
+        )
