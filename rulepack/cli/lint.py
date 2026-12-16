@@ -17,7 +17,8 @@ from rulepack.lint import (
 from rulepack.rules import find_user_rules
 from rulepack.utils import measure_phase
 
-from .options import OPERATIONAL_ERRORS, add_output_flags
+from .dispatcher import OPERATIONAL_ERRORS
+from .options import add_output_flags
 from .report import report_results
 
 logger = logging.getLogger(__name__)

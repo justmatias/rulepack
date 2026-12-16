@@ -4,11 +4,11 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 import yaml
 
-from rulepack.engine import ToolLaunchError
 from tests import run_git
 
 from .helpers import write_user_rule
@@ -212,10 +212,22 @@ def protected_cli_modules(repository_root: Path) -> set[str]:
 
 @pytest.fixture(
     params=[
-        ToolLaunchError("failed to run 'ast-grep': too long"),
+        OSError("failed to run 'ast-grep': too long"),
         yaml.YAMLError("bad yaml"),
     ],
     ids=["tool-launch-error", "yaml-error"],
 )
 def hook_operational_error(request: pytest.FixtureRequest) -> Exception:
+    return request.param
+
+
+@pytest.fixture
+def _fail_git_launch(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "subprocess.run", Mock(side_effect=FileNotFoundError("missing executable"))
+    )
+
+
+@pytest.fixture(params=[("lint",), ("config", "--rules")])
+def inspection_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
     return request.param

@@ -59,11 +59,22 @@ def test_hooks_stay_silent_while_lint_fails_when_only_low_severities_match(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    post_edit = run_post_edit()
-    stop = run_hook(repository=lint_sandbox, event="stop", session_id="low")
+    post_edit = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        hook_event_name="AfterTool",
+        tool_name="write_file",
+        tool_input={"file_path": "target.py"},
+        session_id="low",
+    )
+    stop = run_hook(
+        repository=lint_sandbox,
+        event="stop",
+        hook_event_name="AfterAgent",
+        session_id="low",
+    )
     lint = run_rulepack(
         "lint", "--json", "--files", "target.py", working_directory=lint_sandbox
     )
@@ -155,61 +166,40 @@ def test_pack_severity_override_defers_rule_when_downgraded_to_warning(
     assert "sample-error" in stop.stderr
 
 
-def test_personal_warning_rule_defers_to_stop_when_project_has_no_config(
+@pytest.mark.usefixtures("violating_target")
+def test_personal_rules_follow_hook_thresholds_when_project_has_no_config(
     *,
     lint_sandbox: Path,
     user_home: Path,
-    violating_target: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
     run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    write_user_rule(
-        user_home=user_home,
-        lint_sandbox=lint_sandbox,
-        rule_id="personal-warning",
-        severity="warning",
-    )
+    for severity in ("warning", "hint"):
+        write_user_rule(
+            user_home=user_home,
+            lint_sandbox=lint_sandbox,
+            rule_id=f"personal-{severity}",
+            severity=severity,
+        )
     (lint_sandbox / ".rulepack.toml").unlink()
     shutil.rmtree(lint_sandbox / "lint")
 
-    post_edit = run_post_edit(violating_target.name)
+    post_edit = run_post_edit()
     stop = run_hook(repository=lint_sandbox, event="stop", session_id="personal")
+    full_stop = run_hook(
+        repository=lint_sandbox,
+        event="stop",
+        session_id="personal",
+        min_severity="hint",
+    )
 
     assert (post_edit.returncode, post_edit.stdout, post_edit.stderr) == QUIET
     assert stop.returncode == 2
     assert "personal-warning" in stop.stderr
-
-
-def test_personal_hint_rule_is_reported_when_min_severity_is_hint(
-    *,
-    lint_sandbox: Path,
-    user_home: Path,
-    violating_target: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    write_user_rule(
-        user_home=user_home,
-        lint_sandbox=lint_sandbox,
-        rule_id="personal-hint",
-        severity="hint",
-    )
-    (lint_sandbox / ".rulepack.toml").unlink()
-    shutil.rmtree(lint_sandbox / "lint")
-    assert violating_target.is_file()
-
-    default_stop = run_hook(
-        repository=lint_sandbox, event="stop", session_id="personal-hint"
-    )
-    full_stop = run_hook(
-        repository=lint_sandbox,
-        event="stop",
-        min_severity="hint",
-        session_id="personal-hint",
-    )
-
-    assert (default_stop.returncode, default_stop.stdout, default_stop.stderr) == QUIET
+    assert "personal-hint" not in stop.stderr
     assert full_stop.returncode == 2
     assert "personal-hint" in full_stop.stderr
+    assert "personal-warning" not in full_stop.stderr
 
 
 @pytest.mark.usefixtures("_write_broken_rule")

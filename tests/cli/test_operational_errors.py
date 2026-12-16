@@ -1,8 +1,9 @@
 import io
-import json
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -10,129 +11,93 @@ from rulepack import cli
 from rulepack.config import ConfigError
 from rulepack.packs import fetch
 
+from .helpers import assert_operational_error
 
-def test_lint_exits_2_without_traceback_when_sarif_destination_is_a_directory(
+
+def test_lint_preserves_directory_when_used_as_sarif_destination(
+    *,
+    lint_sandbox: Path,
+    tmp_path: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    assert tmp_path.is_dir()
+    result = run_rulepack(
+        "lint", "--sarif", str(tmp_path), working_directory=lint_sandbox
+    )
+
+    assert_operational_error(result, str(tmp_path))
+    assert tmp_path.is_dir()
+
+
+def test_lint_names_destination_when_sarif_write_fails(
     *,
     lint_sandbox: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    caplog: pytest.LogCaptureFixture,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    sarif_dir = tmp_path / "sarif-dir"
-    sarif_dir.mkdir()
-    monkeypatch.chdir(lint_sandbox)
+    report = tmp_path / "report.sarif"
+    monkeypatch.setattr(
+        "rulepack.engine.sarif.write_text_atomically",
+        Mock(side_effect=PermissionError("denied")),
+    )
 
-    assert cli.main(["lint", "--sarif", str(sarif_dir)]) == 2
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert "Traceback" not in captured.err
-    assert str(sarif_dir) in caplog.text
-    assert sarif_dir.is_dir()
+    result = run_rulepack(
+        "lint", "--sarif", str(report), working_directory=lint_sandbox
+    )
+
+    assert_operational_error(result, f"cannot write SARIF report '{report}'")
 
 
-def test_lint_exits_2_without_traceback_when_sarif_write_fails(
+def test_json_identifies_tool_when_launch_fails(
     *,
-    lint_sandbox: Path,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    sarif_path = tmp_path / "report.sarif"
-
-    def fail_write(*, path: Path, text: str) -> None:
-        raise PermissionError(13, "Permission denied", str(path))
-
-    monkeypatch.chdir(lint_sandbox)
-    monkeypatch.setattr("rulepack.engine.sarif.write_text_atomically", fail_write)
-
-    assert cli.main(["lint", "--sarif", str(sarif_path)]) == 2
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert "Traceback" not in captured.err
-    assert str(sarif_path) in caplog.text
-
-
-def test_lint_json_exits_2_with_empty_stdout_when_tool_launch_fails(
-    *,
+    inspection_arguments: tuple[str, ...],
     lint_sandbox: Path,
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    caplog: pytest.LogCaptureFixture,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    def fail_launch(
-        *args: object, **kwargs: object
-    ) -> subprocess.CompletedProcess[str]:
-        raise OSError(206, "The filename or extension is too long")
+    error = OSError(206, "The filename or extension is too long")
+    monkeypatch.setattr(subprocess, "run", Mock(side_effect=error))
 
-    monkeypatch.chdir(lint_sandbox)
-    monkeypatch.setattr(subprocess, "run", fail_launch)
+    result = run_rulepack(
+        *inspection_arguments, "--json", working_directory=lint_sandbox
+    )
 
-    assert cli.main(["lint", "--json"]) == 2
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert "Traceback" not in captured.err
-    assert "ast-grep" in caplog.text
+    assert_operational_error(result, "ast-grep")
+    assert str(error) in result.stderr
 
 
-def test_lint_changed_json_exits_2_with_empty_stdout_when_git_launch_fails(
-    *,
-    lint_sandbox: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    caplog: pytest.LogCaptureFixture,
+@pytest.mark.usefixtures("_fail_git_launch")
+def test_lint_identifies_git_when_changed_files_cannot_be_listed(
+    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    def fail_git(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
-        raise FileNotFoundError(2, "No such file or directory", "git")
+    result = run_rulepack("lint", "--changed", "--json", working_directory=lint_sandbox)
 
-    monkeypatch.chdir(lint_sandbox)
-    monkeypatch.setattr(subprocess, "run", fail_git)
-
-    assert cli.main(["lint", "--changed", "--json"]) == 2
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert "Traceback" not in captured.err
-    assert "git" in caplog.text
+    assert_operational_error(result, "failed to run git")
 
 
-def test_packs_fetch_raises_config_error_when_git_launch_fails(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def fail_git(*args: object, **kwargs: object) -> subprocess.CompletedProcess[bytes]:
-        raise FileNotFoundError(2, "No such file or directory", "git")
-
-    monkeypatch.setattr(subprocess, "run", fail_git)
-
-    with pytest.raises(ConfigError, match="failed to run git ls-remote"):
+@pytest.mark.usefixtures("_fail_git_launch")
+def test_packs_fetch_names_source_when_git_launch_fails() -> None:
+    with pytest.raises(ConfigError, match=r"failed to run git ls-remote .* for demo"):
         fetch.run_git("ls-remote", "https://example.invalid/repo.git", source="demo")
 
 
-def test_dispatcher_exits_2_without_traceback_when_command_raises_os_error(
-    *,
+def test_config_names_file_when_permission_is_denied(
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    caplog: pytest.LogCaptureFixture,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    def fail_config(argv: list[str] | None = None) -> int:
-        raise PermissionError(13, "Permission denied", ".rulepack.toml")
+    error = PermissionError(13, "Permission denied", ".rulepack.toml")
+    monkeypatch.setattr("rulepack.cli.config.main", Mock(side_effect=error))
 
-    monkeypatch.setattr("rulepack.cli.config.main", fail_config)
-
-    assert cli.main(["config", "--json"]) == 2
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert "Traceback" not in captured.err
-    assert "Permission denied" in caplog.text
+    assert_operational_error(run_rulepack("config", "--json"), str(error))
 
 
-def test_dispatcher_propagates_error_when_command_raises_programming_bug(
+def test_dispatcher_propagates_key_error_when_command_has_a_bug(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    def fail_bug(argv: list[str] | None = None) -> int:
-        raise KeyError("unexpected-bug")
-
-    monkeypatch.setattr("rulepack.cli.config.main", fail_bug)
+    monkeypatch.setattr(
+        "rulepack.cli.config.main", Mock(side_effect=KeyError("unexpected-bug"))
+    )
 
     with pytest.raises(KeyError, match="unexpected-bug"):
         cli.main(["config"])
@@ -141,20 +106,18 @@ def test_dispatcher_propagates_error_when_command_raises_programming_bug(
 def test_hook_stays_fail_open_when_operational_error_occurs(
     *,
     hook_operational_error: Exception,
-    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    caplog: pytest.LogCaptureFixture,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    def fail_findings(**kwargs: object) -> list[str]:
-        raise hook_operational_error
+    monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
+    monkeypatch.setattr(
+        "rulepack.cli.hook.scan_edited_projects",
+        Mock(side_effect=hook_operational_error),
+    )
 
-    payload = json.dumps({"cwd": str(tmp_path), "tool_input": {"file_path": "a.py"}})
-    monkeypatch.setattr(sys, "stdin", io.StringIO(payload))
-    monkeypatch.setattr("rulepack.cli.hook.scan_edited_projects", fail_findings)
+    result = run_rulepack("hook", "post-edit")
 
-    assert cli.main(["hook", "post-edit"]) == 0
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert "Traceback" not in captured.err
-    assert "rulepack hook:" in caplog.text
+    assert result.returncode == 0
+    assert result.stdout == ""
+    assert "Traceback" not in result.stderr
+    assert str(hook_operational_error) in result.stderr
