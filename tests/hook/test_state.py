@@ -12,7 +12,7 @@ from rulepack.hook import (
     save_session_state,
 )
 from rulepack.hook.state import (
-    MAX_FINDINGS_PER_FILE,
+    MAX_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
     STATE_FILE_PREFIX,
 )
@@ -106,6 +106,17 @@ def test_reconcile_leaves_findings_undelivered_when_truncated(
     assert scan_session(findings=three_findings).new_findings == three_findings[2:]
 
 
+def test_reconcile_keeps_one_group_when_messages_differ_only_in_spacing(
+    scan_session: Callable[..., ReconciledFindings], base_finding: Finding
+) -> None:
+    findings = [
+        base_finding.model_copy(update={"line": line, "message": "warn" + " " * line})
+        for line in range(1, MAX_GROUPS_PER_FILE + 2)
+    ]
+    assert len(scan_session(findings=findings).new_findings) == len(findings)
+    assert scan_session(findings=findings).new_findings == []
+
+
 def test_reconcile_bounds_state_when_limits_are_exceeded(
     *,
     scan_session: Callable[..., ReconciledFindings],
@@ -113,7 +124,7 @@ def test_reconcile_bounds_state_when_limits_are_exceeded(
     excess_session_findings: list[Finding],
 ) -> None:
     per_file = scan_session(findings=excess_file_findings)
-    assert len(per_file.state.files["big.py"]) == MAX_FINDINGS_PER_FILE
+    assert len(per_file.state.files["big.py"]) == MAX_GROUPS_PER_FILE
     assert (
         len(scan_session(findings=excess_session_findings).state.files)
         == MAX_TRACKED_FILES

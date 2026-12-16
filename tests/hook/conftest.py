@@ -4,17 +4,31 @@ from pathlib import Path
 
 import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
+from polyfactory.fields import PostGenerated
 from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.config import Severity
 from rulepack.engine import Finding
 from rulepack.hook import ReconciledFindings, SessionState, reconcile_findings
 from rulepack.hook.state import (
-    MAX_FINDINGS_PER_FILE,
+    MAX_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
     STATE_FILE_PREFIX,
 )
 from tests.conftest import FindingFactory
+
+
+@register_fixture
+class PrintFindingFactory(FindingFactory):
+    """A single-line no-print warning on line 1, columns 1 to 9."""
+
+    line = 1
+    column = 1
+    end_line = PostGenerated(lambda _name, values: values["line"])
+    end_column = 9
+    rule = "no-print"
+    message = "Use logging instead of print."
+    note = None
 
 
 @register_fixture
@@ -74,7 +88,7 @@ def two_file_findings(
 def excess_file_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
     return [
         finding_factory.build(file="big.py", line=index, rule=f"r-{index:04d}")
-        for index in range(MAX_FINDINGS_PER_FILE + 10)
+        for index in range(MAX_GROUPS_PER_FILE + 10)
     ]
 
 

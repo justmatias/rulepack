@@ -3,6 +3,29 @@ import string
 from hypothesis import strategies as st
 from pydantic import BaseModel, Field
 
+from rulepack.engine import Finding
+from rulepack.hook import STOP_CHAR_BUDGET, FindingsReport, ProjectScan, format_findings
+from rulepack.lint import StepResult
+
+RETRIEVAL_COMMAND = "rulepack lint --json-details"
+
+
+def render_findings(
+    *,
+    findings: list[Finding] | None = None,
+    messages: list[str] | None = None,
+    notes: bool = False,
+    budget: int = STOP_CHAR_BUDGET,
+    command: str = RETRIEVAL_COMMAND,
+) -> FindingsReport:
+    scan = StepResult(ok=False, findings=findings or [], messages=messages or [])
+    return format_findings(
+        scans=[ProjectScan(scan=scan)],
+        include_notes=notes,
+        char_budget=budget,
+        retrieval_command=command,
+    )
+
 
 class GeneratedPatch(BaseModel):
     text: str = Field(description="An apply_patch command.")

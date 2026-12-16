@@ -1,3 +1,5 @@
+import re
+import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -6,7 +8,7 @@ import pytest
 
 from tests import run_git
 
-from .helpers import QUIET
+from .helpers import QUIET, read_gemini_context
 
 
 def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
@@ -25,13 +27,11 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
     )
 
     assert result.returncode == 2
-    assert {
-        line.split(": sample-warning")[0] for line in result.stderr.splitlines()
-    } == {
-        "target.py:1:7-1:15",
-        "target.py:1:17-1:25",
-        "target.py:2:1-4:2",
-    }
+    lines = result.stderr.splitlines()
+    assert lines[0] == (
+        "target.py sample-warning: Sample warning check: log instead of calling print(). "
+        "Lines 1:7-1:15, 1:17-1:25, 2:1-4:2."
+    )
 
 
 @pytest.mark.usefixtures("_enable_timings")
@@ -43,8 +43,9 @@ def test_post_edit_preserves_findings_when_timings_are_enabled(
 
     assert (result.returncode, result.stdout) == (2, "")
     expected_finding = (
-        "target.py:3:1-4:10: sample-error: "
-        "Sample error check: name the exception instead of a bare `except:`"
+        "target.py sample-error: "
+        "Sample error check: name the exception instead of a bare `except:`. "
+        "Lines 3:1-4:10."
     )
     assert [
         line
@@ -278,8 +279,8 @@ def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
     )
 
     assert result.returncode == 2
-    assert "first.py:3:1-4:10: sample-error" in result.stderr
-    assert "renamed file.py:3:1-4:10: sample-error" in result.stderr
+    assert "first.py sample-error:" in result.stderr
+    assert "renamed file.py sample-error:" in result.stderr
     assert "context.py" not in result.stderr
 
 
@@ -318,7 +319,8 @@ def test_post_edit_reports_finding_when_codex_patch_header_has_padding(
     )
 
     assert result.returncode == 2
-    assert "target.py:3:1-4:10: sample-error" in result.stderr
+    assert "target.py sample-error:" in result.stderr
+    assert "Lines 3:1-4:10." in result.stderr
 
 
 @pytest.mark.usefixtures("violating_target")
@@ -387,7 +389,88 @@ def test_post_edit_reports_nested_file_when_single_star_excludes_direct_children
     )
 
     assert result.returncode == 2
-    assert "bad.py:1:1" in result.stderr
+    assert "bad.py sample-warning:" in result.stderr
+    assert "Line 1." in result.stderr
+
+
+@pytest.mark.usefixtures("_write_personal_rule")
+def test_post_edit_bounds_output_when_findings_exceed_budget(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    many_violating_files_patch: str,
+) -> None:
+    result = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        tool_name="apply_patch",
+        tool_input={"command": many_violating_files_patch},
+    )
+
+    assert result.returncode == 2
+    assert len(result.stderr.rstrip("\n")) <= 600
+    assert "omitted." in result.stderr
+    assert "`rulepack lint --json-details --personal-rules`" in result.stderr
+
+
+def test_post_edit_reports_omitted_findings_when_the_next_edit_runs(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    many_violating_files_patch: str,
+) -> None:
+    def report_files() -> set[str]:
+        result = run_hook(
+            repository=lint_sandbox,
+            event="post-edit",
+            session_id="bounded",
+            tool_name="apply_patch",
+            tool_input={"command": many_violating_files_patch},
+        )
+        return set(re.findall(r"^(mod_\d+\.py) ", result.stderr, flags=re.MULTILINE))
+
+    first = report_files()
+    second = report_files()
+
+    assert first
+    assert len(first) < 12
+    assert second
+    assert first.isdisjoint(second)
+
+
+def test_post_edit_groups_by_project_when_patch_edits_multiple_projects(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    bare_except_source: str,
+) -> None:
+    subproject = lint_sandbox / "sub"
+    (subproject / "lint" / "rules").mkdir(parents=True)
+    (subproject / ".rulepack.toml").write_text("", encoding="utf-8")
+    shutil.copy(
+        lint_sandbox / "lint" / "rules" / "sample-error.yml",
+        subproject / "lint" / "rules",
+    )
+    (lint_sandbox / "app.py").write_text(bare_except_source, encoding="utf-8")
+    (subproject / "app.py").write_text(bare_except_source, encoding="utf-8")
+    patch = (
+        "*** Begin Patch\n"
+        "*** Add File: app.py\n+pass\n"
+        "*** Add File: sub/app.py\n+pass\n"
+        "*** End Patch\n"
+    )
+
+    result = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        tool_name="apply_patch",
+        tool_input={"command": patch},
+    )
+
+    assert result.returncode == 2
+    assert [
+        line.partition(" sample-error:")[0] for line in result.stderr.splitlines()
+    ] == ["app.py", "sub/app.py"]
 
 
 @pytest.mark.usefixtures(
@@ -399,7 +482,8 @@ def test_post_edit_reports_findings_when_second_project_is_clean(
     result = run_two_project_patch()
 
     assert result.returncode == 2
-    assert result.stderr.count(": sample-warning:") == 2
+    assert "target.py sample-warning:" in result.stderr
+    assert "Lines 1:1-1:9, 1:11-1:19." in result.stderr
     assert "rulepack hook:" not in result.stderr
 
 
@@ -413,7 +497,8 @@ def test_post_edit_reports_completed_project_once_when_second_project_fails(
 ) -> None:
     first = run_two_project_patch(failing_project_settings)
     assert first.returncode == 2
-    assert first.stderr.count(": sample-warning:") == 2
+    assert first.stderr.count("target.py sample-warning:") == 1
+    assert "Lines 1:1-1:9, 1:11-1:19." in first.stderr
     assert first.stderr.count("sample-warning note:") == 1
     assert "scan incomplete" in first.stderr
 
@@ -421,3 +506,24 @@ def test_post_edit_reports_completed_project_once_when_second_project_fails(
     assert repeated.returncode == 0
     assert "sample-warning" not in repeated.stderr
     assert "scan incomplete" in repeated.stderr
+
+
+@pytest.mark.usefixtures("_write_personal_rule")
+def test_gemini_bounds_only_added_context_when_tool_result_is_large(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    many_violating_files_patch: str,
+) -> None:
+    result = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        hook_event_name="AfterTool",
+        tool_name="apply_patch",
+        tool_input={"command": many_violating_files_patch},
+        tool_response={"llmContent": 'quoted "result"\n' * 1000},
+    )
+    context = read_gemini_context(result)
+    assert len(context) <= 600
+    assert "mod_00.py" in context
+    assert "omitted." in context
