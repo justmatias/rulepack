@@ -6,7 +6,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 
+from rulepack.engine import ToolLaunchError
 from tests import run_git
 
 from .helpers import write_user_rule
@@ -206,3 +208,14 @@ def protected_cli_modules(repository_root: Path) -> set[str]:
         if contract["name"] == contract_name:
             return set(contract["protected_modules"])
     raise AssertionError(f"Missing import-linter contract {contract_name!r}")
+
+
+@pytest.fixture(
+    params=[
+        ToolLaunchError("failed to run 'ast-grep': too long"),
+        yaml.YAMLError("bad yaml"),
+    ],
+    ids=["tool-launch-error", "yaml-error"],
+)
+def hook_operational_error(request: pytest.FixtureRequest) -> Exception:
+    return request.param

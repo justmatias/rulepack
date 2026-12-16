@@ -2,21 +2,28 @@ import os
 import subprocess
 from pathlib import Path
 
+from rulepack.errors import OperationalError
 
-class ChangedFilesError(Exception):
+
+class ChangedFilesError(OperationalError):
     pass
 
 
 def run_git(
     root: Path, *arguments: str, stdin: bytes | None = None
 ) -> subprocess.CompletedProcess[bytes]:
-    return subprocess.run(
-        ["git", *arguments],
-        cwd=root,
-        input=stdin,
-        capture_output=True,
-        check=False,
-    )
+    try:
+        return subprocess.run(
+            ["git", *arguments],
+            cwd=root,
+            input=stdin,
+            capture_output=True,
+            check=False,
+        )
+    except OSError as error:
+        raise ChangedFilesError(
+            f"failed to run git {' '.join(arguments)}: {error}"
+        ) from error
 
 
 def read_git_output(root: Path, *arguments: str, stdin: bytes | None = None) -> bytes:

@@ -10,6 +10,7 @@ from pydantic import (
 
 from rulepack.config import ResolvedConfig, StrictModel
 from rulepack.engine import Finding
+from rulepack.errors import OperationalError
 
 
 class OutputFormat(StrEnum):
@@ -18,7 +19,7 @@ class OutputFormat(StrEnum):
     JSON_DETAILS = "json-details"
 
 
-class LintError(Exception):
+class LintError(OperationalError):
     pass
 
 

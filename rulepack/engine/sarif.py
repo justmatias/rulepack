@@ -10,6 +10,11 @@ from rulepack.utils import write_text_atomically
 from .findings import accepts_scan_exit
 from .outcome import EngineError, Finding, ScanOutcome
 
+
+class SarifWriteError(Exception):
+    pass
+
+
 INVALID_SARIF_MESSAGE = "ast-grep wrote no valid SARIF 2.1.0 report"
 
 EMPTY_SARIF_DOCUMENT = (
@@ -86,8 +91,11 @@ class SarifLog(BaseModel):
 
 def write_sarif_report(path: Path, document: str) -> None:
     """Write `document` to `path` atomically, creating its folder."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    write_text_atomically(path=path, text=document)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_text_atomically(path=path, text=document)
+    except OSError as error:
+        raise SarifWriteError(f"cannot write SARIF report '{path}': {error}") from error
 
 
 def parse_sarif_finding(result: dict[str, JsonValue]) -> Finding:
