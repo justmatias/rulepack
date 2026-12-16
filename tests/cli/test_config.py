@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.cli import config as config_cli
+from rulepack.cli import dispatcher
 from rulepack.config import ConfigError
 
 
@@ -253,3 +254,41 @@ def test_config_fails_when_ast_grep_rule_inspection_output_is_unrecognized(
 
     assert completed.returncode == 2
     assert "unrecognized ast-grep --inspect output" in completed.stderr
+
+
+@pytest.mark.usefixtures("_change_to_git_repository")
+def test_config_exits_two_when_ast_grep_fails_to_launch_for_rules(
+    *,
+    write_rule: Callable[..., None],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    write_rule("id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n")
+
+    def fail_launch(*_args: object, **_kwargs: object) -> None:
+        raise OSError("permission denied")
+
+    monkeypatch.setattr(subprocess, "run", fail_launch)
+
+    for argv in (["config", "--rules"], ["config", "--rules", "--json"]):
+        caplog.clear()
+        exit_code = dispatcher.main(argv)
+        captured = capsys.readouterr()
+        assert exit_code == 2
+        assert captured.out == ""
+        assert "failed to run" in caplog.text
+        assert "permission denied" in caplog.text
+        assert "Traceback" not in caplog.text
+
+
+@pytest.mark.usefixtures("_patch_tool_directories", "_change_to_git_repository")
+def test_config_succeeds_when_plain_config_runs_without_ast_grep(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    exit_code = dispatcher.main(["config"])
+    captured = capsys.readouterr()
+
+    assert exit_code == 0
+    assert captured.err == ""
+    assert "# root:" in captured.out

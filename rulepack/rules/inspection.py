@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 
 from rulepack.config import ConfigError
-from rulepack.engine import ToolNotFoundError, find_tool, run_tool
+from rulepack.engine import ToolLaunchError, ToolNotFoundError, find_tool, run_tool
 
 RULE_SEVERITY_LINE = re.compile(
     r"^sg: entity\|rule\|(?P<id>.+): finalSeverity=(?P<severity>\w+)$", re.MULTILINE
@@ -26,20 +26,23 @@ def inspect_rule_severities(
     except ToolNotFoundError as error:
         raise ConfigError(str(error)) from error
     with tempfile.TemporaryDirectory(prefix="rulepack-inspect-") as empty:
-        result = run_tool(
-            command=[
-                executable,
-                "scan",
-                "-c",
-                str(sgconfig),
-                "--inspect",
-                "entity",
-                *(["--warning"] if enable_all else []),
-                empty,
-            ],
-            root=root,
-            capture_output=True,
-        )
+        try:
+            result = run_tool(
+                command=[
+                    executable,
+                    "scan",
+                    "-c",
+                    str(sgconfig),
+                    "--inspect",
+                    "entity",
+                    *(["--warning"] if enable_all else []),
+                    empty,
+                ],
+                root=root,
+                capture_output=True,
+            )
+        except ToolLaunchError as error:
+            raise ConfigError(str(error)) from error
     if result.returncode:
         raise ConfigError(result.stderr.strip())
     severities = {
