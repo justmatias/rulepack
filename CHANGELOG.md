@@ -2,6 +2,61 @@
 
 <!-- version list -->
 
+## v0.34.4 (2026-12-16)
+
+### Bug Fixes
+
+- **cli**: Handle tool launch failures consistently across commands
+  ([#450](https://github.com/justmatias/rulepack/pull/450),
+  [`7e6d851`](https://github.com/justmatias/rulepack/commit/7e6d8514ca963b1fe36f35fd17052cb4a3c3387e))
+
+- **hook**: Report the right occurrence across edits and stops
+  ([#452](https://github.com/justmatias/rulepack/pull/452),
+  [`a6ea560`](https://github.com/justmatias/rulepack/commit/a6ea560eaf79cb76e4ab436d6a44bc96b1474f14))
+
+- **packs**: Align rule test path boundary with source root
+  ([#449](https://github.com/justmatias/rulepack/pull/449),
+  [`51fe1c7`](https://github.com/justmatias/rulepack/commit/51fe1c7b51194b327a2f3624fd915db4e5416b25))
+
+### Chores
+
+- **deps**: Bump ast-grep-cli from 0.51.3 to 0.51.4
+  ([#453](https://github.com/justmatias/rulepack/pull/453),
+  [`2b0fa6a`](https://github.com/justmatias/rulepack/commit/2b0fa6ac7decdd4ca18f5455e3286f582463a8c9))
+
+- **packs**: Upgrade rule sources ([#449](https://github.com/justmatias/rulepack/pull/449),
+  [`51fe1c7`](https://github.com/justmatias/rulepack/commit/51fe1c7b51194b327a2f3624fd915db4e5416b25))
+
+- **packs**: Upgrade rule sources ([#453](https://github.com/justmatias/rulepack/pull/453),
+  [`2b0fa6a`](https://github.com/justmatias/rulepack/commit/2b0fa6ac7decdd4ca18f5455e3286f582463a8c9))
+
+- **packs**: Upgrade rule sources ([#448](https://github.com/justmatias/rulepack/pull/448),
+  [`4a0193b`](https://github.com/justmatias/rulepack/commit/4a0193be574d187ee36081625626c37dbe1112fe))
+
+- **packs**: Upgrade rule sources ([#451](https://github.com/justmatias/rulepack/pull/451),
+  [`9e4ad89`](https://github.com/justmatias/rulepack/commit/9e4ad8973d2d408f8eeec8b2dd68d8f63207a7f6))
+
+- **packs**: Upgrade rule sources ([#450](https://github.com/justmatias/rulepack/pull/450),
+  [`7e6d851`](https://github.com/justmatias/rulepack/commit/7e6d8514ca963b1fe36f35fd17052cb4a3c3387e))
+
+- **packs**: Upgrade rule sources ([#443](https://github.com/justmatias/rulepack/pull/443),
+  [`ea4ef51`](https://github.com/justmatias/rulepack/commit/ea4ef51c6051eb5a13e3e091226f17102da9b069))
+
+### Refactoring
+
+- **architecture**: Guard reverse imports from lint and packs
+  ([#448](https://github.com/justmatias/rulepack/pull/448),
+  [`4a0193b`](https://github.com/justmatias/rulepack/commit/4a0193be574d187ee36081625626c37dbe1112fe))
+
+- **hooks**: Derive severity ranks from the configured choices
+  ([#451](https://github.com/justmatias/rulepack/pull/451),
+  [`9e4ad89`](https://github.com/justmatias/rulepack/commit/9e4ad8973d2d408f8eeec8b2dd68d8f63207a7f6))
+
+- **init**: Take the interactive checks dir default from config
+  ([#443](https://github.com/justmatias/rulepack/pull/443),
+  [`ea4ef51`](https://github.com/justmatias/rulepack/commit/ea4ef51c6051eb5a13e3e091226f17102da9b069))
+
+
 ## v0.34.3 (2026-12-16)
 
 ### Bug Fixes
