@@ -92,9 +92,12 @@ def test_sarif_scan_passes_with_an_empty_report_when_code_is_clean(
     assert read_sarif_results(sarif_path) == []
 
 
+@pytest.mark.usefixtures("_write_stale_sarif_report")
 def test_sarif_report_is_empty_when_changed_selects_no_file(
     run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]], sarif_path: Path
 ) -> None:
+    assert [result["ruleId"] for result in read_sarif_results(sarif_path)] == ["stale"]
+
     completed = run_sarif_lint("--changed", "--base-ref", "main")
 
     assert completed.returncode == 0, completed.stderr
@@ -116,7 +119,7 @@ def test_sarif_reports_the_staged_content_when_scan_uses_staged_files(
 def test_sarif_scan_fails_without_a_report_when_a_rule_is_broken(
     run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]], sarif_path: Path
 ) -> None:
-    assert sarif_path.read_text(encoding="utf-8") == "stale"
+    assert [result["ruleId"] for result in read_sarif_results(sarif_path)] == ["stale"]
 
     completed = run_sarif_lint()
 
@@ -132,3 +135,40 @@ def test_sarif_is_rejected_when_combined_with_json_output(
 
     assert completed.returncode == 2
     assert "--sarif can't be combined with --json" in completed.stderr
+
+
+def test_sarif_destination_is_rejected_when_it_would_replace_a_lint_input(
+    *,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    lint_sandbox: Path,
+    sample_repository: Path,
+    existing_input_destination: tuple[tuple[str, ...], str],
+) -> None:
+    arguments, destination = existing_input_destination
+    original = (sample_repository / destination).read_bytes()
+    assert (lint_sandbox / destination).read_bytes() == original
+
+    completed = run_rulepack(
+        "lint", "--sarif", destination, *arguments, working_directory=lint_sandbox
+    )
+
+    assert completed.returncode == 2
+    assert f"SARIF destination '{Path(destination)}'" in completed.stderr
+    assert (lint_sandbox / destination).read_bytes() == original
+
+
+def test_sarif_destination_is_rejected_when_it_would_add_a_lint_input(
+    *,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    lint_sandbox: Path,
+    missing_input_destination: str,
+) -> None:
+    assert not (lint_sandbox / missing_input_destination).exists()
+
+    completed = run_rulepack(
+        "lint", "--sarif", missing_input_destination, working_directory=lint_sandbox
+    )
+
+    assert completed.returncode == 2
+    assert f"SARIF destination '{Path(missing_input_destination)}'" in completed.stderr
+    assert not (lint_sandbox / missing_input_destination).exists()

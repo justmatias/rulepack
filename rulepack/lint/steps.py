@@ -8,11 +8,14 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TextIO
 
-from rulepack.config import ConfigError, ResolvedConfig, resolve_config
+from pydantic import ValidationError
+
+from rulepack.config import ConfigError, PathSource, ResolvedConfig, resolve_config
 from rulepack.engine import (
     EMPTY_SARIF_DOCUMENT,
     INVALID_SARIF_MESSAGE,
     EngineError,
+    SarifLog,
     ToolNotFoundError,
     find_tool,
     parse_json_stream,
@@ -104,6 +107,45 @@ def finish_sarif_scan(
             finding.message,
         )
     return judge_scan(outcome)
+
+
+def validate_sarif_destination(
+    *, destination: Path, run: LintRun, user_rules: Path | None
+) -> None:
+    """Refuse a SARIF destination that would replace or add to the lint inputs."""
+    config = run.config
+    target = destination.resolve()
+    input_files = {
+        "a selected file": run.files or [],
+        "the project config": [config.file] if config.file else [],
+        "the lock file": [config.lock_file],
+    }
+    for description, paths in input_files.items():
+        if any(target == path.resolve() for path in paths):
+            raise LintError(f"SARIF destination '{destination}' is {description}")
+    rule_folders = [
+        config.values.checks_dir,
+        *(
+            source.path
+            for source in config.values.sources.values()
+            if isinstance(source, PathSource)
+        ),
+        *([user_rules] if user_rules else []),
+    ]
+    for folder in rule_folders:
+        if target.is_relative_to(folder.resolve()):
+            raise LintError(
+                f"SARIF destination '{destination}' is inside the rule folder "
+                f"'{folder}'"
+            )
+    if not target.is_file():
+        return
+    try:
+        SarifLog.model_validate_json(target.read_bytes())
+    except ValidationError as error:
+        raise LintError(
+            f"SARIF destination '{destination}' exists and is not a SARIF report"
+        ) from error
 
 
 def skip_scan_step(run: LintRun, reason: str) -> StepResult:
