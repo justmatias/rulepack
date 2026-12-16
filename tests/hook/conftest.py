@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
+from polyfactory.fields import PostGenerated
 from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.config import Severity
@@ -15,6 +16,19 @@ from rulepack.hook.state import (
     STATE_FILE_PREFIX,
 )
 from tests.conftest import FindingFactory
+
+
+@register_fixture
+class PrintFindingFactory(FindingFactory):
+    """A single-line no-print warning on line 1, columns 1 to 9."""
+
+    line = 1
+    column = 1
+    end_line = PostGenerated(lambda _name, values: values["line"])
+    end_column = 9
+    rule = "no-print"
+    message = "Use logging instead of print."
+    note = None
 
 
 @register_fixture

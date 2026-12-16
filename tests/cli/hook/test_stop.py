@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.hook.state import MAX_TRACKED_FILES
 from tests import run_git
 
 from .helpers import QUIET
@@ -137,8 +138,9 @@ def test_stop_reports_new_findings_when_a_fresh_turn_starts(
     assert first.returncode == 2
     assert (continued.returncode, continued.stdout, continued.stderr) == QUIET
     assert fresh_turn.returncode == 2
-    assert "target.py:2:1-2:9: sample-warning" in fresh_turn.stderr
-    assert "target.py:1:1-1:9: sample-warning" not in fresh_turn.stderr
+    assert "target.py sample-warning:" in fresh_turn.stderr
+    assert "Line 2." in fresh_turn.stderr
+    assert "Line 1" not in fresh_turn.stderr
     assert "sample-error" not in fresh_turn.stderr
 
 
@@ -161,3 +163,36 @@ def test_stop_reports_gemini_after_agent_findings_when_not_a_continuation(
 
     assert result.returncode == 2
     assert "sample-error" in result.stderr
+
+
+def test_stop_reports_omitted_and_new_findings_when_previous_report_was_bounded(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    target = lint_sandbox / "target.py"
+    source = "print(1)\n\n" * 400
+    target.write_text(source + "print(2)\n", encoding="utf-8")
+    first = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+    assert "Lines 1, 3," in first.stderr
+    assert "omitted." in first.stderr
+    assert "`rulepack lint --json-details --changed`" in first.stderr
+
+    target.write_text(source + "print(2)\nprint(3)\n", encoding="utf-8")
+    second = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+
+    assert second.returncode == 2
+    assert "Lines 1, 3," not in second.stderr
+    assert second.stderr.rstrip().endswith(", 801-802.")
+
+
+def test_stop_advances_when_changed_files_exceed_session_capacity(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    for index in range(MAX_TRACKED_FILES + 1):
+        (lint_sandbox / f"file{index:03}.py").write_text("print(1)\n", encoding="utf-8")
+    first = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+    assert "file000.py" in first.stderr
+    assert "omitted." in first.stderr
+
+    second = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+    assert "file000.py" not in second.stderr
+    assert "sample-warning" in second.stderr

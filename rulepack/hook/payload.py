@@ -36,6 +36,7 @@ class HookPayload(BaseModel):
 
     model_config = ConfigDict(coerce_numbers_to_str=True)
 
+    hook_event_name: str | None = Field(default=None, description="Harness event name.")
     cwd: Path | None = None
     workspace_roots: list[Path] = Field(default_factory=list)
     file_path: Path | None = None

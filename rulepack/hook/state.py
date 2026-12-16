@@ -17,7 +17,8 @@ from .policy import meets_severity
 
 STATE_FILE_PREFIX = "rulepack-hook-state-"
 MAX_TRACKED_FILES = 256
-MAX_FINDINGS_PER_FILE = 256
+# A bounded stop report can show more than 256 sparse locations in one file.
+MAX_FINDINGS_PER_FILE = 512
 MAX_STATE_FILES = 128
 
 

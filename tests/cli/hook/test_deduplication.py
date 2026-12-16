@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from .helpers import QUIET
+from .helpers import QUIET, read_gemini_context
 
 
 @pytest.mark.usefixtures("_write_sample_eval_rule")
@@ -60,7 +60,7 @@ def test_post_edit_suppresses_repeats_when_lines_shift_or_occurrences_repeat(
 ) -> None:
     first = run_session_post_edit(session_id="lines")
     assert first.returncode == 2
-    assert len(first.stderr.splitlines()) == 2
+    assert "Lines 1-2." in first.stderr
 
     # Shift lines down without changing findings -> silence
     two_warning_target.write_text("\n\n\nprint(1)\nprint(2)\n", encoding="utf-8")
@@ -159,9 +159,7 @@ def test_gemini_cli_hooks_isolate_deduplication_when_sessions_are_concurrent(
     sessions = ("gemini-1", "gemini-2")
     with ThreadPoolExecutor(max_workers=2) as pool:
         for first in pool.map(edit, sessions):
-            assert first.returncode == 2
-            assert "sample-error" in first.stderr
-            assert first.stdout == ""
+            assert "sample-error" in read_gemini_context(first)
     for session in sessions:
         repeated = edit(session)
         assert (repeated.returncode, repeated.stdout, repeated.stderr) == QUIET
@@ -207,3 +205,16 @@ def test_stop_preserves_history_when_post_edit_filters_warnings(
     assert (edit.returncode, edit.stdout, edit.stderr) == QUIET
     stop = run_hook(repository=lint_sandbox, event="stop", session_id="warnings")
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
+
+
+@pytest.mark.usefixtures("violating_target")
+def test_hook_warns_when_session_lock_cannot_open(
+    *,
+    tmp_path: Path,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    (tmp_path / "rulepack-hook.lock").mkdir()
+    result = run_hook(repository=lint_sandbox, event="stop", session_id="locked")
+    assert result.returncode == 0
+    assert "scan incomplete" in result.stderr

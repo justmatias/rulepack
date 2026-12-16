@@ -118,6 +118,19 @@ def two_finding_target(lint_sandbox: Path, bare_except_source: str) -> Path:
     return target
 
 
+@pytest.fixture
+def many_violating_files_patch(lint_sandbox: Path, bare_except_source: str) -> str:
+    """A patch whose findings exceed the report budget."""
+    names = [f"mod_{index:02d}.py" for index in range(12)]
+    for name in names:
+        (lint_sandbox / name).write_text(bare_except_source, encoding="utf-8")
+    return "\n".join([
+        "*** Begin Patch",
+        *[f"*** Add File: {name}\n+pass" for name in names],
+        "*** End Patch",
+    ])
+
+
 @pytest.fixture(params=["invalid/target.py", "target.txt"])
 def unscanned_target(
     *, lint_sandbox: Path, bare_except_source: str, request: pytest.FixtureRequest
