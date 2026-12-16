@@ -7,6 +7,14 @@ from rulepack.lint import StepResult
 SEVERITY_RANK = {severity: rank for rank, severity in enumerate(get_args(Severity))}
 
 
+UNKNOWN_SEVERITY_RANK = len(SEVERITY_RANK)
+
+
+def rank_finding_severity(finding: Finding) -> int:
+    """The finding's policy rank, or `UNKNOWN_SEVERITY_RANK` when unrecognized."""
+    return SEVERITY_RANK.get((finding.severity or "").lower(), UNKNOWN_SEVERITY_RANK)
+
+
 def meets_severity(finding: Finding, *, min_severity: Severity) -> bool:
     """Treat missing and unknown severities like the highest severity."""
     rank = SEVERITY_RANK.get((finding.severity or "").lower(), 0)

@@ -6,10 +6,8 @@ from rulepack.hook import (
     ReconciledFindings,
     SessionState,
     find_session_state_path,
-    load_session_state,
     normalize_file_key,
     prune_session_states,
-    save_session_state,
 )
 from rulepack.hook.state import (
     MAX_GROUPS_PER_FILE,
@@ -146,10 +144,10 @@ def test_load_session_state_returns_empty_when_file_is_missing_or_invalid(
     tmp_path: Path,
 ) -> None:
     state_path = tmp_path / f"{STATE_FILE_PREFIX}one.json"
-    assert load_session_state(state_path) == SessionState()
+    assert SessionState.load(state_path) == SessionState()
 
     state_path.write_text("{not-valid-json", encoding="utf-8")
-    assert load_session_state(state_path) == SessionState()
+    assert SessionState.load(state_path) == SessionState()
 
 
 def test_save_session_state_persists_and_unlinks_when_empty(
@@ -159,11 +157,11 @@ def test_save_session_state_persists_and_unlinks_when_empty(
     state = session_state_factory.build()
     assert state.files
 
-    save_session_state(path=state_path, state=state)
+    state.save(state_path)
     assert state_path.is_file()
-    assert load_session_state(state_path) == state
+    assert SessionState.load(state_path) == state
 
-    save_session_state(path=state_path, state=SessionState())
+    SessionState().save(state_path)
     assert not state_path.exists()
 
 

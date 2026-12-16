@@ -32,6 +32,73 @@ class SessionState(BaseModel):
         description="Map of normalized relative file path to reported finding-key counts.",
     )
 
+    @classmethod
+    def load(cls, path: Path) -> "SessionState":
+        """Load persisted session state, returning empty state if missing or invalid."""
+        try:
+            return cls.model_validate_json(path.read_text(encoding="utf-8"))
+        except (OSError, ValidationError):
+            return cls()
+
+    def save(self, path: Path) -> None:
+        """Persist session state atomically, or remove the file when empty."""
+        if not self.files:
+            path.unlink(missing_ok=True)
+            return
+        write_text_atomically(path=path, text=self.model_dump_json())
+        prune_session_states(path.parent)
+
+    def reconcile(
+        self,
+        *,
+        findings: list[Finding],
+        root: Path,
+        scanned_files: set[str] | None,
+        min_severity: Severity | None = None,
+        max_delivered: int | None = None,
+    ) -> "ReconciledFindings":
+        """Emit undelivered findings and reconcile counts only for scanned files."""
+        grouped: dict[str, list[Finding]] = defaultdict(list)
+        for finding in sorted(
+            findings,
+            key=lambda f: (f.rule or "", f.message or "", f.line, f.column or 0),
+        ):
+            grouped[normalize_file_key(finding.file or "", root=root)].append(finding)
+
+        next_files = {
+            path: counts
+            for path, counts in self.files.items()
+            if scanned_files is not None and path not in scanned_files
+        }
+        new_findings: list[Finding] = []
+        for path, matches in sorted(grouped.items()):
+            updated: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
+            for key, finding, reported in match_occurrences(
+                path=root / path, findings=matches, previous=self.files.get(path, {})
+            ):
+                if not reported:
+                    if min_severity and not meets_severity(
+                        finding, min_severity=min_severity
+                    ):
+                        continue
+                    if max_delivered is not None and len(new_findings) >= max_delivered:
+                        continue
+                    new_findings.append(finding)
+                updated[build_group_key(finding)][key] += 1
+            if updated:
+                next_files[path] = {
+                    key: count
+                    for group in list(updated.values())[-MAX_GROUPS_PER_FILE:]
+                    for key, count in group.items()
+                }
+
+        return ReconciledFindings(
+            state=SessionState(
+                files=dict(list(next_files.items())[-MAX_TRACKED_FILES:])
+            ),
+            new_findings=new_findings,
+        )
+
 
 class ReconciledFindings(BaseModel):
     """Updated session state and the findings not yet delivered in this session."""
@@ -85,55 +152,6 @@ def match_occurrences(
         remaining[identity] -= 1
 
 
-def reconcile_findings(  # pylint: disable=too-many-arguments
-    *,
-    state: SessionState,
-    findings: list[Finding],
-    root: Path,
-    scanned_files: set[str] | None,
-    min_severity: Severity | None = None,
-    max_delivered: int | None = None,
-) -> ReconciledFindings:
-    """Emit undelivered findings and reconcile counts only for scanned files."""
-    grouped: dict[str, list[Finding]] = defaultdict(list)
-    for finding in sorted(
-        findings, key=lambda f: (f.rule or "", f.message or "", f.line, f.column or 0)
-    ):
-        grouped[normalize_file_key(finding.file or "", root=root)].append(finding)
-
-    next_files = {
-        path: counts
-        for path, counts in state.files.items()
-        if scanned_files is not None and path not in scanned_files
-    }
-    new_findings: list[Finding] = []
-    for path, matches in sorted(grouped.items()):
-        updated: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
-        for key, finding, reported in match_occurrences(
-            path=root / path, findings=matches, previous=state.files.get(path, {})
-        ):
-            if not reported:
-                if min_severity and not meets_severity(
-                    finding, min_severity=min_severity
-                ):
-                    continue
-                if max_delivered is not None and len(new_findings) >= max_delivered:
-                    continue
-                new_findings.append(finding)
-            updated[build_group_key(finding)][key] += 1
-        if updated:
-            next_files[path] = {
-                key: count
-                for group in list(updated.values())[-MAX_GROUPS_PER_FILE:]
-                for key, count in group.items()
-            }
-
-    return ReconciledFindings(
-        state=SessionState(files=dict(list(next_files.items())[-MAX_TRACKED_FILES:])),
-        new_findings=new_findings,
-    )
-
-
 def find_session_state_path(*, root: Path, session: str) -> Path:
     """Temp file storing reported findings for one project and session."""
     key = hashlib.sha256(
@@ -154,14 +172,6 @@ def lock_session_states(
         yield
 
 
-def load_session_state(path: Path) -> SessionState:
-    """Load persisted session state, returning empty state if missing or invalid."""
-    try:
-        return SessionState.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValidationError):
-        return SessionState()
-
-
 def prune_session_states(directory: Path, *, keep: int = MAX_STATE_FILES) -> None:
     """Keep at most `keep` most recently modified session state files."""
     candidates = list(directory.glob(f"{STATE_FILE_PREFIX}*.json"))
@@ -175,12 +185,3 @@ def prune_session_states(directory: Path, *, keep: int = MAX_STATE_FILES) -> Non
     for stale in ranked[keep:]:
         with contextlib.suppress(OSError):
             stale.unlink()
-
-
-def save_session_state(*, path: Path, state: SessionState) -> None:
-    """Persist session state atomically, or remove the file when empty."""
-    if not state.files:
-        path.unlink(missing_ok=True)
-        return
-    write_text_atomically(path=path, text=state.model_dump_json())
-    prune_session_states(path.parent)

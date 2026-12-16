@@ -9,7 +9,7 @@ from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.config import Severity
 from rulepack.engine import Finding
-from rulepack.hook import ReconciledFindings, SessionState, reconcile_findings
+from rulepack.hook import ReconciledFindings, SessionState
 from rulepack.hook.state import (
     MAX_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
@@ -47,9 +47,8 @@ def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
         limit: int | None = None,
     ) -> ReconciledFindings:
         nonlocal state
-        result = reconcile_findings(
+        result = state.reconcile(
             root=tmp_path,
-            state=state,
             findings=findings,
             scanned_files=files,
             max_delivered=limit,

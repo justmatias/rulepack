@@ -2,7 +2,7 @@ from pathlib import Path
 
 from hypothesis import given
 
-from rulepack.hook import HookPayload
+from rulepack.hook.harnesses import HookPayload
 
 from .helpers import GeneratedPatch, generate_patches
 

@@ -8,13 +8,12 @@ from rulepack.config import StrictModel
 from rulepack.engine import Finding
 from rulepack.lint import StepResult
 
-from .policy import SEVERITY_RANK
+from .policy import SEVERITY_RANK, rank_finding_severity
 
 POST_EDIT_CHAR_BUDGET = 600
 STOP_CHAR_BUDGET = 1600
 MAX_MESSAGE_CHARS = 160
 MAX_ERROR_CHARS = 240
-UNKNOWN_SEVERITY_RANK = len(SEVERITY_RANK)
 
 
 class ProjectScan(StrictModel):
@@ -56,6 +55,27 @@ class FindingGroup(StrictModel):
     )
     prefix: str = Field(description="Path, rule, message and location label.")
     tokens: list[LocationToken] = Field(description="Sorted location tokens.")
+
+    @staticmethod
+    def compact_locations(locations: list[list[Finding]]) -> list[LocationToken]:
+        """Merge consecutive lines only when a line number identifies one range."""
+        starts = Counter(items[0].line for items in locations)
+        tokens: list[LocationToken] = []
+        previous = None
+        for items in locations:
+            finding = items[0]
+            line = finding.line
+            simple = starts[line] == 1 and finding.end_line in (None, line)
+            if simple and previous == line - 1:
+                run = tokens[-1]
+                run.text = f"{run.findings[0].line}-{line}"
+                run.locations += 1
+                run.findings.extend(items)
+            else:
+                text = str(line) if simple else _format_precise_location(finding)
+                tokens.append(LocationToken(text=text, locations=1, findings=items))
+            previous = line if simple else None
+        return tokens
 
     @property
     def total_locations(self) -> int:
@@ -102,32 +122,6 @@ def format_project_label(*, root: Path, workspace: Path) -> str:
     if root.is_relative_to(workspace):
         return root.relative_to(workspace).as_posix()
     return root.as_posix()
-
-
-def rank_finding_severity(finding: Finding) -> int:
-    """The finding's policy rank, or `UNKNOWN_SEVERITY_RANK` when unrecognized."""
-    return SEVERITY_RANK.get((finding.severity or "").lower(), UNKNOWN_SEVERITY_RANK)
-
-
-def _compact_locations(locations: list[list[Finding]]) -> list[LocationToken]:
-    """Merge consecutive lines only when a line number identifies one range."""
-    starts = Counter(items[0].line for items in locations)
-    tokens: list[LocationToken] = []
-    previous = None
-    for items in locations:
-        finding = items[0]
-        line = finding.line
-        simple = starts[line] == 1 and finding.end_line in (None, line)
-        if simple and previous == line - 1:
-            run = tokens[-1]
-            run.text = f"{run.findings[0].line}-{line}"
-            run.locations += 1
-            run.findings.extend(items)
-        else:
-            text = str(line) if simple else _format_precise_location(finding)
-            tokens.append(LocationToken(text=text, locations=1, findings=items))
-        previous = line if simple else None
-    return tokens
 
 
 def _group_by_location(findings: list[Finding]) -> list[list[Finding]]:
@@ -216,7 +210,7 @@ def _collect_finding_groups(
                 project=project,
                 severity_rank=min(rank_finding_severity(item) for item in findings),
                 prefix=prefix,
-                tokens=_compact_locations(locations),
+                tokens=FindingGroup.compact_locations(locations),
             )
         )
     groups.sort(key=lambda group: group.severity_rank)
@@ -273,88 +267,86 @@ def _format_omission_footer(
     return f"{prefix} Run `{command}` at each project root."
 
 
-def _format_within_budget(
-    *,
-    error_lines: list[str],
-    groups: list[FindingGroup],
-    note_lines: list[str],
-    char_budget: int,
-    retrieval_command: str,
-) -> FindingsReport:
-    def footer() -> str:
-        return _format_omission_footer(
-            errors=len(error_lines),
+class FindingsFormatter(StrictModel):
+    include_notes: bool = Field(description="Include rule notes when space permits.")
+    char_budget: int = Field(description="Maximum characters in the report.")
+    retrieval_command: str = Field(description="Command to recover omitted details.")
+
+    def format(self, scans: Iterable[ProjectScan]) -> FindingsReport:
+        """Group findings by project, file, rule and message, bounded to `self.char_budget`."""
+        failed_scans = [entry for entry in scans if not entry.scan.ok]
+        if not failed_scans:
+            return FindingsReport()
+        error_lines, errors_truncated = _collect_engine_errors(failed_scans)
+        groups, messages_truncated = _collect_finding_groups(failed_scans)
+        note_lines = _collect_rule_notes(failed_scans) if self.include_notes else []
+
+        all_lines = [*error_lines, *(group.render() for group in groups), *note_lines]
+        if (
+            not errors_truncated
+            and not messages_truncated
+            and len("\n".join(all_lines)) <= self.char_budget
+        ):
+            return FindingsReport(lines=all_lines)
+
+        return self._format_within_budget(
+            error_lines=error_lines,
             groups=groups,
-            notes=len(note_lines),
-            command=retrieval_command,
+            note_lines=note_lines,
         )
 
-    # Reserve the longest summary before choosing which locations to report.
-    summary = footer()
-    remaining = (
-        char_budget
-        - max(len(summary), len(_format_omission_footer(command=retrieval_command)))
-        - 1
-    )
-    lines: list[str] = []
+    def _format_within_budget(
+        self,
+        *,
+        error_lines: list[str],
+        groups: list[FindingGroup],
+        note_lines: list[str],
+    ) -> FindingsReport:
+        def footer() -> str:
+            return _format_omission_footer(
+                errors=len(error_lines),
+                groups=groups,
+                notes=len(note_lines),
+                command=self.retrieval_command,
+            )
 
-    def append(line: str, *, fallback: str | None = None) -> bool:
-        nonlocal remaining
-        if len(line) > remaining:
-            if not lines and remaining > 0:
-                lines.append(truncate_text(fallback or line, limit=remaining))
-            return False
-        lines.append(line)
-        remaining -= len(line) + 1
-        return True
+        # Reserve the longest summary before choosing which locations to report.
+        summary = footer()
+        remaining = (
+            self.char_budget
+            - max(
+                len(summary),
+                len(_format_omission_footer(command=self.retrieval_command)),
+            )
+            - 1
+        )
+        lines: list[str] = []
 
-    while error_lines and append(error_lines[0]):
-        error_lines = error_lines[1:]
-    while groups and not error_lines:
-        group = groups[0]
-        limit = group.fit(remaining)
-        if not append(group.render(limit), fallback=group.prefix):
-            break
-        if limit < len(group.tokens):
-            rest = group.model_copy(update={"tokens": group.tokens[limit:]})
-            groups = [rest, *groups[1:]]
-            break
-        groups = groups[1:]
-    while note_lines and not (error_lines or groups) and append(note_lines[0]):
-        note_lines = note_lines[1:]
-    return FindingsReport(
-        lines=[*lines, truncate_text(footer(), limit=char_budget)],
-        omitted=_collect_omitted_findings(groups),
-    )
+        def append(line: str, *, fallback: str | None = None) -> bool:
+            nonlocal remaining
+            if len(line) > remaining:
+                if not lines and remaining > 0:
+                    lines.append(truncate_text(fallback or line, limit=remaining))
+                return False
+            lines.append(line)
+            remaining -= len(line) + 1
+            return True
 
-
-def format_findings(
-    *,
-    scans: Iterable[ProjectScan],
-    include_notes: bool,
-    char_budget: int,
-    retrieval_command: str,
-) -> FindingsReport:
-    """Group findings by project, file, rule and message, bounded to `char_budget`."""
-    failed_scans = [entry for entry in scans if not entry.scan.ok]
-    if not failed_scans:
-        return FindingsReport()
-    error_lines, errors_truncated = _collect_engine_errors(failed_scans)
-    groups, messages_truncated = _collect_finding_groups(failed_scans)
-    note_lines = _collect_rule_notes(failed_scans) if include_notes else []
-
-    all_lines = [*error_lines, *(group.render() for group in groups), *note_lines]
-    if (
-        not errors_truncated
-        and not messages_truncated
-        and len("\n".join(all_lines)) <= char_budget
-    ):
-        return FindingsReport(lines=all_lines)
-
-    return _format_within_budget(
-        error_lines=error_lines,
-        groups=groups,
-        note_lines=note_lines,
-        char_budget=char_budget,
-        retrieval_command=retrieval_command,
-    )
+        while error_lines and append(error_lines[0]):
+            error_lines = error_lines[1:]
+        while groups and not error_lines:
+            group = groups[0]
+            limit = group.fit(remaining)
+            if not append(group.render(limit), fallback=group.prefix):
+                break
+            if limit < len(group.tokens):
+                rest = group.model_copy(update={"tokens": group.tokens[limit:]})
+                groups = [rest, *groups[1:]]
+                break
+            groups = groups[1:]
+        while note_lines and not (error_lines or groups) and append(note_lines[0]):
+            note_lines = note_lines[1:]
+        return FindingsReport(
+            lines=[*lines, truncate_text(footer(), limit=self.char_budget)],
+            omitted=_collect_omitted_findings(groups),
+        )

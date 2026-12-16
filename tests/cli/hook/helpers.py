@@ -11,3 +11,6 @@ def read_gemini_context(result: subprocess.CompletedProcess[str]) -> str:
     context = response["hookSpecificOutput"]["additionalContext"]
     assert response == {"hookSpecificOutput": {"additionalContext": context}}
     return context
+
+
+type HarnessPayloads = tuple[dict[str, object], dict[str, object], dict[str, object]]

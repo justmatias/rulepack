@@ -83,7 +83,7 @@ Add the hooks to `.cursor/hooks.json`:
 ```
 
 :::caution
-Cursor runs both hooks, but its hooks documentation doesn't say it passes a hook's stderr to the agent, so the agent may not see the findings. Cursor's stop payload also has no `session_id`, so the stop hook can't tell one session's findings from another's.
+Cursor runs both hooks, but its hooks documentation doesn't say it passes a hook's stderr to the agent, so the agent may not see the findings. When `session_id` is absent, rulepack uses `conversation_id` if supplied. Sharing that ID across edits and stops has only been tested with example payloads.
 :::
 
 ## When hooks run
