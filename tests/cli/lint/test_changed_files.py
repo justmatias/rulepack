@@ -10,7 +10,7 @@ import pytest
 from rulepack.lint import StepResult
 from tests import init_git_repository, run_git
 
-from .helpers import SAMPLE_WARNING_FIELDS
+from .helpers import SAMPLE_WARNING_FIELDS, read_sarif_results
 
 
 def test_changed_skips_scan_when_nothing_changed(
@@ -225,13 +225,13 @@ def test_lint_rejects_staged_before_touching_the_report_when_base_ref_is_given(
     sarif_path: Path,
     staged_and_base_ref_arguments: tuple[str, ...],
 ) -> None:
-    assert sarif_path.read_text(encoding="utf-8") == "stale"
+    assert [result["ruleId"] for result in read_sarif_results(sarif_path)] == ["stale"]
 
     completed = run_sarif_lint(*staged_and_base_ref_arguments)
 
     assert completed.returncode == 2
     assert "--staged can't be combined with --base-ref" in completed.stderr
-    assert sarif_path.read_text(encoding="utf-8") == "stale"
+    assert [result["ruleId"] for result in read_sarif_results(sarif_path)] == ["stale"]
 
 
 @pytest.mark.usefixtures(

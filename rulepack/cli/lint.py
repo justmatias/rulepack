@@ -12,6 +12,7 @@ from rulepack.lint import (
     read_staged_blobs,
     run_lint_scan,
     select_files,
+    validate_sarif_destination,
 )
 from rulepack.rules import find_user_rules
 from rulepack.utils import measure_phase
@@ -133,19 +134,19 @@ def main(
     user_rules: Path | None = None,
 ) -> int:
     arguments = parse_arguments(argv)
-    if arguments.sarif:
-        # A run that fails before the scan must not leave an old report to upload.
-        try:
-            arguments.sarif.unlink(missing_ok=True)
-        except OSError as error:
-            logger.error(
-                "rulepack lint: cannot remove SARIF destination '%s': %s",
-                arguments.sarif,
-                error,
-            )
-            return 2
     try:
         run = build_run(arguments, start)
+        if run.sarif_path is not None:
+            validate_sarif_destination(
+                destination=run.sarif_path, run=run, user_rules=user_rules
+            )
+            # A scan that fails must not leave an old report to upload.
+            try:
+                run.sarif_path.unlink(missing_ok=True)
+            except OSError as error:
+                raise LintError(
+                    f"cannot remove SARIF destination '{run.sarif_path}': {error}"
+                ) from error
         scan = run_lint_scan(run, user_rules=user_rules)
     except OPERATIONAL_ERRORS as error:
         logger.error("rulepack lint: %s", error)
