@@ -17,10 +17,8 @@ from rulepack.init import (
     PYPROJECT,
     WORKFLOW,
     InitOptions,
-    PlannedFile,
+    InitPlan,
     build_plan,
-    lock_init_sources,
-    write_plan,
 )
 from rulepack.lint import OutputFormat, lint_project
 
@@ -31,9 +29,21 @@ from .report import report_results
 logger = logging.getLogger(__name__)
 
 
-def show_plan(plan: list[PlannedFile], root: Path) -> None:
-    for planned in plan:
-        logger.info("  %-16s %s", planned.action, planned.path.relative_to(root))
+FILE_ACTION_LABELS = {"create": "create", "append": "append", "skip": "exists, skipped"}
+
+
+def show_plan(plan: InitPlan) -> None:
+    logger.info("init: plan for %s", plan.root)
+    for planned in plan.files:
+        logger.info(
+            "  %-16s %s",
+            FILE_ACTION_LABELS[planned.action],
+            planned.path.relative_to(plan.root),
+        )
+    if plan.packs:
+        logger.info("  %-16s %s", "select packs", CONFIG_FILE_NAME)
+    if plan.locks_sources:
+        logger.info("  %-16s %s", "lock sources", LOCK_FILE_NAME)
 
 
 def ask_yes_no(question: str) -> bool:
@@ -150,14 +160,8 @@ def main(argv: list[str] | None = None) -> int:
     except OperationalError as error:
         logger.error("rulepack init: %s", error)
         return 2
-    logger.info("init: plan for %s", root)
-    show_plan(plan, root)
-    if arguments.pack:
-        logger.info("  %-16s %s", "select packs", CONFIG_FILE_NAME)
-    uses_packs = bool(arguments.source or arguments.pack)
-    if uses_packs:
-        logger.info("  %-16s %s", "lock sources", LOCK_FILE_NAME)
-    if not uses_packs and all(planned.action == "exists, skipped" for planned in plan):
+    show_plan(plan)
+    if plan.changes_nothing:
         logger.info("init: nothing to write")
         return 0
     if arguments.dry_run:
@@ -166,8 +170,7 @@ def main(argv: list[str] | None = None) -> int:
     if not arguments.yes and not ask_yes_no("Write these files?"):
         logger.info("init: nothing written")
         return 1
-    write_plan(plan)
-    lock_init_sources(root=root, packs=arguments.pack, sources=arguments.source)
+    plan.apply()
     logger.info("init: done; running rulepack lint on the new layout")
     try:
         scan = lint_project(start=root)

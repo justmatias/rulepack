@@ -73,6 +73,20 @@ Once a source is available, the packs package reads its catalog and builds the s
 packs. Keep validation in `build_packs` so selection and
 [source checks](rulepack/verify/source_packs.py) enforce the same rules.
 
+## Follow an init run
+
+1. [The init command](rulepack/cli/init.py) parses the options and passes them
+   to [build_plan](rulepack/init/plan.py), with a callback that asks for the
+   checks folder only when a person is at a terminal.
+2. `build_plan` rejects conflicting sources before anything is written and
+   returns an `InitPlan`: each file with its action (`create`, `append` or
+   `skip`), plus the packs to select and the sources to lock. The plan decides
+   whether there is anything to do.
+3. The CLI prints the plan, then stops for a dry run, a no-op plan or a
+   declined prompt. Otherwise it calls `InitPlan.apply`, which writes the
+   files and then selects packs and locks sources from the same plan, and
+   runs lint on the result.
+
 ## Follow an agent hook
 
 1. The [CLI](rulepack/cli/hook.py) starts the clock, parses arguments and passes

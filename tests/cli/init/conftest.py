@@ -8,6 +8,8 @@ import pytest
 from rulepack.cli import init as init_cli
 from tests.init.helpers import EditedFile, TerminalInput, UnusableConfig
 
+from .helpers import UnconfirmedRun
+
 
 @pytest.fixture
 def _fail_pre_commit_replacement(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -90,3 +92,36 @@ def unusable_pre_commit(
 def edited_file(request: pytest.FixtureRequest, git_repository: Path) -> EditedFile:
     name, option = request.param
     return EditedFile(path=git_repository / name, option=option)
+
+
+@pytest.fixture(params=["fresh", "existing", "pack-only"])
+def init_arguments(
+    *,
+    request: pytest.FixtureRequest,
+    write_config: Callable[..., Path],
+    source_url: str,
+) -> tuple[str, ...]:
+    """Init options for a repo without a layout, one with files to extend, or one
+    with a declared source, after writing that repo's files."""
+    if request.param == "fresh":
+        return ("--source", f"team={source_url}@main", "--poe")
+    if request.param == "existing":
+        write_config("[scan]\n")
+        write_config('[project]\nname = "demo"\n', name="pyproject.toml")
+        write_config(
+            "repos:\n  - repo: local\n    hooks: []\n", name=".pre-commit-config.yaml"
+        )
+        return ("--pre-commit", "--poe", "--ci", "github")
+    write_config(f'[sources.team]\ngit = "{source_url}"\nref = "main"\n')
+    return ("--pack", "team/python-core")
+
+
+@pytest.fixture(
+    params=[
+        UnconfirmedRun(flags=("--dry-run",), answer="", exit_code=0),
+        UnconfirmedRun(flags=(), answer="n\n", exit_code=1),
+    ],
+    ids=["dry-run", "declined"],
+)
+def unconfirmed_run(request: pytest.FixtureRequest) -> UnconfirmedRun:
+    return request.param

@@ -5,10 +5,8 @@ from .plan import (
     WORKFLOW,
     InitError,
     InitOptions,
-    PlannedFile,
+    InitPlan,
     build_plan,
-    lock_init_sources,
-    write_plan,
 )
 
 __all__ = [
@@ -18,8 +16,6 @@ __all__ = [
     "WORKFLOW",
     "InitError",
     "InitOptions",
-    "PlannedFile",
+    "InitPlan",
     "build_plan",
-    "lock_init_sources",
-    "write_plan",
 ]
