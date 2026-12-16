@@ -2,6 +2,7 @@ import contextlib
 import re
 from collections.abc import Callable, Generator
 from pathlib import Path
+from typing import Self
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -94,7 +95,7 @@ class CustomLanguage(BaseModel):
         description="The tree-sitter parser library path or paths by target triple.",
     )
 
-    def resolve_library_path(self, base: Path) -> "CustomLanguage":
+    def resolve_library_path(self, base: Path) -> Self:
         library_path = self.library_path
         resolved = (
             {target: base / path for target, path in library_path.items()}
@@ -137,7 +138,7 @@ class Sgconfig(BaseModel):
     def list_test_directories(self) -> list[Path]:
         return [entry.test_dir for entry in self.test_configs or []]
 
-    def resolve_paths(self, base: Path) -> "Sgconfig":
+    def resolve_paths(self, base: Path) -> Self:
         """A copy whose relative paths start from `base`."""
         update: dict[str, object] = {
             "rule_directories": [base / path for path in self.rule_directories]
@@ -156,12 +157,12 @@ class Sgconfig(BaseModel):
             }
         return self.model_copy(update=update)
 
-    def add_rule_directory(self, directory: Path) -> "Sgconfig":
+    def add_rule_directory(self, directory: Path) -> Self:
         return self.model_copy(
             update={"rule_directories": [*self.rule_directories, directory]}
         )
 
-    def add_test_directory(self, directory: Path) -> "Sgconfig":
+    def add_test_directory(self, directory: Path) -> Self:
         return self.model_copy(
             update={
                 "test_configs": [

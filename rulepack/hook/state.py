@@ -6,6 +6,7 @@ import tempfile
 from collections import Counter, defaultdict
 from collections.abc import Generator, Iterator
 from pathlib import Path
+from typing import Self
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -33,7 +34,7 @@ class SessionState(BaseModel):
     )
 
     @classmethod
-    def load(cls, path: Path) -> "SessionState":
+    def load(cls, path: Path) -> Self:
         """Load persisted session state, returning empty state if missing or invalid."""
         try:
             return cls.model_validate_json(path.read_text(encoding="utf-8"))
