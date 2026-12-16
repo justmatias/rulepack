@@ -44,7 +44,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--min-severity",
         choices=get_args(Severity),
-        default=None,
         help=(
             "Minimum finding severity to report (overrides [hooks].post_edit_severity"
             " or [hooks].stop_severity). Use 'hint' for full feedback."
