@@ -1,20 +1,9 @@
 import argparse
 import re
 
-import yaml
-
 from rulepack.config import PackReference
-from rulepack.engine import SarifWriteError, ToolLaunchError
-from rulepack.errors import OperationalError
 from rulepack.lint import OutputFormat
 from rulepack.packs import SourceArgument
-
-OPERATIONAL_ERRORS: tuple[type[Exception], ...] = (
-    OperationalError,
-    ToolLaunchError,
-    SarifWriteError,
-    yaml.YAMLError,
-)
 
 OUTPUT_FORMAT_HELP = {
     OutputFormat.JSON: "Print {step: {ok, skipped, findings}} as JSON.",
