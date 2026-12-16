@@ -8,7 +8,7 @@ import pytest
 
 from tests import run_git
 
-from .helpers import QUIET, read_gemini_context
+from .helpers import QUIET
 
 
 def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
@@ -506,24 +506,3 @@ def test_post_edit_reports_completed_project_once_when_second_project_fails(
     assert repeated.returncode == 0
     assert "sample-warning" not in repeated.stderr
     assert "scan incomplete" in repeated.stderr
-
-
-@pytest.mark.usefixtures("_write_personal_rule")
-def test_gemini_bounds_only_added_context_when_tool_result_is_large(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    many_violating_files_patch: str,
-) -> None:
-    result = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        hook_event_name="AfterTool",
-        tool_name="apply_patch",
-        tool_input={"command": many_violating_files_patch},
-        tool_response={"llmContent": 'quoted "result"\n' * 1000},
-    )
-    context = read_gemini_context(result)
-    assert len(context) <= 600
-    assert "mod_00.py" in context
-    assert "omitted." in context

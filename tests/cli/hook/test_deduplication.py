@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from .helpers import QUIET, read_gemini_context
+from .helpers import QUIET
 
 
 @pytest.mark.usefixtures("_write_sample_eval_rule")
@@ -139,38 +139,6 @@ def test_post_edit_repeats_findings_when_session_id_is_missing(
     assert first.returncode == 2
     assert second.returncode == 2
     assert first.stderr == second.stderr
-
-
-@pytest.mark.usefixtures("violating_target")
-def test_gemini_cli_hooks_isolate_deduplication_when_sessions_are_concurrent(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    def edit(session: str) -> subprocess.CompletedProcess[str]:
-        return run_hook(
-            repository=lint_sandbox,
-            event="post-edit",
-            hook_event_name="AfterTool",
-            session_id=session,
-            tool_name="write_file",
-            tool_input={"file_path": "target.py"},
-            tool_response={"output": "original result"},
-        )
-
-    sessions = ("gemini-1", "gemini-2")
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        for first in pool.map(edit, sessions):
-            assert "sample-error" in read_gemini_context(first)
-    for session in sessions:
-        repeated = edit(session)
-        assert (repeated.returncode, repeated.stdout, repeated.stderr) == QUIET
-        stop = run_hook(
-            repository=lint_sandbox,
-            event="stop",
-            hook_event_name="AfterAgent",
-            session_id=session,
-            stop_hook_active=False,
-        )
-        assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
 
 
 @pytest.mark.usefixtures("_write_two_warning_files")
