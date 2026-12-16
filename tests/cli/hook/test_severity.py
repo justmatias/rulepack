@@ -64,15 +64,12 @@ def test_hooks_stay_silent_while_lint_fails_when_only_low_severities_match(
     post_edit = run_hook(
         repository=lint_sandbox,
         event="post-edit",
-        hook_event_name="AfterTool",
-        tool_name="write_file",
         tool_input={"file_path": "target.py"},
         session_id="low",
     )
     stop = run_hook(
         repository=lint_sandbox,
         event="stop",
-        hook_event_name="AfterAgent",
         session_id="low",
     )
     lint = run_rulepack(

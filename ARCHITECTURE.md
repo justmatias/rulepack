@@ -80,7 +80,7 @@ packs. Keep validation in `build_packs` so selection and
    module. Claude Code and Codex inherit the same
    response from `Harness` because their stop payloads can be indistinguishable.
    Cursor can use
-   a conversation ID. Gemini encodes edit feedback as additional context.
+   a conversation ID.
 2. [HookRunner.scan](rulepack/hook/runner.py) yields one scan per edited project
    or scans changed files on a fresh stop. Each timeout counts from the same
    start. The CLI keeps completed scans if a later one fails.
@@ -99,10 +99,6 @@ packs. Keep validation in `build_packs` so selection and
 payloads and check process output, history and continuation suppression.
 They are synthetic examples. Live Cursor feedback and conversation identity
 remain open in [#128](https://github.com/justmatias/rulepack/issues/128).
-Gemini event mapping is tracked in [#345](https://github.com/justmatias/rulepack/issues/345).
-Only `AfterTool` adds JSON context. `AfterAgent` uses stderr and exit 2.
-Preservation of tool results and actual retry counts need live verification
-in [#346](https://github.com/justmatias/rulepack/issues/346).
 
 ## Tests and compatibility
 

@@ -144,27 +144,6 @@ def test_stop_reports_new_findings_when_a_fresh_turn_starts(
     assert "sample-error" not in fresh_turn.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
-def test_stop_reports_gemini_after_agent_findings_when_not_a_continuation(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    inactive_stop_flag: dict[str, object],
-) -> None:
-    result = run_hook(
-        repository=lint_sandbox,
-        event="stop",
-        hook_event_name="AfterAgent",
-        session_id="gemini-session",
-        prompt="Fix the lint issues.",
-        prompt_response="Done.",
-        **inactive_stop_flag,
-    )
-
-    assert result.returncode == 2
-    assert "sample-error" in result.stderr
-
-
 def test_stop_reports_omitted_and_new_findings_when_previous_report_was_bounded(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:

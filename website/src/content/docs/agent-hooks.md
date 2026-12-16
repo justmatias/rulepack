@@ -26,8 +26,6 @@ stop_severity = "hint"
 
 Passing `--min-severity hint` on the hook command overrides `.rulepack.toml` and also applies in repos without a config file.
 
-For a Gemini CLI `AfterTool` payload, `post-edit` exits 0 and returns diagnostics as `hookSpecificOutput.additionalContext` in JSON on stdout. Only the added text counts toward the limit. Gemini keeps the original tool result. Clean scans add no context.
-
 Findings are grouped by project, file, rule and message. Unique single-line matches collapse into line numbers and ranges (such as `Lines 1-10.`); multi-line matches and multiple matches on the same line keep `start_line:start_column-end_line:end_column` so every location stays unambiguous. Lines and columns are one-based, columns count Unicode code points, and the end is exclusive.
 
 Hook output prioritizes engine errors, then findings by severity (`error`, `warning`, `info`, `hint`), and limits diagnostic text to 600 characters for `post-edit` and 1600 for `stop`. Token counts vary, especially for lists of line numbers. When findings or notes are omitted or truncated, the report ends with an omission summary and a `rulepack lint --json-details` command that includes ranges and notes. Run it from the root of each edited project. It scans the whole project, including outside Git. For stop reports it uses `--changed`. Both commands include `--personal-rules` when personal rules exist. Add `--notes` to either hook command to show one rule author note per rule ID in each report when budget allows. Notes are flattened to a single line and capped at 240 characters.
@@ -94,7 +92,6 @@ Cursor runs both hooks, but its hooks documentation doesn't say it passes a hook
 | Case | Exit code | Output |
 | --- | --- | --- |
 | Clean scan or only filtered severities | `0` | Prints nothing. |
-| Gemini CLI `AfterTool` with findings or engine errors | `0` | Appends diagnostics through JSON on stdout. |
 | Completed scan with reportable rule findings | `2` | Writes formatted findings to stderr. |
 | Completed scan with an engine error, such as a broken rule | `2` | Writes diagnostics to stderr. |
 | `stop` continuation (`stop_hook_active` is `true`, or `loop_count` > `0`) | `0` | Exits silently without scanning, limiting automatic stop corrections to one pass per turn. |
@@ -103,7 +100,7 @@ Cursor runs both hooks, but its hooks documentation doesn't say it passes a hook
 | The session lock cannot be acquired | `0` | Warns on stderr and skips the entire report, including completed projects, to avoid duplicate delivery. Finding history stays unchanged. |
 | Timeout or failure with no reportable results (invalid payload, missing pack, or configuration error) | `0` | Warns on stderr and lets the agent continue without changing finding history. |
 
-When the harness signals that `stop` is already running after a continuation (`stop_hook_active: true` in Claude Code, Codex or Gemini CLI, or `loop_count > 0` in Cursor), `stop` exits `0` silently so automatic corrections run at most once per turn. With a session ID, `post-edit` and `stop` share a history per project of the findings they reported. Findings omitted for space remain eligible for later reports. Each successful scan updates only the files it checked. Once a scan of a file confirms that a finding is gone, the hook reports it if it returns. A file outside the changed set keeps its history at `stop`. Engine diagnostics skip the history and are always reported. Without a session ID, each scan reports all findings that meet its severity threshold.
+When the harness signals that `stop` is already running after a continuation (`stop_hook_active: true` in Claude Code or Codex, or `loop_count > 0` in Cursor), `stop` exits `0` silently so automatic corrections run at most once per turn. With a session ID, `post-edit` and `stop` share a history per project of the findings they reported. Findings omitted for space remain eligible for later reports. Each successful scan updates only the files it checked. Once a scan of a file confirms that a finding is gone, the hook reports it if it returns. A file outside the changed set keeps its history at `stop`. Engine diagnostics skip the history and are always reported. Without a session ID, each scan reports all findings that meet its severity threshold.
 
 For example, take one session where `post-edit` and `stop` use the same severity threshold, and A, B and C are findings in the edited file:
 

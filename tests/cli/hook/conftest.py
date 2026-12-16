@@ -326,18 +326,8 @@ def _block_session_lock(tmp_path: Path) -> None:
             {"hook_event_name": "stop", "conversation_id": "cursor"},
             {"loop_count": 1},
         ),
-        (
-            {
-                "hook_event_name": "AfterTool",
-                "tool_name": "write_file",
-                "tool_input": {"file_path": "target.py"},
-                "session_id": "gemini",
-            },
-            {"hook_event_name": "AfterAgent", "session_id": "gemini"},
-            {"stop_hook_active": True},
-        ),
     ],
-    ids=["claude", "codex", "cursor", "gemini"],
+    ids=["claude", "codex", "cursor"],
 )
 def harness_payloads(request: pytest.FixtureRequest) -> HarnessPayloads:
     return request.param
