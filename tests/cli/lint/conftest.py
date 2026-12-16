@@ -296,8 +296,40 @@ def non_ascii_finding_locations(
 
 @pytest.fixture
 def _write_stale_sarif_report(sarif_path: Path) -> None:
+    """A report from an earlier run, with one result for the rule `stale`."""
     sarif_path.parent.mkdir()
-    sarif_path.write_text("stale", encoding="utf-8")
+    sarif_path.write_text(
+        '{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "ast-grep"}}, '
+        '"results": [{"ruleId": "stale"}]}]}\n',
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture(
+    params=[
+        (("--files", "valid/greeting.py"), "valid/../valid/greeting.py"),
+        ((), ".rulepack.toml"),
+        ((), "lint/rules/sample-error.yml"),
+        ((), "valid/greeting.py"),
+    ],
+    ids=["selected-file", "project-config", "rule-file", "scanned-file"],
+)
+def existing_input_destination(
+    request: pytest.FixtureRequest,
+) -> tuple[tuple[str, ...], str]:
+    """Lint arguments and a SARIF destination that names an existing input."""
+    case: tuple[tuple[str, ...], str] = request.param
+    return case
+
+
+@pytest.fixture(
+    params=["rulepack.lock", "lint/rules/report.sarif"],
+    ids=["lock-file", "rule-folder"],
+)
+def missing_input_destination(request: pytest.FixtureRequest) -> str:
+    """A SARIF destination where lint would later read a lock file or a rule."""
+    destination: str = request.param
+    return destination
 
 
 @pytest.fixture
