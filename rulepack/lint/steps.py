@@ -204,8 +204,23 @@ def run_step[Run: StepRun](
         return StepResult(ok=False, messages=[str(error)])
 
 
+def remove_stale_sarif_report(destination: Path) -> None:
+    """Remove an earlier report, so a scan that fails leaves none to upload."""
+    try:
+        destination.unlink(missing_ok=True)
+    except OSError as error:
+        raise LintError(
+            f"cannot remove SARIF destination '{destination}': {error}"
+        ) from error
+
+
 def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult:
     """Open the merged ast-grep config for `run` and execute its scan step."""
+    if run.sarif_path is not None:
+        validate_sarif_destination(
+            destination=run.sarif_path, run=run, user_rules=user_rules
+        )
+        remove_stale_sarif_report(run.sarif_path)
     with open_lint_sgconfig(
         config=run.config, include_tests=False, user_rules=user_rules
     ) as opened:
