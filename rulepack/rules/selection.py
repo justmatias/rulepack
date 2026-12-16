@@ -1,0 +1,69 @@
+from pathlib import Path
+
+from pydantic import Field
+
+from rulepack.config import PackOverrides, StrictModel
+from rulepack.packs import PackCheck
+from rulepack.sgconfig import RuleDocument
+
+
+class RuleSelection(StrictModel):
+    """Which checks run, after project, pack and personal rules are combined."""
+
+    project_checks: list[tuple[Path, RuleDocument]] = Field(
+        description="Every check in the project's rule folders, with its file."
+    )
+    local_ids: set[str] = Field(
+        description="The IDs of project checks that ast-grep loads, which take "
+        "precedence over pack and personal rules."
+    )
+    checks: dict[str, PackCheck] = Field(
+        description="Every check of the selected packs, by ID."
+    )
+    exclusions: dict[str, str] = Field(
+        description="Why each pack check that does not run is left out, by ID."
+    )
+    user_checks: list[list[RuleDocument]] = Field(
+        description="The personal rules that run, by file. A rule whose ID a "
+        "loaded project check or a selected pack check uses is left out."
+    )
+
+    @property
+    def selected(self) -> set[str]:
+        """The IDs of the pack checks that run."""
+        return self.checks.keys() - self.exclusions.keys()
+
+
+def select_rules(
+    *,
+    project_checks: list[tuple[Path, RuleDocument]],
+    local_ids: set[str],
+    checks: dict[str, PackCheck],
+    user_checks: list[list[RuleDocument]],
+    overrides: PackOverrides,
+) -> RuleSelection:
+    """Apply precedence: project checks, then selected pack checks, then personal rules."""
+    exclusions = {
+        **dict.fromkeys(overrides.disable, "disabled by pack_overrides.disable"),
+        **dict.fromkeys(local_ids & checks.keys(), "replaced by a project rule"),
+    }
+    taken_ids = local_ids | (checks.keys() - exclusions.keys())
+    kept_user_checks = [
+        [document for document in documents if document.id not in taken_ids]
+        for documents in user_checks
+    ]
+    return RuleSelection(
+        project_checks=project_checks,
+        local_ids=local_ids,
+        checks=checks,
+        exclusions=exclusions,
+        user_checks=[documents for documents in kept_user_checks if documents],
+    )
+
+
+def apply_pack_severity(
+    document: RuleDocument, overrides: PackOverrides
+) -> dict[object, object]:
+    if document.id in overrides.severity:
+        return {**document.body, "severity": overrides.severity[document.id]}
+    return document.body

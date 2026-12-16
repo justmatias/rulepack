@@ -2,10 +2,13 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+import yaml
 
-from rulepack.packs import sources
+from rulepack.packs import PackCheck, sources
 from rulepack.rules import iter_local_checks, merged_sgconfig
 from rulepack.sgconfig import Sgconfig
+
+from .helpers import build_rule_document
 
 
 @pytest.fixture(params=["consumer", "source"])
@@ -243,3 +246,68 @@ def read_rules(
         "user": lambda: merged_sgconfig.read_user_checks(rules),
     }
     return readers[request.param]
+
+
+@pytest.fixture
+def pack_tests(tmp_path: Path) -> Path:
+    """A rule test folder with a case for each of kept, disabled and replaced."""
+    directory = tmp_path / "rule-tests"
+    directory.mkdir()
+    (directory / "cases.yml").write_text(
+        yaml.safe_dump_all(
+            {"id": check_id, "valid": ["pass"]}
+            for check_id in ("kept", "disabled", "replaced")
+        ),
+        encoding="utf-8",
+    )
+    return directory
+
+
+@pytest.fixture
+def pack_checks(tmp_path: Path) -> Callable[..., dict[str, PackCheck]]:
+    """Builds pack checks with the given IDs, all from one source."""
+
+    def build(*check_ids: str, tests: Path | None = None) -> dict[str, PackCheck]:
+        return {
+            check_id: PackCheck(
+                pack="team/core",
+                document=build_rule_document(check_id),
+                source_root=tmp_path,
+                test_directories=(tests,) if tests is not None else (),
+                commit=None,
+            )
+            for check_id in check_ids
+        }
+
+    return build
+
+
+@pytest.fixture(
+    params=[
+        (set(), [], [["personal"]]),
+        ({"personal"}, [], []),
+        (set(), ["pack-check"], [["pack-check", "personal"]]),
+        ({"pack-check"}, ["pack-check"], [["personal"]]),
+    ],
+    ids=["pack-wins", "project-wins", "disabled-pack-yields", "project-beats-all"],
+)
+def personal_rule_precedence(
+    request: pytest.FixtureRequest,
+) -> tuple[set[str], list[str], list[list[str]]]:
+    """Loaded project IDs, disabled pack IDs, and the personal rule IDs that run."""
+    return request.param
+
+
+@pytest.fixture
+def standalone_sgconfig(path_consumer: Path) -> Path:
+    """The consumer's own sgconfig, with no packs selected."""
+    config = path_consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace('["team/python-core"]', "[]"),
+        encoding="utf-8",
+    )
+    checks = path_consumer / "lint"
+    (checks / "rules").mkdir(parents=True)
+    path = checks / "sgconfig.yml"
+    path.write_text("ruleDirs: [rules]\n", encoding="utf-8")
+    return path

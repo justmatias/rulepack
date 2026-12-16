@@ -40,9 +40,13 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
    through the project's file selection rules. An empty selection skips the
    scan. Omitting file selection entirely requests a full scan.
 2. [run_lint_scan](rulepack/lint/steps.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
-   The rules package loads the selected packs and combines their checks with local checks.
-   It can reuse a standalone project configuration or keep a generated one
-   alive in a temporary directory for the duration of the scan.
+   The rules package loads the selected packs and reads the local and personal checks.
+   [select_rules](rulepack/rules/selection.py) decides which of them run: a project
+   check that ast-grep loads replaces a pack check with its ID, and a personal rule
+   runs only when no running check has its ID. The rule and test files are rendered
+   from that one selection. The configuration can reuse a standalone project
+   configuration or keep a generated one alive in a temporary directory for the
+   duration of the scan.
    With a SARIF destination, it first refuses one that would replace or add
    to a lint input and removes the previous report, so a failed or
    interrupted scan leaves none to upload.
