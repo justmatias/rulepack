@@ -1,9 +1,10 @@
 from .payload import HookPayload
 from .policy import filter_scan_result, meets_severity
 from .runner import (
-    find_new_stop_findings,
-    find_post_edit_findings,
+    format_findings,
     lint_within_budget,
+    scan_changed_files,
+    scan_edited_projects,
 )
 from .state import (
     ReconciledFindings,
@@ -21,9 +22,8 @@ __all__ = [
     "ReconciledFindings",
     "SessionState",
     "filter_scan_result",
-    "find_new_stop_findings",
-    "find_post_edit_findings",
     "find_session_state_path",
+    "format_findings",
     "lint_within_budget",
     "load_session_state",
     "meets_severity",
@@ -31,4 +31,6 @@ __all__ = [
     "prune_session_states",
     "reconcile_findings",
     "save_session_state",
+    "scan_changed_files",
+    "scan_edited_projects",
 ]
