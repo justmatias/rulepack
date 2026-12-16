@@ -195,13 +195,64 @@ def test_pack_tests_combine_only_matching_ids_when_directories_overlap(
         "id: outer\n---\nid: inner\n---\nid: unrelated\n", encoding="utf-8"
     )
 
-    files = merged_sgconfig.iter_pack_test_documents_by_file({
-        parent: {"outer"},
-        nested: {"inner"},
-        other: {"unrelated"},
-    })
+    files = merged_sgconfig.iter_pack_test_documents_by_file(
+        {parent: {"outer"}, nested: {"inner"}, other: {"unrelated"}},
+        source_root=tmp_path,
+    )
 
     assert [[case.id for case in cases] for cases in files] == [["outer", "inner"]]
+
+
+@pytest.mark.usefixtures("_require_examples")
+def test_source_and_consumer_verification_pass_when_rule_test_links_to_sibling_dir(
+    *,
+    path_consumer: Path,
+    source_work: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    original = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
+    sibling = source_work / "lint" / "shared-tests" / "sample-error-test.yml"
+    sibling.parent.mkdir()
+    original.rename(sibling)
+    try:
+        original.symlink_to(sibling)
+    except OSError:
+        pytest.skip(reason="this system cannot create symlinks")
+
+    source_result = run_rulepack(
+        "test", "--only", "packs", "--json", working_directory=source_work
+    )
+    consumer_result = run_rulepack(
+        "test", "--only", "rules", "--json", working_directory=path_consumer
+    )
+
+    assert source_result.returncode == 0, source_result.stderr
+    assert json.loads(source_result.stdout)["packs"]["findings"] == []
+    assert consumer_result.returncode == 0, consumer_result.stderr
+    assert json.loads(consumer_result.stdout)["rules"]["findings"] == []
+
+
+@pytest.mark.usefixtures("_link_rule_test_outside", "_require_examples")
+def test_source_and_consumer_verification_fail_when_rule_test_links_outside_source(
+    *,
+    path_consumer: Path,
+    source_work: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    source_result = run_rulepack(
+        "test", "--only", "packs", "--json", working_directory=source_work
+    )
+    consumer_result = run_rulepack(
+        "test", "--only", "rules", "--json", working_directory=path_consumer
+    )
+
+    assert source_result.returncode == 1
+    assert (
+        "rule test escapes the source"
+        in json.loads(source_result.stdout)["packs"]["findings"][0]
+    )
+    assert consumer_result.returncode == 2
+    assert "rule test escapes the source" in consumer_result.stderr
 
 
 @pytest.mark.usefixtures("_move_source_checks_to_custom_folder")

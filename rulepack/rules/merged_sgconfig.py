@@ -110,25 +110,30 @@ def render_pack_checks(
 
 
 def render_pack_tests(checks: dict[str, PackCheck], selected: set[str]) -> list[str]:
-    check_ids_by_directory: dict[Path, set[str]] = {}
+    directories_by_source: dict[Path, dict[Path, set[str]]] = {}
     for check_id in selected:
-        for test_directory in checks[check_id].test_directories:
+        check = checks[check_id]
+        check_ids_by_directory = directories_by_source.setdefault(check.source_root, {})
+        for test_directory in check.test_directories:
             check_ids_by_directory.setdefault(test_directory, set()).add(check_id)
     return [
         yaml.safe_dump_all(case.body for case in cases)
-        for cases in iter_pack_test_documents_by_file(check_ids_by_directory)
+        for source_root, check_ids_by_directory in sorted(directories_by_source.items())
+        for cases in iter_pack_test_documents_by_file(
+            check_ids_by_directory, source_root=source_root
+        )
         if cases
     ]
 
 
 def iter_pack_test_documents_by_file(
-    check_ids_by_directory: dict[Path, set[str]], *, source_root: Path | None = None
+    check_ids_by_directory: dict[Path, set[str]], *, source_root: Path
 ) -> Iterator[list[RuleDocument]]:
     check_ids_by_file: dict[Path, set[str]] = {}
     for directory, check_ids in sorted(check_ids_by_directory.items()):
         for path in list_rule_yaml(directory):
             resolved = resolve_inside(
-                root=source_root or directory, relative=path, field_label="rule test"
+                root=source_root, relative=path, field_label="rule test"
             )
             check_ids_by_file.setdefault(resolved, set()).update(check_ids)
     for path, check_ids in check_ids_by_file.items():
