@@ -151,7 +151,7 @@ def test_hook_stays_fail_open_when_operational_error_occurs(
 
     payload = json.dumps({"cwd": str(tmp_path), "tool_input": {"file_path": "a.py"}})
     monkeypatch.setattr(sys, "stdin", io.StringIO(payload))
-    monkeypatch.setattr("rulepack.cli.hook.find_post_edit_findings", fail_findings)
+    monkeypatch.setattr("rulepack.cli.hook.scan_edited_projects", fail_findings)
 
     assert cli.main(["hook", "post-edit"]) == 0
     captured = capsys.readouterr()

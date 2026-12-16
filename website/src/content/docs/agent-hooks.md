@@ -94,7 +94,8 @@ Cursor runs both hooks, but its hooks documentation doesn't say it passes a hook
 | Completed scan with an engine error, such as a broken rule | `2` | Writes diagnostics to stderr. |
 | `stop` continuation (`stop_hook_active` is `true`, or `loop_count` > `0`) | `0` | Exits silently without scanning, limiting automatic stop corrections to one pass per turn. |
 | `stop` report matches the last one | `0` | Suppresses the repeated report. |
-| Timeout or failure before lint returns a scan result (invalid payload, missing pack, or configuration error) | `0` | Warns on stderr and lets the agent continue without changing the last `stop` report. |
+| A later project times out or fails during `post-edit` after a completed project has reportable findings or diagnostics | `2` | Warns that the scan is incomplete and prints the completed results to stderr. |
+| Timeout or failure with no reportable results (invalid payload, missing pack, or configuration error) | `0` | Warns on stderr and lets the agent continue without changing the last `stop` report. |
 
 When the harness signals that `stop` is already running after a continuation (`stop_hook_active: true` in Claude Code, Codex or Gemini CLI, or `loop_count > 0` in Cursor), `stop` exits `0` silently so automatic corrections run at most once per turn. Otherwise, for each session and project root, `stop` compares the entire formatted report, including engine errors, with the last report it sent. If the reports are A, B, then A again on separate turns, all three reach the agent. A clean `stop` scan clears the marker.
 

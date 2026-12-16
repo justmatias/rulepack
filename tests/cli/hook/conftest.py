@@ -237,3 +237,36 @@ def run_session_post_edit(
         )
 
     return run
+
+
+@pytest.fixture
+def run_two_project_patch(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    nested = lint_sandbox / "nested"
+    nested.mkdir()
+    (nested / "clean.py").write_text("value = 1\n", encoding="utf-8")
+
+    def run_patch(settings: str = "") -> subprocess.CompletedProcess[str]:
+        (nested / ".rulepack.toml").write_text(
+            f'[scan]\nextensions = [".py"]\n[hooks]\n{settings}\n', encoding="utf-8"
+        )
+
+        return run_hook(
+            repository=lint_sandbox,
+            event="post-edit",
+            notes=True,
+            min_severity="warning",
+            session_id="partial",
+            tool_name="apply_patch",
+            tool_input={
+                "command": "*** Update File: target.py\n*** Update File: nested/clean.py\n"
+            },
+        )
+
+    return run_patch
+
+
+@pytest.fixture(params=["timeout = 0.000001", 'enabled = "invalid"'])
+def failing_project_settings(request: pytest.FixtureRequest) -> str:
+    return request.param

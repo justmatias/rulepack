@@ -398,3 +398,36 @@ def test_post_edit_reports_nested_file_when_single_star_excludes_direct_children
 
     assert result.returncode == 2
     assert "bad.py:1:1" in result.stderr
+
+
+@pytest.mark.usefixtures(
+    "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
+)
+def test_post_edit_reports_findings_when_second_project_is_clean(
+    run_two_project_patch: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_two_project_patch()
+
+    assert result.returncode == 2
+    assert result.stderr.count(": sample-warning:") == 2
+    assert "rulepack hook:" not in result.stderr
+
+
+@pytest.mark.usefixtures(
+    "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
+)
+def test_post_edit_reports_completed_project_once_when_second_project_fails(
+    *,
+    run_two_project_patch: Callable[..., subprocess.CompletedProcess[str]],
+    failing_project_settings: str,
+) -> None:
+    first = run_two_project_patch(failing_project_settings)
+    assert first.returncode == 2
+    assert first.stderr.count(": sample-warning:") == 2
+    assert first.stderr.count("sample-warning note:") == 1
+    assert "scan incomplete" in first.stderr
+
+    repeated = run_two_project_patch(failing_project_settings)
+    assert repeated.returncode == 0
+    assert "sample-warning" not in repeated.stderr
+    assert "scan incomplete" in repeated.stderr
