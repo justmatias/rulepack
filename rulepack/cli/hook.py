@@ -1,5 +1,6 @@
 import argparse
 import logging
+import sqlite3
 import subprocess
 import sys
 import time
@@ -19,7 +20,7 @@ from .dispatcher import OPERATIONAL_ERRORS
 
 logger = logging.getLogger(__name__)
 
-HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, ValueError)
+HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, sqlite3.OperationalError, ValueError)
 
 
 class HookExit(IntEnum):
