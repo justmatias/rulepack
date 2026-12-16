@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.34.2 (2026-12-16)
+
+### Bug Fixes
+
+- **lint**: Refuse SARIF destinations that collide with lint inputs
+  ([#428](https://github.com/justmatias/rulepack/pull/428),
+  [`12ff7f8`](https://github.com/justmatias/rulepack/commit/12ff7f82a49be2b3dac6f31cc8cdf5136ac57dae))
+
+### Testing
+
+- Prune stale tests and build test models with polyfactory
+  ([#426](https://github.com/justmatias/rulepack/pull/426),
+  [`32ea504`](https://github.com/justmatias/rulepack/commit/32ea5048ab1a84b0aacc8bd546c0f996fe782399))
+
+
 ## v0.34.1 (2026-12-16)
 
 ### Bug Fixes
