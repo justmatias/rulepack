@@ -35,6 +35,9 @@ class StepResult(StrictModel):
         default_factory=list, description="Check matches in the scanned code."
     )
 
+    def has_engine_error(self) -> bool:
+        return bool(self.messages) or (not self.ok and not self.findings)
+
     @model_validator(mode="before")
     @classmethod
     def split_messages_from_findings(cls, data: object) -> object:

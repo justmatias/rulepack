@@ -18,6 +18,7 @@ class Harness(BaseModel):
     """Normalize one invocation and deliver its diagnostics."""
 
     payload: HookPayload = Field(description="Validated input from the agent.")
+    report_errors: ClassVar[bool] = True
     exit_code: ClassVar[int] = 2
 
     def normalize(self, event: str) -> HookInput:

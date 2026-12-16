@@ -1,10 +1,15 @@
+import json
+
 from .harness import Harness
 from .payload import HookPayload
-from .providers import Claude, Codex, Cursor
+from .providers import Antigravity, Claude, Codex, Cursor
 
 
 def select_harness(raw: str, event: str) -> Harness:
-    payload = HookPayload.model_validate_json(raw)
+    data = json.loads(raw)
+    if isinstance(data, dict) and "hookEventName" in data:
+        return Antigravity.parse_event(data, event)
+    payload = HookPayload.model_validate(data)
     if Cursor.matches(payload, event):
         return Cursor(payload=payload)
     if Codex.matches(payload, event):
