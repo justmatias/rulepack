@@ -72,11 +72,11 @@ def test_stop_returns_followup_when_cursor_event_name_is_absent(
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
     violating_target: Path,
 ) -> None:
+    assert violating_target.is_file()
     result = run_hook(
         repository=lint_sandbox,
         event="stop",
         conversation_id="conv",
         cursor_version="3.34.23",
-        file_path=violating_target.name,
     )
     assert "sample-error" in read_cursor_message(result, "followup_message")

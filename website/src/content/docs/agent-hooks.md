@@ -101,7 +101,7 @@ Add the hooks to `.cursor/hooks.json`. Cursor 3.34.23 does not pass a hook's std
 | Claude Code or Codex scan with an engine error, such as a broken rule | `2` | Writes diagnostics to stderr. |
 | `stop` continuation (`stop_hook_active` is `true`, or `loop_count` > `0`) | `0` | Exits silently without scanning, limiting automatic stop corrections to one pass per turn. |
 | All findings already reported in this session | `0` | Suppresses the repeated report. |
-| A later project times out or fails during `post-edit` after a completed project has reportable findings or diagnostics | `2` for Claude Code and Codex, `0` for Cursor | Warns that the scan is incomplete and delivers the completed results through that harness's report. |
+| A later project times out or fails during `post-edit` after a completed project has reportable findings or diagnostics | `2` for Claude Code and Codex, `0` for Cursor | Warns on stderr that the scan is incomplete. Cursor does not show that warning to the agent. Completed results still go through that harness's report. |
 | The session lock cannot be acquired | `0` | Warns on stderr and skips the entire report, including completed projects, to avoid duplicate delivery. Finding history stays unchanged. |
 | Timeout or failure with no reportable results (invalid payload, missing pack, or configuration error) | `0` | Warns on stderr and lets the agent continue without changing finding history. |
 
