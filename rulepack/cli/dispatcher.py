@@ -40,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
     parsed = parser.parse_args(arguments[:1])
     command = importlib.import_module(COMMANDS[parsed.command])
     try:
-        return int(command.main(arguments[1:]))
+        return int(command.main(argv=arguments[1:]))
     except (OperationalError, yaml.YAMLError, OSError) as error:
         logger.error("rulepack: %s", error)
         return 2
