@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Self
 
 from pydantic import Field
 
@@ -42,7 +43,7 @@ class RuleSelection(StrictModel):
         checks: dict[str, PackCheck],
         user_checks: list[list[RuleDocument]],
         overrides: PackOverrides,
-    ) -> "RuleSelection":
+    ) -> Self:
         """Apply precedence: project checks, then selected pack checks, then personal rules."""
         exclusions = {
             **dict.fromkeys(overrides.disable, "disabled by pack_overrides.disable"),
