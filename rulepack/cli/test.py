@@ -5,7 +5,8 @@ from pathlib import Path
 from rulepack.lint import OutputFormat
 from rulepack.verify import TEST_STEPS, verify_project
 
-from .options import OPERATIONAL_ERRORS, add_output_flags
+from .dispatcher import OPERATIONAL_ERRORS
+from .options import add_output_flags
 from .report import report_results
 
 logger = logging.getLogger(__name__)

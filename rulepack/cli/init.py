@@ -24,7 +24,8 @@ from rulepack.init import (
 )
 from rulepack.lint import OutputFormat, lint_project
 
-from .options import OPERATIONAL_ERRORS, add_source_option, parse_pack_argument
+from .dispatcher import OPERATIONAL_ERRORS
+from .options import add_source_option, parse_pack_argument
 from .report import report_results
 
 logger = logging.getLogger(__name__)

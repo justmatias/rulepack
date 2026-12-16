@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 Origin = Literal["default", "file", "flag"]
+# Hook thresholds use this order, most severe first.
 Severity = Literal["error", "warning", "info", "hint"]
 
 
