@@ -367,7 +367,9 @@ def test_open_lint_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_
 def test_lint_uses_the_pack_check_when_a_user_rule_shares_its_id(
     *, locked_consumer: Path, user_rules: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    exit_code = cli.main(["--json"], start=locked_consumer, user_rules=user_rules)
+    exit_code = cli.main(
+        argv=["--json"], start=locked_consumer, user_rules=user_rules
+    )
 
     assert exit_code == 1
     findings = json.loads(capsys.readouterr().out)["scan"]["findings"]
@@ -413,7 +415,9 @@ def test_lint_runs_the_personal_rule_when_the_repo_check_with_its_id_is_ignored(
         encoding="utf-8",
     )
 
-    exit_code = cli.main(["--json"], start=locked_consumer, user_rules=user_rules)
+    exit_code = cli.main(
+        argv=["--json"], start=locked_consumer, user_rules=user_rules
+    )
 
     assert exit_code == 1
     findings = json.loads(capsys.readouterr().out)["scan"]["findings"]
