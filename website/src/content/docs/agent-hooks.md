@@ -103,7 +103,21 @@ Cursor runs both hooks, but its hooks documentation doesn't say it passes a hook
 | The session lock cannot be acquired | `0` | Warns on stderr and skips the entire report, including completed projects, to avoid duplicate delivery. Finding history stays unchanged. |
 | Timeout or failure with no reportable results (invalid payload, missing pack, or configuration error) | `0` | Warns on stderr and lets the agent continue without changing finding history. |
 
-When the harness signals that `stop` is already running after a continuation (`stop_hook_active: true` in Claude Code, Codex or Gemini CLI, or `loop_count > 0` in Cursor), `stop` exits `0` silently so automatic corrections run at most once per turn. With a session ID, `post-edit` and `stop` share a bounded history per project. Findings omitted for space remain eligible for later reports. Each successful scan updates only the files it checked. Once a scan of a file confirms that a finding is gone, the hook reports it if it returns. A file outside the changed set keeps its history at `stop`. Without a session ID, each scan reports all findings that meet its severity threshold.
+When the harness signals that `stop` is already running after a continuation (`stop_hook_active: true` in Claude Code, Codex or Gemini CLI, or `loop_count > 0` in Cursor), `stop` exits `0` silently so automatic corrections run at most once per turn. With a session ID, `post-edit` and `stop` share a history per project of the findings they reported. Findings omitted for space remain eligible for later reports. Each successful scan updates only the files it checked. Once a scan of a file confirms that a finding is gone, the hook reports it if it returns. A file outside the changed set keeps its history at `stop`. Engine diagnostics skip the history and are always reported. Without a session ID, each scan reports all findings that meet its severity threshold.
+
+For example, take one session where `post-edit` and `stop` use the same severity threshold, and A, B and C are findings in the edited file:
+
+| The file has | The hook reports |
+| --- | --- |
+| A and B | A and B |
+| A, B and C | C |
+| A and C, after B is fixed | Nothing |
+| A, B and C, after B returns | B |
+| A, B and C, at `stop` | Nothing |
+
+A scan records only the findings that meet its threshold. With the defaults, `post-edit` reports errors and `stop` reports warnings, so a warning first appears at `stop`.
+
+Each history holds up to 256 files and 256 findings per file, and rulepack keeps the 128 most recently updated histories, one per session and project. A finding dropped from the history is reported again the next time a scan finds it.
 
 ## Personal rules
 
