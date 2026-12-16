@@ -93,11 +93,11 @@ Cursor runs both hooks, but its hooks documentation doesn't say it passes a hook
 | Completed scan with reportable rule findings | `2` | Writes formatted findings to stderr. |
 | Completed scan with an engine error, such as a broken rule | `2` | Writes diagnostics to stderr. |
 | `stop` continuation (`stop_hook_active` is `true`, or `loop_count` > `0`) | `0` | Exits silently without scanning, limiting automatic stop corrections to one pass per turn. |
-| `stop` report matches the last one | `0` | Suppresses the repeated report. |
+| All findings already reported in this session | `0` | Suppresses the repeated report. |
 | A later project times out or fails during `post-edit` after a completed project has reportable findings or diagnostics | `2` | Warns that the scan is incomplete and prints the completed results to stderr. |
-| Timeout or failure with no reportable results (invalid payload, missing pack, or configuration error) | `0` | Warns on stderr and lets the agent continue without changing the last `stop` report. |
+| Timeout or failure with no reportable results (invalid payload, missing pack, or configuration error) | `0` | Warns on stderr and lets the agent continue without changing finding history. |
 
-When the harness signals that `stop` is already running after a continuation (`stop_hook_active: true` in Claude Code, Codex or Gemini CLI, or `loop_count > 0` in Cursor), `stop` exits `0` silently so automatic corrections run at most once per turn. Otherwise, for each session and project root, `stop` compares the entire formatted report, including engine errors, with the last report it sent. If the reports are A, B, then A again on separate turns, all three reach the agent. A clean `stop` scan clears the marker.
+When the harness signals that `stop` is already running after a continuation (`stop_hook_active: true` in Claude Code, Codex or Gemini CLI, or `loop_count > 0` in Cursor), `stop` exits `0` silently so automatic corrections run at most once per turn. With a session ID, `post-edit` and `stop` share a bounded history per project. Each successful scan updates only the files it checked. Once a scan of a file confirms that a finding is gone, the hook reports it if it returns. A file outside the changed set keeps its history at `stop`. Without a session ID, each scan reports all findings that meet its severity threshold.
 
 ## Personal rules
 

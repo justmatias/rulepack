@@ -1,5 +1,6 @@
 import subprocess
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -144,61 +145,65 @@ def test_post_edit_repeats_findings_when_session_id_is_missing(
 def test_gemini_cli_hooks_isolate_deduplication_when_sessions_are_concurrent(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    session_one_edit = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        hook_event_name="AfterTool",
-        session_id="gemini-1",
-        tool_name="write_file",
-        tool_input={"file_path": "target.py"},
-    )
-    session_one_repeat = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        hook_event_name="AfterTool",
-        session_id="gemini-1",
-        tool_name="write_file",
-        tool_input={"file_path": "target.py"},
-    )
-    session_one_stop = run_hook(
-        repository=lint_sandbox,
-        event="stop",
-        hook_event_name="AfterAgent",
-        session_id="gemini-1",
-        stop_hook_active=False,
-    )
-    session_two_edit = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        hook_event_name="AfterTool",
-        session_id="gemini-2",
-        tool_name="write_file",
-        tool_input={"file_path": "target.py"},
-    )
-    session_two_stop = run_hook(
-        repository=lint_sandbox,
-        event="stop",
-        hook_event_name="AfterAgent",
-        session_id="gemini-2",
-        stop_hook_active=False,
-    )
+    def edit(session: str) -> subprocess.CompletedProcess[str]:
+        return run_hook(
+            repository=lint_sandbox,
+            event="post-edit",
+            hook_event_name="AfterTool",
+            session_id=session,
+            tool_name="write_file",
+            tool_input={"file_path": "target.py"},
+            tool_response={"output": "original result"},
+        )
 
-    assert session_one_edit.returncode == 2
-    assert "sample-error" in session_one_edit.stderr
-    assert (
-        session_one_repeat.returncode,
-        session_one_repeat.stdout,
-        session_one_repeat.stderr,
-    ) == QUIET
-    assert (
-        session_one_stop.returncode,
-        session_one_stop.stdout,
-        session_one_stop.stderr,
-    ) == QUIET
-    assert session_two_edit.returncode == 2
-    assert "sample-error" in session_two_edit.stderr
-    assert (
-        session_two_stop.returncode,
-        session_two_stop.stdout,
-        session_two_stop.stderr,
-    ) == QUIET
+    sessions = ("gemini-1", "gemini-2")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for first in pool.map(edit, sessions):
+            assert first.returncode == 2
+            assert "sample-error" in first.stderr
+            assert first.stdout == ""
+    for session in sessions:
+        repeated = edit(session)
+        assert (repeated.returncode, repeated.stdout, repeated.stderr) == QUIET
+        stop = run_hook(
+            repository=lint_sandbox,
+            event="stop",
+            hook_event_name="AfterAgent",
+            session_id=session,
+            stop_hook_active=False,
+        )
+        assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
+
+
+@pytest.mark.usefixtures("_write_two_warning_files")
+def test_stop_stays_quiet_when_concurrent_edits_report_both_files(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        edits = [
+            pool.submit(run_session_post_edit, session_id="shared", file_path=path)
+            for path in ("a.py", "b.py")
+        ]
+        assert [edit.result().returncode for edit in edits] == [2, 2]
+    stop = run_hook(repository=lint_sandbox, event="stop", session_id="shared")
+    assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
+
+
+@pytest.mark.usefixtures("two_warning_target")
+def test_stop_preserves_history_when_post_edit_filters_warnings(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    first = run_hook(repository=lint_sandbox, event="stop", session_id="warnings")
+    assert "sample-warning" in first.stderr
+    edit = run_hook(
+        repository=lint_sandbox,
+        event="post-edit",
+        session_id="warnings",
+        tool_input={"file_path": "target.py"},
+    )
+    assert (edit.returncode, edit.stdout, edit.stderr) == QUIET
+    stop = run_hook(repository=lint_sandbox, event="stop", session_id="warnings")
+    assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
