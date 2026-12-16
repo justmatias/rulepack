@@ -409,3 +409,49 @@ def test_upgrade_updates_the_lock_when_only_the_config_has_the_newest_version(
 
     assert completed.returncode == 0, completed.stderr
     assert read_pin(consumer)["commit"] == newest
+
+
+def test_upgrade_fails_without_writing_when_a_source_name_is_unknown(
+    *,
+    publish_tag: Callable[[str], str],
+    lock_at_ref: Callable[[str], None],
+    read_project_files: Callable[[], list[bytes]],
+    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    publish_tag("v1.0.0")
+    lock_at_ref("v1.0.0")
+    before = read_project_files()
+
+    completed = upgrade("missing")
+
+    assert completed.returncode == 2
+    assert "no git source named missing" in completed.stderr
+    assert read_project_files() == before
+
+
+def test_upgrade_preview_matches_apply_and_preserves_files_when_pack_fails(
+    *,
+    source_work: Path,
+    publish_tag: Callable[[str], str],
+    lock_at_ref: Callable[[str], None],
+    read_project_files: Callable[[], list[bytes]],
+    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    publish_tag("v1.0.0")
+    lock_at_ref("v1.0.0")
+    write_source(
+        root=source_work,
+        packs={},
+        manifest='[packs.python-core]\nchecks = ["missing-check"]\n',
+    )
+    publish_tag("v2.0.0")
+    before = read_project_files()
+
+    preview = upgrade("--dry-run")
+    applied = upgrade()
+
+    assert preview.returncode == 2
+    assert applied.returncode == 2
+    assert preview.stderr == applied.stderr
+    assert "missing check 'missing-check'" in applied.stderr
+    assert read_project_files() == before
