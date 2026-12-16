@@ -1,6 +1,7 @@
 import json
 import sys
 from pathlib import Path
+from typing import Self
 
 from pydantic import BaseModel, Field, StrictBool
 
@@ -25,10 +26,7 @@ class AntigravityEvent(BaseModel):
     error: str = ""
     result: str | None = None
 
-    @staticmethod
-    def matches(data: object) -> bool:
-        return isinstance(data, dict) and EVENT_NAME_KEY in data
-
+    @property
     def edited_path(self) -> Path | None:
         if self.error or self.result is None or self.tool is None:
             return None
@@ -42,13 +40,18 @@ class Antigravity(Harness):
     report_errors = False
     result: str | None = Field(description="Original tool output, absent for Stop.")
 
+    @staticmethod
+    def matches(data: object) -> bool:
+        return isinstance(data, dict) and EVENT_NAME_KEY in data
+
     @classmethod
-    def from_event(cls, request: AntigravityEvent, event: str) -> "Antigravity":
+    def from_payload(cls, data: object, event: str) -> Self:
+        request = AntigravityEvent.model_validate(data)
         editing = event == "post-edit"
         if request.name != ("PostToolUse" if editing else "Stop"):
             raise ValueError("Unexpected Antigravity hook event")
         directory = request.cwd
-        path = request.edited_path() if editing else None
+        path = request.edited_path if editing else None
         if directory is None:
             directory = next(
                 (
