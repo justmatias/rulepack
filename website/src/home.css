@@ -43,7 +43,6 @@
 }
 
 @layer components {
-  /* Ambient backdrop: subtle architectural grid + dual iris aura */
   .page-backdrop {
     position: fixed;
     inset: 0;
@@ -80,7 +79,6 @@
     }
   }
 
-  /* Navbar */
   .site-header {
     position: sticky;
     top: 0;
@@ -191,7 +189,6 @@
     border-top: 1px solid rgba(192, 170, 255, 0.12);
   }
 
-  /* Typography & Hero */
   .eyebrow {
     display: inline-flex;
     align-items: center;
@@ -277,7 +274,6 @@
     background: rgba(192, 170, 255, 0.08);
   }
 
-  /* Install command bar */
   .install-bar {
     display: inline-flex;
     align-items: center;
@@ -320,7 +316,6 @@
     background: var(--emerald-bg);
   }
 
-  /* Interactive Terminal Card */
   .terminal-wrap {
     position: relative;
   }
@@ -498,7 +493,6 @@
     border-color: rgba(192, 170, 255, 0.46);
   }
 
-  /* Architectural hairline grids (no nested rounded cards) */
   .section-eyebrow {
     font-family: var(--font-mono);
     font-size: 0.74rem;
@@ -580,7 +574,6 @@
     transform: translateX(3px);
   }
 
-  /* CTA Band */
   .cta-band {
     position: relative;
     overflow: hidden;
@@ -592,7 +585,6 @@
     border-bottom: 1px solid rgba(192, 170, 255, 0.14);
   }
 
-  /* Footer */
   .site-footer {
     position: relative;
     margin-top: 5rem;
