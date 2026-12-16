@@ -2,7 +2,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 from pydantic import TypeAdapter
@@ -166,29 +166,27 @@ def scan_edited_files(
     )
 
 
-def find_new_stop_findings(
+def scan_changed_files(
     *,
     directory: Path,
     session: str,
     started: float,
-    include_notes: bool,
     min_severity: Severity | None = None,
-) -> list[str]:
+) -> StepResult:
     """The changed files' findings not yet reported in this session."""
     config = resolve_hook_config(directory)
     if config is None or (config.git_root is None and config.file is None):
-        return []
+        return StepResult(ok=True)
     scan = lint_within_budget(config=config, arguments=["--changed"], started=started)
     filtered = filter_scan_result(
         scan, min_severity=min_severity or config.values.hooks.stop_severity
     )
-    deduplicated = deduplicate_scan(
+    return deduplicate_scan(
         root=config.root,
         session=session,
         scan=filtered,
         scanned_files=None,
     )
-    return format_findings([deduplicated], include_notes=include_notes)
 
 
 def group_paths_by_project(
@@ -211,25 +209,19 @@ def group_paths_by_project(
     return projects
 
 
-def find_post_edit_findings(
+def scan_edited_projects(
     *,
     payload: HookPayload,
     started: float,
-    include_notes: bool,
     min_severity: Severity | None = None,
-) -> list[str]:
+) -> Iterator[StepResult]:
     directory = payload.resolve_directory()
     projects = group_paths_by_project(directory, payload.list_edited_paths(directory))
-    return format_findings(
-        (
-            scan_edited_files(
-                root=root,
-                edited=paths,
-                session=payload.session_id,
-                started=started,
-                min_severity=min_severity,
-            )
-            for root, paths in projects.items()
-        ),
-        include_notes=include_notes,
-    )
+    for root, paths in projects.items():
+        yield scan_edited_files(
+            root=root,
+            edited=paths,
+            session=payload.session_id,
+            started=started,
+            min_severity=min_severity,
+        )

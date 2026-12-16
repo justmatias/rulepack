@@ -9,9 +9,11 @@ from typing import get_args
 from rulepack.config import Severity
 from rulepack.hook import (
     HookPayload,
-    find_new_stop_findings,
-    find_post_edit_findings,
+    format_findings,
+    scan_changed_files,
+    scan_edited_projects,
 )
+from rulepack.lint import StepResult
 
 from .options import OPERATIONAL_ERRORS
 
@@ -49,31 +51,34 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     arguments = parser.parse_args(argv)
+    scans: list[StepResult] = []
     try:
         payload = HookPayload.model_validate_json(sys.stdin.read())
         if arguments.event == "post-edit":
-            findings = find_post_edit_findings(
-                payload=payload,
-                started=started,
-                include_notes=arguments.notes,
-                min_severity=arguments.min_severity,
+            # extend retains completed scans if a later project raises.
+            scans.extend(
+                scan_edited_projects(
+                    payload=payload,
+                    started=started,
+                    min_severity=arguments.min_severity,
+                )
             )
-        elif payload.is_stop_continuation():
-            findings = []
-        else:
-            findings = find_new_stop_findings(
-                directory=payload.resolve_directory(),
-                session=payload.session_id,
-                started=started,
-                include_notes=arguments.notes,
-                min_severity=arguments.min_severity,
+        elif not payload.is_stop_continuation():
+            scans.append(
+                scan_changed_files(
+                    directory=payload.resolve_directory(),
+                    session=payload.session_id,
+                    started=started,
+                    min_severity=arguments.min_severity,
+                )
             )
     except subprocess.TimeoutExpired:
-        logger.warning("rulepack hook: timed out (time budget exhausted)")
-        return HookExit.QUIET
+        logger.warning(
+            "rulepack hook: scan incomplete: timed out (time budget exhausted)"
+        )
     except HOOK_ERRORS as error:
-        logger.warning("rulepack hook: %s", error)
-        return HookExit.QUIET
+        logger.warning("rulepack hook: scan incomplete: %s", error)
+    findings = format_findings(scans, include_notes=arguments.notes)
     if not findings:
         return HookExit.QUIET
     sys.stderr.write("\n".join(findings) + "\n")
