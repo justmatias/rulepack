@@ -22,6 +22,7 @@ from rulepack.utils import measure_phase
 from .dispatcher import OPERATIONAL_ERRORS
 from .options import add_output_flags
 from .report import report_results
+from .runtime_settings import check_runtime_settings
 
 logger = logging.getLogger(__name__)
 
@@ -138,6 +139,9 @@ def main(
 ) -> int:
     arguments = parse_arguments(argv)
     try:
+        if __name__ == "__main__":
+            # The hook runs this module directly, past the dispatcher's check.
+            check_runtime_settings()
         run = build_run(arguments, start)
         if run.sarif_path is not None:
             validate_sarif_destination(
