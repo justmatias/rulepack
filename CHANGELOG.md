@@ -2,6 +2,50 @@
 
 <!-- version list -->
 
+## v0.34.0 (2026-12-16)
+
+### Bug Fixes
+
+- **hook**: Normalize backslashes in relative file keys on POSIX
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+### Features
+
+- **hook**: Deduplicate individual findings across edits and stops
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+### Refactoring
+
+- **hook**: Address diff-review and lean-review findings
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+- **hook**: Simplify session state reconciliation
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+### Testing
+
+- **hook**: Extract setup fixtures and use polyfactory
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+- **hook**: Infer FindingFactory model and extract finding fixtures
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+- **hook**: Pass warning severity to post-edit deduplication tests
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+
 ## v0.33.1 (2026-12-16)
 
 ### Bug Fixes
