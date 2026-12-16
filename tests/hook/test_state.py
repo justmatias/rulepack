@@ -1,13 +1,14 @@
+from collections.abc import Callable
 from pathlib import Path
 
 from rulepack.engine import Finding
 from rulepack.hook import (
+    ReconciledFindings,
     SessionState,
     find_session_state_path,
     load_session_state,
     normalize_file_key,
     prune_session_states,
-    reconcile_findings,
     save_session_state,
 )
 from rulepack.hook.state import (
@@ -19,214 +20,104 @@ from rulepack.hook.state import (
 from .conftest import SessionStateFactory
 
 
-def test_reconcile_emits_only_new_findings_when_findings_change_across_edits(
-    *, tmp_path: Path, three_findings: list[Finding], scanned_service_file: set[str]
+def test_reconcile_emits_only_new_findings_when_the_set_changes(
+    scan_session: Callable[..., ReconciledFindings], three_findings: list[Finding]
 ) -> None:
-    finding_a, finding_b, finding_c = three_findings
+    a, b, c = three_findings
+    assert scan_session(findings=[a, b]).new_findings == [a, b]
+    assert scan_session(findings=[a, b, c]).new_findings == [c]
+    assert scan_session(findings=[a, c]).new_findings == []
+    assert scan_session(findings=[a, b, c]).new_findings == [b]
 
-    step_1 = reconcile_findings(
-        state=SessionState(),
-        findings=[finding_a, finding_b],
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-    )
-    step_2 = reconcile_findings(
-        state=step_1.state,
-        findings=[finding_a, finding_b, finding_c],
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-    )
-    step_3 = reconcile_findings(
-        state=step_2.state,
-        findings=[finding_a, finding_c],
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-    )
-    step_4 = reconcile_findings(
-        state=step_3.state,
-        findings=[finding_a, finding_b, finding_c],
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-    )
-    stop = reconcile_findings(
-        state=step_4.state,
-        findings=[finding_a, finding_b, finding_c],
-        root=tmp_path,
-        scanned_files=None,
-    )
 
-    assert [f.rule for f in step_1.new_findings] == ["rule-a", "rule-b"]
-    assert [f.rule for f in step_2.new_findings] == ["rule-c"]
-    assert step_3.new_findings == []
-    assert [f.rule for f in step_4.new_findings] == ["rule-b"]
-    assert stop.new_findings == []
+def test_reconcile_reports_earlier_match_when_inserted(
+    *,
+    tmp_path: Path,
+    base_finding: Finding,
+    scan_session: Callable[..., ReconciledFindings],
+) -> None:
+    source = tmp_path / "a.py"
+    source.write_text("first()\nsecond()\n", encoding="utf-8")
+    first = base_finding.model_copy(
+        update={"file": "a.py", "column": 1, "end_line": None, "end_column": None}
+    )
+    second = first.model_copy(update={"line": 2})
+    assert scan_session(findings=[second]).new_findings == [second]
+    assert scan_session(findings=[first, second]).new_findings == [first]
+
+
+def test_reconcile_distinguishes_matches_when_one_changes_on_the_same_line(
+    *,
+    tmp_path: Path,
+    base_finding: Finding,
+    scan_session: Callable[..., ReconciledFindings],
+) -> None:
+    source = tmp_path / "a.py"
+    source.write_text("a(); a()", encoding="utf-8")
+    first = base_finding.model_copy(
+        update={"file": "a.py", "column": 1, "end_line": 1, "end_column": 4}
+    )
+    second = first.model_copy(update={"column": 6, "end_column": 9})
+    assert scan_session(findings=[first, second]).new_findings == [first, second]
+    source.write_text("b(); a()", encoding="utf-8")
+    assert scan_session(findings=[first, second]).new_findings == [first]
 
 
 def test_reconcile_suppresses_finding_when_lines_shift(
-    *, tmp_path: Path, base_finding: Finding, scanned_service_file: set[str]
+    scan_session: Callable[..., ReconciledFindings], base_finding: Finding
 ) -> None:
-    first = reconcile_findings(
-        state=SessionState(),
-        findings=[base_finding],
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-    )
-    shifted = reconcile_findings(
-        state=first.state,
-        findings=[base_finding.model_copy(update={"line": 15})],
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-    )
-
-    assert len(first.new_findings) == 1
-    assert shifted.new_findings == []
+    assert scan_session(findings=[base_finding]).new_findings == [base_finding]
+    shifted = base_finding.model_copy(update={"line": 15})
+    assert scan_session(findings=[shifted]).new_findings == []
 
 
-def test_reconcile_tracks_occurrences_when_findings_are_identical(
-    *, tmp_path: Path, base_finding: Finding, scanned_service_file: set[str]
+def test_reconcile_tracks_identical_occurrences_when_ten_findings_persist_across_eight_edits(
+    scan_session: Callable[..., ReconciledFindings], base_finding: Finding
 ) -> None:
-    second_occurrence = base_finding.model_copy(update={"line": 2})
-    third_occurrence = base_finding.model_copy(update={"line": 3})
-
-    initial = reconcile_findings(
-        state=SessionState(),
-        findings=[base_finding, second_occurrence],
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-    )
-    fixed_one = reconcile_findings(
-        state=initial.state,
-        findings=[second_occurrence],
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-    )
-    reintroduced = reconcile_findings(
-        state=fixed_one.state,
-        findings=[second_occurrence, third_occurrence],
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-    )
-
-    assert len(initial.new_findings) == 2
-    assert fixed_one.new_findings == []
-    assert reintroduced.new_findings == [third_occurrence]
-
-
-def test_reconcile_suppresses_seven_repeats_when_ten_findings_persist_across_eight_edits(
-    *, tmp_path: Path, base_finding: Finding, scanned_service_file: set[str]
-) -> None:
-    ten_findings = [
-        base_finding.model_copy(update={"line": index}) for index in range(1, 11)
-    ]
-    state = SessionState()
-    emitted_counts: list[int] = []
-    for _ in range(8):
-        reconciled = reconcile_findings(
-            state=state,
-            findings=ten_findings,
-            root=tmp_path,
-            scanned_files=scanned_service_file,
-        )
-        state = reconciled.state
-        emitted_counts.append(len(reconciled.new_findings))
-
-    after_fix = reconcile_findings(
-        state=state,
-        findings=ten_findings[:-1],
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-    )
-    after_reintroduce = reconcile_findings(
-        state=after_fix.state,
-        findings=ten_findings,
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-    )
-
-    assert emitted_counts == [10, 0, 0, 0, 0, 0, 0, 0]
-    assert after_fix.new_findings == []
-    assert len(after_reintroduce.new_findings) == 1
+    ten = [base_finding.model_copy(update={"line": index}) for index in range(1, 11)]
+    assert scan_session(findings=ten).new_findings == ten
+    for _ in range(7):
+        assert scan_session(findings=ten).new_findings == []
+    assert scan_session(findings=ten[:4] + ten[5:]).new_findings == []
+    assert scan_session(findings=ten).new_findings == [ten[4]]
 
 
 def test_reconcile_preserves_unscanned_files_when_scan_is_partial(
-    tmp_path: Path, two_file_findings: tuple[Finding, Finding]
+    scan_session: Callable[..., ReconciledFindings],
+    two_file_findings: tuple[Finding, Finding],
 ) -> None:
-    finding_a, finding_b = two_file_findings
-
-    step_a = reconcile_findings(
-        state=SessionState(),
-        findings=[finding_a],
-        root=tmp_path,
-        scanned_files={"a.py"},
-    )
-    step_b = reconcile_findings(
-        state=step_a.state,
-        findings=[finding_b],
-        root=tmp_path,
-        scanned_files={"b.py"},
-    )
-    clean_b = reconcile_findings(
-        state=step_b.state,
-        findings=[],
-        root=tmp_path,
-        scanned_files={"b.py"},
-    )
-
-    assert "a.py" in clean_b.state.files
-    assert "b.py" not in clean_b.state.files
+    a, b = two_file_findings
+    assert scan_session(findings=[a], files={"a.py"}).new_findings == [a]
+    assert scan_session(findings=[b], files={"b.py"}).new_findings == [b]
+    assert scan_session(findings=[], files={"b.py"}).state.files.keys() == {"a.py"}
+    assert scan_session(findings=[a, b]).new_findings == [b]
 
 
 def test_reconcile_leaves_findings_undelivered_when_truncated(
-    *, tmp_path: Path, three_findings: list[Finding], scanned_service_file: set[str]
+    scan_session: Callable[..., ReconciledFindings], three_findings: list[Finding]
 ) -> None:
-    none = reconcile_findings(
-        state=SessionState(),
-        findings=three_findings,
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-        max_delivered=0,
-    )
-    first = reconcile_findings(
-        state=none.state,
-        findings=three_findings,
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-        max_delivered=2,
-    )
-    second = reconcile_findings(
-        state=first.state,
-        findings=three_findings,
-        root=tmp_path,
-        scanned_files=scanned_service_file,
-    )
-
+    none = scan_session(findings=three_findings, limit=0)
     assert none.new_findings == []
     assert none.state == SessionState()
-    assert [f.rule for f in first.new_findings] == ["rule-a", "rule-b"]
-    assert [f.rule for f in second.new_findings] == ["rule-c"]
+    assert (
+        scan_session(findings=three_findings, limit=2).new_findings
+        == three_findings[:2]
+    )
+    assert scan_session(findings=three_findings).new_findings == three_findings[2:]
 
 
 def test_reconcile_bounds_state_when_limits_are_exceeded(
     *,
-    tmp_path: Path,
+    scan_session: Callable[..., ReconciledFindings],
     excess_file_findings: list[Finding],
     excess_session_findings: list[Finding],
 ) -> None:
-    per_file = reconcile_findings(
-        state=SessionState(),
-        findings=excess_file_findings,
-        root=tmp_path,
-        scanned_files={"big.py"},
-    )
+    per_file = scan_session(findings=excess_file_findings)
     assert len(per_file.state.files["big.py"]) == MAX_FINDINGS_PER_FILE
-
-    per_session = reconcile_findings(
-        state=SessionState(),
-        findings=excess_session_findings,
-        root=tmp_path,
-        scanned_files=None,
+    assert (
+        len(scan_session(findings=excess_session_findings).state.files)
+        == MAX_TRACKED_FILES
     )
-    assert len(per_session.state.files) == MAX_TRACKED_FILES
 
 
 def test_normalize_file_key_resolves_paths_when_relative_or_absolute(

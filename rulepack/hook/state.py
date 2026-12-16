@@ -1,14 +1,19 @@
 import contextlib
 import hashlib
 import json
+import sqlite3
 import tempfile
-from collections import defaultdict
+from collections import Counter, defaultdict
+from collections.abc import Generator, Iterator
 from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
 
+from rulepack.config import Severity
 from rulepack.engine import Finding
 from rulepack.utils import write_text_atomically
+
+from .policy import meets_severity
 
 STATE_FILE_PREFIX = "rulepack-hook-state-"
 MAX_TRACKED_FILES = 256
@@ -48,50 +53,73 @@ def normalize_file_key(path: str | Path, *, root: Path) -> str:
     return candidate.as_posix().replace("\\", "/")
 
 
-def reconcile_findings(
+def compute_finding_key(finding: Finding, lines: list[str]) -> str:
+    source = lines[finding.line - 1 : finding.end_line or finding.line]
+    if source and finding.column and finding.end_column:
+        source[-1] = source[-1][: finding.end_column - 1]
+        source[0] = source[0][finding.column - 1 :]
+    identity = (finding.rule, finding.message, finding.column, source)
+    return hashlib.blake2s(json.dumps(identity).encode(), digest_size=16).hexdigest()
+
+
+def match_occurrences(
+    *, path: Path, findings: list[Finding], previous: dict[str, int]
+) -> Iterator[tuple[str, Finding, bool]]:
+    """Match unchanged locations first, then allow remaining copies to shift."""
+    lines: list[str] = []
+    with contextlib.suppress(OSError):
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    remaining: Counter[str] = Counter()
+    for key, count in previous.items():
+        remaining[key.partition(":")[0]] += count
+    matches = [
+        (f"{compute_finding_key(finding, lines)}:{finding.line}", finding)
+        for finding in findings
+    ]
+    for key, finding in sorted(matches, key=lambda item: item[0] not in previous):
+        identity = key.partition(":")[0]
+        yield key, finding, remaining[identity] > 0
+        remaining[identity] -= 1
+
+
+def reconcile_findings(  # pylint: disable=too-many-arguments
     *,
     state: SessionState,
     findings: list[Finding],
     root: Path,
     scanned_files: set[str] | None,
+    min_severity: Severity | None = None,
     max_delivered: int | None = None,
 ) -> ReconciledFindings:
     """Emit undelivered findings and reconcile counts only for scanned files."""
-    grouped: dict[str, dict[str, list[Finding]]] = defaultdict(
-        lambda: defaultdict(list)
-    )
+    grouped: dict[str, list[Finding]] = defaultdict(list)
     for finding in sorted(
-        findings,
-        key=lambda f: (f.line, f.column or 0, f.end_line or 0, f.end_column or 0),
+        findings, key=lambda f: (f.rule or "", f.message or "", f.line, f.column or 0)
     ):
-        file_key = normalize_file_key(finding.file or "", root=root)
-        finding_key = json.dumps(
-            [finding.rule or "", finding.message or ""], separators=(",", ":")
-        )
-        grouped[file_key][finding_key].append(finding)
+        grouped[normalize_file_key(finding.file or "", root=root)].append(finding)
 
-    next_files = (
-        {
-            path: dict(counts)
-            for path, counts in state.files.items()
-            if path not in scanned_files
-        }
-        if scanned_files is not None
-        else {}
-    )
+    next_files = {
+        path: counts
+        for path, counts in state.files.items()
+        if scanned_files is not None and path not in scanned_files
+    }
     new_findings: list[Finding] = []
-    for file_key in sorted(grouped):
-        updated: dict[str, int] = {}
-        for finding_key, occurrences in sorted(grouped[file_key].items()):
-            reported = state.files.get(file_key, {}).get(finding_key, 0)
-            delivered = occurrences[reported:]
-            if max_delivered is not None:
-                delivered = delivered[: max(0, max_delivered - len(new_findings))]
-            new_findings.extend(delivered)
-            if reported or delivered:
-                updated[finding_key] = min(len(occurrences), reported) + len(delivered)
+    for path, matches in sorted(grouped.items()):
+        updated: Counter[str] = Counter()
+        for key, finding, reported in match_occurrences(
+            path=root / path, findings=matches, previous=state.files.get(path, {})
+        ):
+            if not reported:
+                if min_severity and not meets_severity(
+                    finding, min_severity=min_severity
+                ):
+                    continue
+                if max_delivered is not None and len(new_findings) >= max_delivered:
+                    continue
+                new_findings.append(finding)
+            updated[key] += 1
         if updated:
-            next_files[file_key] = dict(list(updated.items())[-MAX_FINDINGS_PER_FILE:])
+            next_files[path] = dict(list(updated.items())[-MAX_FINDINGS_PER_FILE:])
 
     return ReconciledFindings(
         state=SessionState(files=dict(list(next_files.items())[-MAX_TRACKED_FILES:])),
@@ -105,6 +133,18 @@ def find_session_state_path(*, root: Path, session: str) -> Path:
         json.dumps([str(root.resolve()), session]).encode("utf-8")
     ).hexdigest()
     return Path(tempfile.gettempdir()) / f"{STATE_FILE_PREFIX}{key}.json"
+
+
+@contextlib.contextmanager
+def lock_session_states(
+    directory: Path, *, timeout: float
+) -> Generator[None, None, None]:
+    """Use SQLite's cross-process writer lock for updates and pruning."""
+    with contextlib.closing(
+        sqlite3.connect(directory / "rulepack-hook.lock", timeout=timeout)
+    ) as lock:
+        lock.execute("BEGIN IMMEDIATE")
+        yield
 
 
 def load_session_state(path: Path) -> SessionState:

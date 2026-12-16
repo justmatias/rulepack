@@ -1,4 +1,5 @@
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -7,7 +8,7 @@ from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.config import Severity
 from rulepack.engine import Finding
-from rulepack.hook import SessionState
+from rulepack.hook import ReconciledFindings, SessionState, reconcile_findings
 from rulepack.hook.state import (
     MAX_FINDINGS_PER_FILE,
     MAX_TRACKED_FILES,
@@ -22,8 +23,27 @@ class SessionStateFactory(ModelFactory[SessionState]):
 
 
 @pytest.fixture
-def scanned_service_file() -> set[str]:
-    return {"src/service.py"}
+def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
+    state = SessionState()
+
+    def run(
+        *,
+        findings: list[Finding],
+        files: set[str] | None = None,
+        limit: int | None = None,
+    ) -> ReconciledFindings:
+        nonlocal state
+        result = reconcile_findings(
+            root=tmp_path,
+            state=state,
+            findings=findings,
+            scanned_files=files,
+            max_delivered=limit,
+        )
+        state = result.state
+        return result
+
+    return run
 
 
 @pytest.fixture

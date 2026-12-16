@@ -1,6 +1,7 @@
 from .payload import HookPayload
 from .policy import filter_scan_result, meets_severity
 from .runner import (
+    HookScan,
     format_findings,
     lint_within_budget,
     scan_changed_files,
@@ -19,6 +20,7 @@ from .state import (
 
 __all__ = [
     "HookPayload",
+    "HookScan",
     "ReconciledFindings",
     "SessionState",
     "filter_scan_result",
