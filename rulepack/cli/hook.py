@@ -47,7 +47,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         harness = select_harness(sys.stdin.read(), arguments.event)
         payload = harness.normalize(arguments.event)
-        scans.extend(runner.scan(payload))
+        scans.extend(
+            item
+            for item in runner.scan(payload)
+            if harness.report_errors or not item.scan.has_engine_error()
+        )
     except subprocess.TimeoutExpired:
         logger.warning(
             "rulepack hook: scan incomplete: timed out (time budget exhausted)"
