@@ -1,5 +1,3 @@
-import hashlib
-import json
 import subprocess
 import sys
 import tempfile
@@ -19,10 +17,17 @@ from rulepack.config import (
 from rulepack.engine import Finding
 from rulepack.lint import OutputFormat, StepResult, select_files
 from rulepack.rules import find_user_rules
-from rulepack.utils import TIMING_PREFIX, Settings, write_text_atomically
+from rulepack.utils import TIMING_PREFIX, Settings
 
 from .payload import HookPayload
 from .policy import filter_scan_result
+from .state import (
+    find_session_state_path,
+    load_session_state,
+    normalize_file_key,
+    reconcile_findings,
+    save_session_state,
+)
 
 
 def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
@@ -111,10 +116,33 @@ def lint_within_budget(
     return run_lint(root=config.root, arguments=arguments, timeout=remaining)
 
 
+def deduplicate_scan(
+    *,
+    root: Path,
+    session: str,
+    scan: StepResult,
+    scanned_files: set[str] | None,
+) -> StepResult:
+    """Suppress findings already reported in this session and reconcile scanned files."""
+    if not session.strip() or scan.messages or (not scan.ok and not scan.findings):
+        return scan
+    state_path = find_session_state_path(root=root, session=session)
+    state = load_session_state(state_path)
+    reconciled = reconcile_findings(
+        state=state,
+        findings=scan.findings,
+        root=root,
+        scanned_files=scanned_files,
+    )
+    save_session_state(path=state_path, state=reconciled.state)
+    return StepResult(ok=not reconciled.new_findings, findings=reconciled.new_findings)
+
+
 def scan_edited_files(
     *,
     root: Path,
     edited: list[Path],
+    session: str,
     started: float,
     min_severity: Severity | None = None,
 ) -> StepResult:
@@ -126,15 +154,16 @@ def scan_edited_files(
         return StepResult(ok=True)
     arguments = ["--files", *[str(path) for path in files]]
     scan = lint_within_budget(config=config, arguments=arguments, started=started)
-    return filter_scan_result(
+    filtered = filter_scan_result(
         scan, min_severity=min_severity or config.values.hooks.post_edit_severity
     )
-
-
-def find_stop_marker_path(root: Path, session: str) -> Path:
-    """The temp file that holds the digest of the findings a session's stop reported."""
-    key = hashlib.sha256(json.dumps([str(root), session]).encode()).hexdigest()
-    return Path(tempfile.gettempdir()) / f"rulepack-stop-{key}"
+    scanned_files = {normalize_file_key(path, root=config.root) for path in files}
+    return deduplicate_scan(
+        root=config.root,
+        session=session,
+        scan=filtered,
+        scanned_files=scanned_files,
+    )
 
 
 def find_new_stop_findings(
@@ -145,7 +174,7 @@ def find_new_stop_findings(
     include_notes: bool,
     min_severity: Severity | None = None,
 ) -> list[str]:
-    """The changed files' findings, unless this session's last stop reported them."""
+    """The changed files' findings not yet reported in this session."""
     config = resolve_hook_config(directory)
     if config is None or (config.git_root is None and config.file is None):
         return []
@@ -153,16 +182,13 @@ def find_new_stop_findings(
     filtered = filter_scan_result(
         scan, min_severity=min_severity or config.values.hooks.stop_severity
     )
-    findings = format_findings([filtered], include_notes=include_notes)
-    marker = find_stop_marker_path(config.root, session)
-    if not findings:
-        marker.unlink(missing_ok=True)
-        return []
-    digest = hashlib.sha256(json.dumps(findings).encode()).hexdigest()
-    if marker.is_file() and marker.read_bytes() == digest.encode():
-        return []
-    write_text_atomically(path=marker, text=digest)
-    return findings
+    deduplicated = deduplicate_scan(
+        root=config.root,
+        session=session,
+        scan=filtered,
+        scanned_files=None,
+    )
+    return format_findings([deduplicated], include_notes=include_notes)
 
 
 def group_paths_by_project(
@@ -199,6 +225,7 @@ def find_post_edit_findings(
             scan_edited_files(
                 root=root,
                 edited=paths,
+                session=payload.session_id,
                 started=started,
                 min_severity=min_severity,
             )

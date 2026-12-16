@@ -193,3 +193,47 @@ def _write_low_severity_target(
     (lint_sandbox / "target.py").write_text(
         "info_call(1)\nhint_call(1)\n", encoding="utf-8"
     )
+
+
+@pytest.fixture
+def _write_sample_eval_rule(lint_sandbox: Path) -> None:
+    (lint_sandbox / "lint" / "rules" / "sample-eval.yml").write_text(
+        "id: sample-eval\n"
+        "language: Python\n"
+        "severity: warning\n"
+        "message: Avoid eval\n"
+        "rule:\n"
+        "  pattern: eval($$$)\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def two_warning_target(lint_sandbox: Path) -> Path:
+    target = lint_sandbox / "target.py"
+    target.write_text("print(1)\nprint(2)\n", encoding="utf-8")
+    return target
+
+
+@pytest.fixture
+def _write_two_warning_files(lint_sandbox: Path) -> None:
+    (lint_sandbox / "a.py").write_text("print(1)\n", encoding="utf-8")
+    (lint_sandbox / "b.py").write_text("print(2)\n", encoding="utf-8")
+
+
+@pytest.fixture
+def run_session_post_edit(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    def run(
+        *, session_id: str, file_path: str = "target.py"
+    ) -> subprocess.CompletedProcess[str]:
+        return run_hook(
+            repository=lint_sandbox,
+            event="post-edit",
+            min_severity="warning",
+            session_id=session_id,
+            tool_input={"file_path": file_path},
+        )
+
+    return run
