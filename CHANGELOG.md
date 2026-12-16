@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v0.36.1 (2026-12-16)
+
+### Bug Fixes
+
+- **test**: Reject an empty step selection ([#484](https://github.com/justmatias/rulepack/pull/484),
+  [`a6157ae`](https://github.com/justmatias/rulepack/commit/a6157ae56b8dd2292c0c2374d5871c91f8387173))
+
+
 ## v0.36.0 (2026-12-16)
 
 ### Features
