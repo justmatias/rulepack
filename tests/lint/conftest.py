@@ -4,6 +4,7 @@ import pytest
 
 from rulepack.engine import Finding
 from tests import init_git_repository, run_git
+from tests.conftest import FindingFactory
 
 
 @pytest.fixture
@@ -31,7 +32,7 @@ def _commit_unrelated_history(feature_repository: Path) -> None:
 
 
 @pytest.fixture(params=["error", "warning", "info", "hint"])
-def finding_at_each_severity(request: pytest.FixtureRequest) -> Finding:
-    return Finding(
-        file="target.py", line=1, rule="sample", severity=request.param, message="m"
-    )
+def finding_at_each_severity(
+    request: pytest.FixtureRequest, finding_factory: type[FindingFactory]
+) -> Finding:
+    return finding_factory.build(severity=request.param)

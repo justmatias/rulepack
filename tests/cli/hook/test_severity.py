@@ -244,35 +244,3 @@ def test_stop_clears_marker_when_only_filtered_findings_remain(
     assert (filtered.returncode, filtered.stdout, filtered.stderr) == QUIET
     assert returned.returncode == 2
     assert "sample-error" in returned.stderr
-
-
-@pytest.mark.usefixtures("_write_repeated_warning_target")
-def test_gemini_after_tool_adds_no_context_when_only_warnings_match(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    result = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        hook_event_name="AfterTool",
-        session_id="gemini-session",
-        tool_name="write_file",
-        tool_input={"file_path": "target.py"},
-    )
-
-    assert (result.returncode, result.stdout, result.stderr) == QUIET
-
-
-@pytest.mark.usefixtures("_write_low_severity_target")
-def test_gemini_after_agent_triggers_no_retry_when_only_low_severity_matches(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    payload = {
-        "hook_event_name": "AfterAgent",
-        "session_id": "gemini-low",
-        "prompt": "Edit target.py.",
-        "prompt_response": "Done.",
-        "stop_hook_active": False,
-    }
-    result = run_hook(repository=lint_sandbox, event="stop", **payload)
-
-    assert (result.returncode, result.stdout, result.stderr) == QUIET

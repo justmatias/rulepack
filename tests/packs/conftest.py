@@ -4,12 +4,25 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from polyfactory.factories.pydantic_factory import ModelFactory
+from polyfactory.pytest_plugin import register_fixture
 
+from rulepack.packs import LockEntry, Pack
 from rulepack.utils import Settings
 from tests import publish_source, read_head_commit, run_git, write_source
 from tests.conftest import BROKEN_LISTED_PACKS
 
 from .helpers import UnbuildablePack, append_git_sources, clear_selection, read_pin
+
+
+@register_fixture
+class LockEntryFactory(ModelFactory[LockEntry]):
+    ref = "main"
+
+
+@register_fixture
+class PackFactory(ModelFactory[Pack]):
+    pass
 
 
 @pytest.fixture

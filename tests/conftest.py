@@ -9,8 +9,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from polyfactory.factories.pydantic_factory import ModelFactory
+from polyfactory.pytest_plugin import register_fixture
 
 from rulepack import cli
+from rulepack.engine import Finding
 from tests.packs import UnbuildablePack
 
 from .helpers import (
@@ -25,6 +28,12 @@ from .helpers import (
 )
 
 SAMPLE_PACKS = {"python-core": ["sample-error"]}
+
+
+@register_fixture
+class FindingFactory(ModelFactory[Finding]):
+    file = "src/service.py"
+    severity = "warning"
 
 
 @pytest.fixture(scope="session")
