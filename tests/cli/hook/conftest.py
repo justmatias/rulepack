@@ -319,11 +319,24 @@ def _block_session_lock(tmp_path: Path) -> None:
         ),
         (
             {
-                "hook_event_name": "afterFileEdit",
-                "file_path": "target.py",
+                "hook_event_name": "postToolUse",
+                "tool_name": "StrReplace",
+                "tool_input": {
+                    "path": "target.py",
+                    "old_string": "old",
+                    "new_string": "new",
+                },
                 "conversation_id": "cursor",
+                "generation_id": "cursor-generation",
+                "cursor_version": "3.34.23",
             },
-            {"hook_event_name": "stop", "conversation_id": "cursor"},
+            {
+                "hook_event_name": "stop",
+                "conversation_id": "cursor",
+                "generation_id": "cursor-generation",
+                "cursor_version": "3.34.23",
+                "status": "completed",
+            },
             {"loop_count": 1},
         ),
     ],

@@ -68,21 +68,24 @@ Codex runs a project's hooks only after you trust them: review them with `/hooks
 
 ## Cursor
 
-Add the hooks to `.cursor/hooks.json`:
+Add the hooks to `.cursor/hooks.json`. Cursor 3.34.23 does not pass a hook's stderr or exit code 2 to the agent, and `afterFileEdit` has no response field the agent reads. That scan does not update session history, so `stop` still reports the findings. `postToolUse` injects `additional_context` from JSON on stdout. `stop` submits `followup_message` as the next user message. Both exit 0.
+
+`conversation_id` identifies the chat. When `session_id` is missing, rulepack uses `conversation_id`, so post-edit and stop share one history. `generation_id` changes on every user message and is not that key.
 
 ```json
 {
   "version": 1,
   "hooks": {
-    "afterFileEdit": [{ "command": "rulepack hook post-edit" }],
+    "postToolUse": [
+      {
+        "command": "rulepack hook post-edit",
+        "matcher": "Write|StrReplace|search_replace"
+      }
+    ],
     "stop": [{ "command": "rulepack hook stop" }]
   }
 }
 ```
-
-:::caution
-Cursor runs both hooks, but its hooks documentation doesn't say it passes a hook's stderr to the agent, so the agent may not see the findings. When `session_id` is absent, rulepack uses `conversation_id` if supplied. Sharing that ID across edits and stops has only been tested with example payloads.
-:::
 
 ## When hooks run
 
@@ -92,11 +95,13 @@ Cursor runs both hooks, but its hooks documentation doesn't say it passes a hook
 | Case | Exit code | Output |
 | --- | --- | --- |
 | Clean scan or only filtered severities | `0` | Prints nothing. |
-| Completed scan with reportable rule findings | `2` | Writes formatted findings to stderr. |
-| Completed scan with an engine error, such as a broken rule | `2` | Writes diagnostics to stderr. |
+| Cursor `postToolUse` with findings or engine errors | `0` | `additional_context` JSON on stdout. |
+| Cursor `stop` with findings or engine errors | `0` | `followup_message` JSON on stdout. |
+| Claude Code or Codex scan with reportable rule findings | `2` | Writes formatted findings to stderr. |
+| Claude Code or Codex scan with an engine error, such as a broken rule | `2` | Writes diagnostics to stderr. |
 | `stop` continuation (`stop_hook_active` is `true`, or `loop_count` > `0`) | `0` | Exits silently without scanning, limiting automatic stop corrections to one pass per turn. |
 | All findings already reported in this session | `0` | Suppresses the repeated report. |
-| A later project times out or fails during `post-edit` after a completed project has reportable findings or diagnostics | `2` | Warns that the scan is incomplete and prints the completed results to stderr. |
+| A later project times out or fails during `post-edit` after a completed project has reportable findings or diagnostics | `2` for Claude Code and Codex, `0` for Cursor | Warns that the scan is incomplete and delivers the completed results through that harness's report. |
 | The session lock cannot be acquired | `0` | Warns on stderr and skips the entire report, including completed projects, to avoid duplicate delivery. Finding history stays unchanged. |
 | Timeout or failure with no reportable results (invalid payload, missing pack, or configuration error) | `0` | Warns on stderr and lets the agent continue without changing finding history. |
 

@@ -95,8 +95,9 @@ packs. Keep validation in `build_packs` so selection and
    into a `HookInput`. Each [provider](rulepack/hook/harnesses/providers/) has its own
    module. Claude Code and Codex inherit the same
    response from `Harness` because their stop payloads can be indistinguishable.
-   Cursor can use
-   a conversation ID.
+   Cursor reports through `additional_context` after a tool and
+   `followup_message` on stop, and uses `conversation_id` when `session_id`
+   is absent. An `afterFileEdit` scan does not store that history.
 2. [HookRunner.scan](rulepack/hook/runner.py) yields one scan per edited project
    or scans changed files on a fresh stop. Each timeout counts from the same
    start. The CLI keeps completed scans if a later one fails.
@@ -113,8 +114,8 @@ packs. Keep validation in `build_packs` so selection and
 
 [Sanitized CLI cases](tests/cli/hook/test_harnesses.py) replay representative
 payloads and check process output, history and continuation suppression.
-They are synthetic examples. Live Cursor feedback and conversation identity
-remain open in [#128](https://github.com/justmatias/rulepack/issues/128).
+They are synthetic examples. Cursor cases use the post-tool and stop fields
+Cursor 3.34.23 reads.
 
 ## Tests and compatibility
 
