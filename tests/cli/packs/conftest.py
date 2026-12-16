@@ -95,6 +95,11 @@ def named_update_arguments(request: pytest.FixtureRequest) -> list[str]:
     return request.param
 
 
+@pytest.fixture(params=[["other"], ["--dry-run", "other"]], ids=" ".join)
+def unknown_source_update_arguments(request: pytest.FixtureRequest) -> list[str]:
+    return request.param
+
+
 @pytest.fixture
 def run_pin_moving_command(
     *,

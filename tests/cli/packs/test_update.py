@@ -38,16 +38,23 @@ def test_update_moves_the_pin_when_the_branch_has_a_new_commit(
 
 
 @pytest.mark.usefixtures("_lock_two_sources")
-def test_update_previews_pin_removals_when_sources_leave_the_config(
+def test_update_preview_matches_the_written_lock_when_pins_move_or_leave(
     *,
     update_case: tuple[list[str], set[str]],
     consumer: Path,
+    source_work: Path,
     read_project_files: Callable[[], list[bytes]],
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     arguments, expected_removals = update_case
+    config = consumer / ".rulepack.toml"
     if "team" in expected_removals:
-        (consumer / ".rulepack.toml").write_text("packs = []\n")
+        config.write_text("packs = []\n")
+    config.write_text(
+        config.read_text() + f'\n[sources.local]\npath = "{source_work.as_posix()}"\n'
+    )
+    (source_work / "notes.md").write_text("# Notes\n", encoding="utf-8")
+    publish_source(source_work, source_work.with_suffix(".git"))
     before = read_project_files()
     pins = tomllib.loads(before[1].decode())["sources"]
     assert set(pins) == {"team", "other"}
@@ -60,12 +67,21 @@ def test_update_previews_pin_removals_when_sources_leave_the_config(
 
     updated = run_rulepack("packs", "update", *arguments, working_directory=consumer)
     assert updated.returncode == 0, updated.stderr
-    remaining = tomllib.loads(read_project_files()[1].decode())["sources"]
-    removed = pins.keys() - remaining.keys()
+    written = tomllib.loads(read_project_files()[1].decode())["sources"]
+    removed = pins.keys() - written.keys()
     assert removed == expected_removals
+    assert "local" not in written
+    moved = [
+        f"{name}: {pins[name]['commit']} -> {pin['commit']}"
+        for name, pin in sorted(written.items())
+        if pin != pins[name]
+    ]
     assert [
-        line for line in preview.stdout.splitlines() if line.endswith("(removed)")
-    ] == [f"{name}: {pins[name]['commit']} -> (removed)" for name in sorted(removed)]
+        line for line in preview.stdout.splitlines() if not line.startswith(" ")
+    ] == [
+        *moved,
+        *(f"{name}: {pins[name]['commit']} -> (removed)" for name in sorted(removed)),
+    ]
 
 
 def test_update_previews_selected_rule_changes_when_the_branch_moves(
@@ -247,15 +263,26 @@ def test_update_preview_fails_when_the_new_commit_has_no_manifest(
     assert read_project_files() == before
 
 
-def test_update_fails_when_the_named_source_is_not_a_git_source(
-    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+def test_update_saves_nothing_when_the_named_source_is_not_a_git_source(
+    *,
+    unknown_source_update_arguments: list[str],
+    locked_consumer: Path,
+    read_project_files: Callable[[], list[bytes]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
+    before = read_project_files()
+
     completed = run_rulepack(
-        "packs", "update", "other", working_directory=locked_consumer
+        "packs",
+        "update",
+        *unknown_source_update_arguments,
+        working_directory=locked_consumer,
     )
 
     assert completed.returncode == 2
     assert "no git source named other" in completed.stderr
+    assert not completed.stdout
+    assert read_project_files() == before
 
 
 def test_update_skips_path_sources_when_no_source_is_named(

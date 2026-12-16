@@ -15,6 +15,7 @@ from rulepack.packs import (
     read_lock,
     remove_packs,
     select_git_sources,
+    update_project_sources,
     upgrade_sources,
 )
 
@@ -111,11 +112,10 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
     if is_update and arguments.dry_run:
         sys.stdout.write(preview_source_updates(config=config, names=arguments.sources))
         return 0
-    update = set(select_git_sources(config, arguments.sources)) if is_update else set()
-    lock = lock_project_sources(
-        config=config,
-        update=update,
-        selected_only=is_update and bool(arguments.sources),
+    lock = (
+        update_project_sources(config=config, names=arguments.sources)
+        if is_update
+        else lock_project_sources(config=config)
     )
     logger.info("packs: locked %d source(s) in %s", len(lock.sources), config.lock_file)
     return 0

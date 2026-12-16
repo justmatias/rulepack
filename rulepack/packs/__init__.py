@@ -12,6 +12,7 @@ from .selection import (
     preview_source_updates,
     remove_packs,
     select_git_sources,
+    update_project_sources,
 )
 from .sources import (
     ALL_PACKS,
@@ -47,6 +48,7 @@ __all__ = [
     "remove_packs",
     "resolve_inside",
     "select_git_sources",
+    "update_project_sources",
     "upgrade_sources",
     "write_lock",
 ]
