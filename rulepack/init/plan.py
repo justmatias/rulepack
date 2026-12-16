@@ -292,8 +292,8 @@ def validate_requested_sources(config: ResolvedConfig, options: InitOptions) -> 
 class InitPlan(StrictModel):
     """Everything init would change, which it previews and then applies."""
 
-    root: Path
-    files: list[PlannedFile]
+    root: Path = Field(description="The repository root init sets up.")
+    files: list[PlannedFile] = Field(description="Each file with its planned action.")
     packs: list[PackReference] = Field(
         description="Packs to add to the selection and lock."
     )

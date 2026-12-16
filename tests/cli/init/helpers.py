@@ -6,18 +6,12 @@ from pydantic import BaseModel, Field
 PLAN_ROW = re.compile(r"^  (?P<action>\S+(?:,? \S+)?) +(?P<path>\S+)$", re.MULTILINE)
 
 
-class InitSetup(BaseModel):
-    """A repository state and the init options to run in it."""
-
-    arguments: tuple[str, ...] = Field(description="The init options, without --yes.")
-
-
 class UnconfirmedRun(BaseModel):
     """A way to run init that must leave the repository as it was."""
 
     flags: tuple[str, ...] = Field(description="Extra init flags.")
     answer: str = Field(description="What the user types at the prompt.")
-    exit_code: int
+    exit_code: int = Field(description="The exit code init returns.")
 
 
 def read_previewed_changes(stderr: str) -> set[str]:
@@ -30,4 +24,9 @@ def read_previewed_changes(stderr: str) -> set[str]:
 
 
 def find_changed_paths(before: dict[str, str], after: dict[str, str]) -> set[str]:
-    return {path for path in after if before.get(path) != after[path]}
+    """The paths created, changed or deleted between two snapshots."""
+    return {
+        path
+        for path in before.keys() | after.keys()
+        if before.get(path) != after.get(path)
+    }

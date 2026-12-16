@@ -8,7 +8,7 @@ import pytest
 from rulepack.cli import init as init_cli
 from tests.init.helpers import EditedFile, TerminalInput, UnusableConfig
 
-from .helpers import InitSetup, UnconfirmedRun
+from .helpers import UnconfirmedRun
 
 
 @pytest.fixture
@@ -95,25 +95,25 @@ def edited_file(request: pytest.FixtureRequest, git_repository: Path) -> EditedF
 
 
 @pytest.fixture(params=["fresh", "existing", "pack-only"])
-def init_setup(
-    *, request: pytest.FixtureRequest, git_repository: Path, source_url: str
-) -> InitSetup:
-    """A repository without a layout, one with files init extends, or one with a source."""
+def init_arguments(
+    *,
+    request: pytest.FixtureRequest,
+    write_config: Callable[..., Path],
+    source_url: str,
+) -> tuple[str, ...]:
+    """Init options for a repo without a layout, one with files to extend, or one
+    with a declared source, after writing that repo's files."""
     if request.param == "fresh":
-        return InitSetup(arguments=("--source", f"team={source_url}@main", "--poe"))
+        return ("--source", f"team={source_url}@main", "--poe")
     if request.param == "existing":
-        (git_repository / ".rulepack.toml").write_text("[scan]\n", encoding="utf-8")
-        (git_repository / "pyproject.toml").write_text(
-            '[project]\nname = "demo"\n', encoding="utf-8"
+        write_config("[scan]\n")
+        write_config('[project]\nname = "demo"\n', name="pyproject.toml")
+        write_config(
+            "repos:\n  - repo: local\n    hooks: []\n", name=".pre-commit-config.yaml"
         )
-        (git_repository / ".pre-commit-config.yaml").write_text(
-            "repos:\n  - repo: local\n    hooks: []\n", encoding="utf-8"
-        )
-        return InitSetup(arguments=("--pre-commit", "--poe", "--ci", "github"))
-    (git_repository / ".rulepack.toml").write_text(
-        f'[sources.team]\ngit = "{source_url}"\nref = "main"\n', encoding="utf-8"
-    )
-    return InitSetup(arguments=("--pack", "team/python-core"))
+        return ("--pre-commit", "--poe", "--ci", "github")
+    write_config(f'[sources.team]\ngit = "{source_url}"\nref = "main"\n')
+    return ("--pack", "team/python-core")
 
 
 @pytest.fixture(
