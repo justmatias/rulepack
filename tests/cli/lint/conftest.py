@@ -231,11 +231,6 @@ def ast_grep_command(request: pytest.FixtureRequest) -> tuple[str, ...]:
 
 
 @pytest.fixture
-def sarif_path(lint_sandbox: Path) -> Path:
-    return lint_sandbox / "reports" / "lint.sarif"
-
-
-@pytest.fixture
 def run_sarif_lint(
     *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -293,17 +288,6 @@ def non_ascii_finding_locations(
         ("sample-warning", "valid/módulo/wärning.py", 2),
         ("sample-warning", "valid/módulo/ünïcode.py", 1),
     ]
-
-
-@pytest.fixture
-def _write_stale_sarif_report(sarif_path: Path) -> None:
-    """A report from an earlier run, with one result for the rule `stale`."""
-    sarif_path.parent.mkdir()
-    sarif_path.write_text(
-        '{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "ast-grep"}}, '
-        '"results": [{"ruleId": "stale"}]}]}\n',
-        encoding="utf-8",
-    )
 
 
 @pytest.fixture(

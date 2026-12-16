@@ -43,6 +43,9 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
    The rules package loads the selected packs and combines their checks with local checks.
    It can reuse a standalone project configuration or keep a generated one
    alive in a temporary directory for the duration of the scan.
+   With a SARIF destination, it first refuses one that would replace or add
+   to a lint input and removes the previous report, so a failed or
+   interrupted scan leaves none to upload.
 3. `run_scan_step` asks the engine to run ast-grep with streaming JSON.
    The [parser](rulepack/engine/findings.py) returns findings or an engine
    error. [judge_scan](rulepack/lint/verdict.py) returns a failed
