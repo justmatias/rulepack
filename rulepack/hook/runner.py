@@ -2,7 +2,9 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterator
+from contextlib import nullcontext
+from operator import attrgetter
 from pathlib import Path
 
 from pydantic import Field
@@ -19,9 +21,17 @@ from rulepack.lint import OutputFormat, StepResult, select_files
 from rulepack.rules import find_user_rules
 from rulepack.utils import TIMING_PREFIX, Settings
 
+from .format import (
+    POST_EDIT_CHAR_BUDGET,
+    STOP_CHAR_BUDGET,
+    ProjectScan,
+    format_findings,
+    format_project_label,
+)
 from .payload import HookPayload
 from .policy import filter_scan_result
 from .state import (
+    ReconciledFindings,
     find_session_state_path,
     load_session_state,
     lock_session_states,
@@ -66,41 +76,6 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> HookScan:
         return HookScan.model_validate_json(output.read())
 
 
-def format_finding(finding: Finding) -> str:
-    location = (
-        f"{finding.file}:{finding.line}:{finding.column}"
-        f"-{finding.end_line}:{finding.end_column}"
-    )
-    return f"{location}: {finding.rule}: {finding.message}"
-
-
-def list_rule_notes(findings: Iterable[Finding]) -> list[str]:
-    """One note per rule ID, taken from the first finding that carries one."""
-    notes: dict[str, str] = {}
-    for finding in findings:
-        if finding.rule and finding.note:
-            notes.setdefault(finding.rule, finding.note)
-    return [f"{rule} note: {note}" for rule, note in sorted(notes.items())]
-
-
-def format_findings(scans: Iterable[StepResult], *, include_notes: bool) -> list[str]:
-    """Each failed project's distinct findings, then the rule notes if requested."""
-    failed_scans = [scan for scan in scans if not scan.ok]
-    lines = [
-        line
-        for scan in failed_scans
-        for line in sorted(
-            {*scan.messages, *(format_finding(finding) for finding in scan.findings)}
-            or {"scan failed"}
-        )
-    ]
-    if include_notes:
-        lines += list_rule_notes(
-            finding for scan in failed_scans for finding in scan.findings
-        )
-    return lines
-
-
 def resolve_hook_config(start: Path) -> ResolvedConfig | None:
     config = resolve_config(start=start)
     if config.values.hooks.enabled and (config.file or find_user_rules()):
@@ -127,6 +102,57 @@ def lint_within_budget(
     )
 
 
+class PreparedDelivery(ProjectScan):
+    record: Callable[[list[Finding]], None] = Field(
+        description="Save delivered occurrences."
+    )
+
+
+class TrackedProject(ProjectScan):
+    scan: HookScan = Field(description="Scan with the files covered by lint.")
+    path: Path = Field(description="Session state file.")
+    root: Path = Field(description="Project root.")
+    threshold: Severity = Field(description="Minimum severity to report.")
+    deadline: float = Field(
+        description="Monotonic deadline for acquiring the session lock."
+    )
+
+    def prepare_delivery(self) -> PreparedDelivery:
+        state = load_session_state(self.path)
+
+        def reconcile(findings: list[Finding]) -> ReconciledFindings:
+            return reconcile_findings(
+                state=state,
+                findings=findings,
+                root=self.root,
+                scanned_files=self.scan.files,
+                min_severity=self.threshold,
+            )
+
+        result = reconcile(self.scan.findings)
+        visible = StepResult(ok=not result.new_findings, findings=result.new_findings)
+
+        def record(omitted: list[Finding]) -> None:
+            delivered = result
+            if omitted:
+                location = attrgetter(
+                    "file",
+                    "rule",
+                    "message",
+                    "line",
+                    "column",
+                    "end_line",
+                    "end_column",
+                )
+                hidden = {location(item) for item in omitted}
+                delivered = reconcile([
+                    item for item in self.scan.findings if location(item) not in hidden
+                ])
+            save_session_state(path=self.path, state=delivered.state)
+
+        return PreparedDelivery(project=self.project, scan=visible, record=record)
+
+
 def scan_files(
     *,
     config: ResolvedConfig,
@@ -134,7 +160,7 @@ def scan_files(
     session: str,
     started: float,
     min_severity: Severity,
-) -> StepResult:
+) -> ProjectScan:
     scan = lint_within_budget(config=config, arguments=arguments, started=started)
     if (
         not session.strip()
@@ -142,20 +168,49 @@ def scan_files(
         or scan.messages
         or (not scan.ok and not scan.findings)
     ):
-        return filter_scan_result(scan, min_severity=min_severity)
+        return ProjectScan(scan=filter_scan_result(scan, min_severity=min_severity))
     path = find_session_state_path(root=config.root, session=session)
-    with lock_session_states(
-        path.parent, timeout=get_remaining_budget(config, started)
-    ):
-        result = reconcile_findings(
-            state=load_session_state(path),
-            findings=scan.findings,
-            root=config.root,
-            scanned_files=scan.files,
-            min_severity=min_severity,
+    return TrackedProject(
+        scan=scan,
+        path=path,
+        root=config.root,
+        threshold=min_severity,
+        deadline=started + config.values.hooks.timeout,
+    )
+
+
+def report_pending_deliveries(
+    *,
+    pending: list[ProjectScan],
+    include_notes: bool,
+    event: str,
+) -> list[str]:
+    """Format the projects' new findings and record the ones the report showed."""
+    command = "rulepack lint --json-details"
+    if find_user_rules():
+        command += " --personal-rules"
+    if event == "stop":
+        command += " --changed"
+    tracked = [item for item in pending if isinstance(item, TrackedProject)]
+    lock = (
+        lock_session_states(
+            tracked[0].path.parent,
+            timeout=max(0.0, min(item.deadline for item in tracked) - time.monotonic()),
         )
-        save_session_state(path=path, state=result.state)
-    return StepResult(ok=not result.new_findings, findings=result.new_findings)
+        if tracked
+        else nullcontext()
+    )
+    with lock:
+        prepared = {item.project: item.prepare_delivery() for item in tracked}
+        report = format_findings(
+            scans=[prepared.get(item.project, item) for item in pending],
+            include_notes=include_notes,
+            char_budget=STOP_CHAR_BUDGET if event == "stop" else POST_EDIT_CHAR_BUDGET,
+            retrieval_command=command,
+        )
+        for item in prepared.values():
+            item.record(report.omitted.get(item.project, []))
+        return report.lines
 
 
 def scan_changed_files(
@@ -164,11 +219,11 @@ def scan_changed_files(
     session: str,
     started: float,
     min_severity: Severity | None = None,
-) -> StepResult:
+) -> ProjectScan:
     """The changed files' findings not yet reported in this session."""
     config = resolve_hook_config(directory)
     if config is None or (config.git_root is None and config.file is None):
-        return StepResult(ok=True)
+        return ProjectScan(scan=StepResult(ok=True))
     return scan_files(
         config=config,
         arguments=["--changed"],
@@ -203,19 +258,24 @@ def scan_edited_projects(
     payload: HookPayload,
     started: float,
     min_severity: Severity | None = None,
-) -> Iterator[StepResult]:
+) -> Iterator[ProjectScan]:
     directory = payload.resolve_directory()
     projects = group_paths_by_project(directory, payload.list_edited_paths(directory))
-    for root, paths in projects.items():
+    for root, paths in sorted(projects.items()):
         config = resolve_hook_config(root)
         if config is None:
             continue
         files = select_files(config, paths)
         if files:
-            yield scan_files(
+            delivery = scan_files(
                 config=config,
                 arguments=["--files", *[str(path) for path in files]],
                 session=payload.session_id,
                 started=started,
                 min_severity=min_severity or config.values.hooks.post_edit_severity,
             )
+            if len(projects) > 1:
+                delivery.project = format_project_label(
+                    root=root, workspace=find_git_root(directory) or directory
+                )
+            yield delivery

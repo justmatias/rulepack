@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.hook.state import SESSION_LOCK_NAME
 from tests.cli.helpers import write_user_rule
 
 
@@ -116,6 +117,19 @@ def two_finding_target(lint_sandbox: Path, bare_except_source: str) -> Path:
     target = lint_sandbox / "target.py"
     target.write_text(bare_except_source + "print(1)\n", encoding="utf-8")
     return target
+
+
+@pytest.fixture
+def many_violating_files_patch(lint_sandbox: Path, bare_except_source: str) -> str:
+    """A patch whose findings exceed the report budget."""
+    names = [f"mod_{index:02d}.py" for index in range(12)]
+    for name in names:
+        (lint_sandbox / name).write_text(bare_except_source, encoding="utf-8")
+    return "\n".join([
+        "*** Begin Patch",
+        *[f"*** Add File: {name}\n+pass" for name in names],
+        "*** End Patch",
+    ])
 
 
 @pytest.fixture(params=["invalid/target.py", "target.txt"])
@@ -270,3 +284,8 @@ def run_two_project_patch(
 @pytest.fixture(params=["timeout = 0.000001", 'enabled = "invalid"'])
 def failing_project_settings(request: pytest.FixtureRequest) -> str:
     return request.param
+
+
+@pytest.fixture
+def _block_session_lock(tmp_path: Path) -> None:
+    (tmp_path / SESSION_LOCK_NAME).mkdir()

@@ -3,6 +3,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from pydantic import TypeAdapter
+
+from rulepack.lint import StepResult
 
 
 @pytest.mark.usefixtures(
@@ -19,7 +22,10 @@ def test_hook_reports_personal_rule_when_user_rules_exist(
     )
 
     assert result.returncode == 2
-    assert "target.py:3:1-4:10: personal-error: Personal rule finding" in result.stderr
+    assert (
+        "target.py personal-error: Personal rule finding. Lines 3:1-4:10."
+        in result.stderr
+    )
 
 
 @pytest.mark.usefixtures("violating_target", "_write_conflicting_personal_rule")
@@ -29,7 +35,7 @@ def test_hook_uses_project_rule_when_personal_rule_shares_id(
     result = run_post_edit()
 
     assert result.returncode == 2
-    assert "target.py:3:1-4:10: sample-error: Sample error check" in result.stderr
+    assert "target.py sample-error: Sample error check" in result.stderr
     assert "Personal rule finding" not in result.stderr
 
 
@@ -48,6 +54,27 @@ def test_lint_ignores_personal_rules_when_user_rules_exist(
     assert result.returncode == 1
     assert "sample-error" in result.stdout
     assert "personal-error" not in result.stdout
+
+
+@pytest.mark.usefixtures("violating_target", "_write_personal_rule")
+def test_lint_includes_personal_rules_when_flag_is_passed(
+    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    result = run_rulepack(
+        "lint",
+        "--personal-rules",
+        "--json",
+        "--files",
+        "target.py",
+        working_directory=lint_sandbox,
+    )
+
+    assert result.returncode == 1
+    report = TypeAdapter(dict[str, StepResult]).validate_json(result.stdout)
+    assert {finding.rule for finding in report["scan"].findings} == {
+        "sample-error",
+        "personal-error",
+    }
 
 
 @pytest.mark.usefixtures("violating_target", "_write_personal_rule")

@@ -103,6 +103,11 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         action="store_true",
         help="With --changed: only the staged files. Not with --base-ref.",
     )
+    parser.add_argument(
+        "--personal-rules",
+        action="store_true",
+        help="Also load personal rules from ~/.config/rulepack/lint/rules/.",
+    )
     add_output_flags(parser, OutputFormat.JSON, OutputFormat.JSON_DETAILS)
     parser.add_argument(
         "--sarif",
@@ -139,6 +144,8 @@ def main(
     arguments = parse_arguments(argv)
     try:
         run = build_run(arguments, start)
+        if user_rules is None and arguments.personal_rules:
+            user_rules = find_user_rules()
         if run.sarif_path is not None:
             validate_sarif_destination(
                 destination=run.sarif_path, run=run, user_rules=user_rules

@@ -4,17 +4,17 @@ import sqlite3
 import subprocess
 import sys
 import time
-from enum import IntEnum
 from typing import get_args
 
 from rulepack.config import Severity
 from rulepack.hook import (
     HookPayload,
-    format_findings,
+    ProjectScan,
+    report_pending_deliveries,
     scan_changed_files,
     scan_edited_projects,
+    select_delivery,
 )
-from rulepack.lint import StepResult
 
 from .dispatcher import OPERATIONAL_ERRORS
 
@@ -23,14 +23,8 @@ logger = logging.getLogger(__name__)
 HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, sqlite3.OperationalError, ValueError)
 
 
-class HookExit(IntEnum):
-    QUIET = 0
-    # Agents show a hook's stderr to the model when it exits 2.
-    REPORT = 2
-
-
 def main(argv: list[str] | None = None) -> int:
-    """Write the event's findings to stderr; a check that cannot run stays quiet."""
+    """Deliver findings using the harness response format."""
     started = time.monotonic()
     parser = argparse.ArgumentParser(
         prog="rulepack hook", description="Run checks for agent edits and stops."
@@ -46,7 +40,7 @@ def main(argv: list[str] | None = None) -> int:
         ),
     )
     arguments = parser.parse_args(argv)
-    scans: list[StepResult] = []
+    scans: list[ProjectScan] = []
     try:
         payload = HookPayload.model_validate_json(sys.stdin.read())
         if arguments.event == "post-edit":
@@ -73,8 +67,16 @@ def main(argv: list[str] | None = None) -> int:
         )
     except HOOK_ERRORS as error:
         logger.warning("rulepack hook: scan incomplete: %s", error)
-    findings = format_findings(scans, include_notes=arguments.notes)
+    if not scans:
+        return 0
+    try:
+        findings = report_pending_deliveries(
+            pending=scans, include_notes=arguments.notes, event=arguments.event
+        )
+    except HOOK_ERRORS as error:
+        logger.warning("rulepack hook: report unavailable: %s", error)
+        return 0
     if not findings:
-        return HookExit.QUIET
-    sys.stderr.write("\n".join(findings) + "\n")
-    return HookExit.REPORT
+        return 0
+    delivery = select_delivery(arguments.event, payload)
+    return delivery.write("\n".join(findings))
