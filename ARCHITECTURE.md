@@ -34,10 +34,11 @@ From this checkout, after [setup](.github/CONTRIBUTING.md#set-up), run
 uv run rulepack lint --json --files rulepack/cli/dispatcher.py
 ```
 
-1. [The lint command](rulepack/cli/lint.py) calls [resolve_config](rulepack/config/resolve.py),
-   filters the requested path through the project's file selection rules and
-   builds a `LintRun`. An empty selection skips the scan. Omitting file
-   selection entirely requests a full scan.
+1. [The lint command](rulepack/cli/lint.py) parses the flags, calls
+   [resolve_config](rulepack/config/resolve.py) and builds a `LintRun` with
+   [select_scan](rulepack/lint/selection.py), which filters the requested path
+   through the project's file selection rules. An empty selection skips the
+   scan. Omitting file selection entirely requests a full scan.
 2. [run_lint_scan](rulepack/lint/steps.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
    The rules package loads the selected packs and combines their checks with local checks.
    It can reuse a standalone project configuration or keep a generated one
@@ -55,7 +56,8 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
 fixture checks and source pack validation. Its [StepRun](rulepack/lint/models.py)
 holds the project configuration, output format and optional ast-grep config path.
 Keep file selection, staged blobs and SARIF output on the lint-only subclass
-`LintRun`. Rule tests and fixtures share the
+`LintRun`. Keep flag grammar and conflicts in the CLI, and decide which files
+each scan mode reads in `select_scan`. Rule tests and fixtures share the
 configuration builder. A packs-only run checks the source project directly.
 
 ## How packs reach the scan

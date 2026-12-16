@@ -4,6 +4,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from pydantic import TypeAdapter
@@ -360,3 +361,22 @@ def _configure_missing_default_base_ref(lint_sandbox: Path) -> None:
     (lint_sandbox / ".rulepack.toml").write_text(
         '[changed]\nbase_ref = "missing-ref"\n', encoding="utf-8"
     )
+
+
+@pytest.fixture
+def _stage_two_warning_files(lint_sandbox: Path, sample_warning_file: Path) -> None:
+    for name in ("first.py", "second.py"):
+        shutil.copy(sample_warning_file, lint_sandbox / "valid" / name)
+    run_git(lint_sandbox, "add", "valid")
+
+
+@pytest.fixture
+def subprocess_run_spy() -> Mock:
+    return Mock(wraps=subprocess.run)
+
+
+@pytest.fixture
+def _spy_on_subprocess_run(
+    subprocess_run_spy: Mock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(subprocess, "run", subprocess_run_spy)

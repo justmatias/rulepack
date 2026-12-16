@@ -3,8 +3,15 @@ from .changed_files import (
     list_changed_files,
     read_staged_blobs,
 )
-from .models import LintError, LintRun, OutputFormat, StepResult, StepRun
-from .selection import matches_scan_config, select_files
+from .models import (
+    LintError,
+    LintRun,
+    OutputFormat,
+    ScanSelection,
+    StepResult,
+    StepRun,
+)
+from .selection import matches_scan_config, select_files, select_scan
 from .steps import (
     describe_missing_local_checks,
     lint_project,
@@ -20,6 +27,7 @@ __all__ = [
     "LintError",
     "LintRun",
     "OutputFormat",
+    "ScanSelection",
     "StepResult",
     "StepRun",
     "describe_missing_local_checks",
@@ -32,5 +40,6 @@ __all__ = [
     "run_lint_scan",
     "run_step",
     "select_files",
+    "select_scan",
     "validate_sarif_destination",
 ]

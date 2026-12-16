@@ -50,6 +50,29 @@ def _stage_scan_files(lint_sandbox: Path, scan_paths: list[str]) -> None:
 
 
 @pytest.fixture
+def scan_mode_argument_sets(scan_paths: list[str]) -> list[tuple[str, ...]]:
+    """A full, explicit, changed and staged scan of the files _stage_scan_files adds."""
+    return [
+        (),
+        ("--files", *scan_paths),
+        ("--changed", "--base-ref", "HEAD"),
+        ("--changed", "--staged"),
+    ]
+
+
+@pytest.fixture
+def scan_finding_paths() -> set[str]:
+    """The scan_paths that no exclusion or invalid fixture hides."""
+    return {
+        "src/sub/bad.py",
+        "sub/root.py",
+        "adjacent.py",
+        "bad1.py",
+        "sub/cases{a,b}/bad.py",
+    }
+
+
+@pytest.fixture
 def _write_broken_rule(lint_sandbox: Path) -> None:
     (lint_sandbox / "lint" / "rules" / "broken.yml").write_text(
         "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
