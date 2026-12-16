@@ -3,7 +3,9 @@ import importlib
 import logging
 import sys
 
-from rulepack.errors import ConfigError
+import yaml
+
+from rulepack.errors import OperationalError
 
 from .version import PrintVersion
 
@@ -39,6 +41,6 @@ def main(argv: list[str] | None = None) -> int:
     command = importlib.import_module(COMMANDS[parsed.command])
     try:
         return int(command.main(arguments[1:]))
-    except ConfigError as error:
+    except (OperationalError, yaml.YAMLError, OSError) as error:
         logger.error("rulepack: %s", error)
         return 2

@@ -42,6 +42,11 @@ def run_git(
                 f"git {' '.join(arguments)} failed{target}: "
                 f"timed out after {cast(float, timeout):g}s"
             ) from error
+        except OSError as error:
+            target = f" for {source}" if source is not None else ""
+            raise ConfigError(
+                f"failed to run git {' '.join(arguments)}{target}: {error}"
+            ) from error
         if completed.returncode != 0:
             stderr_file.seek(0)
             message = stderr_file.read().decode("utf-8", errors="replace").strip()
