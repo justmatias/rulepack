@@ -103,16 +103,25 @@ class PlannedLock(StrictModel):
 
 
 def plan_source_lock(
-    *, config: ResolvedConfig, update: set[str], selected_only: bool
+    *,
+    config: ResolvedConfig,
+    update: set[str],
+    selected_only: bool,
+    previous: Lock | None = None,
+    pins: dict[str, str] | None = None,
 ) -> PlannedLock:
     """Resolve and validate the proposed lock without writing it."""
-    previous = read_lock(config.lock_file)
+    previous_lock = read_lock(config.lock_file) if previous is None else previous
     lock = lock_sources(
-        config=config, update=update, previous=previous, selected_only=selected_only
+        config=config,
+        update=update,
+        previous=previous_lock,
+        selected_only=selected_only,
+        pins=pins,
     )
     return PlannedLock(
         updated=update,
-        previous=previous,
+        previous=previous_lock,
         lock=lock,
         proposed_packs=load_proposed_packs(config, lock),
     )
@@ -160,9 +169,6 @@ def add_packs(
     arguments: list[SourceArgument],
 ) -> None:
     updated = configure_sources(config, arguments)
-    lock = lock_sources(
-        config=updated, update=set(), previous=read_lock(config.lock_file)
-    )
     missing = list(
         dict.fromkeys(
             reference
@@ -171,9 +177,9 @@ def add_packs(
         )
     )
     updated.values.packs = [*config.values.packs, *missing]
-    load_proposed_packs(updated, lock)
+    planned = plan_source_lock(config=updated, update=set(), selected_only=False)
     new_sources = updated.values.sources.keys() - config.values.sources.keys()
-    write_lock(config.lock_file, lock)
+    write_lock(config.lock_file, planned.lock)
     edit_config(
         config,
         lambda document: add_selection(

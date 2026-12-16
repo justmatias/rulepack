@@ -6,12 +6,11 @@ from pydantic import Field
 
 from rulepack.config import GitSource, ResolvedConfig, StrictModel
 
-from .checks import load_proposed_packs
 from .edits import edit_config, update_refs
 from .fetch import fetch_clone, list_ref_names, read_commit_id
 from .lock import Lock, read_lock, write_lock
 from .preview import compare_sources
-from .sources import lock_sources
+from .selection import plan_source_lock, select_git_sources
 
 VERSION_PATTERN = re.compile(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?")
 
@@ -88,29 +87,30 @@ def render_upgrade(lines: list[str]) -> str:
     return "".join(re.sub(r"^( *)", r"\1- ", line) + "\n" for line in lines)
 
 
-def upgrade_sources(
-    *, config: ResolvedConfig, git_sources: dict[str, GitSource], dry_run: bool
-) -> str:
+def upgrade_sources(*, config: ResolvedConfig, names: list[str], dry_run: bool) -> str:
     """Move the named git sources to their newest versions; return the rule changes."""
+    git_sources = select_git_sources(config, names)
     previous = read_lock(config.lock_file)
     plan = plan_upgrade(config=config, git_sources=git_sources, previous=previous)
     sources = set(plan.pins)
-    proposed = lock_sources(
+    planned = plan_source_lock(
         config=plan.config,
         update=sources,
-        previous=previous,
         selected_only=True,
+        previous=previous,
         pins=plan.pins,
     )
     changed = {
-        name for name in sources if previous.sources.get(name) != proposed.sources[name]
+        name
+        for name in sources
+        if planned.previous.sources.get(name) != planned.lock.sources[name]
     }
     lines = compare_sources(
         config=plan.config,
         sources=changed,
-        previous=previous,
-        proposed=proposed,
-        proposed_packs=load_proposed_packs(plan.config, proposed),
+        previous=planned.previous,
+        proposed=planned.lock,
+        proposed_packs=planned.proposed_packs,
     )
     rendered = render_upgrade(lines)
     if dry_run:
@@ -119,5 +119,5 @@ def upgrade_sources(
     if plan.moved_refs:
         edit_config(config, lambda document: update_refs(document, plan.moved_refs))
     if sources:
-        write_lock(config.lock_file, proposed)
+        write_lock(config.lock_file, planned.lock)
     return rendered
