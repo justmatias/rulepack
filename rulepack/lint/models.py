@@ -41,6 +41,8 @@ class StepResult(StrictModel):
         if not isinstance(data, dict) or "messages" in data:
             return data
         entries = data.get("findings", [])
+        if not isinstance(entries, list):
+            return data
         return {
             **data,
             "messages": [entry for entry in entries if isinstance(entry, str)],
