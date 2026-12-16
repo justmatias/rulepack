@@ -73,11 +73,20 @@ class StepRun(StrictModel):
         return self.output != OutputFormat.TEXT
 
 
-class LintRun(StepRun):
+class ScanSelection(StrictModel):
+    """The files one lint scan reads."""
+
     files: list[Path] | None = Field(
         default=None, description="Selected paths, or None for a full scan."
     )
-    staged_blobs: dict[Path, str] = Field(default_factory=dict)
+    staged_blobs: dict[Path, str] = Field(
+        default_factory=dict,
+        description="Blob ID of each staged file, scanned instead of its working copy.",
+    )
+
+
+class LintRun(StepRun):
+    selection: ScanSelection = Field(default_factory=ScanSelection)
     sarif_path: Path | None = Field(
         default=None, description="Where the scan writes its native SARIF report."
     )

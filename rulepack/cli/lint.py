@@ -9,11 +9,8 @@ from rulepack.lint import (
     LintError,
     LintRun,
     OutputFormat,
-    list_changed_files,
-    matches_scan_config,
-    read_staged_blobs,
     run_lint_scan,
-    select_files,
+    select_scan,
     validate_sarif_destination,
 )
 from rulepack.rules import find_user_rules
@@ -29,42 +26,18 @@ logger = logging.getLogger(__name__)
 def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintRun:
     with measure_phase("config"):
         config = resolve_config(start=start)
-    if arguments.files is not None:
-        return LintRun(
-            config=config,
-            files=select_files(config, [Path(name) for name in arguments.files]),
-            output=arguments.output,
-            sarif_path=arguments.sarif,
-        )
-    if not arguments.changed:
-        return LintRun(
-            config=config,
-            output=arguments.output,
-            sarif_path=arguments.sarif,
-        )
-    if config.git_root is None:
-        raise LintError("--changed needs a git repository")
-    if arguments.staged:
-        staged_blobs = {
-            path: object_id
-            for path, object_id in read_staged_blobs(config.root).items()
-            if matches_scan_config(path, config)
-        }
-        return LintRun(
-            config=config,
-            files=sorted(staged_blobs),
-            staged_blobs=staged_blobs,
-            output=arguments.output,
-            sarif_path=arguments.sarif,
-        )
-    changed = list_changed_files(
-        root=config.root,
-        base_ref=arguments.base_ref,
-        default_base_ref=config.values.changed.base_ref,
+    files = (
+        None if arguments.files is None else [Path(name) for name in arguments.files]
     )
     return LintRun(
         config=config,
-        files=select_files(config, changed),
+        selection=select_scan(
+            config=config,
+            files=files,
+            changed=arguments.changed,
+            staged=arguments.staged,
+            base_ref=arguments.base_ref,
+        ),
         output=arguments.output,
         sarif_path=arguments.sarif,
     )
@@ -163,7 +136,8 @@ def main(
         return 2
     if __name__ == "__main__" and arguments.hook_scan:
         files = {
-            normalize_file_key(path, root=run.config.root) for path in run.files or []
+            normalize_file_key(path, root=run.config.root)
+            for path in run.selection.files or []
         }
         result = HookScan(files=files, **scan.model_dump())
         sys.stdout.buffer.write(result.model_dump_json().encode())

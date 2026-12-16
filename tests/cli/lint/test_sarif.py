@@ -2,7 +2,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 import pytest
 
@@ -145,3 +145,21 @@ def test_sarif_destination_is_rejected_when_it_would_add_a_lint_input(
     assert completed.returncode == 2
     assert f"SARIF destination '{Path(missing_input_destination)}'" in completed.stderr
     assert not (lint_sandbox / missing_input_destination).exists()
+
+
+@pytest.mark.usefixtures("_stage_scan_files")
+def test_sarif_lists_the_same_paths_when_only_the_mode_changes(
+    *,
+    scan_mode_argument_sets: list[tuple[str, ...]],
+    scan_finding_paths: set[str],
+    run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
+    sarif_path: Path,
+) -> None:
+    for arguments in scan_mode_argument_sets:
+        sarif_path.unlink(missing_ok=True)
+
+        completed = run_sarif_lint(*arguments)
+
+        assert completed.returncode == 1, (arguments, completed.stderr)
+        uris = list_sarif_uris(read_sarif_results(sarif_path))
+        assert {unquote(uri) for uri in uris} == scan_finding_paths, arguments

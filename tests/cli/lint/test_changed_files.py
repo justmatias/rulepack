@@ -4,6 +4,7 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -195,27 +196,35 @@ def test_changed_fails_when_the_folder_is_not_a_git_repository(
 
 @pytest.mark.usefixtures("_stage_scan_files")
 def test_scan_reports_the_same_paths_when_only_the_mode_changes(
-    scan_paths: list[str], run_lint: Callable[..., tuple[int, dict[str, Any]]]
+    *,
+    scan_mode_argument_sets: list[tuple[str, ...]],
+    scan_finding_paths: set[str],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
-    expected = {
-        "src/sub/bad.py",
-        "sub/root.py",
-        "adjacent.py",
-        "bad1.py",
-        "sub/cases{a,b}/bad.py",
-    }
-    for arguments in (
-        (),
-        ("--files", *scan_paths),
-        ("--changed", "--base-ref", "HEAD"),
-        ("--changed", "--staged"),
-    ):
+    for arguments in scan_mode_argument_sets:
         exit_code, report = run_lint(*arguments)
         assert exit_code == 1
         scan = StepResult.model_validate(report["scan"])
         assert {
             Path(finding.file or "").as_posix() for finding in scan.findings
-        } == expected, arguments
+        } == scan_finding_paths, arguments
+
+
+@pytest.mark.usefixtures("_stage_two_warning_files", "_spy_on_subprocess_run")
+def test_staged_scan_requests_blobs_once_when_several_files_are_staged(
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
+    subprocess_run_spy: Mock,
+) -> None:
+    exit_code, report = run_lint("--changed", "--staged")
+
+    assert exit_code == 1, report
+    assert sorted(
+        Path(finding["file"]).as_posix() for finding in report["scan"]["findings"]
+    ) == ["valid/first.py", "valid/second.py"]
+    commands = [call.args[0] for call in subprocess_run_spy.call_args_list]
+    assert [command for command in commands if "cat-file" in command] == [
+        ["git", "cat-file", "--batch"]
+    ]
 
 
 @pytest.mark.usefixtures("_write_stale_sarif_report")

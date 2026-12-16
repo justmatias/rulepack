@@ -58,8 +58,11 @@ def list_relative_fixtures(config: ResolvedConfig) -> list[str]:
 
 
 def build_scan_arguments(run: LintRun) -> list[str]:
-    if run.files is not None:
-        return ["--", *[os.path.relpath(path, run.config.root) for path in run.files]]
+    if run.selection.files is not None:
+        return [
+            "--",
+            *[os.path.relpath(path, run.config.root) for path in run.selection.files],
+        ]
     # A leading slash anchors a fixture to the root, so it hides no namesake.
     fixture_globs = [
         f"/{fixture.translate(LITERAL_GLOB_CHARACTERS)}"
@@ -77,8 +80,8 @@ def build_scan_arguments(run: LintRun) -> list[str]:
 def write_staged_snapshot(run: LintRun, directory: Path) -> Path:
     git_root = run.config.git_root
     assert git_root is not None
-    contents = read_blobs(git_root, list(run.staged_blobs.values()))
-    for path, content in zip(run.staged_blobs, contents, strict=True):
+    contents = read_blobs(git_root, list(run.selection.staged_blobs.values()))
+    for path, content in zip(run.selection.staged_blobs, contents, strict=True):
         target = directory / path.relative_to(git_root)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(content)
@@ -116,7 +119,7 @@ def validate_sarif_destination(
     config = run.config
     target = destination.resolve()
     input_files = {
-        "a selected file": run.files or [],
+        "a selected file": run.selection.files or [],
         "the project config": [config.file] if config.file else [],
         "the lock file": [config.lock_file],
     }
@@ -156,7 +159,7 @@ def skip_scan_step(run: LintRun, reason: str) -> StepResult:
 
 
 def run_scan_step(run: LintRun) -> StepResult:
-    if run.files is not None and not run.files:
+    if run.selection.files is not None and not run.selection.files:
         return skip_scan_step(run, "no changed files to scan")
     sgconfig = run.sgconfig
     if sgconfig is None:
@@ -168,7 +171,7 @@ def run_scan_step(run: LintRun) -> StepResult:
         command.append("--json=stream")
     with contextlib.ExitStack() as stack:
         scan_root = run.config.root
-        if run.staged_blobs:
+        if run.selection.staged_blobs:
             directory = stack.enter_context(tempfile.TemporaryDirectory())
             scan_root = write_staged_snapshot(run, Path(directory))
         scan_command = [*command, *build_scan_arguments(run)]
