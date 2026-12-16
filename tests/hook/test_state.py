@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from rulepack.engine import Finding
 from rulepack.hook import (
     SessionState,
     find_session_state_path,
@@ -15,40 +16,35 @@ from rulepack.hook.state import (
     STATE_FILE_PREFIX,
 )
 
-from .conftest import FindingFactory
-
 
 def test_reconcile_emits_only_new_findings_when_findings_change_across_edits(
-    tmp_path: Path, finding_factory: type[FindingFactory]
+    *, tmp_path: Path, three_findings: list[Finding], scanned_service_file: set[str]
 ) -> None:
-    finding_a = finding_factory.build(line=1, rule="rule-a", message="A")
-    finding_b = finding_factory.build(line=2, rule="rule-b", message="B")
-    finding_c = finding_factory.build(line=3, rule="rule-c", message="C")
-    scanned = {"src/service.py"}
+    finding_a, finding_b, finding_c = three_findings
 
     step_1 = reconcile_findings(
         state=SessionState(),
         findings=[finding_a, finding_b],
         root=tmp_path,
-        scanned_files=scanned,
+        scanned_files=scanned_service_file,
     )
     step_2 = reconcile_findings(
         state=step_1.state,
         findings=[finding_a, finding_b, finding_c],
         root=tmp_path,
-        scanned_files=scanned,
+        scanned_files=scanned_service_file,
     )
     step_3 = reconcile_findings(
         state=step_2.state,
         findings=[finding_a, finding_c],
         root=tmp_path,
-        scanned_files=scanned,
+        scanned_files=scanned_service_file,
     )
     step_4 = reconcile_findings(
         state=step_3.state,
         findings=[finding_a, finding_b, finding_c],
         root=tmp_path,
-        scanned_files=scanned,
+        scanned_files=scanned_service_file,
     )
     stop = reconcile_findings(
         state=step_4.state,
@@ -65,20 +61,19 @@ def test_reconcile_emits_only_new_findings_when_findings_change_across_edits(
 
 
 def test_reconcile_suppresses_finding_when_lines_shift(
-    tmp_path: Path, finding_factory: type[FindingFactory]
+    *, tmp_path: Path, base_finding: Finding, scanned_service_file: set[str]
 ) -> None:
-    base = finding_factory.build(line=1)
     first = reconcile_findings(
         state=SessionState(),
-        findings=[base],
+        findings=[base_finding],
         root=tmp_path,
-        scanned_files={"src/service.py"},
+        scanned_files=scanned_service_file,
     )
     shifted = reconcile_findings(
         state=first.state,
-        findings=[base.model_copy(update={"line": 15})],
+        findings=[base_finding.model_copy(update={"line": 15})],
         root=tmp_path,
-        scanned_files={"src/service.py"},
+        scanned_files=scanned_service_file,
     )
 
     assert len(first.new_findings) == 1
@@ -86,30 +81,28 @@ def test_reconcile_suppresses_finding_when_lines_shift(
 
 
 def test_reconcile_tracks_occurrences_when_findings_are_identical(
-    tmp_path: Path, finding_factory: type[FindingFactory]
+    *, tmp_path: Path, base_finding: Finding, scanned_service_file: set[str]
 ) -> None:
-    occ_1 = finding_factory.build(line=1)
-    occ_2 = occ_1.model_copy(update={"line": 2})
-    occ_3 = occ_1.model_copy(update={"line": 3})
-    scanned = {"src/service.py"}
+    occ_2 = base_finding.model_copy(update={"line": 2})
+    occ_3 = base_finding.model_copy(update={"line": 3})
 
     initial = reconcile_findings(
         state=SessionState(),
-        findings=[occ_1, occ_2],
+        findings=[base_finding, occ_2],
         root=tmp_path,
-        scanned_files=scanned,
+        scanned_files=scanned_service_file,
     )
     fixed_one = reconcile_findings(
         state=initial.state,
         findings=[occ_2],
         root=tmp_path,
-        scanned_files=scanned,
+        scanned_files=scanned_service_file,
     )
     reintroduced = reconcile_findings(
         state=fixed_one.state,
         findings=[occ_2, occ_3],
         root=tmp_path,
-        scanned_files=scanned,
+        scanned_files=scanned_service_file,
     )
 
     assert len(initial.new_findings) == 2
@@ -118,10 +111,9 @@ def test_reconcile_tracks_occurrences_when_findings_are_identical(
 
 
 def test_reconcile_preserves_unscanned_files_when_scan_is_partial(
-    tmp_path: Path, finding_factory: type[FindingFactory]
+    tmp_path: Path, two_file_findings: tuple[Finding, Finding]
 ) -> None:
-    finding_a = finding_factory.build(file="a.py", rule="rule-a", message="A")
-    finding_b = finding_factory.build(file="b.py", rule="rule-b", message="B")
+    finding_a, finding_b = two_file_findings
 
     step_a = reconcile_findings(
         state=SessionState(),
@@ -147,34 +139,27 @@ def test_reconcile_preserves_unscanned_files_when_scan_is_partial(
 
 
 def test_reconcile_leaves_findings_undelivered_when_truncated(
-    tmp_path: Path, finding_factory: type[FindingFactory]
+    *, tmp_path: Path, three_findings: list[Finding], scanned_service_file: set[str]
 ) -> None:
-    findings = [
-        finding_factory.build(line=1, rule="rule-a", message="A"),
-        finding_factory.build(line=2, rule="rule-b", message="B"),
-        finding_factory.build(line=3, rule="rule-c", message="C"),
-    ]
-    scanned = {"src/service.py"}
-
     none = reconcile_findings(
         state=SessionState(),
-        findings=findings,
+        findings=three_findings,
         root=tmp_path,
-        scanned_files=scanned,
+        scanned_files=scanned_service_file,
         max_delivered=0,
     )
     first = reconcile_findings(
         state=none.state,
-        findings=findings,
+        findings=three_findings,
         root=tmp_path,
-        scanned_files=scanned,
+        scanned_files=scanned_service_file,
         max_delivered=2,
     )
     second = reconcile_findings(
         state=first.state,
-        findings=findings,
+        findings=three_findings,
         root=tmp_path,
-        scanned_files=scanned,
+        scanned_files=scanned_service_file,
     )
 
     assert none.new_findings == []
@@ -184,27 +169,22 @@ def test_reconcile_leaves_findings_undelivered_when_truncated(
 
 
 def test_reconcile_bounds_state_when_limits_are_exceeded(
-    tmp_path: Path, finding_factory: type[FindingFactory]
+    *,
+    tmp_path: Path,
+    excess_file_findings: list[Finding],
+    excess_session_findings: list[Finding],
 ) -> None:
-    many_findings = [
-        finding_factory.build(file="big.py", line=index, rule=f"r-{index:04d}")
-        for index in range(MAX_FINDINGS_PER_FILE + 10)
-    ]
     per_file = reconcile_findings(
         state=SessionState(),
-        findings=many_findings,
+        findings=excess_file_findings,
         root=tmp_path,
         scanned_files={"big.py"},
     )
     assert len(per_file.state.files["big.py"]) == MAX_FINDINGS_PER_FILE
 
-    many_files = [
-        finding_factory.build(file=f"f-{index:04d}.py", line=1)
-        for index in range(MAX_TRACKED_FILES + 5)
-    ]
     per_session = reconcile_findings(
         state=SessionState(),
-        findings=many_files,
+        findings=excess_session_findings,
         root=tmp_path,
         scanned_files=None,
     )

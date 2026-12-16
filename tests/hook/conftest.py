@@ -7,14 +7,62 @@ from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.config import Severity
 from rulepack.engine import Finding
-from rulepack.hook.state import STATE_FILE_PREFIX
+from rulepack.hook.state import (
+    MAX_FINDINGS_PER_FILE,
+    MAX_TRACKED_FILES,
+    STATE_FILE_PREFIX,
+)
 
 
 @register_fixture
 class FindingFactory(ModelFactory[Finding]):
-    __model__ = Finding
     file = "src/service.py"
     severity = "warning"
+
+
+@pytest.fixture
+def scanned_service_file() -> set[str]:
+    return {"src/service.py"}
+
+
+@pytest.fixture
+def three_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
+    return [
+        finding_factory.build(line=1, rule="rule-a", message="A"),
+        finding_factory.build(line=2, rule="rule-b", message="B"),
+        finding_factory.build(line=3, rule="rule-c", message="C"),
+    ]
+
+
+@pytest.fixture
+def base_finding(finding_factory: type[FindingFactory]) -> Finding:
+    return finding_factory.build(line=1)
+
+
+@pytest.fixture
+def two_file_findings(
+    finding_factory: type[FindingFactory],
+) -> tuple[Finding, Finding]:
+    return (
+        finding_factory.build(file="a.py", rule="rule-a", message="A"),
+        finding_factory.build(file="b.py", rule="rule-b", message="B"),
+    )
+
+
+@pytest.fixture
+def excess_file_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
+    return [
+        finding_factory.build(file="big.py", line=index, rule=f"r-{index:04d}")
+        for index in range(MAX_FINDINGS_PER_FILE + 10)
+    ]
+
+
+@pytest.fixture
+def excess_session_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
+    return [
+        finding_factory.build(file=f"f-{index:04d}.py", line=1)
+        for index in range(MAX_TRACKED_FILES + 5)
+    ]
 
 
 @pytest.fixture
