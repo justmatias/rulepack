@@ -228,6 +228,13 @@ def _fail_git_launch(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-@pytest.fixture(params=[("lint",), ("config", "--rules")])
+@pytest.fixture(
+    params=[
+        ("lint", "--json"),
+        ("config", "--rules"),
+        ("config", "--rules", "--json"),
+    ],
+    ids=["lint-json", "config-rules-text", "config-rules-json"],
+)
 def inspection_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
     return request.param

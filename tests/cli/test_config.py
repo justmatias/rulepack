@@ -223,6 +223,17 @@ def test_config_fails_when_ast_grep_is_not_installed(
         config_cli.main(["--rules"])
 
 
+@pytest.mark.usefixtures("_patch_tool_directories")
+def test_config_runs_without_ast_grep_when_rules_are_not_requested(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
+) -> None:
+    completed = run_rulepack("config", working_directory=git_repository)
+
+    assert completed.returncode == 0, completed.stderr
+    assert "# Rules" not in completed.stdout
+
+
 def test_config_command_shows_packs_as_source_slash_pack_when_packs_are_selected(
     *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
