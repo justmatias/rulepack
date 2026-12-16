@@ -111,16 +111,20 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Lint cannot import verify"
+name = "Lint cannot import hook or verify"
 type = "forbidden"
 source_modules = ["rulepack.lint"]
-forbidden_modules = ["rulepack.verify"]
+forbidden_modules = [
+    "rulepack.hook",
+    "rulepack.verify",
+]
 
 [[tool.importlinter.contracts]]
-name = "Packs cannot import lint, rules, or verify"
+name = "Packs cannot import init, lint, rules, or verify"
 type = "forbidden"
 source_modules = ["rulepack.packs"]
 forbidden_modules = [
+    "rulepack.init",
     "rulepack.lint",
     "rulepack.rules",
     "rulepack.verify",
