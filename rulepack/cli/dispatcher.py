@@ -11,6 +11,8 @@ from .version import PrintVersion
 
 logger = logging.getLogger(__name__)
 
+OPERATIONAL_ERRORS = (OperationalError, yaml.YAMLError, OSError)
+
 COMMANDS = {
     "config": "rulepack.cli.config",
     "hook": "rulepack.cli.hook",
@@ -41,6 +43,6 @@ def main(argv: list[str] | None = None) -> int:
     command = importlib.import_module(COMMANDS[parsed.command])
     try:
         return int(command.main(argv=arguments[1:]))
-    except (OperationalError, yaml.YAMLError, OSError) as error:
+    except OPERATIONAL_ERRORS as error:
         logger.error("rulepack: %s", error)
         return 2

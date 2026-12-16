@@ -62,13 +62,6 @@ def _mark_unlisted_check_private(
 
 
 @pytest.fixture
-def _require_examples(source_work: Path) -> None:
-    (source_work / ".rulepack.toml").write_text(
-        "[source_lint]\nrequire_examples = true\n", encoding="utf-8"
-    )
-
-
-@pytest.fixture
 def _export_check_without_tests(source_work: Path) -> None:
     write_source(
         root=source_work, packs={"python-core": ["sample-error", "sample-warning"]}
@@ -99,15 +92,3 @@ def _split_examples_across_nested_files(source_work: Path) -> None:
         "id: sample-error\ninvalid: ['try: run()\nexcept: pass']\n",
         encoding="utf-8",
     )
-
-
-@pytest.fixture
-def _link_rule_test_outside(tmp_path: Path, source_work: Path) -> None:
-    outside = tmp_path / "outside-test.yml"
-    outside.write_bytes(
-        (source_work / "lint" / "rule-tests" / "sample-error-test.yml").read_bytes()
-    )
-    try:
-        (source_work / "lint" / "rule-tests" / "linked.yml").symlink_to(outside)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")

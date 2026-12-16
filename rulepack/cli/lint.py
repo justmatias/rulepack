@@ -1,8 +1,10 @@
 import argparse
 import logging
+import sys
 from pathlib import Path
 
 from rulepack.config import resolve_config
+from rulepack.hook import HookScan, normalize_file_key
 from rulepack.lint import (
     LintError,
     LintRun,
@@ -17,7 +19,8 @@ from rulepack.lint import (
 from rulepack.rules import find_user_rules
 from rulepack.utils import measure_phase
 
-from .options import OPERATIONAL_ERRORS, add_output_flags
+from .dispatcher import OPERATIONAL_ERRORS
+from .options import add_output_flags
 from .report import report_results
 
 logger = logging.getLogger(__name__)
@@ -110,6 +113,8 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
             "fails lint, at every severity."
         ),
     )
+    if __name__ == "__main__":
+        parser.add_argument("--hook-scan", action="store_true", help=argparse.SUPPRESS)
     arguments = parser.parse_args(argv)
     has_base_ref = arguments.base_ref is not None
     if (has_base_ref or arguments.staged) and not arguments.changed:
@@ -149,6 +154,13 @@ def main(
     except OPERATIONAL_ERRORS as error:
         logger.error("rulepack lint: %s", error)
         return 2
+    if __name__ == "__main__" and arguments.hook_scan:
+        files = {
+            normalize_file_key(path, root=run.config.root) for path in run.files or []
+        }
+        result = HookScan(files=files, **scan.model_dump())
+        sys.stdout.buffer.write(result.model_dump_json().encode())
+        return 0
     report_results(command="lint", results={"scan": scan}, output=run.output)
     return 0 if scan.ok else 1
 

@@ -5,7 +5,7 @@ import time
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
-from pydantic import TypeAdapter
+from pydantic import Field
 
 from rulepack.config import (
     ResolvedConfig,
@@ -24,18 +24,23 @@ from .policy import filter_scan_result
 from .state import (
     find_session_state_path,
     load_session_state,
-    normalize_file_key,
+    lock_session_states,
     reconcile_findings,
     save_session_state,
 )
 
 
-def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
+class HookScan(StepResult):
+    files: set[str] = Field(description="Project-relative files selected by lint.")
+
+
+def run_lint(*, root: Path, arguments: list[str], timeout: float) -> HookScan:
     command = [
         sys.executable,
         "-P",
         "-m",
         "rulepack.cli.lint",
+        "--hook-scan",
         f"--{OutputFormat.JSON_DETAILS}",
         *arguments,
     ]
@@ -49,8 +54,7 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
             timeout=timeout,
             check=False,
         )
-        # `rulepack lint` exits 1 when a check fails, and higher when it cannot run.
-        if completed.returncode > 1:
+        if completed.returncode:
             errors.seek(0)
             raise RuntimeError(errors.read().decode("utf-8", errors="replace").strip())
         if Settings.RULEPACK_TIMING_ENABLED:
@@ -59,8 +63,7 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> StepResult:
                 if line.startswith(TIMING_PREFIX):
                     sys.stderr.write(line + "\n")
         output.seek(0)
-        results = TypeAdapter(dict[str, StepResult]).validate_json(output.read())
-        return results["scan"]
+        return HookScan.model_validate_json(output.read())
 
 
 def format_finding(finding: Finding) -> str:
@@ -105,65 +108,54 @@ def resolve_hook_config(start: Path) -> ResolvedConfig | None:
     return None
 
 
-def lint_within_budget(
-    *, config: ResolvedConfig, arguments: list[str], started: float
-) -> StepResult:
-    """Lint with what is left of the hook's time budget, which starts at `started`."""
+def get_remaining_budget(config: ResolvedConfig, started: float) -> float:
     budget = config.values.hooks.timeout
     remaining = budget - (time.monotonic() - started)
     if remaining <= 0:
         raise subprocess.TimeoutExpired("rulepack lint", budget)
-    return run_lint(root=config.root, arguments=arguments, timeout=remaining)
+    return remaining
 
 
-def deduplicate_scan(
-    *,
-    root: Path,
-    session: str,
-    scan: StepResult,
-    scanned_files: set[str] | None,
-) -> StepResult:
-    """Suppress findings already reported in this session and reconcile scanned files."""
-    if not session.strip() or scan.messages or (not scan.ok and not scan.findings):
-        return scan
-    state_path = find_session_state_path(root=root, session=session)
-    state = load_session_state(state_path)
-    reconciled = reconcile_findings(
-        state=state,
-        findings=scan.findings,
-        root=root,
-        scanned_files=scanned_files,
+def lint_within_budget(
+    *, config: ResolvedConfig, arguments: list[str], started: float
+) -> HookScan:
+    """Lint with what is left of the hook's time budget, which starts at `started`."""
+    return run_lint(
+        root=config.root,
+        arguments=arguments,
+        timeout=get_remaining_budget(config, started),
     )
-    save_session_state(path=state_path, state=reconciled.state)
-    return StepResult(ok=not reconciled.new_findings, findings=reconciled.new_findings)
 
 
-def scan_edited_files(
+def scan_files(
     *,
-    root: Path,
-    edited: list[Path],
+    config: ResolvedConfig,
+    arguments: list[str],
     session: str,
     started: float,
-    min_severity: Severity | None = None,
+    min_severity: Severity,
 ) -> StepResult:
-    config = resolve_hook_config(root)
-    if config is None:
-        return StepResult(ok=True)
-    files = select_files(config, edited)
-    if not files:
-        return StepResult(ok=True)
-    arguments = ["--files", *[str(path) for path in files]]
     scan = lint_within_budget(config=config, arguments=arguments, started=started)
-    filtered = filter_scan_result(
-        scan, min_severity=min_severity or config.values.hooks.post_edit_severity
-    )
-    scanned_files = {normalize_file_key(path, root=config.root) for path in files}
-    return deduplicate_scan(
-        root=config.root,
-        session=session,
-        scan=filtered,
-        scanned_files=scanned_files,
-    )
+    if (
+        not session.strip()
+        or scan.skipped
+        or scan.messages
+        or (not scan.ok and not scan.findings)
+    ):
+        return filter_scan_result(scan, min_severity=min_severity)
+    path = find_session_state_path(root=config.root, session=session)
+    with lock_session_states(
+        path.parent, timeout=get_remaining_budget(config, started)
+    ):
+        result = reconcile_findings(
+            state=load_session_state(path),
+            findings=scan.findings,
+            root=config.root,
+            scanned_files=scan.files,
+            min_severity=min_severity,
+        )
+        save_session_state(path=path, state=result.state)
+    return StepResult(ok=not result.new_findings, findings=result.new_findings)
 
 
 def scan_changed_files(
@@ -177,15 +169,12 @@ def scan_changed_files(
     config = resolve_hook_config(directory)
     if config is None or (config.git_root is None and config.file is None):
         return StepResult(ok=True)
-    scan = lint_within_budget(config=config, arguments=["--changed"], started=started)
-    filtered = filter_scan_result(
-        scan, min_severity=min_severity or config.values.hooks.stop_severity
-    )
-    return deduplicate_scan(
-        root=config.root,
+    return scan_files(
+        config=config,
+        arguments=["--changed"],
         session=session,
-        scan=filtered,
-        scanned_files=None,
+        started=started,
+        min_severity=min_severity or config.values.hooks.stop_severity,
     )
 
 
@@ -218,10 +207,15 @@ def scan_edited_projects(
     directory = payload.resolve_directory()
     projects = group_paths_by_project(directory, payload.list_edited_paths(directory))
     for root, paths in projects.items():
-        yield scan_edited_files(
-            root=root,
-            edited=paths,
-            session=payload.session_id,
-            started=started,
-            min_severity=min_severity,
-        )
+        config = resolve_hook_config(root)
+        if config is None:
+            continue
+        files = select_files(config, paths)
+        if files:
+            yield scan_files(
+                config=config,
+                arguments=["--files", *[str(path) for path in files]],
+                session=payload.session_id,
+                started=started,
+                min_severity=min_severity or config.values.hooks.post_edit_severity,
+            )

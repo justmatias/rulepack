@@ -50,7 +50,7 @@ repos:
   # Reports Python definitions nothing uses. It scans the whole project, not only
   # the staged files, so tests/fixtures/ is excluded in [tool.unref].
   - repo: https://github.com/Apakottur/unref-pre-commit
-    rev: v0.7.3
+    rev: v0.7.4
     hooks:
       - id: unref
 
@@ -97,6 +97,7 @@ repos:
         exclude: ^tests/fixtures/
         additional_dependencies:
           - hypothesis==6.173.2
+          - polyfactory==3.5.0
           - pydantic==2.14.4
           - pydantic-settings==2.16.4
           - pytest==9.2.0
@@ -109,6 +110,12 @@ repos:
   # CI skips rulepack-lint and rulepack-rules here and runs them in the rulepack job.
   - repo: local
     hooks:
+      - id: deptry
+        name: Check Python dependencies
+        entry: uv run --locked deptry .
+        language: system
+        pass_filenames: false
+        files: ^(.*\.pyi?|pyproject\.toml|uv\.lock)$
       - id: import-linter
         name: Check package import boundaries
         entry: uv run --locked lint-imports

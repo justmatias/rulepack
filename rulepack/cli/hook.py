@@ -1,5 +1,6 @@
 import argparse
 import logging
+import sqlite3
 import subprocess
 import sys
 import time
@@ -15,16 +16,11 @@ from rulepack.hook import (
 )
 from rulepack.lint import StepResult
 
-from .options import OPERATIONAL_ERRORS
+from .dispatcher import OPERATIONAL_ERRORS
 
 logger = logging.getLogger(__name__)
 
-HOOK_ERRORS: tuple[type[Exception], ...] = (
-    *OPERATIONAL_ERRORS,
-    OSError,
-    RuntimeError,
-    ValueError,
-)
+HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, sqlite3.OperationalError, ValueError)
 
 
 class HookExit(IntEnum):
@@ -44,7 +40,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--min-severity",
         choices=get_args(Severity),
-        default=None,
         help=(
             "Minimum finding severity to report (overrides [hooks].post_edit_severity"
             " or [hooks].stop_severity). Use 'hint' for full feedback."

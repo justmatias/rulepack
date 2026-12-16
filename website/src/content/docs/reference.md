@@ -18,7 +18,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack packs update [--dry-run] [SOURCE ...]` | Re-resolves the refs of the named git sources (default: all) and rewrites their pins. It saves nothing when a new commit can't build a selected pack. With `--dry-run`, shows old and proposed commits and the added, removed or changed selected rules, and, with no source names, the pins it will remove because their sources are no longer Git sources (`NAME: COMMIT -> (removed)`). It fails the same way and leaves the project config and lockfile unchanged. When the old commit can't build a selected pack, it reports the rule diff as unavailable and lists the proposed checks, so a repaired commit can replace a broken pin. |
 | `rulepack packs upgrade [--dry-run] [SOURCE ...]` | Moves the named git sources (default: all) to their newest version and prints the rule changes as a Markdown list ([details](#upgrading-sources)). With `--dry-run`, writes nothing. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
-| `rulepack config [--checks-dir DIR] [--rules] [--json]` | Prints the resolved config and where each value comes from. |
+| `rulepack config [--checks-dir DIR] [--rules] [--json]` | Prints the resolved config and where each value comes from. If `--rules` cannot launch ast-grep, the command exits with code 2 and writes the error to stderr. Stdout stays empty. |
 | `rulepack hook post-edit [--notes] [--min-severity LEVEL]`, `rulepack hook stop [--notes] [--min-severity LEVEL]` | Agent hooks (below). |
 
 Add `--rules` to see the rules resolved for project lint. Each entry shows the

@@ -43,7 +43,10 @@ The required **Lint (Python 3.12)** check fails when more than 3% of the Python
 lines scanned in `rulepack/` are duplicated. To run it locally, use Node.js with npm
 and run
 `npx --yes jscpd@5.4.3 --format python --threshold 3 --fail-on-empty rulepack`.
-Pylint checks complexity as part of lint.
+Ruff checks cyclomatic complexity (maximum 10) and suggests simplifications
+with its Refurb rules. Pylint also checks complexity. When Python files,
+`pyproject.toml` or `uv.lock` change, pre-commit runs deptry across the project
+to check imports against declared dependencies.
 
 The Rulepack lint job also publishes validated SARIF to GitHub code scanning,
 including when findings fail lint. GitHub runs CodeQL separately.

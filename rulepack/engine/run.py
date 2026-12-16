@@ -12,10 +12,6 @@ class ToolNotFoundError(Exception):
     pass
 
 
-class ToolLaunchError(Exception):
-    pass
-
-
 def find_tool(name: str) -> str:
     """The tool installed with rulepack wins over whatever is on PATH."""
     directories = [Path(sysconfig.get_path("scripts")), Path(sys.executable).parent]
@@ -46,8 +42,7 @@ def run_tool(
             check=False,
         )
     except OSError as error:
-        executable = command[0] if command else "<unknown>"
-        raise ToolLaunchError(f"failed to run '{executable}': {error}") from error
+        raise OSError(f"failed to run '{command[0]}': {error}") from error
 
 
 def collect_output_lines(completed: subprocess.CompletedProcess[str]) -> list[str]:
