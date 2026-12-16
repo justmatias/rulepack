@@ -97,6 +97,7 @@ repos:
         exclude: ^tests/fixtures/
         additional_dependencies:
           - hypothesis==6.173.2
+          - polyfactory==3.5.0
           - pydantic==2.14.4
           - pydantic-settings==2.16.4
           - pytest==9.2.0
