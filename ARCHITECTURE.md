@@ -14,7 +14,9 @@
 | How to validate a pack source | [verify](rulepack/verify/) |
 | Project setup or agent feedback | [init](rulepack/init/) or [hook](rulepack/hook/) |
 
-For a new command, register its module in [COMMANDS](rulepack/cli/dispatcher.py).
+For a new command, add a module to [cli/commands](rulepack/cli/commands/) and
+register it in [COMMANDS](rulepack/cli/dispatcher.py). Flags and output shared
+by several commands live beside the dispatcher in [cli](rulepack/cli/).
 The console entry point calls `rulepack.cli:main`. The dispatcher parses the
 first argument, imports the selected module and passes the remaining arguments
 to its `main`. Keep argument parsing and presentation there. Put reusable
@@ -37,7 +39,7 @@ From this checkout, after [setup](.github/CONTRIBUTING.md#set-up), run
 uv run rulepack lint --json --files rulepack/cli/dispatcher.py
 ```
 
-1. [The lint command](rulepack/cli/lint.py) parses the flags, calls
+1. [The lint command](rulepack/cli/commands/lint.py) parses the flags, calls
    [resolve_config](rulepack/config/resolve.py) and builds a `LintRun` with
    [select_scan](rulepack/lint/selection.py), which filters the requested path
    through the project's file selection rules. An empty selection skips the
@@ -84,7 +86,7 @@ validation, previous-pin diffs and
 
 ## Follow an init run
 
-1. [The init command](rulepack/cli/init.py) passes explicit options to
+1. [The init command](rulepack/cli/commands/init.py) passes explicit options to
    [build_plan](rulepack/init/plan.py). A new layout includes a config and,
    with `--checks-dir`, a placeholder in the rules folder.
 2. The CLI shows the plan and stops on a dry run, no changes or a declined prompt.
@@ -93,7 +95,7 @@ validation, previous-pin diffs and
 
 ## Follow an agent hook
 
-1. The [CLI](rulepack/cli/hook.py) starts the clock, parses arguments and passes
+1. The [CLI](rulepack/cli/commands/hook.py) starts the clock, parses arguments and passes
    stdin to [select_harness](rulepack/hook/harnesses/). The adapter normalizes
    the working directory, edited paths, session identity and continuation flag
    into a `HookInput`. Each [provider](rulepack/hook/harnesses/providers/) has its own

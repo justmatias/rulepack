@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.cli import init as cli
+from rulepack.cli.commands import init as cli
 from tests import publish_source, read_head_commit, run_git
 
 from .helpers import read_tree

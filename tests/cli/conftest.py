@@ -1,5 +1,4 @@
 import subprocess
-import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import Mock
@@ -144,19 +143,6 @@ def _stub_unrecognized_inspect_output(
 ) -> None:
     completed = subprocess.CompletedProcess(["ast-grep"], 0, "", request.param)
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: completed)
-
-
-@pytest.fixture
-def protected_cli_modules(repository_root: Path) -> set[str]:
-    pyproject = tomllib.loads(
-        (repository_root / "pyproject.toml").read_text(encoding="utf-8")
-    )
-    contracts = pyproject["tool"]["importlinter"]["contracts"]
-    contract_name = "Feature CLI imports are limited to their entry point callers"
-    for contract in contracts:
-        if contract["name"] == contract_name:
-            return set(contract["protected_modules"])
-    raise AssertionError(f"Missing import-linter contract {contract_name!r}")
 
 
 @pytest.fixture(

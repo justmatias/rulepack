@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.cli import init as init_cli
+from rulepack.cli.commands import init as init_cli
 
 from .helpers import read_tree
 

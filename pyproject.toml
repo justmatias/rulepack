@@ -52,14 +52,7 @@ root_package = "rulepack"
 [[tool.importlinter.contracts]]
 name = "Feature CLI imports are limited to their entry point callers"
 type = "protected"
-protected_modules = [
-    "rulepack.cli.config",
-    "rulepack.cli.hook",
-    "rulepack.cli.init",
-    "rulepack.cli.lint",
-    "rulepack.cli.packs",
-    "rulepack.cli.version",
-]
+protected_modules = ["rulepack.cli.commands.*"]
 allowed_importers = ["rulepack.cli.dispatcher"]
 as_packages = false
 
@@ -132,7 +125,7 @@ forbidden_modules = [
 [[tool.importlinter.contracts]]
 name = "Lint CLI cannot import hook"
 type = "forbidden"
-source_modules = ["rulepack.cli.lint"]
+source_modules = ["rulepack.cli.commands.lint"]
 forbidden_modules = ["rulepack.hook"]
 
 [[tool.importlinter.contracts]]

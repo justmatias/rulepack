@@ -10,7 +10,7 @@ from unittest.mock import patch
 import pytest
 import yaml
 
-from rulepack.cli import lint as cli
+from rulepack.cli.commands import lint as cli
 from rulepack.config import ConfigError, resolve_config
 from rulepack.rules import (
     iter_pack_test_documents_by_file,

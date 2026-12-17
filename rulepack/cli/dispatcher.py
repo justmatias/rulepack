@@ -8,12 +8,12 @@ from .errors import OPERATIONAL_ERRORS
 logger = logging.getLogger(__name__)
 
 COMMANDS = {
-    "config": "rulepack.cli.config",
-    "hook": "rulepack.cli.hook",
-    "init": "rulepack.cli.init",
-    "lint": "rulepack.cli.lint",
-    "packs": "rulepack.cli.packs",
-    "version": "rulepack.cli.version",
+    "config": "rulepack.cli.commands.config",
+    "hook": "rulepack.cli.commands.hook",
+    "init": "rulepack.cli.commands.init",
+    "lint": "rulepack.cli.commands.lint",
+    "packs": "rulepack.cli.commands.packs",
+    "version": "rulepack.cli.commands.version",
 }
 
 

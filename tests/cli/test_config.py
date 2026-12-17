@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.cli import config as config_cli
+from rulepack.cli.commands import config as config_cli
 from rulepack.config import ConfigError
 
 
