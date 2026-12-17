@@ -1,4 +1,5 @@
 import logging
+import re
 import shutil
 import subprocess
 import sys
@@ -7,7 +8,24 @@ import tempfile
 from pathlib import Path
 from typing import Literal
 
+from .findings import parse_json_stream
+from .outcome import (
+    EngineError,
+    InspectionOutcome,
+    SarifScanResult,
+    ScanOutcome,
+    TextScanResult,
+)
+from .sarif import parse_sarif
+
 logger = logging.getLogger(__name__)
+
+RULE_SEVERITY_LINE = re.compile(
+    r"^sg: entity\|rule\|(?P<id>.+): finalSeverity=(?P<severity>\w+)$", re.MULTILINE
+)
+RULE_SUMMARY_LINE = re.compile(
+    r"^sg: summary\|rule: effectiveRuleCount=(?P<count>\d+)\b", re.MULTILINE
+)
 
 
 class ToolNotFoundError(Exception):
@@ -45,7 +63,7 @@ def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[s
         raise OSError(f"failed to run '{command[0]}': {error}") from error
 
 
-def run_scan(
+def _run_scan(
     *,
     root: Path,
     sgconfig: Path,
@@ -68,12 +86,78 @@ def run_scan(
     return run_tool(command=command, root=root)
 
 
+def run_text_scan(
+    *,
+    root: Path,
+    sgconfig: Path,
+    files: list[str] | None = None,
+    excludes: tuple[str, ...] = (),
+) -> TextScanResult:
+    completed = _run_scan(
+        root=root, sgconfig=sgconfig, files=files, excludes=excludes, output="text"
+    )
+    return TextScanResult(
+        ok=completed.returncode == 0 and not completed.stdout.strip(),
+        stdout=completed.stdout,
+        stderr=completed.stderr,
+    )
+
+
+def run_json_scan(
+    *,
+    root: Path,
+    sgconfig: Path,
+    files: list[str] | None = None,
+    excludes: tuple[str, ...] = (),
+) -> ScanOutcome:
+    completed = _run_scan(
+        root=root, sgconfig=sgconfig, files=files, excludes=excludes, output="json"
+    )
+    return parse_json_stream(completed)
+
+
+def run_sarif_scan(
+    *,
+    root: Path,
+    sgconfig: Path,
+    files: list[str] | None = None,
+    excludes: tuple[str, ...] = (),
+) -> SarifScanResult:
+    completed = _run_scan(
+        root=root, sgconfig=sgconfig, files=files, excludes=excludes, output="sarif"
+    )
+    return SarifScanResult(
+        outcome=parse_sarif(completed),
+        document=completed.stdout,
+        stderr=completed.stderr,
+    )
+
+
+def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionOutcome:
+    """Parse `ast-grep scan --inspect entity` stderr into rule severities by ID."""
+    if completed.returncode:
+        return EngineError(messages=[completed.stderr.strip()])
+    severities = {
+        match["id"]: match["severity"].lower()
+        for match in RULE_SEVERITY_LINE.finditer(completed.stderr)
+    }
+    summary = RULE_SUMMARY_LINE.search(completed.stderr)
+    if summary is None or int(summary["count"]) != len(severities):
+        message = (
+            "unrecognized ast-grep --inspect output: expected one finalSeverity "
+            "line per rule in its effectiveRuleCount summary; this ast-grep "
+            f"version may be unsupported:\n{completed.stderr.strip()}"
+        )
+        return EngineError(messages=[message])
+    return severities
+
+
 def run_inspection(
     *, root: Path, sgconfig: Path, enable_all: bool
-) -> subprocess.CompletedProcess[str]:
+) -> InspectionOutcome:
     executable = find_tool("ast-grep")
     with tempfile.TemporaryDirectory(prefix="rulepack-inspect-") as empty:
-        return run_tool(
+        completed = run_tool(
             command=[
                 executable,
                 "scan",
@@ -86,3 +170,4 @@ def run_inspection(
             ],
             root=root,
         )
+    return parse_inspection(completed)

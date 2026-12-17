@@ -1,5 +1,4 @@
 import logging
-import subprocess
 import sys
 from pathlib import Path
 
@@ -10,7 +9,7 @@ from rulepack.engine import (
     INVALID_SARIF_MESSAGE,
     EngineError,
     SarifLog,
-    parse_sarif,
+    SarifScanResult,
     write_sarif_report,
 )
 
@@ -21,16 +20,14 @@ from .verdict import judge_scan
 logger = logging.getLogger(__name__)
 
 
-def finish_sarif_scan(
-    completed: subprocess.CompletedProcess[str], sarif_path: Path
-) -> StepResult:
+def finish_sarif_scan(result: SarifScanResult, sarif_path: Path) -> StepResult:
     """Keep a valid native report; fail on an engine error or any result."""
-    write_to_stream(sys.stderr, completed.stderr)
-    outcome = parse_sarif(completed)
+    write_to_stream(sys.stderr, result.stderr)
+    outcome = result.outcome
     if isinstance(outcome, EngineError):
         logger.error("lint: scan: %s", INVALID_SARIF_MESSAGE)
         return judge_scan(outcome)
-    write_sarif_report(sarif_path, completed.stdout)
+    write_sarif_report(sarif_path, result.document)
     for finding in outcome:
         logger.error(
             "lint: scan: %s:%s: %s[%s] %s",

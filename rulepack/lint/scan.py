@@ -1,7 +1,6 @@
 import contextlib
 import logging
 import os
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -9,9 +8,11 @@ from pathlib import Path
 from rulepack.config import ConfigError
 from rulepack.engine import (
     EMPTY_SARIF_DOCUMENT,
+    TextScanResult,
     ToolNotFoundError,
-    parse_json_stream,
-    run_scan,
+    run_json_scan,
+    run_sarif_scan,
+    run_text_scan,
     write_sarif_report,
 )
 from rulepack.rules import open_lint_sgconfig
@@ -33,9 +34,9 @@ from .verdict import judge_scan
 logger = logging.getLogger(__name__)
 
 
-def write_scan_diagnostics(completed: subprocess.CompletedProcess[str]) -> None:
-    write_to_stream(sys.stdout, completed.stdout)
-    write_to_stream(sys.stderr, completed.stderr)
+def write_scan_diagnostics(result: TextScanResult) -> None:
+    write_to_stream(sys.stdout, result.stdout)
+    write_to_stream(sys.stderr, result.stderr)
 
 
 def write_staged_snapshot(run: LintRun, directory: Path) -> Path:
@@ -70,31 +71,40 @@ def run_scan_step(run: LintRun) -> StepResult:
         if files is not None
         else None
     )
+    excludes = ("/.git", *run.config.values.scan.exclude) if files is None else ()
     with contextlib.ExitStack() as stack:
         scan_root = run.config.root
         if run.selection.staged_blobs:
             directory = stack.enter_context(tempfile.TemporaryDirectory())
             scan_root = write_staged_snapshot(run, Path(directory))
         with measure_phase("engine"):
-            completed = run_scan(
-                root=scan_root,
-                sgconfig=sgconfig,
-                files=relative_files,
-                excludes=("/.git", *run.config.values.scan.exclude)
-                if files is None
-                else (),
-                output="sarif"
-                if run.sarif_path
-                else "json"
-                if run.json_output
-                else "text",
-            )
+            if run.sarif_path is not None:
+                sarif_result = run_sarif_scan(
+                    root=scan_root,
+                    sgconfig=sgconfig,
+                    files=relative_files,
+                    excludes=excludes,
+                )
+            elif run.json_output:
+                json_outcome = run_json_scan(
+                    root=scan_root,
+                    sgconfig=sgconfig,
+                    files=relative_files,
+                    excludes=excludes,
+                )
+            else:
+                text_result = run_text_scan(
+                    root=scan_root,
+                    sgconfig=sgconfig,
+                    files=relative_files,
+                    excludes=excludes,
+                )
     if run.sarif_path is not None:
-        return finish_sarif_scan(completed, run.sarif_path)
+        return finish_sarif_scan(sarif_result, run.sarif_path)
     if run.json_output:
-        return judge_scan(parse_json_stream(completed))
-    write_scan_diagnostics(completed)
-    return StepResult(ok=completed.returncode == 0 and not completed.stdout.strip())
+        return judge_scan(json_outcome)
+    write_scan_diagnostics(text_result)
+    return StepResult(ok=text_result.ok)
 
 
 def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult:
