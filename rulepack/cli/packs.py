@@ -4,7 +4,8 @@ import logging
 import sys
 from pathlib import Path
 
-from rulepack.config import resolve_config
+from rulepack.config import ConfigError, ResolvedConfig, resolve_config
+from rulepack.lint import OutputFormat, StepResult
 from rulepack.packs import (
     SourceDescription,
     add_packs,
@@ -17,8 +18,10 @@ from rulepack.packs import (
     update_project_sources,
     upgrade_sources,
 )
+from rulepack.verify import check_source_packs
 
-from .options import add_source_option, parse_pack_argument
+from .options import add_output_flags, add_source_option, parse_pack_argument
+from .report import report_results
 
 logger = logging.getLogger(__name__)
 
@@ -38,12 +41,16 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
 def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="rulepack packs",
-        description="Pin, update, upgrade and list the pack sources in .rulepack.toml.",
+        description="Manage pack sources and validate the local pack manifest.",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser(
         "lock", help="Pin every git source in rulepack.lock and fetch it."
     )
+    validate = commands.add_parser(
+        "validate", help="Validate this repository's packs.toml."
+    )
+    add_output_flags(validate, OutputFormat.JSON)
     update = commands.add_parser(
         "update", help="Re-resolve the refs of these sources (default: all)."
     )
@@ -77,9 +84,38 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     return arguments
 
 
+def validate_packs(config: ResolvedConfig, output: OutputFormat) -> int:
+    try:
+        errors = check_source_packs(
+            config.root, require_examples=config.values.source_lint.require_examples
+        )
+    except ConfigError as error:
+        errors = [str(error)]
+    for message in errors:
+        logger.error("%s", message)
+    result = StepResult(ok=not errors, messages=errors)
+    report_results(command="packs validate", results={"packs": result}, output=output)
+    return int(bool(errors))
+
+
+def pin_sources(config: ResolvedConfig, arguments: argparse.Namespace) -> None:
+    is_update = arguments.command == "update"
+    if is_update and arguments.dry_run:
+        sys.stdout.write(preview_source_updates(config=config, names=arguments.sources))
+        return
+    lock = (
+        update_project_sources(config=config, names=arguments.sources)
+        if is_update
+        else lock_project_sources(config=config)
+    )
+    logger.info("packs: locked %d source(s) in %s", len(lock.sources), config.lock_file)
+
+
 def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
     arguments = parse_arguments(argv)
     config = resolve_config(start=start)
+    if arguments.command == "validate":
+        return validate_packs(config, arguments.output)
     if arguments.command == "add":
         if arguments.packs:
             add_packs(
@@ -106,14 +142,5 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
             )
         )
         return 0
-    is_update = arguments.command == "update"
-    if is_update and arguments.dry_run:
-        sys.stdout.write(preview_source_updates(config=config, names=arguments.sources))
-        return 0
-    lock = (
-        update_project_sources(config=config, names=arguments.sources)
-        if is_update
-        else lock_project_sources(config=config)
-    )
-    logger.info("packs: locked %d source(s) in %s", len(lock.sources), config.lock_file)
+    pin_sources(config, arguments)
     return 0

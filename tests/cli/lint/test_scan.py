@@ -140,8 +140,8 @@ def test_full_scan_prints_the_warning_when_terminal_encoding_is_ascii(
     assert "UnicodeEncodeError" not in completed.stderr
 
 
-@pytest.mark.usefixtures("_declare_root_fixture")
-def test_scan_still_reports_namesake_when_root_file_is_a_fixture(
+@pytest.mark.usefixtures("_exclude_root_file")
+def test_scan_still_reports_namesake_when_root_file_is_excluded(
     run_lint: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     _, report = run_lint()
@@ -195,15 +195,14 @@ def test_lint_runs_checks_when_checks_dir_is_custom(
 @pytest.mark.usefixtures("_write_malformed_checks_dir_sgconfig")
 def test_command_fails_with_config_error_when_checks_dir_sgconfig_is_malformed(
     *,
-    ast_grep_command: tuple[str, ...],
     lint_sandbox: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    completed = run_rulepack(*ast_grep_command, working_directory=lint_sandbox)
+    completed = run_rulepack("lint", working_directory=lint_sandbox)
 
     assert completed.returncode == 2, completed.stderr
     sgconfig = lint_sandbox / "lint" / "sgconfig.yml"
-    assert f"rulepack {ast_grep_command[0]}: {sgconfig}: " in completed.stderr
+    assert f"rulepack lint: {sgconfig}: " in completed.stderr
 
 
 @pytest.mark.usefixtures("_write_broken_rule")

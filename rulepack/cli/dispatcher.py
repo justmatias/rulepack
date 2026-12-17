@@ -19,7 +19,6 @@ COMMANDS = {
     "init": "rulepack.cli.init",
     "lint": "rulepack.cli.lint",
     "packs": "rulepack.cli.packs",
-    "test": "rulepack.cli.test",
     "version": "rulepack.cli.version",
 }
 

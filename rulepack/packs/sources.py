@@ -30,14 +30,11 @@ from .manifest import MANIFEST_FILE_NAME, Manifest, load_manifest, resolve_insid
 class Pack(StrictModel):
     reference: PackReference
     checks: dict[str, RuleDocument]
-    source_root: Path
-    test_directories: tuple[Path, ...]
     commit: str | None = None
 
 
 class SourceChecks(StrictModel):
     checks: dict[str, RuleDocument]
-    source_root: Path
     test_directories: tuple[Path, ...]
 
 
@@ -90,9 +87,7 @@ def discover_source_checks(root: Path) -> SourceChecks:
             if check_id in checks:
                 raise ConfigError(f"{path}: duplicate check id {check_id!r}")
             checks[check_id] = document
-    return SourceChecks(
-        checks=checks, source_root=root, test_directories=test_directories
-    )
+    return SourceChecks(checks=checks, test_directories=test_directories)
 
 
 class SourceCatalog(StrictModel):
@@ -170,8 +165,6 @@ def build_pack(
     return Pack(
         reference=reference,
         checks=checks,
-        source_root=catalog.discovered.source_root,
-        test_directories=catalog.discovered.test_directories,
         commit=commit,
     )
 

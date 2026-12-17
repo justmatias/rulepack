@@ -6,7 +6,6 @@ packs = ["mstack/*"]
 git = "https://github.com/justmatias/mstack"
 ref = "v9.14.0"
 
-[fixtures]
-# tests/fixtures/invalid/ breaks the checks on purpose: the scan skips it, and the
-# fixtures step fails if no check fires on it.
-invalid = ["tests/fixtures/invalid"]
+[scan]
+# Exclude intentional violations from the scan.
+exclude = ["tests/fixtures/invalid/**"]

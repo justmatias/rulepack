@@ -61,9 +61,6 @@ def resolve_config(
     )
     origins = collect_origins(project_config)
     project_config.checks_dir = resolve_path(project_config.checks_dir, root)
-    project_config.fixtures.invalid = [
-        resolve_path(path, root) for path in project_config.fixtures.invalid
-    ]
     for name, source in project_config.sources.items():
         if isinstance(source, PathSource):
             project_config.sources[name] = source.model_copy(

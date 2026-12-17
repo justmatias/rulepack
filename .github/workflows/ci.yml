@@ -48,7 +48,7 @@ jobs:
       - name: Run pre-commit on all files
         if: matrix.python-version == '3.12'
         env:
-          SKIP: no-commit-to-branch,rulepack-lint,rulepack-rules
+          SKIP: no-commit-to-branch,rulepack-lint,local-rule-tests
         run: uv run poe lint
 
       # Only pylint and mypy follow the running interpreter. The other hooks
@@ -63,9 +63,6 @@ jobs:
         if: matrix.python-version == '3.12'
         run: npx --yes jscpd@5.4.3 --format python --threshold 3 --fail-on-empty rulepack
 
-  # rulepack checks itself with the packs pinned in rulepack.lock: the scan, then
-  # the rule tests and the invalid fixtures. A failure means a finding in this
-  # repo or a pack that fails its own tests at the pinned commit.
   rulepack:
     name: Rulepack lint
     # Only this job publishes SARIF. Repository contents stay read-only.
@@ -109,9 +106,9 @@ jobs:
           sarif_file: ${{ runner.temp }}/rulepack.sarif
           category: rulepack
 
-      - name: Run rulepack test
+      - name: Run local rule tests
         if: ${{ !cancelled() }}
-        run: uv run rulepack test
+        run: uv run ast-grep test --config lint/sgconfig.yml --skip-snapshot-tests
 
   release-owned-files:
     name: Release-owned files

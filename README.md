@@ -34,7 +34,7 @@ Agents write more of the code now, and reviewing it often means repeating the sa
 - **Share and pin checks.** Write checks once in a Git repo or local folder with a `packs.toml`, select them in `.rulepack.toml`, and lock each Git source to an exact commit in `rulepack.lock`.
 - **Scan deterministically.** `rulepack lint` runs ast-grep rules with zero LLM calls on the CLI, in pre-commit, and in CI—supporting `--changed`, `--files`, JSON, and SARIF 2.1.0 output.
 - **Catch violations as agents edit.** `rulepack hook post-edit` and `rulepack hook stop` feed findings back to Claude Code, Codex, and Cursor while they work.
-- **Test the checks themselves.** `rulepack test` runs ast-grep rule tests, verifies invalid fixtures still fire, and validates `packs.toml` manifests.
+- **Validate a pack before publishing.** Run `rulepack packs validate` in the pack source to check its manifest and optional example coverage.
 
 ## Quick start
 
@@ -167,7 +167,7 @@ The day-to-day workflow is three commands:
 
 1. **Configure and lock:** `.rulepack.toml` declares sources, selected `<source>/<pack>` packs, overrides, and optional local checks; `rulepack packs add` / `rulepack packs lock` pin every Git source to its exact commit in `rulepack.lock`.
 2. **Scan everywhere:** `rulepack lint` resolves the active rule set from cached pack commits and local rules, then runs `ast-grep scan`—locally, in pre-commit, in CI, or via agent hooks.
-3. **Test and upgrade:** `rulepack test` runs rule tests, invalid fixtures, and `packs.toml` validation; `rulepack packs upgrade` moves sources to newer versions with a rule diff and aborts without writing if any selected pack fails to build.
+3. **Upgrade packs.** `rulepack packs upgrade` previews rule changes and aborts without writing if any selected pack fails to build.
 
 ### Rule layers
 
@@ -192,7 +192,7 @@ rulepack layers repo-local checks, pack overrides, selected packs, and optional 
 └────────────────────────────────────────────────────────────────────────────┘
 ┌────────────────────────────────────────────────────────────────────────────┐
 │  Engine   ast-grep (bundled via ast-grep-cli)                              │
-│  Deterministic AST scanning, rule tests, JSON details, and SARIF 2.1.0     │
+│  Deterministic AST scanning,            JSON details, and SARIF 2.1.0     │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -212,7 +212,7 @@ Run `rulepack config --rules` to inspect every resolved rule, its origin, locked
 - **Pinned commits.** Every Git source is locked to an exact commit SHA in `rulepack.lock`. `rulepack lint` never writes the lockfile and fails with exit code `2` if a selected Git source is missing from it or its `git` or `ref` differs from `.rulepack.toml`.
 - **Atomic cache and offline scans.** Locked commits are extracted to `$XDG_CACHE_HOME/rulepack/sources/` (default `~/.cache/rulepack/sources/`) via a temporary folder and rename, so interrupted or parallel fetches leave nothing partial. Once cached, `rulepack lint` needs no network.
 - **Fail-closed lint, fail-open hooks.** `rulepack lint` fails on findings at every enabled severity (`error`, `warning`, `info`, `hint`) and on ast-grep engine errors. Agent hooks exit `2` on findings or engine errors so the agent fixes them, while timeouts (`[hooks].timeout`, default `10s`) or setup errors warn on stderr and exit `0` so the agent is not blocked.
-- **Real enforcement happens in CI and review.** An agent with shell access can skip local hooks or edit `.rulepack.toml`. Run `rulepack lint` and `rulepack test` in CI, and review changes to `.rulepack.toml`, `rulepack.lock`, and your checks directory.
+- **Real enforcement happens in CI and review.** An agent with shell access can skip local hooks or edit `.rulepack.toml`. Run `rulepack lint` in CI, and review changes to `.rulepack.toml`, `rulepack.lock`, and your checks directory.
 
 ## Scope and limits
 

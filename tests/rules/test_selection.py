@@ -5,7 +5,7 @@ import yaml
 
 from rulepack.config import PackOverrides
 from rulepack.packs import PackCheck
-from rulepack.rules import merged_sgconfig, pack_cases
+from rulepack.rules import merged_sgconfig
 from rulepack.rules.selection import RuleSelection
 
 from .helpers import build_rule_document
@@ -78,14 +78,14 @@ def test_selection_drops_a_personal_rule_when_a_running_check_shares_its_id(
     ] == expected
 
 
-def test_rendered_checks_and_tests_omit_the_same_checks_when_some_are_excluded(
-    *, pack_checks: Callable[..., dict[str, PackCheck]], pack_tests: Path
+def test_rendered_checks_omit_disabled_and_replaced_checks_when_some_are_excluded(
+    *, pack_checks: Callable[..., dict[str, PackCheck]]
 ) -> None:
     overrides = PackOverrides(disable=["disabled"], severity={"kept": "warning"})
     selected = RuleSelection.select(
         project_checks=[],
         local_ids={"replaced"},
-        checks=pack_checks("kept", "disabled", "replaced", tests=pack_tests),
+        checks=pack_checks("kept", "disabled", "replaced"),
         user_checks=[],
         overrides=overrides,
     )
@@ -94,10 +94,5 @@ def test_rendered_checks_and_tests_omit_the_same_checks_when_some_are_excluded(
         yaml.safe_load(text)
         for text in merged_sgconfig.render_pack_checks(selected, overrides)
     ]
-    rendered_tests = [
-        list(yaml.safe_load_all(text))
-        for text in pack_cases.render_pack_tests(selected)
-    ]
 
     assert rendered_checks == [{"id": "kept", "severity": "warning"}]
-    assert rendered_tests == [[{"id": "kept", "valid": ["pass"]}]]

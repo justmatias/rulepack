@@ -29,15 +29,13 @@ def find_tool(name: str) -> str:
     )
 
 
-def run_tool(
-    *, command: list[str], root: Path, capture_output: bool
-) -> subprocess.CompletedProcess[str]:
+def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[str]:
     logger.debug("run: %s", " ".join(command))
     try:
         return subprocess.run(
             command,
             cwd=root,
-            capture_output=capture_output,
+            capture_output=True,
             text=True,
             encoding="utf-8",
             errors="replace",
@@ -45,14 +43,6 @@ def run_tool(
         )
     except OSError as error:
         raise OSError(f"failed to run '{command[0]}': {error}") from error
-
-
-def collect_output_lines(completed: subprocess.CompletedProcess[str]) -> list[str]:
-    return [
-        line
-        for line in f"{completed.stdout or ''}{completed.stderr or ''}".splitlines()
-        if line.strip()
-    ]
 
 
 def run_scan(
@@ -75,23 +65,7 @@ def run_scan(
         for glob in excludes:
             command.extend(["--globs", f"!{glob}"])
         command.append(".")
-    return run_tool(command=command, root=root, capture_output=True)
-
-
-def run_rule_tests(
-    *, root: Path, sgconfig: Path, capture_output: bool
-) -> subprocess.CompletedProcess[str]:
-    return run_tool(
-        command=[
-            find_tool("ast-grep"),
-            "test",
-            "-c",
-            str(sgconfig),
-            "--skip-snapshot-tests",
-        ],
-        root=root,
-        capture_output=capture_output,
-    )
+    return run_tool(command=command, root=root)
 
 
 def run_inspection(
@@ -111,5 +85,4 @@ def run_inspection(
                 empty,
             ],
             root=root,
-            capture_output=True,
         )

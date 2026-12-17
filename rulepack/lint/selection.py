@@ -15,11 +15,6 @@ def matches_scan_config(path: Path, config: ResolvedConfig) -> bool:
     if extensions is not None and path.suffix not in extensions:
         return False
     root = config.root.resolve()
-    if any(
-        path.is_relative_to(fixture.resolve())
-        for fixture in config.values.fixtures.invalid
-    ):
-        return False
     if not path.is_relative_to(root):
         return True
     relative = path.relative_to(root)

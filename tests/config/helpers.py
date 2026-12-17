@@ -49,9 +49,6 @@ PROJECT_CONFIGS = st.fixed_dictionaries(
         "scan": st.fixed_dictionaries(
             {}, optional={"exclude": TEXTS, "extensions": TEXTS}
         ),
-        "fixtures": st.fixed_dictionaries(
-            {}, optional={"invalid": st.lists(ABSOLUTE_PATHS, max_size=3)}
-        ),
         "source_lint": st.fixed_dictionaries(
             {}, optional={"require_examples": st.booleans()}
         ),

@@ -107,7 +107,7 @@ repos:
           - wcmatch==13.0
 
   # rulepack lints itself with this checkout's code and the packs in .rulepack.toml.
-  # CI skips rulepack-lint and rulepack-rules here and runs them in the rulepack job.
+  # CI skips rulepack-lint and local-rule-tests here and runs them in the rulepack job.
   - repo: local
     hooks:
       - id: deptry
@@ -127,10 +127,9 @@ repos:
         entry: uv run --frozen rulepack lint --files
         language: system
         types: [python]
-      # The pack rules change only with the pin; the fixtures must still trip them.
-      - id: rulepack-rules
-        name: rulepack test (rule tests and invalid fixtures)
-        entry: uv run --frozen rulepack test
+      - id: local-rule-tests
+        name: Test local rules
+        entry: uv run --frozen ast-grep test --config lint/sgconfig.yml --skip-snapshot-tests
         language: system
         pass_filenames: false
-        files: ^(\.rulepack\.toml|rulepack\.lock|tests/fixtures/invalid/.*)$
+        files: ^lint/

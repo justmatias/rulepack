@@ -11,7 +11,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack version` | Prints the installed version. Also available as `rulepack --version`. |
 | `rulepack init` | Scaffolds the layout (below). |
 | `rulepack lint` | Scans the repo with the checks (below). |
-| `rulepack test` | Tests the checks: rule tests, invalid fixtures and `packs.toml` (below). |
+| `rulepack packs validate [--json]` | Checks the local pack manifest and optional example coverage. |
 | `rulepack packs add SOURCE/PACK ... [--source NAME=URL@REF]` | Selects one or more packs, builds them as `lint` does and locks the sources. A missing pack, a missing check or a check listed twice fails before anything is written. With only `--source`, lists the supplied sources without writing config or lock files. |
 | `rulepack packs remove SOURCE/PACK ...` | Deselects packs and removes a source and its pin when its last selected pack is removed. |
 | `rulepack packs lock` | Pins every git source in `rulepack.lock` and fetches it. Pins whose `git` and `ref` still match the config are kept. |
@@ -58,9 +58,9 @@ rulepack lint [--changed [--base-ref REF | --staged] | --files FILE ...]
               [--personal-rules] [--json | --json-details] [--sarif FILE]
 ```
 
-Lint runs one step, `scan`: `ast-grep scan` with the repo's checks and the selected packs', skipping the `[scan].exclude` globs and the `[fixtures].invalid` paths. It is skipped when there are no local checks and no selected packs, or when `--changed` or `--files` selected no file. To test the checks themselves, run [`rulepack test`](#rulepack-test).
+Lint runs one step, `scan`: `ast-grep scan` with the repo's checks and the selected packs', skipping the `[scan].exclude` globs. It is skipped when there are no local checks and no selected packs, or when `--changed` or `--files` selected no file.
 
-- **Modes.** The scan fails on findings at every enabled severity. By default it scans the project directory, including hidden directories, subject to ast-grep's ignore files and Rulepack's exclusions. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files; the two can't be combined). When `.rulepack.toml` is in a subdirectory of a Git repository, both changed modes and the stop hook only scan files under that directory. `--files` can explicitly select files outside it. Both targeted modes keep existing files that match no `[scan].exclude` glob or `[fixtures].invalid` path. By default ast-grep determines which languages to scan. Set `[scan].extensions` to limit the file extensions in targeted scans.
+- **Modes.** The scan fails on findings at every enabled severity. By default it scans the project directory, including hidden directories, subject to ast-grep's ignore files and Rulepack's exclusions. `--changed` scans only the files changed against `[changed].base_ref` (`--base-ref` overrides it, `--staged` uses the staged files; the two can't be combined). When `.rulepack.toml` is in a subdirectory of a Git repository, both changed modes and the stop hook only scan files under that directory. `--files` can explicitly select files outside it. Both targeted modes keep existing files that match no `[scan].exclude` glob. By default ast-grep determines which languages to scan. Set `[scan].extensions` to limit the file extensions in targeted scans.
 - **Exclusions.** All scan modes and edit hooks match `[scan].exclude` against case-sensitive paths relative to the configuration root. Use `/` as the separator. A bare name like `vendor` matches files or directories at any depth. A leading or interior slash anchors the pattern to the root. A trailing slash limits matches to directories, so `cache/` skips directories named `cache` at any depth. Matching directories exclude their contents. In `src/*.py`, `*` stays within one path component, so `src/sub/bad.py` is still scanned. In `**/generated.py`, `**/` matches zero or more directories, so both `generated.py` and `src/generated.py` are skipped.
 - **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID unless ast-grep skips its file through an ignore file, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
 - **Exit codes.** 1 when the scan fails, 2 for a usage, config, lock, git, filesystem or process-launch error (reported to stderr without a Python traceback and without writing to stdout). `--json` prints `{"scan": {ok, skipped, findings}}`.
@@ -70,22 +70,15 @@ Lint runs one step, `scan`: `ast-grep scan` with the repo's checks and the selec
 - **SARIF.** `--sarif FILE` writes ast-grep's native SARIF 2.1.0 report of the scan to `FILE`, from the same single scan. Any result still fails the scan, at every enabled severity (`hint` and `info` appear as `note`). A skipped scan writes a valid report with no results. Once the configuration resolves and the files are selected, lint removes an old report, and an ast-grep error or invalid output writes none. Lint exits 2 and leaves `FILE` untouched when it is the project's `.rulepack.toml`, its `rulepack.lock`, a file selected by `--files` or `--changed`, a path inside the checks folder or a local pack source, or an existing file that is not a SARIF report. Different spellings of the same path count as the same path. `--sarif` can't be combined with `--json` or `--json-details`. URIs are relative to the folder lint runs in. The report contains source snippets of each finding, so treat it like the code.
 - **Tools.** ast-grep comes from the environment rulepack runs in.
 
-### `rulepack test`
+### `rulepack packs validate`
 
 ```text
-rulepack test [--only STEP ...] [--skip STEP ...] [--json]
+rulepack packs validate [--json]
 ```
 
-Test checks the checks, not the repo's code, so it takes no file selection.
+Run this in a pack source. Validation fails if `packs.toml` is missing, a listed check is missing, or a check belongs to neither a pack nor `private`. With `[source_lint].require_examples`, each exported check needs both valid and invalid examples. Validation reads the examples without executing them.
 
-| Step | Runs | Skipped when |
-| --- | --- | --- |
-| `rules` | `ast-grep test --skip-snapshot-tests` on the repo's rule tests and the selected packs', including tests in subfolders of each test folder | there are no local checks and no selected packs, or no rule test files |
-| `fixtures` | `ast-grep scan` of the `[fixtures].invalid` paths with the checks `rulepack lint` uses. Each declared file must produce a finding, and each declared directory must contain a file that produces a finding. The step reports all entries without findings and also fails on missing paths or when no checks are available | `[fixtures].invalid` is empty |
-| `packs` | loads the repo's own `packs.toml` the way a consumer does. Fails when a listed check ID is missing or a check is absent from all packs and `private`. With `[source_lint].require_examples`, also fails for each check a pack lists that has no `valid` or no `invalid` example in the rule tests. | the repo root has no `packs.toml` |
-
-- **All steps run**, even after a failure. The exit code is 1 if any failed, 2 for a usage, config, lock or git error. `--json` prints `{step: {ok, skipped, findings}}`.
-- `--only` and `--skip` choose the steps and must leave at least one. When they leave none, the command exits 2, writes the diagnostic to stderr, and writes nothing to stdout, in text and JSON modes. A selected step with nothing to run, such as `fixtures` when `[fixtures].invalid` is empty, is skipped and still counts as selected.
+The command exits 0 on success and 1 on validation failure. `--json` returns a `packs` object with `ok`, `skipped` and `findings`.
 
 For the rule test format and where to save tests, see [Write checks for your repo](/own-checks/#test-it).
 
@@ -111,9 +104,6 @@ severity = {}                    # check ID = "error" | "warning" | "info" | "hi
 [scan]
 exclude = []                     # globs every scan skips
 extensions = [".py"]             # optional filter for --changed, --files and hooks
-
-[fixtures]
-invalid = []                     # folders or files of code that must break the checks
 
 [source_lint]
 require_examples = false         # with a packs.toml: every check a pack lists needs a valid and an invalid example
@@ -173,7 +163,6 @@ The exit code is 0 on success, whether or not anything changed, and 2 for a usag
 | Hook | Runs | When |
 | --- | --- | --- |
 | `rulepack-lint` | `rulepack lint --files` on the staged files | every commit |
-| `rulepack-rules` | `rulepack test` | a staged YAML or TOML file, or `rulepack.lock` |
 
 Neither declares a stage, so both run at every stage the repo installs. Set `default_stages: [pre-commit]` in `.pre-commit-config.yaml` to keep them out of the commit-msg stage.
 

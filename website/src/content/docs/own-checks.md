@@ -47,10 +47,18 @@ invalid:
   - print("ready")
 ```
 
-Run the tests, then the whole lint:
+Save this ast-grep configuration as `lint/sgconfig.yml` so ast-grep can find the local rules and tests.
+
+```yaml
+ruleDirs: [rules]
+testConfigs:
+  - testDir: rule-tests
+```
+
+With the ast-grep CLI on your PATH, run the local tests and scan the repository.
 
 ```bash
-rulepack test
+ast-grep test --config lint/sgconfig.yml --skip-snapshot-tests
 rulepack lint
 ```
 
@@ -66,16 +74,16 @@ error[no-print]: Use logging instead of print.
 
 `rulepack config --rules` lists every active rule with its origin, so you can confirm the local check is loaded and see which pack checks it replaces.
 
-## Prove a check fires on real files
+## Exclude invalid fixtures
 
-Rule tests cover snippets. To check that a rule fires on a whole file, with your path filters and the selected packs, list the file under `[fixtures]`:
+If you keep intentionally invalid files in the repository, exclude them from scans in `.rulepack.toml`.
 
 ```toml
-[fixtures]
-invalid = ["tests/fixtures/invalid"]
+[scan]
+exclude = ["tests/fixtures/invalid/**"]
 ```
 
-The main scan skips these paths. The `fixtures` step scans them with the same checks and fails when a listed file produces no finding, or a listed folder holds no file that does.
+When migrating from `[fixtures].invalid`, remove that section and add the paths to `[scan].exclude`. Exclusions are globs. Use `/invalid/**` to skip only the root-level directory and `/bad.py` to skip only the root-level file.
 
 ## Utilities and custom languages
 

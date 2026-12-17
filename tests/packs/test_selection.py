@@ -299,9 +299,7 @@ def test_add_and_source_lint_report_the_same_error_when_a_listed_pack_cannot_bui
     publish_manifest(broken_listed_pack.manifest)
 
     added = add_team_pack()
-    linted = run_rulepack(
-        "test", "--only", "packs", "--json", working_directory=source_work
-    )
+    linted = run_rulepack("packs", "validate", "--json", working_directory=source_work)
 
     findings = json.loads(linted.stdout)["packs"]["findings"]
     assert [

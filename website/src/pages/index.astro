@@ -38,10 +38,10 @@ const surfaces = [
     icon: 'ci',
   },
   {
-    title: 'Tested checks',
-    description: 'Run ast-grep rule tests and verify invalid fixtures keep tripping before you publish.',
-    href: '/own-checks/',
-    cta: 'Test rules',
+    title: 'Pack validation',
+    description: 'Check pack membership and example coverage before you publish.',
+    href: '/writing-a-pack/',
+    cta: 'Validate packs',
     icon: 'shield',
   },
 ];
@@ -69,7 +69,7 @@ const steps = [
     description: 'Give humans and coding agents the exact same deterministic feedback before review.',
     href: '/agent-hooks/',
     cta: 'Run everywhere',
-    snippet: `$ rulepack lint --changed\n$ rulepack test\n# hook: "rulepack hook post-edit"`,
+    snippet: `$ rulepack lint --changed\n# hook: "rulepack hook post-edit"`,
   },
 ];
 

@@ -10,7 +10,6 @@ repos:
     rev: v0.36.2
     hooks:
       - id: rulepack-lint    # ast-grep scan of the staged files; warnings fail too
-      - id: rulepack-rules   # rulepack test, when a rule, config or lock changes
 ```
 
 Then install pre-commit, if you don't have it, and the hooks:
@@ -23,7 +22,6 @@ pre-commit install
 | Hook | Runs | When |
 | --- | --- | --- |
 | `rulepack-lint` | `rulepack lint --files` on the staged files | every commit |
-| `rulepack-rules` | `rulepack test` | a staged YAML or TOML file, or `rulepack.lock` |
 
 The first run fetches the locked commits into the cache, so it needs network access once.
 

@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from pydantic import Field
 
 from rulepack.config import (
@@ -18,12 +16,6 @@ from .sources import Pack, load_packs
 class PackCheck(StrictModel):
     pack: str = Field(description="The source and pack name that provide this check.")
     document: RuleDocument = Field(description="The original check definition.")
-    source_root: Path = Field(
-        description="Root directory of the source providing this check."
-    )
-    test_directories: tuple[Path, ...] = Field(
-        description="Directories containing the source's rule tests."
-    )
     commit: str | None = Field(
         description="The pinned commit, or None for a path source."
     )
@@ -45,8 +37,6 @@ def collect_pack_checks(
             checks[check_id] = PackCheck(
                 pack=qualified,
                 document=document,
-                source_root=pack.source_root,
-                test_directories=pack.test_directories,
                 commit=pack.commit,
             )
     if unknown := (set(overrides.disable) | overrides.severity.keys()) - checks.keys():

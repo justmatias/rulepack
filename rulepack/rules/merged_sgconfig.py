@@ -24,7 +24,6 @@ from rulepack.sgconfig import (
 from rulepack.utils import measure_phase
 
 from .inspection import inspect_rule_severities
-from .pack_cases import render_pack_tests
 from .selection import RuleSelection, apply_pack_severity
 
 logger = logging.getLogger(__name__)
@@ -36,9 +35,6 @@ class GeneratedSgconfig(StrictModel):
     )
     rule_files: dict[str, list[str]] = Field(
         description="The YAML text of each file in a generated rule folder, by folder.",
-    )
-    test_files: dict[str, list[str]] = Field(
-        description="The YAML text of each file in a generated test folder, by folder.",
     )
 
 
@@ -94,7 +90,7 @@ def find_loaded_local_ids(
     with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
         path = write_generated_sgconfig(
             Path(directory),
-            GeneratedSgconfig(sgconfig=sgconfig, rule_files={}, test_files={}),
+            GeneratedSgconfig(sgconfig=sgconfig, rule_files={}),
         )
         loaded = inspect_rule_severities(sgconfig=path, root=root, enable_all=True)
     return local_ids & loaded.keys()
@@ -108,7 +104,6 @@ def plan_sgconfig(
     *,
     config: ResolvedConfig,
     packs: list[Pack],
-    include_tests: bool,
     user_rules: Path | None,
 ) -> SgconfigPlan:
     """Select the rules, and the files a temporary config needs, without writing it."""
@@ -145,11 +140,8 @@ def plan_sgconfig(
     ):
         return SgconfigPlan(selection=selection, source=local.sgconfig_path)
     rule_files: dict[str, list[str]] = {}
-    test_files: dict[str, list[str]] = {}
     if packs:
         rule_files["rules"] = render_pack_checks(selection, overrides)
-        if include_tests:
-            test_files["tests"] = render_pack_tests(selection)
     if user_rules is not None:
         rule_files["user-rules"] = [
             yaml.safe_dump_all(document.body for document in documents)
@@ -157,9 +149,7 @@ def plan_sgconfig(
         ]
     return SgconfigPlan(
         selection=selection,
-        source=GeneratedSgconfig(
-            sgconfig=sgconfig, rule_files=rule_files, test_files=test_files
-        ),
+        source=GeneratedSgconfig(sgconfig=sgconfig, rule_files=rule_files),
     )
 
 
@@ -174,9 +164,6 @@ def write_generated_sgconfig(root: Path, generated: GeneratedSgconfig) -> Path:
     for name, texts in generated.rule_files.items():
         write_yaml_files(root / name, texts)
         sgconfig = sgconfig.add_rule_directory(root / name)
-    for name, texts in generated.test_files.items():
-        write_yaml_files(root / name, texts)
-        sgconfig = sgconfig.add_test_directory(root / name)
     path = root / "sgconfig.yml"
     path.write_text(sgconfig.dump_yaml(), encoding="utf-8")
     return path
@@ -187,7 +174,6 @@ def open_sgconfig(
     *,
     config: ResolvedConfig,
     packs: list[Pack],
-    include_tests: bool,
     user_rules: Path | None = None,
 ) -> Generator[OpenedSgconfig, None, None]:
     """Open the ast-grep config alongside the rule selection used to build it.
@@ -195,9 +181,7 @@ def open_sgconfig(
     Use the repo's sgconfig directly when it is the only source. Otherwise
     assemble a temporary config with the project checks and any user rules.
     """
-    plan = plan_sgconfig(
-        config=config, packs=packs, include_tests=include_tests, user_rules=user_rules
-    )
+    plan = plan_sgconfig(config=config, packs=packs, user_rules=user_rules)
     selection = plan.selection
     for check_id in sorted(selection.local_ids & selection.checks.keys()):
         logger.info("lint: the repo's check %s replaces the pack check", check_id)
@@ -211,7 +195,7 @@ def open_sgconfig(
 
 @contextlib.contextmanager
 def open_lint_sgconfig(
-    *, config: ResolvedConfig, include_tests: bool, user_rules: Path | None = None
+    *, config: ResolvedConfig, user_rules: Path | None = None
 ) -> Generator[OpenedSgconfig, None, None]:
     """Load the config's packs, then open the sgconfig that combines them."""
     with measure_phase("packs"):
@@ -222,7 +206,6 @@ def open_lint_sgconfig(
                 open_sgconfig(
                     config=config,
                     packs=packs,
-                    include_tests=include_tests,
                     user_rules=user_rules,
                 )
             )

@@ -5,10 +5,11 @@ import pytest
     params=[
         'rule_dir = "rules"\n',
         '[scan]\nexcludes = ["generated/**"]\n',
+        '[fixtures]\ninvalid = ["invalid"]\n',
         'rules_dir = "rules"\n',
         'sgconfig = "lint/sgconfig.yml"\n',
     ],
-    ids=["top-level", "nested", "removed-key", "removed-sgconfig"],
+    ids=["top-level", "nested", "removed-fixtures", "removed-key", "removed-sgconfig"],
 )
 def unknown_key_config(request: pytest.FixtureRequest) -> str:
     return request.param

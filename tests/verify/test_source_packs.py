@@ -54,12 +54,13 @@ def test_source_lint_passes_when_the_unlisted_check_is_private(
 
 
 @pytest.mark.usefixtures("_remove_manifest")
-def test_source_lint_skips_the_packs_step_when_there_is_no_manifest(
+def test_validate_fails_when_there_is_no_manifest(
     lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
 ) -> None:
     exit_code, result = lint_source_packs()
 
-    assert (exit_code, result["skipped"]) == (0, "no packs.toml")
+    assert exit_code == 1
+    assert result["findings"][0].endswith("has no packs.toml")
 
 
 @pytest.mark.usefixtures("_require_examples")
