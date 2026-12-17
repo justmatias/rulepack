@@ -4,6 +4,12 @@ import logging
 import sys
 from pathlib import Path
 
+from rulepack.cli.options import (
+    add_output_flags,
+    add_source_option,
+    parse_pack_argument,
+)
+from rulepack.cli.report import report_results
 from rulepack.config import ConfigError, ResolvedConfig, resolve_config
 from rulepack.lint import OutputFormat, StepResult
 from rulepack.packs import (
@@ -19,9 +25,6 @@ from rulepack.packs import (
     upgrade_sources,
 )
 from rulepack.verify import check_source_packs
-
-from .options import add_output_flags, add_source_option, parse_pack_argument
-from .report import report_results
 
 logger = logging.getLogger(__name__)
 

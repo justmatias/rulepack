@@ -6,14 +6,13 @@ import sys
 import time
 from typing import get_args
 
+from rulepack.cli.errors import OPERATIONAL_ERRORS
 from rulepack.config import Severity
 from rulepack.hook import (
     HookRunner,
     ProjectScan,
     select_harness,
 )
-
-from .dispatcher import OPERATIONAL_ERRORS
 
 logger = logging.getLogger(__name__)
 

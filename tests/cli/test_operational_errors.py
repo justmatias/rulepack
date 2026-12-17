@@ -85,7 +85,7 @@ def test_config_names_file_when_permission_is_denied(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     error = PermissionError(13, "Permission denied", ".rulepack.toml")
-    monkeypatch.setattr("rulepack.cli.config.main", Mock(side_effect=error))
+    monkeypatch.setattr("rulepack.cli.commands.config.main", Mock(side_effect=error))
 
     assert_operational_error(run_rulepack("config", "--json"), str(error))
 
@@ -94,7 +94,8 @@ def test_dispatcher_propagates_key_error_when_command_has_a_bug(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "rulepack.cli.config.main", Mock(side_effect=KeyError("unexpected-bug"))
+        "rulepack.cli.commands.config.main",
+        Mock(side_effect=KeyError("unexpected-bug")),
     )
 
     with pytest.raises(KeyError, match="unexpected-bug"):
@@ -109,7 +110,7 @@ def test_hook_stays_fail_open_when_operational_error_occurs(
 ) -> None:
     monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
     monkeypatch.setattr(
-        "rulepack.cli.hook.HookRunner.scan",
+        "rulepack.cli.commands.hook.HookRunner.scan",
         Mock(side_effect=hook_operational_error),
     )
 

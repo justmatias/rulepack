@@ -4,6 +4,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from rulepack.cli.options import add_source_option, parse_pack_argument
 from rulepack.config import (
     CONFIG_FILE_NAME,
     LOCK_FILE_NAME,
@@ -11,8 +12,6 @@ from rulepack.config import (
 )
 from rulepack.errors import OperationalError
 from rulepack.init import InitOptions, InitPlan
-
-from .options import add_source_option, parse_pack_argument
 
 logger = logging.getLogger(__name__)
 
