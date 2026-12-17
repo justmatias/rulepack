@@ -2,6 +2,64 @@
 
 <!-- version list -->
 
+## v0.37.1 (2026-12-17)
+
+### Bug Fixes
+
+- **bench**: Pass --min-severity warning in hook latency benchmark
+  ([#510](https://github.com/justmatias/rulepack/pull/510),
+  [`19cd970`](https://github.com/justmatias/rulepack/commit/19cd970d51cc4a55bde33a526cdff61d4e2fc6ba))
+
+- **bench**: Restore warning workload in hook latency benchmark (#429)
+  ([#510](https://github.com/justmatias/rulepack/pull/510),
+  [`19cd970`](https://github.com/justmatias/rulepack/commit/19cd970d51cc4a55bde33a526cdff61d4e2fc6ba))
+
+### Chores
+
+- **config**: Autoupdate pre-commit hooks ([#514](https://github.com/justmatias/rulepack/pull/514),
+  [`f54f241`](https://github.com/justmatias/rulepack/commit/f54f24149070a3706c6612b1da4d4b00040c0468))
+
+- **deps**: Bump astral-sh/setup-uv from 7.6.0 to 10.4.2
+  ([#517](https://github.com/justmatias/rulepack/pull/517),
+  [`23b9396`](https://github.com/justmatias/rulepack/commit/23b9396bfd5408dd2a1d4a341f421bb5d26c11eb))
+
+### Continuous Integration
+
+- Block insecure GitHub Actions workflows with zizmor
+  ([#516](https://github.com/justmatias/rulepack/pull/516),
+  [`051376f`](https://github.com/justmatias/rulepack/commit/051376f505965d79f454517440ca25725054c4d7))
+
+- Harden workflows against supply-chain attacks
+  ([#516](https://github.com/justmatias/rulepack/pull/516),
+  [`051376f`](https://github.com/justmatias/rulepack/commit/051376f505965d79f454517440ca25725054c4d7))
+
+- **pre-commit**: Audit workflows with zizmor
+  ([#516](https://github.com/justmatias/rulepack/pull/516),
+  [`051376f`](https://github.com/justmatias/rulepack/commit/051376f505965d79f454517440ca25725054c4d7))
+
+### Refactoring
+
+- **bench**: Flatten omission-line check in read_result
+  ([#510](https://github.com/justmatias/rulepack/pull/510),
+  [`19cd970`](https://github.com/justmatias/rulepack/commit/19cd970d51cc4a55bde33a526cdff61d4e2fc6ba))
+
+- **lint**: Drop staged and extensions from list_changed_files
+  ([#507](https://github.com/justmatias/rulepack/pull/507),
+  [`5a62de0`](https://github.com/justmatias/rulepack/commit/5a62de0c42279719c8ec649ef993ddfbb1560aa9))
+
+- **lint**: Split lint into selection and scan subpackages
+  ([#507](https://github.com/justmatias/rulepack/pull/507),
+  [`5a62de0`](https://github.com/justmatias/rulepack/commit/5a62de0c42279719c8ec649ef993ddfbb1560aa9))
+
+- **packs**: Separate catalog building from source resolution
+  ([#514](https://github.com/justmatias/rulepack/pull/514),
+  [`f54f241`](https://github.com/justmatias/rulepack/commit/f54f24149070a3706c6612b1da4d4b00040c0468))
+
+- **utils**: Move write_to_stream out of the lint steps module
+  ([#507](https://github.com/justmatias/rulepack/pull/507),
+  [`5a62de0`](https://github.com/justmatias/rulepack/commit/5a62de0c42279719c8ec649ef993ddfbb1560aa9))
+
+
 ## v0.37.0 (2026-12-17)
 
 ### Bug Fixes
