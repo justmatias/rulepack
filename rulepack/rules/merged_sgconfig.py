@@ -7,7 +7,7 @@ from pathlib import Path
 import yaml
 from pydantic import Field
 
-from rulepack.config import PackOverrides, ResolvedConfig, StrictModel
+from rulepack.config import ResolvedConfig, StrictModel
 from rulepack.packs import (
     Pack,
     collect_pack_checks,
@@ -23,7 +23,7 @@ from rulepack.sgconfig import (
 from rulepack.utils import measure_phase
 
 from .inspection import inspect_rule_severities
-from .selection import RuleSelection, apply_pack_severity
+from .selection import RuleSelection
 
 logger = logging.getLogger(__name__)
 
@@ -49,11 +49,9 @@ class OpenedSgconfig(StrictModel):
     selection: RuleSelection
 
 
-def render_pack_checks(selection: RuleSelection, overrides: PackOverrides) -> list[str]:
+def render_pack_checks(selection: RuleSelection) -> list[str]:
     return [
-        yaml.safe_dump(
-            apply_pack_severity(selection.checks[check_id].document, overrides)
-        )
+        yaml.safe_dump(selection.build_pack_check_body(check_id))
         for check_id in sorted(selection.selected)
     ]
 
@@ -122,7 +120,7 @@ def plan_sgconfig(
         return SgconfigPlan(selection=selection, source=local.sgconfig_path)
     rule_files: dict[str, list[str]] = {}
     if packs:
-        rule_files["rules"] = render_pack_checks(selection, overrides)
+        rule_files["rules"] = render_pack_checks(selection)
     if user_rules is not None:
         rule_files["user-rules"] = [
             yaml.safe_dump_all(document.body for document in documents)
