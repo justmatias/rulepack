@@ -16,7 +16,9 @@ before every invocation, so it includes local Git fetch and extraction. OS
 filesystem caches are left in their normal state. The warm locked-pack case
 uses a populated cache. The same 20-file working-tree workload is used for
 both so that the pack-cache effect can be compared directly. Hook measurements
-exercise the actual post-edit subprocess path in a single project.
+exercise the actual post-edit subprocess path in a single project, passing
+`--min-severity warning` so the warning fixture still emits diagnostics under
+the default `error` threshold and remains comparable with earlier samples.
 
 Set `RULEPACK_TIMING_ENABLED=true` on the CLI or hook to emit
 `rulepack timing <phase> <milliseconds>` lines to stderr. Phases cover config
