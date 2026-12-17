@@ -42,7 +42,13 @@ experiment improves end-to-end p95 by at least 20% with identical findings.
 The workflow runs on pushes to `main` and retains a JSONL artifact for each
 successful Ubuntu, macOS, and Windows benchmark. The reporter uses the latest
 available artifacts from the last ten main pushes, even when workflows finish
-out of order or a platform is missing. The two latest runs for each platform
+out of order. A platform is compared only when its latest measurement comes
+from the workflow run that started the report or a later one. The job summary
+lists each platform's latest measurement with its run and commit, and marks
+the comparison as unavailable (no fresh measurement), insufficient (too little
+comparable history) or evaluated. The log warns about every platform that was
+not evaluated, so a failed benchmark never reads as a clean comparison.
+The two latest runs for each platform
 must contain the same workload and report the same OS, Python and ast-grep
 versions. A workload can alert once it has five earlier measurements from that
 environment. The second run confirms a regression when both measurements
@@ -54,5 +60,5 @@ on main". Each platform and workload gets a row with linked baseline, initial,
 and confirmation measurements, plus the initial and confirmation commits.
 Future runs update the issue in place while it stays open. The Actions job
 summary lists timed phases that account for at least 25% of the wall-clock p95
-sample in the latest available measurement for each platform. Those phases
+sample in the fresh measurement for each platform. Those phases
 appear as optimization candidates even when there are no confirmed regressions.
