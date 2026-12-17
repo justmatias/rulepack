@@ -96,7 +96,9 @@ validation, previous-pin diffs and
 2. `build_plan` rejects conflicting sources before anything is written and
    returns an `InitPlan`: each file with its action (`create`, `append` or
    `skip`), plus the packs to select and the sources to lock. The plan decides
-   whether there is anything to do.
+   whether there is anything to do. The [pre-commit](rulepack/init/pre_commit.py)
+   and [Poe](rulepack/init/poe.py) planners preserve existing YAML and TOML.
+   Both use [planned files and templates](rulepack/init/files.py).
 3. The CLI prints the plan, then stops for a dry run, a no-op plan or a
    declined prompt. Otherwise it calls `InitPlan.apply`, which writes the
    files and then selects packs and locks sources from the same plan, and

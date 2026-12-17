@@ -4,7 +4,7 @@ from pathlib import Path
 import yaml
 from hypothesis import HealthCheck, given, settings
 
-from rulepack.init import plan
+from rulepack.init import PRE_COMMIT_CONFIG, PYPROJECT, files, plan, poe, pre_commit
 
 from .helpers import PYPROJECTS, pre_commit_configs
 
@@ -27,11 +27,11 @@ def test_init_config_keeps_checks_dir_unchanged_when_it_needs_escaping(
 def test_pre_commit_plan_keeps_the_user_config_when_it_appends_the_hooks(
     tmp_path: Path, config: str
 ) -> None:
-    (tmp_path / plan.PRE_COMMIT_CONFIG).write_text(config, encoding="utf-8")
+    (tmp_path / PRE_COMMIT_CONFIG).write_text(config, encoding="utf-8")
     before = yaml.safe_load(config)
-    hooks = yaml.safe_load(plan.render_template("pre-commit.yaml", version=VERSION))
+    hooks = yaml.safe_load(files.render_template("pre-commit.yaml", version=VERSION))
 
-    planned = plan.plan_pre_commit(tmp_path, VERSION)
+    planned = pre_commit.plan_pre_commit(tmp_path, VERSION)
 
     assert planned.action == "append"
     assert yaml.safe_load(planned.content) == {
@@ -45,15 +45,15 @@ def test_pre_commit_plan_keeps_the_user_config_when_it_appends_the_hooks(
 def test_poe_plan_keeps_the_user_pyproject_when_it_appends_the_tasks(
     tmp_path: Path, pyproject: str
 ) -> None:
-    (tmp_path / plan.PYPROJECT).write_text(pyproject, encoding="utf-8")
+    (tmp_path / PYPROJECT).write_text(pyproject, encoding="utf-8")
     template = tomllib.loads(
-        plan.render_template("poe-tasks.toml", table="tool.poe.tasks")
+        files.render_template("poe-tasks.toml", table="tool.poe.tasks")
     )["tool"]["poe"]["tasks"]
     expected = tomllib.loads(pyproject)
-    poe = expected.setdefault("tool", {}).setdefault("poe", {})
-    poe["tasks"] = template | poe.get("tasks", {})
+    poe_table = expected.setdefault("tool", {}).setdefault("poe", {})
+    poe_table["tasks"] = template | poe_table.get("tasks", {})
 
-    planned = plan.plan_poe_tasks(tmp_path)
+    planned = poe.plan_poe_tasks(tmp_path)
 
     assert planned.action == "append"
     assert tomllib.loads(planned.content) == expected
