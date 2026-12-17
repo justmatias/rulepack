@@ -9,7 +9,14 @@ import pytest
 from rulepack.hook.state import SESSION_LOCK_NAME
 from tests.cli.helpers import write_user_rule
 
-from .helpers import HarnessPayloads
+from .helpers import (
+    CURSOR_EDIT,
+    CURSOR_STOP,
+    HarnessCase,
+    read_cursor_context,
+    read_cursor_followup,
+    read_stderr_report,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -295,18 +302,20 @@ def _block_session_lock(tmp_path: Path) -> None:
 
 @pytest.fixture(
     params=[
-        (
-            {
+        HarnessCase(
+            edit={
                 "hook_event_name": "PostToolUse",
                 "tool_name": "Edit",
                 "tool_input": {"file_path": "target.py"},
                 "session_id": "claude",
             },
-            {"hook_event_name": "Stop", "session_id": "claude"},
-            {"stop_hook_active": True},
+            stop={"hook_event_name": "Stop", "session_id": "claude"},
+            retry={"stop_hook_active": True},
+            read_edit_report=read_stderr_report,
+            read_stop_report=read_stderr_report,
         ),
-        (
-            {
+        HarnessCase(
+            edit={
                 "hook_event_name": "PostToolUse",
                 "tool_name": "apply_patch",
                 "tool_input": {
@@ -314,33 +323,20 @@ def _block_session_lock(tmp_path: Path) -> None:
                 },
                 "session_id": "codex",
             },
-            {"hook_event_name": "Stop", "session_id": "codex"},
-            {"stop_hook_active": True},
+            stop={"hook_event_name": "Stop", "session_id": "codex"},
+            retry={"stop_hook_active": True},
+            read_edit_report=read_stderr_report,
+            read_stop_report=read_stderr_report,
         ),
-        (
-            {
-                "hook_event_name": "postToolUse",
-                "tool_name": "StrReplace",
-                "tool_input": {
-                    "path": "target.py",
-                    "old_string": "old",
-                    "new_string": "new",
-                },
-                "conversation_id": "cursor",
-                "generation_id": "cursor-generation",
-                "cursor_version": "3.34.23",
-            },
-            {
-                "hook_event_name": "stop",
-                "conversation_id": "cursor",
-                "generation_id": "cursor-generation",
-                "cursor_version": "3.34.23",
-                "status": "completed",
-            },
-            {"loop_count": 1},
+        HarnessCase(
+            edit=CURSOR_EDIT,
+            stop=CURSOR_STOP,
+            retry={"loop_count": 1},
+            read_edit_report=read_cursor_context,
+            read_stop_report=read_cursor_followup,
         ),
     ],
     ids=["claude", "codex", "cursor"],
 )
-def harness_payloads(request: pytest.FixtureRequest) -> HarnessPayloads:
+def harness_case(request: pytest.FixtureRequest) -> HarnessCase:
     return request.param

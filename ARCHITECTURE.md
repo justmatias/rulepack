@@ -100,7 +100,8 @@ validation, previous-pin diffs and
    response from `Harness` because their stop payloads can be indistinguishable.
    Cursor reports through `additional_context` after a tool and
    `followup_message` on stop, and uses `conversation_id` when `session_id`
-   is absent. An `afterFileEdit` scan does not store that history.
+   is absent. It skips the scan on `afterFileEdit`, whose response the agent
+   never reads, and leaves the findings to stop.
 2. [HookRunner.scan](rulepack/hook/runner.py) yields one scan per edited project
    or scans changed files on a fresh stop. Each timeout counts from the same
    start. The CLI keeps completed scans if a later one fails.

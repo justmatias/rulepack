@@ -68,7 +68,7 @@ Codex runs a project's hooks only after you trust them: review them with `/hooks
 
 ## Cursor
 
-Add the hooks to `.cursor/hooks.json`. Cursor 3.34.23 does not pass a hook's stderr or exit code 2 to the agent, and `afterFileEdit` has no response field the agent reads. That scan does not update session history, so `stop` still reports the findings. `postToolUse` injects `additional_context` from JSON on stdout. `stop` submits `followup_message` as the next user message. Both exit 0.
+Add the hooks to `.cursor/hooks.json`. Cursor 3.34.23 does not pass a hook's stderr or exit code 2 to the agent, and `afterFileEdit` has no response field the agent reads. rulepack skips the scan on `afterFileEdit` and leaves the findings to `stop`. `postToolUse` injects `additional_context` from JSON on stdout. `stop` submits `followup_message` as the next user message. Both exit 0.
 
 `conversation_id` identifies the chat. When `session_id` is missing, rulepack uses `conversation_id`, so post-edit and stop share one history. `generation_id` changes on every user message and is not that key.
 

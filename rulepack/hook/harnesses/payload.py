@@ -76,5 +76,5 @@ class HookPayload(BaseModel):
                 (directory / path).resolve()
                 for path in self.tool_input.parse_patch_paths()
             ]
-        path = self.tool_input.file_path or self.file_path
+        path = self.tool_input.file_path or self.tool_input.path or self.file_path
         return [(directory / path).resolve()] if path else []

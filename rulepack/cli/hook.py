@@ -46,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     scans: list[ProjectScan] = []
     try:
         harness = select_harness(sys.stdin.read(), arguments.event)
-        payload = harness.normalize(arguments.event)
+        payload = harness.normalize()
         scans.extend(runner.scan(payload))
     except subprocess.TimeoutExpired:
         logger.warning(

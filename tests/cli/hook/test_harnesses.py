@@ -2,7 +2,14 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from .helpers import QUIET, HarnessPayloads, read_cursor_message
+import pytest
+
+from .helpers import (
+    CURSOR_STOP,
+    QUIET,
+    HarnessCase,
+    read_cursor_followup,
+)
 
 
 def test_edit_and_stop_share_history_when_session_matches(
@@ -10,73 +17,60 @@ def test_edit_and_stop_share_history_when_session_matches(
     violating_target: Path,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    harness_payloads: HarnessPayloads,
+    harness_case: HarnessCase,
 ) -> None:
-    edit, stop, retry = harness_payloads
     first = run_hook(
-        repository=lint_sandbox, event="post-edit", min_severity="hint", **edit
+        repository=lint_sandbox,
+        event="post-edit",
+        min_severity="hint",
+        **harness_case.edit,
     )
-    if edit["hook_event_name"] == "postToolUse":
-        assert "sample-error" in read_cursor_message(first, "additional_context")
-    else:
-        assert first.returncode == 2
-        assert "sample-error" in first.stderr
-    repeated = run_hook(repository=lint_sandbox, event="stop", **stop)
+    assert "sample-error" in harness_case.read_edit_report(first)
+    repeated = run_hook(repository=lint_sandbox, event="stop", **harness_case.stop)
     assert (repeated.returncode, repeated.stdout, repeated.stderr) == QUIET
     violating_target.write_text(
         violating_target.read_text(encoding="utf-8") * 2, encoding="utf-8"
     )
-    continued = run_hook(repository=lint_sandbox, event="stop", **stop, **retry)
+    continued = run_hook(
+        repository=lint_sandbox,
+        event="stop",
+        **harness_case.stop,
+        **harness_case.retry,
+    )
     assert (continued.returncode, continued.stdout, continued.stderr) == QUIET
-    fresh = run_hook(repository=lint_sandbox, event="stop", **stop)
-    if stop["hook_event_name"] == "stop":
-        assert "sample-error" in read_cursor_message(fresh, "followup_message")
-    else:
-        assert fresh.returncode == 2
-        assert "sample-error" in fresh.stderr
+    fresh = run_hook(repository=lint_sandbox, event="stop", **harness_case.stop)
+    assert "sample-error" in harness_case.read_stop_report(fresh)
 
 
+@pytest.mark.usefixtures("violating_target")
 def test_stop_reports_finding_when_cursor_edit_is_after_file_edit(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    violating_target: Path,
 ) -> None:
     edit = run_hook(
         repository=lint_sandbox,
         event="post-edit",
         hook_event_name="afterFileEdit",
-        file_path=violating_target.name,
+        file_path="target.py",
         edits=[{"old_string": "old", "new_string": "new"}],
-        conversation_id="conv",
-        generation_id="gen-1",
-        cursor_version="3.34.23",
+        conversation_id=CURSOR_STOP["conversation_id"],
+        cursor_version=CURSOR_STOP["cursor_version"],
     )
-    assert "sample-error" in read_cursor_message(edit, "additional_context")
+    assert (edit.returncode, edit.stdout, edit.stderr) == QUIET
 
-    stop = run_hook(
-        repository=lint_sandbox,
-        event="stop",
-        hook_event_name="stop",
-        conversation_id="conv",
-        generation_id="gen-1",
-        cursor_version="3.34.23",
-        status="completed",
-    )
-    assert "sample-error" in read_cursor_message(stop, "followup_message")
+    stop = run_hook(repository=lint_sandbox, event="stop", **CURSOR_STOP)
+    assert "sample-error" in read_cursor_followup(stop)
 
 
+@pytest.mark.usefixtures("violating_target")
 def test_stop_returns_followup_when_cursor_event_name_is_absent(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    violating_target: Path,
 ) -> None:
-    assert violating_target.is_file()
-    result = run_hook(
-        repository=lint_sandbox,
-        event="stop",
-        conversation_id="conv",
-        cursor_version="3.34.23",
-    )
-    assert "sample-error" in read_cursor_message(result, "followup_message")
+    payload = {
+        key: value for key, value in CURSOR_STOP.items() if key != "hook_event_name"
+    }
+    result = run_hook(repository=lint_sandbox, event="stop", **payload)
+    assert "sample-error" in read_cursor_followup(result)
