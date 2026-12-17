@@ -1,7 +1,8 @@
 from rulepack.config import ConfigError, PackReference, ResolvedConfig
 
 from .fetch import fetch_commit
-from .lock import Lock, LockEntry
+from .lock import LockEntry
+from .planning import PlannedLock
 from .sources import (
     ALL_PACKS,
     Pack,
@@ -81,35 +82,17 @@ def render_proposed_packs(
     return lines
 
 
-def render_update_preview(
-    *,
-    config: ResolvedConfig,
-    sources: set[str],
-    previous: Lock,
-    proposed: Lock,
-    proposed_packs: dict[PackReference, Pack],
-) -> str:
-    lines = compare_sources(
-        config=config,
-        sources=sources,
-        previous=previous,
-        proposed=proposed,
-        proposed_packs=proposed_packs,
-    )
-    for name in sorted(previous.sources.keys() - proposed.sources.keys()):
-        lines.append(f"{name}: {previous.sources[name].commit} -> (removed)")
+def render_update_preview(config: ResolvedConfig, planned: PlannedLock) -> str:
+    lines = compare_sources(config=config, planned=planned, sources=planned.updated)
+    for name in sorted(planned.previous.sources.keys() - planned.lock.sources.keys()):
+        lines.append(f"{name}: {planned.previous.sources[name].commit} -> (removed)")
     if not lines:
         return "No git sources to update.\n"
     return "\n".join(lines) + "\n"
 
 
 def compare_sources(
-    *,
-    config: ResolvedConfig,
-    sources: set[str],
-    previous: Lock,
-    proposed: Lock,
-    proposed_packs: dict[PackReference, Pack],
+    *, config: ResolvedConfig, planned: PlannedLock, sources: set[str]
 ) -> list[str]:
     selected = group_selected_packs(config)
     return [
@@ -118,11 +101,11 @@ def compare_sources(
         for line in compare_source(
             source=source,
             references=selected.get(source, []),
-            old_entry=previous.sources.get(source),
-            new_entry=proposed.sources[source],
+            old_entry=planned.previous.sources.get(source),
+            new_entry=planned.lock.sources[source],
             proposed={
                 reference: pack
-                for reference, pack in proposed_packs.items()
+                for reference, pack in planned.proposed_packs.items()
                 if reference.source == source
             },
         )

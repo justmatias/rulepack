@@ -80,7 +80,8 @@ source. [Fetch](rulepack/packs/fetch.py) supplies that commit from the cache
 or fetches it on a miss. A cold cache never means choosing a newer revision.
 Lock, update, preview, pack addition and [upgrade](rulepack/packs/upgrade.py)
 all resolve and validate proposed locks through
-[plan_source_lock](rulepack/packs/selection.py) before writing.
+[plan_source_lock](rulepack/packs/planning.py) before writing. Update previews compare all refreshed
+sources and report removals. Upgrades compare only the plan's changed pins.
 
 Once a source is available, the packs package reads its catalog and builds the selected
 packs. Keep validation in `build_packs` so normal loading, proposed-lock
