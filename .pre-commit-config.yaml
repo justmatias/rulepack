@@ -68,6 +68,14 @@ repos:
         # actionlint 1.7.12 predates GitHub's concurrency queue setting.
         args: [-ignore, 'unexpected key "queue" for "concurrency" section']
 
+  # Audits the workflows for security problems. The online audits need a token,
+  # so the hook runs offline.
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+        args: [--offline]
+
   - repo: https://github.com/justmatias/hookpin
     rev: v7.0.2
     hooks:
