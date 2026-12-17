@@ -20,7 +20,7 @@ def test_init_writes_only_an_empty_config_when_checks_dir_is_not_given(
 
     assert completed.returncode == 0, completed.stderr
     assert list(read_tree(git_repository)) == [".rulepack.toml"]
-    assert tomllib.loads((git_repository / ".rulepack.toml").read_text()) == {}
+    assert not tomllib.loads((git_repository / ".rulepack.toml").read_text())
 
 
 def test_init_creates_only_the_rules_folder_when_checks_dir_is_given(
