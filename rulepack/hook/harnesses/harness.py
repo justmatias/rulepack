@@ -1,6 +1,6 @@
 import sys
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, Self
 
 from pydantic import BaseModel, Field
 
@@ -20,6 +20,16 @@ class Harness(BaseModel):
     payload: HookPayload = Field(description="Validated input from the agent.")
     report_errors: ClassVar[bool] = True
     exit_code: ClassVar[int] = 2
+
+    @classmethod
+    def parse(cls, data: object, _event: str) -> Self | None:
+        """This harness for the decoded payload, or None when it is another's."""
+        payload = HookPayload.model_validate(data)
+        return cls(payload=payload) if cls.matches(payload) else None
+
+    @staticmethod
+    def matches(_payload: HookPayload) -> bool:
+        return True
 
     def normalize(self, event: str) -> HookInput:
         directory = self.payload.resolve_directory()
