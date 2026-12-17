@@ -87,10 +87,36 @@ Add the hooks to `.cursor/hooks.json`. Cursor 3.34.23 does not pass a hook's std
 }
 ```
 
+## Antigravity
+
+Add this entry to `.agents/hooks.json` in the workspace or `~/.gemini/config/hooks.json` for all workspaces. Make sure `rulepack` is on the agent's PATH.
+
+```json
+{
+  "rulepack": {
+    "PostToolUse": [
+      {
+        "matcher": "^(write_file|edit_file)$",
+        "hooks": [{ "type": "command", "command": "rulepack hook post-edit" }]
+      }
+    ],
+    "Stop": [{ "type": "command", "command": "rulepack hook stop" }]
+  }
+}
+```
+
+The matcher selects successful writes and edits by tool name. Rulepack reads `toolCall.args.Path` relative to `cwd` or as an absolute path. Without `cwd`, it uses the workspace containing the absolute path or the first entry in `workspacePaths`. Both hooks share history by `conversationId`.
+
+[Antigravity hooks](https://antigravity.google/docs/hooks/) use JSON on stdout and exit 0. Post-edit appends bounded findings to the original text in `overwriteResult`. This requires App 2.38.0 or CLI 1.5.22 or later. When the payload omits `result`, rulepack leaves the tool output alone and defers feedback to Stop. Shell edits also rely on Stop. `PostInvocation` has no edited path.
+
+Stop requests one correction with `{"decision":"continue","reason":"..."}` for new findings in changed files. A clean scan, scan failure or `continuationActive: true` lets the agent stop.
+
 ## When hooks run
 
 - Hooks run in repos with a `.rulepack.toml`. `[hooks] enabled = false` turns them off for a repo.
 - Hooks read pack sources from the cache. If a locked commit is missing, the hook fetches it within the `[hooks] timeout` budget (10 seconds by default). Run `rulepack packs lock` once after cloning to fill the cache up front.
+
+The following table applies to Claude Code, Codex and Cursor. See [Antigravity](#antigravity) for its JSON responses.
 
 | Case | Exit code | Output |
 | --- | --- | --- |
@@ -105,7 +131,7 @@ Add the hooks to `.cursor/hooks.json`. Cursor 3.34.23 does not pass a hook's std
 | The session lock cannot be acquired | `0` | Warns on stderr and skips the entire report, including completed projects, to avoid duplicate delivery. Finding history stays unchanged. |
 | Timeout or failure with no reportable results (invalid payload, missing pack, or configuration error) | `0` | Warns on stderr and lets the agent continue without changing finding history. |
 
-When the harness signals that `stop` is already running after a continuation (`stop_hook_active: true` in Claude Code or Codex, or `loop_count > 0` in Cursor), `stop` exits `0` silently so automatic corrections run at most once per turn. With a session ID, `post-edit` and `stop` share a history per project of the findings they reported. Findings omitted for space remain eligible for later reports. Each successful scan updates only the files it checked. Once a scan of a file confirms that a finding is gone, the hook reports it if it returns. A file outside the changed set keeps its history at `stop`. Engine diagnostics skip the history and are always reported. Without a session ID, each scan reports all findings that meet its severity threshold.
+When the harness signals that `stop` is already running after a continuation (`stop_hook_active: true` in Claude Code or Codex, or `loop_count > 0` in Cursor), `stop` exits `0` silently so automatic corrections run at most once per turn. With a session ID, `post-edit` and `stop` share a history per project of the findings they reported. Findings omitted for space remain eligible for later reports. Each successful scan updates only the files it checked. Once a scan of a file confirms that a finding is gone, the hook reports it if it returns. A file outside the changed set keeps its history at `stop`. Outside Antigravity, engine diagnostics skip the history and are always reported. Without a session ID, each scan reports all findings that meet its severity threshold.
 
 For example, take one session where `post-edit` and `stop` use the same severity threshold, and A, B and C are findings in the edited file:
 

@@ -340,3 +340,26 @@ def _block_session_lock(tmp_path: Path) -> None:
 )
 def harness_case(request: pytest.FixtureRequest) -> HarnessCase:
     return request.param
+
+
+@pytest.fixture(params=["write_file", "edit_file"])
+def antigravity_tool(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture
+def antigravity_edit(
+    *,
+    violating_target: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    antigravity_tool: str,
+) -> subprocess.CompletedProcess[str]:
+    root = violating_target.parent
+    return run_hook(
+        repository=root,
+        event="post-edit",
+        hookEventName="PostToolUse",
+        conversationId="first",
+        toolCall={"name": antigravity_tool, "args": {"Path": violating_target.name}},
+        result="Saved",
+    )

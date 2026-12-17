@@ -1,6 +1,6 @@
 [project]
 name = "rulepack"
-version = "0.35.0"
+version = "0.36.1"
 description = "Run ast-grep checks from shared, versioned rule packs in any repo."
 readme = "README.md"
 license = "MIT"
@@ -106,6 +106,21 @@ name = "Config cannot import feature packages or engine"
 type = "forbidden"
 source_modules = ["rulepack.config"]
 forbidden_modules = [
+    "rulepack.engine",
+    "rulepack.hook",
+    "rulepack.init",
+    "rulepack.lint",
+    "rulepack.packs",
+    "rulepack.rules",
+    "rulepack.verify",
+]
+
+[[tool.importlinter.contracts]]
+name = "Sgconfig can only depend on config and utils within rulepack"
+type = "forbidden"
+source_modules = ["rulepack.sgconfig"]
+forbidden_modules = [
+    "rulepack.cli",
     "rulepack.engine",
     "rulepack.hook",
     "rulepack.init",

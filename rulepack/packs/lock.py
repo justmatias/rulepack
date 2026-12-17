@@ -1,5 +1,6 @@
 from collections.abc import Collection
 from pathlib import Path
+from typing import Self
 
 import tomlkit
 from pydantic import Field, ValidationError
@@ -34,8 +35,8 @@ class Lock(StrictModel):
             )
         return entry
 
-    def without(self, names: Collection[str]) -> "Lock":
-        return Lock(
+    def without(self, names: Collection[str]) -> Self:
+        return type(self)(
             sources={
                 name: entry for name, entry in self.sources.items() if name not in names
             }

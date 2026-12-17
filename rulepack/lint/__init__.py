@@ -18,7 +18,6 @@ from .steps import (
     list_relative_fixtures,
     run_lint_scan,
     run_step,
-    validate_sarif_destination,
 )
 from .verdict import judge_scan
 
@@ -41,5 +40,4 @@ __all__ = [
     "run_step",
     "select_files",
     "select_scan",
-    "validate_sarif_destination",
 ]

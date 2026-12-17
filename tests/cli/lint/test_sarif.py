@@ -14,10 +14,12 @@ from .helpers import (
 )
 
 
-@pytest.mark.usefixtures("_write_function_rule")
+@pytest.mark.usefixtures("_write_function_rule", "_write_stale_sarif_report")
 def test_sarif_scan_fails_when_a_rule_fires_at_any_enabled_severity(
     run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]], sarif_path: Path
 ) -> None:
+    assert [result["ruleId"] for result in read_sarif_results(sarif_path)] == ["stale"]
+
     completed = run_sarif_lint()
 
     assert completed.returncode == 1, completed.stderr
@@ -66,9 +68,12 @@ def test_sarif_ranges_match_json_details_when_paths_are_not_ascii(
     )
 
 
+@pytest.mark.usefixtures("_write_stale_sarif_report")
 def test_sarif_scan_passes_with_an_empty_report_when_code_is_clean(
     run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]], sarif_path: Path
 ) -> None:
+    assert [result["ruleId"] for result in read_sarif_results(sarif_path)] == ["stale"]
+
     completed = run_sarif_lint()
 
     assert completed.returncode == 0, completed.stderr

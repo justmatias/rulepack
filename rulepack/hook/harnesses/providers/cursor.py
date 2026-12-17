@@ -7,7 +7,7 @@ from rulepack.hook.harnesses.payload import HookPayload
 
 class Cursor(Harness):
     @staticmethod
-    def matches(payload: HookPayload, _event: str) -> bool:
+    def matches(payload: HookPayload) -> bool:
         return payload.hook_event_name in {
             "afterFileEdit",
             "postToolUse",

@@ -165,6 +165,19 @@ def unquoted_test_directory_name(request: pytest.FixtureRequest) -> str:
     return request.param
 
 
+@pytest.fixture(
+    params=[
+        ("--only", "rules", "--skip", "rules"),
+        ("--only", "rules", "--skip", "rules", "--json"),
+        ("--skip", "rules", "fixtures", "packs"),
+        ("--skip", "rules", "fixtures", "packs", "--json"),
+    ],
+    ids=["only-and-skip", "only-and-skip-json", "skip-all", "skip-all-json"],
+)
+def empty_step_selection(request: pytest.FixtureRequest) -> tuple[str, ...]:
+    return request.param
+
+
 @pytest.fixture
 def run_test(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path

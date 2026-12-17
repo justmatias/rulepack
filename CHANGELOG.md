@@ -2,6 +2,95 @@
 
 <!-- version list -->
 
+## v0.36.1 (2026-12-16)
+
+### Bug Fixes
+
+- **test**: Reject an empty step selection ([#484](https://github.com/justmatias/rulepack/pull/484),
+  [`a6157ae`](https://github.com/justmatias/rulepack/commit/a6157ae56b8dd2292c0c2374d5871c91f8387173))
+
+
+## v0.36.0 (2026-12-16)
+
+### Features
+
+- **hooks**: Support Antigravity lifecycle hooks
+  ([#476](https://github.com/justmatias/rulepack/pull/476),
+  [`0447ca7`](https://github.com/justmatias/rulepack/commit/0447ca771b7f1b46e9869fb1f74b5c47cc3fc858))
+
+### Refactoring
+
+- **hook**: Isolate harness input and session reporting
+  ([#463](https://github.com/justmatias/rulepack/pull/463),
+  [`d190ce5`](https://github.com/justmatias/rulepack/commit/d190ce546bb6b76617709d0d1f484772727533e1))
+
+- **hook**: Remove unverified Gemini CLI harness support
+  ([#475](https://github.com/justmatias/rulepack/pull/475),
+  [`952222d`](https://github.com/justmatias/rulepack/commit/952222de6a75306d9c7f39295275641781268d17))
+
+- **hooks**: Let Antigravity parse its own payload
+  ([#476](https://github.com/justmatias/rulepack/pull/476),
+  [`0447ca7`](https://github.com/justmatias/rulepack/commit/0447ca771b7f1b46e9869fb1f74b5c47cc3fc858))
+
+- **hooks**: Validate provider payloads with a tagged union
+  ([#476](https://github.com/justmatias/rulepack/pull/476),
+  [`0447ca7`](https://github.com/justmatias/rulepack/commit/0447ca771b7f1b46e9869fb1f74b5c47cc3fc858))
+
+- **init**: Preview and apply the same init plan
+  ([#478](https://github.com/justmatias/rulepack/pull/478),
+  [`5c2254d`](https://github.com/justmatias/rulepack/commit/5c2254d098e5526c634d36070ffc2f815dac4832))
+
+- **lint**: Own scan file selection in select_scan
+  ([#477](https://github.com/justmatias/rulepack/pull/477),
+  [`47e1249`](https://github.com/justmatias/rulepack/commit/47e124957dcf0a8f53c510f8eb53df6ae607e90e))
+
+- **lint**: Own the SARIF report lifecycle in lint
+  ([#481](https://github.com/justmatias/rulepack/pull/481),
+  [`11dbb68`](https://github.com/justmatias/rulepack/commit/11dbb6889051b0aac8bd803a19d89cfba43f936c))
+
+- **lint**: Own the SARIF report lifecycle in run_lint_scan
+  ([#481](https://github.com/justmatias/rulepack/pull/481),
+  [`11dbb68`](https://github.com/justmatias/rulepack/commit/11dbb6889051b0aac8bd803a19d89cfba43f936c))
+
+- **packs**: Share lock planning across pack consumers
+  ([#479](https://github.com/justmatias/rulepack/pull/479),
+  [`ab2b396`](https://github.com/justmatias/rulepack/commit/ab2b3960059e20e976b78ba19af4b869d5d7bd38))
+
+- **rules**: Annotate rule selection with Self
+  ([#482](https://github.com/justmatias/rulepack/pull/482),
+  [`4cf5b84`](https://github.com/justmatias/rulepack/commit/4cf5b84c59c21ba0a597c91a84bba172ab1b832d))
+
+- **rules**: Make rule selection a RuleSelection factory
+  ([#482](https://github.com/justmatias/rulepack/pull/482),
+  [`4cf5b84`](https://github.com/justmatias/rulepack/commit/4cf5b84c59c21ba0a597c91a84bba172ab1b832d))
+
+- **rules**: Select rules apart from the generated config
+  ([#482](https://github.com/justmatias/rulepack/pull/482),
+  [`4cf5b84`](https://github.com/justmatias/rulepack/commit/4cf5b84c59c21ba0a597c91a84bba172ab1b832d))
+
+### Testing
+
+- **cli**: Cover config --rules when ast-grep cannot start
+  ([#462](https://github.com/justmatias/rulepack/pull/462),
+  [`38507c3`](https://github.com/justmatias/rulepack/commit/38507c35113f90a24e3d6f3dd6bcac0231c405fa))
+
+- **cli**: Replace an old SARIF report after clean and failing scans
+  ([#481](https://github.com/justmatias/rulepack/pull/481),
+  [`11dbb68`](https://github.com/justmatias/rulepack/commit/11dbb6889051b0aac8bd803a19d89cfba43f936c))
+
+- **init**: Compare the confirmed run's preview with its effects
+  ([#478](https://github.com/justmatias/rulepack/pull/478),
+  [`5c2254d`](https://github.com/justmatias/rulepack/commit/5c2254d098e5526c634d36070ffc2f815dac4832))
+
+- **lint**: Cover the SARIF report when lint runs without the CLI
+  ([#481](https://github.com/justmatias/rulepack/pull/481),
+  [`11dbb68`](https://github.com/justmatias/rulepack/commit/11dbb6889051b0aac8bd803a19d89cfba43f936c))
+
+- **verify**: Cover step ordering, continuation and unknown steps
+  ([#483](https://github.com/justmatias/rulepack/pull/483),
+  [`de41e22`](https://github.com/justmatias/rulepack/commit/de41e22221ae5a6d5593c5ea77965a6f98806bcc))
+
+
 ## v0.35.0 (2026-12-16)
 
 ### Bug Fixes

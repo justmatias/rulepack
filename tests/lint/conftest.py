@@ -117,3 +117,13 @@ def git_selection_mode(request: pytest.FixtureRequest) -> dict[str, Any]:
     """select_scan arguments for a mode that reads Git."""
     mode: dict[str, Any] = request.param
     return mode
+
+
+@pytest.fixture
+def _interrupt_scan_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stop the scan with Ctrl+C at the moment ast-grep would start."""
+
+    def interrupt(**_arguments: object) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("rulepack.lint.steps.run_scan", interrupt)

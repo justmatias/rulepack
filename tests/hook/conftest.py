@@ -151,3 +151,21 @@ def continuation_payload(request: pytest.FixtureRequest) -> dict[str, object]:
 @pytest.fixture(params=[("error", 1), ("warning", 2), ("info", 3), ("hint", 4)])
 def severity_threshold_case(request: pytest.FixtureRequest) -> tuple[Severity, int]:
     return request.param
+
+
+@pytest.fixture(
+    params=[
+        {"error": "write failed"},
+        {"result": None},
+        {"toolCall": {"name": "read_file", "args": {"Path": "sample.py"}}},
+        {"toolCall": None},
+        {"toolCall": {"name": "write_file", "args": {"Path": 42}}},
+    ]
+)
+def ignored_edit(request: pytest.FixtureRequest) -> dict[str, object]:
+    return request.param
+
+
+@pytest.fixture(params=[{"hookEventName": "Stop"}, {"hookEventName": "PostInvocation"}])
+def invalid_stop(request: pytest.FixtureRequest) -> dict[str, object]:
+    return request.param

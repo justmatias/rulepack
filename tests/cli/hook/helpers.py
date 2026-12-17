@@ -2,7 +2,7 @@ import subprocess
 from collections.abc import Callable
 from functools import partial
 
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 QUIET = (0, "", "")
 
@@ -48,3 +48,11 @@ class HarnessCase(BaseModel):
     retry: dict[str, object] = Field(description="Fields that mark a stop retry.")
     read_edit_report: ReadReport = Field(description="Reads the post-edit report.")
     read_stop_report: ReadReport = Field(description="Reads the stop report.")
+
+
+class AntigravityResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    overwriteResult: str | None = None
+    decision: str | None = None
+    reason: str | None = None

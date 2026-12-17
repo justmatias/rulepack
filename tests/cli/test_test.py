@@ -10,6 +10,8 @@ import pytest
 from rulepack.lint import StepResult
 from rulepack.verify import TEST_STEPS
 
+from .helpers import assert_operational_error
+
 
 def test_test_passes_when_the_checks_pass_their_tests(
     run_test: Callable[..., tuple[int, dict[str, Any]]],
@@ -49,6 +51,62 @@ def test_test_leaves_out_given_steps_when_skip_is_set(
     _, report = run_test("--skip", "rules")
 
     assert list(report) == ["fixtures", "packs"]
+
+
+def test_test_preserves_step_order_when_only_lists_steps_out_of_order(
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
+) -> None:
+    exit_code, report = run_test("--only", "packs", "rules")
+
+    assert exit_code == 0, report
+    assert list(report) == ["rules", "packs"]
+
+
+@pytest.mark.usefixtures("_nest_failing_rule_test")
+def test_test_runs_remaining_steps_in_order_when_an_earlier_step_fails(
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
+) -> None:
+    exit_code, report = run_test()
+
+    assert exit_code == 1
+    assert list(report) == list(TEST_STEPS)
+    assert not report["rules"]["ok"]
+    assert report["fixtures"]["ok"]
+    assert report["packs"]["ok"]
+
+
+def test_test_rejects_the_step_when_only_names_an_unknown_step(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
+) -> None:
+    completed = run_rulepack(
+        "test", "--only", "unknown", working_directory=lint_sandbox
+    )
+
+    assert completed.returncode == 2
+    assert "invalid choice: 'unknown'" in completed.stderr
+
+
+def test_test_runs_remaining_steps_when_only_and_skip_overlap(
+    run_test: Callable[..., tuple[int, dict[str, Any]]],
+) -> None:
+    exit_code, report = run_test("--only", "rules", "fixtures", "--skip", "rules")
+
+    assert exit_code == 0, report
+    assert list(report) == ["fixtures"]
+    assert (report["fixtures"]["ok"], report["fixtures"]["skipped"]) == (True, None)
+
+
+def test_test_rejects_the_run_when_no_step_remains(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    empty_step_selection: tuple[str, ...],
+) -> None:
+    completed = run_rulepack("test", *empty_step_selection)
+
+    assert_operational_error(
+        completed,
+        "no test step selected; --only and --skip must leave at least one of: "
+        "rules, fixtures, packs",
+    )
 
 
 def test_rule_tests_are_skipped_when_repo_has_no_local_checks(

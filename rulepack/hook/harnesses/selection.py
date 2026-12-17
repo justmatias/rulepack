@@ -1,14 +1,14 @@
+import json
+
 from .harness import Harness
-from .payload import HookPayload
-from .providers import Claude, Codex, Cursor
+from .providers import Antigravity, Claude, Codex, Cursor
 
 
 def select_harness(raw: str, event: str) -> Harness:
-    payload = HookPayload.model_validate_json(raw)
-    if Cursor.matches(payload, event):
-        return Cursor(payload=payload, event=event)
-    if Codex.matches(payload, event):
-        return Codex(payload=payload, event=event)
-    if Claude.matches(payload, event):
-        return Claude(payload=payload, event=event)
-    return Harness(payload=payload, event=event)
+    data = json.loads(raw)
+    providers = (Antigravity, Cursor, Codex, Claude, Harness)
+    return next(
+        harness
+        for provider in providers
+        if (harness := provider.parse(data, event)) is not None
+    )
