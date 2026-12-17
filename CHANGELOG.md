@@ -2,6 +2,31 @@
 
 <!-- version list -->
 
+## v0.37.2 (2026-12-17)
+
+### Bug Fixes
+
+- **deps**: Require ast-grep-cli>=0.51.1 for SARIF 2.1.0 support
+  ([#521](https://github.com/justmatias/rulepack/pull/521),
+  [`e84995b`](https://github.com/justmatias/rulepack/commit/e84995b65ff060b482927ce9e20a6c366534ff5b))
+
+### Build System
+
+- Adopt mise for tool versions and contributor tasks
+  ([#518](https://github.com/justmatias/rulepack/pull/518),
+  [`fa2a237`](https://github.com/justmatias/rulepack/commit/fa2a237d7f03abe30854fc7d280302635e9cf645))
+
+### Continuous Integration
+
+- Run zizmor online audits on main and weekly schedule
+  ([#519](https://github.com/justmatias/rulepack/pull/519),
+  [`3ded279`](https://github.com/justmatias/rulepack/commit/3ded279a4ba8fbd6570113ad43cbf7a0c0d04f8b))
+
+- Upload zizmor SARIF even when findings fail the job
+  ([#520](https://github.com/justmatias/rulepack/pull/520),
+  [`bfa25d6`](https://github.com/justmatias/rulepack/commit/bfa25d6c1fc6f69db71ab8da676f9c282e5da2ad))
+
+
 ## v0.37.1 (2026-12-17)
 
 ### Bug Fixes
