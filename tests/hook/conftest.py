@@ -1,5 +1,6 @@
 import math
 import os
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
@@ -11,12 +12,14 @@ from polyfactory.pytest_plugin import register_fixture
 from rulepack.config import Severity
 from rulepack.engine import Finding
 from rulepack.hook import HookRunner, ReconciledFindings, SessionState
+from rulepack.hook.attribution import ChangedLines
 from rulepack.hook.state import (
     MAX_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
     STATE_FILE_PREFIX,
 )
 from tests.conftest import FindingFactory
+from tests.helpers import init_git_repository
 
 
 @register_fixture
@@ -105,6 +108,64 @@ def repo_root(tmp_path: Path) -> Path:
     root = tmp_path / "repo"
     root.mkdir()
     return root
+
+
+@pytest.fixture
+def git_repository(repo_root: Path) -> Path:
+    return init_git_repository(repo_root)
+
+
+@pytest.fixture
+def changed_lines() -> ChangedLines:
+    return ChangedLines(
+        available=True,
+        untracked={"new.py"},
+        ranges={"edited.py": [(10, 12)]},
+    )
+
+
+@pytest.fixture(
+    params=[
+        {"file": "new.py", "line": 5},
+        {"file": "edited.py", "line": 9, "end_line": 10},
+    ],
+    ids=["untracked", "overlapping"],
+)
+def attributable_finding(
+    request: pytest.FixtureRequest, finding_factory: type[FindingFactory]
+) -> Finding:
+    return finding_factory.build(**request.param)
+
+
+@pytest.fixture(
+    params=[
+        {"file": "edited.py", "line": 1, "end_line": 5},
+        {"file": "other.py", "line": 1},
+    ],
+    ids=["untouched-lines", "unchanged-file"],
+)
+def unattributable_finding(
+    request: pytest.FixtureRequest, finding_factory: type[FindingFactory]
+) -> Finding:
+    return finding_factory.build(**request.param)
+
+
+@pytest.fixture(params=[1, 2], ids=["ls-files", "diff"])
+def _fail_git_command(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Make the n-th git call after `rev-parse` exit with status 1."""
+    succeeded = [subprocess.CompletedProcess(["git"], 0, b"", b"")] * request.param
+    calls = iter([*succeeded, subprocess.CompletedProcess(["git"], 1, b"", b"err")])
+    monkeypatch.setattr(subprocess, "run", lambda *_a, **_kw: next(calls))
+
+
+@pytest.fixture
+def _fail_git_start(monkeypatch: pytest.MonkeyPatch) -> None:
+    def raise_os_error(*_args: object, **_kwargs: object) -> object:
+        raise OSError("git missing")
+
+    monkeypatch.setattr(subprocess, "run", raise_os_error)
 
 
 @pytest.fixture

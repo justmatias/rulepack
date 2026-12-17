@@ -24,6 +24,10 @@ class ProjectScan(StrictModel):
         description="Project label relative to the workspace; empty for one project.",
     )
     scan: StepResult = Field(description="The scan result for this project.")
+    priority_files: set[str] = Field(
+        default_factory=set,
+        description="Normalized relative file paths observed in post-edit, prioritized first.",
+    )
 
 
 class FindingsReport(StrictModel):
@@ -50,6 +54,10 @@ class FindingGroup(StrictModel):
     """Findings grouped by project, file, rule and normalized message."""
 
     project: str = Field(description="Project label the findings belong to.")
+    priority: int = Field(
+        default=0,
+        description="0 for observed session edits, 1 for shell-edit fallback files.",
+    )
     severity_rank: int = Field(
         description="Lowest policy rank in the group appears first."
     )
@@ -188,7 +196,9 @@ def _collect_finding_groups(
     failed_scans: list[ProjectScan],
 ) -> tuple[list[FindingGroup], bool]:
     grouped: dict[tuple[str, str, str, str], list[Finding]] = defaultdict(list)
+    prioritized: dict[str, set[str]] = defaultdict(set)
     for entry in failed_scans:
+        prioritized[entry.project].update(entry.priority_files)
         for finding in entry.scan.findings:
             key = (
                 entry.project,
@@ -202,18 +212,24 @@ def _collect_finding_groups(
     for (project, file, rule, message), findings in sorted(grouped.items()):
         truncated |= len(message) > MAX_MESSAGE_CHARS
         locations = _group_by_location(findings)
-        prefix = _format_prefix(
-            project=project, file=file, rule=rule, message=message, locations=locations
-        )
         groups.append(
             FindingGroup(
                 project=project,
+                priority=0
+                if not prioritized[project] or file in prioritized[project]
+                else 1,
                 severity_rank=min(rank_finding_severity(item) for item in findings),
-                prefix=prefix,
+                prefix=_format_prefix(
+                    project=project,
+                    file=file,
+                    rule=rule,
+                    message=message,
+                    locations=locations,
+                ),
                 tokens=FindingGroup.compact_locations(locations),
             )
         )
-    groups.sort(key=lambda group: group.severity_rank)
+    groups.sort(key=lambda group: (group.priority, group.severity_rank))
     return groups, truncated
 
 

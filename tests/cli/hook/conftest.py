@@ -10,6 +10,7 @@ import pytest
 
 from rulepack.hook.state import SESSION_LOCK_NAME
 from tests.cli.helpers import write_user_rule
+from tests.helpers import run_git
 
 from .helpers import (
     CURSOR_EDIT,
@@ -394,3 +395,53 @@ def antigravity_edit(
         toolCall={"name": antigravity_tool, "args": {"Path": violating_target.name}},
         result="Saved",
     )
+
+
+@pytest.fixture
+def _commit_preexisting_violation(
+    violating_target: Path, commit: Callable[..., None]
+) -> None:
+    """Commit target.py with a bare `except:` on lines 3-4."""
+    commit(violating_target.parent, "preexisting violation")
+
+
+@pytest.fixture
+def _append_new_violation(
+    *,
+    _commit_preexisting_violation: None,
+    violating_target: Path,
+    bare_except_source: str,
+) -> None:
+    """Add an uncommitted bare `except:` on lines 8-9, after the commit."""
+    with violating_target.open("a", encoding="utf-8") as stream:
+        stream.write("\n" + bare_except_source)
+
+
+@pytest.fixture(params=["Edit", "replace"], ids=["claude-edit", "gemini-replace"])
+def edit_payload(
+    request: pytest.FixtureRequest, violating_target: Path
+) -> dict[str, object]:
+    return {
+        "tool_name": request.param,
+        "tool_input": {"file_path": str(violating_target)},
+    }
+
+
+@pytest.fixture
+def _commit_on_earlier_branch(lint_sandbox: Path, commit: Callable[..., None]) -> None:
+    """Commit earlier.py with a print call on a feature branch."""
+    run_git(lint_sandbox, "checkout", "-b", "feature/earlier-work")
+    (lint_sandbox / "earlier.py").write_text("print('old')\n", encoding="utf-8")
+    commit(lint_sandbox, "earlier branch commit")
+
+
+@pytest.fixture
+def _write_uncommitted_print(lint_sandbox: Path) -> None:
+    """Write current.py with a print call, as a shell edit would."""
+    (lint_sandbox / "current.py").write_text("print('new')\n", encoding="utf-8")
+
+
+@pytest.fixture
+def _write_dirty_violation(lint_sandbox: Path, bare_except_source: str) -> None:
+    """Leave an uncommitted bare `except:` in dirty.py from before the session."""
+    (lint_sandbox / "dirty.py").write_text(bare_except_source, encoding="utf-8")
