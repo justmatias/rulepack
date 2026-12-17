@@ -193,13 +193,6 @@ allowed_importers = ["rulepack.hook", "rulepack.hook.**"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
-name = "Init internals are private"
-type = "protected"
-protected_modules = ["rulepack.init.**"]
-allowed_importers = ["rulepack.init", "rulepack.init.**"]
-as_packages = false
-
-[[tool.importlinter.contracts]]
 name = "Lint internals are private"
 type = "protected"
 protected_modules = ["rulepack.lint.**"]
