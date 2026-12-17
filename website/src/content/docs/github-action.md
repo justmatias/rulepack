@@ -2,7 +2,7 @@
 title: "GitHub Actions"
 ---
 
-`rulepack init --ci github` writes this workflow (shortened here). It runs full lint, then tests the checks, on pushes and pull requests. Scan findings fail lint at every severity.
+Save this workflow in `.github/workflows/rulepack.yml`. It runs full lint, then tests the checks, on pushes and pull requests. Scan findings fail lint at every severity.
 
 ```yaml
 on:

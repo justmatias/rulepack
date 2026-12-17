@@ -1,9 +1,6 @@
-import importlib.metadata
 import logging
 import os
-from collections.abc import Callable
 from pathlib import Path
-from typing import Literal
 
 import tomlkit
 from pydantic import Field
@@ -26,21 +23,15 @@ from rulepack.packs import (
 )
 from rulepack.utils import write_text_atomically
 
-from .files import InitError, PlannedFile, plan_new_file, render_template
-from .poe import plan_poe_tasks
-from .pre_commit import plan_pre_commit
+from .files import InitError, PlannedFile, plan_new_file
 
 logger = logging.getLogger(__name__)
-
-WORKFLOW = Path(".github/workflows/rulepack.yml")
 
 
 class InitOptions(StrictModel):
     sources: list[SourceArgument] = Field(description="The --source arguments.")
     packs: list[PackReference] = Field(description="The --pack arguments.")
-    pre_commit: bool = Field(description="Add the rulepack pre-commit hooks.")
-    ci: Literal["github"] | None = Field(description="The CI workflow to write.")
-    poe: bool = Field(description="Add the rulepack poe tasks.")
+    checks_dir: str | None = Field(description="Local checks folder to scaffold.")
 
 
 def render_sources(sources: list[SourceArgument]) -> str:
@@ -54,7 +45,6 @@ def render_sources(sources: list[SourceArgument]) -> str:
         '# Select packs as "<source>/<pack>", or all of a source as "<source>/*";\n'
         "# `rulepack packs list` shows them.\n"
         + tomlkit.dumps({"packs": [], "sources": source_tables})
-        + "\n"
     )
 
 
@@ -62,16 +52,12 @@ def plan_layout(
     *, root: Path, checks_dir: str | None, sources: list[SourceArgument]
 ) -> list[PlannedFile]:
     """The config, plus a local checks folder when the repo keeps its own checks."""
-    local_checks = (
-        tomlkit.dumps({"checks_dir": checks_dir}) + "\n" if checks_dir else ""
-    )
+    local_checks = tomlkit.dumps({"checks_dir": checks_dir}) if checks_dir else ""
     config = plan_new_file(
         root / CONFIG_FILE_NAME,
-        render_template(
-            "rulepack.toml",
-            sources=render_sources(sources),
-            local_checks=local_checks,
-        ),
+        "# Run rulepack config to see the resolved settings.\n"
+        + local_checks
+        + render_sources(sources),
     )
     if checks_dir is None:
         return [config]
@@ -79,14 +65,7 @@ def plan_layout(
     return [
         config,
         plan_new_file(checks / "rules" / ".gitkeep", ""),
-        plan_new_file(checks / "rule-tests" / ".gitkeep", ""),
     ]
-
-
-def plan_workflow(root: Path, version: str) -> PlannedFile:
-    return plan_new_file(
-        root / WORKFLOW, render_template("workflow.yml", version=version)
-    )
 
 
 def validate_requested_sources(config: ResolvedConfig, options: InitOptions) -> None:
@@ -167,10 +146,8 @@ class InitPlan(StrictModel):
             )
 
 
-def build_plan(
-    *, root: Path, options: InitOptions, choose_checks_dir: Callable[[], str | None]
-) -> InitPlan:
-    """What init would change; `choose_checks_dir` runs only for a new layout."""
+def build_plan(*, root: Path, options: InitOptions) -> InitPlan:
+    """What init would change."""
     files: list[PlannedFile] = []
     config = resolve_config(start=root)
     validate_requested_sources(config, options)
@@ -178,16 +155,7 @@ def build_plan(
         logger.info("init: %s already exists", CONFIG_FILE_NAME)
     else:
         sources = [] if options.packs else options.sources
-        files.extend(
-            plan_layout(root=root, checks_dir=choose_checks_dir(), sources=sources)
-        )
-    version = importlib.metadata.version("rulepack")
-    if options.pre_commit:
-        files.append(plan_pre_commit(root, version))
-    if options.ci == "github":
-        files.append(plan_workflow(root, version))
-    if options.poe:
-        files.append(plan_poe_tasks(root))
+        files = plan_layout(root=root, checks_dir=options.checks_dir, sources=sources)
     return InitPlan(
         root=root, files=files, packs=options.packs, sources=options.sources
     )

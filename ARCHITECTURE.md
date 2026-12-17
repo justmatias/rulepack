@@ -93,19 +93,12 @@ validation, previous-pin diffs and
 
 ## Follow an init run
 
-1. [The init command](rulepack/cli/init.py) parses the options and passes them
-   to [build_plan](rulepack/init/plan.py), with a callback that asks for the
-   checks folder only when a person is at a terminal.
-2. `build_plan` rejects conflicting sources before anything is written and
-   returns an `InitPlan`: each file with its action (`create`, `append` or
-   `skip`), plus the packs to select and the sources to lock. The plan decides
-   whether there is anything to do. The [pre-commit](rulepack/init/pre_commit.py)
-   and [Poe](rulepack/init/poe.py) planners preserve existing YAML and TOML.
-   Both use [planned files and templates](rulepack/init/files.py).
-3. The CLI prints the plan, then stops for a dry run, a no-op plan or a
-   declined prompt. Otherwise it calls `InitPlan.apply`, which writes the
-   files and then selects packs and locks sources from the same plan, and
-   runs lint on the result.
+1. [The init command](rulepack/cli/init.py) passes explicit options to
+   [build_plan](rulepack/init/plan.py). A new layout includes a config and,
+   with `--checks-dir`, a placeholder in the rules folder.
+2. The CLI shows the plan and stops on a dry run, no changes or a declined prompt.
+3. `InitPlan.apply` writes the planned files atomically, then selects packs and
+   locks requested sources. Lint is a separate command.
 
 ## Follow an agent hook
 

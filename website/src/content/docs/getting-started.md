@@ -2,7 +2,7 @@
 title: "Getting started"
 ---
 
-This guide adds shared packs to a repo and runs them on every commit through pre-commit and on every pull request in CI. Replace the example source URL, ref and pack names with ones offered by a pack source you trust; any repo or folder with a `packs.toml` works the same way.
+Replace the example URL, ref and pack names with values from a source you trust.
 
 ## 1. Install
 
@@ -31,29 +31,25 @@ From the repo root, pick the packs you want:
 
 ```bash
 rulepack init --source team=https://github.com/your-org/rules@v1.0.0 \
-  --pack team/python-core --pack team/testing \
-  --pre-commit --ci github
+  --pack team/python-core --pack team/testing
 ```
 
-`init` shows what it will write and asks first. It creates `.rulepack.toml` with your selection, pins the source in `rulepack.lock`, adds the rulepack hooks to `.pre-commit-config.yaml`, writes `.github/workflows/rulepack.yml`, and then runs `rulepack lint` once. [Scaffold a repository](/init/) explains every file and flag.
+`init` shows what it will write and asks first. It creates `.rulepack.toml` with your selection and pins the source in `rulepack.lock`. See [Scaffold a repository](/init/) for details.
 
-## 4. Install the pre-commit hooks
+## 4. Check your project
 
 ```bash
-uv tool install pre-commit   # if you don't have it
-pre-commit install
+rulepack lint
 ```
-
-From now on every commit scans its staged files. See [pre-commit](/pre-commit/) for what the hooks run.
 
 ## 5. Commit the setup
 
 ```bash
-git add .rulepack.toml rulepack.lock .pre-commit-config.yaml .github/workflows/rulepack.yml
+git add .rulepack.toml rulepack.lock
 git commit -m "ci: run rulepack checks"
 ```
 
-Always commit `.rulepack.toml` and `rulepack.lock` together. Once the workflow is on your default branch, every pull request runs the checks ([GitHub Actions](/github-action/)).
+Always commit `.rulepack.toml` and `rulepack.lock` together. You can now configure [pre-commit](/pre-commit/) and [GitHub Actions](/github-action/) separately.
 
 ## Next steps
 

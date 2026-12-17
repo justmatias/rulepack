@@ -5,7 +5,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-from rulepack.config import resolve_config
 from rulepack.engine import (
     EMPTY_SARIF_DOCUMENT,
     parse_json_stream,
@@ -120,10 +119,3 @@ def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult
             run=run.model_copy(update={"sgconfig": opened.path}),
             action=run_scan_step,
         )
-
-
-def lint_project(*, start: Path | None = None) -> StepResult:
-    """Resolve config from `start` and run a default project lint scan."""
-    with measure_phase("config"):
-        config = resolve_config(start=start)
-    return run_lint_scan(LintRun(config=config))

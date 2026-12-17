@@ -48,17 +48,16 @@ Agents write more of the code now, and reviewing it often means repeating the sa
 
    ```bash
    rulepack init --source team=https://github.com/your-org/rules@v1.0.0 \
-     --pack team/python-core --pack team/testing \
-     --pre-commit --ci github
+     --pack team/python-core --pack team/testing
    ```
 
-   `init` previews its plan and asks before writing `.rulepack.toml`, pinning the source in `rulepack.lock`, adding hooks to `.pre-commit-config.yaml`, creating `.github/workflows/rulepack.yml`, and running `rulepack lint`. To inspect a source's packs before selecting any, run `rulepack packs add --source NAME=URL@REF`.
+   `init` previews its plan and asks before writing `.rulepack.toml` and pinning the source in `rulepack.lock`. To inspect a source's packs before selecting any, run `rulepack packs add --source NAME=URL@REF`.
 
-3. **Enable pre-commit hooks and commit the setup:**
+3. **Check the project and commit the setup:**
 
    ```bash
-   pre-commit install
-   git add .rulepack.toml rulepack.lock .pre-commit-config.yaml .github/workflows/rulepack.yml
+   rulepack lint
+   git add .rulepack.toml rulepack.lock
    git commit -m "ci: run rulepack checks"
    ```
 
@@ -89,7 +88,7 @@ pip install rulepack
 rulepack init --checks-dir lint
 ```
 
-This creates `lint/rules/` and `lint/rule-tests/` for checks that only this repository needs. See [Write checks for your repo](https://rulepack.vercel.app/own-checks/) or [Write a pack](https://rulepack.vercel.app/writing-a-pack/).
+This creates `lint/rules/` for checks that only this repository needs. See [Write checks for your repo](https://rulepack.vercel.app/own-checks/) or [Write a pack](https://rulepack.vercel.app/writing-a-pack/).
 
 </details>
 

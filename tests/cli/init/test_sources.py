@@ -8,7 +8,8 @@ import pytest
 
 from rulepack.cli import init as cli
 from tests import publish_source, read_head_commit, run_git
-from tests.init.helpers import read_tree
+
+from .helpers import read_tree
 
 
 def test_init_writes_the_source_and_the_lock_when_a_source_is_given(
@@ -263,9 +264,7 @@ def test_init_writes_nothing_when_a_pack_source_is_undeclared(
 ) -> None:
     before = read_tree(git_repository)
 
-    completed = run_init(
-        "--yes", "--pack", requested_pack, "--ci", "github", *init_flags
-    )
+    completed = run_init("--yes", "--pack", requested_pack, *init_flags)
 
     assert completed.returncode == 2
     assert "no source named 'missing'" in completed.stderr
@@ -281,19 +280,19 @@ def test_init_keeps_the_existing_files_when_a_pack_source_conflicts(
     config_path = fresh_repository / ".rulepack.toml"
     original = f'[sources.team]\r\ngit = "{source_url}"\r\nref = "main"\r\n'.encode()
     config_path.write_bytes(original)
-    workflow = fresh_repository / ".github/workflows/rulepack.yml"
-    assert not workflow.exists()
+    lock_file = fresh_repository / "rulepack.lock"
+    assert not lock_file.exists()
 
     completed = run_rulepack(
         "init", "--yes", "--source", f"team={source_url}@v1",
-        "--pack", "team/python-core", "--ci", "github",
+        "--pack", "team/python-core",
         working_directory=fresh_repository,
     )  # fmt: skip
 
     assert completed.returncode == 2
     assert "already configured differently" in completed.stderr
     assert config_path.read_bytes() == original
-    assert not workflow.exists()
+    assert not lock_file.exists()
 
 
 def test_init_finishes_the_pack_selection_when_rerun_after_a_failed_fetch(

@@ -14,7 +14,7 @@ lint/
 └── rule-tests/     # the tests for those rules
 ```
 
-`rulepack init --checks-dir lint` creates both folders. To use another folder, set `checks_dir` in `.rulepack.toml`:
+`rulepack init --checks-dir lint` creates `lint/rules/` for a new layout. Create `lint/rule-tests/` when adding your first test. To use another folder, set `checks_dir` in `.rulepack.toml`:
 
 ```toml
 checks_dir = "checks"
