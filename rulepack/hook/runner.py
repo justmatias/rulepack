@@ -14,7 +14,7 @@ from rulepack.config import (
     find_git_root,
     resolve_config,
 )
-from rulepack.lint import OutputFormat, StepResult, select_files
+from rulepack.lint import StepResult, select_files
 from rulepack.rules import find_user_rules
 from rulepack.utils import TIMING_PREFIX, Settings
 
@@ -35,9 +35,7 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> HookScan:
         sys.executable,
         "-P",
         "-m",
-        "rulepack.cli.lint",
-        "--hook-scan",
-        f"--{OutputFormat.JSON_DETAILS}",
+        "rulepack.hook.scan_worker",
         *arguments,
     ]
     # Files let a timed-out lint process return without waiting for a child's pipes.
