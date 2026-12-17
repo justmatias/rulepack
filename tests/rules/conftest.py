@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.packs import PackCheck, sources
+from rulepack.packs import PackCheck
+from rulepack.packs.catalog import discovery
 from rulepack.rules import merged_sgconfig
 from rulepack.sgconfig import Sgconfig
 from rulepack.verify import source_packs
@@ -235,7 +236,7 @@ def read_rules(
         "project": lambda: list(
             Sgconfig(rule_directories=[rules]).iter_rule_documents()
         ),
-        "pack": lambda: sources.discover_source_checks(tmp_path),
+        "pack": lambda: discovery.discover_source_checks(tmp_path),
         "pack-test": lambda: list(
             source_packs.iter_pack_test_documents_by_file(
                 {rules: {"example"}}, source_root=tmp_path

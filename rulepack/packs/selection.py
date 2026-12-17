@@ -1,103 +1,12 @@
-from pydantic import Field
-
 from rulepack.config import (
-    ConfigError,
-    GitSource,
     PackReference,
     ResolvedConfig,
-    StrictModel,
 )
 
-from .checks import load_proposed_packs
 from .edits import add_selection, edit_config, remove_selection
-from .lock import Lock, read_lock, write_lock
-from .manifest import load_manifest
-from .planning import plan_source_lock, plan_source_updates
-from .preview import render_update_preview
-from .sources import lock_sources, resolve_source
-
-
-class SourceArgument(GitSource):
-    name: str
-
-
-class SourceDescription(StrictModel):
-    git: str | None = None
-    ref: str | None = None
-    path: str | None = None
-    commit: str | None
-    packs: dict[str, list[str]] = Field(
-        description="Each pack's check ids, by pack name."
-    )
-
-
-def describe_sources(
-    config: ResolvedConfig, lock: Lock
-) -> dict[str, SourceDescription]:
-    described: dict[str, SourceDescription] = {}
-    for name, source in sorted(config.values.sources.items()):
-        resolved = resolve_source(name=name, source=source, lock=lock)
-        manifest = load_manifest(resolved.root)
-        described[name] = SourceDescription(
-            **source.model_dump(mode="json"),
-            commit=resolved.commit,
-            packs={
-                pack: list(manifest.packs[pack].checks)
-                for pack in sorted(manifest.packs)
-            },
-        )
-    return described
-
-
-def describe_configured_sources(
-    config: ResolvedConfig, arguments: list[SourceArgument]
-) -> dict[str, SourceDescription]:
-    configured = configure_sources(config, arguments)
-    configured.values.sources = {
-        source.name: configured.values.sources[source.name] for source in arguments
-    }
-    lock = lock_sources(
-        config=configured,
-        update=set(),
-        previous=read_lock(config.lock_file),
-    )
-    return describe_sources(configured, lock)
-
-
-def configure_sources(
-    config: ResolvedConfig, arguments: list[SourceArgument]
-) -> ResolvedConfig:
-    sources = config.values.sources.copy()
-    for argument in arguments:
-        source = GitSource(git=argument.git, ref=argument.ref)
-        existing = sources.setdefault(argument.name, source)
-        if existing != source:
-            raise ConfigError(
-                f"source {argument.name!r} is already configured differently"
-            )
-    return config.model_copy(
-        update={"values": config.values.model_copy(update={"sources": sources})}
-    )
-
-
-def lock_project_sources(*, config: ResolvedConfig) -> Lock:
-    """Resolve, validate, and write the lock file; return the written lock."""
-    planned = plan_source_lock(config=config, update=set(), selected_only=False)
-    write_lock(config.lock_file, planned.lock)
-    return planned.lock
-
-
-def update_project_sources(*, config: ResolvedConfig, names: list[str]) -> Lock:
-    """Re-resolve, validate, and write the named (or all) git sources' pins."""
-    planned = plan_source_updates(config=config, names=names)
-    write_lock(config.lock_file, planned.lock)
-    return planned.lock
-
-
-def preview_source_updates(*, config: ResolvedConfig, names: list[str]) -> str:
-    """Preview pin and rule changes for the named git sources without writing."""
-    planned = plan_source_updates(config=config, names=names)
-    return render_update_preview(config=config, planned=planned)
+from .loading import load_proposed_packs
+from .planning import plan_source_lock
+from .sources import SourceArgument, configure_sources, read_lock, write_lock
 
 
 def add_packs(

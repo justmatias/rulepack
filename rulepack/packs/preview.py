@@ -1,14 +1,9 @@
-from rulepack.config import ConfigError, PackReference, ResolvedConfig
+from rulepack.config import PackReference, ResolvedConfig
 
-from .fetch import fetch_commit
-from .lock import LockEntry
-from .planning import PlannedLock
-from .sources import (
-    ALL_PACKS,
-    Pack,
-    group_selected_packs,
-    load_previous_packs,
-)
+from .catalog import ALL_PACKS, Pack
+from .loading import PreviousPacksError, group_selected_packs, load_previous_packs
+from .planning import PlannedLock, plan_source_updates
+from .sources import LockEntry
 
 
 def render_pack_changes(
@@ -70,7 +65,7 @@ def render_source_changes(
 
 
 def render_proposed_packs(
-    *, heading: str, error: ConfigError, proposed: dict[PackReference, Pack]
+    *, heading: str, error: PreviousPacksError, proposed: dict[PackReference, Pack]
 ) -> list[str]:
     """The proposed checks, for an old pin whose packs cannot be built to compare."""
     lines = [heading, f"  rule diff unavailable: {error}"]
@@ -82,7 +77,9 @@ def render_proposed_packs(
     return lines
 
 
-def render_update_preview(config: ResolvedConfig, planned: PlannedLock) -> str:
+def preview_source_updates(*, config: ResolvedConfig, names: list[str]) -> str:
+    """Preview pin and rule changes for the named git sources without writing."""
+    planned = plan_source_updates(config=config, names=names)
     lines = compare_sources(config=config, planned=planned, sources=planned.updated)
     for name in sorted(planned.previous.sources.keys() - planned.lock.sources.keys()):
         lines.append(f"{name}: {planned.previous.sources[name].commit} -> (removed)")
@@ -95,47 +92,34 @@ def compare_sources(
     *, config: ResolvedConfig, planned: PlannedLock, sources: set[str]
 ) -> list[str]:
     selected = group_selected_packs(config)
-    return [
-        line
-        for source in sorted(sources)
-        for line in compare_source(
-            source=source,
-            references=selected.get(source, []),
-            old_entry=planned.previous.sources.get(source),
-            new_entry=planned.lock.sources[source],
-            proposed={
-                reference: pack
-                for reference, pack in planned.proposed_packs.items()
-                if reference.source == source
-            },
+    by_source = planned.packs_by_source
+    lines: list[str] = []
+    for source in sorted(sources):
+        references = selected.get(source, [])
+        proposed = by_source.get(source, {})
+        old_entry = planned.previous.sources.get(source)
+        new_entry = planned.lock.sources[source]
+        heading = render_pin_heading(
+            source=source, old_entry=old_entry, new_entry=new_entry
         )
-    ]
-
-
-def compare_source(
-    *,
-    source: str,
-    references: list[PackReference],
-    old_entry: LockEntry | None,
-    new_entry: LockEntry,
-    proposed: dict[PackReference, Pack],
-) -> list[str]:
-    heading = render_pin_heading(
-        source=source, old_entry=old_entry, new_entry=new_entry
-    )
-    if old_entry == new_entry:
-        previous = proposed
-    elif old_entry is None or not references:
-        previous = {}
-    else:
-        # Outside the handler, so a git failure still stops the command.
-        root = fetch_commit(old_entry.git, old_entry.commit)
         try:
-            previous = load_previous_packs(references=references, root=root)
-        except ConfigError as error:
-            return render_proposed_packs(
-                heading=heading, error=error, proposed=proposed
+            previous = load_previous_packs(
+                references=references,
+                old_entry=old_entry,
+                new_entry=new_entry,
+                proposed=proposed,
             )
-    return render_source_changes(
-        heading=heading, references=references, previous=previous, proposed=proposed
-    )
+        except PreviousPacksError as error:
+            lines.extend(
+                render_proposed_packs(heading=heading, error=error, proposed=proposed)
+            )
+            continue
+        lines.extend(
+            render_source_changes(
+                heading=heading,
+                references=references,
+                previous=previous,
+                proposed=proposed,
+            )
+        )
+    return lines

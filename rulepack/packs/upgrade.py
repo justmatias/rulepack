@@ -7,10 +7,16 @@ from pydantic import Field
 from rulepack.config import GitSource, ResolvedConfig, StrictModel
 
 from .edits import edit_config, update_refs
-from .fetch import fetch_clone, list_ref_names, read_commit_id
-from .lock import Lock, read_lock, write_lock
 from .planning import plan_source_lock, select_git_sources
 from .preview import compare_sources
+from .sources import (
+    Lock,
+    fetch_clone,
+    list_ref_names,
+    read_commit_id,
+    read_lock,
+    write_lock,
+)
 
 VERSION_PATTERN = re.compile(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?")
 
