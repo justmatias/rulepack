@@ -4,7 +4,11 @@ from pathlib import Path
 import pytest
 
 from rulepack.config import resolve_config
-from rulepack.lint import ChangedFilesError, list_changed_files, read_staged_blobs
+from rulepack.lint.selection import (
+    ChangedFilesError,
+    list_changed_files,
+    read_staged_blobs,
+)
 from tests import list_relative_names, run_git
 
 

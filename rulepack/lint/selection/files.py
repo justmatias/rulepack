@@ -3,9 +3,10 @@ from pathlib import Path
 from wcmatch import glob
 
 from rulepack.config import ResolvedConfig
+from rulepack.lint.models import LintError
 
-from .changed_files import list_changed_files, read_staged_blobs
-from .models import LintError, ScanSelection
+from .git import list_changed_files, read_staged_blobs
+from .models import ScanSelection
 
 GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.CASE
 

@@ -41,10 +41,10 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
 
 1. [The lint command](rulepack/cli/commands/lint.py) parses the flags, calls
    [resolve_config](rulepack/config/resolve.py) and builds a `LintRun` with
-   [select_scan](rulepack/lint/selection.py), which filters the requested path
+   [select_scan](rulepack/lint/selection/files.py), which filters the requested path
    through the project's file selection rules. An empty selection skips the
    scan. Omitting file selection entirely requests a full scan.
-2. [run_lint_scan](rulepack/lint/scan.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
+2. [run_lint_scan](rulepack/lint/scan/run.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
    The rules package loads the selected packs and reads the local and personal checks.
    [RuleSelection.select](rulepack/rules/selection.py) decides which of them run: a project
    check that ast-grep loads replaces a pack check with its ID, and a personal rule
@@ -52,17 +52,23 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
    from that one selection. The configuration can reuse a standalone project
    configuration or keep a generated one alive in a temporary directory for the
    duration of the scan.
-   With a [SARIF destination](rulepack/lint/sarif.py), it first refuses one that would replace or add
+   With a [SARIF destination](rulepack/lint/scan/sarif.py), it first refuses one that would replace or add
    to a lint input and removes the previous report, so a failed or
    interrupted scan leaves none to upload.
 3. `run_scan_step` asks the engine to run ast-grep with streaming JSON.
    The [parser](rulepack/engine/findings.py) returns findings or an engine
-   error. [judge_scan](rulepack/lint/verdict.py) returns a failed
+   error. [judge_scan](rulepack/lint/scan/verdict.py) returns a failed
    step if there is an error or even one finding, regardless of severity.
 4. [report_results](rulepack/cli/report.py) writes the step under `scan` on
    stdout. A clean scan has `ok: true`, `skipped: null` and `findings: []`.
    The command returns 0 for success, 1 for a failed step and 2 for errors
    such as invalid configuration.
+
+Lint's [selection](rulepack/lint/selection/) subpackage owns Git and the
+files a scan reads. Its [scan](rulepack/lint/scan/) subpackage runs ast-grep
+on that selection, and an import contract keeps the dependency one-way.
+[Lint's models](rulepack/lint/models.py) hold the step result and output
+formats that the CLI and hooks read.
 
 [Pack validation](rulepack/verify/source_packs.py) reads the local manifest directly.
 It reads local test documents only when example coverage is required.
