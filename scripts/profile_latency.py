@@ -86,13 +86,20 @@ def read_result(
             diagnostics.append(line)
     normalized_output = completed.stdout
     if mode == "hook":
+        omitted = 0
+        shown = diagnostics
+        expected_omitted = count - (len(diagnostics) - 1)
+        if diagnostics and diagnostics[-1].startswith(
+            f"... {expected_omitted} more findings omitted."
+        ):
+            shown = diagnostics[:-1]
+            omitted = expected_omitted
         valid = (
             completed.returncode == 2
             and not completed.stdout
-            and (
-                len(diagnostics) == count
-                and all(": sample-warning:" in line for line in diagnostics)
-            )
+            and bool(shown)
+            and len(shown) + omitted == count
+            and all(" sample-warning:" in line for line in shown)
         )
     else:
         report = json.loads(completed.stdout)
@@ -124,7 +131,7 @@ def build_invocation(
         "tool_name": "apply_patch",
         "tool_input": {"command": patch},
     })
-    return [*CLI, "hook", "post-edit"], payload
+    return [*CLI, "hook", "post-edit", "--min-severity", "warning"], payload
 
 
 def measure_invocation(
