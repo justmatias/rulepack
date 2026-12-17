@@ -1,6 +1,6 @@
 import contextlib
 import re
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterator
 from pathlib import Path
 from typing import Self
 
@@ -134,6 +134,19 @@ class Sgconfig(BaseModel):
         serialization_alias="customLanguages",
         description="Languages loaded from parsers.",
     )
+
+    def iter_rule_documents(
+        self, *, skip_unreadable: bool = False
+    ) -> Iterator[tuple[Path, RuleDocument]]:
+        """Each check in the rule folders, with its file."""
+        for directory in self.rule_directories:
+            for path in list_rule_yaml(directory):
+                try:
+                    for document in read_rule_documents(path):
+                        yield path, document
+                except (OSError, YamlEncodingError, yaml.YAMLError):
+                    if not skip_unreadable:
+                        raise
 
     def list_test_directories(self) -> list[Path]:
         return [entry.test_dir for entry in self.test_configs or []]

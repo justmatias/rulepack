@@ -5,11 +5,12 @@ from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 import yaml
 
+from rulepack import sgconfig
 from rulepack.cli.commands import lint as cli
 from rulepack.config import ConfigError, resolve_config
 from rulepack.rules import merged_sgconfig, open_lint_sgconfig
@@ -305,13 +306,11 @@ def test_open_lint_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_
 ) -> None:
     config = resolve_config(start=locked_consumer)
     project_rule = (locked_consumer / "lint" / "rules" / "local.yml").resolve()
+    read = MagicMock(wraps=sgconfig.read_rule_documents)
 
     with (
-        patch.object(
-            merged_sgconfig,
-            "read_rule_documents",
-            wraps=merged_sgconfig.read_rule_documents,
-        ) as read,
+        patch.object(sgconfig, "read_rule_documents", read),
+        patch.object(merged_sgconfig, "read_rule_documents", read),
         open_lint_sgconfig(config=config, user_rules=user_rules),
     ):
         reads = Counter(Path(call.args[0]).resolve() for call in read.call_args_list)

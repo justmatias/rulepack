@@ -1,7 +1,7 @@
 import contextlib
 import logging
 import tempfile
-from collections.abc import Generator, Iterator
+from collections.abc import Generator
 from pathlib import Path
 
 import yaml
@@ -16,7 +16,6 @@ from rulepack.packs import (
 from rulepack.sgconfig import (
     RuleDocument,
     Sgconfig,
-    YamlEncodingError,
     list_rule_yaml,
     load_checks_root,
     read_rule_documents,
@@ -48,19 +47,6 @@ class SgconfigPlan(StrictModel):
 class OpenedSgconfig(StrictModel):
     path: Path | None
     selection: RuleSelection
-
-
-def iter_local_checks(
-    sgconfig: Sgconfig, *, skip_unreadable: bool = False
-) -> Iterator[tuple[Path, RuleDocument]]:
-    for directory in sgconfig.rule_directories:
-        for path in list_rule_yaml(directory):
-            try:
-                for document in read_rule_documents(path):
-                    yield path, document
-            except (OSError, YamlEncodingError, yaml.YAMLError):
-                if not skip_unreadable:
-                    raise
 
 
 def render_pack_checks(selection: RuleSelection, overrides: PackOverrides) -> list[str]:
@@ -111,7 +97,7 @@ def plan_sgconfig(
     # With no packs or user rules, ast-grep reads the rule files itself and skips
     # any its `.ignore` lists, so a file only it can skip must not fail here.
     project_checks = list(
-        iter_local_checks(sgconfig, skip_unreadable=not needs_temporary_config)
+        sgconfig.iter_rule_documents(skip_unreadable=not needs_temporary_config)
     )
     overrides = config.values.pack_overrides
     checks = collect_pack_checks(packs, overrides)
