@@ -9,8 +9,8 @@ from rulepack.config import GitSource, ResolvedConfig, StrictModel
 from .edits import edit_config, update_refs
 from .fetch import fetch_clone, list_ref_names, read_commit_id
 from .lock import Lock, read_lock, write_lock
+from .planning import plan_source_lock, select_git_sources
 from .preview import compare_sources
-from .selection import plan_source_lock, select_git_sources
 
 VERSION_PATTERN = re.compile(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?")
 
@@ -100,17 +100,8 @@ def upgrade_sources(*, config: ResolvedConfig, names: list[str], dry_run: bool) 
         previous=previous,
         pins=plan.pins,
     )
-    changed = {
-        name
-        for name in sources
-        if planned.previous.sources.get(name) != planned.lock.sources[name]
-    }
     lines = compare_sources(
-        config=plan.config,
-        sources=changed,
-        previous=planned.previous,
-        proposed=planned.lock,
-        proposed_packs=planned.proposed_packs,
+        config=plan.config, planned=planned, sources=planned.changed_sources
     )
     rendered = render_upgrade(lines)
     if dry_run:

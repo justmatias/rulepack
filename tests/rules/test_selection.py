@@ -5,7 +5,7 @@ import yaml
 
 from rulepack.config import PackOverrides
 from rulepack.packs import PackCheck
-from rulepack.rules import merged_sgconfig
+from rulepack.rules import merged_sgconfig, pack_cases
 from rulepack.rules.selection import RuleSelection
 
 from .helpers import build_rule_document
@@ -96,7 +96,7 @@ def test_rendered_checks_and_tests_omit_the_same_checks_when_some_are_excluded(
     ]
     rendered_tests = [
         list(yaml.safe_load_all(text))
-        for text in merged_sgconfig.render_pack_tests(selected)
+        for text in pack_cases.render_pack_tests(selected)
     ]
 
     assert rendered_checks == [{"id": "kept", "severity": "warning"}]

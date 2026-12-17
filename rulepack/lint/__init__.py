@@ -11,12 +11,11 @@ from .models import (
     StepResult,
     StepRun,
 )
+from .scan import lint_project, run_lint_scan
 from .selection import matches_scan_config, select_files, select_scan
 from .steps import (
     describe_missing_local_checks,
-    lint_project,
     list_relative_fixtures,
-    run_lint_scan,
     run_step,
 )
 from .verdict import judge_scan

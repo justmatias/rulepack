@@ -1,15 +1,11 @@
 import importlib.metadata
-import importlib.resources
 import logging
 import os
-import re
-import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
 import tomlkit
-import yaml
 from pydantic import Field
 
 from rulepack.config import (
@@ -21,7 +17,6 @@ from rulepack.config import (
     StrictModel,
     resolve_config,
 )
-from rulepack.errors import OperationalError
 from rulepack.packs import (
     SourceArgument,
     add_packs,
@@ -31,37 +26,13 @@ from rulepack.packs import (
 )
 from rulepack.utils import write_text_atomically
 
+from .files import InitError, PlannedFile, plan_new_file, render_template
+from .poe import plan_poe_tasks
+from .pre_commit import plan_pre_commit
+
 logger = logging.getLogger(__name__)
 
-Action = Literal["create", "append", "skip"]
-RULEPACK_REPOSITORY = "https://github.com/justmatias/rulepack"
-PRE_COMMIT_CONFIG = ".pre-commit-config.yaml"
 WORKFLOW = Path(".github/workflows/rulepack.yml")
-PYPROJECT = "pyproject.toml"
-POE_TASKS_FILE = "poe_tasks.toml"
-POE_TASK_HEADER = re.compile(r"^\[[^\]]*\.(?P<task>[A-Za-z0-9_-]+)\]$", re.MULTILINE)
-# A top-level key, or the `...` that ends the YAML document.
-REPOS_END = re.compile(r"^(?:[^\s#-][^:]*:|\.\.\.(?:\s|$))")
-LIST_ITEM = re.compile(r"^(?P<indent>\s*)-\s")
-
-
-class InitError(OperationalError):
-    pass
-
-
-def read_existing_text(path: Path) -> str:
-    try:
-        return path.read_text(encoding="utf-8")
-    except UnicodeDecodeError as error:
-        raise InitError(f"{path.name} is not valid UTF-8") from error
-
-
-class PlannedFile(StrictModel):
-    path: Path
-    action: Action
-    content: str = Field(
-        default="", description="The full content after the change; empty when skipped."
-    )
 
 
 class InitOptions(StrictModel):
@@ -70,34 +41,6 @@ class InitOptions(StrictModel):
     pre_commit: bool = Field(description="Add the rulepack pre-commit hooks.")
     ci: Literal["github"] | None = Field(description="The CI workflow to write.")
     poe: bool = Field(description="Add the rulepack poe tasks.")
-
-
-class PoeTasksTarget(StrictModel):
-    path: Path
-    table: str = Field(description="The dotted table the tasks live under.")
-
-
-class ReposInsertionPoint(StrictModel):
-    line_index: int
-    item_indent: str
-
-
-def render_template(name: str, **values: str) -> str:
-    text = (
-        importlib.resources
-        .files("rulepack.init")
-        .joinpath("templates", name)
-        .read_text(encoding="utf-8")
-    )
-    for key, value in values.items():
-        text = text.replace(f"{{{{{key}}}}}", value)
-    return text
-
-
-def plan_new_file(path: Path, content: str) -> PlannedFile:
-    if path.exists():
-        return PlannedFile(path=path, action="skip")
-    return PlannedFile(path=path, action="create", content=content)
 
 
 def render_sources(sources: list[SourceArgument]) -> str:
@@ -140,128 +83,9 @@ def plan_layout(
     ]
 
 
-def find_repos_insertion_point(lines: list[str]) -> ReposInsertionPoint:
-    """Where the rulepack entry goes in `repos:` and the indent its items use."""
-    start = next(
-        (index for index, line in enumerate(lines) if re.match(r"^repos:\s*$", line)),
-        None,
-    )
-    if start is None:
-        raise InitError(f"{PRE_COMMIT_CONFIG} has no top-level 'repos:' list")
-    end = next(
-        (
-            index
-            for index in range(start + 1, len(lines))
-            if REPOS_END.match(lines[index])
-        ),
-        len(lines),
-    )
-    while end > start + 1 and not lines[end - 1].strip():
-        end -= 1
-    indent = next(
-        (
-            match["indent"]
-            for line in lines[start + 1 : end]
-            if (match := LIST_ITEM.match(line))
-        ),
-        "  ",
-    )
-    return ReposInsertionPoint(line_index=end, item_indent=indent)
-
-
-def append_pre_commit_entry(text: str, entry: str) -> str:
-    lines = text.splitlines()
-    insertion = find_repos_insertion_point(lines)
-    end = insertion.line_index
-    block = [
-        f"{insertion.item_indent}{line}" if line else line
-        for line in entry.splitlines()
-    ]
-    updated = "\n".join([*lines[:end], *block, *lines[end:]]) + "\n"
-    try:
-        before = yaml.safe_load(text) or {}
-    except yaml.YAMLError as error:
-        raise InitError(f"{PRE_COMMIT_CONFIG} is not valid YAML: {error}") from error
-    expected = {
-        **before,
-        "repos": [*(before.get("repos") or []), *yaml.safe_load(entry)],
-    }
-    try:
-        after = yaml.safe_load(updated)
-    except yaml.YAMLError:
-        after = None
-    if after != expected:
-        raise InitError(f"could not append the rulepack hooks to {PRE_COMMIT_CONFIG}")
-    return updated
-
-
-def plan_pre_commit(root: Path, version: str) -> PlannedFile:
-    path = root / PRE_COMMIT_CONFIG
-    entry = render_template("pre-commit.yaml", version=version)
-    if not path.is_file():
-        indented = "".join(f"  {line}\n" for line in entry.splitlines())
-        return PlannedFile(path=path, action="create", content=f"repos:\n{indented}")
-    text = read_existing_text(path)
-    if RULEPACK_REPOSITORY in text:
-        return PlannedFile(path=path, action="skip")
-    return PlannedFile(
-        path=path, action="append", content=append_pre_commit_entry(text, entry)
-    )
-
-
 def plan_workflow(root: Path, version: str) -> PlannedFile:
     return plan_new_file(
         root / WORKFLOW, render_template("workflow.yml", version=version)
-    )
-
-
-def choose_poe_tasks_target(root: Path) -> PoeTasksTarget:
-    """pyproject.toml when the repo has one; otherwise poe's own poe_tasks.toml."""
-    pyproject = root / PYPROJECT
-    if pyproject.is_file():
-        return PoeTasksTarget(path=pyproject, table="tool.poe.tasks")
-    return PoeTasksTarget(path=root / POE_TASKS_FILE, table="tasks")
-
-
-def read_poe_task_names(text: str, target: PoeTasksTarget) -> set[str]:
-    try:
-        table = tomllib.loads(text)
-    except tomllib.TOMLDecodeError as error:
-        raise InitError(f"{target.path.name} is not valid TOML: {error}") from error
-    for key in target.table.split("."):
-        table = table.get(key) or {}
-    return set(table)
-
-
-def split_poe_task_blocks(table: str) -> dict[str, str]:
-    """The template's blocks (separated by blank lines), by the task they define."""
-    blocks = render_template("poe-tasks.toml", table=table).strip().split("\n\n")
-    return {
-        match["task"]: block
-        for block in blocks
-        if (match := POE_TASK_HEADER.search(block))
-    }
-
-
-def plan_poe_tasks(root: Path) -> PlannedFile:
-    target = choose_poe_tasks_target(root)
-    path = target.path
-    text = read_existing_text(path) if path.is_file() else ""
-    defined = read_poe_task_names(text, target)
-    blocks = split_poe_task_blocks(target.table)
-    missing = [block for task, block in blocks.items() if task not in defined]
-    if not missing:
-        return PlannedFile(path=path, action="skip")
-    separator = "\n" if text and not text.endswith("\n") else ""
-    prefix = f"{text}{separator}\n" if text else ""
-    updated = prefix + "\n\n".join(missing) + "\n"
-    # Appended tables clash with tasks the file defines inline (`tasks = {...}`).
-    try:
-        tomllib.loads(updated)
-    except tomllib.TOMLDecodeError as error:
-        raise InitError(f"could not add the poe tasks to {path.name}") from error
-    return PlannedFile(
-        path=path, action="append" if text else "create", content=updated
     )
 
 

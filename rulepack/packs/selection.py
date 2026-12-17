@@ -12,8 +12,9 @@ from .checks import load_proposed_packs
 from .edits import add_selection, edit_config, remove_selection
 from .lock import Lock, read_lock, write_lock
 from .manifest import load_manifest
+from .planning import plan_source_lock, plan_source_updates
 from .preview import render_update_preview
-from .sources import Pack, lock_sources, resolve_source
+from .sources import lock_sources, resolve_source
 
 
 class SourceArgument(GitSource):
@@ -63,20 +64,6 @@ def describe_configured_sources(
     return describe_sources(configured, lock)
 
 
-def select_git_sources(
-    config: ResolvedConfig, names: list[str]
-) -> dict[str, GitSource]:
-    """The named git sources, or every git source when none is named."""
-    git_sources = {
-        name: source
-        for name, source in config.values.sources.items()
-        if isinstance(source, GitSource)
-    }
-    if unknown := sorted(set(names) - git_sources.keys()):
-        raise ConfigError(f"no git source named {', '.join(unknown)}")
-    return {name: git_sources[name] for name in names or git_sources}
-
-
 def configure_sources(
     config: ResolvedConfig, arguments: list[SourceArgument]
 ) -> ResolvedConfig:
@@ -90,49 +77,6 @@ def configure_sources(
             )
     return config.model_copy(
         update={"values": config.values.model_copy(update={"sources": sources})}
-    )
-
-
-class PlannedLock(StrictModel):
-    updated: set[str] = Field(description="Git sources re-resolved to their ref.")
-    previous: Lock = Field(description="Lock file contents before resolving sources.")
-    lock: Lock = Field(description="Validated lock ready to write or preview.")
-    proposed_packs: dict[PackReference, Pack] = Field(
-        description="Selected packs validated against the proposed lock."
-    )
-
-
-def plan_source_lock(
-    *,
-    config: ResolvedConfig,
-    update: set[str],
-    selected_only: bool,
-    previous: Lock | None = None,
-    pins: dict[str, str] | None = None,
-) -> PlannedLock:
-    """Resolve and validate the proposed lock without writing it."""
-    previous_lock = read_lock(config.lock_file) if previous is None else previous
-    lock = lock_sources(
-        config=config,
-        update=update,
-        previous=previous_lock,
-        selected_only=selected_only,
-        pins=pins,
-    )
-    return PlannedLock(
-        updated=update,
-        previous=previous_lock,
-        lock=lock,
-        proposed_packs=load_proposed_packs(config, lock),
-    )
-
-
-def plan_source_updates(*, config: ResolvedConfig, names: list[str]) -> PlannedLock:
-    """Plan re-resolving the named git sources, or every git source when none is named."""
-    return plan_source_lock(
-        config=config,
-        update=set(select_git_sources(config, names)),
-        selected_only=bool(names),
     )
 
 
@@ -153,13 +97,7 @@ def update_project_sources(*, config: ResolvedConfig, names: list[str]) -> Lock:
 def preview_source_updates(*, config: ResolvedConfig, names: list[str]) -> str:
     """Preview pin and rule changes for the named git sources without writing."""
     planned = plan_source_updates(config=config, names=names)
-    return render_update_preview(
-        config=config,
-        sources=planned.updated,
-        previous=planned.previous,
-        proposed=planned.lock,
-        proposed_packs=planned.proposed_packs,
-    )
+    return render_update_preview(config=config, planned=planned)
 
 
 def add_packs(

@@ -43,7 +43,7 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
    [select_scan](rulepack/lint/selection.py), which filters the requested path
    through the project's file selection rules. An empty selection skips the
    scan. Omitting file selection entirely requests a full scan.
-2. [run_lint_scan](rulepack/lint/steps.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
+2. [run_lint_scan](rulepack/lint/scan.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
    The rules package loads the selected packs and reads the local and personal checks.
    [RuleSelection.select](rulepack/rules/selection.py) decides which of them run: a project
    check that ast-grep loads replaces a pack check with its ID, and a personal rule
@@ -51,7 +51,7 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
    from that one selection. The configuration can reuse a standalone project
    configuration or keep a generated one alive in a temporary directory for the
    duration of the scan.
-   With a SARIF destination, it first refuses one that would replace or add
+   With a [SARIF destination](rulepack/lint/sarif.py), it first refuses one that would replace or add
    to a lint input and removes the previous report, so a failed or
    interrupted scan leaves none to upload.
 3. `run_scan_step` asks the engine to run ast-grep with streaming JSON.
@@ -63,13 +63,16 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
    The command returns 0 for success, 1 for a failed step and 2 for errors
    such as invalid configuration.
 
-[Verification](rulepack/verify/steps.py) instead runs the selected rule tests,
+[Verification](rulepack/verify/steps.py) uses the [shared step runner](rulepack/lint/steps.py)
+to run the selected rule tests,
 fixture checks and source pack validation. Its [StepRun](rulepack/lint/models.py)
 holds the project configuration, output format and optional ast-grep config path.
 Keep file selection, staged blobs and SARIF output on the lint-only subclass
 `LintRun`. Keep flag grammar and conflicts in the CLI, and decide which files
 each scan mode reads in `select_scan`. Rule tests and fixtures share the
 configuration builder. A packs-only run checks the source project directly.
+Verification and rule generation share [pack test discovery](rulepack/rules/pack_cases.py)
+so overlapping directories contribute each file once.
 
 ## How packs reach the scan
 
@@ -80,7 +83,8 @@ source. [Fetch](rulepack/packs/fetch.py) supplies that commit from the cache
 or fetches it on a miss. A cold cache never means choosing a newer revision.
 Lock, update, preview, pack addition and [upgrade](rulepack/packs/upgrade.py)
 all resolve and validate proposed locks through
-[plan_source_lock](rulepack/packs/selection.py) before writing.
+[plan_source_lock](rulepack/packs/planning.py) before writing. Update previews compare all refreshed
+sources and report removals. Upgrades compare only the plan's changed pins.
 
 Once a source is available, the packs package reads its catalog and builds the selected
 packs. Keep validation in `build_packs` so normal loading, proposed-lock
@@ -95,7 +99,9 @@ validation, previous-pin diffs and
 2. `build_plan` rejects conflicting sources before anything is written and
    returns an `InitPlan`: each file with its action (`create`, `append` or
    `skip`), plus the packs to select and the sources to lock. The plan decides
-   whether there is anything to do.
+   whether there is anything to do. The [pre-commit](rulepack/init/pre_commit.py)
+   and [Poe](rulepack/init/poe.py) planners preserve existing YAML and TOML.
+   Both use [planned files and templates](rulepack/init/files.py).
 3. The CLI prints the plan, then stops for a dry run, a no-op plan or a
    declined prompt. Otherwise it calls `InitPlan.apply`, which writes the
    files and then selects packs and locks sources from the same plan, and

@@ -13,8 +13,10 @@ import yaml
 from rulepack.cli import lint as cli
 from rulepack.config import ConfigError, resolve_config
 from rulepack.rules import (
+    iter_pack_test_documents_by_file,
     merged_sgconfig,
     open_lint_sgconfig,
+    pack_cases,
 )
 from rulepack.sgconfig import read_sgconfig
 from tests import (
@@ -195,12 +197,17 @@ def test_pack_tests_combine_only_matching_ids_when_directories_overlap(
         "id: outer\n---\nid: inner\n---\nid: unrelated\n", encoding="utf-8"
     )
 
-    files = merged_sgconfig.iter_pack_test_documents_by_file(
-        {parent: {"outer"}, nested: {"inner"}, other: {"unrelated"}},
-        source_root=tmp_path,
-    )
+    with patch.object(
+        pack_cases, "read_rule_documents", wraps=pack_cases.read_rule_documents
+    ) as read:
+        files = iter_pack_test_documents_by_file(
+            {parent: {"outer"}, nested: {"inner"}, other: {"unrelated"}},
+            source_root=tmp_path,
+        )
+        ids = [[case.id for case in cases] for cases in files]
 
-    assert [[case.id for case in cases] for cases in files] == [["outer", "inner"]]
+    assert ids == [["outer", "inner"]]
+    read.assert_called_once_with((nested / "cases.yml").resolve())
 
 
 @pytest.mark.usefixtures("_require_examples")
