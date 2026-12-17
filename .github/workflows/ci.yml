@@ -23,6 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.12", "3.13", "3.14"]
+    env:
+      MISE_PYTHON_VERSION: ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,8 +32,6 @@ jobs:
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
-        with:
-          python-version: ${{ matrix.python-version }}
 
       # Hook environments link to this interpreter. A new patch release breaks
       # them, so the cache key names the exact version.
@@ -51,7 +51,7 @@ jobs:
         if: matrix.python-version == '3.12'
         env:
           SKIP: no-commit-to-branch,rulepack-lint,local-rule-tests
-        run: uv run poe lint
+        run: mise run lint
 
       # Only pylint and mypy follow the running interpreter. The other hooks
       # give the same result on every version.
@@ -63,7 +63,7 @@ jobs:
 
       - name: Check Python duplication
         if: matrix.python-version == '3.12'
-        run: npx --yes jscpd@5.4.3 --format python --threshold 3 --fail-on-empty rulepack
+        run: mise run duplication
 
   rulepack:
     name: Rulepack lint
@@ -79,8 +79,6 @@ jobs:
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.12"
 
       # rulepack reads a locked commit already in this cache without the network.
       - name: Cache the locked pack sources
@@ -137,6 +135,8 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.12", "3.13", "3.14"]
+    env:
+      MISE_PYTHON_VERSION: ${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -144,11 +144,9 @@ jobs:
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
-        with:
-          python-version: ${{ matrix.python-version }}
 
       - name: Tests
-        run: uv run poe test
+        run: mise run test
 
       - name: Test installed wheel
         if: matrix.python-version == '3.12'
@@ -169,8 +167,6 @@ jobs:
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.12"
 
       - name: Install the ${{ matrix.ast-grep }} supported ast-grep
         env:
@@ -180,9 +176,12 @@ jobs:
           uv pip install --resolution "$RESOLUTION" --upgrade "$requirement"
           uv run --no-sync ast-grep --version
 
-      # Coverage is enforced once, in the tests job.
+      # Coverage is enforced once, in the tests job. Syncing would reinstall
+      # the locked ast-grep.
       - name: Tests
-        run: uv run --no-sync poe test --no-cov
+        env:
+          UV_NO_SYNC: "1"
+        run: mise run test --no-cov
 
   docs:
     name: Documentation
@@ -192,18 +191,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: website/package-lock.json
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Build website and validate links
-        working-directory: website
-        run: |
-          npm ci
-          npm run build
-          npm test
+        run: mise run docs
 
   # The CLI must behave the same on every OS.
   portability:
@@ -223,12 +214,10 @@ jobs:
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.12"
 
       # Coverage is enforced once, in the tests job.
       - name: Tests
-        run: uv run poe test --no-cov
+        run: mise run test --no-cov
 
       - name: rulepack --version
         run: uv run rulepack --version
@@ -284,8 +273,6 @@ jobs:
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
-        with:
-          python-version: "3.12"
 
       # Audit what uv.lock pins. `uvx pip-audit --local` would audit pip-audit's
       # own isolated environment instead of the project's dependencies.
@@ -319,10 +306,7 @@ jobs:
           persist-credentials: true
 
       # build_command runs uv lock.
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: '0.12.3'
-          python-version: '3.12'
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
       - name: Release with semantic-release
         id: release
@@ -363,11 +347,9 @@ jobs:
           persist-credentials: false
 
       # A cache restored from another run could plant code in the published package.
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
-          version: '0.12.3'
-          python-version: '3.12'
-          enable-cache: false
+          cache: false
 
       - name: Build package
         run: uv build

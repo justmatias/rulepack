@@ -31,7 +31,6 @@ dev = [
     "deptry>=0.25.1",
     "hypothesis>=6.170.40",
     "import-linter>=2.17",
-    "poethepoet>=0.49.0",
     "polyfactory>=3.5.0",
     "pre-commit>=4",
     "pytest",
@@ -233,10 +232,6 @@ include = [
     "/README.md",
     "/pyproject.toml",
 ]
-
-[tool.poe.tasks]
-lint = { cmd = "pre-commit run --all-files", help = "Every pre-commit hook on every file" }
-test = { cmd = "pytest -q -n 4 -m 'not slow' --cov --cov-report=term-missing:skip-covered", help = "Run checkout tests in parallel with coverage" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
