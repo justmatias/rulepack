@@ -40,12 +40,10 @@ class Antigravity(Harness):
     report_errors = False
     result: str | None = Field(description="Original tool output, absent for Stop.")
 
-    @staticmethod
-    def matches(data: object) -> bool:
-        return isinstance(data, dict) and EVENT_NAME_KEY in data
-
     @classmethod
-    def from_payload(cls, data: object, event: str) -> Self:
+    def parse(cls, data: object, event: str) -> Self | None:
+        if not isinstance(data, dict) or EVENT_NAME_KEY not in data:
+            return None
         request = AntigravityEvent.model_validate(data)
         editing = event == "post-edit"
         if request.name != ("PostToolUse" if editing else "Stop"):
