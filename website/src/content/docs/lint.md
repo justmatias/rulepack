@@ -13,12 +13,7 @@ See the [lint reference](/reference/#rulepack-lint) for file selection, exit cod
 
 ## Test the checks
 
-`rulepack test` checks the checks rather than your code. It runs the rule tests, verifies that each `[fixtures].invalid` path still triggers a check, and validates `packs.toml` in a pack source. Run it when you change a check, its tests, or the pack selection:
-
-- Run `rulepack test` to run every step.
-- Run `rulepack test --only rules` to run only the rule tests.
-
-See the [test reference](/reference/#rulepack-test) for the steps.
+Run [local rule tests](/own-checks/#test-it) with ast-grep. Pack authors can also run [`rulepack packs validate`](/reference/#rulepack-packs-validate) before publishing. Consumers only need `rulepack lint`.
 
 ## Check agent edits
 

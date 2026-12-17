@@ -28,16 +28,6 @@ class ScanSettings(StrictModel):
     extensions: list[str] | None = None
 
 
-class FixtureSettings(StrictModel):
-    invalid: list[Path] = Field(
-        default=[],
-        description=(
-            "Folders or files of code that must break the checks: every scan skips"
-            " them, and the `fixtures` lint step fails if they produce no findings."
-        ),
-    )
-
-
 class ChangedSettings(StrictModel):
     base_ref: str = "origin/main"
 
@@ -151,7 +141,6 @@ class ProjectConfig(StrictModel):
         ),
     )
     scan: ScanSettings = ScanSettings()
-    fixtures: FixtureSettings = FixtureSettings()
     source_lint: SourceLintSettings = SourceLintSettings()
     hooks: HookSettings = HookSettings()
     changed: ChangedSettings = ChangedSettings()

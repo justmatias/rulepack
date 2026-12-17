@@ -2,10 +2,8 @@ from .findings import INVALID_STREAM_MESSAGE, parse_json_stream
 from .outcome import EngineError, Finding, ScanOutcome
 from .run import (
     ToolNotFoundError,
-    collect_output_lines,
     find_tool,
     run_inspection,
-    run_rule_tests,
     run_scan,
 )
 from .sarif import (
@@ -25,12 +23,10 @@ __all__ = [
     "SarifLog",
     "ScanOutcome",
     "ToolNotFoundError",
-    "collect_output_lines",
     "find_tool",
     "parse_json_stream",
     "parse_sarif",
     "run_inspection",
-    "run_rule_tests",
     "run_scan",
     "write_sarif_report",
 ]

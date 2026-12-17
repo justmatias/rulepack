@@ -4,8 +4,4 @@
 
 [scan]
 extensions = [".py"]
-
-[fixtures]
-# invalid/ breaks the checks on purpose: the scan skips it, and the fixtures step
-# fails if no check fires on it.
-invalid = ["invalid"]
+exclude = ["/invalid/**"]

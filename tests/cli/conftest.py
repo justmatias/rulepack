@@ -1,9 +1,7 @@
-import json
 import subprocess
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 from unittest.mock import Mock
 
 import pytest
@@ -38,8 +36,11 @@ def scan_paths() -> list[str]:
 def _stage_scan_files(lint_sandbox: Path, scan_paths: list[str]) -> None:
     config = lint_sandbox / ".rulepack.toml"
     config.write_text(
-        'scan.exclude = ["src/*.py", "**/generated.py", "/root.py", "vendor", "cache/"]\n'
-        'fixtures.invalid = ["invalid", "-bad.py", "bad[1].py", "cases{a,b}"]\n',
+        r"""scan.exclude = [
+    "src/*.py", "**/generated.py", "/root.py", "vendor", "cache/",
+    "/invalid/**", "/-bad.py", "/bad[[]1[]].py", '/cases\{a,b\}/',
+]
+""",
         encoding="utf-8",
     )
     for name in scan_paths:
@@ -62,7 +63,7 @@ def scan_mode_argument_sets(scan_paths: list[str]) -> list[tuple[str, ...]]:
 
 @pytest.fixture
 def scan_finding_paths() -> set[str]:
-    """The scan_paths that no exclusion or invalid fixture hides."""
+    """The scan_paths that no exclusion hides."""
     return {
         "src/sub/bad.py",
         "sub/root.py",
@@ -82,21 +83,6 @@ def _write_broken_rule(lint_sandbox: Path) -> None:
 @pytest.fixture
 def sample_error_file(sample_repository: Path) -> Path:
     return sample_repository / "invalid" / "sample_error.py"
-
-
-@pytest.fixture
-def declare_invalid_fixture(lint_sandbox: Path) -> Callable[[str], None]:
-    """Point the sandbox's [fixtures].invalid at one other path."""
-
-    def declare(name: str) -> None:
-        config = lint_sandbox / ".rulepack.toml"
-        content = config.read_text(encoding="utf-8")
-        config.write_text(
-            content.replace('invalid = ["invalid"]', f'invalid = ["{name}"]'),
-            encoding="utf-8",
-        )
-
-    return declare
 
 
 @pytest.fixture
@@ -158,79 +144,6 @@ def _stub_unrecognized_inspect_output(
 ) -> None:
     completed = subprocess.CompletedProcess(["ast-grep"], 0, "", request.param)
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: completed)
-
-
-@pytest.fixture(params=["on", "off", "yes", "no", "2024-01-01", "0o7"])
-def unquoted_test_directory_name(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
-@pytest.fixture(
-    params=[
-        ("--only", "rules", "--skip", "rules"),
-        ("--only", "rules", "--skip", "rules", "--json"),
-        ("--skip", "rules", "fixtures", "packs"),
-        ("--skip", "rules", "fixtures", "packs", "--json"),
-    ],
-    ids=["only-and-skip", "only-and-skip-json", "skip-all", "skip-all-json"],
-)
-def empty_step_selection(request: pytest.FixtureRequest) -> tuple[str, ...]:
-    return request.param
-
-
-@pytest.fixture
-def run_test(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
-) -> Callable[..., tuple[int, dict[str, Any]]]:
-    def run(*arguments: str) -> tuple[int, dict[str, Any]]:
-        completed = run_rulepack(
-            "test", "--json", *arguments, working_directory=lint_sandbox
-        )
-        return completed.returncode, json.loads(completed.stdout)
-
-    return run
-
-
-@pytest.fixture
-def _clean_invalid_fixtures(lint_sandbox: Path) -> None:
-    for path in (lint_sandbox / "invalid").rglob("*.py"):
-        path.write_text("x = 1\n", encoding="utf-8")
-
-
-@pytest.fixture
-def _declare_missing_fixture(declare_invalid_fixture: Callable[[str], None]) -> None:
-    declare_invalid_fixture("missing")
-
-
-@pytest.fixture
-def _write_sgconfig_without_tests_to_checks_dir(lint_sandbox: Path) -> None:
-    (lint_sandbox / "lint" / "sgconfig.yml").write_text(
-        "ruleDirs: [rules]\n", encoding="utf-8"
-    )
-
-
-@pytest.fixture
-def _nest_failing_rule_test(lint_sandbox: Path) -> None:
-    """Move the rule tests one folder down and make sample-error's test fail."""
-    tests = lint_sandbox / "lint" / "rule-tests"
-    nested = tests / "nested"
-    nested.mkdir()
-    for path in tests.glob("*.yml"):
-        path.rename(nested / path.name)
-    test = nested / "sample-error-test.yml"
-    bare_except = "valid:\n  - |\n    try:\n        run()\n    except:\n        pass"
-    test.write_text(
-        test.read_text(encoding="utf-8").replace("valid:", bare_except, 1),
-        encoding="utf-8",
-    )
-
-
-@pytest.fixture
-def _remove_rule_tests_leaving_a_subfolder(lint_sandbox: Path) -> None:
-    tests = lint_sandbox / "lint" / "rule-tests"
-    for path in tests.glob("*.yml"):
-        path.unlink()
-    (tests / "nested").mkdir()
 
 
 @pytest.fixture

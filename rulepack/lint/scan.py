@@ -1,12 +1,15 @@
 import contextlib
+import logging
 import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+from rulepack.config import ConfigError
 from rulepack.engine import (
     EMPTY_SARIF_DOCUMENT,
+    ToolNotFoundError,
     parse_json_stream,
     run_scan,
     write_sarif_report,
@@ -15,7 +18,7 @@ from rulepack.rules import open_lint_sgconfig
 from rulepack.utils import measure_phase
 
 from .changed_files import read_blobs
-from .models import LintRun, StepResult
+from .models import LintError, LintRun, StepResult
 from .sarif import (
     finish_sarif_scan,
     remove_stale_sarif_report,
@@ -23,27 +26,16 @@ from .sarif import (
 )
 from .steps import (
     describe_missing_local_checks,
-    list_relative_fixtures,
-    run_step,
     write_to_stream,
 )
 from .verdict import judge_scan
 
-LITERAL_GLOB_CHARACTERS = str.maketrans({char: f"[{char}]" for char in "*?[]{}"})
+logger = logging.getLogger(__name__)
 
 
 def write_scan_diagnostics(completed: subprocess.CompletedProcess[str]) -> None:
     write_to_stream(sys.stdout, completed.stdout)
     write_to_stream(sys.stderr, completed.stderr)
-
-
-def build_scan_excludes(run: LintRun) -> tuple[str, ...]:
-    # A leading slash anchors a fixture to the root, so it hides no namesake.
-    fixture_globs = [
-        f"/{fixture.translate(LITERAL_GLOB_CHARACTERS)}"
-        for fixture in list_relative_fixtures(run.config)
-    ]
-    return ("/.git", *run.config.values.scan.exclude, *fixture_globs)
 
 
 def write_staged_snapshot(run: LintRun, directory: Path) -> Path:
@@ -88,7 +80,9 @@ def run_scan_step(run: LintRun) -> StepResult:
                 root=scan_root,
                 sgconfig=sgconfig,
                 files=relative_files,
-                excludes=build_scan_excludes(run) if files is None else (),
+                excludes=("/.git", *run.config.values.scan.exclude)
+                if files is None
+                else (),
                 output="sarif"
                 if run.sarif_path
                 else "json"
@@ -110,12 +104,10 @@ def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult
             destination=run.sarif_path, run=run, user_rules=user_rules
         )
         remove_stale_sarif_report(run.sarif_path)
-    with open_lint_sgconfig(
-        config=run.config, include_tests=False, user_rules=user_rules
-    ) as opened:
-        return run_step(
-            command="lint",
-            name="scan",
-            run=run.model_copy(update={"sgconfig": opened.path}),
-            action=run_scan_step,
-        )
+    with open_lint_sgconfig(config=run.config, user_rules=user_rules) as opened:
+        logger.info("lint: running scan")
+        try:
+            return run_scan_step(run.model_copy(update={"sgconfig": opened.path}))
+        except (LintError, ConfigError, ToolNotFoundError) as error:
+            logger.error("lint: scan: %s", error)
+            return StepResult(ok=False, messages=[str(error)])

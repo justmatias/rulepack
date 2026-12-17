@@ -39,8 +39,7 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         prog="rulepack lint",
         description=(
             "Scan the repo with its own checks and the selected packs' checks. "
-            "Findings fail lint at every severity. Run 'rulepack test' to test "
-            "the checks themselves."
+            "Findings fail lint at every severity."
         ),
     )
     selection = parser.add_mutually_exclusive_group()
