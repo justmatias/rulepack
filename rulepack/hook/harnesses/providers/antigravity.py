@@ -70,6 +70,7 @@ class Antigravity(Harness):
                 session_id=request.conversation,
                 stop_hook_active=request.continuation,
             ),
+            event=event,
             result=request.result if editing else None,
         )
 

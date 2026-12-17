@@ -78,9 +78,7 @@ def test_skips_scan_when_edit_cannot_be_reported(
         "result": "ok",
         **ignored_edit,
     }
-    assert (
-        select_harness(json.dumps(data), "post-edit").normalize("post-edit").paths == []
-    )
+    assert select_harness(json.dumps(data), "post-edit").normalize().paths == []
 
 
 def test_selects_matching_workspace_when_edit_is_absolute(tmp_path: Path) -> None:
@@ -91,16 +89,14 @@ def test_selects_matching_workspace_when_edit_is_absolute(tmp_path: Path) -> Non
         "toolCall": {"name": "write_file", "args": {"Path": str(target)}},
         "result": "",
     }
-    request = select_harness(json.dumps(data), "post-edit").normalize("post-edit")
+    request = select_harness(json.dumps(data), "post-edit").normalize()
     assert request.directory == target.parent
     assert request.paths == [target]
 
 
 def test_stop_uses_first_workspace_when_cwd_is_absent(tmp_path: Path) -> None:
     data = {"hookEventName": "Stop", "workspacePaths": [str(tmp_path)]}
-    assert (
-        select_harness(json.dumps(data), "stop").normalize("stop").directory == tmp_path
-    )
+    assert select_harness(json.dumps(data), "stop").normalize().directory == tmp_path
 
 
 def test_rejects_stop_when_workspace_or_event_is_invalid(
