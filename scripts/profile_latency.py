@@ -88,13 +88,12 @@ def read_result(
     if mode == "hook":
         omitted = 0
         shown = diagnostics
-        if diagnostics and diagnostics[-1].startswith("... "):
+        expected_omitted = count - (len(diagnostics) - 1)
+        if diagnostics and diagnostics[-1].startswith(
+            f"... {expected_omitted} more findings omitted."
+        ):
             shown = diagnostics[:-1]
-            expected_omitted = count - len(shown)
-            if diagnostics[-1].startswith(
-                f"... {expected_omitted} more findings omitted."
-            ):
-                omitted = expected_omitted
+            omitted = expected_omitted
         valid = (
             completed.returncode == 2
             and not completed.stdout
