@@ -2,12 +2,12 @@
 title: "pre-commit"
 ---
 
-`rulepack init --pre-commit` adds this entry to `.pre-commit-config.yaml`, or appends it to `repos:` in an existing file. pre-commit installs rulepack at that tag in its own environment, so the repo needs nothing else:
+Add the following hooks to the `repos` list in `.pre-commit-config.yaml`. pre-commit installs rulepack at that tag in its own environment, so the repo needs nothing else:
 
 ```yaml
 repos:
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.36.2   # a release tag; init writes the installed version
+    rev: v0.36.2
     hooks:
       - id: rulepack-lint    # ast-grep scan of the staged files; warnings fail too
       - id: rulepack-rules   # rulepack test, when a rule, config or lock changes

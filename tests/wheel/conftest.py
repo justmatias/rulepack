@@ -52,8 +52,6 @@ def initialized_consumer(
             "init",
             "--yes",
             "--checks-dir=lint",
-            "--pre-commit",
-            "--ci=github",
         ],
         cwd=fresh_repository,
         check=True,

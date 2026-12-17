@@ -30,3 +30,11 @@ def find_changed_paths(before: dict[str, str], after: dict[str, str]) -> set[str
         for path in before.keys() | after.keys()
         if before.get(path) != after.get(path)
     }
+
+
+def read_tree(repository: Path) -> dict[str, str]:
+    return {
+        path.relative_to(repository).as_posix(): path.read_text(encoding="utf-8")
+        for path in sorted(repository.rglob("*"))
+        if path.is_file() and ".git" not in path.relative_to(repository).parts
+    }

@@ -1,26 +1,12 @@
 import subprocess
 import sys
 from collections.abc import Callable
+from io import StringIO
 from pathlib import Path
 
 import pytest
 
-from rulepack.cli import init as init_cli
-from tests.init.helpers import EditedFile, TerminalInput, UnusableConfig
-
 from .helpers import UnconfirmedRun
-
-
-@pytest.fixture
-def _fail_pre_commit_replacement(monkeypatch: pytest.MonkeyPatch) -> None:
-    replace = Path.replace
-
-    def fail_pre_commit(path: Path, target: Path) -> Path:
-        if target.name == ".pre-commit-config.yaml":
-            raise PermissionError("replacement denied")
-        return replace(path, target)
-
-    monkeypatch.setattr(Path, "replace", fail_pre_commit)
 
 
 @pytest.fixture
@@ -55,63 +41,24 @@ def _write_pack_config(requested_pack: str, write_config: Callable[..., Path]) -
 
 
 @pytest.fixture
-def run_init_in_terminal(
-    git_repository: Path, monkeypatch: pytest.MonkeyPatch
-) -> Callable[..., int]:
-    """Runs init in-process, with `answers` typed into a stdin that is a terminal."""
+def _confirm_in_terminal(git_repository: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(git_repository)
-
-    def run(*arguments: str, answers: str) -> int:
-        monkeypatch.setattr(sys, "stdin", TerminalInput(answers))
-        return init_cli.main(list(arguments))
-
-    return run
+    terminal = StringIO("y\n")
+    monkeypatch.setattr(terminal, "isatty", lambda: True)
+    monkeypatch.setattr(sys, "stdin", terminal)
 
 
-@pytest.fixture(
-    params=[
-        ("default_stages: [pre-commit]\n", "has no top-level 'repos:' list"),
-        ("repos:\n  - repo: a\nrepos:\n  - repo: b\n", "could not append"),
-        ("repos:\n  [{repo: a},\n   {repo: b}]\n", "could not append"),
-    ],
-    ids=["no-repos", "repeated-repos", "multiline-flow-repos"],
-)
-def unusable_pre_commit(
-    request: pytest.FixtureRequest, git_repository: Path
-) -> UnusableConfig:
-    content, message = request.param
-    path = git_repository / ".pre-commit-config.yaml"
-    path.write_text(content, encoding="utf-8")
-    return UnusableConfig(path=path, content=content, message=message)
-
-
-@pytest.fixture(
-    params=[(".pre-commit-config.yaml", "--pre-commit"), ("pyproject.toml", "--poe")],
-    ids=["pre-commit", "poe"],
-)
-def edited_file(request: pytest.FixtureRequest, git_repository: Path) -> EditedFile:
-    name, option = request.param
-    return EditedFile(path=git_repository / name, option=option)
-
-
-@pytest.fixture(params=["fresh", "existing", "pack-only"])
+@pytest.fixture(params=["fresh", "local", "pack-only"])
 def init_arguments(
     *,
     request: pytest.FixtureRequest,
     write_config: Callable[..., Path],
     source_url: str,
 ) -> tuple[str, ...]:
-    """Init options for a repo without a layout, one with files to extend, or one
-    with a declared source, after writing that repo's files."""
     if request.param == "fresh":
-        return ("--source", f"team={source_url}@main", "--poe")
-    if request.param == "existing":
-        write_config("[scan]\n")
-        write_config('[project]\nname = "demo"\n', name="pyproject.toml")
-        write_config(
-            "repos:\n  - repo: local\n    hooks: []\n", name=".pre-commit-config.yaml"
-        )
-        return ("--pre-commit", "--poe", "--ci", "github")
+        return ("--source", f"team={source_url}@main")
+    if request.param == "local":
+        return ("--checks-dir", "lint")
     write_config(f'[sources.team]\ngit = "{source_url}"\nref = "main"\n')
     return ("--pack", "team/python-core")
 

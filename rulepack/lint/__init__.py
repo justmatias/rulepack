@@ -11,7 +11,7 @@ from .models import (
     StepResult,
     StepRun,
 )
-from .scan import lint_project, run_lint_scan
+from .scan import run_lint_scan
 from .selection import matches_scan_config, select_files, select_scan
 from .steps import (
     describe_missing_local_checks,
@@ -30,7 +30,6 @@ __all__ = [
     "StepRun",
     "describe_missing_local_checks",
     "judge_scan",
-    "lint_project",
     "list_changed_files",
     "list_relative_fixtures",
     "matches_scan_config",

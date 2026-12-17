@@ -6,24 +6,18 @@ title: "Scaffold a repository"
 
 ```bash
 rulepack init --source team=https://github.com/your-org/rules@v1.0.0 \
-  --pack team/python-core --pre-commit --ci github
+  --pack team/python-core
 ```
 
-`init` shows the plan and asks before it writes (`--yes` skips the question, `--dry-run` writes nothing). It creates missing files, appends its entries to an existing pre-commit config or poe tasks, and leaves every other existing file alone, so rerunning the same command changes nothing. After writing, it runs `rulepack lint` on the new layout.
+With no options, `rulepack init` creates a comment-only `.rulepack.toml` at the Git root or in the current folder outside Git. It shows the plan and asks once before writing. Use `--yes` to accept or `--dry-run` to preview without writing.
 
-| File | Written by | What it holds |
-| --- | --- | --- |
-| `.rulepack.toml` | always | The config: the sources from `--source` and the packs from `--pack`. |
-| `rulepack.lock` | `--source`, `--pack` | The commit each git source's ref resolved to. `init` fetches it into the cache. |
-| `.pre-commit-config.yaml` | `--pre-commit` | The rulepack hooks, pinned to the installed version ([pre-commit](/pre-commit/)). An existing file gets a new entry in `repos:`. |
-| `.github/workflows/rulepack.yml` | `--ci github` | A workflow that runs `rulepack lint` and `rulepack test` on pushes to `main` and on pull requests ([GitHub Actions](/github-action/)). |
+Run `rulepack lint` separately. You can then configure [pre-commit](/pre-commit/) or [GitHub Actions](/github-action/). For Poe, add tasks that run the Rulepack commands you use.
 
 ## Flags
 
-- `--source NAME=URL@REF` declares a git source. Repeat it for more sources. The last `@` separates the URL and the ref.
+- `--source NAME=URL@REF` declares a git source and pins its commit in `rulepack.lock`. Repeat it for more sources. The last `@` separates the URL and the ref.
 - `--pack SOURCE/PACK` selects a pack. Repeat it for more packs. In a repo that already has a `.rulepack.toml`, it adds the pack to the existing selection, like `rulepack packs add`.
-- `--checks-dir lint` also creates empty `lint/rules/` and `lint/rule-tests/` for [checks the repo keeps itself](/own-checks/). Without the flag, `init` at a terminal asks whether to keep them in `lint/`.
-- `--poe` adds `lint-rules` and `lint-rules-changed` [poe](https://poethepoet.natn.io/) tasks to `pyproject.toml` or, without one, to `poe_tasks.toml`.
+- `--checks-dir lint` sets `checks_dir` and creates `lint/rules/.gitkeep` for [local checks](/own-checks/) when creating a new config. Existing layouts stay unchanged. Create `lint/rule-tests/` when you add tests.
 
 With `--pack`, `init` checks the sources of both existing and requested packs before writing any files. A missing source or a `--source` that conflicts with the config causes exit code 2, including on `--dry-run`. A dry run never fetches sources.
 
