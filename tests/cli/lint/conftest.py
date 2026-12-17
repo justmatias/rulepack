@@ -183,15 +183,16 @@ def scan_mode_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
 
 
 @pytest.fixture
-def _declare_root_fixture(
+def _exclude_root_file(
     *,
     lint_sandbox: Path,
     sample_error_file: Path,
-    declare_invalid_fixture: Callable[[str], None],
 ) -> None:
     """A fixture at the root that shares its name with a file under invalid/."""
     shutil.copy(sample_error_file, lint_sandbox / sample_error_file.name)
-    declare_invalid_fixture(sample_error_file.name)
+    (lint_sandbox / ".rulepack.toml").write_text(
+        f'scan.exclude = ["/{sample_error_file.name}"]\n', encoding="utf-8"
+    )
 
 
 @pytest.fixture(
@@ -218,16 +219,6 @@ def _write_malformed_checks_dir_sgconfig(
     (lint_sandbox / "lint" / "sgconfig.yml").write_text(
         f"{request.param}\n", encoding="utf-8"
     )
-
-
-@pytest.fixture(
-    params=[("test", "--only", "rules"), ("lint",), ("test", "--only", "fixtures")],
-    ids=["rules", "scan", "fixtures"],
-)
-def ast_grep_command(request: pytest.FixtureRequest) -> tuple[str, ...]:
-    """A rulepack command that runs ast-grep with the merged sgconfig."""
-    command: tuple[str, ...] = request.param
-    return command
 
 
 @pytest.fixture

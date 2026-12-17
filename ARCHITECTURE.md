@@ -11,7 +11,7 @@
 | How ast-grep YAML, rule documents and `sgconfig.yml` are read | [sgconfig](rulepack/sgconfig.py) |
 | Which files to scan and whether findings fail lint | [lint](rulepack/lint/) |
 | How to run ast-grep or decode its output | [engine](rulepack/engine/) |
-| How to test the checks themselves | [verify](rulepack/verify/) |
+| How to validate a pack source | [verify](rulepack/verify/) |
 | Project setup or agent feedback | [init](rulepack/init/) or [hook](rulepack/hook/) |
 
 For a new command, register its module in [COMMANDS](rulepack/cli/dispatcher.py).
@@ -21,8 +21,7 @@ to its `main`. Keep argument parsing and presentation there. Put reusable
 behavior in the feature package so callers can use it without importing the CLI.
 
 Import another package through its `__init__.py` exports. Dependencies run
-from CLI to features. For example, verification reuses lint's step runner,
-lint asks rules for a configuration, and the rules package loads packs. Each dependency
+from CLI to features. For example, lint asks rules for a configuration, and the rules package loads packs. Each dependency
 points one way. Config stays independent of features and the engine. The
 engine can depend only on [utils](rulepack/utils/) within Rulepack.
 [sgconfig](rulepack/sgconfig.py) is a single module at the package root because
@@ -47,7 +46,7 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
    The rules package loads the selected packs and reads the local and personal checks.
    [RuleSelection.select](rulepack/rules/selection.py) decides which of them run: a project
    check that ast-grep loads replaces a pack check with its ID, and a personal rule
-   runs only when no running check has its ID. The rule and test files are rendered
+   runs only when no running check has its ID. The rule files are rendered
    from that one selection. The configuration can reuse a standalone project
    configuration or keep a generated one alive in a temporary directory for the
    duration of the scan.
@@ -63,16 +62,8 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
    The command returns 0 for success, 1 for a failed step and 2 for errors
    such as invalid configuration.
 
-[Verification](rulepack/verify/steps.py) uses the [shared step runner](rulepack/lint/steps.py)
-to run the selected rule tests,
-fixture checks and source pack validation. Its [StepRun](rulepack/lint/models.py)
-holds the project configuration, output format and optional ast-grep config path.
-Keep file selection, staged blobs and SARIF output on the lint-only subclass
-`LintRun`. Keep flag grammar and conflicts in the CLI, and decide which files
-each scan mode reads in `select_scan`. Rule tests and fixtures share the
-configuration builder. A packs-only run checks the source project directly.
-Verification and rule generation share [pack test discovery](rulepack/rules/pack_cases.py)
-so overlapping directories contribute each file once.
+[Pack validation](rulepack/verify/source_packs.py) reads the local manifest directly.
+It reads local test documents only when example coverage is required.
 
 ## How packs reach the scan
 

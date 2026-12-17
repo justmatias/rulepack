@@ -53,7 +53,7 @@ Always commit `.rulepack.toml` and `rulepack.lock` together. You can now configu
 
 ## Next steps
 
-- Run `rulepack lint` any time to check the whole repo, and `rulepack test` after you change a check ([Run checks](/lint/)).
+- Run `rulepack lint` any time to check the whole repo ([Run checks](/lint/)).
 - Change the selection with `rulepack packs add team/<pack>` and `rulepack packs remove team/<pack>`. Both update the config and the lock.
 - Turn off a check or lower its severity in [Configuration](/configuration/#override-a-check).
 - Let your coding agent see findings as it edits with [agent hooks](/agent-hooks/).

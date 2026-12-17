@@ -58,7 +58,6 @@ protected_modules = [
     "rulepack.cli.init",
     "rulepack.cli.lint",
     "rulepack.cli.packs",
-    "rulepack.cli.test",
     "rulepack.cli.version",
 ]
 allowed_importers = ["rulepack.cli.dispatcher"]

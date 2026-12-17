@@ -21,7 +21,7 @@ class RuleDescription(StrictModel):
 
 def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
     try:
-        with open_lint_sgconfig(config=config, include_tests=False) as opened:
+        with open_lint_sgconfig(config=config) as opened:
             severities = (
                 inspect_rule_severities(sgconfig=opened.path, root=config.root)
                 if opened.path

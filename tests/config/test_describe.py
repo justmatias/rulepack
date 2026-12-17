@@ -37,7 +37,7 @@ def test_describe_config_formats_paths_and_origins_when_file_and_flag_are_set(
     external_source.mkdir()
     config_file = write_config(
         f'checks_dir = "checks"\n'
-        f'[fixtures]\ninvalid = ["bad"]\n'
+        f'[scan]\nexclude = ["bad"]\n'
         f'[sources.local]\npath = "packs/local"\n'
         f'[sources.external]\npath = "{external_source.as_posix()}"\n'
     )
@@ -51,7 +51,7 @@ def test_describe_config_formats_paths_and_origins_when_file_and_flag_are_set(
     assert description.settings["checks_dir"] == SettingDescription(
         value="override", source="flag"
     )
-    assert description.settings["fixtures.invalid"] == SettingDescription(
+    assert description.settings["scan.exclude"] == SettingDescription(
         value=["bad"], source="file"
     )
     assert description.settings["sources"] == SettingDescription(

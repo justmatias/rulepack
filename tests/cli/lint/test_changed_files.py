@@ -85,7 +85,7 @@ def test_scan_reports_javascript_when_extensions_are_unset(
     scan_mode_arguments: tuple[str, ...],
 ) -> None:
     (lint_sandbox / ".rulepack.toml").write_text(
-        '[fixtures]\ninvalid = ["invalid"]\n', encoding="utf-8"
+        '[scan]\nexclude = ["/invalid/**"]\n', encoding="utf-8"
     )
     (lint_sandbox / "lint" / "rules" / "sample-js.yml").write_text(
         "id: sample-js\nlanguage: JavaScript\nseverity: error\nmessage: Sample check\n"
@@ -117,7 +117,7 @@ def test_files_scan_fails_when_file_has_a_warning(
     }
 
 
-def test_files_skips_scan_when_file_is_an_invalid_fixture(
+def test_files_skips_scan_when_file_is_in_an_excluded_directory(
     *,
     run_lint: Callable[..., tuple[int, dict[str, Any]]],
     sample_error_file: Path,

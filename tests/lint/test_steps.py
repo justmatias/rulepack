@@ -30,3 +30,13 @@ def test_lint_scan_keeps_the_project_config_when_it_is_the_report_destination(
         run_lint_scan(run)
 
     assert config_file.read_bytes() == original
+
+
+@pytest.mark.usefixtures("_patch_tool_directories")
+def test_lint_reports_a_failed_scan_when_ast_grep_is_missing(
+    lint_sandbox: Path,
+) -> None:
+    result = run_lint_scan(LintRun(config=resolve_config(start=lint_sandbox)))
+
+    assert not result.ok
+    assert "'ast-grep' was not found" in result.messages[0]

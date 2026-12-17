@@ -16,7 +16,7 @@ def lint_source_packs(
 ) -> Callable[[], tuple[int, dict[str, Any]]]:
     def run() -> tuple[int, dict[str, Any]]:
         completed = run_rulepack(
-            "test", "--only", "packs", "--json", working_directory=source_work
+            "packs", "validate", "--json", working_directory=source_work
         )
         assert "Traceback" not in completed.stderr
         return completed.returncode, json.loads(completed.stdout)["packs"]

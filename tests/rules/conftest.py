@@ -2,7 +2,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-import yaml
 
 from rulepack.packs import PackCheck, sources
 from rulepack.rules import iter_local_checks, merged_sgconfig, pack_cases
@@ -53,12 +52,6 @@ def _write_pack_rule_without_id(
 def _break_pack_rule_tests(source_work: Path) -> None:
     test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
     test.write_text("id: [unclosed\n", encoding="utf-8")
-
-
-@pytest.fixture
-def _write_pack_rule_test_as_a_list(source_work: Path) -> None:
-    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
-    test.write_text("- id: sample-error\n", encoding="utf-8")
 
 
 @pytest.fixture(params=[("on", "on"), ('"0123"', "0123"), ('"false"', "false")])
@@ -249,31 +242,14 @@ def read_rules(
 
 
 @pytest.fixture
-def pack_tests(tmp_path: Path) -> Path:
-    """A rule test folder with a case for each of kept, disabled and replaced."""
-    directory = tmp_path / "rule-tests"
-    directory.mkdir()
-    (directory / "cases.yml").write_text(
-        yaml.safe_dump_all(
-            {"id": check_id, "valid": ["pass"]}
-            for check_id in ("kept", "disabled", "replaced")
-        ),
-        encoding="utf-8",
-    )
-    return directory
-
-
-@pytest.fixture
-def pack_checks(tmp_path: Path) -> Callable[..., dict[str, PackCheck]]:
+def pack_checks() -> Callable[..., dict[str, PackCheck]]:
     """Builds pack checks with the given IDs, all from one source."""
 
-    def build(*check_ids: str, tests: Path | None = None) -> dict[str, PackCheck]:
+    def build(*check_ids: str) -> dict[str, PackCheck]:
         return {
             check_id: PackCheck(
                 pack="team/core",
                 document=build_rule_document(check_id),
-                source_root=tmp_path,
-                test_directories=(tests,) if tests is not None else (),
                 commit=None,
             )
             for check_id in check_ids
