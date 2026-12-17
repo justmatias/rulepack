@@ -4,7 +4,7 @@ from rulepack import cli
 from rulepack.cli import commands
 
 
-def test_registers_every_module_in_commands_package() -> None:
+def test_commands_registry_matches_modules_when_pkgutil_iterates_commands() -> None:
     command_modules = {
         f"{commands.__name__}.{module.name}"
         for module in pkgutil.iter_modules(commands.__path__)

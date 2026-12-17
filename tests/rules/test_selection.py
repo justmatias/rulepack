@@ -91,8 +91,7 @@ def test_rendered_checks_omit_disabled_and_replaced_checks_when_some_are_exclude
     )
 
     rendered_checks = [
-        yaml.safe_load(text)
-        for text in merged_sgconfig.render_pack_checks(selected, overrides)
+        yaml.safe_load(text) for text in merged_sgconfig.render_pack_checks(selected)
     ]
 
     assert rendered_checks == [{"id": "kept", "severity": "warning"}]

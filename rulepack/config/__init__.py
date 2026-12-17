@@ -1,7 +1,12 @@
 from rulepack.errors import ConfigError
 
 from .describe import ConfigDescription, SettingDescription, describe_config
-from .project_paths import CONFIG_FILE_NAME, find_config_path, find_git_root
+from .project_paths import (
+    CONFIG_FILE_NAME,
+    find_config_path,
+    find_git_root,
+    find_user_rules,
+)
 from .resolve import LOCK_FILE_NAME, read_toml, resolve_config
 from .settings import (
     GitSource,
@@ -35,6 +40,7 @@ __all__ = [
     "describe_config",
     "find_config_path",
     "find_git_root",
+    "find_user_rules",
     "read_toml",
     "resolve_config",
 ]

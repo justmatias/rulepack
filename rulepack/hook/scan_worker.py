@@ -5,10 +5,9 @@ from pathlib import Path
 
 import yaml
 
-from rulepack.config import resolve_config
+from rulepack.config import find_user_rules, resolve_config
 from rulepack.errors import OperationalError
 from rulepack.lint import LintRun, OutputFormat, run_lint_scan, select_scan
-from rulepack.rules import find_user_rules
 from rulepack.utils import measure_phase
 
 from .session import HookScan

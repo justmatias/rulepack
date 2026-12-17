@@ -28,6 +28,9 @@ class RuleSelection(StrictModel):
         description="The personal rules that run, by file. A rule whose ID a "
         "loaded project check or a selected pack check uses is left out."
     )
+    overrides: PackOverrides = Field(
+        description="The project's changes to the pack checks."
+    )
 
     @property
     def selected(self) -> set[str]:
@@ -60,12 +63,12 @@ class RuleSelection(StrictModel):
             checks=checks,
             exclusions=exclusions,
             user_checks=[documents for documents in kept_user_checks if documents],
+            overrides=overrides,
         )
 
-
-def apply_pack_severity(
-    document: RuleDocument, overrides: PackOverrides
-) -> dict[object, object]:
-    if document.id in overrides.severity:
-        return {**document.body, "severity": overrides.severity[document.id]}
-    return document.body
+    def build_pack_check_body(self, check_id: str) -> dict[object, object]:
+        """The pack check's YAML mapping, with the project's severity applied."""
+        body = self.checks[check_id].document.body
+        if check_id in self.overrides.severity:
+            return {**body, "severity": self.overrides.severity[check_id]}
+        return body

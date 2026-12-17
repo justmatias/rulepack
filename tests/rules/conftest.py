@@ -4,8 +4,9 @@ from pathlib import Path
 import pytest
 
 from rulepack.packs import PackCheck, sources
-from rulepack.rules import iter_local_checks, merged_sgconfig, pack_cases
+from rulepack.rules import merged_sgconfig
 from rulepack.sgconfig import Sgconfig
+from rulepack.verify import source_packs
 
 from .helpers import build_rule_document
 
@@ -231,10 +232,14 @@ def read_rules(
     """Reads the rule folder the way one of rulepack's rule readers does."""
     rules = invalid_rule_path.parent
     readers = {
-        "project": lambda: list(iter_local_checks(Sgconfig(rule_directories=[rules]))),
+        "project": lambda: list(
+            Sgconfig(rule_directories=[rules]).iter_rule_documents()
+        ),
         "pack": lambda: sources.discover_source_checks(tmp_path),
-        "pack-test": lambda: pack_cases.read_pack_test_cases(
-            invalid_rule_path, {"example"}
+        "pack-test": lambda: list(
+            source_packs.iter_pack_test_documents_by_file(
+                {rules: {"example"}}, source_root=tmp_path
+            )
         ),
         "user": lambda: merged_sgconfig.read_user_checks(rules),
     }
