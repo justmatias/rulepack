@@ -10,7 +10,7 @@ from rulepack.config import (
     find_git_root,
 )
 from rulepack.errors import OperationalError
-from rulepack.init import InitOptions, InitPlan, build_plan
+from rulepack.init import InitOptions, InitPlan
 
 from .options import add_source_option, parse_pack_argument
 
@@ -99,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     current_directory = Path.cwd().resolve()
     root = find_git_root(current_directory) or current_directory
     try:
-        plan = build_plan(
+        plan = InitPlan.build(
             root=root,
             options=InitOptions(
                 sources=arguments.source,
