@@ -12,6 +12,6 @@
 
 <!-- The commands you ran and what they showed: a before and an after. -->
 
-- [ ] `uv run poe lint` and `uv run poe test` pass
+- [ ] `mise run lint` and `mise run test` pass
 - [ ] Tests cover the new or fixed behavior
 - [ ] The documentation covers any change to commands, flags or configuration

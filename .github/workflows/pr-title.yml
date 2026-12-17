@@ -20,8 +20,6 @@ jobs:
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
-        with:
-          python-version: '3.12'
 
       # The title becomes the squash commit on main, so it gets the same
       # commitlint hook as local commit messages.

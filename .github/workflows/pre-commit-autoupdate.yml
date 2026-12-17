@@ -21,8 +21,6 @@ jobs:
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
-        with:
-          python-version: '3.12'
 
       # autoupdate takes the newest tag, pre-releases included: keep the old rev for those.
       - name: Autoupdate pre-commit hooks
