@@ -77,9 +77,7 @@ class InitPlan(StrictModel):
             files = cls._plan_layout(
                 root=root, checks_dir=options.checks_dir, sources=sources
             )
-        return cls(
-            root=root, files=files, packs=options.packs, sources=options.sources
-        )
+        return cls(root=root, files=files, packs=options.packs, sources=options.sources)
 
     @staticmethod
     def _render_sources(sources: list[SourceArgument]) -> str:
