@@ -17,10 +17,9 @@ from rulepack.engine import (
     EngineError,
     SarifLog,
     ToolNotFoundError,
-    find_tool,
     parse_json_stream,
     parse_sarif,
-    run_tool,
+    run_scan,
     write_sarif_report,
 )
 from rulepack.rules import open_lint_sgconfig
@@ -57,24 +56,13 @@ def list_relative_fixtures(config: ResolvedConfig) -> list[str]:
     ]
 
 
-def build_scan_arguments(run: LintRun) -> list[str]:
-    if run.selection.files is not None:
-        return [
-            "--",
-            *[os.path.relpath(path, run.config.root) for path in run.selection.files],
-        ]
+def build_scan_excludes(run: LintRun) -> tuple[str, ...]:
     # A leading slash anchors a fixture to the root, so it hides no namesake.
     fixture_globs = [
         f"/{fixture.translate(LITERAL_GLOB_CHARACTERS)}"
         for fixture in list_relative_fixtures(run.config)
     ]
-    excludes = ("/.git", *run.config.values.scan.exclude, *fixture_globs)
-    return [
-        "--no-ignore",
-        "hidden",
-        *[argument for glob in excludes for argument in ("--globs", f"!{glob}")],
-        ".",
-    ]
+    return ("/.git", *run.config.values.scan.exclude, *fixture_globs)
 
 
 def write_staged_snapshot(run: LintRun, directory: Path) -> Path:
@@ -164,22 +152,28 @@ def run_scan_step(run: LintRun) -> StepResult:
     sgconfig = run.sgconfig
     if sgconfig is None:
         return skip_scan_step(run, describe_missing_local_checks(run))
-    command = [find_tool("ast-grep"), "scan", "-c", str(sgconfig)]
-    if run.sarif_path is not None:
-        command.extend(["--format", "sarif"])
-    elif run.json_output:
-        command.append("--json=stream")
+    files = run.selection.files
+    relative_files = (
+        [os.path.relpath(path, run.config.root) for path in files]
+        if files is not None
+        else None
+    )
     with contextlib.ExitStack() as stack:
         scan_root = run.config.root
         if run.selection.staged_blobs:
             directory = stack.enter_context(tempfile.TemporaryDirectory())
             scan_root = write_staged_snapshot(run, Path(directory))
-        scan_command = [*command, *build_scan_arguments(run)]
         with measure_phase("engine"):
-            completed = run_tool(
-                command=scan_command,
+            completed = run_scan(
                 root=scan_root,
-                capture_output=True,
+                sgconfig=sgconfig,
+                files=relative_files,
+                excludes=build_scan_excludes(run) if files is None else (),
+                output="sarif"
+                if run.sarif_path
+                else "json"
+                if run.json_output
+                else "text",
             )
     if run.sarif_path is not None:
         return finish_sarif_scan(completed, run.sarif_path)

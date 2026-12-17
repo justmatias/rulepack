@@ -8,9 +8,9 @@ from rulepack.config import resolve_config
 from rulepack.engine import (
     EngineError,
     collect_output_lines,
-    find_tool,
     parse_json_stream,
-    run_tool,
+    run_rule_tests,
+    run_scan,
 )
 from rulepack.lint import (
     LintError,
@@ -50,16 +50,8 @@ def run_rule_tests_step(run: StepRun) -> StepResult:
         return StepResult(ok=True, skipped=describe_missing_local_checks(run))
     if not has_rule_tests(sgconfig):
         return StepResult(ok=True, skipped="the sgconfig has no rule tests")
-    completed = run_tool(
-        command=[
-            find_tool("ast-grep"),
-            "test",
-            "-c",
-            str(sgconfig),
-            "--skip-snapshot-tests",
-        ],
-        root=run.config.root,
-        capture_output=run.json_output,
+    completed = run_rule_tests(
+        root=run.config.root, sgconfig=sgconfig, capture_output=run.json_output
     )
     return build_step_result(completed)
 
@@ -79,9 +71,8 @@ def run_fixtures_step(run: StepRun) -> StepResult:
             f"no check can fire on the invalid fixtures: "
             f"{describe_missing_local_checks(run)} and no selected packs"
         )
-    command = [find_tool("ast-grep"), "scan", "-c", str(sgconfig), "--json=stream"]
-    completed = run_tool(
-        command=[*command, "--", *fixtures], root=run.config.root, capture_output=True
+    completed = run_scan(
+        root=run.config.root, sgconfig=sgconfig, files=fixtures, output="json"
     )
     outcome = parse_json_stream(completed)
     if isinstance(outcome, EngineError):

@@ -1,9 +1,8 @@
 import re
-import tempfile
 from pathlib import Path
 
 from rulepack.config import ConfigError
-from rulepack.engine import ToolNotFoundError, find_tool, run_tool
+from rulepack.engine import ToolNotFoundError, run_inspection
 
 RULE_SEVERITY_LINE = re.compile(
     r"^sg: entity\|rule\|(?P<id>.+): finalSeverity=(?P<severity>\w+)$", re.MULTILINE
@@ -22,24 +21,9 @@ def inspect_rule_severities(
     rules set to off are listed too, each as a warning.
     """
     try:
-        executable = find_tool("ast-grep")
+        result = run_inspection(root=root, sgconfig=sgconfig, enable_all=enable_all)
     except ToolNotFoundError as error:
         raise ConfigError(str(error)) from error
-    with tempfile.TemporaryDirectory(prefix="rulepack-inspect-") as empty:
-        result = run_tool(
-            command=[
-                executable,
-                "scan",
-                "-c",
-                str(sgconfig),
-                "--inspect",
-                "entity",
-                *(["--warning"] if enable_all else []),
-                empty,
-            ],
-            root=root,
-            capture_output=True,
-        )
     if result.returncode:
         raise ConfigError(result.stderr.strip())
     severities = {
