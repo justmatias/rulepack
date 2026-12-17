@@ -5,7 +5,7 @@ import pytest
 import yaml
 
 from rulepack.packs import PackCheck, sources
-from rulepack.rules import iter_local_checks, merged_sgconfig
+from rulepack.rules import iter_local_checks, merged_sgconfig, pack_cases
 from rulepack.sgconfig import Sgconfig
 
 from .helpers import build_rule_document
@@ -240,7 +240,7 @@ def read_rules(
     readers = {
         "project": lambda: list(iter_local_checks(Sgconfig(rule_directories=[rules]))),
         "pack": lambda: sources.discover_source_checks(tmp_path),
-        "pack-test": lambda: merged_sgconfig.read_pack_test_cases(
+        "pack-test": lambda: pack_cases.read_pack_test_cases(
             invalid_rule_path, {"example"}
         ),
         "user": lambda: merged_sgconfig.read_user_checks(rules),

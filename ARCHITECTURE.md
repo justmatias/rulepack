@@ -70,6 +70,8 @@ Keep file selection, staged blobs and SARIF output on the lint-only subclass
 `LintRun`. Keep flag grammar and conflicts in the CLI, and decide which files
 each scan mode reads in `select_scan`. Rule tests and fixtures share the
 configuration builder. A packs-only run checks the source project directly.
+Verification and rule generation share [pack test discovery](rulepack/rules/pack_cases.py)
+so overlapping directories contribute each file once.
 
 ## How packs reach the scan
 
