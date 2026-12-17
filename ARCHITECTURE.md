@@ -43,7 +43,7 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
    [select_scan](rulepack/lint/selection.py), which filters the requested path
    through the project's file selection rules. An empty selection skips the
    scan. Omitting file selection entirely requests a full scan.
-2. [run_lint_scan](rulepack/lint/steps.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
+2. [run_lint_scan](rulepack/lint/scan.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
    The rules package loads the selected packs and reads the local and personal checks.
    [RuleSelection.select](rulepack/rules/selection.py) decides which of them run: a project
    check that ast-grep loads replaces a pack check with its ID, and a personal rule
@@ -51,7 +51,7 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
    from that one selection. The configuration can reuse a standalone project
    configuration or keep a generated one alive in a temporary directory for the
    duration of the scan.
-   With a SARIF destination, it first refuses one that would replace or add
+   With a [SARIF destination](rulepack/lint/sarif.py), it first refuses one that would replace or add
    to a lint input and removes the previous report, so a failed or
    interrupted scan leaves none to upload.
 3. `run_scan_step` asks the engine to run ast-grep with streaming JSON.
@@ -63,7 +63,8 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
    The command returns 0 for success, 1 for a failed step and 2 for errors
    such as invalid configuration.
 
-[Verification](rulepack/verify/steps.py) instead runs the selected rule tests,
+[Verification](rulepack/verify/steps.py) uses the [shared step runner](rulepack/lint/steps.py)
+to run the selected rule tests,
 fixture checks and source pack validation. Its [StepRun](rulepack/lint/models.py)
 holds the project configuration, output format and optional ast-grep config path.
 Keep file selection, staged blobs and SARIF output on the lint-only subclass
