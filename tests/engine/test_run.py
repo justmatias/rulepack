@@ -27,7 +27,9 @@ def test_find_tool_returns_the_tool_on_path_when_none_is_bundled(
     assert Path(find_tool("ast-grep.exe")) == tool
 
 
-def test_parse_inspection_returns_severities_by_rule_id() -> None:
+def test_parse_inspection_returns_severities_by_rule_id_when_stderr_lists_entity_rules() -> (
+    None
+):
     completed = subprocess.CompletedProcess(
         args=["ast-grep"],
         returncode=0,
@@ -42,7 +44,7 @@ def test_parse_inspection_returns_severities_by_rule_id() -> None:
     assert parse_inspection(completed) == {"no-print": "warning", "no-eval": "error"}
 
 
-def test_parse_inspection_returns_engine_error_on_nonzero_exit() -> None:
+def test_parse_inspection_returns_engine_error_when_exit_is_nonzero() -> None:
     completed = subprocess.CompletedProcess(
         args=["ast-grep"],
         returncode=1,

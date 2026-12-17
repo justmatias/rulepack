@@ -79,18 +79,23 @@ def run_scan_step(run: LintRun) -> StepResult:
             scan_root = write_staged_snapshot(run, Path(directory))
         with measure_phase("engine"):
             if run.sarif_path is not None:
-                sarif_result = run_sarif_scan(
-                    root=scan_root,
-                    sgconfig=sgconfig,
-                    files=relative_files,
-                    excludes=excludes,
+                step = finish_sarif_scan(
+                    run_sarif_scan(
+                        root=scan_root,
+                        sgconfig=sgconfig,
+                        files=relative_files,
+                        excludes=excludes,
+                    ),
+                    run.sarif_path,
                 )
             elif run.json_output:
-                json_outcome = run_json_scan(
-                    root=scan_root,
-                    sgconfig=sgconfig,
-                    files=relative_files,
-                    excludes=excludes,
+                step = judge_scan(
+                    run_json_scan(
+                        root=scan_root,
+                        sgconfig=sgconfig,
+                        files=relative_files,
+                        excludes=excludes,
+                    )
                 )
             else:
                 text_result = run_text_scan(
@@ -99,12 +104,9 @@ def run_scan_step(run: LintRun) -> StepResult:
                     files=relative_files,
                     excludes=excludes,
                 )
-    if run.sarif_path is not None:
-        return finish_sarif_scan(sarif_result, run.sarif_path)
-    if run.json_output:
-        return judge_scan(json_outcome)
-    write_scan_diagnostics(text_result)
-    return StepResult(ok=text_result.ok)
+                write_scan_diagnostics(text_result)
+                step = StepResult(ok=text_result.ok)
+    return step
 
 
 def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult:
