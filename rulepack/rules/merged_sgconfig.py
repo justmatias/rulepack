@@ -50,11 +50,6 @@ class OpenedSgconfig(StrictModel):
     selection: RuleSelection
 
 
-def find_user_rules() -> Path | None:
-    directory = Path.home() / ".config" / "rulepack" / "lint" / "rules"
-    return directory if directory.is_dir() else None
-
-
 def iter_local_checks(
     sgconfig: Sgconfig, *, skip_unreadable: bool = False
 ) -> Iterator[tuple[Path, RuleDocument]]:

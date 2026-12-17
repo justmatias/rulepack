@@ -5,9 +5,8 @@ from pathlib import Path
 from rulepack.cli.errors import OPERATIONAL_ERRORS
 from rulepack.cli.options import add_output_flags
 from rulepack.cli.report import report_results
-from rulepack.config import resolve_config
+from rulepack.config import find_user_rules, resolve_config
 from rulepack.lint import LintRun, OutputFormat, run_lint_scan, select_scan
-from rulepack.rules import find_user_rules
 from rulepack.utils import measure_phase
 
 logger = logging.getLogger(__name__)

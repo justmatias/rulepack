@@ -12,10 +12,10 @@ from rulepack.config import (
     Severity,
     find_config_path,
     find_git_root,
+    find_user_rules,
     resolve_config,
 )
 from rulepack.lint import StepResult, select_files
-from rulepack.rules import find_user_rules
 from rulepack.utils import TIMING_PREFIX, Settings
 
 from .format import (
