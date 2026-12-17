@@ -2,6 +2,82 @@
 
 <!-- version list -->
 
+## v0.36.2 (2026-12-17)
+
+### Bug Fixes
+
+- **hook**: Deliver Cursor findings in the hook response
+  ([#480](https://github.com/justmatias/rulepack/pull/480),
+  [`26008a6`](https://github.com/justmatias/rulepack/commit/26008a6da0628f33854c6ece21e5a2d31dc23af4))
+
+- **hook**: Leave Cursor afterFileEdit findings to stop
+  ([#480](https://github.com/justmatias/rulepack/pull/480),
+  [`26008a6`](https://github.com/justmatias/rulepack/commit/26008a6da0628f33854c6ece21e5a2d31dc23af4))
+
+### Build System
+
+- Bound sgconfig imports to config and utils
+  ([#492](https://github.com/justmatias/rulepack/pull/492),
+  [`cb13ba6`](https://github.com/justmatias/rulepack/commit/cb13ba6b63e622b9813c2b9cdbb72fa2218fe0fc))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#485](https://github.com/justmatias/rulepack/pull/485),
+  [`489da82`](https://github.com/justmatias/rulepack/commit/489da82a66db370e18462ac563e4ed6cf2962c5c))
+
+- **typing**: Use typing.Self for upgraded rulepack lint
+  ([#485](https://github.com/justmatias/rulepack/pull/485),
+  [`489da82`](https://github.com/justmatias/rulepack/commit/489da82a66db370e18462ac563e4ed6cf2962c5c))
+
+### Documentation
+
+- **hook**: State that Cursor scan warnings stay on stderr
+  ([#480](https://github.com/justmatias/rulepack/pull/480),
+  [`26008a6`](https://github.com/justmatias/rulepack/commit/26008a6da0628f33854c6ece21e5a2d31dc23af4))
+
+### Refactoring
+
+- Separate planning, rule discovery and scan execution
+  ([#499](https://github.com/justmatias/rulepack/pull/499),
+  [`e8fa231`](https://github.com/justmatias/rulepack/commit/e8fa231e8fe372d5f48c35f4be7d44607692b59d))
+
+- **config**: Move config description out of cli
+  ([#485](https://github.com/justmatias/rulepack/pull/485),
+  [`489da82`](https://github.com/justmatias/rulepack/commit/489da82a66db370e18462ac563e4ed6cf2962c5c))
+
+- **engine**: Centralize ast-grep command construction
+  ([#490](https://github.com/justmatias/rulepack/pull/490),
+  [`f8c9635`](https://github.com/justmatias/rulepack/commit/f8c963544a884a57e0e96035dcb07f08a2a7cf64))
+
+- **hook**: Make the scan worker safe to import
+  ([#499](https://github.com/justmatias/rulepack/pull/499),
+  [`e8fa231`](https://github.com/justmatias/rulepack/commit/e8fa231e8fe372d5f48c35f4be7d44607692b59d))
+
+- **hook**: Move lint scan worker out of cli
+  ([#493](https://github.com/justmatias/rulepack/pull/493),
+  [`23470f9`](https://github.com/justmatias/rulepack/commit/23470f911ddad2908ef546052578b95e603a3586))
+
+- **hook**: Select every harness through one parse seam
+  ([#491](https://github.com/justmatias/rulepack/pull/491),
+  [`4647047`](https://github.com/justmatias/rulepack/commit/464704731e227574037c7c393a1df10fb38f8eee))
+
+- **init**: Isolate pre-commit and Poe file planning
+  ([#499](https://github.com/justmatias/rulepack/pull/499),
+  [`e8fa231`](https://github.com/justmatias/rulepack/commit/e8fa231e8fe372d5f48c35f4be7d44607692b59d))
+
+- **lint**: Separate scans and SARIF handling from shared steps
+  ([#499](https://github.com/justmatias/rulepack/pull/499),
+  [`e8fa231`](https://github.com/justmatias/rulepack/commit/e8fa231e8fe372d5f48c35f4be7d44607692b59d))
+
+- **packs**: Separate lock planning from pack operations
+  ([#499](https://github.com/justmatias/rulepack/pull/499),
+  [`e8fa231`](https://github.com/justmatias/rulepack/commit/e8fa231e8fe372d5f48c35f4be7d44607692b59d))
+
+- **rules**: Share pack case discovery outside config generation
+  ([#499](https://github.com/justmatias/rulepack/pull/499),
+  [`e8fa231`](https://github.com/justmatias/rulepack/commit/e8fa231e8fe372d5f48c35f4be7d44607692b59d))
+
+
 ## v0.36.1 (2026-12-16)
 
 ### Bug Fixes
