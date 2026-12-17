@@ -1,3 +1,4 @@
+from .doctor import DoctorCheck, diagnose_hooks
 from .format import (
     POST_EDIT_CHAR_BUDGET,
     STOP_CHAR_BUDGET,
@@ -20,6 +21,7 @@ from .state import (
 __all__ = [
     "POST_EDIT_CHAR_BUDGET",
     "STOP_CHAR_BUDGET",
+    "DoctorCheck",
     "FindingsFormatter",
     "FindingsReport",
     "HookInput",
@@ -29,6 +31,7 @@ __all__ = [
     "ProjectScan",
     "ReconciledFindings",
     "SessionState",
+    "diagnose_hooks",
     "filter_scan_result",
     "find_session_state_path",
     "normalize_file_key",
