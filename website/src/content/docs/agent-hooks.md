@@ -28,7 +28,17 @@ Passing `--min-severity hint` on the hook command overrides `.rulepack.toml` and
 
 Findings are grouped by project, file, rule and message. Unique single-line matches collapse into line numbers and ranges (such as `Lines 1-10.`); multi-line matches and multiple matches on the same line keep `start_line:start_column-end_line:end_column` so every location stays unambiguous. Lines and columns are one-based, columns count Unicode code points, and the end is exclusive.
 
-Hook output prioritizes engine errors, then findings by severity (`error`, `warning`, `info`, `hint`), and limits diagnostic text to 600 characters for `post-edit` and 1600 for `stop`. Token counts vary, especially for lists of line numbers. When findings or notes are omitted or truncated, the report ends with an omission summary and a `rulepack lint --json-details` command that includes ranges and notes. Run it from the root of each edited project. It scans the whole project, including outside Git. For stop reports it uses `--changed`. Both commands include `--personal-rules` when personal rules exist. Add `--notes` to either hook command to show one rule author note per rule ID in each report when budget allows. Notes are flattened to a single line and capped at 240 characters.
+Hook output prioritizes engine errors, then findings in files observed during `post-edit` before shell-edit fallback files, then by severity (`error`, `warning`, `info`, `hint`), and limits diagnostic text to 600 characters for `post-edit` and 1600 for `stop`. Token counts vary, especially for lists of line numbers. When findings or notes are omitted or truncated, the report ends with an omission summary and a `rulepack lint --json-details` command that includes ranges and notes. Run it from the root of each edited project. It scans the whole project, including outside Git. For stop reports it uses `--changed`. Both commands include `--personal-rules` when personal rules exist. Add `--notes` to either hook command to show one rule author note per rule ID in each report when budget allows. Notes are flattened to a single line and capped at 240 characters.
+
+## Session attribution and fallback
+
+In a Git repository with a `HEAD` commit, hooks attribute findings to the current session by intersecting scan results with uncommitted changed line ranges relative to `HEAD` plus untracked new files:
+
+- **Excluded from hook reports:** findings on untouched lines in an edited file, and findings in files modified only in earlier commits on the branch.
+- **Included in hook reports:** findings overlapping uncommitted added or modified lines, and all findings in untracked new files.
+- **Observed edits vs. shell-edit fallback:** `post-edit` records the files it observes in the session state. At `stop`, findings in observed files are prioritized ahead of uncommitted changes in other files (such as shell edits missed by a `post-edit` tool matcher).
+- **Attribution limits:** lines the agent commits during the session count as earlier commits and drop out of hook reports. `stop` only considers files that `rulepack lint --changed` selects, so a file restored to its default-branch contents is not scanned. Without a session-start snapshot, pre-existing uncommitted changes in a dirty starting tree cannot be separated from shell edits made during the session, so `stop`'s fallback includes uncommitted lines from a dirty starting tree (prioritized after observed `post-edit` files). Outside Git, or before the first commit, attribution falls back to reporting all findings in the scanned files.
+- **Full lint and CI:** standalone `rulepack lint`, `rulepack lint --changed`, pre-commit and CI do not apply session attribution and still report every violation in scope.
 
 ## Claude Code
 

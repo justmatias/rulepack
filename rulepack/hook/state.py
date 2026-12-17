@@ -32,6 +32,10 @@ class SessionState(BaseModel):
         default_factory=dict,
         description="Map of normalized relative file path to reported finding-key counts.",
     )
+    edited_files: list[str] = Field(
+        default_factory=list,
+        description="Normalized relative paths observed in post-edit during this session.",
+    )
 
     @classmethod
     def load(cls, path: Path) -> Self:
@@ -43,11 +47,20 @@ class SessionState(BaseModel):
 
     def save(self, path: Path) -> None:
         """Persist session state atomically, or remove the file when empty."""
-        if not self.files:
+        if not self.files and not self.edited_files:
             path.unlink(missing_ok=True)
             return
         write_text_atomically(path=path, text=self.model_dump_json())
         prune_session_states(path.parent)
+
+    def with_edited_files(self, files: set[str]) -> Self:
+        """Return a copy with `files` appended to observed post-edit files."""
+        if not files:
+            return self
+        edited = list(dict.fromkeys([*self.edited_files, *sorted(files)]))[
+            -MAX_TRACKED_FILES:
+        ]
+        return self.model_copy(update={"edited_files": edited})
 
     def reconcile(
         self,
@@ -95,7 +108,8 @@ class SessionState(BaseModel):
 
         return ReconciledFindings(
             state=SessionState(
-                files=dict(list(next_files.items())[-MAX_TRACKED_FILES:])
+                files=dict(list(next_files.items())[-MAX_TRACKED_FILES:]),
+                edited_files=self.edited_files,
             ),
             new_findings=new_findings,
         )
