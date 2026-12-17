@@ -85,19 +85,23 @@ HARNESS_SETUPS = (
 
 
 class HookHandler(BaseModel):
+    type: str = Field(default="command", description="Only command hooks run.")
     command: str | None = None
 
 
-class HookEntry(BaseModel):
+class HookEntry(HookHandler):
     """A matcher group with nested handlers, or a handler with its own command."""
 
     matcher: str | None = None
-    command: str | None = None
     hooks: list[HookHandler] | None = None
 
     def list_commands(self) -> list[str]:
         handlers = self.hooks if self.hooks is not None else [self]
-        return [handler.command for handler in handlers if handler.command]
+        return [
+            handler.command
+            for handler in handlers
+            if handler.type == "command" and handler.command
+        ]
 
 
 HOOK_FILE = TypeAdapter(dict[str, object])

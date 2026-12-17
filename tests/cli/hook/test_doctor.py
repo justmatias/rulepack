@@ -49,7 +49,7 @@ def test_doctor_shows_tilde_path_when_user_hook_file_is_invalid(
 
 
 @pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
-def test_doctor_fails_when_no_hook_file_registers_rulepack(
+def test_doctor_fails_when_no_command_hook_runs_rulepack(
     *,
     run_doctor: RunDoctor,
     claude_settings_path: Path,
@@ -57,7 +57,18 @@ def test_doctor_fails_when_no_hook_file_registers_rulepack(
 ) -> None:
     write_hook_file(
         claude_settings_path,
-        {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "other"}]}]}},
+        {
+            "hooks": {
+                "Stop": [
+                    {
+                        "hooks": [
+                            {"type": "command", "command": "other"},
+                            {"type": "prompt", "command": "rulepack hook stop"},
+                        ]
+                    }
+                ]
+            }
+        },
     )
 
     result = run_doctor()
