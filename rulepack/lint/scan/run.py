@@ -15,19 +15,16 @@ from rulepack.engine import (
     run_text_scan,
     write_sarif_report,
 )
+from rulepack.lint.models import LintError, StepResult
+from rulepack.lint.selection import write_staged_snapshot
 from rulepack.rules import open_lint_sgconfig
-from rulepack.utils import measure_phase
+from rulepack.utils import measure_phase, write_to_stream
 
-from .changed_files import read_blobs
-from .models import LintError, LintRun, StepResult
+from .models import LintRun
 from .sarif import (
     finish_sarif_scan,
     remove_stale_sarif_report,
     validate_sarif_destination,
-)
-from .steps import (
-    describe_missing_local_checks,
-    write_to_stream,
 )
 from .verdict import judge_scan
 
@@ -39,17 +36,9 @@ def write_scan_diagnostics(result: TextScanResult) -> None:
     write_to_stream(sys.stderr, result.stderr)
 
 
-def write_staged_snapshot(run: LintRun, directory: Path) -> Path:
-    git_root = run.config.git_root
-    assert git_root is not None
-    contents = read_blobs(git_root, list(run.selection.staged_blobs.values()))
-    for path, content in zip(run.selection.staged_blobs, contents, strict=True):
-        target = directory / path.relative_to(git_root)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(content)
-    scan_root = directory / run.config.root.relative_to(git_root)
-    scan_root.mkdir(parents=True, exist_ok=True)
-    return scan_root
+def describe_missing_local_checks(run: LintRun) -> str:
+    relative = os.path.relpath(run.config.values.checks_dir, run.config.root)
+    return f"no local checks in {Path(relative).as_posix()}/"
 
 
 def skip_scan_step(run: LintRun, reason: str) -> StepResult:
@@ -76,7 +65,9 @@ def run_scan_step(run: LintRun) -> StepResult:
         scan_root = run.config.root
         if run.selection.staged_blobs:
             directory = stack.enter_context(tempfile.TemporaryDirectory())
-            scan_root = write_staged_snapshot(run, Path(directory))
+            scan_root = write_staged_snapshot(
+                config=run.config, selection=run.selection, directory=Path(directory)
+            )
         with measure_phase("engine"):
             if run.sarif_path is not None:
                 step = finish_sarif_scan(

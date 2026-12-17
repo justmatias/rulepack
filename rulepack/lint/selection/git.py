@@ -118,44 +118,25 @@ def resolve_diff_base(*, root: Path, base_ref: str | None, explicit: bool) -> st
 
 
 def list_changed_files(
-    *,
-    root: Path,
-    base_ref: str | None = None,
-    default_base_ref: str = "origin/main",
-    staged: bool = False,
-    extensions: list[str] | None = None,
+    *, root: Path, base_ref: str | None = None, default_base_ref: str = "origin/main"
 ) -> list[Path]:
     """Changed files under `root` as absolute paths, sorted.
 
-    The Python API at `rulepack.lint.list_changed_files` supports `staged` and
-    `extensions`. Use suffixes with the leading dot (for example, `[".py"]`).
-
-    Without `staged`: committed changes since the merge base with the base ref,
-    uncommitted changes, and untracked files. If the default base has no merge
-    base, compare against HEAD (or include staged files before the first commit).
-    An explicit base must resolve in this mode. With `staged`, select regular
-    files with staged changes.
-    The returned paths still point into the working tree, so opening one can
-    read different contents from the index when a file is partially staged.
+    Committed changes since the merge base with the base ref, uncommitted
+    changes, and untracked files. If the default base has no merge base,
+    compare against HEAD (or include staged files before the first commit).
+    An explicit base must resolve.
     """
-    if staged:
-        paths = set(read_staged_blobs(root))
-    else:
-        resolved = resolve_base_ref(
-            root=root, explicit=base_ref, default=default_base_ref
-        )
-        base = resolve_diff_base(
-            root=root, base_ref=resolved, explicit=base_ref is not None
-        )
-        names = read_git_paths(
-            root, "diff", "--relative", "--name-only", "--diff-filter=ACMRT", base, "--"
-        )
-        names += read_git_paths(root, "ls-files", "--others", "--exclude-standard")
-        paths = {
-            path
-            for name in names
-            if not (path := root / name).is_symlink() and path.is_file()
-        }
+    resolved = resolve_base_ref(root=root, explicit=base_ref, default=default_base_ref)
+    base = resolve_diff_base(
+        root=root, base_ref=resolved, explicit=base_ref is not None
+    )
+    names = read_git_paths(
+        root, "diff", "--relative", "--name-only", "--diff-filter=ACMRT", base, "--"
+    )
+    names += read_git_paths(root, "ls-files", "--others", "--exclude-standard")
     return sorted(
-        path for path in paths if extensions is None or path.suffix in extensions
+        path
+        for name in names
+        if not (path := root / name).is_symlink() and path.is_file()
     )

@@ -1,6 +1,5 @@
 from rulepack.engine import EngineError, ScanOutcome
-
-from .models import StepResult
+from rulepack.lint.models import StepResult
 
 
 def judge_scan(outcome: ScanOutcome) -> StepResult:

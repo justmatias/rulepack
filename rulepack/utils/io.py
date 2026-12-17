@@ -2,7 +2,14 @@ import os
 import shutil
 import stat
 from pathlib import Path
+from typing import TextIO
 from uuid import uuid4
+
+
+def write_to_stream(stream: TextIO, output: str) -> None:
+    """Write `output`, escaping characters the stream's encoding cannot hold."""
+    encoding = stream.encoding or "utf-8"
+    stream.write(output.encode(encoding, errors="backslashreplace").decode(encoding))
 
 
 def write_text_atomically(*, path: Path, text: str, creation_mode: int = 0o600) -> None:

@@ -138,6 +138,12 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "Lint file selection cannot import the scan"
+type = "forbidden"
+source_modules = ["rulepack.lint.selection"]
+forbidden_modules = ["rulepack.lint.scan"]
+
+[[tool.importlinter.contracts]]
 name = "Packs cannot import init, lint, rules, or verify"
 type = "forbidden"
 source_modules = ["rulepack.packs"]
