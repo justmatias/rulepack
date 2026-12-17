@@ -3,15 +3,9 @@ import importlib
 import logging
 import sys
 
-import yaml
-
-from rulepack.errors import OperationalError
-
-from .version import PrintVersion
+from .errors import OPERATIONAL_ERRORS
 
 logger = logging.getLogger(__name__)
-
-OPERATIONAL_ERRORS = (OperationalError, yaml.YAMLError, OSError)
 
 COMMANDS = {
     "config": "rulepack.cli.config",
@@ -21,6 +15,20 @@ COMMANDS = {
     "packs": "rulepack.cli.packs",
     "version": "rulepack.cli.version",
 }
+
+
+class PrintVersion(argparse.Action):
+    # argparse calls an action with positional arguments.
+    # ast-grep-ignore: review-keyword-only-parameters
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: str | None = None,
+    ) -> None:
+        version = importlib.import_module(COMMANDS["version"])
+        parser.exit(version.main(argv=[]))
 
 
 def main(argv: list[str] | None = None) -> int:

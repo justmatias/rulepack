@@ -13,7 +13,7 @@ from rulepack.hook import (
     select_harness,
 )
 
-from .dispatcher import OPERATIONAL_ERRORS
+from .errors import OPERATIONAL_ERRORS
 
 logger = logging.getLogger(__name__)
 

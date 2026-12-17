@@ -7,7 +7,7 @@ from rulepack.lint import LintRun, OutputFormat, run_lint_scan, select_scan
 from rulepack.rules import find_user_rules
 from rulepack.utils import measure_phase
 
-from .dispatcher import OPERATIONAL_ERRORS
+from .errors import OPERATIONAL_ERRORS
 from .options import add_output_flags
 from .report import report_results
 
