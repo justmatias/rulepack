@@ -131,6 +131,12 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "Lint CLI cannot import hook"
+type = "forbidden"
+source_modules = ["rulepack.cli.lint"]
+forbidden_modules = ["rulepack.hook"]
+
+[[tool.importlinter.contracts]]
 name = "Lint cannot import hook or verify"
 type = "forbidden"
 source_modules = ["rulepack.lint"]
