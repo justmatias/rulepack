@@ -116,6 +116,21 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "Sgconfig can only depend on config and utils within rulepack"
+type = "forbidden"
+source_modules = ["rulepack.sgconfig"]
+forbidden_modules = [
+    "rulepack.cli",
+    "rulepack.engine",
+    "rulepack.hook",
+    "rulepack.init",
+    "rulepack.lint",
+    "rulepack.packs",
+    "rulepack.rules",
+    "rulepack.verify",
+]
+
+[[tool.importlinter.contracts]]
 name = "Lint cannot import hook or verify"
 type = "forbidden"
 source_modules = ["rulepack.lint"]

@@ -8,6 +8,7 @@
 | Project discovery, TOML settings or path resolution | [config](rulepack/config/) |
 | Which packs a project selects and which commits supply them | [packs](rulepack/packs/) |
 | Which checks ast-grep sees after combining sources | [rules](rulepack/rules/) |
+| How ast-grep YAML, rule documents and `sgconfig.yml` are read | [sgconfig](rulepack/sgconfig.py) |
 | Which files to scan and whether findings fail lint | [lint](rulepack/lint/) |
 | How to run ast-grep or decode its output | [engine](rulepack/engine/) |
 | How to test the checks themselves | [verify](rulepack/verify/) |
@@ -24,7 +25,10 @@ from CLI to features. For example, verification reuses lint's step runner,
 lint asks rules for a configuration, and the rules package loads packs. Each dependency
 points one way. Config stays independent of features and the engine. The
 engine can depend only on [utils](rulepack/utils/) within Rulepack.
-See the [import-linter contracts](pyproject.toml#L43) for the exact boundaries.
+[sgconfig](rulepack/sgconfig.py) is a single module at the package root because
+packs, rules and verify all read ast-grep files through it. It can depend only
+on config and utils, so any feature package can import it without a cycle.
+See the [import-linter contracts](pyproject.toml#L49) for the exact boundaries.
 
 ## Follow one lint run
 
