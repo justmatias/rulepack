@@ -20,6 +20,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
 | `rulepack config [--checks-dir DIR] [--rules] [--json]` | Prints the resolved config and where each value comes from. If `--rules` cannot launch ast-grep, the command exits with code 2 and writes the error to stderr. Stdout stays empty. |
 | `rulepack hook post-edit [--notes] [--min-severity LEVEL]`, `rulepack hook stop [--notes] [--min-severity LEVEL]` | Agent hooks (below). |
+| `rulepack hook doctor` | Checks the agent hook setup without running any hook. Exits 0 when no check fails, 1 when one does and 2 for a usage error ([troubleshooting](/agent-hooks/#troubleshooting)). |
 
 Add `--rules` to see the rules resolved for project lint. Each entry shows the
 rule ID, its project file or `source/pack` origin, the locked commit for a git

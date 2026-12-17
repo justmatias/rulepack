@@ -2,6 +2,7 @@ import json
 import subprocess
 import sys
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -10,9 +11,14 @@ from rulepack.hook.state import SESSION_LOCK_NAME
 from tests.cli.helpers import write_user_rule
 
 from .helpers import (
+    BROKEN_CLAUDE_HOOKS,
     CURSOR_EDIT,
     CURSOR_STOP,
+    DOCUMENTED_HOOK_FILES,
+    BrokenHookCase,
     HarnessCase,
+    HookFileCase,
+    make_claude_hooks,
     read_cursor_context,
     read_cursor_followup,
     read_stderr_report,
@@ -363,3 +369,98 @@ def antigravity_edit(
         toolCall={"name": antigravity_tool, "args": {"Path": violating_target.name}},
         result="Saved",
     )
+
+
+@pytest.fixture
+def _install_fake_rulepack(tool_directory: Path, _patch_tool_directories: None) -> None:
+    """Put an empty `rulepack` on PATH; doctor must resolve it without running it."""
+    for name in ("rulepack", "rulepack.exe"):
+        (tool_directory / name).touch(mode=0o755)
+
+
+@pytest.fixture
+def _write_empty_config(write_config: Callable[..., Path]) -> None:
+    write_config("")
+
+
+@pytest.fixture
+def write_hook_file() -> Callable[[Path, object], None]:
+    """Write a document as JSON, or a string as-is, creating parent folders."""
+
+    def write(path: Path, document: object) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = document if isinstance(document, str) else json.dumps(document)
+        path.write_text(text, encoding="utf-8")
+
+    return write
+
+
+@pytest.fixture
+def run_doctor(
+    *,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
+) -> Callable[[], subprocess.CompletedProcess[str]]:
+    return partial(run_rulepack, "hook", "doctor", working_directory=git_repository)
+
+
+@pytest.fixture(
+    params=list(DOCUMENTED_HOOK_FILES.values()), ids=list(DOCUMENTED_HOOK_FILES)
+)
+def documented_hook_file(request: pytest.FixtureRequest) -> HookFileCase:
+    return request.param
+
+
+@pytest.fixture
+def _write_documented_hook_file(
+    *,
+    documented_hook_file: HookFileCase,
+    git_repository: Path,
+    user_home: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> None:
+    base = user_home if documented_hook_file.in_home else git_repository
+    write_hook_file(base / documented_hook_file.path, documented_hook_file.document)
+
+
+@pytest.fixture
+def claude_settings_path(git_repository: Path) -> Path:
+    return git_repository / ".claude" / "settings.json"
+
+
+@pytest.fixture
+def _write_claude_hooks(
+    claude_settings_path: Path, write_hook_file: Callable[[Path, object], None]
+) -> None:
+    write_hook_file(claude_settings_path, make_claude_hooks())
+
+
+@pytest.fixture(
+    params=list(BROKEN_CLAUDE_HOOKS.values()), ids=list(BROKEN_CLAUDE_HOOKS)
+)
+def broken_hooks_failure(
+    *,
+    request: pytest.FixtureRequest,
+    claude_settings_path: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> str:
+    """Write one broken Claude Code setup; return the FAIL line doctor prints."""
+    case: BrokenHookCase = request.param
+    write_hook_file(claude_settings_path, case.document)
+    return f"FAIL  Claude Code .claude/settings.json{case.failure}"
+
+
+@pytest.fixture(
+    params=[
+        ("[hooks]\nenabled = false\n", "FAIL  project: [hooks] enabled = false in"),
+        ("[hooks]\nenabled = 3\n", "FAIL  project: "),
+    ],
+    ids=["disabled", "invalid"],
+)
+def blocking_config_failure(
+    *, request: pytest.FixtureRequest, write_config: Callable[..., Path]
+) -> str:
+    """Write a config that stops hooks; return the FAIL line doctor prints."""
+    config, failure = request.param
+    write_config(config)
+    return failure
