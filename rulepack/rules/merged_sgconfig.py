@@ -149,43 +149,27 @@ def write_generated_sgconfig(root: Path, generated: GeneratedSgconfig) -> Path:
 
 
 @contextlib.contextmanager
-def open_sgconfig(
-    *,
-    config: ResolvedConfig,
-    packs: list[Pack],
-    user_rules: Path | None = None,
+def open_lint_sgconfig(
+    *, config: ResolvedConfig, user_rules: Path | None = None
 ) -> Generator[OpenedSgconfig, None, None]:
     """Open the ast-grep config alongside the rule selection used to build it.
 
     Use the repo's sgconfig directly when it is the only source. Otherwise
-    assemble a temporary config with the project checks and any user rules.
+    write a temporary config with the pack checks and any user rules, and
+    remove it when the caller is done.
     """
-    plan = plan_sgconfig(config=config, packs=packs, user_rules=user_rules)
-    selection = plan.selection
-    for check_id in sorted(selection.local_ids & selection.checks.keys()):
-        logger.info("lint: the repo's check %s replaces the pack check", check_id)
-    if not isinstance(plan.source, GeneratedSgconfig):
-        yield OpenedSgconfig(path=plan.source, selection=selection)
-        return
-    with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
-        path = write_generated_sgconfig(Path(directory), plan.source)
-        yield OpenedSgconfig(path=path, selection=selection)
-
-
-@contextlib.contextmanager
-def open_lint_sgconfig(
-    *, config: ResolvedConfig, user_rules: Path | None = None
-) -> Generator[OpenedSgconfig, None, None]:
-    """Load the config's packs, then open the sgconfig that combines them."""
     with measure_phase("packs"):
         packs = load_packs(config)
     with contextlib.ExitStack() as stack:
         with measure_phase("merged_config"):
-            opened = stack.enter_context(
-                open_sgconfig(
-                    config=config,
-                    packs=packs,
-                    user_rules=user_rules,
+            plan = plan_sgconfig(config=config, packs=packs, user_rules=user_rules)
+            source = plan.source
+            if isinstance(source, GeneratedSgconfig):
+                directory = stack.enter_context(
+                    tempfile.TemporaryDirectory(prefix="rulepack-")
                 )
-            )
-        yield opened
+                source = write_generated_sgconfig(Path(directory), source)
+        selection = plan.selection
+        for check_id in sorted(selection.local_ids & selection.checks.keys()):
+            logger.info("lint: the repo's check %s replaces the pack check", check_id)
+        yield OpenedSgconfig(path=source, selection=selection)
