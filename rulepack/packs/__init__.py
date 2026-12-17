@@ -1,25 +1,28 @@
+from .catalog import (
+    ALL_PACKS,
+    MANIFEST_FILE_NAME,
+    Pack,
+    load_source_catalog,
+    resolve_inside,
+)
 from .checks import PackCheck, collect_pack_checks
-from .lock import Lock, LockEntry, read_lock, write_lock
-from .manifest import MANIFEST_FILE_NAME, resolve_inside
-from .selection import (
-    SourceArgument,
-    SourceDescription,
-    add_packs,
-    configure_sources,
+from .loading import group_selected_packs, load_packs
+from .planning import (
     describe_configured_sources,
-    describe_sources,
     lock_project_sources,
-    preview_source_updates,
-    remove_packs,
     update_project_sources,
 )
+from .preview import preview_source_updates
+from .selection import add_packs, remove_packs
 from .sources import (
-    ALL_PACKS,
-    Pack,
-    build_packs,
-    group_selected_packs,
-    load_packs,
-    load_source_catalog,
+    Lock,
+    LockEntry,
+    SourceArgument,
+    SourceDescription,
+    configure_sources,
+    describe_sources,
+    read_lock,
+    write_lock,
 )
 from .upgrade import upgrade_sources
 
@@ -33,7 +36,6 @@ __all__ = [
     "SourceArgument",
     "SourceDescription",
     "add_packs",
-    "build_packs",
     "collect_pack_checks",
     "configure_sources",
     "describe_configured_sources",

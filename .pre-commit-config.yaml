@@ -38,7 +38,7 @@ repos:
         additional_dependencies: ['@commitlint/config-conventional@21.3.0']
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: 'v0.17.7'
+    rev: 'v0.17.8'
     hooks:
       - id: ruff-check
         name: ruff
@@ -67,6 +67,14 @@ repos:
       - id: actionlint
         # actionlint 1.7.12 predates GitHub's concurrency queue setting.
         args: [-ignore, 'unexpected key "queue" for "concurrency" section']
+
+  # Audits the workflows for security problems. The online audits need a token,
+  # so the hook runs offline.
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+        args: [--offline]
 
   - repo: https://github.com/justmatias/hookpin
     rev: v7.0.2

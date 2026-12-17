@@ -75,10 +75,10 @@ It reads local test documents only when example coverage is required.
 
 ## How packs reach the scan
 
-[load_packs](rulepack/packs/sources.py) groups selections by source. Local
+[load_packs](rulepack/packs/loading.py) groups selections by source. Local
 sources use their directories directly. For Git sources, the
-[lock](rulepack/packs/lock.py) records the pinned commit for a configured
-source. [Fetch](rulepack/packs/fetch.py) supplies that commit from the cache
+[lock](rulepack/packs/sources/lock.py) records the pinned commit for a configured
+source. [Fetch](rulepack/packs/sources/fetch.py) supplies that commit from the cache
 or fetches it on a miss. A cold cache never means choosing a newer revision.
 Lock, update, preview, pack addition and [upgrade](rulepack/packs/upgrade.py)
 all resolve and validate proposed locks through
@@ -86,7 +86,7 @@ all resolve and validate proposed locks through
 sources and report removals. Upgrades compare only the plan's changed pins.
 
 Once a source is available, the packs package reads its catalog and builds the selected
-packs. Keep validation in `build_packs` so normal loading, proposed-lock
+packs. Keep validation in [`SourceCatalog.build_packs`](rulepack/packs/catalog/building.py) so normal loading, proposed-lock
 validation, previous-pin diffs and
 [source checks](rulepack/verify/source_packs.py) enforce the same rules.
 

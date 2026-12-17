@@ -9,7 +9,7 @@ import pytest
 
 from rulepack import cli
 from rulepack.config import ConfigError
-from rulepack.packs import fetch
+from rulepack.packs.sources import fetch
 
 from .helpers import assert_operational_error
 
