@@ -12,9 +12,9 @@ from rulepack.engine import (
     SarifScanResult,
     write_sarif_report,
 )
+from rulepack.utils import write_to_stream
 
 from .models import LintError, LintRun, StepResult
-from .steps import write_to_stream
 from .verdict import judge_scan
 
 logger = logging.getLogger(__name__)

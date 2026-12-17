@@ -16,7 +16,7 @@ from rulepack.engine import (
     write_sarif_report,
 )
 from rulepack.rules import open_lint_sgconfig
-from rulepack.utils import measure_phase
+from rulepack.utils import measure_phase, write_to_stream
 
 from .changed_files import read_blobs
 from .models import LintError, LintRun, StepResult
@@ -27,7 +27,6 @@ from .sarif import (
 )
 from .steps import (
     describe_missing_local_checks,
-    write_to_stream,
 )
 from .verdict import judge_scan
 
