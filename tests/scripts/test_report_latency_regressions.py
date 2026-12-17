@@ -15,6 +15,7 @@ def test_marks_platforms_unavailable_when_every_download_fails(
         assert (
             f"| {platform} | none | unavailable | no measurement from run #3 or later |"
         ) in report.summary
+    assert "No fresh measurement to inspect." in report.summary
     assert report.stdout == (
         "::warning::Latency not compared: ubuntu-latest (unavailable), "
         "macos-latest (unavailable), windows-latest (unavailable)\n"
@@ -39,7 +40,7 @@ def test_skips_issue_when_latest_measurement_is_stale(
         )
         in report.summary
     )
-    assert "Optimization candidates" in report.summary
+    assert "No fresh measurement to inspect." in report.summary
     assert "No sustained latency regression" not in report.stdout
     assert github.issue_commands == []
 

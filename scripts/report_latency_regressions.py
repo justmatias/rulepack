@@ -260,6 +260,8 @@ def summarize_candidates(latest_measurements: dict[str, Measurement]) -> str:
                     f"| {phase} | {duration:.2f} ms | {duration / wall:.1%} |"
                 )
     heading = "## Optimization candidates\n\n"
+    if not latest_measurements:
+        return heading + "No fresh measurement to inspect.\n"
     if not rows:
         return (
             heading
