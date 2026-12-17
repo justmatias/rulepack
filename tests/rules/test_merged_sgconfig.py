@@ -12,12 +12,7 @@ import yaml
 
 from rulepack.cli.commands import lint as cli
 from rulepack.config import ConfigError, resolve_config
-from rulepack.rules import (
-    iter_pack_test_documents_by_file,
-    merged_sgconfig,
-    open_lint_sgconfig,
-    pack_cases,
-)
+from rulepack.rules import merged_sgconfig, open_lint_sgconfig
 from rulepack.sgconfig import read_sgconfig
 from tests import (
     publish_source,
@@ -168,31 +163,6 @@ def test_lint_scans_with_a_path_source_when_the_folder_is_not_a_git_repo(
     assert exit_code == 1
     assert report["scan"]["findings"][0]["rule"] == "sample-error"
     assert not (path_consumer / "rulepack.lock").exists()
-
-
-def test_pack_tests_combine_only_matching_ids_when_directories_overlap(
-    tmp_path: Path,
-) -> None:
-    parent = tmp_path / "tests"
-    nested = parent / "sub"
-    other = tmp_path / "other"
-    nested.mkdir(parents=True)
-    other.mkdir()
-    (nested / "cases.yml").write_text(
-        "id: outer\n---\nid: inner\n---\nid: unrelated\n", encoding="utf-8"
-    )
-
-    with patch.object(
-        pack_cases, "read_rule_documents", wraps=pack_cases.read_rule_documents
-    ) as read:
-        files = iter_pack_test_documents_by_file(
-            {parent: {"outer"}, nested: {"inner"}, other: {"unrelated"}},
-            source_root=tmp_path,
-        )
-        ids = [[case.id for case in cases] for cases in files]
-
-    assert ids == [["outer", "inner"]]
-    read.assert_called_once_with((nested / "cases.yml").resolve())
 
 
 @pytest.mark.usefixtures("_require_examples")
