@@ -447,7 +447,7 @@ def broken_hooks_failure(
     """Write one broken Claude Code setup; return the FAIL line doctor prints."""
     case: BrokenHookCase = request.param
     write_hook_file(claude_settings_path, case.document)
-    return f"FAIL  Claude Code {claude_settings_path}{case.failure}"
+    return f"FAIL  Claude Code .claude/settings.json{case.failure}"
 
 
 @pytest.fixture(

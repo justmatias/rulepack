@@ -97,12 +97,14 @@ def find_registration_problems(
         yield problem
 
 
-def diagnose_hook_file(hook_file: HookFile, *, home: Path) -> Iterator[DoctorCheck]:
+def diagnose_hook_file(
+    *, hook_file: HookFile, project: Path, home: Path
+) -> Iterator[DoctorCheck]:
     harness = hook_file.harness
     location = (
-        f"~/{hook_file.path.relative_to(home).as_posix()}"
-        if hook_file.path.is_relative_to(home)
-        else str(hook_file.path)
+        hook_file.path.relative_to(project).as_posix()
+        if hook_file.path.is_relative_to(project)
+        else f"~/{hook_file.path.relative_to(home).as_posix()}"
     )
     if hook_file.error is not None:
         yield DoctorCheck(
@@ -132,7 +134,9 @@ def diagnose_hooks(*, directory: Path, home: Path) -> list[DoctorCheck]:
     hook_files = discover_hook_files(project=project, home=home)
     checks = [diagnose_project(directory)]
     for hook_file in hook_files:
-        checks.extend(diagnose_hook_file(hook_file, home=home))
+        checks.extend(
+            diagnose_hook_file(hook_file=hook_file, project=project, home=home)
+        )
     harnesses = {
         hook_file.harness.name: hook_file.harness
         for hook_file in hook_files
