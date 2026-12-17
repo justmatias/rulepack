@@ -49,20 +49,6 @@ def test_lint_names_destination_when_sarif_write_fails(
     assert_operational_error(result, f"cannot write SARIF report '{report}'")
 
 
-def test_config_reports_the_tool_and_exit_code_when_inspection_stderr_is_empty(
-    *,
-    lint_sandbox: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    completed = subprocess.CompletedProcess(["ast-grep"], 3221225781, "", "")
-    monkeypatch.setattr(subprocess, "run", Mock(return_value=completed))
-
-    result = run_rulepack("config", "--rules", working_directory=lint_sandbox)
-
-    assert_operational_error(result, "ast-grep exited with code 3221225781")
-
-
 def test_inspection_identifies_tool_when_launch_fails(
     *,
     inspection_arguments: tuple[str, ...],

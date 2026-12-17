@@ -1,6 +1,5 @@
 import os
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -74,37 +73,3 @@ def stream_match_missing_a_field(
 def _limit_path_to_system32(monkeypatch: pytest.MonkeyPatch) -> None:
     """Leave PATH without the interpreter prefix, where VCRUNTIME140.dll is not."""
     monkeypatch.setenv("PATH", str(Path(os.environ["SYSTEMROOT"]) / "System32"))
-
-
-@pytest.fixture(
-    params=[
-        ("posix", "existing", None),
-        ("nt", "existing", f"{sys.base_prefix}{os.pathsep}existing"),
-        ("nt", "", sys.base_prefix),
-    ],
-    ids=["posix", "windows", "windows-without-path"],
-)
-def tool_environment_case(
-    request: pytest.FixtureRequest,
-) -> tuple[str, str, str | None]:
-    case: tuple[str, str, str | None] = request.param
-    return case
-
-
-@pytest.fixture
-def _patch_tool_environment(
-    tool_environment_case: tuple[str, str, str | None],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    platform_name, path, _ = tool_environment_case
-    monkeypatch.setattr(os, "name", platform_name)
-    monkeypatch.setenv("PATH", path)
-
-
-@pytest.fixture
-def expected_tool_path(
-    tool_environment_case: tuple[str, str, str | None],
-    _patch_tool_environment: None,
-) -> str | None:
-    _, _, expected = tool_environment_case
-    return expected

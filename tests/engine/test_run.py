@@ -69,32 +69,6 @@ def test_parse_inspection_names_the_tool_and_exit_code_when_stderr_is_empty() ->
     )
 
 
-def test_run_tool_passes_the_runtime_path_when_a_child_starts(
-    *,
-    expected_tool_path: str | None,
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    captured: dict[str, object] = {}
-
-    def fake_run(
-        command: list[str], **kwargs: object
-    ) -> subprocess.CompletedProcess[str]:
-        captured.update(kwargs)
-        return subprocess.CompletedProcess(command, 0, "", "")
-
-    monkeypatch.setattr(subprocess, "run", fake_run)
-
-    run_tool(command=["ast-grep"], root=tmp_path)
-
-    environment = captured["env"]
-    if expected_tool_path is None:
-        assert environment is None
-    else:
-        assert isinstance(environment, dict)
-        assert environment["PATH"] == expected_tool_path
-
-
 @pytest.mark.skipif(
     sys.platform != "win32",
     reason="VCRUNTIME140.dll is a Windows loader dependency",

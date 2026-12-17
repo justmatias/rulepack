@@ -48,14 +48,9 @@ def find_tool(name: str) -> str:
     )
 
 
-def _tool_environment() -> dict[str, str] | None:
-    """Prepend the interpreter prefix to PATH on Windows for VCRUNTIME140.dll."""
-    if os.name != "nt":
-        return None
-    path = os.pathsep.join(
-        part for part in (sys.base_prefix, os.environ.get("PATH")) if part
-    )
-    return {**os.environ, "PATH": path}
+def _build_tool_environment() -> dict[str, str]:
+    """Windows needs VCRUNTIME140.dll from the interpreter prefix on the child PATH."""
+    return {**os.environ, "PATH": f"{sys.base_prefix}{os.pathsep}{os.environ['PATH']}"}
 
 
 def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[str]:
@@ -64,7 +59,7 @@ def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[s
         return subprocess.run(
             command,
             cwd=root,
-            env=_tool_environment(),
+            env=_build_tool_environment(),
             capture_output=True,
             text=True,
             encoding="utf-8",
