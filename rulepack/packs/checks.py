@@ -3,14 +3,11 @@ from pydantic import Field
 from rulepack.config import (
     ConfigError,
     PackOverrides,
-    PackReference,
-    ResolvedConfig,
     StrictModel,
 )
 from rulepack.sgconfig import RuleDocument
 
-from .lock import Lock
-from .sources import Pack, load_packs
+from .catalog import Pack
 
 
 class PackCheck(StrictModel):
@@ -44,11 +41,3 @@ def collect_pack_checks(
             f"pack_overrides: unknown checks: {', '.join(sorted(unknown))}"
         )
     return checks
-
-
-def load_proposed_packs(
-    config: ResolvedConfig, lock: Lock
-) -> dict[PackReference, Pack]:
-    packs = load_packs(config, lock)
-    collect_pack_checks(packs, config.values.pack_overrides)
-    return {pack.reference: pack for pack in packs}

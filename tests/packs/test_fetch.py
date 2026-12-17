@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.config import ConfigError
-from rulepack.packs import fetch
+from rulepack.packs.sources import fetch
 from rulepack.utils.settings import RuntimeSettings
 from tests import read_head_commit, run_git
 

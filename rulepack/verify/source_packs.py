@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from rulepack.config import PackReference
-from rulepack.packs import ALL_PACKS, build_packs, load_source_catalog, resolve_inside
+from rulepack.packs import ALL_PACKS, load_source_catalog, resolve_inside
 from rulepack.sgconfig import RuleDocument, list_rule_yaml, read_rule_documents
 
 EXAMPLE_SIDES = ("valid", "invalid")
@@ -11,8 +11,8 @@ EXAMPLE_SIDES = ("valid", "invalid")
 def check_source_packs(root: Path, *, require_examples: bool) -> list[str]:
     """Load the repo's own packs.toml the way a consumer would, and report problems."""
     catalog = load_source_catalog(root)
-    errors = build_packs(
-        references=[PackReference(source=root.name, name=ALL_PACKS)], catalog=catalog
+    errors = catalog.build_packs(
+        references=[PackReference(source=root.name, name=ALL_PACKS)]
     ).errors
     listed = {
         check for pack in catalog.manifest.packs.values() for check in pack.checks
