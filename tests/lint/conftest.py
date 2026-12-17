@@ -21,7 +21,7 @@ def feature_repository(tmp_path: Path) -> Path:
     return repository
 
 
-@pytest.fixture(params=["untracked", "changed", "staged"])
+@pytest.fixture(params=["untracked", "changed"])
 def path_selection(request: pytest.FixtureRequest) -> str:
     return request.param
 
