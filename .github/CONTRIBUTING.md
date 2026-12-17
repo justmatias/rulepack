@@ -79,3 +79,14 @@ After the merge, the `versioning` job in `ci.yml` runs semantic-release on `main
 The job runs the `python-semantic-release` version pinned in the `release` dependency group of `pyproject.toml` and locked in `uv.lock`. To change it, edit that pin and run `uv lock`; Dependabot opens these bumps as pull requests.
 
 The repository settings these workflows rely on are in [docs/maintaining.md](../docs/maintaining.md).
+
+## Optional AEL trial (#229)
+
+The PR job uses AEL 0.3.0 from the GitHub release. No local install is required.
+To reproduce it with that binary, run `ael --no-daemon check --strict`.
+For an intentional contract change, review the source and test diff before
+running `ael --no-daemon pin` and inspect the changes under `.ael/`.
+CI allows spec edits. To enforce review after adoption, assign owners to
+`/.ael/`, `/.github/workflows/ci.yml` and `/.github/CODEOWNERS` on main,
+require code owner approval and the AEL check in branch protection, and
+verify both block a real PR.

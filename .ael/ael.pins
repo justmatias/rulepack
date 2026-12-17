@@ -1,0 +1,26 @@
+{
+  "entities": {
+    "invariant.packs_built_in_one_place": {
+      "verifier_symbols": {
+        "tests::packs::test_selection::test_add_and_source_lint_report_the_same_error_when_a_listed_pack_cannot_build": {
+          "file": "tests/packs/test_selection.py",
+          "signature_hash": "178f4279eb46b6d6a12bfd96bccf5177be24481c51f8a2af96ef3c7f1ebdd293",
+          "body_hash": "c510f81fe7118fb39ca7f4fde5c4f819cf81dc4cba17856fe0ce1d99ce5098cf"
+        },
+        "tests::packs::test_selection::test_add_preserves_files_when_the_source_cannot_build_the_pack": {
+          "file": "tests/packs/test_selection.py",
+          "signature_hash": "69fe633ce0e2fef2e59a990fc8c90265020782918cd83ed1d09deb9f46f8564c",
+          "body_hash": "a72e6302e1fb0f3cd7f76c91e73d93b9618c123af6bae9c1db12f09ae0b41004"
+        }
+      }
+    },
+    "operation.packs::build_packs": {
+      "signatures": {
+        "rulepack::packs::catalog::building::SourceCatalog::build_packs": {
+          "file": "rulepack/packs/catalog/building.py",
+          "signature_hash": "a70c8059a07cfb51ccba478f78d82148989979673a6eda59c4366ed0879acea2"
+        }
+      }
+    }
+  }
+}

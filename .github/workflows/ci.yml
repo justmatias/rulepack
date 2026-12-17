@@ -128,6 +128,50 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: bash scripts/check_release_owned_files.sh "origin/$BASE_REF"
 
+  ael:
+    name: AEL check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install AEL 0.3.0
+        run: |
+          version="0.3.0"
+          asset="ael-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL -o "$asset" "https://github.com/0xff-ai/ael/releases/download/v${version}/${asset}"
+          curl -fsSL -o SHA256SUMS "https://github.com/0xff-ai/ael/releases/download/v${version}/SHA256SUMS"
+          grep " ${asset}$" SHA256SUMS | sha256sum -c -
+          install_dir="$RUNNER_TEMP/ael"
+          mkdir -p "$install_dir"
+          tar -xzf "$asset" -C "$install_dir"
+          echo "$install_dir" >> "$GITHUB_PATH"
+          "$install_dir/ael" --version
+
+      - name: Resolve the merge base
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          if ! target=$(git merge-base "origin/$BASE_REF" HEAD); then
+            echo "::error::Cannot resolve the merge base of HEAD and origin/$BASE_REF"
+            exit 1
+          fi
+          echo "TARGET=$target" >> "$GITHUB_ENV"
+
+      - name: Check the code against .ael/
+        run: ael --no-daemon check --allow-spec-edit --strict --base "$TARGET"
+
+      - name: Summarize the spec changes
+        if: ${{ !cancelled() && env.TARGET != '' }}
+        run: |
+          if git cat-file -e "$TARGET:.ael/system.k" 2>/dev/null; then
+            ael --no-daemon diff --base "$TARGET" HEAD | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Initial AEL baseline. No spec on the target branch." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   tests:
     name: Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
