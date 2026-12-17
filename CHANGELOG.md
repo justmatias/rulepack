@@ -2,6 +2,88 @@
 
 <!-- version list -->
 
+## v0.37.0 (2026-12-17)
+
+### Bug Fixes
+
+- **cli**: Name command registry test with a when clause
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+- **lint**: Satisfy pylint in scan step and rename inspection tests
+  ([#505](https://github.com/justmatias/rulepack/pull/505),
+  [`181d997`](https://github.com/justmatias/rulepack/commit/181d9972810eca4c4f8e48bbd39b1a44285c9507))
+
+### Chores
+
+- Drop redundant EditorConfig file ([#502](https://github.com/justmatias/rulepack/pull/502),
+  [`94033a0`](https://github.com/justmatias/rulepack/commit/94033a0c6e280d2cd2470ee6fe5222566bb6e2cc))
+
+### Code Style
+
+- **init**: Ruff-format InitPlan return in init.py
+  ([#505](https://github.com/justmatias/rulepack/pull/505),
+  [`181d997`](https://github.com/justmatias/rulepack/commit/181d9972810eca4c4f8e48bbd39b1a44285c9507))
+
+### Features
+
+- **cli**: Move pack validation out of consumer workflows
+  ([#503](https://github.com/justmatias/rulepack/pull/503),
+  [`dbc0bc7`](https://github.com/justmatias/rulepack/commit/dbc0bc72296aec50218397a54eb78ee2ee05441b))
+
+- **init**: Limit initialization to Rulepack scaffolding
+  ([#501](https://github.com/justmatias/rulepack/pull/501),
+  [`03a0856`](https://github.com/justmatias/rulepack/commit/03a0856528a82962f12bed8b1b6d4bd7c50c40f8))
+
+### Refactoring
+
+- **cli**: Move commands into a commands subpackage
+  ([#506](https://github.com/justmatias/rulepack/pull/506),
+  [`d525035`](https://github.com/justmatias/rulepack/commit/d5250354c465adebd448d79dd4e19ebfabef1847))
+
+- **cli**: Stop commands importing the dispatcher
+  ([#506](https://github.com/justmatias/rulepack/pull/506),
+  [`d525035`](https://github.com/justmatias/rulepack/commit/d5250354c465adebd448d79dd4e19ebfabef1847))
+
+- **config**: Move personal rule discovery into config
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+- **engine**: Hide subprocess output and parse inspection in engine
+  ([#505](https://github.com/justmatias/rulepack/pull/505),
+  [`181d997`](https://github.com/justmatias/rulepack/commit/181d9972810eca4c4f8e48bbd39b1a44285c9507))
+
+- **init**: Merge init package into a single module
+  ([#504](https://github.com/justmatias/rulepack/pull/504),
+  [`6ecd86c`](https://github.com/justmatias/rulepack/commit/6ecd86cddc831797e8c79cfb6b0407296342788f))
+
+- **rules**: Keep pack overrides on the rule selection
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+- **rules**: Narrow the rules package to combining checks
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+- **rules**: Open the lint sgconfig in one function
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+- **sgconfig**: Read a config's rule folders through Sgconfig
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+- **verify**: Move pack rule test reading out of rules
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+### Testing
+
+- **init**: Simplify the empty configuration assertion
+  ([#501](https://github.com/justmatias/rulepack/pull/501),
+  [`03a0856`](https://github.com/justmatias/rulepack/commit/03a0856528a82962f12bed8b1b6d4bd7c50c40f8))
+
+
 ## v0.36.2 (2026-12-17)
 
 ### Bug Fixes
