@@ -18,7 +18,7 @@ For a new command, add a module to [cli/commands](rulepack/cli/commands/) and
 register it in [COMMANDS](rulepack/cli/dispatcher.py). Flags and output shared
 by several commands live beside the dispatcher in [cli](rulepack/cli/).
 The console entry point calls `rulepack.cli:main`. The dispatcher parses the
-first argument, imports the selected module and passes the remaining arguments
+first argument, looks up the selected module and passes the remaining arguments
 to its `main`. Keep argument parsing and presentation there. Put reusable
 behavior in the feature package so callers can use it without importing the CLI.
 
