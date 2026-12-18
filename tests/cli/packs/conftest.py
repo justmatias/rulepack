@@ -194,7 +194,7 @@ def toml_input(
 def toml_field(toml_input: Path) -> str:
     """A top-level field of `toml_input` that must not be an integer."""
     return {
-        ".rulepack.toml": "checks_dir",
+        ".rulepack.toml": "packs",
         "rulepack.lock": "sources",
         "packs.toml": "private",
     }[toml_input.name]

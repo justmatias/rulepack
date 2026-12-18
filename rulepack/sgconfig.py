@@ -217,15 +217,11 @@ class ChecksRoot(BaseModel):
 
 
 def load_checks_root(
-    *,
-    checks_dir: Path,
-    configured: bool,
-    resolve_sgconfig: Callable[[Path], Path] | None = None,
+    *, checks_dir: Path, resolve_sgconfig: Callable[[Path], Path] | None = None
 ) -> ChecksRoot:
     """Prefer sgconfig.yml, falling back to rules/ and optional rule-tests/.
 
     Resolve a source's sgconfig path before reading it to enforce containment.
-    A configured directory without either sgconfig.yml or rules/ is an error.
     """
     path = checks_dir / "sgconfig.yml"
     if path.is_file():
@@ -234,12 +230,7 @@ def load_checks_root(
         return ChecksRoot(sgconfig_path=path, sgconfig=read_sgconfig(path))
     rules = checks_dir / "rules"
     if not rules.is_dir():
-        if not configured:
-            return ChecksRoot(sgconfig_path=None, sgconfig=None)
-        raise ConfigError(
-            f"no checks at {rules} (fix checks_dir in .rulepack.toml, or add "
-            "the folder)"
-        )
+        return ChecksRoot(sgconfig_path=None, sgconfig=None)
     sgconfig = Sgconfig(rule_directories=[rules])
     tests = checks_dir / "rule-tests"
     if tests.is_dir():

@@ -12,7 +12,7 @@ from rulepack.cli.commands import init as init_cli
 from .helpers import read_tree
 
 
-def test_init_writes_only_an_empty_config_when_checks_dir_is_not_given(
+def test_init_writes_only_an_empty_config_when_local_checks_is_not_given(
     run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     assert not read_tree(git_repository)
@@ -23,27 +23,20 @@ def test_init_writes_only_an_empty_config_when_checks_dir_is_not_given(
     assert not tomllib.loads((git_repository / ".rulepack.toml").read_text())
 
 
-def test_init_creates_only_the_rules_folder_when_checks_dir_is_given(
+def test_init_creates_the_lint_rules_folder_and_an_empty_config_when_local_checks_is_given(
     run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
-    completed = run_init("--yes", "--checks-dir", "lint")
+    assert not read_tree(git_repository)
+
+    completed = run_init("--yes", "--local-checks")
 
     assert completed.returncode == 0, completed.stderr
     assert sorted(read_tree(git_repository)) == [
         ".rulepack.toml",
         "lint/rules/.gitkeep",
     ]
+    assert not tomllib.loads((git_repository / ".rulepack.toml").read_text())
     assert "lint: running" not in completed.stderr
-
-
-def test_init_writes_checks_folder_to_config_when_it_is_given(
-    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
-) -> None:
-    run_init("--yes", "--checks-dir", "checks")
-
-    config = (git_repository / ".rulepack.toml").read_text(encoding="utf-8")
-    assert 'checks_dir = "checks"' in config
-    assert (git_repository / "checks" / "rules").is_dir()
 
 
 def test_init_writes_config_when_only_an_ast_grep_layout_exists(
@@ -68,10 +61,10 @@ def test_init_writes_config_when_only_an_ast_grep_layout_exists(
 def test_init_changes_nothing_when_run_twice(
     run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
-    run_init("--yes", "--checks-dir", "lint")
+    run_init("--yes", "--local-checks")
     before = read_tree(git_repository)
 
-    completed = run_init("--yes", "--checks-dir", "lint")
+    completed = run_init("--yes", "--local-checks")
 
     assert read_tree(git_repository) == before
     assert "nothing to write" in completed.stderr
@@ -82,7 +75,7 @@ def test_init_writes_the_root_layout_when_run_below_a_nested_config(
 ) -> None:
     nested = git_repository / "nested"
     nested.mkdir()
-    (nested / ".rulepack.toml").write_text('checks_dir = "missing"\n', encoding="utf-8")
+    (nested / ".rulepack.toml").write_text("packs = []\n", encoding="utf-8")
 
     completed = run_rulepack("init", "--yes", working_directory=nested)
 
@@ -128,7 +121,7 @@ def test_init_uses_normal_file_mode_when_creating_config(
 def test_init_writes_nothing_when_dry_run_is_set(
     run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
-    completed = run_init("--dry-run", "--checks-dir", "lint")
+    completed = run_init("--dry-run", "--local-checks")
 
     assert completed.returncode == 0
     assert read_tree(git_repository) == {}
@@ -156,13 +149,11 @@ def test_init_writes_the_plan_when_confirmed(
 def test_init_leaves_layout_as_it_is_when_config_exists(
     run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
-    (git_repository / ".rulepack.toml").write_text('checks_dir = "checks"\n')
+    (git_repository / ".rulepack.toml").write_text("packs = []\n")
 
-    completed = run_init("--yes", "--checks-dir", "lint")
+    completed = run_init("--yes", "--local-checks")
 
-    assert (git_repository / ".rulepack.toml").read_text() == (
-        'checks_dir = "checks"\n'
-    )
+    assert (git_repository / ".rulepack.toml").read_text() == "packs = []\n"
     assert not (git_repository / "lint").exists()
     assert "already exists" in completed.stderr
 
@@ -178,16 +169,6 @@ def test_init_writes_only_config_when_terminal_user_confirms(
     assert list(read_tree(git_repository)) == [".rulepack.toml"]
 
 
-def test_init_rejects_the_checks_dir_when_it_is_outside_the_repo(
-    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
-) -> None:
-    completed = run_init("--yes", "--checks-dir", "../lint")
-
-    assert completed.returncode == 2
-    assert "must be a folder inside the repo" in completed.stderr
-    assert read_tree(git_repository) == {}
-
-
 def test_init_preserves_placeholder_when_rules_folder_already_exists(
     run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
@@ -197,7 +178,7 @@ def test_init_preserves_placeholder_when_rules_folder_already_exists(
     before = read_tree(git_repository)
     assert before == {"lint/rules/.gitkeep": "keep"}
 
-    completed = run_init("--yes", "--checks-dir", "lint")
+    completed = run_init("--yes", "--local-checks")
 
     assert completed.returncode == 0, completed.stderr
     assert placeholder.read_text(encoding="utf-8") == "keep"

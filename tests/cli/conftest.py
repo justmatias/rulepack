@@ -85,16 +85,6 @@ def sample_error_file(sample_repository: Path) -> Path:
 
 
 @pytest.fixture
-def _move_checks_to_custom_folder(lint_sandbox: Path) -> None:
-    (lint_sandbox / "lint").rename(lint_sandbox / "checks")
-    config = lint_sandbox / ".rulepack.toml"
-    config.write_text(
-        'checks_dir = "checks"\n' + config.read_text(encoding="utf-8"),
-        encoding="utf-8",
-    )
-
-
-@pytest.fixture
 def user_home(tmp_path: Path) -> Path:
     return tmp_path / "home"
 

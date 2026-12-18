@@ -87,10 +87,7 @@ def plan_sgconfig(
 ) -> SgconfigPlan:
     """Select the rules, and the files a temporary config needs, without writing it."""
     needs_temporary_config = bool(packs) or user_rules is not None
-    local = load_checks_root(
-        checks_dir=config.values.checks_dir,
-        configured=config.origins["checks_dir"] != "default",
-    )
+    local = load_checks_root(checks_dir=config.checks_dir)
     sgconfig = local.sgconfig or Sgconfig()
     # With no packs or user rules, ast-grep reads the rule files itself and skips
     # any its `.ignore` lists, so a file only it can skip must not fail here.

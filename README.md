@@ -85,7 +85,7 @@ pip install rulepack
 **Repo-only checks (no shared source yet):**
 
 ```bash
-rulepack init --checks-dir lint
+rulepack init --local-checks
 ```
 
 This creates `lint/rules/` for checks that only this repository needs. See [Write checks for your repo](https://rulepack.vercel.app/own-checks/) or [Write a pack](https://rulepack.vercel.app/writing-a-pack/).
@@ -98,7 +98,6 @@ A repository can combine shared packs with repo-local checks in `.rulepack.toml`
 
 ```toml
 packs = ["team/python-core"]
-checks_dir = "lint"
 
 [sources.team]
 git = "https://github.com/your-org/rules"
@@ -175,7 +174,7 @@ rulepack layers repo-local checks, pack overrides, selected packs, and optional 
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
-│  Repo-local checks   <checks_dir>/rules/ (default: lint/rules/)            │
+│  Repo-local checks   lint/rules/                                           │
 │  Repo-specific ast-grep rules; replaces a pack check with the same ID      │
 └────────────────────────────────────────────────────────────────────────────┘
 ┌────────────────────────────────────────────────────────────────────────────┐
@@ -198,8 +197,8 @@ rulepack layers repo-local checks, pack overrides, selected packs, and optional 
 
 | Concept | Files / Syntax | Role |
 | --- | --- | --- |
-| **Check** | `<checks_dir>/rules/*.yml` | An ast-grep YAML rule with an `id` that matches a code pattern and reports a diagnostic. |
-| **Rule test** | `<checks_dir>/rule-tests/*.yml` | A YAML test file listing `valid` and `invalid` snippets for a check's `id`. |
+| **Check** | `lint/rules/*.yml` | An ast-grep YAML rule with an `id` that matches a code pattern and reports a diagnostic. |
+| **Rule test** | `lint/rule-tests/*.yml` | A YAML test file listing `valid` and `invalid` snippets for a check's `id`. |
 | **Pack** | `packs.toml` (`[packs.<name>]`) | A named list of check IDs published by a source. |
 | **Source** | `.rulepack.toml` (`[sources.<name>]`) | A Git repository (`git` + `ref`) or local folder (`path`) that publishes packs. |
 | **Lock** | `rulepack.lock` | Pins each Git source to the exact commit SHA its `ref` resolved to. |
@@ -226,7 +225,7 @@ rulepack enforces only what ast-grep can express and statically scan:
 
 ## Language support
 
-rulepack runs on [ast-grep](https://ast-grep.github.io/) (bundled via `ast-grep-cli`), so it supports every language ast-grep supports out of the box—including **Python**, **TypeScript / JavaScript**, **Rust**, **Go**, **C / C++**, **Java**, **Kotlin**, **Swift**, **C#**, **Ruby**, **Bash**, **HTML**, **CSS**, **YAML**, and **JSON**—plus `customLanguages` when configured in `<checks_dir>/sgconfig.yml`.
+rulepack runs on [ast-grep](https://ast-grep.github.io/) (bundled via `ast-grep-cli`), so it supports every language ast-grep supports out of the box—including **Python**, **TypeScript / JavaScript**, **Rust**, **Go**, **C / C++**, **Java**, **Kotlin**, **Swift**, **C#**, **Ruby**, **Bash**, **HTML**, **CSS**, **YAML**, and **JSON**—plus `customLanguages` when configured in `lint/sgconfig.yml`.
 
 Set `[scan].extensions` in `.rulepack.toml` to restrict targeted scans (`--changed`, `--files`, and agent hooks) to specific file extensions.
 

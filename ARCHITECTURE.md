@@ -94,7 +94,7 @@ validation, previous-pin diffs and
 
 1. [The init command](rulepack/cli/commands/init.py) passes explicit options to
    [build_plan](rulepack/init/plan.py). A new layout includes a config and,
-   with `--checks-dir`, a placeholder in the rules folder.
+   with `--local-checks`, a placeholder in `lint/rules/`.
 2. The CLI shows the plan and stops on a dry run, no changes or a declined prompt.
 3. `InitPlan.apply` writes the planned files atomically, then selects packs and
    locks requested sources. Lint is a separate command.

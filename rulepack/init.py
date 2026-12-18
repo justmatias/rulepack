@@ -7,6 +7,7 @@ import tomlkit
 from pydantic import Field
 
 from rulepack.config import (
+    CHECKS_DIR_NAME,
     CONFIG_FILE_NAME,
     ConfigError,
     GitSource,
@@ -51,7 +52,7 @@ class PlannedFile(StrictModel):
 class InitOptions(StrictModel):
     sources: list[SourceArgument] = Field(description="The --source arguments.")
     packs: list[PackReference] = Field(description="The --pack arguments.")
-    checks_dir: str | None = Field(description="Local checks folder to scaffold.")
+    local_checks: bool = Field(description="Scaffold the local checks folder.")
 
 
 class InitPlan(StrictModel):
@@ -75,7 +76,7 @@ class InitPlan(StrictModel):
         else:
             sources = [] if options.packs else options.sources
             files = cls._plan_layout(
-                root=root, checks_dir=options.checks_dir, sources=sources
+                root=root, local_checks=options.local_checks, sources=sources
             )
         return cls(root=root, files=files, packs=options.packs, sources=options.sources)
 
@@ -98,23 +99,20 @@ class InitPlan(StrictModel):
         cls,
         *,
         root: Path,
-        checks_dir: str | None,
+        local_checks: bool,
         sources: list[SourceArgument],
     ) -> list[PlannedFile]:
         """The config, plus a local checks folder when the repo keeps its own checks."""
-        local_checks = tomlkit.dumps({"checks_dir": checks_dir}) if checks_dir else ""
         config = PlannedFile.for_new_file(
             root / CONFIG_FILE_NAME,
             "# Run rulepack config to see the resolved settings.\n"
-            + local_checks
             + cls._render_sources(sources),
         )
-        if checks_dir is None:
+        if not local_checks:
             return [config]
-        checks = root / checks_dir
         return [
             config,
-            PlannedFile.for_new_file(checks / "rules" / ".gitkeep", ""),
+            PlannedFile.for_new_file(root / CHECKS_DIR_NAME / "rules" / ".gitkeep", ""),
         ]
 
     @staticmethod
