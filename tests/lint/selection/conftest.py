@@ -60,14 +60,10 @@ def nested_project(feature_repository: Path, commit: Callable[..., None]) -> Pat
 
 @pytest.fixture
 def _change_nested_project(nested_project: Path) -> None:
-    """Add an untracked file, an index-only file and changes the scan leaves out."""
+    """Add an untracked file and changes the scan leaves out."""
     (nested_project / "untracked.py").write_text("x = 1\n", encoding="utf-8")
     (nested_project / "notes.txt").write_text("notes\n", encoding="utf-8")
     (nested_project.parent / "outside.py").write_text("x = 1\n", encoding="utf-8")
-    index_only = nested_project / "index_only.py"
-    index_only.write_text("x = 1\n", encoding="utf-8")
-    run_git(nested_project, "add", index_only.name)
-    index_only.unlink()
 
 
 @pytest.fixture(
@@ -76,9 +72,8 @@ def _change_nested_project(nested_project: Path) -> None:
         ({"files": []}, []),
         ({"files": ["kept.py", "missing.py", "notes.txt"]}, ["kept.py"]),
         ({"changed": True, "base_ref": "HEAD"}, ["untracked.py"]),
-        ({"staged": True}, ["index_only.py"]),
     ],
-    ids=["full", "empty", "explicit", "changed", "staged"],
+    ids=["full", "empty", "explicit", "changed"],
 )
 def scan_selection_case(
     request: pytest.FixtureRequest, nested_project: Path
@@ -98,10 +93,3 @@ def project_without_git(tmp_path: Path) -> Path:
     (project / ".rulepack.toml").write_text("", encoding="utf-8")
     (project / "a.py").write_text("x = 1\n", encoding="utf-8")
     return project
-
-
-@pytest.fixture(params=[{"changed": True}, {"staged": True}], ids=["changed", "staged"])
-def git_selection_mode(request: pytest.FixtureRequest) -> dict[str, Any]:
-    """select_scan arguments for a mode that reads Git."""
-    mode: dict[str, Any] = request.param
-    return mode

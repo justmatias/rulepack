@@ -4,7 +4,6 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock
 
 import pytest
 
@@ -21,18 +20,14 @@ def _set_ascii_terminal_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
     params=[
         ((), True, ["local.py"]),
         (("--changed",), True, ["local.py"]),
-        (("--changed", "--staged"), True, ["local.py"]),
         (("--files", "../b/other.py"), True, [str(Path("../b/other.py"))]),
         (("--changed",), False, []),
-        (("--changed", "--staged"), False, []),
     ],
     ids=[
         "full",
         "changed",
-        "staged",
         "explicit-sibling",
         "changed-sibling-only",
-        "staged-sibling-only",
     ],
 )
 def nested_scan_case(
@@ -47,8 +42,8 @@ def sample_warning_file(sample_repository: Path) -> Path:
 
 
 @pytest.fixture(
-    params=[(), ("--staged",), ("--base-ref", "HEAD~1")],
-    ids=["changed", "staged", "committed"],
+    params=[(), ("--base-ref", "HEAD~1")],
+    ids=["changed", "committed"],
 )
 def scan_type_change(
     *,
@@ -262,45 +257,3 @@ def missing_input_destination(request: pytest.FixtureRequest) -> str:
     """A SARIF destination where lint would later read a lock file or a rule."""
     destination: str = request.param
     return destination
-
-
-@pytest.fixture
-def _stage_warning_then_clean_working_copy(
-    lint_sandbox: Path, sample_warning_file: Path
-) -> None:
-    """Stage a file with a warning, then remove the warning from the working copy."""
-    target = lint_sandbox / "valid" / "staged.py"
-    shutil.copy(sample_warning_file, target)
-    run_git(lint_sandbox, "add", "valid/staged.py")
-    target.write_text("x = 1\n", encoding="utf-8")
-
-
-@pytest.fixture(
-    params=[
-        ("--changed", "--staged", "--base-ref", "missing-ref"),
-        ("--changed", "--base-ref", "missing-ref", "--staged"),
-    ],
-    ids=["staged-first", "base-ref-first"],
-)
-def staged_and_base_ref_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
-    arguments: tuple[str, ...] = request.param
-    return arguments
-
-
-@pytest.fixture
-def _stage_two_warning_files(lint_sandbox: Path, sample_warning_file: Path) -> None:
-    for name in ("first.py", "second.py"):
-        shutil.copy(sample_warning_file, lint_sandbox / "valid" / name)
-    run_git(lint_sandbox, "add", "valid")
-
-
-@pytest.fixture
-def subprocess_run_spy() -> Mock:
-    return Mock(wraps=subprocess.run)
-
-
-@pytest.fixture
-def _spy_on_subprocess_run(
-    subprocess_run_spy: Mock, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(subprocess, "run", subprocess_run_spy)

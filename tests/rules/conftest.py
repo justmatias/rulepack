@@ -31,11 +31,6 @@ def _write_sgconfig_without_test_directory(
     )
 
 
-@pytest.fixture(params=["added.py", "before\u2028after.py"])
-def staged_filename(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
 @pytest.fixture(
     params=[
         lambda text: text.replace("id: sample-error\n", ""),

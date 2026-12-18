@@ -3,15 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.lint.selection import (
-    ChangedFilesError,
-    list_changed_files,
-    read_staged_blobs,
-)
+from rulepack.lint.selection import ChangedFilesError, list_changed_files
 from tests import list_relative_names, point_origin_head_at, run_git
 
 
-def test_lists_committed_uncommitted_and_untracked_files_when_not_staged(
+def test_lists_committed_uncommitted_and_untracked_files_when_each_kind_exists(
     feature_repository: Path, commit: Callable[..., None]
 ) -> None:
     (feature_repository / "a.py").write_text("x = 2\n", encoding="utf-8")
@@ -48,18 +44,6 @@ def test_lists_new_name_when_file_was_renamed(
     assert list_relative_names(changed, feature_repository) == ["renamed.py"]
 
 
-def test_reads_only_staged_files_when_others_are_modified(
-    feature_repository: Path,
-) -> None:
-    (feature_repository / "a.py").write_text("x = 2\n", encoding="utf-8")
-    (feature_repository / "b.py").write_text("x = 3\n", encoding="utf-8")
-    run_git(feature_repository, "add", "a.py")
-
-    staged = read_staged_blobs(feature_repository)
-
-    assert list_relative_names(list(staged), feature_repository) == ["a.py"]
-
-
 def test_fails_when_explicit_base_ref_is_missing(feature_repository: Path) -> None:
     with pytest.raises(ChangedFilesError, match="does not exist"):
         list_changed_files(root=feature_repository, base_ref="origin/missing")
@@ -77,15 +61,6 @@ def test_lists_non_ascii_paths_when_git_quotes_paths(
     assert list_changed_files(root=feature_repository) == [path]
 
 
-def test_reads_non_ascii_paths_when_git_quotes_paths(feature_repository: Path) -> None:
-    path = feature_repository / "café.py"
-    path.write_text("x = 2\n", encoding="utf-8")
-    run_git(feature_repository, "config", "core.quotePath", "true")
-    run_git(feature_repository, "add", "--", path.name)
-
-    assert list(read_staged_blobs(feature_repository)) == [path]
-
-
 def test_falls_back_to_local_branch_when_default_base_ref_is_missing(
     feature_repository: Path, commit: Callable[..., None]
 ) -> None:
@@ -99,19 +74,7 @@ def test_falls_back_to_local_branch_when_default_base_ref_is_missing(
 
 def test_fails_when_the_folder_is_not_a_git_repository(tmp_path: Path) -> None:
     with pytest.raises(ChangedFilesError, match=r"git diff .* failed"):
-        read_staged_blobs(tmp_path)
-
-
-def test_leaves_out_a_staged_entry_when_it_is_a_symlink(
-    feature_repository: Path,
-) -> None:
-    blob = run_git(feature_repository, "rev-parse", "HEAD:a.py").strip()
-    run_git(
-        feature_repository, "update-index", "--add", "--cacheinfo",
-        f"120000,{blob},link.py",
-    )  # fmt: skip
-
-    assert not read_staged_blobs(feature_repository)
+        list_changed_files(root=tmp_path)
 
 
 @pytest.mark.usefixtures("_commit_unrelated_history")
