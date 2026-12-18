@@ -166,7 +166,6 @@ def test_lint_scans_with_a_path_source_when_the_folder_is_not_a_git_repo(
     assert not (path_consumer / "rulepack.lock").exists()
 
 
-@pytest.mark.usefixtures("_require_examples")
 def test_source_validation_passes_when_rule_test_links_to_sibling_dir(
     *,
     source_work: Path,
@@ -189,7 +188,7 @@ def test_source_validation_passes_when_rule_test_links_to_sibling_dir(
     assert json.loads(source_result.stdout)["packs"]["findings"] == []
 
 
-@pytest.mark.usefixtures("_link_rule_test_outside", "_require_examples")
+@pytest.mark.usefixtures("_link_rule_test_outside")
 def test_source_validation_fails_when_rule_test_links_outside_source(
     *,
     source_work: Path,

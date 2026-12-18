@@ -8,7 +8,7 @@ from rulepack.sgconfig import RuleDocument, list_rule_yaml, read_rule_documents
 EXAMPLE_SIDES = ("valid", "invalid")
 
 
-def check_source_packs(root: Path, *, require_examples: bool) -> list[str]:
+def check_source_packs(root: Path) -> list[str]:
     """Load the repo's own packs.toml the way a consumer would, and report problems."""
     catalog = load_source_catalog(root)
     errors = catalog.build_packs(
@@ -22,15 +22,14 @@ def check_source_packs(root: Path, *, require_examples: bool) -> list[str]:
         f"check {check!r} is in no pack; list it in a pack or in `private`"
         for check in sorted(unlisted)
     )
-    if require_examples:
-        exported = listed & catalog.discovered.checks.keys()
-        errors.extend(
-            find_missing_examples(
-                root=root,
-                test_directories=catalog.discovered.test_directories,
-                exported=exported,
-            )
+    exported = listed & catalog.discovered.checks.keys()
+    errors.extend(
+        find_missing_examples(
+            root=root,
+            test_directories=catalog.discovered.test_directories,
+            exported=exported,
         )
+    )
     return errors
 
 

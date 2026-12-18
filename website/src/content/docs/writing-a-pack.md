@@ -13,14 +13,7 @@ checks = ["no-bare-except"]
 
 Put YAML rule tests in `lint/rule-tests/` and match each test's `id` to its check. Run [the local rule tests](/own-checks/#test-it) with ast-grep and `rulepack packs validate` in the source repository to check the manifest.
 
-To require tests for every check you ship, set this in the source repository's `.rulepack.toml`:
-
-```toml
-[source_lint]
-require_examples = true
-```
-
-`rulepack packs validate` then fails for each check a pack lists that has no `valid` or no `invalid` example. Examples count across every test file and YAML document with the check's `id`, so a check's cases can be split across files. Checks listed only in `private` need none, and consumers never run this check. See the [pack source reference](/reference/#pack-sources) for custom paths and private checks.
+`rulepack packs validate` fails for each check a pack lists that has no `valid` or no `invalid` example. Examples count across every test file and YAML document with the check's `id`, so a check's cases can be split across files. Checks listed only in `private` need none, and consumers never run this check. See the [pack source reference](/reference/#pack-sources) for custom paths and private checks.
 
 To try the source from a consumer repository, add it to `.rulepack.toml` and select a pack.
 

@@ -76,7 +76,7 @@ Lint runs one step, `scan`: `ast-grep scan` with the repo's checks and the selec
 rulepack packs validate [--json]
 ```
 
-Run this in a pack source. Validation fails if `packs.toml` is missing, a listed check is missing, or a check belongs to neither a pack nor `private`. With `[source_lint].require_examples`, each exported check needs both valid and invalid examples. Validation reads the examples without executing them.
+Run this in a pack source. Validation fails if `packs.toml` is missing, a listed check is missing, or a check belongs to neither a pack nor `private`. Each exported check needs both valid and invalid examples. Validation reads the examples without executing them.
 
 The command exits 0 on success and 1 on validation failure. `--json` returns a `packs` object with `ok`, `skipped` and `findings`.
 
@@ -103,9 +103,6 @@ severity = {}                    # check ID = "error" | "warning" | "info" | "hi
 [scan]
 exclude = []                     # globs every scan skips
 extensions = [".py"]             # optional filter for --changed, --files and hooks
-
-[source_lint]
-require_examples = false         # with a packs.toml: every check a pack lists needs a valid and an invalid example
 
 [hooks]
 timeout = 10.0                   # seconds per agent hook run
