@@ -7,6 +7,7 @@ rule:
   not:
     inside:
       stopBy: end
-      pattern: |-
-        def build_packs($$$PARAMS):
-            $$$BODY
+      kind: function_definition
+      has:
+        field: name
+        regex: ^build_packs$
