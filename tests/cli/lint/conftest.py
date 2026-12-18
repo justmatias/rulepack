@@ -332,13 +332,6 @@ def staged_and_base_ref_arguments(request: pytest.FixtureRequest) -> tuple[str, 
 
 
 @pytest.fixture
-def _configure_missing_default_base_ref(lint_sandbox: Path) -> None:
-    (lint_sandbox / ".rulepack.toml").write_text(
-        '[changed]\nbase_ref = "missing-ref"\n', encoding="utf-8"
-    )
-
-
-@pytest.fixture
 def _stage_two_warning_files(lint_sandbox: Path, sample_warning_file: Path) -> None:
     for name in ("first.py", "second.py"):
         shutil.copy(sample_warning_file, lint_sandbox / "valid" / name)

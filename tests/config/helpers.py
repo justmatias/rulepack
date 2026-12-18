@@ -57,6 +57,5 @@ PROJECT_CONFIGS = st.fixed_dictionaries(
                 "timeout": st.floats(min_value=0.001, max_value=1e9),
             },
         ),
-        "changed": st.fixed_dictionaries({}, optional={"base_ref": TEXT}),
     },
 )
