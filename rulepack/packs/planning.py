@@ -120,25 +120,9 @@ def plan_source_lock(
     )
 
 
-def plan_source_updates(*, config: ResolvedConfig, names: list[str]) -> PlannedLock:
-    """Plan re-resolving the named git sources, or every git source when none is named."""
-    return plan_source_lock(
-        config=config,
-        update=set(select_git_sources(config, names)),
-        selected_only=bool(names),
-    )
-
-
 def lock_project_sources(*, config: ResolvedConfig) -> Lock:
     """Resolve, validate, and write the lock file; return the written lock."""
     planned = plan_source_lock(config=config, update=set(), selected_only=False)
-    write_lock(config.lock_file, planned.lock)
-    return planned.lock
-
-
-def update_project_sources(*, config: ResolvedConfig, names: list[str]) -> Lock:
-    """Re-resolve, validate, and write the named (or all) git sources' pins."""
-    planned = plan_source_updates(config=config, names=names)
     write_lock(config.lock_file, planned.lock)
     return planned.lock
 

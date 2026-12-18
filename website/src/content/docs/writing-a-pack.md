@@ -26,4 +26,4 @@ path = "../shared-rules"
 
 Run `rulepack packs list` to confirm the pack is visible, then run `rulepack lint`. To share the pack, push the source to git and have consumers configure its URL and ref. See [Pack sources and the lockfile](/packs/) for pinning and upgrades.
 
-If an old pin contains an invalid ID and blocks a preview, set the source's `ref` to a corrected version and run `rulepack packs update <source>` to refresh the pin.
+If an old pin contains an invalid ID and blocks a preview, set the source's `ref` to a corrected version and run `rulepack packs lock` to refresh the pin.

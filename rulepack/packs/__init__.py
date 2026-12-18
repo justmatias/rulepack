@@ -7,12 +7,7 @@ from .catalog import (
 )
 from .checks import PackCheck, collect_pack_checks
 from .loading import group_selected_packs, load_packs
-from .planning import (
-    describe_configured_sources,
-    lock_project_sources,
-    update_project_sources,
-)
-from .preview import preview_source_updates
+from .planning import describe_configured_sources, lock_project_sources
 from .selection import add_packs, remove_packs
 from .sources import (
     Lock,
@@ -44,11 +39,9 @@ __all__ = [
     "load_packs",
     "load_source_catalog",
     "lock_project_sources",
-    "preview_source_updates",
     "read_lock",
     "remove_packs",
     "resolve_inside",
-    "update_project_sources",
     "upgrade_sources",
     "write_lock",
 ]

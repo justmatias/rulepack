@@ -9,31 +9,6 @@ from tests import publish_source, read_head_commit, run_git
 from tests.packs.helpers import UnbuildablePack, append_git_sources
 
 
-@pytest.fixture(
-    params=[([], {"other"}), ([], {"team", "other"}), (["team"], set())],
-    ids=["remove-one", "remove-all", "named-update"],
-)
-def update_case(request: pytest.FixtureRequest) -> tuple[list[str], set[str]]:
-    return request.param
-
-
-@pytest.fixture
-def _lock_two_sources(
-    *,
-    consumer: Path,
-    source_url: str,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    config = consumer / ".rulepack.toml"
-    original = config.read_text()
-    config.write_text(
-        original + f'\n[sources.other]\ngit = "{source_url}"\nref = "main"\n'
-    )
-    pinned = run_rulepack("packs", "lock", working_directory=consumer)
-    assert pinned.returncode == 0, pinned.stderr
-    config.write_text(original)
-
-
 @pytest.fixture
 def _evict_cached_source(
     *,
@@ -82,21 +57,8 @@ def _write_tag_object_to_lock(
     )
 
 
-@pytest.fixture(
-    params=[["update"], ["update", "--dry-run"], ["upgrade"], ["upgrade", "--dry-run"]],
-    ids=" ".join,
-)
+@pytest.fixture(params=[["upgrade"], ["upgrade", "--dry-run"]], ids=" ".join)
 def pin_moving_arguments(request: pytest.FixtureRequest) -> list[str]:
-    return request.param
-
-
-@pytest.fixture(params=[["team"], ["--dry-run", "team"]], ids=" ".join)
-def named_update_arguments(request: pytest.FixtureRequest) -> list[str]:
-    return request.param
-
-
-@pytest.fixture(params=[["other"], ["--dry-run", "other"]], ids=" ".join)
-def unknown_source_update_arguments(request: pytest.FixtureRequest) -> list[str]:
     return request.param
 
 
@@ -145,14 +107,12 @@ def unbuildable_pin(
     return pin_manifest(unbuildable_pack.manifest)
 
 
-@pytest.fixture(params=["update", "upgrade"])
-def pack_change_command(request: pytest.FixtureRequest) -> str:
-    return request.param
+@pytest.fixture
+def pack_change_command() -> str:
+    return "upgrade"
 
 
-@pytest.fixture(
-    params=[["add", "team/python-core"], ["lock"], ["update"]], ids=" ".join
-)
+@pytest.fixture(params=[["add", "team/python-core"], ["lock"]], ids=" ".join)
 def lock_command(request: pytest.FixtureRequest) -> list[str]:
     return request.param
 
