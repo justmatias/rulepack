@@ -6,7 +6,7 @@ Packs share checks across repos. For a rule only this repo needs, keep the check
 
 ## Layout
 
-By default rulepack looks in `lint/`:
+Rulepack looks for the repo's own checks in `lint/`, next to `.rulepack.toml`:
 
 ```text
 lint/
@@ -14,11 +14,7 @@ lint/
 └── rule-tests/     # the tests for those rules
 ```
 
-`rulepack init --checks-dir lint` creates `lint/rules/` for a new layout. Create `lint/rule-tests/` when adding your first test. To use another folder, set `checks_dir` in `.rulepack.toml`:
-
-```toml
-checks_dir = "checks"
-```
+`rulepack init --local-checks` creates `lint/rules/` for a new layout. Create `lint/rule-tests/` when adding your first test. The folder can't be moved: if your config still sets `checks_dir` from an older release, move the checks into `lint/` and delete the setting.
 
 ## Write a check
 
@@ -87,7 +83,7 @@ When migrating from `[fixtures].invalid`, remove that section and add the paths 
 
 ## Utilities and custom languages
 
-For ast-grep features the default layout doesn't cover, such as `utilDirs`, `customLanguages` or extra rule folders, add an `sgconfig.yml` to the checks folder. rulepack uses it instead of the default layout ([reference](/reference/#configuration)).
+For ast-grep features the default layout doesn't cover, such as `utilDirs`, `customLanguages` or extra rule folders, add an `sgconfig.yml` to `lint/`. rulepack uses it instead of the default layout ([reference](/reference/#configuration)).
 
 ## Share the checks
 

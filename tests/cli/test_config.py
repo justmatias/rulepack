@@ -9,26 +9,20 @@ from rulepack.cli.commands import config as config_cli
 from rulepack.config import ConfigError
 
 
-@pytest.mark.usefixtures("_write_checks_dir_config")
-def test_config_command_reports_sources_when_flags_and_file_are_set(
+@pytest.mark.usefixtures("_write_scan_exclude_config")
+def test_config_command_reports_sources_when_run_from_a_subfolder(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     subfolder = git_repository / "package"
     subfolder.mkdir()
-    completed = run_rulepack(
-        "config",
-        "--checks-dir",
-        "other",
-        "--json",
-        working_directory=subfolder,
-    )
+    completed = run_rulepack("config", "--json", working_directory=subfolder)
 
     description = json.loads(completed.stdout)
     settings = description["settings"]
     assert completed.returncode == 0, completed.stderr
     assert "rules" not in description
-    assert settings["checks_dir"] == {"value": "package/other", "source": "flag"}
-    assert settings["scan.exclude"] == {"value": [], "source": "default"}
+    assert settings["scan.exclude"] == {"value": ["generated/**"], "source": "file"}
+    assert settings["scan.extensions"] == {"value": None, "source": "default"}
 
 
 def test_command_exits_with_message_when_config_is_invalid(
@@ -37,7 +31,7 @@ def test_command_exits_with_message_when_config_is_invalid(
     write_config: Callable[..., Path],
     git_repository: Path,
 ) -> None:
-    write_config('checks_dir = ["not", "a", "path"]\n')
+    write_config('packs = "not-a-list"\n')
 
     completed = run_rulepack("config", working_directory=git_repository)
 
@@ -114,14 +108,14 @@ def test_config_reports_ambiguous_origin_when_an_ignored_rule_shares_an_active_i
     }
 
 
-@pytest.mark.usefixtures("_write_checks_dir_config")
+@pytest.mark.usefixtures("_write_scan_exclude_config")
 def test_config_prints_each_value_with_its_source_when_json_is_not_set(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_rulepack("config", working_directory=git_repository)
 
     assert completed.returncode == 0, completed.stderr
-    assert 'checks_dir = "checks"  # file' in completed.stdout.splitlines()
+    assert 'scan.exclude = ["generated/**"]  # file' in completed.stdout.splitlines()
     assert "# Rules" not in completed.stdout
 
 

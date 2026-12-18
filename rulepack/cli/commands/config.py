@@ -1,7 +1,6 @@
 import argparse
 import json
 import sys
-from pathlib import Path
 
 from rulepack.config import CONFIG_FILE_NAME, describe_config, resolve_config
 from rulepack.rules import describe_rules
@@ -15,7 +14,6 @@ def main(argv: list[str] | None = None) -> int:
             "each value comes from."
         ),
     )
-    parser.add_argument("--checks-dir", type=Path)
     parser.add_argument(
         "--rules",
         action="store_true",
@@ -26,7 +24,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     arguments = parser.parse_args(argv)
 
-    config = resolve_config(checks_dir=arguments.checks_dir)
+    config = resolve_config()
     description = describe_config(config)
     rules = describe_rules(config) if arguments.rules else None
     if arguments.json:

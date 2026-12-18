@@ -206,8 +206,8 @@ def test_source_validation_fails_when_rule_test_links_outside_source(
     )
 
 
-@pytest.mark.usefixtures("_move_source_checks_to_custom_folder")
-def test_lint_runs_pack_checks_when_source_sets_checks_dir_without_sgconfig(
+@pytest.mark.usefixtures("_write_source_checks_dir_config")
+def test_lint_reads_pack_checks_from_lint_when_source_still_sets_checks_dir(
     path_consumer: Path, scan: Callable[..., tuple[int, dict[str, Any]]]
 ) -> None:
     exit_code, report = scan(path_consumer)

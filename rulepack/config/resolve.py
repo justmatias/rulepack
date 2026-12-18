@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from rulepack.errors import ConfigError
 
-from .project_paths import find_config_path, find_git_root
+from .project_paths import CHECKS_DIR_NAME, find_config_path, find_git_root
 from .settings import Origin, PathSource, ProjectConfig, ResolvedConfig, StrictModel
 
 LOCK_FILE_NAME = "rulepack.lock"
@@ -36,22 +36,20 @@ def resolve_path(path: Path, base: Path) -> Path:
 
 
 def validate(data: dict[str, object], origin: str) -> ProjectConfig:
+    if "checks_dir" in data:
+        raise ConfigError(
+            f"{origin}: checks_dir was removed; rulepack reads local checks from "
+            f"{CHECKS_DIR_NAME}/. Move them there and delete the setting."
+        )
     try:
         return ProjectConfig.model_validate(data)
     except ValidationError as error:
         raise ConfigError(f"{origin}: {error}") from error
 
 
-def resolve_config(
-    *, checks_dir: Path | None = None, start: Path | None = None
-) -> ResolvedConfig:
-    """Resolve the project config and the optional checks_dir flag.
-
-    The flag path is relative to the current directory. File and default paths
-    are relative to the config root.
-    """
-    current_directory = Path.cwd()
-    start = (start or current_directory).resolve()
+def resolve_config(*, start: Path | None = None) -> ResolvedConfig:
+    """Resolve the project config. Its paths are relative to the config root."""
+    start = (start or Path.cwd()).resolve()
     git_root = find_git_root(start)
     config_file = find_config_path(start, git_root)
     root = config_file.parent if config_file else (git_root or start)
@@ -60,15 +58,11 @@ def resolve_config(
         read_toml(config_file) if config_file else {}, str(config_file)
     )
     origins = collect_origins(project_config)
-    project_config.checks_dir = resolve_path(project_config.checks_dir, root)
     for name, source in project_config.sources.items():
         if isinstance(source, PathSource):
             project_config.sources[name] = source.model_copy(
                 update={"path": resolve_path(source.path, root)}
             )
-    if checks_dir is not None:
-        project_config.checks_dir = resolve_path(checks_dir, current_directory)
-        origins["checks_dir"] = "flag"
 
     return ResolvedConfig(
         root=root,

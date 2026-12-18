@@ -18,7 +18,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack packs update [--dry-run] [SOURCE ...]` | Re-resolves the refs of the named git sources (default: all) and rewrites their pins. It saves nothing when a new commit can't build a selected pack. With `--dry-run`, shows old and proposed commits and the added, removed or changed selected rules, and, with no source names, the pins it will remove because their sources are no longer Git sources (`NAME: COMMIT -> (removed)`). It fails the same way and leaves the project config and lockfile unchanged. When the old commit can't build a selected pack, it reports the rule diff as unavailable and lists the proposed checks, so a repaired commit can replace a broken pin. |
 | `rulepack packs upgrade [--dry-run] [SOURCE ...]` | Moves the named git sources (default: all) to their newest version and prints the rule changes as a Markdown list ([details](#upgrading-sources)). With `--dry-run`, writes nothing. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
-| `rulepack config [--checks-dir DIR] [--rules] [--json]` | Prints the resolved config and where each value comes from. If `--rules` cannot launch ast-grep, the command exits with code 2 and writes the error to stderr. Stdout stays empty. |
+| `rulepack config [--rules] [--json]` | Prints the resolved config and where each value comes from. If `--rules` cannot launch ast-grep, the command exits with code 2 and writes the error to stderr. Stdout stays empty. |
 | `rulepack hook post-edit [--notes] [--min-severity LEVEL]`, `rulepack hook stop [--notes] [--min-severity LEVEL]` | Agent hooks (below). |
 
 Add `--rules` to see the rules resolved for project lint. Each entry shows the
@@ -38,14 +38,14 @@ With `--rules --json`, the top-level `rules` array contains entries with `id`,
 ### `rulepack init`
 
 ```text
-rulepack init [--checks-dir DIR]
+rulepack init [--local-checks]
               [--source NAME=URL@REF ...] [--pack SOURCE/PACK ...] [--dry-run] [--yes]
 ```
 
 | Flag | Writes |
 | --- | --- |
 | (always) | `.rulepack.toml` |
-| `--checks-dir DIR` | On first setup, `DIR/rules/.gitkeep` and a `checks_dir` setting. |
+| `--local-checks` | On first setup, `lint/rules/.gitkeep`. |
 | `--source NAME=URL@REF` | Declares a git source and pins it in `rulepack.lock`. Repeatable. The final `@` separates the URL and the ref. |
 | `--pack SOURCE/PACK` | Selects and locks a pack, including packs from sources supplied with `--source`. Repeatable. |
 
@@ -88,7 +88,6 @@ Every command reads an optional `.rulepack.toml`, found by walking up from the c
 
 ```toml
 packs = []                       # "<source>/<pack>" names from [sources]; "<source>/*" for all
-checks_dir = "lint"              # the repo's own checks in rules/, their tests in rule-tests/
 
 [sources.team]                   # a git source: a tag, branch or commit
 git = "https://github.com/your-org/rules"
@@ -120,10 +119,12 @@ base_ref = "origin/main"
 
 `[pack_overrides]` naming a check no selected pack defines is an error.
 
-The repo's own checks come from the first of these that applies:
+The repo's own checks live in `lint/`, next to `.rulepack.toml`, and come from the first of these that applies:
 
-1. `<checks_dir>/sgconfig.yml`, when it exists: add one only for `utilDirs`, `customLanguages` or extra rule folders.
-2. The conventional layout: checks in `<checks_dir>/rules/`, rule tests in `<checks_dir>/rule-tests/`. With the default `checks_dir`, a missing `rules/` means the repo has no checks of its own; a `checks_dir` the file sets must have one.
+1. `lint/sgconfig.yml`, when it exists: add one only for `utilDirs`, `customLanguages` or extra rule folders.
+2. The conventional layout: checks in `lint/rules/`, rule tests in `lint/rule-tests/`. A missing `lint/rules/` means the repo has no checks of its own.
+
+The folder can't be moved. Older releases read it from a `checks_dir` setting; a config that still sets `checks_dir` is an error until you move the checks into `lint/` and delete the setting.
 
 ## Pack sources
 
@@ -136,7 +137,7 @@ private = []                     # check IDs that no pack ships on purpose
 checks = ["no-bare-except", "no-swallowed-exception"]
 ```
 
-Rulepack finds the source's ast-grep config the same way, from the source root's `.rulepack.toml` (`checks_dir`, default `lint`). It finds checks by their YAML `id` across `ruleDirs` and matches rule tests by `id` across the directories in `testConfigs`. Directory paths are relative to the sgconfig file (or `checks_dir` for the conventional layout) and must resolve inside the source.
+Rulepack finds the source's ast-grep config the same way, in the `lint/` folder at the source root. It ignores the source's `.rulepack.toml`, so a source released with a `checks_dir` setting still works when its checks are in `lint/`. It finds checks by their YAML `id` across `ruleDirs` and matches rule tests by `id` across the directories in `testConfigs`. Directory paths are relative to the sgconfig file (or `lint/` for the conventional layout) and must resolve inside the source.
 
 **The lock.** `rulepack.lock`, next to `.rulepack.toml`, records each git source's `git`, `ref` and the `commit` it resolved to. Commit it. `rulepack lint` never writes it, and fails with a message to run `rulepack packs lock` when a selected git source is missing from it or its `git` or `ref` differs from the config. It uses `\n` line endings, so it has the same bytes on every OS.
 

@@ -161,7 +161,7 @@ def test_scan_is_skipped_when_repo_has_no_local_checks(
     assert report["scan"]["skipped"] == "no local checks in lint/"
 
 
-def test_lint_fails_when_configured_checks_dir_is_missing(
+def test_lint_names_the_lint_folder_when_config_sets_removed_checks_dir(
     *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
     git_repository: Path,
@@ -172,24 +172,9 @@ def test_lint_fails_when_configured_checks_dir_is_missing(
     completed = run_rulepack("lint", working_directory=git_repository)
 
     assert completed.returncode == 2
-    assert "no checks at" in completed.stderr
-
-
-@pytest.mark.usefixtures("_move_checks_to_custom_folder")
-def test_lint_runs_checks_when_checks_dir_is_custom(
-    *,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    lint_sandbox: Path,
-    sample_error_file: Path,
-) -> None:
-    shutil.copy(sample_error_file, lint_sandbox / "valid" / "zz_scan_target.py")
-
-    exit_code, report = run_lint()
-
-    assert exit_code == 1
-    assert {finding["rule"] for finding in report["scan"]["findings"]} == {
-        "sample-error"
-    }
+    assert "checks_dir was removed; rulepack reads local checks from lint/" in (
+        completed.stderr
+    )
 
 
 @pytest.mark.usefixtures("_write_malformed_checks_dir_sgconfig")

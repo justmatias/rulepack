@@ -16,20 +16,15 @@ def test_config_uses_defaults_when_file_is_missing(git_repository: Path) -> None
 
     assert config.file is None
     assert config.root == git_repository
-    assert config.values.checks_dir == git_repository / "lint"
+    assert config.checks_dir == git_repository / "lint"
     assert set(config.origins.values()) == {"default"}
 
 
-def test_config_reads_rulepack_toml_when_it_exists(
-    git_repository: Path, write_config: Callable[..., Path]
-) -> None:
-    write_config('checks_dir = "checks"\n[scan]\nexclude = ["generated/**"]\n')
-
+@pytest.mark.usefixtures("_write_scan_exclude_config")
+def test_config_reads_rulepack_toml_when_it_exists(git_repository: Path) -> None:
     config = resolve_config(start=git_repository)
 
-    assert config.values.checks_dir == git_repository / "checks"
     assert config.values.scan.exclude == ["generated/**"]
-    assert config.origins["checks_dir"] == "file"
     assert config.origins["scan.exclude"] == "file"
     assert config.origins["scan.extensions"] == "default"
 
@@ -53,23 +48,16 @@ def test_config_fails_when_key_is_unknown(
         resolve_config(start=git_repository)
 
 
-@pytest.mark.usefixtures("_write_checks_dir_config", "_change_to_git_repository")
-def test_checks_dir_comes_from_flag_when_file_also_sets_it(
-    git_repository: Path,
+def test_config_names_the_lint_folder_when_file_sets_removed_checks_dir(
+    git_repository: Path, write_config: Callable[..., Path]
 ) -> None:
-    config = resolve_config(checks_dir=Path("other"))
+    write_config('checks_dir = "checks"\n')
 
-    assert config.values.checks_dir == git_repository / "other"
-    assert config.origins["checks_dir"] == "flag"
-
-
-def test_checks_dir_uses_home_when_flag_starts_with_tilde(git_repository: Path) -> None:
-    config = resolve_config(checks_dir=Path("~/checks"), start=git_repository)
-
-    assert config.values.checks_dir == Path.home() / "checks"
+    with pytest.raises(ConfigError, match=r"checks_dir was removed.*from lint/"):
+        resolve_config(start=git_repository)
 
 
-@pytest.mark.usefixtures("_write_checks_dir_config")
+@pytest.mark.usefixtures("_write_scan_exclude_config")
 def test_config_is_found_when_started_from_a_subfolder(git_repository: Path) -> None:
     subfolder = git_repository / "package" / "module"
     subfolder.mkdir(parents=True)
@@ -77,18 +65,20 @@ def test_config_is_found_when_started_from_a_subfolder(git_repository: Path) -> 
     config = resolve_config(start=subfolder)
 
     assert config.file == git_repository / ".rulepack.toml"
-    assert config.values.checks_dir == git_repository / "checks"
+    assert config.checks_dir == git_repository / "lint"
 
 
 def test_config_is_not_found_when_it_is_above_the_git_root(
     git_repository: Path,
 ) -> None:
-    (git_repository.parent / ".rulepack.toml").write_text('checks_dir = "outside"\n')
+    (git_repository.parent / ".rulepack.toml").write_text(
+        '[scan]\nexclude = ["outside/**"]\n'
+    )
 
     config = resolve_config(start=git_repository)
 
     assert config.file is None
-    assert config.values.checks_dir == git_repository / "lint"
+    assert config.values.scan.exclude == []
 
 
 @pytest.mark.usefixtures("_write_path_source_config")
@@ -124,7 +114,7 @@ def test_config_fails_when_a_pack_table_names_more_than_one_pack(
 def test_config_fails_when_the_file_is_not_valid_toml(
     git_repository: Path, write_config: Callable[..., Path]
 ) -> None:
-    write_config("checks_dir = \n")
+    write_config("packs = \n")
 
     with pytest.raises(ConfigError, match="invalid TOML"):
         resolve_config(start=git_repository)

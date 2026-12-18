@@ -5,7 +5,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from rulepack.config import ConfigError
+from rulepack.config import CHECKS_DIR_NAME, ConfigError
 from rulepack.engine import (
     EMPTY_SARIF_DOCUMENT,
     TextScanResult,
@@ -36,11 +36,6 @@ def write_scan_diagnostics(result: TextScanResult) -> None:
     write_to_stream(sys.stderr, result.stderr)
 
 
-def describe_missing_local_checks(run: LintRun) -> str:
-    relative = os.path.relpath(run.config.values.checks_dir, run.config.root)
-    return f"no local checks in {Path(relative).as_posix()}/"
-
-
 def skip_scan_step(run: LintRun, reason: str) -> StepResult:
     """Skip the scan, still leaving an empty report for the CI upload."""
     if run.sarif_path is not None:
@@ -53,7 +48,7 @@ def run_scan_step(run: LintRun) -> StepResult:
         return skip_scan_step(run, "no changed files to scan")
     sgconfig = run.sgconfig
     if sgconfig is None:
-        return skip_scan_step(run, describe_missing_local_checks(run))
+        return skip_scan_step(run, f"no local checks in {CHECKS_DIR_NAME}/")
     files = run.selection.files
     relative_files = (
         [os.path.relpath(path, run.config.root) for path in files]

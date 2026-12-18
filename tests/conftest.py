@@ -287,8 +287,8 @@ def _remove_manifest(source_work: Path) -> None:
 
 
 @pytest.fixture
-def _write_checks_dir_config(write_config: Callable[..., Path]) -> None:
-    write_config('checks_dir = "checks"\n')
+def _write_scan_exclude_config(write_config: Callable[..., Path]) -> None:
+    write_config('[scan]\nexclude = ["generated/**"]\n')
 
 
 @pytest.fixture
