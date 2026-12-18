@@ -14,7 +14,7 @@ lint/
 └── rule-tests/     # the tests for those rules
 ```
 
-`rulepack init --local-checks` creates `lint/rules/` for a new layout. Create `lint/rule-tests/` when adding your first test. The folder can't be moved: if your config still sets `checks_dir` from an older release, move the checks into `lint/` and delete the setting.
+`rulepack init --local-checks` creates `lint/rules/` for a new layout. Create `lint/rule-tests/` when adding your first test.
 
 ## Write a check
 

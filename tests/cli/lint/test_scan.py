@@ -161,22 +161,6 @@ def test_scan_is_skipped_when_repo_has_no_local_checks(
     assert report["scan"]["skipped"] == "no local checks in lint/"
 
 
-def test_lint_names_the_lint_folder_when_config_sets_removed_checks_dir(
-    *,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-    git_repository: Path,
-    write_config: Callable[..., Path],
-) -> None:
-    write_config('checks_dir = "checks"\n')
-
-    completed = run_rulepack("lint", working_directory=git_repository)
-
-    assert completed.returncode == 2
-    assert "checks_dir was removed; rulepack reads local checks from lint/" in (
-        completed.stderr
-    )
-
-
 @pytest.mark.usefixtures("_write_malformed_checks_dir_sgconfig")
 def test_command_fails_with_config_error_when_checks_dir_sgconfig_is_malformed(
     *,

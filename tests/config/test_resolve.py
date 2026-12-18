@@ -48,15 +48,6 @@ def test_config_fails_when_key_is_unknown(
         resolve_config(start=git_repository)
 
 
-def test_config_names_the_lint_folder_when_file_sets_removed_checks_dir(
-    git_repository: Path, write_config: Callable[..., Path]
-) -> None:
-    write_config('checks_dir = "checks"\n')
-
-    with pytest.raises(ConfigError, match=r"checks_dir was removed.*from lint/"):
-        resolve_config(start=git_repository)
-
-
 @pytest.mark.usefixtures("_write_scan_exclude_config")
 def test_config_is_found_when_started_from_a_subfolder(git_repository: Path) -> None:
     subfolder = git_repository / "package" / "module"

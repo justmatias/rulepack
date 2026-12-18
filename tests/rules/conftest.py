@@ -72,14 +72,6 @@ def scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
     return check_id
 
 
-@pytest.fixture
-def _write_source_checks_dir_config(source_work: Path) -> None:
-    """Set the removed checks_dir, as sources released before its removal do."""
-    (source_work / ".rulepack.toml").write_text(
-        'checks_dir = "custom"\n', encoding="utf-8"
-    )
-
-
 @pytest.fixture(
     params=[
         ("packs.toml", "[packs\n", "packs.toml"),

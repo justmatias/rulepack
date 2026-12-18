@@ -124,8 +124,6 @@ The repo's own checks live in `lint/`, next to `.rulepack.toml`, and come from t
 1. `lint/sgconfig.yml`, when it exists: add one only for `utilDirs`, `customLanguages` or extra rule folders.
 2. The conventional layout: checks in `lint/rules/`, rule tests in `lint/rule-tests/`. A missing `lint/rules/` means the repo has no checks of its own.
 
-The folder can't be moved. Older releases read it from a `checks_dir` setting; a config that still sets `checks_dir` is an error until you move the checks into `lint/` and delete the setting.
-
 ## Pack sources
 
 A source is a git repo or a folder with a `packs.toml` at its root:
@@ -137,7 +135,7 @@ private = []                     # check IDs that no pack ships on purpose
 checks = ["no-bare-except", "no-swallowed-exception"]
 ```
 
-Rulepack finds the source's ast-grep config the same way, in the `lint/` folder at the source root. It ignores the source's `.rulepack.toml`, so a source released with a `checks_dir` setting still works when its checks are in `lint/`. It finds checks by their YAML `id` across `ruleDirs` and matches rule tests by `id` across the directories in `testConfigs`. Directory paths are relative to the sgconfig file (or `lint/` for the conventional layout) and must resolve inside the source.
+Rulepack finds the source's ast-grep config the same way, in the `lint/` folder at the source root. It finds checks by their YAML `id` across `ruleDirs` and matches rule tests by `id` across the directories in `testConfigs`. Directory paths are relative to the sgconfig file (or `lint/` for the conventional layout) and must resolve inside the source.
 
 **The lock.** `rulepack.lock`, next to `.rulepack.toml`, records each git source's `git`, `ref` and the `commit` it resolved to. Commit it. `rulepack lint` never writes it, and fails with a message to run `rulepack packs lock` when a selected git source is missing from it or its `git` or `ref` differs from the config. It uses `\n` line endings, so it has the same bytes on every OS.
 

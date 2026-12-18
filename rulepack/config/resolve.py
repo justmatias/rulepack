@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from rulepack.errors import ConfigError
 
-from .project_paths import CHECKS_DIR_NAME, find_config_path, find_git_root
+from .project_paths import find_config_path, find_git_root
 from .settings import Origin, PathSource, ProjectConfig, ResolvedConfig, StrictModel
 
 LOCK_FILE_NAME = "rulepack.lock"
@@ -36,11 +36,6 @@ def resolve_path(path: Path, base: Path) -> Path:
 
 
 def validate(data: dict[str, object], origin: str) -> ProjectConfig:
-    if "checks_dir" in data:
-        raise ConfigError(
-            f"{origin}: checks_dir was removed; rulepack reads local checks from "
-            f"{CHECKS_DIR_NAME}/. Move them there and delete the setting."
-        )
     try:
         return ProjectConfig.model_validate(data)
     except ValidationError as error:
