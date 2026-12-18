@@ -42,7 +42,6 @@ class SourceLintSettings(StrictModel):
 
 
 class HookSettings(StrictModel):
-    enabled: bool = True
     timeout: float = Field(default=10.0, gt=0, allow_inf_nan=False)
     post_edit_severity: Severity = Field(
         default="error",

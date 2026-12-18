@@ -54,7 +54,6 @@ PROJECT_CONFIGS = st.fixed_dictionaries(
         "hooks": st.fixed_dictionaries(
             {},
             optional={
-                "enabled": st.booleans(),
                 "timeout": st.floats(min_value=0.001, max_value=1e9),
                 "post_edit_severity": st.sampled_from([
                     "error",

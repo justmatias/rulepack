@@ -71,7 +71,6 @@ base_ref = "origin/develop"   # default: origin/main
 
 ```toml
 [hooks]
-enabled = true   # false turns the agent hooks off for this repo
 timeout = 10.0   # seconds a hook may run before it lets the agent continue
 ```
 

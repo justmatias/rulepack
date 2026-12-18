@@ -161,20 +161,6 @@ def test_post_edit_is_silent_when_file_is_not_scanned(
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
 
-@pytest.mark.usefixtures("_write_personal_rule")
-def test_post_edit_is_silent_when_hooks_are_disabled(
-    *,
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
-    violating_target: Path,
-    append_sandbox_config: Callable[[str], None],
-) -> None:
-    append_sandbox_config("[hooks]\nenabled = false\n")
-
-    result = run_post_edit(str(violating_target))
-
-    assert (result.returncode, result.stdout, result.stderr) == QUIET
-
-
 @pytest.mark.usefixtures("violating_target")
 def test_post_edit_warns_when_time_budget_expires(
     run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
