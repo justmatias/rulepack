@@ -27,9 +27,15 @@ Hook output prioritizes engine errors, then findings in files observed during `p
 In a Git repository with a `HEAD` commit, hooks attribute findings to the current session by intersecting scan results with uncommitted changed line ranges relative to `HEAD` plus untracked new files:
 
 - **Excluded from hook reports:** findings on untouched lines in an edited file, and findings in files modified only in earlier commits on the branch.
-- **Included in hook reports:** findings overlapping uncommitted added or modified lines, and all findings in untracked new files.
+- **Included in hook reports:** findings overlapping uncommitted added or modified lines, findings on the line before and the line after uncommitted deleted lines, and all findings in untracked files, including ignored ones.
 - **Observed edits vs. shell-edit fallback:** `post-edit` records the files it observes in the session state. At `stop`, findings in observed files are prioritized ahead of uncommitted changes in other files (such as shell edits missed by a `post-edit` tool matcher).
-- **Attribution limits:** lines the agent commits during the session count as earlier commits and drop out of hook reports. `stop` only considers files that `rulepack lint --changed` selects, so a file restored to its default-branch contents is not scanned. Without a session-start snapshot, pre-existing uncommitted changes in a dirty starting tree cannot be separated from shell edits made during the session, so `stop`'s fallback includes uncommitted lines from a dirty starting tree (prioritized after observed `post-edit` files). Outside Git, or before the first commit, attribution falls back to reporting all findings in the scanned files.
+- **Attribution limits:**
+  - Lines the agent commits during the session count as earlier commits and drop out of hook reports.
+  - `stop` only considers files that `rulepack lint --changed` selects, so a file restored to its default-branch contents is not scanned.
+  - Attribution compares against `HEAD`, not a session-start snapshot. Both events therefore report findings on lines that were already uncommitted when the session started, and every finding in a file that was already untracked. At `stop`, those files are listed after files observed by `post-edit`.
+  - A renamed file counts as a new file, so all of its findings are reported.
+  - An edit can cause a finding on an untouched line elsewhere in the file, such as an import that a deletion left unused. Hooks omit that finding; `rulepack lint` still reports it.
+  - Outside Git, before the first commit, or when Git fails or runs out of hook time, attribution falls back to reporting all findings in the scanned files.
 - **Full lint and CI:** standalone `rulepack lint`, `rulepack lint --changed`, pre-commit and CI do not apply session attribution and still report every violation in scope.
 
 ## Claude Code

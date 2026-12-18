@@ -1,6 +1,5 @@
 from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 import yaml
@@ -135,13 +134,6 @@ def write_rule(git_repository: Path) -> Callable[..., None]:
 )
 def hook_operational_error(request: pytest.FixtureRequest) -> Exception:
     return request.param
-
-
-@pytest.fixture
-def _fail_git_launch(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        "subprocess.run", Mock(side_effect=FileNotFoundError("missing executable"))
-    )
 
 
 @pytest.fixture(

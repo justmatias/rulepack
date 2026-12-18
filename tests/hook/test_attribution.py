@@ -19,7 +19,7 @@ from rulepack.lint import StepResult
 from tests.conftest import FindingFactory
 
 
-def test_parse_diff_ranges_keeps_added_lines_when_hunks_add_delete_and_malformed(
+def test_parse_diff_ranges_marks_changed_lines_when_hunks_add_delete_and_malformed(
     tmp_path: Path,
 ) -> None:
     diff = (
@@ -44,7 +44,9 @@ def test_parse_diff_ranges_keeps_added_lines_when_hunks_add_delete_and_malformed
         "@@ malformed header\n"
     )
 
-    assert parse_diff_ranges(diff, root=tmp_path) == {"a.py": [(2, 4), (21, 21)]}
+    assert parse_diff_ranges(diff, root=tmp_path) == {
+        "a.py": [(2, 4), (13, 14), (21, 21)]
+    }
 
 
 def test_parse_diff_ranges_unquotes_path_when_git_escapes_it(tmp_path: Path) -> None:
@@ -86,16 +88,13 @@ def test_collect_changed_lines_is_unavailable_when_outside_git(tmp_path: Path) -
 
 
 def test_collect_changed_lines_reports_ranges_when_files_are_new_or_modified(
-    git_repository: Path, commit: Callable[..., None]
+    fresh_repository: Path, tracked_file: Path
 ) -> None:
-    tracked = git_repository / "tracked.py"
-    tracked.write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
-    commit(git_repository, "tracked")
-    tracked.write_text("a = 1\nb = 20\nc = 3\nd = 4\n", encoding="utf-8")
-    (git_repository / "new.py").write_text("x = 1\n", encoding="utf-8")
+    tracked_file.write_text("a = 1\nb = 20\nc = 3\nd = 4\n", encoding="utf-8")
+    (fresh_repository / "new.py").write_text("x = 1\n", encoding="utf-8")
 
     changed = collect_changed_lines(
-        root=git_repository, files={"tracked.py", "new.py"}, timeout=5.0
+        root=fresh_repository, files={"tracked.py", "new.py"}, timeout=5.0
     )
 
     assert changed == ChangedLines(
@@ -106,22 +105,67 @@ def test_collect_changed_lines_reports_ranges_when_files_are_new_or_modified(
 
 
 def test_collect_changed_lines_reports_ranges_when_path_has_spaces(
-    git_repository: Path, commit: Callable[..., None]
+    fresh_repository: Path, commit: Callable[..., None]
 ) -> None:
-    spaced = git_repository / "my file.py"
+    spaced = fresh_repository / "my file.py"
     spaced.write_text("a = 1\n", encoding="utf-8")
-    commit(git_repository, "spaced")
+    commit(fresh_repository, "spaced")
     spaced.write_text("a = 1\nb = 2\n", encoding="utf-8")
 
     changed = collect_changed_lines(
-        root=git_repository, files={"my file.py"}, timeout=5.0
+        root=fresh_repository, files={"my file.py"}, timeout=5.0
     )
 
     assert changed.ranges == {"my file.py": [(2, 2)]}
 
 
-@pytest.mark.usefixtures("_fail_git_start")
+def test_collect_changed_lines_marks_neighbors_when_lines_are_only_deleted(
+    fresh_repository: Path, tracked_file: Path
+) -> None:
+    tracked_file.write_text("a = 1\nc = 3\n", encoding="utf-8")
+
+    changed = collect_changed_lines(
+        root=fresh_repository, files={"tracked.py"}, timeout=5.0
+    )
+
+    assert changed.ranges == {"tracked.py": [(1, 2)]}
+
+
+def test_collect_changed_lines_counts_file_as_untracked_when_gitignored(
+    fresh_repository: Path, ignored_file: Path
+) -> None:
+    relative = ignored_file.relative_to(fresh_repository).as_posix()
+
+    changed = collect_changed_lines(
+        root=fresh_repository, files={relative}, timeout=5.0
+    )
+
+    assert changed.untracked == {relative}
+
+
+def test_collect_changed_lines_matches_path_literally_when_it_has_glob_characters(
+    fresh_repository: Path, tracked_file: Path
+) -> None:
+    tracked_file.write_text("a = 10\nb = 2\nc = 3\n", encoding="utf-8")
+
+    changed = collect_changed_lines(
+        root=fresh_repository, files={"[st]racked.py"}, timeout=5.0
+    )
+
+    assert changed == ChangedLines(available=True)
+
+
+@pytest.mark.usefixtures("_fail_git_launch")
 def test_collect_changed_lines_is_unavailable_when_git_cannot_start(
+    tmp_path: Path,
+) -> None:
+    changed = collect_changed_lines(root=tmp_path, files={"a.py"}, timeout=5.0)
+
+    assert not changed.available
+
+
+@pytest.mark.usefixtures("_time_out_git")
+def test_collect_changed_lines_is_unavailable_when_git_times_out(
     tmp_path: Path,
 ) -> None:
     changed = collect_changed_lines(root=tmp_path, files={"a.py"}, timeout=5.0)
@@ -167,7 +211,7 @@ def test_session_state_keeps_observed_files_when_saved_without_findings(
     tmp_path: Path,
 ) -> None:
     path = tmp_path / "state.json"
-    state = SessionState().with_edited_files(set()).with_edited_files({"edited.py"})
+    state = SessionState().with_edited_files({"edited.py"})
     result = state.reconcile(findings=[], root=tmp_path, scanned_files={"edited.py"})
     assert not path.exists()
 

@@ -136,19 +136,9 @@ class HookRunner(BaseModel):
             changed = collect_changed_lines(
                 root=config.root,
                 files=scan.files,
-                timeout=max(0.1, deadline - time.monotonic()),
+                timeout=deadline - time.monotonic(),
             )
-            attributable = [
-                finding
-                for finding in scan.findings
-                if changed.is_attributable(finding, root=config.root)
-            ]
-            scan = scan.model_copy(
-                update={
-                    "ok": not attributable,
-                    "findings": attributable,
-                }
-            )
+            scan = changed.keep_attributable(scan, root=config.root)
         if not session.strip() or scan.skipped or scan.has_engine_error():
             return ProjectScan(scan=filter_scan_result(scan, min_severity=min_severity))
         return HookSession(
