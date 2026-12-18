@@ -27,6 +27,8 @@ class PrintVersion(argparse.Action):
         values: object,
         option_string: str | None = None,
     ) -> None:
+        # Commands load lazily, only from the modules COMMANDS lists.
+        # ast-grep-ignore: no-dynamic-internal-imports
         version = importlib.import_module(COMMANDS["version"])
         parser.exit(version.main(argv=[]))
 
@@ -47,6 +49,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("command", choices=COMMANDS)
     parsed = parser.parse_args(arguments[:1])
+    # Commands load lazily, only from the modules COMMANDS lists.
+    # ast-grep-ignore: no-dynamic-internal-imports
     command = importlib.import_module(COMMANDS[parsed.command])
     try:
         return int(command.main(argv=arguments[1:]))
