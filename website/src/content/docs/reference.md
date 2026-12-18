@@ -109,8 +109,6 @@ require_examples = false         # with a packs.toml: every check a pack lists n
 
 [hooks]
 timeout = 10.0                   # seconds per agent hook run
-post_edit_severity = "error"     # minimum severity for post-edit: "error" | "warning" | "info" | "hint"
-stop_severity = "warning"        # minimum severity for stop: "error" | "warning" | "info" | "hint"
 
 [changed]
 base_ref = "origin/main"
@@ -180,7 +178,7 @@ It commits and pushes with the checkout's branch and token. It pushes nothing wh
 
 For [Antigravity](/agent-hooks/#antigravity), configure `.agents/hooks.json` with a grouped `PostToolUse` matcher for `write_file` and `edit_file` and a flat `Stop` handler. Both exit 0. Post-edit returns the original `result` plus findings in `overwriteResult` on stdout, skipping failed edits and payloads without a result. Stop returns `decision` set to `continue` and a bounded `reason` only for new findings outside a continuation. Scan failures never request a retry.
 
-For Claude Code and Codex, when a completed scan returns findings meeting the event's severity policy (`[hooks].post_edit_severity`, default `"error"`, for `post-edit`; `[hooks].stop_severity`, default `"warning"`, for `stop`), findings with a missing or unrecognized severity, or an engine error such as a broken rule, the hook writes the findings it has not yet reported in this session, or the diagnostics, to stderr and exits 2 so the agent can show them to the model. Filtered-only scans exit 0 silently without interrupting the agent; set `post_edit_severity = "hint"` and `stop_severity = "hint"` in `.rulepack.toml` or pass `--min-severity hint` to retain full feedback. When the payload signals a continuation (`stop_hook_active: true` or `loop_count > 0`), `stop` exits 0 silently without scanning so automatic corrections run at most once per turn. With a session ID, `post-edit` and `stop` report each finding once per session and project. Findings left out of a bounded report stay unreported, so a later report includes them. [Agent hooks](/agent-hooks/#when-hooks-run) explains when a finding is reported again.
+For Claude Code and Codex, when a completed scan returns findings meeting the event's minimum severity (`--min-severity`, default `error` for `post-edit` and `warning` for `stop`), findings with a missing or unrecognized severity, or an engine error such as a broken rule, the hook writes the findings it has not yet reported in this session, or the diagnostics, to stderr and exits 2 so the agent can show them to the model. Filtered-only scans exit 0 silently without interrupting the agent; pass `--min-severity hint` to retain full feedback. When the payload signals a continuation (`stop_hook_active: true` or `loop_count > 0`), `stop` exits 0 silently without scanning so automatic corrections run at most once per turn. With a session ID, `post-edit` and `stop` report each finding once per session and project. Findings left out of a bounded report stay unreported, so a later report includes them. [Agent hooks](/agent-hooks/#when-hooks-run) explains when a finding is reported again.
 
 For a Cursor payload, `post-edit` exits 0 and returns `additional_context` JSON on stdout. `stop` exits 0 and returns `followup_message` JSON on stdout, which Cursor submits as the next user message. `conversation_id` is the session key when `session_id` is absent. Wire `post-edit` to `postToolUse` with a matcher for file edits. `afterFileEdit` has no response the agent reads, so `post-edit` skips the scan there and `stop` reports the findings.
 
