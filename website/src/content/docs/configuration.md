@@ -60,11 +60,10 @@ By default the scan covers the whole repo, hidden folders included, and respects
 
 ## Compare against another branch
 
-`rulepack lint --changed` scans the files changed against `[changed] base_ref`:
+`rulepack lint --changed` and the stop hook compare against the remote's default branch, read from `origin/HEAD`. When the clone did not record it, they fall back to `origin/main`, then `main`. Set it with `git remote set-head origin --auto`, or pick a ref for one scan:
 
-```toml
-[changed]
-base_ref = "origin/develop"   # default: origin/main
+```sh
+rulepack lint --changed --base-ref origin/develop
 ```
 
 ## Tune agent hooks

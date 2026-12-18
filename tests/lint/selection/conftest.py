@@ -32,6 +32,20 @@ def _commit_unrelated_history(feature_repository: Path) -> None:
 
 
 @pytest.fixture
+def _branch_from_origin_develop(
+    feature_repository: Path, commit: Callable[..., None]
+) -> None:
+    """Change b.py on origin/develop, then a.py on a feature branch from it."""
+    run_git(feature_repository, "checkout", "--quiet", "-b", "develop")
+    (feature_repository / "b.py").write_text("x = 2\n", encoding="utf-8")
+    commit(feature_repository)
+    run_git(feature_repository, "update-ref", "refs/remotes/origin/develop", "HEAD")
+    run_git(feature_repository, "checkout", "--quiet", "-B", "feature")
+    (feature_repository / "a.py").write_text("x = 2\n", encoding="utf-8")
+    commit(feature_repository)
+
+
+@pytest.fixture
 def nested_project(feature_repository: Path, commit: Callable[..., None]) -> Path:
     """A project in a subfolder of feature_repository that scans only .py files."""
     project = feature_repository / "project"

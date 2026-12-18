@@ -70,9 +70,5 @@ def select_scan(
             if matches_scan_config(path, config)
         }
         return ScanSelection(files=sorted(staged_blobs), staged_blobs=staged_blobs)
-    changed_files = list_changed_files(
-        root=config.root,
-        base_ref=base_ref,
-        default_base_ref=config.values.changed.base_ref,
-    )
+    changed_files = list_changed_files(root=config.root, base_ref=base_ref)
     return ScanSelection(files=select_files(config, changed_files))

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.hook.state import MAX_TRACKED_FILES
-from tests import run_git
+from tests import point_origin_head_at, run_git
 
 from .helpers import QUIET
 
@@ -60,6 +60,20 @@ def test_stop_scans_tracked_edit_when_default_base_is_missing(
 
     assert result.returncode == 2
     assert "sample-error" in result.stderr
+
+
+@pytest.mark.usefixtures("_commit_warning_on_origin_develop")
+def test_stop_compares_against_the_remote_default_branch_when_origin_head_is_set(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    before = run_hook(repository=lint_sandbox, event="stop", session_id="before")
+    point_origin_head_at(lint_sandbox, "develop")
+
+    result = run_hook(repository=lint_sandbox, event="stop", session_id="after")
+
+    assert before.returncode == 2
+    assert "sample-warning" in before.stderr
+    assert (result.returncode, result.stdout, result.stderr) == QUIET
 
 
 def test_stop_reports_a_finding_again_when_it_returns_after_a_fix(
