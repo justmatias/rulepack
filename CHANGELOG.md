@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.44.0 (2026-12-18)
+
+### Documentation
+
+- Align README with hooks and packs validate behavior
+  ([#555](https://github.com/justmatias/rulepack/pull/555),
+  [`2db5619`](https://github.com/justmatias/rulepack/commit/2db5619d571674c0ee098975d4f9a01169f977ed))
+
+### Features
+
+- **packs**: Remove packs update in favor of upgrade
+  ([#556](https://github.com/justmatias/rulepack/pull/556),
+  [`adbe101`](https://github.com/justmatias/rulepack/commit/adbe10124fae8a506fdab48a26a2feccfb446f93))
+
+
 ## v0.43.0 (2026-12-18)
 
 ### Features
