@@ -1,3 +1,4 @@
+import json
 import logging
 import re
 import shutil
@@ -5,6 +6,7 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal
 
@@ -63,6 +65,43 @@ def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[s
         raise OSError(f"failed to run '{command[0]}': {error}") from error
 
 
+# Windows fails a process launch with WinError 206 past ~32k characters of
+# command line, so a large changed-file selection is scanned in batches. The
+# budget leaves room for the interpreter path and the fixed arguments.
+ARGV_CHAR_BUDGET = 24_000
+
+
+def _file_batches(
+    *, executable: str, sgconfig: Path, files: list[str]
+) -> Iterator[list[str]]:
+    """Split `files` so each ast-grep command line stays under the OS limit."""
+    base = len(executable) + len(str(sgconfig)) + len("scan -c --json=stream --") + 32
+    batch: list[str] = []
+    size = base
+    for file in files:
+        cost = len(file) + 1
+        if batch and size + cost > ARGV_CHAR_BUDGET:
+            yield batch
+            batch, size = [], base
+        batch.append(file)
+        size += cost
+    if batch:
+        yield batch
+
+
+def _merge_sarif(documents: list[str]) -> str:
+    """One SARIF document from per-batch ones: results merged into the first run."""
+    logs = [json.loads(document) for document in documents if document.strip()]
+    if not logs:
+        return documents[0] if documents else ""
+    base = logs[0]
+    for run in base.get("runs", []):
+        for extra in logs[1:]:
+            for extra_run in extra.get("runs", []):
+                run.setdefault("results", []).extend(extra_run.get("results", []))
+    return json.dumps(base)
+
+
 def _run_scan(
     *,
     root: Path,
@@ -76,14 +115,29 @@ def _run_scan(
         command.extend(["--format", "sarif"])
     elif output == "json":
         command.append("--json=stream")
-    if files is not None:
-        command.extend(["--", *files])
-    else:
+    if files is None:
         command.extend(["--no-ignore", "hidden"])
         for glob in excludes:
             command.extend(["--globs", f"!{glob}"])
         command.append(".")
-    return run_tool(command=command, root=root)
+        return run_tool(command=command, root=root)
+    batches = list(_file_batches(executable=command[0], sgconfig=sgconfig, files=files))
+    if len(batches) <= 1:
+        return run_tool(command=[*command, "--", *files], root=root)
+    completed = [
+        run_tool(command=[*command, "--", *batch], root=root) for batch in batches
+    ]
+    returncodes = [item.returncode for item in completed]
+    return subprocess.CompletedProcess(
+        args=command,
+        returncode=max(returncodes),
+        stdout=(
+            _merge_sarif([item.stdout for item in completed])
+            if output == "sarif"
+            else "".join(item.stdout for item in completed)
+        ),
+        stderr="".join(item.stderr for item in completed),
+    )
 
 
 def run_text_scan(
