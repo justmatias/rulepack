@@ -396,7 +396,7 @@ def test_post_edit_bounds_output_when_findings_exceed_budget(
     assert result.returncode == 2
     assert len(result.stderr.rstrip("\n")) <= 600
     assert "omitted." in result.stderr
-    assert "`rulepack lint --json-details --personal-rules`" in result.stderr
+    assert "`rulepack lint --json --personal-rules`" in result.stderr
 
 
 def test_post_edit_reports_omitted_findings_when_the_next_edit_runs(

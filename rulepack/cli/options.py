@@ -5,26 +5,17 @@ from rulepack.config import PackReference
 from rulepack.lint import OutputFormat
 from rulepack.packs import SourceArgument
 
-OUTPUT_FORMAT_HELP = {
-    OutputFormat.JSON: "Print {step: {ok, skipped, findings}} as JSON.",
-    OutputFormat.JSON_DETAILS: "Print JSON with scan ranges and bounded rule notes.",
-}
 
-
-def add_output_flags(
-    parser: argparse.ArgumentParser, *output_formats: OutputFormat
-) -> None:
-    """Add one mutually exclusive flag per format; without one, output is text."""
-    flags = parser.add_mutually_exclusive_group()
-    for output_format in output_formats:
-        flags.add_argument(
-            f"--{output_format}",
-            dest="output",
-            action="store_const",
-            const=output_format,
-            help=OUTPUT_FORMAT_HELP[output_format],
-        )
-    parser.set_defaults(output=OutputFormat.TEXT)
+def add_output_flags(parser: argparse.ArgumentParser) -> None:
+    """Add `--json`; without it, output is text."""
+    parser.add_argument(
+        "--json",
+        dest="output",
+        action="store_const",
+        const=OutputFormat.JSON,
+        default=OutputFormat.TEXT,
+        help="Print {step: {ok, skipped, findings}} as JSON.",
+    )
 
 
 def parse_source_argument(value: str) -> SourceArgument:

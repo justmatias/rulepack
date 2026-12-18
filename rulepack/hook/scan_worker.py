@@ -44,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
         run = LintRun(
             config=config,
             selection=selection,
-            output=OutputFormat.JSON_DETAILS,
+            output=OutputFormat.JSON,
         )
         scan = run_lint_scan(run, user_rules=find_user_rules())
     except (OperationalError, yaml.YAMLError, OSError) as error:

@@ -109,7 +109,7 @@ class HookRunner(BaseModel):
             )
 
     def report(self, pending: list[ProjectScan]) -> list[str]:
-        command = "rulepack lint --json-details"
+        command = "rulepack lint --json"
         if find_user_rules():
             command += " --personal-rules"
         if self.event == "stop":

@@ -1,5 +1,3 @@
-from typing import ClassVar
-
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -21,14 +19,6 @@ class Finding(BaseModel):
     note: str | None = Field(
         default=None, description="The rule author's note, flattened and capped."
     )
-
-    # `--json` leaves these out, so its findings keep their original keys.
-    DETAIL_FIELDS: ClassVar[frozenset[str]] = frozenset({
-        "column",
-        "end_line",
-        "end_column",
-        "note",
-    })
 
 
 class EngineError(BaseModel):

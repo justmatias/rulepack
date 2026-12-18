@@ -12,7 +12,7 @@ from rulepack.hook import (
 )
 from rulepack.lint import StepResult
 
-RETRIEVAL_COMMAND = "rulepack lint --json-details"
+RETRIEVAL_COMMAND = "rulepack lint --json"
 
 
 def render_findings(

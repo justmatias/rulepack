@@ -242,7 +242,7 @@ def test_recovery_names_each_project_root_when_a_project_is_omitted(
     ])
     assert report.lines[0].startswith("api/")
     assert report.omitted == {"web": scan.findings, "worker": scan.findings}
-    assert "`rulepack lint --json-details` at each project root." in report.lines[-1]
+    assert "`rulepack lint --json` at each project root." in report.lines[-1]
 
 
 def test_falls_back_to_scan_failed_when_empty_failure() -> None:
