@@ -2,6 +2,65 @@
 
 <!-- version list -->
 
+## v0.38.0 (2026-12-18)
+
+### Bug Fixes
+
+- **hooks**: Drop [hooks].enabled ([#550](https://github.com/justmatias/rulepack/pull/550),
+  [`61e81fc`](https://github.com/justmatias/rulepack/commit/61e81fc30c9727f2295c63e95b602f7ee71d0476))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#548](https://github.com/justmatias/rulepack/pull/548),
+  [`b7bed9a`](https://github.com/justmatias/rulepack/commit/b7bed9a7ad39cab625af3c55eb1773365144413d))
+
+- **packs**: Upgrade rule sources ([#550](https://github.com/justmatias/rulepack/pull/550),
+  [`61e81fc`](https://github.com/justmatias/rulepack/commit/61e81fc30c9727f2295c63e95b602f7ee71d0476))
+
+- **packs**: Upgrade rule sources ([#546](https://github.com/justmatias/rulepack/pull/546),
+  [`85e3601`](https://github.com/justmatias/rulepack/commit/85e3601748fa88c1bd208d85916342c5b470317c))
+
+### Continuous Integration
+
+- **latency**: Say when no fresh measurement has candidates
+  ([#522](https://github.com/justmatias/rulepack/pull/522),
+  [`e68f40b`](https://github.com/justmatias/rulepack/commit/e68f40b74a18898aa968bed25c6bab095995ab4d))
+
+- **latency**: Show missing measurements instead of a clean verdict
+  ([#522](https://github.com/justmatias/rulepack/pull/522),
+  [`e68f40b`](https://github.com/justmatias/rulepack/commit/e68f40b74a18898aa968bed25c6bab095995ab4d))
+
+### Features
+
+- **cli**: Drop duplicate version subcommand
+  ([#548](https://github.com/justmatias/rulepack/pull/548),
+  [`b7bed9a`](https://github.com/justmatias/rulepack/commit/b7bed9a7ad39cab625af3c55eb1773365144413d))
+
+- **config**: Always read local checks from lint/
+  ([#546](https://github.com/justmatias/rulepack/pull/546),
+  [`85e3601`](https://github.com/justmatias/rulepack/commit/85e3601748fa88c1bd208d85916342c5b470317c))
+
+### Refactoring
+
+- **cli**: Import commands statically so Import Linter sees them
+  ([#528](https://github.com/justmatias/rulepack/pull/528),
+  [`707073d`](https://github.com/justmatias/rulepack/commit/707073d154f0dff415be595ce0d654769e005133))
+
+- **config**: Drop the checks_dir migration guard
+  ([#546](https://github.com/justmatias/rulepack/pull/546),
+  [`85e3601`](https://github.com/justmatias/rulepack/commit/85e3601748fa88c1bd208d85916342c5b470317c))
+
+### Testing
+
+- **latency**: Drop the reporter tests for now
+  ([#522](https://github.com/justmatias/rulepack/pull/522),
+  [`e68f40b`](https://github.com/justmatias/rulepack/commit/e68f40b74a18898aa968bed25c6bab095995ab4d))
+
+- **lint**: Flag dynamic imports that Import Linter cannot see
+  ([#528](https://github.com/justmatias/rulepack/pull/528),
+  [`707073d`](https://github.com/justmatias/rulepack/commit/707073d154f0dff415be595ce0d654769e005133))
+
+
 ## v0.37.2 (2026-12-17)
 
 ### Bug Fixes
