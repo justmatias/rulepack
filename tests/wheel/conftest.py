@@ -51,7 +51,7 @@ def initialized_consumer(
             installed_wheel_executable,
             "init",
             "--yes",
-            "--checks-dir=lint",
+            "--local-checks",
         ],
         cwd=fresh_repository,
         check=True,

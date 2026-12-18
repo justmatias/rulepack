@@ -25,8 +25,7 @@ PACK_PART = st.text(
 )
 PACKS = st.lists(st.tuples(PACK_PART, PACK_PART.filter(bool)).map("/".join), max_size=3)
 PROJECT_CONFIGS = st.fixed_dictionaries(
-    # The default checks_dir is relative, so the file always sets it.
-    {"checks_dir": ABSOLUTE_PATHS},
+    {},
     optional={
         "packs": PACKS,
         "sources": st.dictionaries(

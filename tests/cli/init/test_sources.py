@@ -38,7 +38,7 @@ def test_init_locks_the_root_when_called_below_a_nested_config(
 ) -> None:
     nested = fresh_repository / "nested"
     nested.mkdir()
-    (nested / ".rulepack.toml").write_text('checks_dir = "missing"\n', encoding="utf-8")
+    (nested / ".rulepack.toml").write_text("packs = []\n", encoding="utf-8")
     root_lock = fresh_repository / "rulepack.lock"
     assert not root_lock.exists()
 
@@ -102,22 +102,25 @@ def test_init_writes_valid_toml_when_the_ref_contains_astral_unicode(
     assert lock["sources"]["team"]["ref"] == ref
 
 
-def test_init_keeps_checks_dir_at_the_top_level_when_checks_and_sources_are_given(
+def test_init_writes_the_source_and_rules_folder_when_checks_and_sources_are_given(
     *,
     fresh_repository: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
+    assert not (fresh_repository / "lint").exists()
+
     completed = run_rulepack(
-        "init", "--yes", "--checks-dir", "lint",
+        "init", "--yes", "--local-checks",
         "--source", f"team={source_url}@main",
         working_directory=fresh_repository,
     )  # fmt: skip
 
     config = tomllib.loads((fresh_repository / ".rulepack.toml").read_text())
     assert completed.returncode == 0, completed.stderr
-    assert config["checks_dir"] == "lint"
+    assert set(config) == {"packs", "sources"}
     assert set(config["sources"]["team"]) == {"git", "ref"}
+    assert (fresh_repository / "lint" / "rules" / ".gitkeep").is_file()
 
 
 def test_init_rejects_the_source_when_it_has_no_ref(

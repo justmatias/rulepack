@@ -1,14 +1,6 @@
 from pathlib import Path
 
-from pydantic import TypeAdapter, ValidationError
-
-from rulepack.config import (
-    CONFIG_FILE_NAME,
-    ConfigError,
-    ProjectConfig,
-    StrictModel,
-    read_toml,
-)
+from rulepack.config import CHECKS_DIR_NAME, ConfigError, StrictModel
 from rulepack.sgconfig import (
     RuleDocument,
     Sgconfig,
@@ -27,24 +19,11 @@ class SourceChecks(StrictModel):
 
 def read_source_sgconfig(root: Path) -> Sgconfig:
     """The source's ast-grep config, found the way `rulepack lint` finds it there."""
-    config_file = resolve_inside(
-        root=root, relative=Path(CONFIG_FILE_NAME), field_label=CONFIG_FILE_NAME
-    )
-    settings = read_toml(config_file) if config_file.is_file() else {}
-    try:
-        configured = TypeAdapter(Path | None).validate_python(
-            settings.get("checks_dir")
-        )
-    except ValidationError as error:
-        raise ConfigError(f"{config_file}: invalid checks_dir path") from error
     checks_dir = resolve_inside(
-        root=root,
-        relative=configured or ProjectConfig().checks_dir,
-        field_label="checks_dir",
+        root=root, relative=Path(CHECKS_DIR_NAME), field_label=CHECKS_DIR_NAME
     )
     checks = load_checks_root(
         checks_dir=checks_dir,
-        configured="checks_dir" in settings,
         resolve_sgconfig=lambda path: resolve_inside(
             root=root, relative=path, field_label="sgconfig"
         ),

@@ -206,16 +206,6 @@ def test_source_validation_fails_when_rule_test_links_outside_source(
     )
 
 
-@pytest.mark.usefixtures("_move_source_checks_to_custom_folder")
-def test_lint_runs_pack_checks_when_source_sets_checks_dir_without_sgconfig(
-    path_consumer: Path, scan: Callable[..., tuple[int, dict[str, Any]]]
-) -> None:
-    exit_code, report = scan(path_consumer)
-
-    assert exit_code == 1
-    assert report["scan"]["findings"][0]["rule"] == "sample-error"
-
-
 def test_lint_fails_with_the_lock_message_when_the_lock_is_missing(
     consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:

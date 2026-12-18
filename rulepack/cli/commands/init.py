@@ -6,6 +6,7 @@ from pathlib import Path
 
 from rulepack.cli.options import add_source_option, parse_pack_argument
 from rulepack.config import (
+    CHECKS_DIR_NAME,
     CONFIG_FILE_NAME,
     LOCK_FILE_NAME,
     find_git_root,
@@ -39,27 +40,21 @@ def ask_yes_no(question: str) -> bool:
     return sys.stdin.readline().strip().lower() in {"y", "yes"}
 
 
-def parse_relative_folder(value: str) -> str:
-    path = Path(value)
-    if path.is_absolute() or ".." in path.parts:
-        raise argparse.ArgumentTypeError(f"'{value}' must be a folder inside the repo")
-    return path.as_posix()
-
-
 def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="rulepack init",
         description=(
             "Scaffold the rules-as-checks layout: .rulepack.toml, and with "
-            "--checks-dir an empty rules/ folder for the repo's checks. "
+            f"--local-checks an empty {CHECKS_DIR_NAME}/rules/ folder for the repo's "
+            "checks. "
             "Shows the plan and waits for confirmation."
         ),
     )
     parser.add_argument(
-        "--checks-dir",
-        type=parse_relative_folder,
+        "--local-checks",
+        action="store_true",
         help=(
-            "Keep this repo's own checks in this folder (for example lint). "
+            f"Create {CHECKS_DIR_NAME}/rules/ for this repo's own checks. "
             "Only used when creating a new config."
         ),
     )
@@ -103,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
             options=InitOptions(
                 sources=arguments.source,
                 packs=arguments.pack,
-                checks_dir=arguments.checks_dir,
+                local_checks=arguments.local_checks,
             ),
         )
     except OperationalError as error:

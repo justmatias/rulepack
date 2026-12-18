@@ -2,6 +2,7 @@ from rulepack.errors import ConfigError
 
 from .describe import ConfigDescription, SettingDescription, describe_config
 from .project_paths import (
+    CHECKS_DIR_NAME,
     CONFIG_FILE_NAME,
     find_config_path,
     find_git_root,
@@ -22,6 +23,7 @@ from .settings import (
 )
 
 __all__ = [
+    "CHECKS_DIR_NAME",
     "CONFIG_FILE_NAME",
     "LOCK_FILE_NAME",
     "ConfigDescription",
