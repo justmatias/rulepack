@@ -64,6 +64,5 @@ PROJECT_CONFIGS = st.fixed_dictionaries(
                 "stop_severity": st.sampled_from(["error", "warning", "info", "hint"]),
             },
         ),
-        "changed": st.fixed_dictionaries({}, optional={"base_ref": TEXT}),
     },
 )

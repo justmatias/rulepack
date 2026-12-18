@@ -86,12 +86,11 @@ def ref_exists(root: Path, ref: str) -> bool:
     return completed.returncode == 0
 
 
-def strip_remote_prefix(ref: str) -> str:
-    """`origin/main` -> `main`; a ref without a remote prefix stays as it is."""
-    return ref.split("/", 1)[1] if "/" in ref else ref
+# origin/HEAD names the remote's default branch when the clone recorded it.
+DEFAULT_BASE_REFS = ("origin/HEAD", "origin/main", "main")
 
 
-def resolve_base_ref(*, root: Path, explicit: str | None, default: str) -> str | None:
+def resolve_base_ref(*, root: Path, explicit: str | None) -> str | None:
     if explicit is not None:
         if not ref_exists(root, explicit):
             raise ChangedFilesError(
@@ -99,10 +98,10 @@ def resolve_base_ref(*, root: Path, explicit: str | None, default: str) -> str |
                 "(CI: actions/checkout with fetch-depth: 0)."
             )
         return explicit
-    for candidate in (default, strip_remote_prefix(default)):
-        if ref_exists(root, candidate):
-            return candidate
-    return None
+    return next(
+        (candidate for candidate in DEFAULT_BASE_REFS if ref_exists(root, candidate)),
+        None,
+    )
 
 
 def resolve_diff_base(*, root: Path, base_ref: str | None, explicit: bool) -> str:
@@ -117,17 +116,16 @@ def resolve_diff_base(*, root: Path, base_ref: str | None, explicit: bool) -> st
     return "HEAD" if ref_exists(root, "HEAD") else "--cached"
 
 
-def list_changed_files(
-    *, root: Path, base_ref: str | None = None, default_base_ref: str = "origin/main"
-) -> list[Path]:
+def list_changed_files(*, root: Path, base_ref: str | None = None) -> list[Path]:
     """Changed files under `root` as absolute paths, sorted.
 
     Committed changes since the merge base with the base ref, uncommitted
-    changes, and untracked files. If the default base has no merge base,
+    changes, and untracked files. Without an explicit base, the base is the
+    first of `DEFAULT_BASE_REFS` that exists. If it has no merge base,
     compare against HEAD (or include staged files before the first commit).
     An explicit base must resolve.
     """
-    resolved = resolve_base_ref(root=root, explicit=base_ref, default=default_base_ref)
+    resolved = resolve_base_ref(root=root, explicit=base_ref)
     base = resolve_diff_base(
         root=root, base_ref=resolved, explicit=base_ref is not None
     )

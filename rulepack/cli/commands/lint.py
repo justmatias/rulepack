@@ -6,7 +6,13 @@ from rulepack.cli.errors import OPERATIONAL_ERRORS
 from rulepack.cli.options import add_output_flags
 from rulepack.cli.report import report_results
 from rulepack.config import find_user_rules, resolve_config
-from rulepack.lint import LintRun, OutputFormat, run_lint_scan, select_scan
+from rulepack.lint import (
+    DEFAULT_BASE_REFS,
+    LintRun,
+    OutputFormat,
+    run_lint_scan,
+    select_scan,
+)
 from rulepack.utils import measure_phase
 
 logger = logging.getLogger(__name__)
@@ -55,8 +61,8 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--base-ref",
         help=(
-            "With --changed: compare against this ref (default: [changed].base_ref). "
-            "Not with --staged."
+            "With --changed: compare against this ref (default: the first of "
+            f"{', '.join(DEFAULT_BASE_REFS)} that exists). Not with --staged."
         ),
     )
     parser.add_argument(

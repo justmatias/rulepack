@@ -28,6 +28,16 @@ def run_git(repository: Path, *arguments: str) -> str:
     return completed.stdout
 
 
+def point_origin_head_at(repository: Path, branch: str) -> None:
+    """Record `origin/<branch>` as the remote's default branch, as a clone does."""
+    run_git(
+        repository,
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        f"refs/remotes/origin/{branch}",
+    )
+
+
 def init_git_repository(repository: Path) -> Path:
     run_git(repository, "init", "--quiet", "--initial-branch=main")
     run_git(repository, "config", "user.email", "tests@example.invalid")

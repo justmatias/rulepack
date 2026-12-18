@@ -30,10 +30,6 @@ class ScanSettings(StrictModel):
     extensions: list[str] | None = None
 
 
-class ChangedSettings(StrictModel):
-    base_ref: str = "origin/main"
-
-
 class SourceLintSettings(StrictModel):
     require_examples: bool = Field(
         default=False,
@@ -137,7 +133,6 @@ class ProjectConfig(StrictModel):
     scan: ScanSettings = ScanSettings()
     source_lint: SourceLintSettings = SourceLintSettings()
     hooks: HookSettings = HookSettings()
-    changed: ChangedSettings = ChangedSettings()
 
 
 class ResolvedConfig(StrictModel):

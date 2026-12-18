@@ -9,7 +9,7 @@ from unittest.mock import Mock
 import pytest
 
 from rulepack.lint import StepResult
-from tests import init_git_repository, run_git
+from tests import init_git_repository, point_origin_head_at, run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS, read_sarif_results
 
@@ -243,10 +243,8 @@ def test_lint_rejects_staged_before_touching_the_report_when_base_ref_is_given(
     assert [result["ruleId"] for result in read_sarif_results(sarif_path)] == ["stale"]
 
 
-@pytest.mark.usefixtures(
-    "_configure_missing_default_base_ref", "_stage_warning_then_clean_working_copy"
-)
-def test_staged_scan_reports_findings_when_the_configured_base_ref_is_missing(
+@pytest.mark.usefixtures("_stage_warning_then_clean_working_copy")
+def test_staged_scan_reports_index_findings_when_the_working_copy_is_clean(
     run_lint: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
     exit_code, report = run_lint("--changed", "--staged")
@@ -255,6 +253,21 @@ def test_staged_scan_reports_findings_when_the_configured_base_ref_is_missing(
     assert [finding["file"] for finding in report["scan"]["findings"]] == [
         str(Path("valid/staged.py"))
     ]
+
+
+@pytest.mark.usefixtures("_commit_warning_on_origin_develop")
+def test_changed_compares_against_the_remote_default_branch_when_origin_head_is_set(
+    run_lint: Callable[..., tuple[int, dict[str, Any]]], lint_sandbox: Path
+) -> None:
+    before_exit_code, before = run_lint("--changed")
+    point_origin_head_at(lint_sandbox, "develop")
+
+    exit_code, report = run_lint("--changed")
+
+    assert before_exit_code == 1, before
+    assert [finding["file"] for finding in before["scan"]["findings"]] == ["target.py"]
+    assert exit_code == 0, report
+    assert report["scan"]["skipped"] == "no changed files to scan"
 
 
 def test_lint_fails_when_an_empty_base_ref_is_given_without_changed(

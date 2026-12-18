@@ -85,6 +85,18 @@ def sample_error_file(sample_repository: Path) -> Path:
 
 
 @pytest.fixture
+def _commit_warning_on_origin_develop(
+    lint_sandbox: Path, commit: Callable[..., None]
+) -> None:
+    """Commit a warning on origin/develop and check out a clean branch from it."""
+    run_git(lint_sandbox, "checkout", "--quiet", "-b", "develop")
+    (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
+    commit(lint_sandbox)
+    run_git(lint_sandbox, "update-ref", "refs/remotes/origin/develop", "HEAD")
+    run_git(lint_sandbox, "checkout", "--quiet", "-b", "feature")
+
+
+@pytest.fixture
 def user_home(tmp_path: Path) -> Path:
     return tmp_path / "home"
 
