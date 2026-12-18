@@ -56,7 +56,7 @@ def validate_sarif_destination(
         if any(target == path.resolve() for path in paths):
             raise LintError(f"SARIF destination '{destination}' is {description}")
     rule_folders = [
-        config.values.checks_dir,
+        config.checks_dir,
         *(
             source.path
             for source in config.values.sources.values()

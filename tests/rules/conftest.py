@@ -72,22 +72,12 @@ def scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
     return check_id
 
 
-@pytest.fixture
-def _move_source_checks_to_custom_folder(source_work: Path) -> None:
-    (source_work / "lint").rename(source_work / "custom")
-    (source_work / ".rulepack.toml").write_text(
-        'checks_dir = "custom"\n', encoding="utf-8"
-    )
-
-
 @pytest.fixture(
     params=[
         ("packs.toml", "[packs\n", "packs.toml"),
-        (".rulepack.toml", "checks_dir = 1\n", "invalid checks_dir path"),
-        (".rulepack.toml", 'checks_dir = "missing"\n', "no checks at"),
         ("lint/sgconfig.yml", "ruleDirs: 1\n", "sgconfig.yml"),
     ],
-    ids=["manifest", "checks-dir", "missing-checks-dir", "sgconfig"],
+    ids=["manifest", "sgconfig"],
 )
 def broken_source_message(request: pytest.FixtureRequest, source_work: Path) -> str:
     """Break one source file; return the text its error must contain."""

@@ -14,7 +14,9 @@ from pydantic import (
     model_validator,
 )
 
-Origin = Literal["default", "file", "flag"]
+from .project_paths import CHECKS_DIR_NAME
+
+Origin = Literal["default", "file"]
 # Hook thresholds use this order, most severe first.
 Severity = Literal["error", "warning", "info", "hint"]
 
@@ -40,7 +42,6 @@ class SourceLintSettings(StrictModel):
 
 
 class HookSettings(StrictModel):
-    enabled: bool = True
     timeout: float = Field(default=10.0, gt=0, allow_inf_nan=False)
     post_edit_severity: Severity = Field(
         default="error",
@@ -133,13 +134,6 @@ class ProjectConfig(StrictModel):
     )
     sources: dict[str, PackSource] = {}
     pack_overrides: PackOverrides = PackOverrides()
-    checks_dir: Path = Field(
-        default=Path("lint"),
-        description=(
-            "The repo's own checks: `rules/`, `rule-tests/` and an optional"
-            " `sgconfig.yml`."
-        ),
-    )
     scan: ScanSettings = ScanSettings()
     source_lint: SourceLintSettings = SourceLintSettings()
     hooks: HookSettings = HookSettings()
@@ -157,3 +151,7 @@ class ResolvedConfig(StrictModel):
     origins: dict[str, Origin] = Field(
         description="Where each setting came from, keyed by dotted setting name."
     )
+
+    @property
+    def checks_dir(self) -> Path:
+        return self.root / CHECKS_DIR_NAME

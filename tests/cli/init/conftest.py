@@ -58,7 +58,7 @@ def init_arguments(
     if request.param == "fresh":
         return ("--source", f"team={source_url}@main")
     if request.param == "local":
-        return ("--checks-dir", "lint")
+        return ("--local-checks",)
     write_config(f'[sources.team]\ngit = "{source_url}"\nref = "main"\n')
     return ("--pack", "team/python-core")
 

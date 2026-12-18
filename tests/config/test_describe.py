@@ -19,15 +19,12 @@ def test_describe_config_reports_defaults_when_no_config_file_exists(
     assert isinstance(description, ConfigDescription)
     assert description.file is None
     assert description.root == str(git_repository)
-    assert description.settings["checks_dir"] == SettingDescription(
-        value="lint", source="default"
-    )
     assert description.settings["scan.exclude"] == SettingDescription(
         value=[], source="default"
     )
 
 
-def test_describe_config_formats_paths_and_origins_when_file_and_flag_are_set(
+def test_describe_config_formats_paths_and_origins_when_file_is_set(
     *,
     git_repository: Path,
     tmp_path: Path,
@@ -36,21 +33,15 @@ def test_describe_config_formats_paths_and_origins_when_file_and_flag_are_set(
     external_source = tmp_path / "external-packs"
     external_source.mkdir()
     config_file = write_config(
-        f'checks_dir = "checks"\n'
         f'[scan]\nexclude = ["bad"]\n'
         f'[sources.local]\npath = "packs/local"\n'
         f'[sources.external]\npath = "{external_source.as_posix()}"\n'
     )
-    resolved = resolve_config(
-        start=git_repository, checks_dir=git_repository / "override"
-    )
+    resolved = resolve_config(start=git_repository)
 
     description = describe_config(resolved)
 
     assert description.file == str(config_file)
-    assert description.settings["checks_dir"] == SettingDescription(
-        value="override", source="flag"
-    )
     assert description.settings["scan.exclude"] == SettingDescription(
         value=["bad"], source="file"
     )
