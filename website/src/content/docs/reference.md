@@ -8,7 +8,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 
 | Command | What it does |
 | --- | --- |
-| `rulepack version` | Prints the installed version. Also available as `rulepack --version`. |
+| `rulepack --version` | Prints the installed version and exits. |
 | `rulepack init` | Scaffolds the layout (below). |
 | `rulepack lint` | Scans the repo with the checks (below). |
 | `rulepack packs validate [--json]` | Checks the local pack manifest and optional example coverage. |

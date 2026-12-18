@@ -1,8 +1,9 @@
 import argparse
 import logging
 import sys
+from importlib import metadata
 
-from .commands import config, hook, init, lint, packs, version
+from .commands import config, hook, init, lint, packs
 from .errors import OPERATIONAL_ERRORS
 
 logger = logging.getLogger(__name__)
@@ -13,21 +14,7 @@ COMMANDS = {
     "init": init,
     "lint": lint,
     "packs": packs,
-    "version": version,
 }
-
-
-class PrintVersion(argparse.Action):
-    # argparse calls an action with positional arguments.
-    # ast-grep-ignore: review-keyword-only-parameters
-    def __call__(
-        self,
-        parser: argparse.ArgumentParser,
-        namespace: argparse.Namespace,
-        values: object,
-        option_string: str | None = None,
-    ) -> None:
-        parser.exit(version.main(argv=[]))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -40,9 +27,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--version",
-        action=PrintVersion,
-        nargs=0,
-        help="show program's version number and exit",
+        action="version",
+        version=f"rulepack {metadata.version('rulepack')}",
     )
     parser.add_argument("command", choices=COMMANDS)
     parsed = parser.parse_args(arguments[:1])
