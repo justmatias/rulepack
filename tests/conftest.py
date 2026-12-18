@@ -96,6 +96,16 @@ def write_config(git_repository: Path) -> Callable[..., Path]:
 
 
 @pytest.fixture
+def _fail_git_launch(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every subprocess launch fail as if git were not installed."""
+
+    def raise_missing_executable(*_args: object, **_kwargs: object) -> object:
+        raise FileNotFoundError("missing executable")
+
+    monkeypatch.setattr(subprocess, "run", raise_missing_executable)
+
+
+@pytest.fixture
 def commit() -> Callable[..., None]:
     def run(repository: Path, message: str = "change") -> None:
         run_git(repository, "add", "--all")

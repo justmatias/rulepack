@@ -1,7 +1,6 @@
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 import yaml
@@ -149,13 +148,6 @@ def _stub_unrecognized_inspect_output(
 )
 def hook_operational_error(request: pytest.FixtureRequest) -> Exception:
     return request.param
-
-
-@pytest.fixture
-def _fail_git_launch(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        "subprocess.run", Mock(side_effect=FileNotFoundError("missing executable"))
-    )
 
 
 @pytest.fixture(
