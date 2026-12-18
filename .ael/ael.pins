@@ -1,0 +1,26 @@
+{
+  "entities": {
+    "invariant.shared_validation": {
+      "verifier_symbols": {
+        "tests::packs::test_selection::test_add_preserves_files_when_the_source_cannot_build_the_pack": {
+          "file": "tests/packs/test_selection.py",
+          "signature_hash": "69fe633ce0e2fef2e59a990fc8c90265020782918cd83ed1d09deb9f46f8564c",
+          "body_hash": "a72e6302e1fb0f3cd7f76c91e73d93b9618c123af6bae9c1db12f09ae0b41004"
+        },
+        "tests::verify::test_source_packs::test_source_lint_fails_naming_the_check_when_a_listed_check_has_no_file": {
+          "file": "tests/verify/test_source_packs.py",
+          "signature_hash": "43aa80f365255feb4e5cd21692457cce9fb01976ee94310aa0ed02acd7abcb4b",
+          "body_hash": "a3d24170cfa4f68077ff840fabfaa63e8ca7d1a318b52b843f43587799922f0f"
+        }
+      }
+    },
+    "operation.consumer::load": {
+      "signatures": {
+        "rulepack::packs::loading::load_packs": {
+          "file": "rulepack/packs/loading.py",
+          "signature_hash": "a092a7e89a124692088fc518377311ec3a88726ca6e49524588196af62b9a0cd"
+        }
+      }
+    }
+  }
+}
