@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.42.0 (2026-12-18)
+
+### Features
+
+- **lint**: Remove --json-details and include ranges in --json
+  ([#552](https://github.com/justmatias/rulepack/pull/552),
+  [`4d9ee4a`](https://github.com/justmatias/rulepack/commit/4d9ee4ab33d6201e667f171b02e025cc9141f8eb))
+
+
 ## v0.41.0 (2026-12-18)
 
 ### Features
