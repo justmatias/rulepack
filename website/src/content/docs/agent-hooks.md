@@ -16,15 +16,7 @@ By default, agent hooks filter findings by severity so low-severity checks do no
 - Engine errors (such as a broken rule) and findings with a missing or unrecognized severity are always reported.
 - Standalone `rulepack lint`, pre-commit and CI keep the full verdict and fail on every enabled severity.
 
-To retain full feedback (including `info` and `hint`), set the minimum severity in `.rulepack.toml` or pass `--min-severity`:
-
-```toml
-[hooks]
-post_edit_severity = "hint"
-stop_severity = "hint"
-```
-
-Passing `--min-severity hint` on the hook command overrides `.rulepack.toml` and also applies in repos without a config file.
+To retain full feedback (including `info` and `hint`), pass `--min-severity hint` on the hook command, for example `rulepack hook stop --min-severity hint`. Each event has its own command, so each keeps its own level.
 
 Findings are grouped by project, file, rule and message. Unique single-line matches collapse into line numbers and ranges (such as `Lines 1-10.`); multi-line matches and multiple matches on the same line keep `start_line:start_column-end_line:end_column` so every location stays unambiguous. Lines and columns are one-based, columns count Unicode code points, and the end is exclusive.
 

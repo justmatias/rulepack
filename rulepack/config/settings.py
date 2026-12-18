@@ -39,14 +39,6 @@ class SourceLintSettings(StrictModel):
 
 class HookSettings(StrictModel):
     timeout: float = Field(default=10.0, gt=0, allow_inf_nan=False)
-    post_edit_severity: Severity = Field(
-        default="error",
-        description="Minimum finding severity reported by `rulepack hook post-edit`.",
-    )
-    stop_severity: Severity = Field(
-        default="warning",
-        description="Minimum finding severity reported by `rulepack hook stop`.",
-    )
 
 
 class GitSource(StrictModel):

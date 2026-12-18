@@ -29,6 +29,8 @@ from .harnesses import HookInput
 from .policy import filter_scan_result
 from .session import HookScan, HookSession
 
+DEFAULT_MIN_SEVERITY: dict[str, Severity] = {"post-edit": "error", "stop": "warning"}
+
 
 def run_lint(*, root: Path, arguments: list[str], timeout: float) -> HookScan:
     command = [
@@ -90,7 +92,8 @@ def group_paths_by_project(
 class HookRunner(BaseModel):
     started: float = Field(description="Monotonic start shared by all project scans.")
     min_severity: Severity | None = Field(
-        default=None, description="Optional CLI threshold override."
+        default=None,
+        description="The --min-severity flag; unset uses the event's default.",
     )
     include_notes: bool = Field(
         default=False, description="Show rule notes in the report."
@@ -126,8 +129,8 @@ class HookRunner(BaseModel):
         config: ResolvedConfig,
         arguments: list[str],
         session: str,
-        min_severity: Severity,
     ) -> ProjectScan:
+        min_severity = self.min_severity or DEFAULT_MIN_SEVERITY[self.event]
         budget = config.values.hooks.timeout
         deadline = self.started + budget
         remaining = deadline - time.monotonic()
@@ -158,7 +161,6 @@ class HookRunner(BaseModel):
             config=config,
             arguments=["--changed"],
             session=session,
-            min_severity=self.min_severity or config.values.hooks.stop_severity,
         )
 
     def _scan_edited_projects(
@@ -177,8 +179,6 @@ class HookRunner(BaseModel):
                 config=config,
                 arguments=["--files", *[str(path) for path in files]],
                 session=payload.session_id,
-                min_severity=self.min_severity
-                or config.values.hooks.post_edit_severity,
             )
             if len(projects) > 1:
                 delivery.project = format_project_label(

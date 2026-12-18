@@ -31,8 +31,8 @@ def main(argv: list[str] | None = None) -> int:
         "--min-severity",
         choices=get_args(Severity),
         help=(
-            "Minimum finding severity to report (overrides [hooks].post_edit_severity"
-            " or [hooks].stop_severity). Use 'hint' for full feedback."
+            "Minimum finding severity to report (default: 'error' for post-edit,"
+            " 'warning' for stop). Use 'hint' for full feedback."
         ),
     )
     arguments = parser.parse_args(argv)

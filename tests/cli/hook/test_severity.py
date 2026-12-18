@@ -84,39 +84,11 @@ def test_hooks_stay_silent_while_lint_fails_when_only_low_severities_match(
 
 
 @pytest.mark.usefixtures("_write_all_severity_target")
-def test_config_hook_severity_retains_full_feedback_when_set_to_hint(
+def test_min_severity_flag_retains_full_feedback_when_set_to_hint(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
-    append_sandbox_config: Callable[[str], None],
 ) -> None:
-    append_sandbox_config(
-        '[hooks]\npost_edit_severity = "hint"\nstop_severity = "hint"\n'
-    )
-
-    post_edit = run_post_edit()
-    stop = run_hook(repository=lint_sandbox, event="stop", session_id="full")
-
-    for result in (post_edit, stop):
-        assert result.returncode == 2
-        assert "sample-error" in result.stderr
-        assert "sample-warning" in result.stderr
-        assert "sample-info" in result.stderr
-        assert "sample-hint" in result.stderr
-
-
-@pytest.mark.usefixtures("_write_low_severity_target")
-def test_min_severity_flag_overrides_config_when_flag_and_config_conflict(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    append_sandbox_config: Callable[[str], None],
-) -> None:
-    append_sandbox_config(
-        '[hooks]\npost_edit_severity = "error"\nstop_severity = "error"\n'
-    )
-
     post_edit = run_hook(
         repository=lint_sandbox,
         event="post-edit",
@@ -124,14 +96,13 @@ def test_min_severity_flag_overrides_config_when_flag_and_config_conflict(
         tool_input={"file_path": "target.py"},
     )
     stop = run_hook(
-        repository=lint_sandbox,
-        event="stop",
-        min_severity="hint",
-        session_id="flag-override",
+        repository=lint_sandbox, event="stop", min_severity="hint", session_id="full"
     )
 
     for result in (post_edit, stop):
         assert result.returncode == 2
+        assert "sample-error" in result.stderr
+        assert "sample-warning" in result.stderr
         assert "sample-info" in result.stderr
         assert "sample-hint" in result.stderr
 
