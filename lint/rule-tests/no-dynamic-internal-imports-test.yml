@@ -1,0 +1,18 @@
+id: no-dynamic-internal-imports
+valid:
+  - metadata = importlib.import_module("importlib.metadata")
+  - tomllib = __import__('tomllib')
+  - from importlib import import_module
+  - import rulepack.lint
+invalid:
+  - __import__("rulepack.lint")
+  - builtins.__import__("rulepack.lint")
+  - importlib.import_module("rulepack.lint")
+  - import_module("rulepack.lint")
+  - loader.import_module("..lint", package="rulepack.engine")
+  - importlib.import_module(f"rulepack.{name}")
+  - importlib.import_module(f"{package}.lint")
+  - importlib.import_module("rulepack." + "lint")
+  - importlib.import_module(COMMANDS[command])
+  - importlib.import_module(name="rulepack.lint")
+  - from importlib import import_module as load

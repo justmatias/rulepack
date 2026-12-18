@@ -1,6 +1,6 @@
 import argparse
-import importlib
 import sys
+from importlib import metadata
 
 
 def main(argv: list[str]) -> int:
@@ -8,6 +8,5 @@ def main(argv: list[str]) -> int:
         prog="rulepack version", description="Print the installed Rulepack version."
     )
     parser.parse_args(argv)
-    metadata = importlib.import_module("importlib.metadata")
     sys.stdout.write(f"rulepack {metadata.version('rulepack')}\n")
     return 0

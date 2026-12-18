@@ -9,4 +9,4 @@ def test_commands_registry_matches_modules_when_pkgutil_iterates_commands() -> N
         f"{commands.__name__}.{module.name}"
         for module in pkgutil.iter_modules(commands.__path__)
     }
-    assert command_modules == set(cli.COMMANDS.values())
+    assert command_modules == {module.__name__ for module in cli.COMMANDS.values()}
