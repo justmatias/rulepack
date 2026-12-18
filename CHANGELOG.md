@@ -2,6 +2,18 @@
 
 <!-- version list -->
 
+## v0.43.0 (2026-12-18)
+
+### Features
+
+- **cli**: Make init only create the config
+  ([#554](https://github.com/justmatias/rulepack/pull/554),
+  [`beee3f3`](https://github.com/justmatias/rulepack/commit/beee3f3fed4074d9cb29baf6138c06cdfc4e1a78))
+
+- **lint**: Remove --staged ([#553](https://github.com/justmatias/rulepack/pull/553),
+  [`a5340f4`](https://github.com/justmatias/rulepack/commit/a5340f426d4c209326ba4c7bf91304111d2023fd))
+
+
 ## v0.42.0 (2026-12-18)
 
 ### Features
