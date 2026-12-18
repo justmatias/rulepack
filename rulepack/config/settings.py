@@ -30,13 +30,6 @@ class ScanSettings(StrictModel):
     extensions: list[str] | None = None
 
 
-class SourceLintSettings(StrictModel):
-    require_examples: bool = Field(
-        default=False,
-        description="Require a valid and an invalid example for each packed check.",
-    )
-
-
 class HookSettings(StrictModel):
     timeout: float = Field(default=10.0, gt=0, allow_inf_nan=False)
 
@@ -123,8 +116,17 @@ class ProjectConfig(StrictModel):
     sources: dict[str, PackSource] = {}
     pack_overrides: PackOverrides = PackOverrides()
     scan: ScanSettings = ScanSettings()
-    source_lint: SourceLintSettings = SourceLintSettings()
     hooks: HookSettings = HookSettings()
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_removed_source_lint(cls, data: object) -> object:
+        if isinstance(data, dict) and "source_lint" in data:
+            raise ValueError(
+                "`[source_lint].require_examples` was removed; "
+                "`packs validate` always requires examples."
+            )
+        return data
 
 
 class ResolvedConfig(StrictModel):

@@ -89,9 +89,7 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
 
 def validate_packs(config: ResolvedConfig, output: OutputFormat) -> int:
     try:
-        errors = check_source_packs(
-            config.root, require_examples=config.values.source_lint.require_examples
-        )
+        errors = check_source_packs(config.root)
     except ConfigError as error:
         errors = [str(error)]
     for message in errors:

@@ -48,6 +48,21 @@ def test_config_fails_when_key_is_unknown(
         resolve_config(start=git_repository)
 
 
+def test_config_fails_when_source_lint_require_examples_is_set(
+    git_repository: Path, write_config: Callable[..., Path]
+) -> None:
+    write_config("[source_lint]\nrequire_examples = true\n")
+
+    with pytest.raises(
+        ConfigError,
+        match=(
+            r"`\[source_lint\]\.require_examples` was removed; "
+            r"`packs validate` always requires examples\."
+        ),
+    ):
+        resolve_config(start=git_repository)
+
+
 @pytest.mark.usefixtures("_write_scan_exclude_config")
 def test_config_is_found_when_started_from_a_subfolder(git_repository: Path) -> None:
     subfolder = git_repository / "package" / "module"
