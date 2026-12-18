@@ -4,8 +4,8 @@ from typing import Any
 import pytest
 
 from rulepack.config import resolve_config
-from rulepack.lint import LintError, ScanSelection, select_scan
-from tests import list_relative_names, run_git
+from rulepack.lint import LintError, select_scan
+from tests import list_relative_names
 
 
 @pytest.mark.usefixtures("_change_nested_project")
@@ -24,21 +24,6 @@ def test_each_mode_selects_only_its_files_when_the_project_is_nested(
     )
 
 
-@pytest.mark.usefixtures("_change_nested_project")
-def test_staged_selection_keeps_a_file_when_only_the_index_has_it(
-    nested_project: Path,
-) -> None:
-    index_only = nested_project / "index_only.py"
-    assert not index_only.exists()
-    object_id = run_git(nested_project, "rev-parse", f":./{index_only.name}").strip()
-
-    selection = select_scan(config=resolve_config(start=nested_project), staged=True)
-
-    assert selection == ScanSelection(
-        files=[index_only], staged_blobs={index_only: object_id}
-    )
-
-
 def test_explicit_selection_works_when_the_project_has_no_git(
     project_without_git: Path,
 ) -> None:
@@ -51,9 +36,9 @@ def test_explicit_selection_works_when_the_project_has_no_git(
 
 
 def test_changed_selection_fails_when_the_project_has_no_git(
-    project_without_git: Path, git_selection_mode: dict[str, Any]
+    project_without_git: Path,
 ) -> None:
     config = resolve_config(start=project_without_git)
 
     with pytest.raises(LintError, match="needs a git repository"):
-        select_scan(config=config, **git_selection_mode)
+        select_scan(config=config, changed=True)

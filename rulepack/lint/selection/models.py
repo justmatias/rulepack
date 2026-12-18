@@ -11,7 +11,3 @@ class ScanSelection(StrictModel):
     files: list[Path] | None = Field(
         default=None, description="Selected paths, or None for a full scan."
     )
-    staged_blobs: dict[Path, str] = Field(
-        default_factory=dict,
-        description="Blob ID of each staged file, scanned instead of its working copy.",
-    )

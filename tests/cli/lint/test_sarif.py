@@ -30,23 +30,6 @@ def test_sarif_scan_fails_when_a_rule_fires_at_any_enabled_severity(
     assert results[0]["locations"][0]["physicalLocation"]["region"]["startLine"] == 6
 
 
-@pytest.mark.usefixtures("_stage_warning_then_clean_working_copy")
-def test_sarif_ranges_match_json_when_scan_uses_staged_files(
-    *,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
-    sarif_path: Path,
-) -> None:
-    _, json_report = run_lint("--changed", "--staged")
-
-    completed = run_sarif_lint("--changed", "--staged")
-
-    assert completed.returncode == 1, completed.stderr
-    json_ranges = list_finding_ranges(json_report["scan"]["findings"])
-    assert len(json_ranges) == 1
-    assert list_sarif_ranges(read_sarif_results(sarif_path)) == json_ranges
-
-
 def test_sarif_ranges_match_json_when_paths_are_not_ascii(
     *,
     run_lint: Callable[..., tuple[int, dict[str, Any]]],

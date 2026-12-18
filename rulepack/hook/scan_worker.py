@@ -38,7 +38,6 @@ def main(argv: list[str] | None = None) -> int:
             config=config,
             files=files,
             changed=arguments.changed,
-            staged=False,
             base_ref=None,
         )
         run = LintRun(
