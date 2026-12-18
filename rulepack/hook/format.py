@@ -54,9 +54,9 @@ class FindingGroup(StrictModel):
     """Findings grouped by project, file, rule and normalized message."""
 
     project: str = Field(description="Project label the findings belong to.")
-    priority: int = Field(
-        default=0,
-        description="0 for observed session edits, 1 for shell-edit fallback files.",
+    is_fallback: bool = Field(
+        default=False,
+        description="True for files post-edit never observed, listed after observed files.",
     )
     severity_rank: int = Field(
         description="Lowest policy rank in the group appears first."
@@ -212,12 +212,13 @@ def _collect_finding_groups(
     for (project, file, rule, message), findings in sorted(grouped.items()):
         truncated |= len(message) > MAX_MESSAGE_CHARS
         locations = _group_by_location(findings)
+        is_fallback_file = (
+            bool(prioritized[project]) and file not in prioritized[project]
+        )
         groups.append(
             FindingGroup(
                 project=project,
-                priority=0
-                if not prioritized[project] or file in prioritized[project]
-                else 1,
+                is_fallback=is_fallback_file,
                 severity_rank=min(rank_finding_severity(item) for item in findings),
                 prefix=_format_prefix(
                     project=project,
@@ -229,7 +230,7 @@ def _collect_finding_groups(
                 tokens=FindingGroup.compact_locations(locations),
             )
         )
-    groups.sort(key=lambda group: (group.priority, group.severity_rank))
+    groups.sort(key=lambda group: (group.is_fallback, group.severity_rank))
     return groups, truncated
 
 
