@@ -290,7 +290,7 @@ def run_two_project_patch(
     return run_patch
 
 
-@pytest.fixture(params=["timeout = 0.000001", 'enabled = "invalid"'])
+@pytest.fixture(params=["timeout = 0.000001", 'timeout = "invalid"'])
 def failing_project_settings(request: pytest.FixtureRequest) -> str:
     return request.param
 

@@ -62,7 +62,7 @@ def run_lint(*, root: Path, arguments: list[str], timeout: float) -> HookScan:
 
 def resolve_hook_config(start: Path) -> ResolvedConfig | None:
     config = resolve_config(start=start)
-    if config.values.hooks.enabled and (config.file or find_user_rules()):
+    if config.file or find_user_rules():
         return config
     return None
 
@@ -169,19 +169,19 @@ class HookRunner(BaseModel):
         projects = group_paths_by_project(directory, payload.paths)
         for root, paths in sorted(projects.items()):
             config = resolve_hook_config(root)
-            if config is None:
+            files = select_files(config, paths) if config else []
+            if not files:
                 continue
-            files = select_files(config, paths)
-            if files:
-                delivery = self._scan_files(
-                    config=config,
-                    arguments=["--files", *[str(path) for path in files]],
-                    session=payload.session_id,
-                    min_severity=self.min_severity
-                    or config.values.hooks.post_edit_severity,
+            assert config is not None
+            delivery = self._scan_files(
+                config=config,
+                arguments=["--files", *[str(path) for path in files]],
+                session=payload.session_id,
+                min_severity=self.min_severity
+                or config.values.hooks.post_edit_severity,
+            )
+            if len(projects) > 1:
+                delivery.project = format_project_label(
+                    root=root, workspace=find_git_root(directory) or directory
                 )
-                if len(projects) > 1:
-                    delivery.project = format_project_label(
-                        root=root, workspace=find_git_root(directory) or directory
-                    )
-                yield delivery
+            yield delivery
