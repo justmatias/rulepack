@@ -19,6 +19,18 @@ def test_post_edit_omits_preexisting_finding_when_edit_adds_another(
     assert "3:1-4:10" not in result.stderr
 
 
+def test_post_edit_reports_every_finding_when_file_is_new(
+    *,
+    lint_sandbox: Path,
+    edit_payload: dict[str, object],
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_hook(repository=lint_sandbox, event="post-edit", **edit_payload)
+
+    assert result.returncode == 2
+    assert "3:1-4:10" in result.stderr
+
+
 @pytest.mark.usefixtures("_append_new_violation")
 def test_lint_reports_preexisting_finding_when_hooks_omit_it(
     lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]

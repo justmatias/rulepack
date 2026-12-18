@@ -18,7 +18,6 @@ from rulepack.hook.state import (
     STATE_FILE_PREFIX,
 )
 from tests.conftest import FindingFactory
-from tests.helpers import init_git_repository
 
 
 @register_fixture
@@ -110,8 +109,23 @@ def repo_root(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def git_repository(repo_root: Path) -> Path:
-    return init_git_repository(repo_root)
+def tracked_file(fresh_repository: Path, commit: Callable[..., None]) -> Path:
+    """Commit tracked.py with three single-line assignments."""
+    tracked = fresh_repository / "tracked.py"
+    tracked.write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
+    commit(fresh_repository, "tracked")
+    return tracked
+
+
+@pytest.fixture
+def ignored_file(fresh_repository: Path, commit: Callable[..., None]) -> Path:
+    """Write scratch/notes.py under a committed `.gitignore` entry for scratch/."""
+    (fresh_repository / ".gitignore").write_text("scratch/\n", encoding="utf-8")
+    commit(fresh_repository, "ignore scratch")
+    ignored = fresh_repository / "scratch" / "notes.py"
+    ignored.parent.mkdir()
+    ignored.write_text("x = 1\n", encoding="utf-8")
+    return ignored
 
 
 @pytest.fixture
@@ -149,22 +163,30 @@ def unattributable_finding(
     return finding_factory.build(**request.param)
 
 
-@pytest.fixture(params=[1, 2], ids=["ls-files", "diff"])
+@pytest.fixture(params=[0, 1], ids=["diff", "ls-files"])
 def _fail_git_command(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Make the n-th git call after `rev-parse` exit with status 1."""
+    """Make the n-th git call, counted from zero, exit with status 1."""
     succeeded = [subprocess.CompletedProcess(["git"], 0, b"", b"")] * request.param
     calls = iter([*succeeded, subprocess.CompletedProcess(["git"], 1, b"", b"err")])
-    monkeypatch.setattr(subprocess, "run", lambda *_a, **_kw: next(calls))
+
+    def return_next_result(
+        *_args: object, **_kwargs: object
+    ) -> subprocess.CompletedProcess[bytes]:
+        return next(calls)
+
+    monkeypatch.setattr(subprocess, "run", return_next_result)
 
 
 @pytest.fixture
-def _fail_git_start(monkeypatch: pytest.MonkeyPatch) -> None:
-    def raise_os_error(*_args: object, **_kwargs: object) -> object:
-        raise OSError("git missing")
+def _time_out_git(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every git call exceed its timeout."""
 
-    monkeypatch.setattr(subprocess, "run", raise_os_error)
+    def raise_timeout(*_args: object, **_kwargs: object) -> object:
+        raise subprocess.TimeoutExpired(["git"], 0.1)
+
+    monkeypatch.setattr(subprocess, "run", raise_timeout)
 
 
 @pytest.fixture

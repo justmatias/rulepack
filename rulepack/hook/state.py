@@ -55,8 +55,6 @@ class SessionState(BaseModel):
 
     def with_edited_files(self, files: set[str]) -> Self:
         """Return a copy with `files` appended to observed post-edit files."""
-        if not files:
-            return self
         edited = list(dict.fromkeys([*self.edited_files, *sorted(files)]))[
             -MAX_TRACKED_FILES:
         ]
