@@ -1,0 +1,27 @@
+ael --no-daemon check --strict 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  340/340 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+
+git diff -- rulepack\packs\loading.py 0 diff --git a/rulepack/packs/loading.py b/rulepack/packs/loading.py
+index ec14672..03bdf98 100644
+--- a/rulepack/packs/loading.py
++++ b/rulepack/packs/loading.py
+@@ -47,10 +47,10 @@ def load_previous_packs(
+             for reference in references
+             if reference.name == ALL_PACKS or reference.name in catalog.manifest.packs
+         ]
+-        return {
+-            pack.reference: pack
+-            for pack in catalog.build_packs(references=available).require_valid()
+-        }
++        previous = {}
++        for reference in catalog.expand_references(available):
++            previous[reference] = catalog.build_pack(reference=reference)
++        return previous
+     except ConfigError as error:
+         raise PreviousPacksError(str(error)) from error
+
+
+ael --no-daemon check --strict 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  340/340 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)

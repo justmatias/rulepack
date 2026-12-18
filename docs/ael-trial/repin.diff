@@ -1,0 +1,13 @@
+diff --git a/.ael/ael.pins b/.ael/ael.pins
+index 3842c4d..07c40b7 100644
+--- a/.ael/ael.pins
++++ b/.ael/ael.pins
+@@ -18,7 +18,7 @@
+       "signatures": {
+         "rulepack::packs::loading::load_packs": {
+           "file": "rulepack/packs/loading.py",
+-          "signature_hash": "a092a7e89a124692088fc518377311ec3a88726ca6e49524588196af62b9a0cd"
++          "signature_hash": "3068dd2413f2044c312ba2fc5e5ff980fe2431128d411f63775e083d56273ae8"
+         }
+       }
+     }

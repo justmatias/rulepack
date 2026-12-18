@@ -1,0 +1,20 @@
+$ ael --no-daemon diff --base 1f0fc3d6a114dff064fc003af0b825e7ee623a19 HEAD
+exit 0, 1.80s
+# AEL change review (`1f0fc3d6a114dff064fc003af0b825e7ee623a19..HEAD`)
+
+Status: FAIL under `--fail-on-breaking` for breaking changes or blocking drift.
+
+## Breaking changes
+
+- [ERROR] bind/unowned-file: changed source file `rulepack/init/__init__.py` has no component ownership glob
+- [ERROR] bind/unowned-file: changed source file `rulepack/init/files.py` has no component ownership glob
+- [ERROR] bind/unowned-file: changed source file `rulepack/init/plan.py` has no component ownership glob
+
+_No semantic AEL changes._
+
+## Code reconciliation & drift
+
+
+- **[ERROR]** `bind/unowned-file` (`rulepack/init/__init__.py:1`): changed source file `rulepack/init/__init__.py` has no component ownership glob (`ael doc bind/unowned-file`)
+- **[ERROR]** `bind/unowned-file` (`rulepack/init/files.py:1`): changed source file `rulepack/init/files.py` has no component ownership glob (`ael doc bind/unowned-file`)
+- **[ERROR]** `bind/unowned-file` (`rulepack/init/plan.py:1`): changed source file `rulepack/init/plan.py` has no component ownership glob (`ael doc bind/unowned-file`)

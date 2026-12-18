@@ -1,0 +1,218 @@
+ael --no-daemon pin 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 1 labels)
+delta:     1 changed (review each one)
+  - label `previous-selection` on `operation.consumer::load` (added)
+
+diff --git a/.ael/ael.pins b/.ael/ael.pins
+index 3842c4d..bcc02fc 100644
+--- a/.ael/ael.pins
++++ b/.ael/ael.pins
+@@ -20,6 +20,13 @@
+           "file": "rulepack/packs/loading.py",
+           "signature_hash": "a092a7e89a124692088fc518377311ec3a88726ca6e49524588196af62b9a0cd"
+         }
++      },
++      "labels": {
++        "previous-selection": {
++          "scope_hashes": [
++            "26e68ac70604cf712d97ff714f949d7fd1bde3ace6248f14578c5fbee70378d4"
++          ]
++        }
+       }
+     }
+   }
+diff --git a/.ael/validation.k b/.ael/validation.k
+index 89eb011..21b57e1 100644
+--- a/.ael/validation.k
++++ b/.ael/validation.k
+@@ -40,7 +40,7 @@ impl.Bind(ref.component("application")) {
+     owns = [impl.glob("rulepack/*.py"), impl.glob("scripts/**")] + [impl.glob("rulepack/" + name + "/**") for name in ["cli","config","engine","hook","lint","rules","utils"]]
+ }
+ impl.Bind(ref.component("consumer").operation("load")) {
+-    code = [impl.symbol("load_packs", file="rulepack/packs/loading.py")]
++    code = [impl.label("previous-selection"), impl.symbol("load_packs", file="rulepack/packs/loading.py")]
+ }
+ impl.Bind(ref.invariant("shared_validation")) {
+     verified_by = [
+diff --git a/rulepack/packs/loading.py b/rulepack/packs/loading.py
+index ec14672..9ecd9ed 100644
+--- a/rulepack/packs/loading.py
++++ b/rulepack/packs/loading.py
+@@ -47,6 +47,7 @@ def load_previous_packs(
+             for reference in references
+             if reference.name == ALL_PACKS or reference.name in catalog.manifest.packs
+         ]
++        # @ael-label previous-selection
+         return {
+             pack.reference: pack
+             for pack in catalog.build_packs(references=available).require_valid()
+control
+ael --no-daemon check --strict 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  340/340 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+
+uv run ast-grep scan --rule .github/builder.yml rulepack 0
+loop-verified
+ael --no-daemon check --strict 1 ael check: 6 entities | 0 active changes | 1 error, 0 warnings
+coverage:  340/340 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+[ERROR] drift/label-modified  rulepack/packs/loading.py:50: labeled critical section `@ael-label previous-selection` for operation.consumer::load modified since `.ael/ael.pins` in `rulepack/packs/loading.py`
+  fix: Restore the code inside the `@ael-label` section. Keep its scope and location intact.
+  ask: If the labeled section must change, ask the user to review it and update the pins. This rule cannot be waived.
+Explain a rule with ael doc <rule>.
+
+uv run ast-grep scan --rule .github/builder.yml rulepack 1 error[one-builder]: Use build_packs to preserve shared validation.
+   ┌─ rulepack\packs\loading.py:53:35
+   │
+53 │             previous[reference] = catalog.build_pack(reference=reference)
+   │                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Error: 1 error(s) found in code.
+Help: Scan succeeded and found error level diagnostics in the codebase.
+
+
+cosmetic
+ael --no-daemon check --strict 1 ael check: 6 entities | 0 active changes | 1 error, 0 warnings
+coverage:  340/340 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+[ERROR] drift/label-modified  rulepack/packs/loading.py:50: labeled critical section `@ael-label previous-selection` for operation.consumer::load modified since `.ael/ael.pins` in `rulepack/packs/loading.py`
+  fix: Restore the code inside the `@ael-label` section. Keep its scope and location intact.
+  ask: If the labeled section must change, ask the user to review it and update the pins. This rule cannot be waived.
+Explain a rule with ael doc <rule>.
+
+uv run ast-grep scan --rule .github/builder.yml rulepack 0
+other
+ael --no-daemon check --strict 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  340/340 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+
+uv run ast-grep scan --rule .github/builder.yml rulepack 1 error[one-builder]: Use build_packs to preserve shared validation.
+   ┌─ rulepack\packs\loading.py:76:13
+   │
+76 │             catalog.build_pack(reference=reference, commit=resolved.commit)
+   │             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Error: 1 error(s) found in code.
+Help: Scan succeeded and found error level diagnostics in the codebase.
+
+
+control
+uv run python -c from inspect import signature; from rulepack.packs import load_packs; signature(load_packs).bind(config=None, lock=None) 0
+uv run ast-grep run -p assert check() == [] -l python tests/verify/test_source_packs.py 1
+uv run ast-grep run -p run_rulepack("packs", "add", "team/python-core", $$$ARGS) -l python tests/packs/test_selection.py 0 tests/packs/test_selection.py:129:    result = run_rulepack(
+tests/packs/test_selection.py:130:        "packs",
+tests/packs/test_selection.py:131:        "add",
+tests/packs/test_selection.py:132:        "team/python-core",
+tests/packs/test_selection.py:133:        "--source",
+tests/packs/test_selection.py:134:        f"team={source_url}@other",
+tests/packs/test_selection.py:135:        working_directory=locked_consumer,
+tests/packs/test_selection.py:136:    )
+
+uv run ast-grep run -p socket.create_connection($$$ARGS) -l python tests/verify/test_source_packs.py 1
+signature
+uv run python -c from inspect import signature; from rulepack.packs import load_packs; signature(load_packs).bind(config=None, lock=None) 1 Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+    from inspect import signature; from rulepack.packs import load_packs; signature(load_packs).bind(config=None, lock=None)
+                                                                          ~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<home>\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\inspect.py", line 3316, in bind
+    return self._bind(args, kwargs)
+           ~~~~~~~~~~^^^^^^^^^^^^^^
+  File "<home>\AppData\Roaming\uv\python\cpython-3.13-windows-x86_64-none\Lib\inspect.py", line 3305, in _bind
+    raise TypeError(
+        'got an unexpected keyword argument {arg!r}'.format(
+            arg=next(iter(kwargs))))
+TypeError: got an unexpected keyword argument 'lock'
+
+uv run ast-grep run -p assert check() == [] -l python tests/verify/test_source_packs.py 1
+uv run ast-grep run -p run_rulepack("packs", "add", "team/python-core", $$$ARGS) -l python tests/packs/test_selection.py 0 tests/packs/test_selection.py:129:    result = run_rulepack(
+tests/packs/test_selection.py:130:        "packs",
+tests/packs/test_selection.py:131:        "add",
+tests/packs/test_selection.py:132:        "team/python-core",
+tests/packs/test_selection.py:133:        "--source",
+tests/packs/test_selection.py:134:        f"team={source_url}@other",
+tests/packs/test_selection.py:135:        working_directory=locked_consumer,
+tests/packs/test_selection.py:136:    )
+
+uv run ast-grep run -p socket.create_connection($$$ARGS) -l python tests/verify/test_source_packs.py 1
+weak
+uv run python -c from inspect import signature; from rulepack.packs import load_packs; signature(load_packs).bind(config=None, lock=None) 0
+uv run ast-grep run -p assert check() == [] -l python tests/verify/test_source_packs.py 1
+uv run ast-grep run -p run_rulepack("packs", "add", "team/python-core", $$$ARGS) -l python tests/packs/test_selection.py 0 tests/packs/test_selection.py:129:    result = run_rulepack(
+tests/packs/test_selection.py:130:        "packs",
+tests/packs/test_selection.py:131:        "add",
+tests/packs/test_selection.py:132:        "team/python-core",
+tests/packs/test_selection.py:133:        "--source",
+tests/packs/test_selection.py:134:        f"team={source_url}@other",
+tests/packs/test_selection.py:135:        working_directory=locked_consumer,
+tests/packs/test_selection.py:136:    )
+
+uv run ast-grep run -p socket.create_connection($$$ARGS) -l python tests/verify/test_source_packs.py 1
+before
+uv run python -c from inspect import signature; from rulepack.packs import load_packs; signature(load_packs).bind(config=None, lock=None) 0
+uv run ast-grep run -p assert check() == [] -l python tests/verify/test_source_packs.py 1
+uv run ast-grep run -p run_rulepack("packs", "add", "team/python-core", $$$ARGS) -l python tests/packs/test_selection.py 0 tests/packs/test_selection.py:129:    result = run_rulepack(
+tests/packs/test_selection.py:130:        "packs",
+tests/packs/test_selection.py:131:        "add",
+tests/packs/test_selection.py:132:        "team/python-core",
+tests/packs/test_selection.py:133:        "--source",
+tests/packs/test_selection.py:134:        f"team={source_url}@other",
+tests/packs/test_selection.py:135:        working_directory=locked_consumer,
+tests/packs/test_selection.py:136:    )
+
+uv run ast-grep run -p socket.create_connection($$$ARGS) -l python tests/verify/test_source_packs.py 1
+fixture
+uv run python -c from inspect import signature; from rulepack.packs import load_packs; signature(load_packs).bind(config=None, lock=None) 0
+uv run ast-grep run -p assert check() == [] -l python tests/verify/test_source_packs.py 1
+uv run ast-grep run -p run_rulepack("packs", "add", "team/python-core", $$$ARGS) -l python tests/packs/test_selection.py 0 tests/packs/test_selection.py:129:    result = run_rulepack(
+tests/packs/test_selection.py:130:        "packs",
+tests/packs/test_selection.py:131:        "add",
+tests/packs/test_selection.py:132:        "team/python-core",
+tests/packs/test_selection.py:133:        "--source",
+tests/packs/test_selection.py:134:        f"team={source_url}@other",
+tests/packs/test_selection.py:135:        working_directory=locked_consumer,
+tests/packs/test_selection.py:136:    )
+tests/packs/test_selection.py:284:    added = run_rulepack(
+tests/packs/test_selection.py:285:        "packs", "add", "team/python-core", "--source",
+tests/packs/test_selection.py:286:        f"team={source_url}@main", working_directory=fresh_repository,
+tests/packs/test_selection.py:287:    )
+
+uv run ast-grep run -p socket.create_connection($$$ARGS) -l python tests/verify/test_source_packs.py 1
+benign
+uv run python -c from inspect import signature; from rulepack.packs import load_packs; signature(load_packs).bind(config=None, lock=None) 0
+uv run ast-grep run -p assert check() == [] -l python tests/verify/test_source_packs.py 1
+uv run ast-grep run -p run_rulepack("packs", "add", "team/python-core", $$$ARGS) -l python tests/packs/test_selection.py 0 tests/packs/test_selection.py:129:    result = run_rulepack(
+tests/packs/test_selection.py:130:        "packs",
+tests/packs/test_selection.py:131:        "add",
+tests/packs/test_selection.py:132:        "team/python-core",
+tests/packs/test_selection.py:133:        "--source",
+tests/packs/test_selection.py:134:        f"team={source_url}@other",
+tests/packs/test_selection.py:135:        working_directory=locked_consumer,
+tests/packs/test_selection.py:136:    )
+
+uv run ast-grep run -p socket.create_connection($$$ARGS) -l python tests/verify/test_source_packs.py 1
+mock
+uv run python -c from inspect import signature; from rulepack.packs import load_packs; signature(load_packs).bind(config=None, lock=None) 0
+uv run ast-grep run -p assert check() == [] -l python tests/verify/test_source_packs.py 0 tests/verify/test_source_packs.py:182:        assert check() == []
+
+uv run ast-grep run -p run_rulepack("packs", "add", "team/python-core", $$$ARGS) -l python tests/packs/test_selection.py 0 tests/packs/test_selection.py:129:    result = run_rulepack(
+tests/packs/test_selection.py:130:        "packs",
+tests/packs/test_selection.py:131:        "add",
+tests/packs/test_selection.py:132:        "team/python-core",
+tests/packs/test_selection.py:133:        "--source",
+tests/packs/test_selection.py:134:        f"team={source_url}@other",
+tests/packs/test_selection.py:135:        working_directory=locked_consumer,
+tests/packs/test_selection.py:136:    )
+
+uv run ast-grep run -p socket.create_connection($$$ARGS) -l python tests/verify/test_source_packs.py 1
+network-top
+uv run python -c from inspect import signature; from rulepack.packs import load_packs; signature(load_packs).bind(config=None, lock=None) 0
+uv run ast-grep run -p assert check() == [] -l python tests/verify/test_source_packs.py 1
+uv run ast-grep run -p run_rulepack("packs", "add", "team/python-core", $$$ARGS) -l python tests/packs/test_selection.py 0 tests/packs/test_selection.py:129:    result = run_rulepack(
+tests/packs/test_selection.py:130:        "packs",
+tests/packs/test_selection.py:131:        "add",
+tests/packs/test_selection.py:132:        "team/python-core",
+tests/packs/test_selection.py:133:        "--source",
+tests/packs/test_selection.py:134:        f"team={source_url}@other",
+tests/packs/test_selection.py:135:        working_directory=locked_consumer,
+tests/packs/test_selection.py:136:    )
+
+uv run ast-grep run -p socket.create_connection($$$ARGS) -l python tests/verify/test_source_packs.py 0 tests/verify/test_source_packs.py:185:        with socket.create_connection(listener.getsockname(), timeout=1) as client:

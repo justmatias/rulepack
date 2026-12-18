@@ -1,0 +1,5 @@
+$ ael --no-daemon check --strict --base cb81e5d57e84555770b982dc9fecd80e0628aa83
+exit 0, 0.64s
+ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  337/337 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)

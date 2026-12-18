@@ -1,0 +1,16 @@
+$ ael --no-daemon check --strict --base eeba64221dd9ecb7280872038858cc5e5cffd129
+exit 1, 0.90s
+ael check: 6 entities | 0 active changes | 4 errors, 0 warnings
+coverage:  324/336 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+[ERROR] bind/broken-anchor  .ael\validation.k:32: operation.consumer::load symbol anchor `rulepack/packs/loading.py#load_packs` matches no declaration
+  near: impl.symbol("load_packs")
+    fix: impl.symbol("load_packs")
+  fix: Restore the expected file, symbol or label and make its name unambiguous.
+  ask: On an uncommitted first spec, update `.ael/` directly. On a protected spec, ask the user to review the ownership glob or `code = [...]` binding if the target intentionally moved.
+[ERROR] bind/unowned-file  rulepack/init/__init__.py:1: source file `rulepack/init/__init__.py` has no component ownership glob
+  fix: Move the file into the appropriate component’s existing source paths.
+  ask: On an uncommitted first spec, update `.ael/` directly. On a protected spec, ask the user to review the component’s `owns` globs, a new component, or an ignore pattern for generated files.
+[ERROR] bind/unowned-file  rulepack/init/files.py:1: source file `rulepack/init/files.py` has no component ownership glob
+[ERROR] bind/unowned-file  rulepack/init/plan.py:1: source file `rulepack/init/plan.py` has no component ownership glob
+Explain a rule with ael doc <rule>.

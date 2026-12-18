@@ -1,0 +1,5 @@
+$ ael --no-daemon pin
+exit 0, 0.94s
+ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     1 changed (review each one)
+  - signature `rulepack::packs::loading::load_packs` on `operation.consumer::load` (updated)

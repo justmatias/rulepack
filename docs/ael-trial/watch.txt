@@ -1,0 +1,6 @@
+ael watch | 6 entities | CLEAN (766.7 ms)
+[13:24:09] BLOCKED (89.8 ms) | +1 new error(s)
+  drift/signature-changed
+    rulepack/packs/loading.py:58 | signature of anchored symbol `rulepack/packs/loading.py#load_packs` for operation.consumer::load changed since `.ael/ael.pins` in `rulepack/packs/loading.py`
+      Restore the expected signature in code.
+[13:24:13] RESOLVED (71.6 ms) | cleared drift/signature-changed | CLEAN

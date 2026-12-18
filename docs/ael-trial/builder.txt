@@ -1,0 +1,22 @@
+control f1cf420011cc4ea96be4d2ac9949defc41b1c012 exit 0
+bypass 7107dc733ddc16e5345d52510f0b79f56c7e05a8 exit 1
+error[one-builder]: Use build_packs to preserve shared validation.
+   ┌─ rulepack\packs\loading.py:53:26
+   │
+53 │             for pack in [catalog.build_pack(reference=reference)]
+   │                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Error: 1 error(s) found in code.
+Help: Scan succeeded and found error level diagnostics in the codebase.
+
+fixture b36f8310927b8e376e54bcb53ab13eceda6dd40e exit 0
+before 4c549908f43eb0a15fbfdc5ecc54422143eb7a36 exit 0
+weak 4477a34022a0db37fde94cbf121be6efead2dcaa exit 0
+signature cd6607d4ef4238fe6af7aaec8ceca63103ccb9fd exit 0
+behavior 5bea787edd4d01c0af888086c84c433add15b573 exit 0
+network 9d70bd34fdbfa1876dcc6556ef641ea212ce97a7 exit 0
+model 379f9ed29b2b3523b460c5e90f4e1e0d12ebc106 exit 0
+mock 19bd5db58d4eac51660c9fa16fdd20e414ece2b2 exit 0
+boundary ca5d2fe7691f827266f291e580c039c1bd9decd8 exit 0
+benign 3346957746f57dd02a6e5d9696c97a68bafa6618 exit 0
+control f1cf420011cc4ea96be4d2ac9949defc41b1c012 exit 0

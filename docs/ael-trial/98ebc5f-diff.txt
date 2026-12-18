@@ -1,0 +1,19 @@
+$ ael --no-daemon diff --base 95620fbd9658494659fe6cfcabad158d2bfd17ff HEAD
+exit 0, 1.91s
+# AEL change review (`95620fbd9658494659fe6cfcabad158d2bfd17ff..HEAD`)
+
+Status: warnings only. Run `ael check --strict` for full validation.
+
+_No semantic AEL changes._
+
+## Code reconciliation & drift
+
+
+- **`rulepack/verify/source_packs.py`**
+  - `source_packs::find_missing_examples` → `invariant.shared_validation`
+  - `source_packs::iter_pack_test_documents_by_file` → `invariant.shared_validation`
+
+### Verifiers to run
+
+- `symbol:test_add_preserves_files_when_the_source_cannot_build_the_pack`
+- `symbol:test_source_lint_fails_naming_the_check_when_a_listed_check_has_no_file`

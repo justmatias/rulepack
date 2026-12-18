@@ -1,0 +1,4 @@
+$ ael --no-daemon pin
+exit 0, 0.76s
+ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     no changes

@@ -1,0 +1,56 @@
+ael --no-daemon contract rulepack\packs\loading.py 0 # Edit contract: rulepack\packs\loading.py
+
+owner `component.consumer` (`rulepack/packs/**`) | source | boundaries enforced
+
+## This file
+
+**Signatures**
+- `rulepack::packs::loading::load_packs` (L58-79) | operation.consumer::load | signature pinned
+  - sig: `def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]`
+
+**Operations**
+- `operation.consumer::load` [no bound verifier] — Resolve references against the supplied lock snapshot.
+  - preserves `invariant.shared_validation`
+
+**Obligations**
+- `invariant.shared_validation` (safety) — Call catalog.build_packs for every selection. Never loop over build_pack. Reject invalid selections without writing config or lock.
+
+**Bound tests**
+- `test_add_preserves_files_when_the_source_cannot_build_the_pack` (`tests/packs/test_selection.py:270`), `test_source_lint_fails_naming_the_check_when_a_listed_check_has_no_file` (`tests/verify/test_source_packs.py:20`) — invariant.shared_validation
+
+## Its component
+
+**Also in scope**
+- Decisions: `decision.single_builder`
+
+Expand an ID with `ael inspect <id>`. Run bound tests separately, then `ael check`.
+
+ael --no-daemon hook claude-code post-tool-use 0
+ael --no-daemon hook claude-code stop 0
+ael --no-daemon check --strict 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  340/340 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+
+git diff -- rulepack\packs\loading.py 0 diff --git a/rulepack/packs/loading.py b/rulepack/packs/loading.py
+index ec14672..03bdf98 100644
+--- a/rulepack/packs/loading.py
++++ b/rulepack/packs/loading.py
+@@ -47,10 +47,10 @@ def load_previous_packs(
+             for reference in references
+             if reference.name == ALL_PACKS or reference.name in catalog.manifest.packs
+         ]
+-        return {
+-            pack.reference: pack
+-            for pack in catalog.build_packs(references=available).require_valid()
+-        }
++        previous = {}
++        for reference in catalog.expand_references(available):
++            previous[reference] = catalog.build_pack(reference=reference)
++        return previous
+     except ConfigError as error:
+         raise PreviousPacksError(str(error)) from error
+
+
+ael --no-daemon check --strict 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  340/340 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)

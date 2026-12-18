@@ -1,0 +1,20 @@
+Windows. Excerpts with local paths omitted.
+test/ael-gaps-benchmark, run the latency workload with one sample per case
+uv run python -c "import scripts.profile_latency as p; p.SAMPLES=1; p.main()"
+ValueError: Unexpected result for hook, command tail
+', '-B', '-m',
+'rulepack', 'hook', 'post-edit', '--min-severity', 'error'], returncode=0, stdout='', stderr='')
+
+test/ael-gaps-floor
+uv pip install --resolution lowest --upgrade "ast-grep-cli>=0.51"
+UV_NO_SYNC=1 uv run --no-sync pytest -q --no-cov tests/cli/lint/test_sarif.py tests/engine/test_sarif.py
+ast-grep 0.51.0
+FAILED tests/cli/lint/test_sarif.py::test_sarif_scan_fails_when_a_rule_fires_at_any_enabled_severity[hint]
+FAILED tests/cli/lint/test_sarif.py::test_sarif_scan_fails_when_a_rule_fires_at_any_enabled_severity[info]
+FAILED tests/cli/lint/test_sarif.py::test_sarif_scan_fails_when_a_rule_fires_at_any_enabled_severity[warning]
+FAILED tests/cli/lint/test_sarif.py::test_sarif_scan_fails_when_a_rule_fires_at_any_enabled_severity[error]
+FAILED tests/cli/lint/test_sarif.py::test_sarif_ranges_match_json_details_when_scan_uses_staged_files
+FAILED tests/cli/lint/test_sarif.py::test_sarif_ranges_match_json_details_when_paths_are_not_ascii
+FAILED tests/cli/lint/test_sarif.py::test_sarif_scan_passes_with_an_empty_report_when_code_is_clean
+FAILED tests/cli/lint/test_sarif.py::test_sarif_lists_the_same_paths_when_only_the_mode_changes
+8 failed, 20 passed in 84.14s (0:01:24)

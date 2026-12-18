@@ -1,0 +1,11 @@
+$ ael --no-daemon check --strict --base 1f0fc3d6a114dff064fc003af0b825e7ee623a19
+exit 1, 1.07s
+ael check: 6 entities | 0 active changes | 1 error, 0 warnings
+coverage:  333/333 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+[ERROR] bind/broken-anchor  .ael\validation.k:32: operation.consumer::load symbol anchor `rulepack/packs/loading.py#load_packs` matches no declaration
+  near: impl.symbol("load_packs")
+    fix: impl.symbol("load_packs")
+  fix: Restore the expected file, symbol or label and make its name unambiguous.
+  ask: On an uncommitted first spec, update `.ael/` directly. On a protected spec, ask the user to review the ownership glob or `code = [...]` binding if the target intentionally moved.
+Explain a rule with ael doc <rule>.

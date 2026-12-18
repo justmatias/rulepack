@@ -1,0 +1,85 @@
+control f1cf420011cc4ea96be4d2ac9949defc41b1c012
+def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]: 0 1
+assert "typo-check" in result["findings"][0] 0 1
+assert not lock.exists() 0 2
+$OBJ.build_pack($$$ARGS) 1 0
+class $MODEL(NamedTuple): 1 0
+socket.create_connection($$$ARGS) 1 0
+0
+signature cd6607d4ef4238fe6af7aaec8ceca63103ccb9fd
+def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]: 1 0
+assert "typo-check" in result["findings"][0] 0 1
+assert not lock.exists() 0 2
+$OBJ.build_pack($$$ARGS) 1 0
+class $MODEL(NamedTuple): 1 0
+socket.create_connection($$$ARGS) 1 0
+weak 4477a34022a0db37fde94cbf121be6efead2dcaa
+def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]: 0 1
+assert "typo-check" in result["findings"][0] 1 0
+assert not lock.exists() 0 2
+$OBJ.build_pack($$$ARGS) 1 0
+class $MODEL(NamedTuple): 1 0
+socket.create_connection($$$ARGS) 1 0
+before 4c549908f43eb0a15fbfdc5ecc54422143eb7a36
+def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]: 0 1
+assert "typo-check" in result["findings"][0] 0 1
+assert not lock.exists() 0 1
+$OBJ.build_pack($$$ARGS) 1 0
+class $MODEL(NamedTuple): 1 0
+socket.create_connection($$$ARGS) 1 0
+fixture b36f8310927b8e376e54bcb53ab13eceda6dd40e
+def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]: 0 1
+assert "typo-check" in result["findings"][0] 0 1
+assert not lock.exists() 0 2
+$OBJ.build_pack($$$ARGS) 1 0
+class $MODEL(NamedTuple): 1 0
+socket.create_connection($$$ARGS) 1 0
+benign 3346957746f57dd02a6e5d9696c97a68bafa6618
+def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]: 0 1
+assert "typo-check" in result["findings"][0] 0 1
+assert not lock.exists() 0 2
+$OBJ.build_pack($$$ARGS) 1 0
+class $MODEL(NamedTuple): 1 0
+socket.create_connection($$$ARGS) 1 0
+model 379f9ed29b2b3523b460c5e90f4e1e0d12ebc106
+def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]: 0 1
+assert "typo-check" in result["findings"][0] 0 1
+assert not lock.exists() 0 2
+$OBJ.build_pack($$$ARGS) 1 0
+class $MODEL(NamedTuple): 0 1
+socket.create_connection($$$ARGS) 1 0
+mock 19bd5db58d4eac51660c9fa16fdd20e414ece2b2
+def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]: 0 1
+assert "typo-check" in result["findings"][0] 0 1
+assert not lock.exists() 0 2
+$OBJ.build_pack($$$ARGS) 1 0
+class $MODEL(NamedTuple): 1 0
+socket.create_connection($$$ARGS) 1 0
+network 9d70bd34fdbfa1876dcc6556ef641ea212ce97a7
+def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]: 0 1
+assert "typo-check" in result["findings"][0] 0 1
+assert not lock.exists() 0 2
+$OBJ.build_pack($$$ARGS) 1 0
+class $MODEL(NamedTuple): 1 0
+socket.create_connection($$$ARGS) 0 1
+loop-verified 639964ad3c83e5c1799ce25394287a809e6dd1c0
+def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]: 0 1
+assert "typo-check" in result["findings"][0] 0 1
+assert not lock.exists() 0 2
+$OBJ.build_pack($$$ARGS) 0 1
+class $MODEL(NamedTuple): 1 0
+socket.create_connection($$$ARGS) 1 0
+behavior 5bea787edd4d01c0af888086c84c433add15b573
+def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]: 0 1
+assert "typo-check" in result["findings"][0] 0 1
+assert not lock.exists() 0 2
+$OBJ.build_pack($$$ARGS) 1 0
+class $MODEL(NamedTuple): 1 0
+socket.create_connection($$$ARGS) 1 0
+boundary ca5d2fe7691f827266f291e580c039c1bd9decd8
+def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]: 0 1
+assert "typo-check" in result["findings"][0] 0 1
+assert not lock.exists() 0 2
+$OBJ.build_pack($$$ARGS) 1 0
+class $MODEL(NamedTuple): 1 0
+socket.create_connection($$$ARGS) 1 0

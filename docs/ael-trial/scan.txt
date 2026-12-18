@@ -1,0 +1,70 @@
+$ ael --no-daemon scan --path rulepack/packs
+exit 0, 0.79s
+# AEL scan (16 files, 1245 LOC, grouped by `dir`, path `rulepack/packs`)
+
+**Languages:** Python | **Public:** 16 types, 56 fns | **Git:** 300 commits
+
+**Ignores:** configured `[ael] ignore`: `website/**`
+
+## Build units & ownership
+
+| Unit | Kind | Root | Exports |
+| --- | --- | --- | --- |
+| `rulepack` | python | `.` | — |
+
+## Groups (3, file-level)
+
+| Group | Files | LOC | Pub types/fns | Fan-in | Fan-out | Instability | Cycle | Commits |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| `rulepack/packs` | 8 | 710 | 5/31 | 0 | 2 | 1 | — | 68 |
+| `rulepack/packs/sources` | 4 | 308 | 5/16 | 1 | 1 | 0.5 | — | 4 |
+| `rulepack/packs/catalog` | 4 | 227 | 6/9 | 2 | 0 | 0 | — | 4 |
+
+## Neutral one-way edges (3)
+
+| From | To | Files | Samples |
+| --- | --- | ---: | --- |
+| `rulepack/packs` | `rulepack/packs/sources` | 6 | rulepack/packs/__init__.py, rulepack/packs/loading.py, rulepack/packs/planning.py |
+| `rulepack/packs` | `rulepack/packs/catalog` | 5 | rulepack/packs/__init__.py, rulepack/packs/checks.py, rulepack/packs/loading.py |
+| `rulepack/packs/sources` | `rulepack/packs/catalog` | 1 | rulepack/packs/sources/resolution.py |
+
+## External imports (3 groups)
+
+| Group | External targets |
+| --- | --- |
+| `rulepack/packs/sources` | collections/abc, hashlib, io, os, pathlib, pydantic, subprocess, tarfile (+3 more) |
+| `rulepack/packs` | collections/abc, copy, functools, pydantic, re, tomlkit, typing |
+| `rulepack/packs/catalog` | pathlib, pydantic |
+
+## Git hotspots (16)
+
+| File | LOC | Commits | Score |
+| --- | ---: | ---: | ---: |
+| `rulepack/packs/upgrade.py` | 120 | 16 | 1920 |
+| `rulepack/packs/preview.py` | 125 | 14 | 1750 |
+| `rulepack/packs/selection.py` | 64 | 18 | 1152 |
+| `rulepack/packs/__init__.py` | 54 | 12 | 648 |
+| `rulepack/packs/planning.py` | 158 | 2 | 316 |
+| `rulepack/packs/sources/fetch.py` | 144 | 1 | 144 |
+| `rulepack/packs/checks.py` | 43 | 3 | 129 |
+| `rulepack/packs/edits.py` | 59 | 2 | 118 |
+| `rulepack/packs/catalog/building.py` | 104 | 1 | 104 |
+| `rulepack/packs/loading.py` | 87 | 1 | 87 |
+| `rulepack/packs/catalog/discovery.py` | 77 | 1 | 77 |
+| `rulepack/packs/sources/resolution.py` | 77 | 1 | 77 |
+| `rulepack/packs/sources/lock.py` | 62 | 1 | 62 |
+| `rulepack/packs/catalog/manifest.py` | 35 | 1 | 35 |
+| `rulepack/packs/sources/__init__.py` | 25 | 1 | 25 |
+
+_Showing 1–15 of 16. Continue: `ael scan --section hotspots --offset 15 --limit 15 --path rulepack/packs`_
+
+## Git co-change (6, hidden coupling first)
+
+| File A | File B | Shared | Jaccard | Direct import |
+| --- | --- | ---: | ---: | --- |
+| `rulepack/packs/selection.py` | `rulepack/packs/upgrade.py` | 10 | 0.417 | false |
+| `rulepack/packs/preview.py` | `rulepack/packs/selection.py` | 7 | 0.28 | false |
+| `rulepack/packs/preview.py` | `rulepack/packs/upgrade.py` | 9 | 0.429 | true |
+| `rulepack/packs/__init__.py` | `rulepack/packs/selection.py` | 8 | 0.364 | true |
+| `rulepack/packs/__init__.py` | `rulepack/packs/preview.py` | 4 | 0.182 | true |
+| `rulepack/packs/__init__.py` | `rulepack/packs/upgrade.py` | 4 | 0.167 | true |

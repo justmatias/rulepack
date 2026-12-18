@@ -1,0 +1,148 @@
+$ ael --no-daemon diff --base 993d14f842b6d214453151834c1a0d91e558cf33 HEAD
+exit 0, 1.41s
+# AEL change review (`993d14f842b6d214453151834c1a0d91e558cf33..HEAD`)
+
+Status: warnings only. Run `ael check --strict` for full validation.
+
+_No semantic AEL changes._
+
+## Code reconciliation & drift
+
+
+- **`rulepack/packs/__init__.py`**
+  - `packs::__all__` → `invariant.shared_validation`
+- **`rulepack/packs/catalog/__init__.py`**
+  - `catalog::__all__` → `invariant.shared_validation`
+- **`rulepack/packs/catalog/building.py`**
+  - `building::ALL_PACKS` → `invariant.shared_validation`
+  - `building::BuiltPacks` → `invariant.shared_validation`
+  - `building::BuiltPacks::require_valid` → `invariant.shared_validation`
+  - `building::Pack` → `invariant.shared_validation`
+  - `building::SourceCatalog` → `invariant.shared_validation`
+  - `building::SourceCatalog::build_pack` → `invariant.shared_validation`
+  - `building::SourceCatalog::build_packs` → `invariant.shared_validation`
+  - `building::SourceCatalog::expand_references` → `invariant.shared_validation`
+  - `building::load_source_catalog` → `invariant.shared_validation`
+- **`rulepack/packs/catalog/discovery.py`**
+  - `discovery::SourceChecks` → `invariant.shared_validation`
+  - `discovery::discover_source_checks` → `invariant.shared_validation`
+  - `discovery::read_source_sgconfig` → `invariant.shared_validation`
+- **`rulepack/packs/catalog/manifest.py`**
+  - `manifest::MANIFEST_FILE_NAME` → `invariant.shared_validation`
+  - `manifest::Manifest` → `invariant.shared_validation`
+  - `manifest::ManifestPack` → `invariant.shared_validation`
+  - `manifest::load_manifest` → `invariant.shared_validation`
+  - `manifest::resolve_inside` → `invariant.shared_validation`
+- **`rulepack/packs/checks.py`**
+  - `checks::collect_pack_checks` → `invariant.shared_validation`
+  - `checks::load_proposed_packs` → `invariant.shared_validation`
+- **`rulepack/packs/fetch.py`**
+  - `fetch::fetch_clone` → `invariant.shared_validation`
+  - `fetch::fetch_commit` → `invariant.shared_validation`
+  - `fetch::list_ref_names` → `invariant.shared_validation`
+  - `fetch::locate_cache_directory` → `invariant.shared_validation`
+  - `fetch::move_into_place` → `invariant.shared_validation`
+  - `fetch::read_commit_id` → `invariant.shared_validation`
+  - `fetch::run_git` → `invariant.shared_validation`
+- **`rulepack/packs/loading.py`**
+  - `loading::PreviousPacksError` → `invariant.shared_validation`
+  - `loading::group_selected_packs` → `invariant.shared_validation`
+  - `loading::load_packs` → `invariant.shared_validation`
+  - `loading::load_previous_packs` → `invariant.shared_validation`
+  - `loading::load_proposed_packs` → `invariant.shared_validation`
+- **`rulepack/packs/lock.py`**
+  - `lock::LOCK_COMMAND` → `invariant.shared_validation`
+  - `lock::LOCK_HEADER` → `invariant.shared_validation`
+  - `lock::Lock` → `invariant.shared_validation`
+  - `lock::Lock::pin_for` → `invariant.shared_validation`
+  - `lock::Lock::without` → `invariant.shared_validation`
+  - `lock::LockEntry` → `invariant.shared_validation`
+  - `lock::LockEntry::matches` → `invariant.shared_validation`
+  - `lock::read_lock` → `invariant.shared_validation`
+  - `lock::render_lock` → `invariant.shared_validation`
+  - `lock::write_lock` → `invariant.shared_validation`
+- **`rulepack/packs/manifest.py`**
+  - `manifest::MANIFEST_FILE_NAME` → `invariant.shared_validation`
+  - `manifest::Manifest` → `invariant.shared_validation`
+  - `manifest::ManifestPack` → `invariant.shared_validation`
+  - `manifest::load_manifest` → `invariant.shared_validation`
+  - `manifest::resolve_inside` → `invariant.shared_validation`
+- **`rulepack/packs/planning.py`**
+  - `planning::PlannedLock` → `invariant.shared_validation`
+  - `planning::PlannedLock::packs_by_source` → `invariant.shared_validation`
+  - `planning::describe_configured_sources` → `invariant.shared_validation`
+  - `planning::lock_project_sources` → `invariant.shared_validation`
+  - `planning::lock_sources` → `invariant.shared_validation`
+  - `planning::plan_source_updates` → `invariant.shared_validation`
+  - `planning::update_project_sources` → `invariant.shared_validation`
+- **`rulepack/packs/preview.py`**
+  - `preview::compare_source` → `invariant.shared_validation`
+  - `preview::compare_sources` → `invariant.shared_validation`
+  - `preview::preview_source_updates` → `invariant.shared_validation`
+  - `preview::render_proposed_packs` → `invariant.shared_validation`
+  - `preview::render_update_preview` → `invariant.shared_validation`
+- **`rulepack/packs/selection.py`**
+  - `selection::SourceArgument` → `invariant.shared_validation`
+  - `selection::SourceDescription` → `invariant.shared_validation`
+  - `selection::configure_sources` → `invariant.shared_validation`
+  - `selection::describe_configured_sources` → `invariant.shared_validation`
+  - `selection::describe_sources` → `invariant.shared_validation`
+  - `selection::lock_project_sources` → `invariant.shared_validation`
+  - `selection::preview_source_updates` → `invariant.shared_validation`
+  - `selection::update_project_sources` → `invariant.shared_validation`
+- **`rulepack/packs/sources.py`**
+  - `sources::ALL_PACKS` → `invariant.shared_validation`
+  - `sources::BuiltPacks` → `invariant.shared_validation`
+  - `sources::Pack` → `invariant.shared_validation`
+  - `sources::ResolvedSource` → `invariant.shared_validation`
+  - `sources::SourceCatalog` → `invariant.shared_validation`
+  - `sources::SourceChecks` → `invariant.shared_validation`
+  - `sources::build_pack` → `invariant.shared_validation`
+  - `sources::build_packs` → `invariant.shared_validation`
+  - `sources::build_selected_packs` → `invariant.shared_validation`
+  - `sources::discover_source_checks` → `invariant.shared_validation`
+  - `sources::expand_pack_references` → `invariant.shared_validation`
+  - `sources::group_selected_packs` → `invariant.shared_validation`
+  - `sources::load_packs` → `invariant.shared_validation`
+  - `sources::load_previous_packs` → `invariant.shared_validation`
+  - `sources::load_source_catalog` → `invariant.shared_validation`
+  - `sources::lock_sources` → `invariant.shared_validation`
+  - `sources::read_source_sgconfig` → `invariant.shared_validation`
+  - `sources::resolve_source` → `invariant.shared_validation`
+- **`rulepack/packs/sources/__init__.py`**
+  - `sources::__all__` → `invariant.shared_validation`
+- **`rulepack/packs/sources/fetch.py`**
+  - `fetch::fetch_clone` → `invariant.shared_validation`
+  - `fetch::fetch_commit` → `invariant.shared_validation`
+  - `fetch::list_ref_names` → `invariant.shared_validation`
+  - `fetch::locate_cache_directory` → `invariant.shared_validation`
+  - `fetch::move_into_place` → `invariant.shared_validation`
+  - `fetch::read_commit_id` → `invariant.shared_validation`
+  - `fetch::run_git` → `invariant.shared_validation`
+- **`rulepack/packs/sources/lock.py`**
+  - `lock::LOCK_COMMAND` → `invariant.shared_validation`
+  - `lock::LOCK_HEADER` → `invariant.shared_validation`
+  - `lock::Lock` → `invariant.shared_validation`
+  - `lock::Lock::pin_for` → `invariant.shared_validation`
+  - `lock::Lock::without` → `invariant.shared_validation`
+  - `lock::LockEntry` → `invariant.shared_validation`
+  - `lock::LockEntry::matches` → `invariant.shared_validation`
+  - `lock::read_lock` → `invariant.shared_validation`
+  - `lock::render_lock` → `invariant.shared_validation`
+  - `lock::write_lock` → `invariant.shared_validation`
+- **`rulepack/packs/sources/resolution.py`**
+  - `resolution::ResolvedSource` → `invariant.shared_validation`
+  - `resolution::SourceArgument` → `invariant.shared_validation`
+  - `resolution::SourceDescription` → `invariant.shared_validation`
+  - `resolution::configure_sources` → `invariant.shared_validation`
+  - `resolution::describe_sources` → `invariant.shared_validation`
+  - `resolution::resolve_source` → `invariant.shared_validation`
+- **`rulepack/packs/upgrade.py`**
+  - `(file-level)` → `invariant.shared_validation`
+- **`rulepack/verify/source_packs.py`**
+  - `source_packs::check_source_packs` → `invariant.shared_validation`
+
+### Verifiers to run
+
+- `symbol:test_add_preserves_files_when_the_source_cannot_build_the_pack`
+- `symbol:test_source_lint_fails_naming_the_check_when_a_listed_check_has_no_file`

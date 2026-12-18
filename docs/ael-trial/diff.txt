@@ -1,0 +1,11 @@
+$ ael --no-daemon diff --base HEAD HEAD
+exit 0, 0.95s
+# AEL change review (`HEAD..HEAD`)
+
+Status: no breaking changes.
+
+_No semantic AEL changes._
+
+## Code reconciliation & drift
+
+- Clean: no unmapped files or boundary violations detected.

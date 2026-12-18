@@ -1,0 +1,14 @@
+$ ael --no-daemon history decision.single_builder
+exit 0, 0.41s
+# History: `decision.single_builder`
+
+- **Kind:** Decision
+- **Defined at:** `.ael\validation.k:25`
+- **Statement:** Use the catalog batch builder even for a single reference.
+- **Rationale:** A second selection path skipped checks in #247 and required #252.
+- **Rejected alternatives:**
+  - `direct_loop`: Duplicates error handling and wildcard expansion.
+
+## Git provenance
+
+- `1e9aeb6` (2026-12-18T10:25:13-03:00, Matias Gimenez) **introduced** [single_builder]: test: replay fa2a237^

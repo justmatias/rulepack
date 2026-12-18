@@ -1,0 +1,28 @@
+$ ael --no-daemon contract rulepack/packs/loading.py
+exit 0, 0.78s
+# Edit contract: rulepack\packs\loading.py
+
+owner `component.consumer` (`rulepack/packs/**`) | source | boundaries enforced
+
+## This file
+
+**Signatures**
+- `rulepack::packs::loading::load_packs` (L58-79) | operation.consumer::load | signature pinned
+  - sig: `def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]`
+
+**Operations**
+- `operation.consumer::load` [no bound verifier] — Resolve references against the supplied lock snapshot.
+  - preserves `invariant.shared_validation`
+
+**Obligations**
+- `invariant.shared_validation` (safety) — Call catalog.build_packs for every selection. Never loop over build_pack. Reject invalid selections without writing config or lock.
+
+**Bound tests**
+- `test_add_preserves_files_when_the_source_cannot_build_the_pack` (`tests/packs/test_selection.py:270`), `test_source_lint_fails_naming_the_check_when_a_listed_check_has_no_file` (`tests/verify/test_source_packs.py:20`) — invariant.shared_validation
+
+## Its component
+
+**Also in scope**
+- Decisions: `decision.single_builder`
+
+Expand an ID with `ael inspect <id>`. Run bound tests separately, then `ael check`.

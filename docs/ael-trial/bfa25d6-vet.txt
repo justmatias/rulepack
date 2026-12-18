@@ -1,0 +1,24 @@
+$ ael --no-daemon vet
+exit 0, 0.89s
+# AEL vet
+
+**Components:** 3 | **Files:** 84 owned, 0 unowned, 0 multi-owned, 98 ignored | **Git:** 300 commits
+
+Clean: 0 unowned or multi-owned files, 0 agreements, 0 absences, 0 failing forbids, 0 cross-boundary co-changes
+
+## Divergences (5)
+- consumer → application (13 files, file-level) — rulepack/packs/catalog/building.py:5, rulepack/packs/catalog/building.py:10, rulepack/packs/catalog/discovery.py:5
+- application → consumer (5 files, file-level) — rulepack/cli/commands/packs.py:15, rulepack/cli/options.py:6, rulepack/init.py:19
+- application → validation (1 file, file-level) — rulepack/cli/commands/packs.py:27
+- validation → application (1 file, file-level) — rulepack/verify/source_packs.py:4, rulepack/verify/source_packs.py:6
+- validation → consumer (1 file, file-level) — rulepack/verify/source_packs.py:5
+
+## Neutral one-way edges (1)
+- validation → consumer (1 file) — rulepack/verify/source_packs.py:5
+
+## Component cohesion (3)
+List metrics with `ael vet --section cohesion`.
+
+### Declared-component import cycles
+
+- application ↔ consumer ↔ validation (5 crossing edges)

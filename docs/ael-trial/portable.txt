@@ -1,0 +1,160 @@
+dbc0bc7
+ael check --strict exit 1 ael check: 6 entities | 0 active changes | 3 errors, 1 warning
+coverage:  324/336 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+[WARNING] pin/needs-update  rulepack/packs/sources.py:264: anchored symbol `load_packs` for operation.consumer::load moved from `rulepack/packs/loading.py` to `rulepack/packs/sources.py` since `.ael/ael.pins`. Its signature is unchanged. Run `ael pin`.
+  fix: No code change is needed. The pins do not match the current bindings.
+  ask: For a first spec, review the bindings and run `ael pin`. For an existing spec, ask the user to review the bindings and update the pins. This rule cannot be waived.
+[ERROR] bind/unowned-file  rulepack/init/__init__.py:1: source file `rulepack/init/__init__.py` has no component ownership glob
+  fix: Move the file into the appropriate component’s existing source paths.
+  ask: On an uncommitted first spec, update `.ael/` directly. On a protected spec, ask the user to review the component’s `owns` globs, a new component, or an ignore pattern for generated files.
+[ERROR] bind/unowned-file  rulepack/init/files.py:1: source file `rulepack/init/files.py` has no component ownership glob
+[ERROR] bind/unowned-file  rulepack/init/plan.py:1: source file `rulepack/init/plan.py` has no component ownership glob
+Explain a rule with ael doc <rule>.
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     2 changed (review each one)
+  - signature `rulepack::packs::loading::load_packs` on `operation.consumer::load` (removed)
+  - signature `rulepack::packs::sources::load_packs` on `operation.consumer::load` (added)
+
+6ecd86c
+ael check --strict exit 1 ael check: 6 entities | 0 active changes | 0 errors, 1 warning
+coverage:  333/333 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+[WARNING] pin/needs-update  rulepack/packs/sources.py:264: anchored symbol `load_packs` for operation.consumer::load moved from `rulepack/packs/loading.py` to `rulepack/packs/sources.py` since `.ael/ael.pins`. Its signature is unchanged. Run `ael pin`.
+  fix: No code change is needed. The pins do not match the current bindings.
+  ask: For a first spec, review the bindings and run `ael pin`. For an existing spec, ask the user to review the bindings and update the pins. This rule cannot be waived.
+Explain a rule with ael doc <rule>.
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     2 changed (review each one)
+  - signature `rulepack::packs::loading::load_packs` on `operation.consumer::load` (removed)
+  - signature `rulepack::packs::sources::load_packs` on `operation.consumer::load` (added)
+
+181d997
+ael check --strict exit 1 ael check: 6 entities | 0 active changes | 0 errors, 1 warning
+coverage:  339/339 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+[WARNING] pin/needs-update  rulepack/packs/sources.py:264: anchored symbol `load_packs` for operation.consumer::load moved from `rulepack/packs/loading.py` to `rulepack/packs/sources.py` since `.ael/ael.pins`. Its signature is unchanged. Run `ael pin`.
+  fix: No code change is needed. The pins do not match the current bindings.
+  ask: For a first spec, review the bindings and run `ael pin`. For an existing spec, ask the user to review the bindings and update the pins. This rule cannot be waived.
+Explain a rule with ael doc <rule>.
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     2 changed (review each one)
+  - signature `rulepack::packs::loading::load_packs` on `operation.consumer::load` (removed)
+  - signature `rulepack::packs::sources::load_packs` on `operation.consumer::load` (added)
+
+d525035
+ael check --strict exit 1 ael check: 6 entities | 0 active changes | 0 errors, 1 warning
+coverage:  339/339 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+[WARNING] pin/needs-update  rulepack/packs/sources.py:264: anchored symbol `load_packs` for operation.consumer::load moved from `rulepack/packs/loading.py` to `rulepack/packs/sources.py` since `.ael/ael.pins`. Its signature is unchanged. Run `ael pin`.
+  fix: No code change is needed. The pins do not match the current bindings.
+  ask: For a first spec, review the bindings and run `ael pin`. For an existing spec, ask the user to review the bindings and update the pins. This rule cannot be waived.
+Explain a rule with ael doc <rule>.
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     2 changed (review each one)
+  - signature `rulepack::packs::loading::load_packs` on `operation.consumer::load` (removed)
+  - signature `rulepack::packs::sources::load_packs` on `operation.consumer::load` (added)
+
+98ebc5f
+ael check --strict exit 1 ael check: 6 entities | 0 active changes | 0 errors, 1 warning
+coverage:  337/337 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+[WARNING] pin/needs-update  rulepack/packs/sources.py:264: anchored symbol `load_packs` for operation.consumer::load moved from `rulepack/packs/loading.py` to `rulepack/packs/sources.py` since `.ael/ael.pins`. Its signature is unchanged. Run `ael pin`.
+  fix: No code change is needed. The pins do not match the current bindings.
+  ask: For a first spec, review the bindings and run `ael pin`. For an existing spec, ask the user to review the bindings and update the pins. This rule cannot be waived.
+Explain a rule with ael doc <rule>.
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     2 changed (review each one)
+  - signature `rulepack::packs::loading::load_packs` on `operation.consumer::load` (removed)
+  - signature `rulepack::packs::sources::load_packs` on `operation.consumer::load` (added)
+
+5a62de0
+ael check --strict exit 1 ael check: 6 entities | 0 active changes | 0 errors, 1 warning
+coverage:  337/337 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+[WARNING] pin/needs-update  rulepack/packs/sources.py:264: anchored symbol `load_packs` for operation.consumer::load moved from `rulepack/packs/loading.py` to `rulepack/packs/sources.py` since `.ael/ael.pins`. Its signature is unchanged. Run `ael pin`.
+  fix: No code change is needed. The pins do not match the current bindings.
+  ask: For a first spec, review the bindings and run `ael pin`. For an existing spec, ask the user to review the bindings and update the pins. This rule cannot be waived.
+Explain a rule with ael doc <rule>.
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     2 changed (review each one)
+  - signature `rulepack::packs::loading::load_packs` on `operation.consumer::load` (removed)
+  - signature `rulepack::packs::sources::load_packs` on `operation.consumer::load` (added)
+
+f54f241
+ael check --strict exit 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  337/337 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     no changes
+
+051376f
+ael check --strict exit 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  337/337 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     no changes
+
+19cd970
+ael check --strict exit 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  337/337 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     no changes
+
+23b9396
+ael check --strict exit 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  337/337 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     no changes
+
+fa2a237
+ael check --strict exit 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  337/337 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     no changes
+
+3ded279
+ael check --strict exit 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  337/337 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     no changes
+
+bfa25d6
+ael check --strict exit 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  337/337 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     no changes
+
+e84995b
+ael check --strict exit 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  337/337 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     no changes
+
+e68f40b
+ael check --strict exit 0 ael check: 6 entities | 0 active changes | 0 errors, 0 warnings
+coverage:  340/340 public source symbols covered by component ownership or explicit anchors
+verified by: 2/2 anchors resolved (tests not executed)
+
+ael pin exit 0 ael pin: wrote .ael/ael.pins — 2 entities (1 signatures, 2 verifiers, 0 labels)
+delta:     no changes

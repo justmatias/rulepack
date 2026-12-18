@@ -1,0 +1,6 @@
+$ ael --no-daemon pin
+exit 1, 0.71s
+error: refusing to update `.ael/ael.pins` with unresolved anchors or verifiers:
+  - bind/broken-anchor: operation.consumer::load symbol anchor `rulepack/packs/loading.py#load_packs` matches no declaration
+    near: impl.symbol("load_packs")
+    fix: impl.symbol("load_packs")

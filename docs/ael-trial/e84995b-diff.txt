@@ -1,0 +1,11 @@
+$ ael --no-daemon diff --base d10c19996ddad744f808c3c5c10417bcffabc856 HEAD
+exit 0, 1.20s
+# AEL change review (`d10c19996ddad744f808c3c5c10417bcffabc856..HEAD`)
+
+Status: no breaking changes.
+
+_No semantic AEL changes._
+
+## Code reconciliation & drift
+
+- Clean: no unmapped files or boundary violations detected.
