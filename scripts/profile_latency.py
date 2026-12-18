@@ -120,8 +120,6 @@ def build_invocation(
     *, root: Path, count: int, mode: str
 ) -> tuple[list[str], str | None]:
     lint = [*CLI, "lint", "--json"]
-    if mode == "staged":
-        return [*lint, "--changed", "--staged"], None
     paths = [f"sample_{index}.py" for index in range(count)]
     if mode != "hook":
         return [*lint, "--files", *paths], None
@@ -215,11 +213,11 @@ def main() -> None:
         os.environ["HOME"] = os.environ["USERPROFILE"] = directory
         cases = [
             (False, 1, "working", False),
-            (False, 20, "staged", False),
+            (False, 20, "working", False),
             (False, 1, "hook", False),
             (True, 20, "working", False),
             (True, 20, "working", True),
-            (True, 1, "staged", False),
+            (True, 1, "working", False),
             (True, 20, "hook", False),
         ]
         for index, (locked, count, mode, cold) in enumerate(cases):
@@ -227,9 +225,6 @@ def main() -> None:
             case.mkdir()
             workspace = case / "project"
             create_workspace(root=workspace, count=count, locked=locked)
-            if mode == "staged":
-                for path in workspace.glob("sample_*.py"):
-                    path.write_text("pass\n", encoding="utf-8")
             samples = measure_case(root=workspace, count=count, mode=mode, cold=cold)
             report_case(
                 samples=samples, count=count, mode=mode, locked=locked, cold=cold

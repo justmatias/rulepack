@@ -4,14 +4,13 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock
 
 import pytest
 
 from rulepack.lint import StepResult
 from tests import init_git_repository, point_origin_head_at, run_git
 
-from .helpers import SAMPLE_WARNING_FIELDS, read_sarif_results
+from .helpers import SAMPLE_WARNING_FIELDS
 
 
 def test_changed_skips_scan_when_nothing_changed(
@@ -138,7 +137,7 @@ def test_lint_fails_when_base_ref_is_given_without_changed(
     )
 
     assert completed.returncode == 2
-    assert "need --changed" in completed.stderr
+    assert "--base-ref needs --changed" in completed.stderr
 
 
 def test_nested_project_scans_sibling_only_when_explicit(
@@ -210,51 +209,6 @@ def test_scan_reports_the_same_paths_when_only_the_mode_changes(
         } == scan_finding_paths, arguments
 
 
-@pytest.mark.usefixtures("_stage_two_warning_files", "_spy_on_subprocess_run")
-def test_staged_scan_requests_blobs_once_when_several_files_are_staged(
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    subprocess_run_spy: Mock,
-) -> None:
-    exit_code, report = run_lint("--changed", "--staged")
-
-    assert exit_code == 1, report
-    assert sorted(
-        Path(finding["file"]).as_posix() for finding in report["scan"]["findings"]
-    ) == ["valid/first.py", "valid/second.py"]
-    commands = [call.args[0] for call in subprocess_run_spy.call_args_list]
-    assert [command for command in commands if "cat-file" in command] == [
-        ["git", "cat-file", "--batch"]
-    ]
-
-
-@pytest.mark.usefixtures("_write_stale_sarif_report")
-def test_lint_rejects_staged_before_touching_the_report_when_base_ref_is_given(
-    *,
-    run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
-    sarif_path: Path,
-    staged_and_base_ref_arguments: tuple[str, ...],
-) -> None:
-    assert [result["ruleId"] for result in read_sarif_results(sarif_path)] == ["stale"]
-
-    completed = run_sarif_lint(*staged_and_base_ref_arguments)
-
-    assert completed.returncode == 2
-    assert "--staged can't be combined with --base-ref" in completed.stderr
-    assert [result["ruleId"] for result in read_sarif_results(sarif_path)] == ["stale"]
-
-
-@pytest.mark.usefixtures("_stage_warning_then_clean_working_copy")
-def test_staged_scan_reports_index_findings_when_the_working_copy_is_clean(
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-) -> None:
-    exit_code, report = run_lint("--changed", "--staged")
-
-    assert exit_code == 1, report
-    assert [finding["file"] for finding in report["scan"]["findings"]] == [
-        str(Path("valid/staged.py"))
-    ]
-
-
 @pytest.mark.usefixtures("_commit_warning_on_origin_develop")
 def test_changed_compares_against_the_remote_default_branch_when_origin_head_is_set(
     run_lint: Callable[..., tuple[int, dict[str, Any]]], lint_sandbox: Path
@@ -276,4 +230,4 @@ def test_lint_fails_when_an_empty_base_ref_is_given_without_changed(
     completed = run_rulepack("lint", "--base-ref", "", working_directory=lint_sandbox)
 
     assert completed.returncode == 2
-    assert "need --changed" in completed.stderr
+    assert "--base-ref needs --changed" in completed.stderr

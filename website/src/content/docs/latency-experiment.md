@@ -30,7 +30,7 @@ so their durations cannot be summed to estimate the full scan.
 
 The harness subtracts the four phase durations from wall time for each sample
 before summarizing unexplained time. That remainder includes Python startup,
-parent hook dispatch and config resolution, file selection, staged snapshot materialization, reporting,
+parent hook dispatch and config resolution, file selection, reporting,
 cleanup and measurement overhead. The phase percentiles describe separate
 distributions and should not be added. Compare runs on the same machine.
 Fixture results characterize these workloads and do not set a latency SLA.

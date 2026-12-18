@@ -1,8 +1,6 @@
-import contextlib
 import logging
 import os
 import sys
-import tempfile
 from pathlib import Path
 
 from rulepack.config import CHECKS_DIR_NAME, ConfigError
@@ -16,7 +14,6 @@ from rulepack.engine import (
     write_sarif_report,
 )
 from rulepack.lint.models import LintError, StepResult
-from rulepack.lint.selection import write_staged_snapshot
 from rulepack.rules import open_lint_sgconfig
 from rulepack.utils import measure_phase, write_to_stream
 
@@ -56,42 +53,35 @@ def run_scan_step(run: LintRun) -> StepResult:
         else None
     )
     excludes = ("/.git", *run.config.values.scan.exclude) if files is None else ()
-    with contextlib.ExitStack() as stack:
-        scan_root = run.config.root
-        if run.selection.staged_blobs:
-            directory = stack.enter_context(tempfile.TemporaryDirectory())
-            scan_root = write_staged_snapshot(
-                config=run.config, selection=run.selection, directory=Path(directory)
+    with measure_phase("engine"):
+        if run.sarif_path is not None:
+            step = finish_sarif_scan(
+                run_sarif_scan(
+                    root=run.config.root,
+                    sgconfig=sgconfig,
+                    files=relative_files,
+                    excludes=excludes,
+                ),
+                run.sarif_path,
             )
-        with measure_phase("engine"):
-            if run.sarif_path is not None:
-                step = finish_sarif_scan(
-                    run_sarif_scan(
-                        root=scan_root,
-                        sgconfig=sgconfig,
-                        files=relative_files,
-                        excludes=excludes,
-                    ),
-                    run.sarif_path,
-                )
-            elif run.json_output:
-                step = judge_scan(
-                    run_json_scan(
-                        root=scan_root,
-                        sgconfig=sgconfig,
-                        files=relative_files,
-                        excludes=excludes,
-                    )
-                )
-            else:
-                text_result = run_text_scan(
-                    root=scan_root,
+        elif run.json_output:
+            step = judge_scan(
+                run_json_scan(
+                    root=run.config.root,
                     sgconfig=sgconfig,
                     files=relative_files,
                     excludes=excludes,
                 )
-                write_scan_diagnostics(text_result)
-                step = StepResult(ok=text_result.ok)
+            )
+        else:
+            text_result = run_text_scan(
+                root=run.config.root,
+                sgconfig=sgconfig,
+                files=relative_files,
+                excludes=excludes,
+            )
+            write_scan_diagnostics(text_result)
+            step = StepResult(ok=text_result.ok)
     return step
 
 

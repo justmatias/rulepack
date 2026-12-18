@@ -9,14 +9,11 @@ class ChangedFilesError(OperationalError):
     pass
 
 
-def run_git(
-    root: Path, *arguments: str, stdin: bytes | None = None
-) -> subprocess.CompletedProcess[bytes]:
+def run_git(root: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
     try:
         return subprocess.run(
             ["git", *arguments],
             cwd=root,
-            input=stdin,
             capture_output=True,
             check=False,
         )
@@ -26,8 +23,8 @@ def run_git(
         ) from error
 
 
-def read_git_output(root: Path, *arguments: str, stdin: bytes | None = None) -> bytes:
-    completed = run_git(root, *arguments, stdin=stdin)
+def read_git_output(root: Path, *arguments: str) -> bytes:
+    completed = run_git(root, *arguments)
     if completed.returncode != 0:
         message = completed.stderr.decode("utf-8", errors="replace").strip()
         raise ChangedFilesError(f"git {' '.join(arguments)} failed: {message}")
@@ -37,41 +34,6 @@ def read_git_output(root: Path, *arguments: str, stdin: bytes | None = None) -> 
 def read_git_paths(root: Path, command: str, *arguments: str) -> list[str]:
     output = read_git_output(root, command, "-z", *arguments)
     return [os.fsdecode(name) for name in output.split(b"\0") if name]
-
-
-def read_staged_blobs(root: Path) -> dict[Path, str]:
-    output = read_git_output(
-        root,
-        "diff",
-        "--cached",
-        "--relative",
-        "--raw",
-        "-z",
-        "--no-abbrev",
-        "--no-renames",
-        "--diff-filter=AMT",
-    )
-    fields = iter(output.split(b"\0")[:-1])
-    blobs = {}
-    for metadata, name in zip(fields, fields, strict=True):
-        _, mode, _, object_id, _ = metadata.split()
-        if mode in {b"100644", b"100755"}:
-            blobs[root / os.fsdecode(name)] = object_id.decode("ascii")
-    return blobs
-
-
-def read_blobs(root: Path, object_ids: list[str]) -> list[bytes]:
-    """The contents of each blob, in order, from one `git cat-file --batch`."""
-    request = "".join(f"{object_id}\n" for object_id in object_ids).encode("ascii")
-    output = read_git_output(root, "cat-file", "--batch", stdin=request)
-    contents, offset = [], 0
-    for _ in object_ids:
-        header_end = output.index(b"\n", offset)
-        start = header_end + 1
-        end = start + int(output[offset:header_end].rsplit(b" ", 1)[1])
-        contents.append(output[start:end])
-        offset = end + 1
-    return contents
 
 
 def ref_exists(root: Path, ref: str) -> bool:

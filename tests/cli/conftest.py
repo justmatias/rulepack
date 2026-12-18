@@ -51,12 +51,11 @@ def _stage_scan_files(lint_sandbox: Path, scan_paths: list[str]) -> None:
 
 @pytest.fixture
 def scan_mode_argument_sets(scan_paths: list[str]) -> list[tuple[str, ...]]:
-    """A full, explicit, changed and staged scan of the files _stage_scan_files adds."""
+    """A full, explicit and changed scan of the files _stage_scan_files adds."""
     return [
         (),
         ("--files", *scan_paths),
         ("--changed", "--base-ref", "HEAD"),
-        ("--changed", "--staged"),
     ]
 
 
