@@ -1,0 +1,62 @@
+name: Gaps229
+on:
+  push:
+    branches: ['test/ael-gaps-*']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install AEL 0.3.0
+        run: |
+          version="0.3.0"
+          asset="ael-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL -o "$asset" "https://github.com/0xff-ai/ael/releases/download/v${version}/${asset}"
+          curl -fsSL -o SHA256SUMS "https://github.com/0xff-ai/ael/releases/download/v${version}/SHA256SUMS"
+          grep " ${asset}$" SHA256SUMS | sha256sum -c -
+          install_dir="$RUNNER_TEMP/ael"
+          mkdir -p "$install_dir"
+          tar -xzf "$asset" -C "$install_dir"
+          echo "$install_dir" >> "$GITHUB_PATH"
+          "$install_dir/ael" --version
+
+      - uses: ./.github/actions/setup-python-env
+      - name: check
+        if: always()
+        run: ael --no-daemon check --strict --base ac9dac734fe24543922dee1ea1d099c0803d1af3
+      - name: diff
+        if: always()
+        run: ael --no-daemon diff --base ac9dac734fe24543922dee1ea1d099c0803d1af3 HEAD | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: imports
+        if: always()
+        run: uv run lint-imports
+      - name: mypy
+        if: always()
+        run: uv run pre-commit run mypy --all-files
+      - name: pylint
+        if: always()
+        run: uv run pre-commit run pylint --all-files
+      - name: unref
+        if: always()
+        run: uv run pre-commit run unref --all-files
+      - name: deptry
+        if: always()
+        run: uv run pre-commit run deptry --all-files
+      - name: ruff
+        if: always()
+        run: uvx ruff@0.17.8 check .
+      - name: lint
+        if: always()
+        run: uv run rulepack lint
+      - name: prototype
+        if: always()
+        run: uv run ast-grep scan --rule .github/builder.yml rulepack tests
+      - name: tests
+        if: always()
+        run: uv run pytest -q -n 4 -m "not slow" --cov --cov-report=term-missing:skip-covered

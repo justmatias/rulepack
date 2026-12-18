@@ -1,0 +1,12 @@
+id: one-builder
+language: Python
+severity: error
+message: Use build_packs to preserve shared validation.
+rule:
+  pattern: $OBJ.build_pack($$$ARGS)
+  not:
+    inside:
+      stopBy: end
+      pattern: |-
+        def build_packs($$$PARAMS):
+            $$$BODY
