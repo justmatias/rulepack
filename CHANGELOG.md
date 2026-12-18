@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v0.41.0 (2026-12-18)
+
+### Features
+
+- **config**: Always require examples for exported checks
+  ([#551](https://github.com/justmatias/rulepack/pull/551),
+  [`1a28caf`](https://github.com/justmatias/rulepack/commit/1a28cafe0f98693dabb425bb99952e681d2f3d15))
+
+### Breaking Changes
+
+- **config**: `[source_lint]` and `require_examples` are removed. `packs validate` always requires
+  valid and invalid examples for every exported check; list untested checks in `private` instead.
+
+
 ## v0.40.0 (2026-12-18)
 
 ### Features
