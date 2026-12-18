@@ -1,0 +1,53 @@
+name: Trial229
+on:
+  push:
+    branches: ['test/ael-trial-*']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install AEL 0.3.0
+        run: |
+          version="0.3.0"
+          asset="ael-x86_64-unknown-linux-gnu.tar.gz"
+          curl -fsSL -o "$asset" "https://github.com/0xff-ai/ael/releases/download/v${version}/${asset}"
+          curl -fsSL -o SHA256SUMS "https://github.com/0xff-ai/ael/releases/download/v${version}/SHA256SUMS"
+          grep " ${asset}$" SHA256SUMS | sha256sum -c -
+          install_dir="$RUNNER_TEMP/ael"
+          mkdir -p "$install_dir"
+          tar -xzf "$asset" -C "$install_dir"
+          echo "$install_dir" >> "$GITHUB_PATH"
+          "$install_dir/ael" --version
+
+      - uses: ./.github/actions/setup-python-env
+      - name: strict
+        if: always()
+        run: ael --no-daemon check --strict --base bbaec37fd452a7a9ca24d67f3e0baa1c1fccdd04
+      - name: normal
+        if: always()
+        run: ael --no-daemon check --base bbaec37fd452a7a9ca24d67f3e0baa1c1fccdd04
+      - name: diff
+        if: always()
+        run: ael --no-daemon diff --base bbaec37fd452a7a9ca24d67f3e0baa1c1fccdd04 HEAD | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: imports
+        if: always()
+        run: uv run lint-imports
+      - name: types
+        if: always()
+        run: uv run pre-commit run mypy --all-files
+      - name: lint
+        if: always()
+        run: uv run rulepack lint
+      - name: rules
+        if: always()
+        run: uv run ast-grep test --config lint/sgconfig.yml --skip-snapshot-tests
+      - name: tests
+        if: always()
+        run: uv run pytest -q -n 4 -m "not slow" --cov --cov-report=term-missing:skip-covered
