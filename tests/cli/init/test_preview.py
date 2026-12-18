@@ -41,19 +41,3 @@ def test_init_changes_nothing_when_the_plan_is_not_confirmed(
 
     assert completed.returncode == unconfirmed_run.exit_code, completed.stderr
     assert read_tree(git_repository) == before
-
-
-def test_init_changes_nothing_when_rerun_with_the_same_options(
-    *,
-    run_init: Callable[..., subprocess.CompletedProcess[str]],
-    git_repository: Path,
-    init_arguments: tuple[str, ...],
-) -> None:
-    first = run_init("--yes", *init_arguments)
-    assert first.returncode == 0, first.stderr
-    before = read_tree(git_repository)
-
-    completed = run_init("--yes", *init_arguments)
-
-    assert completed.returncode == 0, completed.stderr
-    assert read_tree(git_repository) == before

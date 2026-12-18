@@ -160,28 +160,6 @@ def test_add_lists_packs_without_saving_when_only_a_source_is_given(
     assert not (fresh_repository / "rulepack.lock").exists()
 
 
-def test_init_selects_the_requested_pack_when_a_source_is_given(
-    *,
-    fresh_repository: Path,
-    source_url: str,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    result = run_rulepack(
-        "init",
-        "--yes",
-        "--source",
-        f"team={source_url}@main",
-        "--pack",
-        "team/python-core",
-        working_directory=fresh_repository,
-    )
-
-    assert result.returncode == 0, result.stderr
-    config = tomllib.loads((fresh_repository / ".rulepack.toml").read_text())
-    assert config["packs"] == ["team/python-core"]
-    assert "[sources.team]" in (fresh_repository / "rulepack.lock").read_text()
-
-
 def test_add_keeps_packs_at_top_level_when_existing_sources_use_dotted_keys(
     *,
     fresh_repository: Path,
@@ -220,6 +198,27 @@ def test_add_fails_when_no_pack_or_source_is_given(
 
     assert result.returncode == 2
     assert "specify at least one pack or --source" in result.stderr
+
+
+def test_add_rejects_the_source_when_it_has_no_ref(
+    *,
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    assert not (fresh_repository / ".rulepack.toml").exists()
+
+    result = run_rulepack(
+        "packs",
+        "add",
+        "--source",
+        f"team={source_url}",
+        working_directory=fresh_repository,
+    )
+
+    assert result.returncode == 2
+    assert "must look like <name>=<git url>@<ref>" in result.stderr
+    assert not (fresh_repository / ".rulepack.toml").exists()
 
 
 def test_remove_fails_when_the_name_has_no_source(

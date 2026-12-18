@@ -1,18 +1,10 @@
 import argparse
 import logging
 import sys
-from collections import Counter
 from pathlib import Path
 
-from rulepack.cli.options import add_source_option, parse_pack_argument
-from rulepack.config import (
-    CHECKS_DIR_NAME,
-    CONFIG_FILE_NAME,
-    LOCK_FILE_NAME,
-    find_git_root,
-)
-from rulepack.errors import OperationalError
-from rulepack.init import InitOptions, InitPlan
+from rulepack.config import CHECKS_DIR_NAME, find_git_root
+from rulepack.init import InitPlan
 
 logger = logging.getLogger(__name__)
 
@@ -28,10 +20,6 @@ def show_plan(plan: InitPlan) -> None:
             FILE_ACTION_LABELS[planned.action],
             planned.path.relative_to(plan.root),
         )
-    if plan.packs:
-        logger.info("  %-16s %s", "select packs", CONFIG_FILE_NAME)
-    if plan.locks_sources:
-        logger.info("  %-16s %s", "lock sources", LOCK_FILE_NAME)
 
 
 def ask_yes_no(question: str) -> bool:
@@ -58,30 +46,13 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
             "Only used when creating a new config."
         ),
     )
-    add_source_option(
-        parser,
-        "Declare a git pack source and lock it in rulepack.lock. "
-        "Repeatable. The final @ separates the URL and ref.",
-    )
-    parser.add_argument(
-        "--pack",
-        type=parse_pack_argument,
-        action="append",
-        default=[],
-        metavar="SOURCE/PACK",
-        help="Select and lock a pack. Repeatable.",
-    )
     parser.add_argument(
         "--dry-run", action="store_true", help="Print the plan and write nothing."
     )
     parser.add_argument(
         "--yes", action="store_true", help="Write without asking for confirmation."
     )
-    arguments = parser.parse_args(argv)
-    name_counts = Counter(source.name for source in arguments.source)
-    if duplicates := sorted(name for name, count in name_counts.items() if count > 1):
-        parser.error(f"--source names must be unique: {', '.join(duplicates)}")
-    return arguments
+    return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -92,18 +63,7 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parse_arguments(argv)
     current_directory = Path.cwd().resolve()
     root = find_git_root(current_directory) or current_directory
-    try:
-        plan = InitPlan.build(
-            root=root,
-            options=InitOptions(
-                sources=arguments.source,
-                packs=arguments.pack,
-                local_checks=arguments.local_checks,
-            ),
-        )
-    except OperationalError as error:
-        logger.error("rulepack init: %s", error)
-        return 2
+    plan = InitPlan.build(root=root, local_checks=arguments.local_checks)
     show_plan(plan)
     if plan.changes_nothing:
         logger.info("init: nothing to write")

@@ -24,43 +24,9 @@ def run_init(git_repository: Path) -> Callable[..., subprocess.CompletedProcess[
     return run
 
 
-@pytest.fixture(params=[(), ("--dry-run",)], ids=["write", "dry-run"])
-def init_flags(request: pytest.FixtureRequest) -> tuple[str, ...]:
+@pytest.fixture(params=[(), ("--local-checks",)], ids=["fresh", "local"])
+def init_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
     return request.param
-
-
-@pytest.fixture(params=["missing/core", "team/core"], ids=["requested", "configured"])
-def requested_pack(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
-@pytest.fixture
-def _write_pack_config(requested_pack: str, write_config: Callable[..., Path]) -> None:
-    if requested_pack == "team/core":
-        write_config('packs = ["missing/core"]\n[sources.team]\npath = "."\n')
-
-
-@pytest.fixture
-def _confirm_in_terminal(git_repository: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.chdir(git_repository)
-    terminal = StringIO("y\n")
-    monkeypatch.setattr(terminal, "isatty", lambda: True)
-    monkeypatch.setattr(sys, "stdin", terminal)
-
-
-@pytest.fixture(params=["fresh", "local", "pack-only"])
-def init_arguments(
-    *,
-    request: pytest.FixtureRequest,
-    write_config: Callable[..., Path],
-    source_url: str,
-) -> tuple[str, ...]:
-    if request.param == "fresh":
-        return ("--source", f"team={source_url}@main")
-    if request.param == "local":
-        return ("--local-checks",)
-    write_config(f'[sources.team]\ngit = "{source_url}"\nref = "main"\n')
-    return ("--pack", "team/python-core")
 
 
 @pytest.fixture(
@@ -72,3 +38,11 @@ def init_arguments(
 )
 def unconfirmed_run(request: pytest.FixtureRequest) -> UnconfirmedRun:
     return request.param
+
+
+@pytest.fixture
+def _confirm_in_terminal(git_repository: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(git_repository)
+    terminal = StringIO("y\n")
+    monkeypatch.setattr(terminal, "isatty", lambda: True)
+    monkeypatch.setattr(sys, "stdin", terminal)

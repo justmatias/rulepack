@@ -38,18 +38,15 @@ With `--rules --json`, the top-level `rules` array contains entries with `id`,
 ### `rulepack init`
 
 ```text
-rulepack init [--local-checks]
-              [--source NAME=URL@REF ...] [--pack SOURCE/PACK ...] [--dry-run] [--yes]
+rulepack init [--local-checks] [--dry-run] [--yes]
 ```
 
 | Flag | Writes |
 | --- | --- |
 | (always) | `.rulepack.toml` |
 | `--local-checks` | On first setup, `lint/rules/.gitkeep`. |
-| `--source NAME=URL@REF` | Declares a git source and pins it in `rulepack.lock`. Repeatable. The final `@` separates the URL and the ref. |
-| `--pack SOURCE/PACK` | Selects and locks a pack, including packs from sources supplied with `--source`. Repeatable. |
 
-`init` shows the plan and asks first: `--yes` skips the question and `--dry-run` writes nothing. Use `--pack` to update the pack selection in an existing config. Repeating the same command preserves the existing selection and pins. Run `rulepack lint` separately.
+`init` shows the plan and asks first: `--yes` skips the question and `--dry-run` writes nothing. Select and lock packs with `rulepack packs add`. Run `rulepack lint` separately.
 
 ### `rulepack lint`
 

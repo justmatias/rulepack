@@ -27,14 +27,15 @@ $ rulepack packs add --source team=https://github.com/your-org/rules@v1.0.0
 
 ## 3. Set up your repository
 
-From the repo root, pick the packs you want:
+From the repo root, create the config, then pick the packs you want:
 
 ```bash
-rulepack init --source team=https://github.com/your-org/rules@v1.0.0 \
-  --pack team/python-core --pack team/testing
+rulepack init
+rulepack packs add --source team=https://github.com/your-org/rules@v1.0.0 \
+  team/python-core team/testing
 ```
 
-`init` shows what it will write and asks first. It creates `.rulepack.toml` with your selection and pins the source in `rulepack.lock`. See [Scaffold a repository](/init/) for details.
+`init` shows what it will write and asks first. It creates `.rulepack.toml`. `packs add` selects the packs and pins the source in `rulepack.lock`. See [Scaffold a repository](/init/) for details.
 
 ## 4. Check your project
 

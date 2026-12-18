@@ -59,12 +59,16 @@ def test_init_writes_config_when_only_an_ast_grep_layout_exists(
 
 
 def test_init_changes_nothing_when_run_twice(
-    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
+    *,
+    run_init: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
+    init_arguments: tuple[str, ...],
 ) -> None:
-    run_init("--yes", "--local-checks")
+    first = run_init("--yes", *init_arguments)
+    assert first.returncode == 0, first.stderr
     before = read_tree(git_repository)
 
-    completed = run_init("--yes", "--local-checks")
+    completed = run_init("--yes", *init_arguments)
 
     assert read_tree(git_repository) == before
     assert "nothing to write" in completed.stderr
