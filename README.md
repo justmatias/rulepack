@@ -44,14 +44,15 @@ Agents write more of the code now, and reviewing it often means repeating the sa
    uv tool install rulepack
    ```
 
-2. **Initialize your repository** from the repo root by pointing at a pack source and selecting its packs. A source is any Git repo or folder with a `packs.toml`, at a tag, branch, or commit. Replace the source URL, ref, and pack names below with ones from a pack source you trust:
+2. **Initialize your repository** from the repo root, then select packs from a source. A source is any Git repo or folder with a `packs.toml`, at a tag, branch, or commit. Replace the source URL, ref, and pack names below with ones from a pack source you trust:
 
    ```bash
-   rulepack init --source team=https://github.com/your-org/rules@v1.0.0 \
-     --pack team/python-core --pack team/testing
+   rulepack init
+   rulepack packs add --source team=https://github.com/your-org/rules@v1.0.0 \
+     team/python-core team/testing
    ```
 
-   `init` previews its plan and asks before writing `.rulepack.toml` and pinning the source in `rulepack.lock`. To inspect a source's packs before selecting any, run `rulepack packs add --source NAME=URL@REF`.
+   `init` previews its plan and asks before writing `.rulepack.toml`. `packs add` selects the packs and pins the source in `rulepack.lock`. To inspect a source's packs before selecting any, run `rulepack packs add --source NAME=URL@REF`.
 
 3. **Check the project and commit the setup:**
 

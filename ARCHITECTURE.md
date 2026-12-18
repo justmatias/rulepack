@@ -92,12 +92,12 @@ validation, previous-pin diffs and
 
 ## Follow an init run
 
-1. [The init command](rulepack/cli/commands/init.py) passes explicit options to
-   [build_plan](rulepack/init/plan.py). A new layout includes a config and,
+1. [The init command](rulepack/cli/commands/init.py) builds an
+   [InitPlan](rulepack/init.py). A new layout includes a config and,
    with `--local-checks`, a placeholder in `lint/rules/`.
 2. The CLI shows the plan and stops on a dry run, no changes or a declined prompt.
-3. `InitPlan.apply` writes the planned files atomically, then selects packs and
-   locks requested sources. Lint is a separate command.
+3. `InitPlan.apply` writes the planned files atomically. Selecting packs and
+   locking sources is `rulepack packs add`. Lint is a separate command.
 
 ## Follow an agent hook
 
