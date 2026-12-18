@@ -33,8 +33,8 @@ Agents write more of the code now, and reviewing it often means repeating the sa
 
 - **Share and pin checks.** Write checks once in a Git repo or local folder with a `packs.toml`, select them in `.rulepack.toml`, and lock each Git source to an exact commit in `rulepack.lock`.
 - **Scan deterministically.** `rulepack lint` runs ast-grep rules with zero LLM calls on the CLI, in pre-commit, and in CI—supporting `--changed`, `--files`, JSON, and SARIF 2.1.0 output.
-- **Catch violations as agents edit.** `rulepack hook post-edit` and `rulepack hook stop` feed findings back to Claude Code, Codex, and Cursor while they work.
-- **Validate a pack before publishing.** Run `rulepack packs validate` in the pack source to check its manifest and optional example coverage.
+- **Catch violations as agents edit.** `rulepack hook post-edit` and `rulepack hook stop` feed findings back to Claude Code, Codex, Cursor, and Antigravity while they work.
+- **Validate a pack before publishing.** Run `rulepack packs validate` in the pack source to check its manifest and that every exported check has valid and invalid rule-test examples (list untested checks in `private` instead).
 
 ## Quick start
 
@@ -64,9 +64,9 @@ Agents write more of the code now, and reviewing it often means repeating the sa
 
 ### Agent hooks
 
-To show findings to a coding agent while it works, wire `rulepack hook post-edit` and `rulepack hook stop` into your agent's hook config (`.claude/settings.json` for Claude Code, `.codex/hooks.json` for Codex, or `.cursor/hooks.json` for Cursor). Add `--notes` to include one rule author note per rule ID.
+To show findings to a coding agent while it works, wire `rulepack hook post-edit` and `rulepack hook stop` into your agent's hook config (`.claude/settings.json` for Claude Code, `.codex/hooks.json` for Codex, `.cursor/hooks.json` for Cursor, or Antigravity's hooks file). Add `--notes` to include one rule author note per rule ID. By default, `post-edit` reports `error` findings and `stop` reports `error` and `warning`; pass `--min-severity hint` for full feedback.
 
-Personal ast-grep rules in `~/.config/rulepack/lint/rules/` run automatically in agent hooks across every repo, even without a `.rulepack.toml`, while project rules with the same ID take precedence. See [Agent hooks](https://rulepack.vercel.app/agent-hooks/) for copy-paste configs and hook behavior.
+Personal ast-grep rules in `~/.config/rulepack/lint/rules/` run automatically in agent hooks across every repo, even without a `.rulepack.toml`, while project rules with the same ID take precedence. See [Agent hooks](https://rulepack.vercel.app/agent-hooks/) for copy-paste configs, per-agent response formats, and hook behavior.
 
 <details>
 <summary>Other install and setup methods (uvx, pip, repo-only checks)</summary>
@@ -149,13 +149,13 @@ $ echo $?
 
 ```console
 $ rulepack hook post-edit --notes
-app.py:2:5-2:26: no-print: Use logging instead of print.
+app.py no-print: Use logging instead of print. Line 2.
 no-print note: Replace print() with logger.info() or logger.debug().
 $ echo $?
 2
 ```
 
-Claude Code and Codex pass stderr back to the model when a hook exits `2`, so the agent fixes the violation before you review the diff.
+Claude Code and Codex pass stderr back to the model when a hook exits `2`, so the agent fixes the violation before you review the diff. Cursor and Antigravity use their own JSON response fields; see [Agent hooks](https://rulepack.vercel.app/agent-hooks/).
 
 </details>
 
@@ -203,7 +203,7 @@ rulepack layers repo-local checks, pack overrides, selected packs, and optional 
 | **Pack** | `packs.toml` (`[packs.<name>]`) | A named list of check IDs published by a source. |
 | **Source** | `.rulepack.toml` (`[sources.<name>]`) | A Git repository (`git` + `ref`) or local folder (`path`) that publishes packs. |
 | **Lock** | `rulepack.lock` | Pins each Git source to the exact commit SHA its `ref` resolved to. |
-| **Hook** | `rulepack hook post-edit` / `stop` | Scans edited or changed files for coding agents and returns findings on stderr. |
+| **Hook** | `rulepack hook post-edit` / `stop` | Scans edited or changed files for coding agents; format and exit codes depend on the agent harness. |
 
 Run `rulepack config --rules` to inspect every resolved rule, its origin, locked commit, and effective severity. See the [Reference](https://rulepack.vercel.app/reference/) for every command, flag, and config key.
 
@@ -211,7 +211,7 @@ Run `rulepack config --rules` to inspect every resolved rule, its origin, locked
 
 - **Pinned commits.** Every Git source is locked to an exact commit SHA in `rulepack.lock`. `rulepack lint` never writes the lockfile and fails with exit code `2` if a selected Git source is missing from it or its `git` or `ref` differs from `.rulepack.toml`.
 - **Atomic cache and offline scans.** Locked commits are extracted to `$XDG_CACHE_HOME/rulepack/sources/` (default `~/.cache/rulepack/sources/`) via a temporary folder and rename, so interrupted or parallel fetches leave nothing partial. Once cached, `rulepack lint` needs no network.
-- **Fail-closed lint, fail-open hooks.** `rulepack lint` fails on findings at every enabled severity (`error`, `warning`, `info`, `hint`) and on ast-grep engine errors. Agent hooks exit `2` on findings or engine errors so the agent fixes them, while timeouts (`[hooks].timeout`, default `10s`) or setup errors warn on stderr and exit `0` so the agent is not blocked.
+- **Fail-closed lint, fail-open hooks.** `rulepack lint` fails on findings at every enabled severity (`error`, `warning`, `info`, `hint`) and on ast-grep engine errors. Agent hooks filter by `--min-severity` (defaults above), then report through each agent's harness—Claude Code and Codex exit `2` on reported findings or engine errors. Timeouts (`[hooks].timeout`, default `10s`) or setup errors warn and exit `0` so the agent is not blocked.
 - **Real enforcement happens in CI and review.** An agent with shell access can skip local hooks or edit `.rulepack.toml`. Run `rulepack lint` in CI, and review changes to `.rulepack.toml`, `rulepack.lock`, and your checks directory.
 
 ## Scope and limits
@@ -222,7 +222,7 @@ rulepack enforces only what ast-grep can express and statically scan:
 - **Does not enforce prose.** Prose guidelines that cannot be expressed as an ast-grep rule still belong in documentation and code review.
 - **Respects ast-grep ignore files.** Files skipped by `.gitignore` or `.ignore` are not scanned—and an ignored local rule file will not override a pack check.
 - **Path sources are not locked.** Local `path = "..."` sources always read from disk and are never recorded in `rulepack.lock`.
-- **Personal rules stay local.** Rules in `~/.config/rulepack/lint/rules/` run only in agent hooks, never in `rulepack lint`, pre-commit, or CI.
+- **Personal rules stay local.** Rules in `~/.config/rulepack/lint/rules/` run in agent hooks by default. `rulepack lint --personal-rules` can include them locally; pre-commit and CI do not unless you pass that flag.
 
 ## Language support
 
