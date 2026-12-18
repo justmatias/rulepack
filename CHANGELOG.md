@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.39.0 (2026-12-18)
+
+### Features
+
+- **lint**: Detect the changed-scan base from origin/HEAD
+  ([#549](https://github.com/justmatias/rulepack/pull/549),
+  [`4c6dfd2`](https://github.com/justmatias/rulepack/commit/4c6dfd29dc187f8ae2ba0c8a36b50492022d6215))
+
+
 ## v0.38.0 (2026-12-18)
 
 ### Bug Fixes
