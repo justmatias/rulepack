@@ -2,7 +2,7 @@ from rulepack.config import PackReference, ResolvedConfig
 
 from .catalog import ALL_PACKS, Pack
 from .loading import PreviousPacksError, group_selected_packs, load_previous_packs
-from .planning import PlannedLock, plan_source_updates
+from .planning import PlannedLock
 from .sources import LockEntry
 
 
@@ -75,17 +75,6 @@ def render_proposed_packs(
             f"    checks: {', '.join(sorted(pack.checks))}",
         ])
     return lines
-
-
-def preview_source_updates(*, config: ResolvedConfig, names: list[str]) -> str:
-    """Preview pin and rule changes for the named git sources without writing."""
-    planned = plan_source_updates(config=config, names=names)
-    lines = compare_sources(config=config, planned=planned, sources=planned.updated)
-    for name in sorted(planned.previous.sources.keys() - planned.lock.sources.keys()):
-        lines.append(f"{name}: {planned.previous.sources[name].commit} -> (removed)")
-    if not lines:
-        return "No git sources to update.\n"
-    return "\n".join(lines) + "\n"
 
 
 def compare_sources(

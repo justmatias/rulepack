@@ -18,10 +18,8 @@ from rulepack.packs import (
     describe_configured_sources,
     describe_sources,
     lock_project_sources,
-    preview_source_updates,
     read_lock,
     remove_packs,
-    update_project_sources,
     upgrade_sources,
 )
 from rulepack.verify import check_source_packs
@@ -54,13 +52,6 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         "validate", help="Validate this repository's packs.toml."
     )
     add_output_flags(validate)
-    update = commands.add_parser(
-        "update", help="Re-resolve the refs of these sources (default: all)."
-    )
-    update.add_argument("sources", nargs="*", metavar="SOURCE")
-    update.add_argument(
-        "--dry-run", action="store_true", help="Preview pin and selected rule changes."
-    )
     upgrade = commands.add_parser(
         "upgrade", help="Move sources to their newest version (default: all)."
     )
@@ -99,16 +90,8 @@ def validate_packs(config: ResolvedConfig, output: OutputFormat) -> int:
     return int(bool(errors))
 
 
-def pin_sources(config: ResolvedConfig, arguments: argparse.Namespace) -> None:
-    is_update = arguments.command == "update"
-    if is_update and arguments.dry_run:
-        sys.stdout.write(preview_source_updates(config=config, names=arguments.sources))
-        return
-    lock = (
-        update_project_sources(config=config, names=arguments.sources)
-        if is_update
-        else lock_project_sources(config=config)
-    )
+def pin_sources(config: ResolvedConfig) -> None:
+    lock = lock_project_sources(config=config)
     logger.info("packs: locked %d source(s) in %s", len(lock.sources), config.lock_file)
 
 
@@ -143,5 +126,5 @@ def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
             )
         )
         return 0
-    pin_sources(config, arguments)
+    pin_sources(config)
     return 0
