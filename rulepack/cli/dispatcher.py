@@ -1,19 +1,19 @@
 import argparse
-import importlib
 import logging
 import sys
 
+from .commands import config, hook, init, lint, packs, version
 from .errors import OPERATIONAL_ERRORS
 
 logger = logging.getLogger(__name__)
 
 COMMANDS = {
-    "config": "rulepack.cli.commands.config",
-    "hook": "rulepack.cli.commands.hook",
-    "init": "rulepack.cli.commands.init",
-    "lint": "rulepack.cli.commands.lint",
-    "packs": "rulepack.cli.commands.packs",
-    "version": "rulepack.cli.commands.version",
+    "config": config,
+    "hook": hook,
+    "init": init,
+    "lint": lint,
+    "packs": packs,
+    "version": version,
 }
 
 
@@ -27,9 +27,6 @@ class PrintVersion(argparse.Action):
         values: object,
         option_string: str | None = None,
     ) -> None:
-        # Commands load lazily, only from the modules COMMANDS lists.
-        # ast-grep-ignore: no-dynamic-internal-imports
-        version = importlib.import_module(COMMANDS["version"])
         parser.exit(version.main(argv=[]))
 
 
@@ -49,9 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("command", choices=COMMANDS)
     parsed = parser.parse_args(arguments[:1])
-    # Commands load lazily, only from the modules COMMANDS lists.
-    # ast-grep-ignore: no-dynamic-internal-imports
-    command = importlib.import_module(COMMANDS[parsed.command])
+    command = COMMANDS[parsed.command]
     try:
         return int(command.main(argv=arguments[1:]))
     except OPERATIONAL_ERRORS as error:
