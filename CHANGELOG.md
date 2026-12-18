@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v0.40.0 (2026-12-18)
+
+### Features
+
+- **hook**: Remove the hook severity keys and keep --min-severity
+  ([#547](https://github.com/justmatias/rulepack/pull/547),
+  [`bc16ea6`](https://github.com/justmatias/rulepack/commit/bc16ea6224c0ab1abbd4d3727ddfdad1718b148f))
+
+### Breaking Changes
+
+- **hook**: [hooks].post_edit_severity and [hooks].stop_severity are no longer accepted. Pass
+  --min-severity on the hook command instead.
+
+
 ## v0.39.0 (2026-12-18)
 
 ### Features
