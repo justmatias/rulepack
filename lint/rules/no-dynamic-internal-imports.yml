@@ -1,0 +1,29 @@
+id: no-dynamic-internal-imports
+language: python
+severity: error
+message: Import rulepack modules with an import statement so Import Linter checks the dependency.
+note: |
+  Import Linter's graph skips __import__ and importlib.import_module, so a dynamic
+  import can cross a boundary that its contracts forbid (#525). A literal name of
+  a module outside rulepack is allowed. Remove this rule once Import Linter sees
+  these imports (python-grimp/grimp#343).
+files:
+  - 'rulepack/**/*.py'
+rule:
+  any:
+    - pattern: from importlib import import_module as $ALIAS
+    - pattern: $FUNCTION($NAME $$$)
+constraints:
+  FUNCTION:
+    regex: '(^|\.)(__import__|import_module)$'
+  # A literal name of a module outside rulepack is the only argument allowed.
+  NAME:
+    not:
+      all:
+        - kind: string
+        - not:
+            regex: '^[a-zA-Z]*["'']+(rulepack|\.)'
+        - not:
+            has:
+              kind: interpolation
+              stopBy: end

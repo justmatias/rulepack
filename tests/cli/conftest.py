@@ -104,11 +104,6 @@ def _write_personal_rule(user_home: Path, sample_repository: Path) -> None:
     )
 
 
-@pytest.fixture(params=[["--help"], ["version", "--help"]])
-def help_arguments(request: pytest.FixtureRequest) -> list[str]:
-    return request.param
-
-
 @pytest.fixture
 def write_rule(git_repository: Path) -> Callable[..., None]:
     """Write one file to the repo's lint/rules folder."""
