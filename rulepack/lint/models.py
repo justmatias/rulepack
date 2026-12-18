@@ -15,7 +15,6 @@ from rulepack.errors import OperationalError
 class OutputFormat(StrEnum):
     TEXT = "text"
     JSON = "json"
-    JSON_DETAILS = "json-details"
 
 
 class LintError(OperationalError):

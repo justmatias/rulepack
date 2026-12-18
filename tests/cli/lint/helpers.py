@@ -10,6 +10,10 @@ SAMPLE_WARNING_FIELDS = {
     "rule": "sample-warning",
     "severity": "warning",
     "message": "Sample warning check: log instead of calling print()",
+    "column": 1,
+    "end_line": 1,
+    "end_column": 9,
+    "note": None,
 }
 
 
@@ -47,7 +51,7 @@ def list_sarif_ranges(
 def list_finding_ranges(
     findings: list[dict[str, Any]],
 ) -> list[tuple[str, str, int, int, int, int]]:
-    """Each --json-details finding's rule, path and one-based range, sorted."""
+    """Each --json finding's rule, path and one-based range, sorted."""
     return sorted(
         (
             finding["rule"],

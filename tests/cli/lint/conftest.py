@@ -7,10 +7,8 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
-from pydantic import TypeAdapter
 
-from rulepack.engine import INVALID_STREAM_MESSAGE, Finding
-from rulepack.lint import StepResult
+from rulepack.engine import INVALID_STREAM_MESSAGE
 from tests import run_git
 
 
@@ -75,29 +73,6 @@ def scan_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
 
 
 @pytest.fixture
-def scan_print_target(
-    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> Callable[[str], Finding]:
-    """Scan a file whose one print() call matches sample-warning, with a JSON flag."""
-    (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
-
-    def scan(json_flag: str) -> Finding:
-        completed = run_rulepack(
-            "lint",
-            json_flag,
-            "--files",
-            "target.py",
-            working_directory=lint_sandbox,
-        )
-        assert completed.returncode == 1
-        report = TypeAdapter(dict[str, StepResult]).validate_json(completed.stdout)
-        [finding] = report["scan"].findings
-        return finding
-
-    return scan
-
-
-@pytest.fixture
 def run_lint(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
 ) -> Callable[..., tuple[int, dict[str, Any]]]:
@@ -154,19 +129,6 @@ def _stub_failed_json_scan(
     completed, _ = failed_json_scan_diagnostic
     monkeypatch.chdir(lint_sandbox)
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: completed)
-
-
-@pytest.fixture
-def run_detailed_lint(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
-) -> Callable[..., tuple[int, dict[str, Any]]]:
-    def run(*arguments: str) -> tuple[int, dict[str, Any]]:
-        completed = run_rulepack(
-            "lint", "--json-details", *arguments, working_directory=lint_sandbox
-        )
-        return completed.returncode, json.loads(completed.stdout)
-
-    return run
 
 
 @pytest.fixture(
@@ -240,12 +202,6 @@ def run_sarif_lint(
         )
 
     return run
-
-
-@pytest.fixture(params=["--json", "--json-details"])
-def json_flag(request: pytest.FixtureRequest) -> str:
-    flag: str = request.param
-    return flag
 
 
 @pytest.fixture(params=["hint", "info", "warning", "error"])

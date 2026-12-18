@@ -191,7 +191,7 @@ rulepack layers repo-local checks, pack overrides, selected packs, and optional 
 └────────────────────────────────────────────────────────────────────────────┘
 ┌────────────────────────────────────────────────────────────────────────────┐
 │  Engine   ast-grep (bundled via ast-grep-cli)                              │
-│  Deterministic AST scanning,            JSON details, and SARIF 2.1.0     │
+│  Deterministic AST scanning, JSON and SARIF 2.1.0 output                   │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 

@@ -53,7 +53,7 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
     validate = commands.add_parser(
         "validate", help="Validate this repository's packs.toml."
     )
-    add_output_flags(validate, OutputFormat.JSON)
+    add_output_flags(validate)
     update = commands.add_parser(
         "update", help="Re-resolve the refs of these sources (default: all)."
     )

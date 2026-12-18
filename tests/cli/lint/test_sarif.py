@@ -31,13 +31,13 @@ def test_sarif_scan_fails_when_a_rule_fires_at_any_enabled_severity(
 
 
 @pytest.mark.usefixtures("_stage_warning_then_clean_working_copy")
-def test_sarif_ranges_match_json_details_when_scan_uses_staged_files(
+def test_sarif_ranges_match_json_when_scan_uses_staged_files(
     *,
-    run_detailed_lint: Callable[..., tuple[int, dict[str, Any]]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
     run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
     sarif_path: Path,
 ) -> None:
-    _, json_report = run_detailed_lint("--changed", "--staged")
+    _, json_report = run_lint("--changed", "--staged")
 
     completed = run_sarif_lint("--changed", "--staged")
 
@@ -47,14 +47,14 @@ def test_sarif_ranges_match_json_details_when_scan_uses_staged_files(
     assert list_sarif_ranges(read_sarif_results(sarif_path)) == json_ranges
 
 
-def test_sarif_ranges_match_json_details_when_paths_are_not_ascii(
+def test_sarif_ranges_match_json_when_paths_are_not_ascii(
     *,
-    run_detailed_lint: Callable[..., tuple[int, dict[str, Any]]],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
     run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
     sarif_path: Path,
     non_ascii_finding_locations: list[tuple[str, str, int]],
 ) -> None:
-    _, json_report = run_detailed_lint()
+    _, json_report = run_lint()
 
     completed = run_sarif_lint()
 
@@ -107,9 +107,9 @@ def test_sarif_scan_fails_without_a_report_when_a_rule_is_broken(
 
 
 def test_sarif_is_rejected_when_combined_with_json_output(
-    run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]], json_flag: str
+    run_sarif_lint: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    completed = run_sarif_lint(json_flag)
+    completed = run_sarif_lint("--json")
 
     assert completed.returncode == 2
     assert "--sarif can't be combined with --json" in completed.stderr

@@ -10,7 +10,6 @@ import pytest
 from pydantic import TypeAdapter
 
 from rulepack.cli import main
-from rulepack.engine import Finding
 from rulepack.lint import StepResult
 from tests import run_command, run_git
 
@@ -50,25 +49,17 @@ def test_json_scan_reports_diagnostic_when_engine_output_is_unusable(
     assert report["scan"] == StepResult(ok=False, messages=[diagnostic])
 
 
-def test_json_keeps_the_original_finding_fields_when_the_scan_finds_a_match(
-    scan_print_target: Callable[[str], Finding],
+def test_json_includes_the_range_and_note_when_the_scan_finds_a_match(
+    *,
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
+    lint_sandbox: Path,
 ) -> None:
-    finding = scan_print_target("--json")
+    (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
 
-    assert finding.model_dump(exclude_unset=True) == SAMPLE_WARNING_FIELDS
+    exit_code, report = run_lint("--files", "target.py")
 
-
-def test_json_details_adds_the_range_and_note_when_the_scan_finds_a_match(
-    scan_print_target: Callable[[str], Finding],
-) -> None:
-    finding = scan_print_target("--json-details")
-
-    assert finding.model_dump(exclude_unset=True) == SAMPLE_WARNING_FIELDS | {
-        "column": 1,
-        "end_line": 1,
-        "end_column": 9,
-        "note": None,
-    }
+    assert exit_code == 1
+    assert report["scan"]["findings"] == [SAMPLE_WARNING_FIELDS]
 
 
 def test_scan_fails_when_file_is_invalid(

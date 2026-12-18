@@ -75,7 +75,7 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         action="store_true",
         help="Also load personal rules from ~/.config/rulepack/lint/rules/.",
     )
-    add_output_flags(parser, OutputFormat.JSON, OutputFormat.JSON_DETAILS)
+    add_output_flags(parser)
     parser.add_argument(
         "--sarif",
         type=Path,
@@ -96,7 +96,7 @@ def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
         )
     # SARIF has no rule notes and reports hint and info both as note.
     if arguments.sarif and arguments.output != OutputFormat.TEXT:
-        parser.error("--sarif can't be combined with --json or --json-details")
+        parser.error("--sarif can't be combined with --json")
     return arguments
 
 

@@ -167,7 +167,7 @@ def test_stop_reports_omitted_and_new_findings_when_previous_report_was_bounded(
     first = run_hook(repository=lint_sandbox, event="stop", session_id="one")
     assert "Lines 1, 3," in first.stderr
     assert "omitted." in first.stderr
-    assert "`rulepack lint --json-details --changed`" in first.stderr
+    assert "`rulepack lint --json --changed`" in first.stderr
 
     target.write_text(source + "print(2)\nprint(3)\n", encoding="utf-8")
     second = run_hook(repository=lint_sandbox, event="stop", session_id="one")
