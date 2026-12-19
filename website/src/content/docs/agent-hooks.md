@@ -103,6 +103,19 @@ The matcher selects successful writes and edits by tool name. Rulepack reads `to
 
 Stop requests one correction with `{"decision":"continue","reason":"..."}` for new findings in changed files. A clean scan, scan failure or `continuationActive: true` lets the agent stop.
 
+## Uninstalling hooks
+
+Remove Rulepack hook entries from a project or user configuration without disturbing unrelated settings, custom commands, or sibling hooks:
+
+```sh
+rulepack hook uninstall --agent codex
+rulepack hook uninstall --agent claude-code --dry-run
+rulepack hook uninstall --agent cursor
+rulepack hook uninstall --agent gemini --global
+```
+
+By default, `rulepack hook uninstall` updates the current repository's configuration (`.claude/settings.json`, `.codex/hooks.json`, `.cursor/hooks.json`, or `.gemini/settings.json`). Pass `--global` to target the matching user-level file under your home directory (`~/.claude/settings.json`, `~/.codex/hooks.json`, `~/.cursor/hooks.json`, or `~/.gemini/settings.json`), and `--dry-run` to preview removals without writing. Missing files or missing Rulepack entries exit `0` with no changes; malformed or ambiguous JSON files are left untouched and exit `2`.
+
 ## When hooks run
 
 - Hooks run when the project has a `.rulepack.toml` or you have personal rules. To stop hooks, remove the hook entry from the agent's hook settings.
