@@ -22,7 +22,7 @@ def test_config_command_reports_sources_when_run_from_a_subfolder(
     assert completed.returncode == 0, completed.stderr
     assert "rules" not in description
     assert settings["scan.exclude"] == {"value": ["generated/**"], "source": "file"}
-    assert settings["scan.extensions"] == {"value": None, "source": "default"}
+    assert "scan.extensions" not in settings
 
 
 def test_command_exits_with_message_when_config_is_invalid(

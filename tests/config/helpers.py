@@ -45,8 +45,6 @@ PROJECT_CONFIGS = st.fixed_dictionaries(
                 ),
             },
         ),
-        "scan": st.fixed_dictionaries(
-            {}, optional={"exclude": TEXTS, "extensions": TEXTS}
-        ),
+        "scan": st.fixed_dictionaries({}, optional={"exclude": TEXTS}),
     },
 )

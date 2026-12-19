@@ -22,6 +22,7 @@ from rulepack.sgconfig import (
 )
 from rulepack.utils import measure_phase
 
+from .extensions import rule_file_extensions
 from .inspection import inspect_rule_severities
 from .selection import RuleSelection
 
@@ -42,11 +43,19 @@ class SgconfigPlan(StrictModel):
     source: GeneratedSgconfig | Path | None = Field(
         description="The temporary config to write, else the repo's sgconfig as is."
     )
+    file_extensions: frozenset[str] | None = Field(
+        description="Extensions targeted scans keep for the active rules, or "
+        "None when a rule language is unknown."
+    )
 
 
 class OpenedSgconfig(StrictModel):
     path: Path | None
     selection: RuleSelection
+    file_extensions: frozenset[str] | None = Field(
+        description="Extensions targeted scans keep for the active rules, or "
+        "None when a rule language is unknown."
+    )
 
 
 def render_pack_checks(selection: RuleSelection) -> list[str]:
@@ -111,10 +120,15 @@ def plan_sgconfig(
         user_checks=user_checks,
         overrides=overrides,
     )
+    file_extensions = rule_file_extensions(selection, sgconfig)
     if not needs_temporary_config and (
         local.sgconfig_path is not None or local.sgconfig is None
     ):
-        return SgconfigPlan(selection=selection, source=local.sgconfig_path)
+        return SgconfigPlan(
+            selection=selection,
+            source=local.sgconfig_path,
+            file_extensions=file_extensions,
+        )
     rule_files: dict[str, list[str]] = {}
     if packs:
         rule_files["rules"] = render_pack_checks(selection)
@@ -126,6 +140,7 @@ def plan_sgconfig(
     return SgconfigPlan(
         selection=selection,
         source=GeneratedSgconfig(sgconfig=sgconfig, rule_files=rule_files),
+        file_extensions=file_extensions,
     )
 
 
@@ -169,4 +184,8 @@ def open_lint_sgconfig(
         selection = plan.selection
         for check_id in sorted(selection.local_ids & selection.checks.keys()):
             logger.info("lint: the repo's check %s replaces the pack check", check_id)
-        yield OpenedSgconfig(path=source, selection=selection)
+        yield OpenedSgconfig(
+            path=source,
+            selection=selection,
+            file_extensions=plan.file_extensions,
+        )

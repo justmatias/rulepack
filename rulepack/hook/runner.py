@@ -15,7 +15,9 @@ from rulepack.config import (
     find_user_rules,
     resolve_config,
 )
+from rulepack.errors import OperationalError
 from rulepack.lint import StepResult, select_files
+from rulepack.rules import keep_targeted_files, open_lint_sgconfig
 from rulepack.utils import TIMING_PREFIX, Settings
 
 from .format import (
@@ -173,6 +175,15 @@ class HookRunner(BaseModel):
         for root, paths in sorted(projects.items()):
             config = resolve_hook_config(root)
             files = select_files(config, paths) if config else []
+            if config and files:
+                try:
+                    with open_lint_sgconfig(
+                        config=config, user_rules=find_user_rules()
+                    ) as opened:
+                        files = keep_targeted_files(files, opened.file_extensions)
+                except OperationalError:
+                    # Leave the files selected so the worker reports the error.
+                    pass
             if not files:
                 continue
             assert config is not None

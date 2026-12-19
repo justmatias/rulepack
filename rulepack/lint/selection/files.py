@@ -12,9 +12,6 @@ GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.
 
 
 def matches_scan_config(path: Path, config: ResolvedConfig) -> bool:
-    extensions = config.values.scan.extensions
-    if extensions is not None and path.suffix not in extensions:
-        return False
     root = config.root.resolve()
     if not path.is_relative_to(root):
         return True
@@ -37,7 +34,7 @@ def matches_scan_config(path: Path, config: ResolvedConfig) -> bool:
 
 
 def select_files(config: ResolvedConfig, paths: list[Path]) -> list[Path]:
-    """The given files that exist, have a scanned extension and are not excluded."""
+    """The given files that exist and are not excluded."""
     files = {path.resolve() for path in paths}
     return sorted(
         path for path in files if path.is_file() and matches_scan_config(path, config)
