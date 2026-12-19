@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from rulepack.config import ConfigError
@@ -32,10 +33,18 @@ def keep_scanned_files(
     """The files at least one rule applies to, or all of them when ast-grep cannot say."""
     if sgconfig is None or not files:
         return files
+    # Relative paths keep a long file list under Windows' command-line limit.
+    relative_files = [Path(os.path.relpath(path, root)) for path in files]
     try:
-        outcome = run_file_inspection(root=root, sgconfig=sgconfig, files=files)
+        outcome = run_file_inspection(
+            root=root, sgconfig=sgconfig, files=relative_files
+        )
     except ToolNotFoundError:
         return files
     if isinstance(outcome, EngineError):
         return files
-    return [path for path in files if path in outcome]
+    return [
+        path
+        for path, relative in zip(files, relative_files, strict=True)
+        if relative in outcome
+    ]
