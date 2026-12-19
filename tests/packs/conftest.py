@@ -1,6 +1,7 @@
 import subprocess
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 
 import pytest
@@ -152,6 +153,25 @@ def _patch_rename_to_fail(monkeypatch: pytest.MonkeyPatch) -> None:
         raise PermissionError("rename denied")
 
     monkeypatch.setattr(Path, "replace", deny)
+
+
+@pytest.fixture
+def block_rename() -> Callable[[str], AbstractContextManager[None]]:
+    """Fail renames onto files with the given name, so that write never lands."""
+    replace = Path.replace
+
+    @contextmanager
+    def block(name: str) -> Generator[None, None, None]:
+        def deny(pending: Path, destination: Path) -> Path:
+            if Path(destination).name == name:
+                raise PermissionError("rename denied")
+            return replace(pending, destination)
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(Path, "replace", deny)
+            yield
+
+    return block
 
 
 @pytest.fixture(params=BROKEN_LISTED_PACKS)

@@ -3,13 +3,14 @@ import shutil
 import subprocess
 import tomllib
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 import pytest
 
 from tests import publish_source, write_source
 
-from .helpers import UnbuildablePack, deny_replace
+from .helpers import UnbuildablePack, read_selection_files
 
 
 def test_round_trip_preserves_config_when_managing_pack_selection(
@@ -372,105 +373,80 @@ def test_remove_prunes_only_unused_pins_when_pack_forms_are_mixed(
     assert tomllib.loads(lock_file.read_text(encoding="utf-8")) == {"sources": {}}
 
 
-def test_add_converges_when_interrupted_between_lock_and_config(
+def test_add_converges_when_retried_after_an_interrupted_config_write(
     *,
     fresh_repository: Path,
     tmp_path: Path,
-    source_work: Path,
+    source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-    monkeypatch: pytest.MonkeyPatch,
+    block_rename: Callable[[str], AbstractContextManager[None]],
 ) -> None:
-    write_source(root=source_work, packs={"python-core": ["sample-error"], "extra": []})
-    source_url = publish_source(source_work, tmp_path / "source.git")
-    arguments = [
-        "team/python-core",
-        "team/extra",
-        "--source",
-        f"team={source_url}@main",
-    ]
+    arguments = ["team/python-core", "--source", f"team={source_url}@main"]
     config = fresh_repository / ".rulepack.toml"
     config.write_text("[scan]\nexclude = []\n", encoding="utf-8")
+    start = config.read_bytes()
     lock = fresh_repository / "rulepack.lock"
-    start = config.read_bytes(), lock.read_bytes() if lock.exists() else None
-    untouched = tmp_path / "untouched"
-    shutil.copytree(fresh_repository, untouched)
+    assert not lock.exists()
+    twin = shutil.copytree(fresh_repository, tmp_path / "twin")
 
-    # Failing the config rename interrupts add between its lock write and its
-    # config write, on every platform.
-    deny_replace(monkeypatch, config.name)
-    interrupted = run_rulepack(
-        "packs", "add", *arguments, working_directory=fresh_repository
-    )
-    monkeypatch.undo()
+    with block_rename(config.name):
+        interrupted = run_rulepack(
+            "packs", "add", *arguments, working_directory=fresh_repository
+        )
+
+    # add writes the lock first, so only the lock changed.
     assert interrupted.returncode != 0
-    # add writes the lock first: it is updated while the config is untouched.
-    assert config.read_bytes() == start[0]
-    assert lock.read_bytes() != start[1]
-
+    assert config.read_bytes() == start
+    assert lock.exists()
     retried = run_rulepack(
         "packs", "add", *arguments, working_directory=fresh_repository
     )
     assert retried.returncode == 0, retried.stderr
-
-    reference = run_rulepack("packs", "add", *arguments, working_directory=untouched)
-    assert reference.returncode == 0, reference.stderr
-    assert (config.read_bytes(), lock.read_bytes()) == (
-        (untouched / ".rulepack.toml").read_bytes(),
-        (untouched / "rulepack.lock").read_bytes(),
-    )
-
+    expected = run_rulepack("packs", "add", *arguments, working_directory=twin)
+    assert expected.returncode == 0, expected.stderr
+    assert read_selection_files(fresh_repository) == read_selection_files(twin)
     repeated = run_rulepack(
         "packs", "add", *arguments, working_directory=fresh_repository
     )
     assert repeated.returncode == 0, repeated.stderr
-    assert (config.read_bytes(), lock.read_bytes()) == (
-        (untouched / ".rulepack.toml").read_bytes(),
-        (untouched / "rulepack.lock").read_bytes(),
-    )
+    assert read_selection_files(fresh_repository) == read_selection_files(twin)
 
 
-def test_remove_converges_when_interrupted_between_config_and_lock(
+def test_remove_converges_when_retried_after_an_interrupted_lock_write(
     *,
     fresh_repository: Path,
     tmp_path: Path,
-    source_work: Path,
+    add_team_pack: Callable[[], subprocess.CompletedProcess[str]],
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-    monkeypatch: pytest.MonkeyPatch,
+    block_rename: Callable[[str], AbstractContextManager[None]],
 ) -> None:
-    write_source(root=source_work, packs={"python-core": ["sample-error"]})
-    source_url = publish_source(source_work, tmp_path / "source.git")
-    arguments = ["team/python-core", "--source", f"team={source_url}@main"]
-    added = run_rulepack("packs", "add", *arguments, working_directory=fresh_repository)
+    added = add_team_pack()
     assert added.returncode == 0, added.stderr
+    start = read_selection_files(fresh_repository)
+    twin = shutil.copytree(fresh_repository, tmp_path / "twin")
 
-    config = fresh_repository / ".rulepack.toml"
-    lock = fresh_repository / "rulepack.lock"
-    start = config.read_bytes(), lock.read_bytes()
-    untouched = tmp_path / "untouched"
-    shutil.copytree(fresh_repository, untouched)
+    # Removing the source's only pack makes its pin stale, so both files change.
+    with block_rename("rulepack.lock"):
+        interrupted = run_rulepack(
+            "packs", "remove", "team/python-core", working_directory=fresh_repository
+        )
 
-    # Removing the source's only pack makes its pin stale, so both files change;
-    # failing the lock rename interrupts remove before its lock write.
-    deny_replace(monkeypatch, lock.name)
-    interrupted = run_rulepack(
-        "packs", "remove", "team/python-core", working_directory=fresh_repository
-    )
-    monkeypatch.undo()
+    # remove writes the config first, so only the config changed.
     assert interrupted.returncode != 0
-    # remove writes the config first: it is updated while the lock is untouched.
-    assert config.read_bytes() != start[0]
-    assert lock.read_bytes() == start[1]
-
+    config, lock = read_selection_files(fresh_repository)
+    assert config != start[0]
+    assert lock == start[1]
     retried = run_rulepack(
         "packs", "remove", "team/python-core", working_directory=fresh_repository
     )
     assert retried.returncode == 0, retried.stderr
-
-    reference = run_rulepack(
-        "packs", "remove", "team/python-core", working_directory=untouched
+    expected = run_rulepack(
+        "packs", "remove", "team/python-core", working_directory=twin
     )
-    assert reference.returncode == 0, reference.stderr
-    assert (config.read_bytes(), lock.read_bytes()) == (
-        (untouched / ".rulepack.toml").read_bytes(),
-        (untouched / "rulepack.lock").read_bytes(),
+    assert expected.returncode == 0, expected.stderr
+    assert read_selection_files(fresh_repository) == read_selection_files(twin)
+    repeated = run_rulepack(
+        "packs", "remove", "team/python-core", working_directory=fresh_repository
     )
+    assert repeated.returncode == 0, repeated.stderr
+    assert read_selection_files(fresh_repository) == read_selection_files(twin)
