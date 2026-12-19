@@ -186,17 +186,19 @@ def add_team_pack(
     fresh_repository: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> Callable[[], subprocess.CompletedProcess[str]]:
-    """Run `packs add team/python-core` from the published source in a fresh repo."""
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    """Run `packs add team/python-core` from the published source in a repository."""
 
-    def run() -> subprocess.CompletedProcess[str]:
+    def run(
+        repository: Path = fresh_repository,
+    ) -> subprocess.CompletedProcess[str]:
         return run_rulepack(
             "packs",
             "add",
             "team/python-core",
             "--source",
             f"team={source_url}@main",
-            working_directory=fresh_repository,
+            working_directory=repository,
         )
 
     return run
