@@ -1,4 +1,3 @@
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import Mock
@@ -125,20 +124,6 @@ def write_rule(git_repository: Path) -> Callable[..., None]:
         (rules / name).write_text(content, encoding="utf-8")
 
     return write
-
-
-@pytest.fixture(
-    params=[
-        "sg: summary|rule: effectiveRuleCount=1,skippedRuleCount=0\n",
-        "sg: entity|rule|sample: finalSeverity=Hint\n",
-    ],
-    ids=["no-severity-line", "no-rule-summary"],
-)
-def _stub_unrecognized_inspect_output(
-    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    completed = subprocess.CompletedProcess(["ast-grep"], 0, "", request.param)
-    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: completed)
 
 
 @pytest.fixture(

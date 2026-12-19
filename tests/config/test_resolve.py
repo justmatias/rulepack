@@ -26,7 +26,6 @@ def test_config_reads_rulepack_toml_when_it_exists(git_repository: Path) -> None
 
     assert config.values.scan.exclude == ["generated/**"]
     assert config.origins["scan.exclude"] == "file"
-    assert config.origins["scan.extensions"] == "default"
 
 
 def test_pyproject_table_is_ignored_when_no_rulepack_toml(

@@ -21,6 +21,8 @@ HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, sqlite3.OperationalError, Valu
 
 def main(argv: list[str] | None = None) -> int:
     """Deliver findings using the harness response format."""
+    # Harnesses show the hook's stderr to the agent, so keep lint's info logs out.
+    logging.getLogger("rulepack").setLevel(logging.WARNING)
     started = time.monotonic()
     parser = argparse.ArgumentParser(
         prog="rulepack hook", description="Run checks for agent edits and stops."

@@ -5,7 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.engine import EngineError, find_tool, parse_inspection
+from rulepack.engine import (
+    EngineError,
+    find_tool,
+    parse_file_inspection,
+    parse_inspection,
+)
 
 
 def test_find_tool_returns_bundled_ast_grep_when_it_is_installed() -> None:
@@ -55,14 +60,81 @@ def test_parse_inspection_returns_engine_error_when_exit_is_nonzero() -> None:
     assert parse_inspection(completed) == EngineError(messages=["bad sgconfig"])
 
 
-def test_parse_inspection_returns_engine_error_when_summary_is_unrecognized() -> None:
+def test_parse_file_inspection_returns_files_with_rules_when_stderr_lists_entity_files() -> (
+    None
+):
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=1,
+        stdout="",
+        stderr=(
+            "sg: entity|rule|no-print: finalSeverity=Error\n"
+            "sg: entity|file|app.py: language=Python,appliedRuleCount=2\n"
+            "sg: entity|file|notes.md: language=Markdown,appliedRuleCount=0\n"
+            "sg: entity|file|page.html: language=Html,appliedRuleCount=0\n"
+            "sg: entity|file|page.html: language=JavaScript,appliedRuleCount=1\n"
+            "sg: summary|file: scannedFileCount=3,skippedFileCount=0\n"
+        ),
+    )
+
+    assert parse_file_inspection(completed) == {Path("app.py"), Path("page.html")}
+
+
+def test_parse_file_inspection_returns_engine_error_when_file_summary_is_missing() -> (
+    None
+):
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=6,
+        stdout="",
+        stderr="Error: Cannot read configuration.\n",
+    )
+
+    assert parse_file_inspection(completed) == EngineError(
+        messages=["Error: Cannot read configuration."]
+    )
+
+
+def test_parse_file_inspection_reads_file_lines_when_ast_grep_adds_a_field() -> None:
     completed = subprocess.CompletedProcess(
         args=["ast-grep"],
         returncode=0,
         stdout="",
-        stderr="sg: entity|rule|no-print: finalSeverity=Warning\n",
+        stderr=(
+            "sg: entity|file|app.py: language=Python,appliedRuleCount=1,parseTime=3ms\n"
+            "sg: summary|file: scannedFileCount=1,skippedFileCount=0\n"
+        ),
     )
 
-    outcome = parse_inspection(completed)
-    assert isinstance(outcome, EngineError)
-    assert "unrecognized ast-grep --inspect output" in outcome.messages[0]
+    assert parse_file_inspection(completed) == {Path("app.py")}
+
+
+def test_parse_file_inspection_returns_engine_error_when_rule_count_is_missing() -> (
+    None
+):
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=0,
+        stdout="",
+        stderr=(
+            "sg: entity|file|app.py: language=Python,ruleCount=1\n"
+            "sg: summary|file: scannedFileCount=1,skippedFileCount=0\n"
+        ),
+    )
+
+    assert parse_file_inspection(completed) == EngineError(
+        messages=["ast-grep --inspect file line lacks 'appliedRuleCount'"]
+    )
+
+
+def test_parse_inspection_returns_engine_error_when_final_severity_is_missing() -> None:
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=0,
+        stdout="",
+        stderr="sg: entity|rule|no-print: severity=Warning\n",
+    )
+
+    assert parse_inspection(completed) == EngineError(
+        messages=["ast-grep --inspect rule line lacks 'finalSeverity'"]
+    )

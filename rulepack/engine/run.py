@@ -1,5 +1,4 @@
 import logging
-import re
 import shutil
 import subprocess
 import sys
@@ -8,7 +7,10 @@ import tempfile
 from pathlib import Path
 from typing import Literal
 
+from rulepack.utils import limit_timeout
+
 from .findings import parse_json_stream
+from .inspection import parse_file_inspection, parse_inspection
 from .outcome import (
     EngineError,
     InspectionOutcome,
@@ -19,13 +21,6 @@ from .outcome import (
 from .sarif import parse_sarif
 
 logger = logging.getLogger(__name__)
-
-RULE_SEVERITY_LINE = re.compile(
-    r"^sg: entity\|rule\|(?P<id>.+): finalSeverity=(?P<severity>\w+)$", re.MULTILINE
-)
-RULE_SUMMARY_LINE = re.compile(
-    r"^sg: summary\|rule: effectiveRuleCount=(?P<count>\d+)\b", re.MULTILINE
-)
 
 
 class ToolNotFoundError(Exception):
@@ -57,6 +52,7 @@ def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[s
             text=True,
             encoding="utf-8",
             errors="replace",
+            timeout=limit_timeout(None),
             check=False,
         )
     except OSError as error:
@@ -133,25 +129,6 @@ def run_sarif_scan(
     )
 
 
-def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionOutcome:
-    """Parse `ast-grep scan --inspect entity` stderr into rule severities by ID."""
-    if completed.returncode:
-        return EngineError(messages=[completed.stderr.strip()])
-    severities = {
-        match["id"]: match["severity"].lower()
-        for match in RULE_SEVERITY_LINE.finditer(completed.stderr)
-    }
-    summary = RULE_SUMMARY_LINE.search(completed.stderr)
-    if summary is None or int(summary["count"]) != len(severities):
-        message = (
-            "unrecognized ast-grep --inspect output: expected one finalSeverity "
-            "line per rule in its effectiveRuleCount summary; this ast-grep "
-            f"version may be unsupported:\n{completed.stderr.strip()}"
-        )
-        return EngineError(messages=[message])
-    return severities
-
-
 def run_inspection(
     *, root: Path, sgconfig: Path, enable_all: bool
 ) -> InspectionOutcome:
@@ -171,3 +148,24 @@ def run_inspection(
             root=root,
         )
     return parse_inspection(completed)
+
+
+def run_file_inspection(
+    *, root: Path, sgconfig: Path, files: list[Path]
+) -> set[Path] | EngineError:
+    """The files ast-grep applies at least one rule in `sgconfig` to."""
+    completed = run_tool(
+        command=[
+            find_tool("ast-grep"),
+            "scan",
+            "-c",
+            str(sgconfig),
+            "--inspect",
+            "entity",
+            "--json=stream",
+            "--",
+            *[str(path) for path in files],
+        ],
+        root=root,
+    )
+    return parse_file_inspection(completed)

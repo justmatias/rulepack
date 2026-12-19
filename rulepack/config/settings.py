@@ -27,7 +27,6 @@ class StrictModel(BaseModel):
 
 class ScanSettings(StrictModel):
     exclude: list[str] = []
-    extensions: list[str] | None = None
 
 
 class GitSource(StrictModel):

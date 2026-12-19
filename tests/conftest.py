@@ -59,7 +59,9 @@ def run_rulepack(
         cli_arguments = [command, *arguments]
         capsys.readouterr()
         root_logger = logging.getLogger()
+        package_logger = logging.getLogger("rulepack")
         previous_level = root_logger.level
+        previous_package_level = package_logger.level
         try:
             with monkeypatch.context() as invocation:
                 invocation.chdir(working_directory)
@@ -70,6 +72,7 @@ def run_rulepack(
             return_code = error.code
         finally:
             root_logger.setLevel(previous_level)
+            package_logger.setLevel(previous_package_level)
         captured = capsys.readouterr()
         return subprocess.CompletedProcess(
             cli_arguments, return_code, captured.out, captured.err
@@ -385,3 +388,9 @@ def _link_rule_test_outside(tmp_path: Path, source_work: Path) -> None:
         (source_work / "lint" / "rule-tests" / "linked.yml").symlink_to(outside)
     except OSError:
         pytest.skip(reason="this system cannot create symlinks")
+
+
+@pytest.fixture
+def _freeze_monotonic_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pin the deadline helper's monotonic clock at 100 seconds."""
+    monkeypatch.setattr("rulepack.utils.deadline._monotonic", lambda: 100.0)

@@ -41,14 +41,15 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
 
 1. [The lint command](rulepack/cli/commands/lint.py) parses the flags, calls
    [resolve_config](rulepack/config/resolve.py) and builds a `LintRun` with
-   [select_scan](rulepack/lint/selection/files.py), which filters the requested path
-   through the project's file selection rules. An empty selection skips the
-   scan. Omitting file selection entirely requests a full scan.
+   [select_scan](rulepack/lint/selection/files.py), which keeps requested paths
+   that exist and are not excluded. An empty selection skips the scan. Omitting
+   file selection entirely requests a full scan.
 2. [run_lint_scan](rulepack/lint/scan/run.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
    The rules package loads the selected packs and reads the local and personal checks.
    [RuleSelection.select](rulepack/rules/selection.py) decides which of them run: a project
    check that ast-grep loads replaces a pack check with its ID, and a personal rule
-   runs only when no running check has its ID. The rule files are rendered
+   runs only when no running check has its ID. Targeted scans then keep only files
+   that ast-grep's `--inspect entity` output says a rule applies to. The rule files are rendered
    from that one selection. The configuration can reuse a standalone project
    configuration or keep a generated one alive in a temporary directory for the
    duration of the scan.

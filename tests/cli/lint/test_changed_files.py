@@ -77,7 +77,7 @@ def test_files_skips_scan_when_extension_is_not_scanned(
     assert report["scan"]["skipped"] == "no changed files to scan"
 
 
-def test_scan_reports_javascript_when_extensions_are_unset(
+def test_scan_reports_javascript_when_a_javascript_rule_is_loaded(
     *,
     run_lint: Callable[..., tuple[int, dict[str, Any]]],
     lint_sandbox: Path,

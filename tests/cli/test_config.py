@@ -22,7 +22,6 @@ def test_config_command_reports_sources_when_run_from_a_subfolder(
     assert completed.returncode == 0, completed.stderr
     assert "rules" not in description
     assert settings["scan.exclude"] == {"value": ["generated/**"], "source": "file"}
-    assert settings["scan.extensions"] == {"value": None, "source": "default"}
 
 
 def test_command_exits_with_message_when_config_is_invalid(
@@ -243,18 +242,3 @@ def test_config_command_shows_packs_as_source_slash_pack_when_packs_are_selected
         "value": ["team/python-core"],
         "source": "file",
     }
-
-
-@pytest.mark.usefixtures("_stub_unrecognized_inspect_output")
-def test_config_fails_when_ast_grep_rule_inspection_output_is_unrecognized(
-    *,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-    git_repository: Path,
-    write_rule: Callable[..., None],
-) -> None:
-    write_rule("id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n")
-
-    completed = run_rulepack("config", "--rules", working_directory=git_repository)
-
-    assert completed.returncode == 2
-    assert "unrecognized ast-grep --inspect output" in completed.stderr
