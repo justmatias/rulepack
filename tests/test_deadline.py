@@ -1,0 +1,39 @@
+import math
+
+import pytest
+
+from rulepack.utils import apply_deadline, limit_timeout
+
+
+def test_limit_timeout_keeps_the_timeout_when_no_deadline_applies() -> None:
+    assert limit_timeout(60.0) == 60.0
+    assert limit_timeout(None) is None
+
+
+@pytest.mark.usefixtures("_freeze_monotonic_clock")
+def test_limit_timeout_shortens_the_timeout_to_the_time_left_when_a_deadline_applies() -> (
+    None
+):
+    with apply_deadline(103.0):
+        assert limit_timeout(60.0) == 3.0
+        assert limit_timeout(None) == 3.0
+        assert limit_timeout(1.0) == 1.0
+
+
+@pytest.mark.usefixtures("_freeze_monotonic_clock")
+def test_limit_timeout_returns_zero_when_the_deadline_has_passed() -> None:
+    with apply_deadline(99.0):
+        assert limit_timeout(60.0) == 0.0
+
+
+def test_limit_timeout_keeps_the_timeout_when_the_deadline_is_unlimited() -> None:
+    with apply_deadline(math.inf):
+        assert limit_timeout(60.0) == 60.0
+
+
+@pytest.mark.usefixtures("_freeze_monotonic_clock")
+def test_apply_deadline_restores_no_deadline_when_the_block_ends() -> None:
+    with apply_deadline(103.0):
+        assert limit_timeout(None) == 3.0
+
+    assert limit_timeout(None) is None

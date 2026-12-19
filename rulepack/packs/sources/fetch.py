@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import cast
 
 from rulepack.config import ConfigError
-from rulepack.utils import Settings
+from rulepack.utils import Settings, limit_timeout
 
 
 def locate_cache_directory(url: str) -> Path:
@@ -23,6 +23,7 @@ def run_git(
     timeout: float | None = None,
     source: str | None = None,
 ) -> bytes:
+    timeout = limit_timeout(timeout)
     with (
         tempfile.TemporaryFile() as stdout_file,
         tempfile.TemporaryFile() as stderr_file,
