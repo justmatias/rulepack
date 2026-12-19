@@ -263,9 +263,12 @@ def _write_sample_eval_rule(lint_sandbox: Path) -> None:
 
 @pytest.fixture
 def two_warning_target(lint_sandbox: Path) -> Path:
-    target = lint_sandbox / "target.py"
-    target.write_text("print(1)\nprint(2)\n", encoding="utf-8")
-    return target
+    return lint_sandbox / "target.py"
+
+
+@pytest.fixture
+def _write_two_warning_target(two_warning_target: Path) -> None:
+    two_warning_target.write_text("print(1)\nprint(2)\n", encoding="utf-8")
 
 
 @pytest.fixture
