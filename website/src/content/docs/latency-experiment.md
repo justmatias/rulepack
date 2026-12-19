@@ -10,13 +10,13 @@ workload with file and rule counts and median and nearest-rank p95 in millisecon
 
 Each workload runs once without timings to obtain the expected output, once to
 warm up, then 30 times with timings enabled. Each invocation starts a fresh
-Python process, and bytecode writes are disabled in the CLI and its hook
-child. The cold locked-pack case clears the isolated Rulepack cache
+Python process, and bytecode writes are disabled. The hook lints in the
+same process. The cold locked-pack case clears the isolated Rulepack cache
 before every invocation, so it includes local Git fetch and extraction. OS
 filesystem caches are left in their normal state. The warm locked-pack case
 uses a populated cache. The same 20-file working-tree workload is used for
 both so that the pack-cache effect can be compared directly. Hook measurements
-exercise the actual post-edit subprocess path in a single project, passing
+exercise the actual post-edit path in a single project, passing
 `--min-severity warning` so the warning fixture still emits diagnostics under
 the default `error` threshold and remains comparable with earlier samples.
 

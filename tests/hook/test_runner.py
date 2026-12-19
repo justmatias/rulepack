@@ -1,3 +1,4 @@
+import logging
 import math
 import subprocess
 from pathlib import Path
@@ -20,8 +21,23 @@ def test_lint_does_not_start_when_the_time_budget_is_already_spent(
 
 
 @pytest.mark.usefixtures("_remove_hook_timeout")
-def test_post_edit_skips_the_worker_when_no_edited_file_matches_rule_languages(
-    *, lint_sandbox: Path, post_edit_runner: HookRunner, lint_calls: list[list[str]]
+def test_post_edit_reports_a_finding_when_an_edited_file_breaks_a_rule(
+    *, lint_sandbox: Path, post_edit_runner: HookRunner
+) -> None:
+    target = lint_sandbox / "target.py"
+    target.write_text("try:\n    pass\nexcept:\n    pass\n", encoding="utf-8")
+    request = HookInput(
+        directory=lint_sandbox, paths=[target], session_id="", continuation=False
+    )
+
+    report = post_edit_runner.report(list(post_edit_runner.scan(request)))
+
+    assert any("sample-error" in line for line in report)
+
+
+@pytest.mark.usefixtures("_remove_hook_timeout")
+def test_post_edit_reports_nothing_when_no_rule_applies_to_the_edited_file(
+    *, lint_sandbox: Path, post_edit_runner: HookRunner
 ) -> None:
     notes = lint_sandbox / "notes.md"
     notes.write_text("# notes\n", encoding="utf-8")
@@ -29,20 +45,25 @@ def test_post_edit_skips_the_worker_when_no_edited_file_matches_rule_languages(
         directory=lint_sandbox, paths=[notes], session_id="", continuation=False
     )
 
-    assert not list(post_edit_runner.scan(request))
-    assert not lint_calls
+    assert not post_edit_runner.report(list(post_edit_runner.scan(request)))
 
 
 @pytest.mark.usefixtures("_remove_hook_timeout")
-def test_post_edit_starts_the_worker_when_an_edited_file_matches_rule_languages(
-    *, lint_sandbox: Path, post_edit_runner: HookRunner, lint_calls: list[list[str]]
+def test_post_edit_keeps_lint_progress_out_of_the_log_when_it_scans(
+    *,
+    lint_sandbox: Path,
+    post_edit_runner: HookRunner,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     target = lint_sandbox / "target.py"
     target.write_text("value = 1\n", encoding="utf-8")
     request = HookInput(
         directory=lint_sandbox, paths=[target], session_id="", continuation=False
     )
+    caplog.set_level(logging.INFO, logger="rulepack")
+    assert logging.getLogger("rulepack").level == logging.INFO
 
-    assert not lint_calls
-    assert len(list(post_edit_runner.scan(request))) == 1
-    assert lint_calls == [["--files", str(target)]]
+    list(post_edit_runner.scan(request))
+
+    assert "lint:" not in caplog.text
+    assert logging.getLogger("rulepack").level == logging.INFO

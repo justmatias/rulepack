@@ -385,3 +385,9 @@ def _link_rule_test_outside(tmp_path: Path, source_work: Path) -> None:
         (source_work / "lint" / "rule-tests" / "linked.yml").symlink_to(outside)
     except OSError:
         pytest.skip(reason="this system cannot create symlinks")
+
+
+@pytest.fixture
+def _freeze_monotonic_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pin the deadline helper's monotonic clock at 100 seconds."""
+    monkeypatch.setattr("rulepack.utils.deadline._monotonic", lambda: 100.0)
