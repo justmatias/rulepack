@@ -2,6 +2,7 @@ import io
 import json
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
@@ -25,6 +26,7 @@ def _isolate_temp_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     """Isolate the stop hook's temp-directory marker from other tests."""
     for name in ("TMPDIR", "TEMP", "TMP"):
         monkeypatch.setenv(name, str(tmp_path))
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
 
 
 @pytest.fixture
@@ -93,7 +95,6 @@ def run_hook_with_short_budget(
     def run(
         *,
         repository: Path,
-        event: str = "post-edit",
         min_severity: str | None = None,
         **payload: object,
     ) -> subprocess.CompletedProcess[str]:
@@ -103,7 +104,7 @@ def run_hook_with_short_budget(
             "stdin",
             io.StringIO(json.dumps({"cwd": str(repository), **payload})),
         )
-        arguments = [event]
+        arguments = ["post-edit"]
         if min_severity is not None:
             arguments.extend(["--min-severity", min_severity])
         return run_rulepack("hook", *arguments)
@@ -299,11 +300,11 @@ def run_two_project_patch(
     nested.mkdir()
     (nested / "clean.py").write_text("value = 1\n", encoding="utf-8")
 
-    def run_patch(settings: str = "") -> subprocess.CompletedProcess[str]:
-        body = '[scan]\nextensions = [".py"]\n'
-        if settings:
-            body += f"[hooks]\n{settings}\n"
-        (nested / ".rulepack.toml").write_text(body, encoding="utf-8")
+    def run_patch(*, failing: bool = False) -> subprocess.CompletedProcess[str]:
+        extensions = '"invalid"' if failing else '[".py"]'
+        (nested / ".rulepack.toml").write_text(
+            f"[scan]\nextensions = {extensions}\n", encoding="utf-8"
+        )
 
         return run_hook(
             repository=lint_sandbox,
@@ -318,11 +319,6 @@ def run_two_project_patch(
         )
 
     return run_patch
-
-
-@pytest.fixture(params=["timeout = 1", 'timeout = "invalid"'])
-def failing_project_settings(request: pytest.FixtureRequest) -> str:
-    return request.param
 
 
 @pytest.fixture

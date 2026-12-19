@@ -68,7 +68,7 @@ rulepack lint --changed --base-ref origin/develop
 
 ## Agent hooks
 
-Hooks use a fixed 10-second budget so they can stop, report partial results and exit before the agent's own hook timeout. Raise the agent's hook `timeout` when a scan needs longer. See [agent hooks](/agent-hooks/).
+Hooks use a fixed 10-second budget so they can stop, report partial results and exit before the agent's own hook timeout. Keep the agent's hook timeout above 10 seconds. See [agent hooks](/agent-hooks/).
 
 ## See the resolved config
 

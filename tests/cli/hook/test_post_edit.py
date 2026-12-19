@@ -478,18 +478,16 @@ def test_post_edit_reports_findings_when_second_project_is_clean(
     "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
 )
 def test_post_edit_reports_completed_project_once_when_second_project_fails(
-    *,
     run_two_project_patch: Callable[..., subprocess.CompletedProcess[str]],
-    failing_project_settings: str,
 ) -> None:
-    first = run_two_project_patch(failing_project_settings)
+    first = run_two_project_patch(failing=True)
     assert first.returncode == 2
     assert first.stderr.count("target.py sample-warning:") == 1
     assert "Lines 1:1-1:9, 1:11-1:19." in first.stderr
     assert first.stderr.count("sample-warning note:") == 1
     assert "scan incomplete" in first.stderr
 
-    repeated = run_two_project_patch(failing_project_settings)
+    repeated = run_two_project_patch(failing=True)
     assert repeated.returncode == 0
     assert "sample-warning" not in repeated.stderr
     assert "scan incomplete" in repeated.stderr
