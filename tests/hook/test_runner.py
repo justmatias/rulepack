@@ -1,4 +1,3 @@
-import logging
 import math
 import subprocess
 from pathlib import Path
@@ -46,24 +45,3 @@ def test_post_edit_reports_nothing_when_no_rule_applies_to_the_edited_file(
     )
 
     assert not post_edit_runner.report(list(post_edit_runner.scan(request)))
-
-
-@pytest.mark.usefixtures("_remove_hook_timeout")
-def test_post_edit_keeps_lint_progress_out_of_the_log_when_it_scans(
-    *,
-    lint_sandbox: Path,
-    post_edit_runner: HookRunner,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    target = lint_sandbox / "target.py"
-    target.write_text("value = 1\n", encoding="utf-8")
-    request = HookInput(
-        directory=lint_sandbox, paths=[target], session_id="", continuation=False
-    )
-    caplog.set_level(logging.INFO, logger="rulepack")
-    assert logging.getLogger("rulepack").level == logging.INFO
-
-    list(post_edit_runner.scan(request))
-
-    assert "lint:" not in caplog.text
-    assert logging.getLogger("rulepack").level == logging.INFO

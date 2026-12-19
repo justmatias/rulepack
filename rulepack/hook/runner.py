@@ -1,8 +1,6 @@
-import contextlib
-import logging
 import subprocess
 import time
-from collections.abc import Generator, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -42,23 +40,11 @@ DEFAULT_MIN_SEVERITY: dict[str, Severity] = {"post-edit": "error", "stop": "warn
 HOOK_TIMEOUT = 10.0
 
 
-@contextlib.contextmanager
-def silence_lint_progress() -> Generator[None, None, None]:
-    """Hide lint's info logs, since a harness shows the hook's stderr to the agent."""
-    logger = logging.getLogger("rulepack")
-    level = logger.level
-    logger.setLevel(logging.WARNING)
-    try:
-        yield
-    finally:
-        logger.setLevel(level)
-
-
 def scan_project(
     *, config: ResolvedConfig, files: list[Path] | None, deadline: float
 ) -> HookScan:
     """Lint the edited files, or the changed ones, with subprocesses capped at `deadline`."""
-    with apply_deadline(deadline), silence_lint_progress():
+    with apply_deadline(deadline):
         selection = select_scan(
             config=config, files=files, changed=files is None, base_ref=None
         )
