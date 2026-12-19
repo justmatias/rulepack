@@ -8,8 +8,16 @@ import pytest
         '[fixtures]\ninvalid = ["invalid"]\n',
         'rules_dir = "rules"\n',
         'sgconfig = "lint/sgconfig.yml"\n',
+        "[hooks]\ntimeout = 10\n",
     ],
-    ids=["top-level", "nested", "removed-fixtures", "removed-key", "removed-sgconfig"],
+    ids=[
+        "top-level",
+        "nested",
+        "removed-fixtures",
+        "removed-key",
+        "removed-sgconfig",
+        "removed-hooks-timeout",
+    ],
 )
 def unknown_key_config(request: pytest.FixtureRequest) -> str:
     return request.param

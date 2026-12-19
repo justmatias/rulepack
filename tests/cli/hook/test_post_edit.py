@@ -163,12 +163,13 @@ def test_post_edit_is_silent_when_file_is_not_scanned(
 
 @pytest.mark.usefixtures("violating_target")
 def test_post_edit_warns_when_time_budget_expires(
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
-    append_sandbox_config: Callable[[str], None],
+    *,
+    lint_sandbox: Path,
+    run_hook_with_short_budget: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    append_sandbox_config("[hooks]\ntimeout = 0.000001\n")
-
-    result = run_post_edit()
+    result = run_hook_with_short_budget(
+        repository=lint_sandbox, tool_input={"file_path": "target.py"}
+    )
 
     assert result.returncode == 0
     assert "timed out" in result.stderr

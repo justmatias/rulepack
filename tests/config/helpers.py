@@ -48,11 +48,5 @@ PROJECT_CONFIGS = st.fixed_dictionaries(
         "scan": st.fixed_dictionaries(
             {}, optional={"exclude": TEXTS, "extensions": TEXTS}
         ),
-        "hooks": st.fixed_dictionaries(
-            {},
-            optional={
-                "timeout": st.floats(min_value=0.001, max_value=1e9),
-            },
-        ),
     },
 )

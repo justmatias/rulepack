@@ -1,3 +1,4 @@
+import io
 import json
 import subprocess
 import sys
@@ -78,6 +79,34 @@ def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
             text=True,
             check=False,
         )
+
+    return run
+
+
+@pytest.fixture
+def run_hook_with_short_budget(
+    monkeypatch: pytest.MonkeyPatch,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    """Run a hook in-process with HOOK_TIMEOUT short enough to expire immediately."""
+
+    def run(
+        *,
+        repository: Path,
+        event: str = "post-edit",
+        min_severity: str | None = None,
+        **payload: object,
+    ) -> subprocess.CompletedProcess[str]:
+        monkeypatch.setattr("rulepack.hook.runner.HOOK_TIMEOUT", 0.000001)
+        monkeypatch.setattr(
+            sys,
+            "stdin",
+            io.StringIO(json.dumps({"cwd": str(repository), **payload})),
+        )
+        arguments = [event]
+        if min_severity is not None:
+            arguments.extend(["--min-severity", min_severity])
+        return run_rulepack("hook", *arguments)
 
     return run
 
@@ -271,9 +300,10 @@ def run_two_project_patch(
     (nested / "clean.py").write_text("value = 1\n", encoding="utf-8")
 
     def run_patch(settings: str = "") -> subprocess.CompletedProcess[str]:
-        (nested / ".rulepack.toml").write_text(
-            f'[scan]\nextensions = [".py"]\n[hooks]\n{settings}\n', encoding="utf-8"
-        )
+        body = '[scan]\nextensions = [".py"]\n'
+        if settings:
+            body += f"[hooks]\n{settings}\n"
+        (nested / ".rulepack.toml").write_text(body, encoding="utf-8")
 
         return run_hook(
             repository=lint_sandbox,
@@ -290,7 +320,7 @@ def run_two_project_patch(
     return run_patch
 
 
-@pytest.fixture(params=["timeout = 0.000001", 'timeout = "invalid"'])
+@pytest.fixture(params=["timeout = 1", 'timeout = "invalid"'])
 def failing_project_settings(request: pytest.FixtureRequest) -> str:
     return request.param
 
