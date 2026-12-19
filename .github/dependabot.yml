@@ -28,3 +28,8 @@ updates:
       interval: 'weekly'
     cooldown:
       default-days: 7
+    # Change a requirement only when a new release falls outside it, such as
+    # ast-grep-cli's cap, and keep minimums as they are. Left to `auto`,
+    # Dependabot raises every minimum whenever the description stops matching
+    # the PyPI summary. uv does not accept `widen`.
+    versioning-strategy: 'increase-if-necessary'
