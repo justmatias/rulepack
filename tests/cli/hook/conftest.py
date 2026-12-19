@@ -399,7 +399,10 @@ def antigravity_edit(
 
 @pytest.fixture
 def _commit_preexisting_violation(
-    violating_target: Path, commit: Callable[..., None]
+    *,
+    violating_target: Path,
+    _write_violating_target: None,  # pylint: disable=unused-argument  # file exists first
+    commit: Callable[..., None],
 ) -> None:
     """Commit target.py with a bare `except:` on lines 3-4."""
     commit(violating_target.parent, "preexisting violation")

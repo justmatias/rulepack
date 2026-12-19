@@ -17,6 +17,7 @@ from rulepack.hook.attribution import (
 )
 from rulepack.lint import StepResult
 from tests.conftest import FindingFactory
+from tests.helpers import run_git
 
 
 def test_parse_diff_ranges_marks_changed_lines_when_hunks_add_delete_and_malformed(
@@ -104,6 +105,46 @@ def test_collect_changed_lines_reports_ranges_when_files_are_new_or_modified(
     )
 
 
+def test_collect_changed_lines_keeps_hunks_when_added_lines_resemble_headers(
+    fresh_repository: Path, tracked_file: Path
+) -> None:
+    tracked_file.write_text(
+        "a = 1\n-- old.py\n++ new.py\nb = 2\nc = 3\nd = 40\n", encoding="utf-8"
+    )
+
+    changed = collect_changed_lines(
+        root=fresh_repository, files={"tracked.py"}, timeout=5.0
+    )
+
+    assert changed.ranges == {"tracked.py": [(2, 3), (6, 6)]}
+
+
+def test_collect_changed_lines_reports_ranges_when_git_disables_prefixes(
+    fresh_repository: Path, tracked_file: Path
+) -> None:
+    run_git(fresh_repository, "config", "diff.noprefix", "true")
+    tracked_file.write_text("a = 10\nb = 2\nc = 3\n", encoding="utf-8")
+
+    changed = collect_changed_lines(
+        root=fresh_repository, files={"tracked.py"}, timeout=5.0
+    )
+
+    assert changed.ranges == {"tracked.py": [(1, 1)]}
+
+
+def test_collect_changed_lines_keeps_edits_separate_when_git_joins_hunks(
+    fresh_repository: Path, tracked_file: Path
+) -> None:
+    run_git(fresh_repository, "config", "diff.interHunkContext", "1")
+    tracked_file.write_text("a = 10\nb = 2\nc = 30\n", encoding="utf-8")
+
+    changed = collect_changed_lines(
+        root=fresh_repository, files={"tracked.py"}, timeout=5.0
+    )
+
+    assert changed.ranges == {"tracked.py": [(1, 1), (3, 3)]}
+
+
 def test_collect_changed_lines_reports_ranges_when_path_has_spaces(
     fresh_repository: Path, commit: Callable[..., None]
 ) -> None:
@@ -183,27 +224,27 @@ def test_collect_changed_lines_is_unavailable_when_git_command_fails(
 
 
 def test_formatter_lists_observed_files_first_when_fallback_findings_are_more_severe(
-    finding_factory: type[FindingFactory],
+    finding_factory: type[FindingFactory], observed_path: str
 ) -> None:
     fallback_finding = finding_factory.build(
         file="dirty.py", line=1, severity="error", rule="r-dirty", message="Dirty."
     )
     observed_finding = finding_factory.build(
-        file="edited.py", line=2, severity="warning", rule="r-edit", message="Edited."
+        file=observed_path, line=2, severity="warning", rule="r-edit", message="Edited."
     )
     report = FindingsFormatter(
         include_notes=False,
         char_budget=STOP_CHAR_BUDGET,
-        retrieval_command="rulepack lint --json-details --changed",
+        retrieval_command="rulepack lint --json --changed",
     ).format([
         ProjectScan(
             scan=StepResult(ok=False, findings=[fallback_finding, observed_finding]),
-            priority_files={"edited.py"},
+            priority_files={"src/edited.py"},
         )
     ])
 
     assert len(report.lines) == 2
-    assert report.lines[0].startswith("edited.py ")
+    assert report.lines[0].startswith(f"{observed_path} ")
     assert report.lines[1].startswith("dirty.py ")
 
 

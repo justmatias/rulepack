@@ -1,4 +1,5 @@
 import codecs
+import math
 import os
 import re
 import subprocess
@@ -78,8 +79,11 @@ def parse_diff_ranges(
     """
     ranges: dict[str, list[tuple[int, int]]] = defaultdict(list)
     current_file: str | None = None
-    for line in diff_text.splitlines():
-        if line.startswith("+++ "):
+    for line in diff_text.split("\n"):
+        if line.startswith("diff --git "):
+            current_file = None
+            continue
+        if current_file is None and line.startswith("+++ "):
             path = decode_diff_path(line[4:])
             current_file = (
                 normalize_file_key(path[2:], root=root)
@@ -101,12 +105,17 @@ def parse_diff_ranges(
 
 def _read_git_output(root: Path, *arguments: str, deadline: float) -> bytes | None:
     """Run git and return its stdout, or None when it fails or passes `deadline`."""
+    timeout = (
+        None
+        if math.isinf(deadline)
+        else max(MINIMUM_GIT_TIMEOUT_SECONDS, deadline - time.monotonic())
+    )
     try:
         completed = subprocess.run(
             ["git", "--literal-pathspecs", *arguments],
             cwd=root,
             capture_output=True,
-            timeout=max(MINIMUM_GIT_TIMEOUT_SECONDS, deadline - time.monotonic()),
+            timeout=timeout,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired):
@@ -132,8 +141,13 @@ def collect_changed_lines(
         "core.quotepath=false",
         "diff",
         "-U0",
+        "--inter-hunk-context=0",
         "--no-color",
+        "--no-ext-diff",
         "--no-renames",
+        "--no-textconv",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
         "--relative",
         "HEAD",
         *pathspec,

@@ -19,6 +19,7 @@ def test_post_edit_omits_preexisting_finding_when_edit_adds_another(
     assert "3:1-4:10" not in result.stderr
 
 
+@pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_reports_every_finding_when_file_is_new(
     *,
     lint_sandbox: Path,

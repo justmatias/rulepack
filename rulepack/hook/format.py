@@ -213,7 +213,8 @@ def _collect_finding_groups(
         truncated |= len(message) > MAX_MESSAGE_CHARS
         locations = _group_by_location(findings)
         is_fallback_file = (
-            bool(prioritized[project]) and file not in prioritized[project]
+            bool(prioritized[project])
+            and file.replace("\\", "/") not in prioritized[project]
         )
         groups.append(
             FindingGroup(
