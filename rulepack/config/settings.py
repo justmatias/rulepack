@@ -27,7 +27,16 @@ class StrictModel(BaseModel):
 
 class ScanSettings(StrictModel):
     exclude: list[str] = []
-    extensions: list[str] | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_removed_extensions(cls, data: object) -> object:
+        if isinstance(data, dict) and "extensions" in data:
+            raise ValueError(
+                "`[scan].extensions` was removed; "
+                "targeted scans keep files whose extensions the loaded rules cover."
+            )
+        return data
 
 
 class GitSource(StrictModel):

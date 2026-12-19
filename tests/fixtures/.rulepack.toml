@@ -3,5 +3,4 @@
 # repo of its own.
 
 [scan]
-extensions = [".py"]
 exclude = ["/invalid/**"]

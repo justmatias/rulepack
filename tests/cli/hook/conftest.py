@@ -301,10 +301,9 @@ def run_two_project_patch(
     (nested / "clean.py").write_text("value = 1\n", encoding="utf-8")
 
     def run_patch(*, failing: bool = False) -> subprocess.CompletedProcess[str]:
-        extensions = '"invalid"' if failing else '[".py"]'
-        (nested / ".rulepack.toml").write_text(
-            f"[scan]\nextensions = {extensions}\n", encoding="utf-8"
-        )
+        # A removed [scan].extensions key fails config load for the nested project.
+        content = '[scan]\nextensions = [".py"]\n' if failing else ""
+        (nested / ".rulepack.toml").write_text(content, encoding="utf-8")
 
         return run_hook(
             repository=lint_sandbox,
