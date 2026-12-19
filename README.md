@@ -229,7 +229,7 @@ rulepack enforces only what ast-grep can express and statically scan:
 
 rulepack runs on [ast-grep](https://ast-grep.github.io/) (bundled via `ast-grep-cli`), so it supports every language ast-grep supports out of the box—including **Python**, **TypeScript / JavaScript**, **Rust**, **Go**, **C / C++**, **Java**, **Kotlin**, **Swift**, **C#**, **Ruby**, **Bash**, **HTML**, **CSS**, **YAML**, and **JSON**—plus `customLanguages` when configured in `lint/sgconfig.yml`.
 
-Targeted scans (`--changed`, `--files`, and agent hooks) keep only files whose extensions the loaded rules cover, so a Markdown edit does not start ast-grep when every active rule is for another language. They keep every file when `sgconfig.yml` sets `languageGlobs` or `languageInjections`.
+Targeted scans (`--changed`, `--files`, and agent hooks) keep only files that at least one loaded rule applies to, as ast-grep decides, so a Markdown edit does not start the scan when every active rule is for another language.
 
 ## Documentation
 

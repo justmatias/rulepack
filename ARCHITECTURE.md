@@ -49,7 +49,7 @@ uv run rulepack lint --json --files rulepack/cli/dispatcher.py
    [RuleSelection.select](rulepack/rules/selection.py) decides which of them run: a project
    check that ast-grep loads replaces a pack check with its ID, and a personal rule
    runs only when no running check has its ID. Targeted scans then keep only files
-   whose extensions those active rules cover. The rule files are rendered
+   that ast-grep's `--inspect entity` output says a rule applies to. The rule files are rendered
    from that one selection. The configuration can reuse a standalone project
    configuration or keep a generated one alive in a temporary directory for the
    duration of the scan.
