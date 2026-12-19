@@ -103,18 +103,18 @@ def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult
             selection = ScanSelection(
                 files=keep_targeted_files(selection.files, opened.file_extensions)
             )
-        updated = run.model_copy(
+        filtered_run = run.model_copy(
             update={"sgconfig": opened.path, "selection": selection}
         )
-        if updated.sarif_path is not None:
+        if filtered_run.sarif_path is not None:
             validate_sarif_destination(
-                destination=updated.sarif_path,
-                run=updated,
+                destination=filtered_run.sarif_path,
+                run=filtered_run,
                 user_rules=user_rules,
             )
         logger.info("lint: running scan")
         try:
-            return run_scan_step(updated)
+            return run_scan_step(filtered_run)
         except (LintError, ConfigError, ToolNotFoundError) as error:
             logger.error("lint: scan: %s", error)
             return StepResult(ok=False, messages=[str(error)])

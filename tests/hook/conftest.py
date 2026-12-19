@@ -1,3 +1,4 @@
+import math
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -9,7 +10,8 @@ from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.config import Severity
 from rulepack.engine import Finding
-from rulepack.hook import ReconciledFindings, SessionState
+from rulepack.hook import HookRunner, ReconciledFindings, SessionState
+from rulepack.hook.session import HookScan
 from rulepack.hook.state import (
     MAX_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
@@ -169,3 +171,29 @@ def ignored_edit(request: pytest.FixtureRequest) -> dict[str, object]:
 @pytest.fixture(params=[{"hookEventName": "Stop"}, {"hookEventName": "PostInvocation"}])
 def invalid_stop(request: pytest.FixtureRequest) -> dict[str, object]:
     return request.param
+
+
+@pytest.fixture
+def _remove_hook_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("rulepack.hook.runner.HOOK_TIMEOUT", math.inf)
+
+
+@pytest.fixture
+def post_edit_runner() -> HookRunner:
+    return HookRunner(event="post-edit", started=0.0)
+
+
+@pytest.fixture
+def lint_calls(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    """The arguments of each lint worker run, which reports no findings."""
+    calls: list[list[str]] = []
+
+    def record_run_lint(
+        *, root: Path, arguments: list[str], timeout: float
+    ) -> HookScan:
+        del root, timeout
+        calls.append(arguments)
+        return HookScan(ok=True, files=set())
+
+    monkeypatch.setattr("rulepack.hook.runner.run_lint", record_run_lint)
+    return calls

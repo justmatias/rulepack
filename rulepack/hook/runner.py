@@ -1,3 +1,4 @@
+import contextlib
 import subprocess
 import sys
 import tempfile
@@ -95,6 +96,21 @@ def group_paths_by_project(
     return projects
 
 
+def keep_rule_language_files(config: ResolvedConfig, files: list[Path]) -> list[Path]:
+    """The files the project's rule languages cover, so others skip the worker."""
+    if not files:
+        return files
+    # On a config error keep every file, so the worker reports the error.
+    with (
+        contextlib.suppress(
+            OperationalError, yaml.YAMLError, OSError, ToolNotFoundError
+        ),
+        open_lint_sgconfig(config=config, user_rules=find_user_rules()) as opened,
+    ):
+        return keep_targeted_files(files, opened.file_extensions)
+    return files
+
+
 class HookRunner(BaseModel):
     started: float = Field(description="Monotonic start shared by all project scans.")
     min_severity: Severity | None = Field(
@@ -176,16 +192,11 @@ class HookRunner(BaseModel):
         projects = group_paths_by_project(directory, payload.paths)
         for root, paths in sorted(projects.items()):
             config = resolve_hook_config(root)
-            files = select_files(config, paths) if config else []
-            if config and files:
-                try:
-                    with open_lint_sgconfig(
-                        config=config, user_rules=find_user_rules()
-                    ) as opened:
-                        files = keep_targeted_files(files, opened.file_extensions)
-                except (OperationalError, yaml.YAMLError, OSError, ToolNotFoundError):
-                    # Leave the files selected so the worker reports the error.
-                    pass
+            files = (
+                keep_rule_language_files(config, select_files(config, paths))
+                if config
+                else []
+            )
             if not files:
                 continue
             assert config is not None
