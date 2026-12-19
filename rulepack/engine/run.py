@@ -8,6 +8,8 @@ import tempfile
 from pathlib import Path
 from typing import Literal
 
+from rulepack.utils import limit_timeout
+
 from .findings import parse_json_stream
 from .outcome import (
     EngineError,
@@ -61,6 +63,7 @@ def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[s
             text=True,
             encoding="utf-8",
             errors="replace",
+            timeout=limit_timeout(None),
             check=False,
         )
     except OSError as error:

@@ -12,6 +12,7 @@ import pytest
 
 from rulepack.config import ConfigError
 from rulepack.packs.sources import fetch
+from rulepack.utils import apply_deadline
 from rulepack.utils.settings import RuntimeSettings
 from tests import read_head_commit, run_git
 
@@ -86,6 +87,22 @@ def test_fetch_clone_times_out_when_clone_stalls(
     assert f"failed for {source_url}:" in message
     assert timeouts[0] == pytest.approx(0.05)
     assert not list(cache_directory.glob("*/*"))
+
+
+@pytest.mark.usefixtures("_freeze_monotonic_clock")
+def test_fetch_clone_times_out_at_the_deadline_when_it_comes_before_the_git_timeout(
+    *,
+    source_url: str,
+    cache_directory: Path,
+    install_stalled_git: Callable[[], list[float]],
+) -> None:
+    assert not list(cache_directory.glob("*/*"))
+    timeouts = install_stalled_git()
+
+    with apply_deadline(100.01), pytest.raises(ConfigError, match="timed out"):
+        fetch.fetch_clone(source_url)
+
+    assert timeouts[0] == pytest.approx(0.01)
 
 
 def test_fetch_clone_times_out_when_fetch_stalls(
