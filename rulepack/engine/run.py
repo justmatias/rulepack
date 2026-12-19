@@ -26,6 +26,11 @@ RULE_SEVERITY_LINE = re.compile(
 RULE_SUMMARY_LINE = re.compile(
     r"^sg: summary\|rule: effectiveRuleCount=(?P<count>\d+)\b", re.MULTILINE
 )
+FILE_RULES_LINE = re.compile(
+    r"^sg: entity\|file\|(?P<path>.+): language=[^,]+,appliedRuleCount=(?P<count>\d+)$",
+    re.MULTILINE,
+)
+FILE_SUMMARY_LINE = re.compile(r"^sg: summary\|file: ", re.MULTILINE)
 
 
 class ToolNotFoundError(Exception):
@@ -171,3 +176,39 @@ def run_inspection(
             root=root,
         )
     return parse_inspection(completed)
+
+
+def parse_file_inspection(
+    completed: subprocess.CompletedProcess[str],
+) -> set[Path] | EngineError:
+    """Parse `ast-grep scan --inspect entity` stderr into the files a rule applies to.
+
+    A scan with findings exits nonzero, so success is the file summary line.
+    """
+    if FILE_SUMMARY_LINE.search(completed.stderr) is None:
+        return EngineError(messages=[completed.stderr.strip()])
+    return {
+        Path(match["path"])
+        for match in FILE_RULES_LINE.finditer(completed.stderr)
+        if int(match["count"])
+    }
+
+
+def run_file_inspection(
+    *, root: Path, sgconfig: Path, files: list[Path]
+) -> set[Path] | EngineError:
+    """The files ast-grep applies at least one rule in `sgconfig` to."""
+    completed = run_tool(
+        command=[
+            find_tool("ast-grep"),
+            "scan",
+            "-c",
+            str(sgconfig),
+            "--inspect",
+            "entity",
+            "--json=stream",
+            *[str(path) for path in files],
+        ],
+        root=root,
+    )
+    return parse_file_inspection(completed)

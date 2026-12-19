@@ -20,7 +20,7 @@ from rulepack.config import (
 from rulepack.engine import ToolNotFoundError
 from rulepack.errors import OperationalError
 from rulepack.lint import StepResult, select_files
-from rulepack.rules import keep_targeted_files, open_lint_sgconfig
+from rulepack.rules import keep_scanned_files, open_lint_sgconfig
 from rulepack.utils import TIMING_PREFIX, Settings
 
 from .format import (
@@ -96,8 +96,8 @@ def group_paths_by_project(
     return projects
 
 
-def keep_rule_language_files(config: ResolvedConfig, files: list[Path]) -> list[Path]:
-    """The files the project's rule languages cover, so others skip the worker."""
+def keep_files_with_rules(config: ResolvedConfig, files: list[Path]) -> list[Path]:
+    """The files a project rule applies to, so other edits skip the worker."""
     if not files:
         return files
     # On a config error keep every file, so the worker reports the error.
@@ -107,7 +107,7 @@ def keep_rule_language_files(config: ResolvedConfig, files: list[Path]) -> list[
         ),
         open_lint_sgconfig(config=config, user_rules=find_user_rules()) as opened,
     ):
-        return keep_targeted_files(files, opened.file_extensions)
+        return keep_scanned_files(sgconfig=opened.path, root=config.root, files=files)
     return files
 
 
@@ -193,7 +193,7 @@ class HookRunner(BaseModel):
         for root, paths in sorted(projects.items()):
             config = resolve_hook_config(root)
             files = (
-                keep_rule_language_files(config, select_files(config, paths))
+                keep_files_with_rules(config, select_files(config, paths))
                 if config
                 else []
             )
