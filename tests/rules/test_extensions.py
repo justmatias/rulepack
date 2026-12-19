@@ -30,6 +30,17 @@ def test_rule_file_extensions_map_aliases_when_rules_use_python_and_bash() -> No
     })
 
 
+def test_rule_file_extensions_include_html_when_html_injects_the_language(
+    html_injected_language: str,
+) -> None:
+    selection = build_language_selection(html_injected_language)
+
+    extensions = rule_file_extensions(selection, Sgconfig())
+
+    assert extensions is not None
+    assert {".html", ".htm", ".xhtml"} <= extensions
+
+
 def test_rule_file_extensions_use_custom_extensions_when_language_is_custom() -> None:
     language = CustomLanguage(library_path=Path("sample.so"), extensions=["smp"])
     sgconfig = Sgconfig(custom_languages={"sample": language})
@@ -53,6 +64,14 @@ def test_rule_file_extensions_are_unset_when_custom_languages_do_not_match() -> 
     sgconfig = Sgconfig(custom_languages={"other": other})
 
     assert rule_file_extensions(build_language_selection("sample"), sgconfig) is None
+
+
+def test_rule_file_extensions_are_unset_when_sgconfig_maps_files_to_languages(
+    file_mapping_sgconfig: Sgconfig,
+) -> None:
+    selection = build_language_selection("python")
+
+    assert rule_file_extensions(selection, file_mapping_sgconfig) is None
 
 
 def test_rule_file_extensions_are_unset_when_a_language_is_unknown() -> None:

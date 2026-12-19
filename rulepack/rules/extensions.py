@@ -5,8 +5,11 @@ from rulepack.sgconfig import Sgconfig
 
 from .selection import RuleSelection
 
-# ast-grep 0.51's built-in languages: each one's aliases, then its file
-# extensions. Update with an ast-grep minor bump.
+_HTML = ("html", "htm", "xhtml")
+
+# The files ast-grep 0.51 parses for each built-in language, by its aliases:
+# the language's own extensions, plus HTML for the languages ast-grep injects
+# from `<script>` and `<style>`. Update with an ast-grep minor bump.
 _BUILTIN_LANGUAGES: dict[tuple[str, ...], tuple[str, ...]] = {
     ("bash",): (
         "bash",
@@ -24,15 +27,15 @@ _BUILTIN_LANGUAGES: dict[tuple[str, ...], tuple[str, ...]] = {
     ("c",): ("c", "h"),
     ("cc", "c++", "cpp", "cxx"): ("cc", "hpp", "cpp", "c++", "hh", "cxx", "cu", "ino"),
     ("cs", "csharp"): ("cs",),
-    ("css",): ("css", "scss"),
+    ("css",): ("css", "scss", *_HTML),
     ("dart",): ("dart",),
     ("ex", "elixir"): ("ex", "exs"),
     ("go", "golang"): ("go",),
     ("hs", "haskell"): ("hs",),
     ("hcl",): ("hcl", "nomad", "tf", "tfvars", "workflow"),
-    ("html",): ("html", "htm", "xhtml"),
+    ("html",): _HTML,
     ("java",): ("java",),
-    ("javascript", "js", "jsx"): ("cjs", "js", "mjs", "jsx"),
+    ("javascript", "js", "jsx"): ("cjs", "js", "mjs", "jsx", *_HTML),
     ("json",): ("json",),
     ("kotlin", "kt"): ("kt", "ktm", "kts"),
     ("lua",): ("lua",),
@@ -46,7 +49,7 @@ _BUILTIN_LANGUAGES: dict[tuple[str, ...], tuple[str, ...]] = {
     ("sol", "solidity"): ("sol",),
     ("swift",): ("swift",),
     ("tsx",): ("tsx",),
-    ("ts", "typescript"): ("ts", "cts", "mts"),
+    ("ts", "typescript"): ("ts", "cts", "mts", *_HTML),
     ("yaml", "yml"): ("yaml", "yml"),
     ("zig",): ("zig",),
 }
@@ -56,6 +59,9 @@ _BUILTIN_SUFFIXES: dict[str, frozenset[str]] = {
     for aliases, extensions in _BUILTIN_LANGUAGES.items()
     for alias in aliases
 }
+
+# These keys let ast-grep parse files whose extension no language claims.
+_FILE_MAPPING_KEYS = {"languageGlobs", "languageInjections"}
 
 
 def _map_language_suffixes(sgconfig: Sgconfig) -> dict[str, frozenset[str]]:
@@ -84,9 +90,12 @@ def rule_file_extensions(
 ) -> frozenset[str] | None:
     """Extensions targeted scans keep, or None when filtering should not apply.
 
-    Returns None when no active rule names a language, or when a language is
-    unknown, so callers keep every targeted file.
+    Returns None when no active rule names a language, when a language is
+    unknown, or when the sgconfig maps files to languages by glob or injection,
+    so callers keep every targeted file.
     """
+    if _FILE_MAPPING_KEYS & (sgconfig.model_extra or {}).keys():
+        return None
     languages = _collect_rule_languages(selection)
     known = _map_language_suffixes(sgconfig)
     if not languages or not languages <= known.keys():
