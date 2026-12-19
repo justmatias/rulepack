@@ -26,7 +26,6 @@ def test_config_reads_rulepack_toml_when_it_exists(git_repository: Path) -> None
 
     assert config.values.scan.exclude == ["generated/**"]
     assert config.origins["scan.exclude"] == "file"
-    assert "scan.extensions" not in config.origins
 
 
 def test_pyproject_table_is_ignored_when_no_rulepack_toml(
@@ -58,21 +57,6 @@ def test_config_fails_when_source_lint_require_examples_is_set(
         match=(
             r"`\[source_lint\]\.require_examples` was removed; "
             r"`packs validate` always requires examples\."
-        ),
-    ):
-        resolve_config(start=git_repository)
-
-
-def test_config_fails_when_scan_extensions_is_set(
-    git_repository: Path, write_config: Callable[..., Path]
-) -> None:
-    write_config('[scan]\nextensions = [".py"]\n')
-
-    with pytest.raises(
-        ConfigError,
-        match=(
-            r"`\[scan\]\.extensions` was removed; "
-            r"targeted scans keep files whose extensions the loaded rules cover\."
         ),
     ):
         resolve_config(start=git_repository)

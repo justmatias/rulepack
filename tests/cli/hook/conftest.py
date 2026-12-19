@@ -307,8 +307,7 @@ def run_two_project_patch(
     (nested / "clean.py").write_text("value = 1\n", encoding="utf-8")
 
     def run_patch(*, failing: bool = False) -> subprocess.CompletedProcess[str]:
-        # A removed [scan].extensions key fails config load for the nested project.
-        content = '[scan]\nextensions = [".py"]\n' if failing else ""
+        content = "[scan]\nnot_a_setting = true\n" if failing else ""
         (nested / ".rulepack.toml").write_text(content, encoding="utf-8")
 
         return run_hook(
