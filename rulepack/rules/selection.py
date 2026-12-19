@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Self
 
@@ -65,6 +66,17 @@ class RuleSelection(StrictModel):
             user_checks=[documents for documents in kept_user_checks if documents],
             overrides=overrides,
         )
+
+    def iter_active_documents(self) -> Iterator[RuleDocument]:
+        """The loaded project checks, selected pack checks and personal rules."""
+        yield from (
+            document
+            for _, document in self.project_checks
+            if document.id in self.local_ids
+        )
+        yield from (self.checks[check_id].document for check_id in self.selected)
+        for documents in self.user_checks:
+            yield from documents
 
     def build_pack_check_body(self, check_id: str) -> dict[object, object]:
         """The pack check's YAML mapping, with the project's severity applied."""
