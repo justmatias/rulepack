@@ -19,6 +19,8 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
 | `rulepack config [--rules] [--json]` | Prints the resolved config and where each value comes from. If `--rules` cannot launch ast-grep, the command exits with code 2 and writes the error to stderr. Stdout stays empty. |
 | `rulepack hook post-edit [--notes] [--min-severity LEVEL]`, `rulepack hook stop [--notes] [--min-severity LEVEL]` | Agent hooks (below). |
+| `rulepack config [--checks-dir DIR] [--rules] [--json]` | Prints the resolved config and where each value comes from. |
+| `rulepack hook post-edit [--notes] [--min-severity LEVEL]`, `rulepack hook stop [--notes] [--min-severity LEVEL]`, `rulepack hook status [--json]` | Agent hooks and read-only hook configuration inventory (below). |
 
 Add `--rules` to see the rules resolved for project lint. Each entry shows the
 rule ID, its project file or `source/pack` origin, the locked commit for a git
@@ -173,3 +175,5 @@ Findings are [grouped by project, file, rule and message](/agent-hooks/), priori
 If either hook times out or cannot run lint (for example, because of an invalid payload or missing pack), it warns on stderr and exits 0 when it has nothing to report. All projects in a `post-edit` run share the same start time. If a later project fails, the hook stops scanning, warns on stderr that the scan is incomplete, and prints any new findings or diagnostics from completed projects. When it prints those results, Claude Code and Codex exit 2. Cursor exits 0 and does not show that stderr warning to the agent. A locked commit missing from the cache is fetched within the fixed 10-second hook budget. Keep the agent's hook timeout above 10 seconds.
 
 Hooks run when the project has a `.rulepack.toml` or the user has a `~/.config/rulepack/lint/rules/` directory. Place personal ast-grep rule YAML files in that directory. Hooks scan with those rules alongside repo rules and selected packs. An active project rule with the same ID takes precedence. To stop hooks, remove the hook entry from the agent's hook settings (for example `.cursor/hooks.json` or `.claude/settings.json`). Personal rules are excluded from `rulepack lint` by default; pass `rulepack lint --personal-rules` to include them on demand.
+
+`rulepack hook status [--json]` inspects project and global hook configuration files for Claude Code, Codex, Cursor and Gemini CLI without running hooks or printing unrelated settings. It reports each config path, scope, event, matcher, disabled project hooks, unreadable files, missing or duplicate registrations, and possible cross-scope overlap for Gemini CLI `AfterTool` and `AfterAgent`.

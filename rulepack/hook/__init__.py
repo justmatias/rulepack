@@ -16,6 +16,7 @@ from .state import (
     normalize_file_key,
     prune_session_states,
 )
+from .status import format_status_report, inspect_hook_status
 
 __all__ = [
     "POST_EDIT_CHAR_BUDGET",
@@ -31,6 +32,8 @@ __all__ = [
     "SessionState",
     "filter_scan_result",
     "find_session_state_path",
+    "format_status_report",
+    "inspect_hook_status",
     "normalize_file_key",
     "prune_session_states",
     "select_harness",

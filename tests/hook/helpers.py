@@ -1,4 +1,6 @@
+import json
 import string
+from pathlib import Path
 
 from hypothesis import strategies as st
 from pydantic import BaseModel, Field
@@ -29,6 +31,27 @@ def render_findings(
         char_budget=budget,
         retrieval_command=command,
     ).format([ProjectScan(scan=scan)])
+
+
+def write_json(path: Path, payload: object) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    return path
+
+
+def write_user_rule(*, user_home: Path, lint_sandbox: Path, rule_id: str) -> None:
+    rules = user_home / ".config" / "rulepack" / "lint" / "rules"
+    rules.mkdir(parents=True, exist_ok=True)
+    sample = (lint_sandbox / "lint" / "rules" / "sample-error.yml").read_text(
+        encoding="utf-8"
+    )
+    rule = "\n".join(
+        "message: Personal rule finding" if line.startswith("message:") else line
+        for line in sample.splitlines()
+    )
+    (rules / f"{rule_id}.yml").write_text(
+        rule.replace("id: sample-error", f"id: {rule_id}"), encoding="utf-8"
+    )
 
 
 class GeneratedPatch(BaseModel):
