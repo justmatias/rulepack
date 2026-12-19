@@ -265,6 +265,18 @@ def personal_rule_precedence(
     return request.param
 
 
+@pytest.fixture(params=["js", "TypeScript", "css"])
+def html_injected_language(request: pytest.FixtureRequest) -> str:
+    """A rule language ast-grep also parses inside HTML."""
+    return request.param
+
+
+@pytest.fixture(params=["languageGlobs", "languageInjections"])
+def file_mapping_sgconfig(request: pytest.FixtureRequest) -> Sgconfig:
+    """An sgconfig that maps files to languages beyond their extension."""
+    return Sgconfig.model_validate({request.param: {}})
+
+
 @pytest.fixture
 def standalone_sgconfig(path_consumer: Path) -> Path:
     """The consumer's own sgconfig, with no packs selected."""
