@@ -14,7 +14,8 @@ from rulepack.engine import (
     write_sarif_report,
 )
 from rulepack.lint.models import LintError, StepResult
-from rulepack.rules import open_lint_sgconfig
+from rulepack.lint.selection import ScanSelection
+from rulepack.rules import keep_targeted_files, open_lint_sgconfig
 from rulepack.utils import measure_phase, write_to_stream
 
 from .models import LintRun
@@ -88,14 +89,32 @@ def run_scan_step(run: LintRun) -> StepResult:
 def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult:
     """Open the merged ast-grep config for `run` and execute its scan step."""
     if run.sarif_path is not None:
+        # Clear a prior report before packs load so an open failure leaves none.
+        # Skip the selected-file check until after rule-language filtering.
         validate_sarif_destination(
-            destination=run.sarif_path, run=run, user_rules=user_rules
+            destination=run.sarif_path,
+            run=run.model_copy(update={"selection": ScanSelection()}),
+            user_rules=user_rules,
         )
         remove_stale_sarif_report(run.sarif_path)
     with open_lint_sgconfig(config=run.config, user_rules=user_rules) as opened:
+        selection = run.selection
+        if selection.files is not None:
+            selection = ScanSelection(
+                files=keep_targeted_files(selection.files, opened.file_extensions)
+            )
+        filtered_run = run.model_copy(
+            update={"sgconfig": opened.path, "selection": selection}
+        )
+        if filtered_run.sarif_path is not None:
+            validate_sarif_destination(
+                destination=filtered_run.sarif_path,
+                run=filtered_run,
+                user_rules=user_rules,
+            )
         logger.info("lint: running scan")
         try:
-            return run_scan_step(run.model_copy(update={"sgconfig": opened.path}))
+            return run_scan_step(filtered_run)
         except (LintError, ConfigError, ToolNotFoundError) as error:
             logger.error("lint: scan: %s", error)
             return StepResult(ok=False, messages=[str(error)])

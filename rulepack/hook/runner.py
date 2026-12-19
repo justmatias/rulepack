@@ -1,3 +1,4 @@
+import contextlib
 import subprocess
 import sys
 import tempfile
@@ -5,6 +6,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
+import yaml
 from pydantic import BaseModel, Field
 
 from rulepack.config import (
@@ -15,7 +17,10 @@ from rulepack.config import (
     find_user_rules,
     resolve_config,
 )
+from rulepack.engine import ToolNotFoundError
+from rulepack.errors import OperationalError
 from rulepack.lint import StepResult, select_files
+from rulepack.rules import keep_targeted_files, open_lint_sgconfig
 from rulepack.utils import TIMING_PREFIX, Settings
 
 from .format import (
@@ -89,6 +94,21 @@ def group_paths_by_project(
         elif config is None and user_rules:
             projects.setdefault(git_root or directory, []).append(path)
     return projects
+
+
+def keep_rule_language_files(config: ResolvedConfig, files: list[Path]) -> list[Path]:
+    """The files the project's rule languages cover, so others skip the worker."""
+    if not files:
+        return files
+    # On a config error keep every file, so the worker reports the error.
+    with (
+        contextlib.suppress(
+            OperationalError, yaml.YAMLError, OSError, ToolNotFoundError
+        ),
+        open_lint_sgconfig(config=config, user_rules=find_user_rules()) as opened,
+    ):
+        return keep_targeted_files(files, opened.file_extensions)
+    return files
 
 
 class HookRunner(BaseModel):
@@ -172,7 +192,11 @@ class HookRunner(BaseModel):
         projects = group_paths_by_project(directory, payload.paths)
         for root, paths in sorted(projects.items()):
             config = resolve_hook_config(root)
-            files = select_files(config, paths) if config else []
+            files = (
+                keep_rule_language_files(config, select_files(config, paths))
+                if config
+                else []
+            )
             if not files:
                 continue
             assert config is not None

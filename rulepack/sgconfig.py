@@ -94,6 +94,10 @@ class CustomLanguage(BaseModel):
         serialization_alias="libraryPath",
         description="The tree-sitter parser library path or paths by target triple.",
     )
+    extensions: list[str] = Field(
+        default_factory=list,
+        description="File extensions for this custom language, without a leading dot.",
+    )
 
     def resolve_library_path(self, base: Path) -> Self:
         library_path = self.library_path
