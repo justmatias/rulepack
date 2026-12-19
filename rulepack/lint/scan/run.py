@@ -15,7 +15,7 @@ from rulepack.engine import (
 )
 from rulepack.lint.models import LintError, StepResult
 from rulepack.lint.selection import ScanSelection
-from rulepack.rules import keep_targeted_files, open_lint_sgconfig
+from rulepack.rules import keep_scanned_files, open_lint_sgconfig
 from rulepack.utils import measure_phase, write_to_stream
 
 from .models import LintRun
@@ -101,7 +101,9 @@ def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult
         selection = run.selection
         if selection.files is not None:
             selection = ScanSelection(
-                files=keep_targeted_files(selection.files, opened.file_extensions)
+                files=keep_scanned_files(
+                    sgconfig=opened.path, root=run.config.root, files=selection.files
+                )
             )
         filtered_run = run.model_copy(
             update={"sgconfig": opened.path, "selection": selection}

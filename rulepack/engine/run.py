@@ -26,6 +26,10 @@ RULE_SEVERITY_LINE = re.compile(
 RULE_SUMMARY_LINE = re.compile(
     r"^sg: summary\|rule: effectiveRuleCount=(?P<count>\d+)\b", re.MULTILINE
 )
+FILE_RULES_LINE = re.compile(
+    r"sg: entity\|file\|(?P<path>.+): language=[^,]+,appliedRuleCount=(?P<count>\d+)"
+)
+FILE_SUMMARY_LINE = re.compile(r"^sg: summary\|file: ", re.MULTILINE)
 
 
 class ToolNotFoundError(Exception):
@@ -171,3 +175,49 @@ def run_inspection(
             root=root,
         )
     return parse_inspection(completed)
+
+
+def parse_file_inspection(
+    completed: subprocess.CompletedProcess[str],
+) -> set[Path] | EngineError:
+    """Parse `ast-grep scan --inspect entity` stderr into the files a rule applies to.
+
+    A scan with findings exits nonzero, so success is the file summary line.
+    A file in no known language gets no file line, so the rule lines show
+    that the trace format is still the one parsed here.
+    """
+    stderr = completed.stderr
+    if FILE_SUMMARY_LINE.search(stderr) is None:
+        return EngineError(messages=[stderr.strip()])
+    file_lines = [
+        line for line in stderr.splitlines() if line.startswith("sg: entity|file|")
+    ]
+    matches = [FILE_RULES_LINE.fullmatch(line) for line in file_lines]
+    if RULE_SEVERITY_LINE.search(stderr) is None or None in matches:
+        message = (
+            "unrecognized ast-grep --inspect output: expected entity rule and "
+            "file lines; this ast-grep version may be unsupported:\n"
+            f"{stderr.strip()}"
+        )
+        return EngineError(messages=[message])
+    return {Path(match["path"]) for match in matches if match and int(match["count"])}
+
+
+def run_file_inspection(
+    *, root: Path, sgconfig: Path, files: list[Path]
+) -> set[Path] | EngineError:
+    """The files ast-grep applies at least one rule in `sgconfig` to."""
+    completed = run_tool(
+        command=[
+            find_tool("ast-grep"),
+            "scan",
+            "-c",
+            str(sgconfig),
+            "--inspect",
+            "entity",
+            "--json=stream",
+            *[str(path) for path in files],
+        ],
+        root=root,
+    )
+    return parse_file_inspection(completed)

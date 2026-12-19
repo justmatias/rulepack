@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.engine import ToolNotFoundError
 from rulepack.packs import PackCheck
 from rulepack.packs.catalog import discovery
 from rulepack.rules import merged_sgconfig
@@ -265,18 +266,6 @@ def personal_rule_precedence(
     return request.param
 
 
-@pytest.fixture(params=["js", "TypeScript", "css"])
-def html_injected_language(request: pytest.FixtureRequest) -> str:
-    """A rule language ast-grep also parses inside HTML."""
-    return request.param
-
-
-@pytest.fixture(params=["languageGlobs", "languageInjections"])
-def file_mapping_sgconfig(request: pytest.FixtureRequest) -> Sgconfig:
-    """An sgconfig that maps files to languages beyond their extension."""
-    return Sgconfig.model_validate({request.param: {}})
-
-
 @pytest.fixture
 def standalone_sgconfig(path_consumer: Path) -> Path:
     """The consumer's own sgconfig, with no packs selected."""
@@ -290,3 +279,43 @@ def standalone_sgconfig(path_consumer: Path) -> Path:
     path = checks / "sgconfig.yml"
     path.write_text("ruleDirs: [rules]\n", encoding="utf-8")
     return path
+
+
+@pytest.fixture
+def inspection_root(tmp_path: Path) -> Path:
+    """A project whose JavaScript rule also reaches HTML and globbed .mdc files."""
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "no-debugger.yml").write_text(
+        "id: no-debugger\nlanguage: JavaScript\nseverity: error\n"
+        "rule: {pattern: debugger}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "sgconfig.yml").write_text(
+        'ruleDirs: [rules]\nlanguageGlobs: {javascript: ["*.mdc"]}\n',
+        encoding="utf-8",
+    )
+    for name, text in {
+        "app.js": "debugger\n",
+        "notes.md": "# notes\n",
+        "page.html": "<script>debugger</script>\n",
+        "rule.mdc": "debugger\n",
+    }.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+@pytest.fixture
+def inspection_files(inspection_root: Path) -> list[Path]:
+    return [
+        inspection_root / name
+        for name in ("app.js", "notes.md", "page.html", "rule.mdc")
+    ]
+
+
+@pytest.fixture
+def _remove_ast_grep(monkeypatch: pytest.MonkeyPatch) -> None:
+    def raise_not_found(name: str) -> str:
+        raise ToolNotFoundError(f"{name} not found")
+
+    monkeypatch.setattr("rulepack.engine.run.find_tool", raise_not_found)
