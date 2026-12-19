@@ -1,5 +1,4 @@
 import logging
-import re
 import shutil
 import subprocess
 import sys
@@ -11,6 +10,7 @@ from typing import Literal
 from rulepack.utils import limit_timeout
 
 from .findings import parse_json_stream
+from .inspection import parse_file_inspection, parse_inspection
 from .outcome import (
     EngineError,
     InspectionOutcome,
@@ -21,15 +21,6 @@ from .outcome import (
 from .sarif import parse_sarif
 
 logger = logging.getLogger(__name__)
-
-RULE_SEVERITY_LINE = re.compile(
-    r"^sg: entity\|rule\|(?P<id>.+): finalSeverity=(?P<severity>\w+)$", re.MULTILINE
-)
-FILE_RULES_LINE = re.compile(
-    r"^sg: entity\|file\|(?P<path>.+): language=[^,]+,appliedRuleCount=(?P<count>\d+)$",
-    re.MULTILINE,
-)
-FILE_SUMMARY_LINE = re.compile(r"^sg: summary\|file: ", re.MULTILINE)
 
 
 class ToolNotFoundError(Exception):
@@ -138,16 +129,6 @@ def run_sarif_scan(
     )
 
 
-def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionOutcome:
-    """Parse `ast-grep scan --inspect entity` stderr into rule severities by ID."""
-    if completed.returncode:
-        return EngineError(messages=[completed.stderr.strip()])
-    return {
-        match["id"]: match["severity"].lower()
-        for match in RULE_SEVERITY_LINE.finditer(completed.stderr)
-    }
-
-
 def run_inspection(
     *, root: Path, sgconfig: Path, enable_all: bool
 ) -> InspectionOutcome:
@@ -167,22 +148,6 @@ def run_inspection(
             root=root,
         )
     return parse_inspection(completed)
-
-
-def parse_file_inspection(
-    completed: subprocess.CompletedProcess[str],
-) -> set[Path] | EngineError:
-    """Parse `ast-grep scan --inspect entity` stderr into the files a rule applies to.
-
-    A scan with findings exits nonzero, so success is the file summary line.
-    """
-    if FILE_SUMMARY_LINE.search(completed.stderr) is None:
-        return EngineError(messages=[completed.stderr.strip()])
-    return {
-        Path(match["path"])
-        for match in FILE_RULES_LINE.finditer(completed.stderr)
-        if int(match["count"])
-    }
 
 
 def run_file_inspection(

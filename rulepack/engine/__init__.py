@@ -1,4 +1,5 @@
 from .findings import INVALID_STREAM_MESSAGE, parse_json_stream
+from .inspection import parse_file_inspection, parse_inspection
 from .outcome import (
     EngineError,
     Finding,
@@ -10,8 +11,6 @@ from .outcome import (
 from .run import (
     ToolNotFoundError,
     find_tool,
-    parse_file_inspection,
-    parse_inspection,
     run_file_inspection,
     run_inspection,
     run_json_scan,
