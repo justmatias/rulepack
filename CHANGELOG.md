@@ -2,6 +2,89 @@
 
 <!-- version list -->
 
+## v0.47.0 (2026-12-19)
+
+### Bug Fixes
+
+- **engine**: End ast-grep options before inspected file paths
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **engine**: Keep every file when --inspect file lines change format
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **lint**: Clear stale SARIF before config open fails
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Keep files ast-grep maps beyond their extension
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Pass ast-grep relative paths when inspecting files
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Build System
+
+- **deps**: Cap ast-grep-cli below 0.52 ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Continuous Integration
+
+- **deps**: Update uv requirements only when a release falls outside
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Features
+
+- **config**: Remove [scan].extensions ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Performance Improvements
+
+- **hook**: Lint in the hook process instead of a worker
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Refactoring
+
+- **config**: Drop [scan].extensions removal tombstone
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **engine**: Parse --inspect lines by key instead of regex
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **engine**: Trust the ast-grep --inspect trace format
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **hook**: Set the hook's log level once instead of per scan
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Ask ast-grep which targeted files a rule applies to
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Let ast-grep decide which targeted files to scan
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Simplify the rule-language extension filter
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Testing
+
+- **hook**: Prove post-edit skips the worker for non-matching files
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+
 ## v0.46.0 (2026-12-19)
 
 ### Chores
