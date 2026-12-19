@@ -6,7 +6,6 @@ from rulepack.sgconfig import CustomLanguage, Sgconfig
 from .selection import RuleSelection
 
 # ast-grep 0.51 aliases and undotted extensions; update with a minor bump.
-
 _LANGUAGE_EXTENSIONS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (
         ("bash",),
@@ -57,18 +56,19 @@ _LANGUAGE_EXTENSIONS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (("zig",), ("zig",)),
 )
 
-_BUILTIN: dict[str, frozenset[str]] = {
-    alias: frozenset(f".{extension}" for extension in extensions)
-    for aliases, extensions in _LANGUAGE_EXTENSIONS
-    for alias in aliases
-}
-
 
 def _dotted(extensions: Iterable[str]) -> frozenset[str]:
     return frozenset(
         extension if extension.startswith(".") else f".{extension}"
         for extension in extensions
     )
+
+
+_BUILTIN: dict[str, frozenset[str]] = {
+    alias: _dotted(extensions)
+    for aliases, extensions in _LANGUAGE_EXTENSIONS
+    for alias in aliases
+}
 
 
 def _extensions_for_language(
@@ -120,16 +120,15 @@ def rule_file_extensions(
     unknown, so callers keep every targeted file.
     """
     custom = None if sgconfig is None else sgconfig.custom_languages
+    languages = list(_active_languages(selection))
+    if not languages:
+        return None
     extensions: set[str] = set()
-    saw_language = False
-    for language in _active_languages(selection):
-        saw_language = True
+    for language in languages:
         mapped = _extensions_for_language(language, custom)
         if mapped is None:
             return None
         extensions |= mapped
-    if not saw_language:
-        return None
     return frozenset(extensions)
 
 

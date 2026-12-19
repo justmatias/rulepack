@@ -38,23 +38,29 @@ class GeneratedSgconfig(StrictModel):
     )
 
 
+_FILE_EXTENSIONS_DESCRIPTION = (
+    "Extensions targeted scans keep for the active rules, or "
+    "None when a rule language is unknown."
+)
+
+
 class SgconfigPlan(StrictModel):
     selection: RuleSelection
     source: GeneratedSgconfig | Path | None = Field(
         description="The temporary config to write, else the repo's sgconfig as is."
     )
     file_extensions: frozenset[str] | None = Field(
-        description="Extensions targeted scans keep for the active rules, or "
-        "None when a rule language is unknown."
+        description=_FILE_EXTENSIONS_DESCRIPTION
     )
 
 
 class OpenedSgconfig(StrictModel):
-    path: Path | None
+    path: Path | None = Field(
+        description="The ast-grep config to run; None when there are no checks."
+    )
     selection: RuleSelection
     file_extensions: frozenset[str] | None = Field(
-        description="Extensions targeted scans keep for the active rules, or "
-        "None when a rule language is unknown."
+        description=_FILE_EXTENSIONS_DESCRIPTION
     )
 
 
