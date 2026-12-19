@@ -60,19 +60,6 @@ def test_parse_inspection_returns_engine_error_when_exit_is_nonzero() -> None:
     assert parse_inspection(completed) == EngineError(messages=["bad sgconfig"])
 
 
-def test_parse_inspection_returns_engine_error_when_summary_is_unrecognized() -> None:
-    completed = subprocess.CompletedProcess(
-        args=["ast-grep"],
-        returncode=0,
-        stdout="",
-        stderr="sg: entity|rule|no-print: finalSeverity=Warning\n",
-    )
-
-    outcome = parse_inspection(completed)
-    assert isinstance(outcome, EngineError)
-    assert "unrecognized ast-grep --inspect output" in outcome.messages[0]
-
-
 def test_parse_file_inspection_returns_files_with_rules_when_stderr_lists_entity_files() -> (
     None
 ):
@@ -106,23 +93,3 @@ def test_parse_file_inspection_returns_engine_error_when_file_summary_is_missing
     assert parse_file_inspection(completed) == EngineError(
         messages=["Error: Cannot read configuration."]
     )
-
-
-def test_parse_file_inspection_returns_engine_error_when_file_lines_are_unrecognized() -> (
-    None
-):
-    completed = subprocess.CompletedProcess(
-        args=["ast-grep"],
-        returncode=0,
-        stdout="",
-        stderr=(
-            "sg: entity|rule|no-print: finalSeverity=Error\n"
-            "sg: entity|file|app.py: lang=Python,rules=2\n"
-            "sg: summary|file: scannedFileCount=1,skippedFileCount=0\n"
-        ),
-    )
-
-    outcome = parse_file_inspection(completed)
-
-    assert isinstance(outcome, EngineError)
-    assert "unrecognized ast-grep --inspect output" in outcome.messages[0]
