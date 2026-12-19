@@ -9,9 +9,11 @@ authors = [
   { name = "Matias Gimenez", email = "matiasgimenez.dev@gmail.com" },
 ]
 requires-python = ">=3.12"
-# ast-grep ships with the CLI, so `rulepack lint` works in any repo.
+# ast-grep ships with the CLI, so `rulepack lint` works in any repo. The upper
+# bound holds back ast-grep minor releases until the tests pass on them, since
+# rulepack parses its `--inspect` trace text.
 dependencies = [
-    "ast-grep-cli>=0.51.1",
+    "ast-grep-cli>=0.51.1,<0.52",
     "pydantic>=2",
     "pydantic-settings>=2.16.4",
     "pyyaml>=6",
