@@ -1,4 +1,5 @@
 import logging
+import os
 import re
 import shutil
 import subprocess
@@ -47,12 +48,18 @@ def find_tool(name: str) -> str:
     )
 
 
+def _build_tool_environment() -> dict[str, str]:
+    """Windows needs VCRUNTIME140.dll from the interpreter prefix on the child PATH."""
+    return {**os.environ, "PATH": f"{sys.base_prefix}{os.pathsep}{os.environ['PATH']}"}
+
+
 def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[str]:
     logger.debug("run: %s", " ".join(command))
     try:
         return subprocess.run(
             command,
             cwd=root,
+            env=_build_tool_environment(),
             capture_output=True,
             text=True,
             encoding="utf-8",
@@ -136,7 +143,10 @@ def run_sarif_scan(
 def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionOutcome:
     """Parse `ast-grep scan --inspect entity` stderr into rule severities by ID."""
     if completed.returncode:
-        return EngineError(messages=[completed.stderr.strip()])
+        message = completed.stderr.strip() or (
+            f"ast-grep exited with code {completed.returncode}"
+        )
+        return EngineError(messages=[message])
     severities = {
         match["id"]: match["severity"].lower()
         for match in RULE_SEVERITY_LINE.finditer(completed.stderr)

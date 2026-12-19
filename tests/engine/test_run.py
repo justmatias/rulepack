@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.engine import EngineError, find_tool, parse_inspection
+from rulepack.engine.run import run_tool
 
 
 def test_find_tool_returns_bundled_ast_grep_when_it_is_installed() -> None:
@@ -53,6 +54,34 @@ def test_parse_inspection_returns_engine_error_when_exit_is_nonzero() -> None:
     )
 
     assert parse_inspection(completed) == EngineError(messages=["bad sgconfig"])
+
+
+def test_parse_inspection_names_the_tool_and_exit_code_when_stderr_is_empty() -> None:
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=3221225781,
+        stdout="",
+        stderr="\n",
+    )
+
+    assert parse_inspection(completed) == EngineError(
+        messages=["ast-grep exited with code 3221225781"]
+    )
+
+
+@pytest.mark.skipif(
+    sys.platform != "win32",
+    reason="VCRUNTIME140.dll is a Windows loader dependency",
+)
+@pytest.mark.usefixtures("_limit_path_to_system32")
+def test_run_tool_starts_bundled_ast_grep_when_system32_lacks_the_runtime(
+    tmp_path: Path,
+) -> None:
+    completed = run_tool(command=[find_tool("ast-grep"), "--version"], root=tmp_path)
+
+    assert completed.returncode == 0
+    assert completed.stdout.startswith("ast-grep ")
+    assert completed.stderr == ""
 
 
 def test_parse_inspection_returns_engine_error_when_summary_is_unrecognized() -> None:

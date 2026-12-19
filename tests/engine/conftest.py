@@ -1,4 +1,6 @@
+import os
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -65,3 +67,9 @@ def stream_match_missing_a_field(
     line, missing_field = request.param
     completed = subprocess.CompletedProcess(["ast-grep"], 0, line + "\n", "")
     return completed, missing_field
+
+
+@pytest.fixture
+def _limit_path_to_system32(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Leave PATH without the interpreter prefix, where VCRUNTIME140.dll is not."""
+    monkeypatch.setenv("PATH", str(Path(os.environ["SYSTEMROOT"]) / "System32"))
