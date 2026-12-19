@@ -5,6 +5,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
+import yaml
 from pydantic import BaseModel, Field
 
 from rulepack.config import (
@@ -15,6 +16,7 @@ from rulepack.config import (
     find_user_rules,
     resolve_config,
 )
+from rulepack.engine import ToolNotFoundError
 from rulepack.errors import OperationalError
 from rulepack.lint import StepResult, select_files
 from rulepack.rules import keep_targeted_files, open_lint_sgconfig
@@ -181,7 +183,7 @@ class HookRunner(BaseModel):
                         config=config, user_rules=find_user_rules()
                     ) as opened:
                         files = keep_targeted_files(files, opened.file_extensions)
-                except OperationalError:
+                except (OperationalError, yaml.YAMLError, OSError, ToolNotFoundError):
                     # Leave the files selected so the worker reports the error.
                     pass
             if not files:

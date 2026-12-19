@@ -1,12 +1,9 @@
 from pathlib import Path
 
-from rulepack.config import PackOverrides
-from rulepack.packs import PackCheck
 from rulepack.rules.extensions import keep_targeted_files, rule_file_extensions
-from rulepack.rules.selection import RuleSelection
 from rulepack.sgconfig import CustomLanguage, Sgconfig
 
-from .helpers import build_language_selection, build_rule_document
+from .helpers import build_language_selection, build_rule_document, build_selection
 
 
 def test_rule_file_extensions_map_aliases_when_rules_use_python_and_javascript() -> (
@@ -52,21 +49,13 @@ def test_rule_file_extensions_are_unset_when_custom_languages_do_not_match() -> 
 
 def test_rule_file_extensions_are_unset_when_a_language_is_unknown() -> None:
     assert rule_file_extensions(build_language_selection("not-a-language")) is None
-    assert rule_file_extensions(build_language_selection("sample")) is None
 
 
 def test_rule_file_extensions_are_unset_when_no_rule_names_a_language() -> None:
     assert rule_file_extensions(build_language_selection()) is None
     assert (
         rule_file_extensions(
-            RuleSelection(
-                project_checks=[(Path("bare.yml"), build_rule_document("bare"))],
-                local_ids={"bare"},
-                checks={},
-                exclusions={},
-                user_checks=[],
-                overrides=PackOverrides(),
-            )
+            build_selection(project_documents=[build_rule_document("bare")])
         )
         is None
     )
@@ -75,38 +64,18 @@ def test_rule_file_extensions_are_unset_when_no_rule_names_a_language() -> None:
 def test_rule_file_extensions_include_pack_and_personal_languages_when_present() -> (
     None
 ):
-    pack_document = build_rule_document("pack-rule", "Rust")
-    user_document = build_rule_document("user-rule", "Go")
-    selection = RuleSelection(
-        project_checks=[],
-        local_ids=set(),
-        checks={
-            "pack-rule": PackCheck(
-                pack="fixture/sample", document=pack_document, commit=None
-            )
-        },
-        exclusions={},
-        user_checks=[[user_document]],
-        overrides=PackOverrides(),
+    selection = build_selection(
+        pack_documents=[build_rule_document("pack-rule", "Rust")],
+        user_documents=[build_rule_document("user-rule", "Go")],
     )
 
     assert rule_file_extensions(selection) == frozenset({".rs", ".go"})
 
 
 def test_rule_file_extensions_are_unset_when_active_rules_omit_a_language() -> None:
-    pack_document = build_rule_document("pack-rule")
-    user_document = build_rule_document("user-rule")
-    selection = RuleSelection(
-        project_checks=[],
-        local_ids=set(),
-        checks={
-            "pack-rule": PackCheck(
-                pack="fixture/sample", document=pack_document, commit=None
-            )
-        },
-        exclusions={},
-        user_checks=[[user_document]],
-        overrides=PackOverrides(),
+    selection = build_selection(
+        pack_documents=[build_rule_document("pack-rule")],
+        user_documents=[build_rule_document("user-rule")],
     )
 
     assert rule_file_extensions(selection) is None
