@@ -1,7 +1,20 @@
 import tomllib
 from pathlib import Path
 
+import pytest
 from pydantic import BaseModel, Field
+
+
+def deny_replace(monkeypatch: pytest.MonkeyPatch, destination: str) -> None:
+    """Make `Path.replace` fail when it targets `destination`, to interrupt a write."""
+    replace = Path.replace
+
+    def deny(self: Path, target: Path) -> Path:
+        if Path(target).name == destination:
+            raise PermissionError("rename denied")
+        return replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", deny)
 
 
 class UnbuildablePack(BaseModel):
