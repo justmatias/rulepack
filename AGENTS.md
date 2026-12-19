@@ -20,7 +20,7 @@ A reviewer checks these in every pull request. No linter enforces them yet.
 
 - **Reuse test setup.** Before writing setup in a test, look for a fixture in `tests/conftest.py` or the `conftest.py` of the test's package, and use it. Why: a copied setup drifts from the original, and a reviewer found one copy in #252.
 - **Assert the state before and after a change.** A test that changes state asserts the state before the action and the state after it. Why: checking only the exit code passes even when nothing changed.
-- **Build packs in one place.** Build packs through `build_packs`, which both pack selection and source lint use, and do not add a new loop that calls `build_pack`. Why: a second loop drifts from the first, which is how `validate_pack_selection` came to skip checks that `lint` enforces (#247).
+- **Build packs in one place.** Build packs through `build_packs`, which both pack selection and source lint use, and do not add a new loop that calls `build_pack`. Why: a second loop drifts from the first, which is how `validate_pack_selection` came to skip checks that `lint` enforces (#247). The `single-pack-builder` check in `lint/rules/` enforces this.
 - **Model data with pydantic.** Use `pydantic.BaseModel` for data models. Why: a model validates its fields and gives them a JSON schema.
 - **Keep unit tests off the network.** Use a fake or a local fixture instead. Why: network tests flake and slow the suite.
 - **Delete a test that cannot fail.** A test that only asserts a mock it configured proves nothing. Why: it gives false confidence in the code.

@@ -1,0 +1,29 @@
+id: single-pack-builder
+language: python
+severity: error
+message: Build packs through SourceCatalog.build_packs, not with a direct build_pack call
+note: |
+  build_packs is the one place that builds packs for both pack selection and
+  source lint; a second loop drifts from the first (#247). Add your case to
+  build_packs instead of calling build_pack elsewhere.
+files:
+  - "rulepack/packs/**/*.py"
+rule:
+  all:
+    - any:
+        - pattern: $RECV.build_pack($$$ARGS)
+        - pattern: build_pack($$$ARGS)
+    - not:
+        all:
+          - inside:
+              kind: function_definition
+              stopBy: end
+              has:
+                field: name
+                regex: ^build_packs$
+          - inside:
+              kind: class_definition
+              stopBy: end
+              has:
+                field: name
+                regex: ^SourceCatalog$

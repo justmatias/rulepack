@@ -1,0 +1,49 @@
+id: single-pack-builder
+valid:
+  # The authorized call: inside SourceCatalog.build_packs.
+  - |
+    class SourceCatalog:
+        def build_packs(self):
+            packs = []
+            for reference in references:
+                packs.append(self.build_pack(reference=reference, commit=commit))
+            return packs
+  # No build_pack call at all.
+  - |
+    class SourceCatalog:
+        def describe(self):
+            return summarize(pack=1)
+  # A different method with a similar name is not a call to build_pack.
+  - |
+    def build_pack_check_body(self, check_id):
+        return {"id": check_id}
+invalid:
+  # A direct call elsewhere.
+  - |
+    def helper(catalog):
+        catalog.build_pack(reference=reference, commit=commit)
+  # A second loop in another method of the same class.
+  - |
+    class SourceCatalog:
+        def build_packs(self):
+            packs.append(self.build_pack(reference=first, commit=commit))
+
+        def rebuild(self):
+            for reference in references:
+                packs.append(self.build_pack(reference=reference, commit=commit))
+  # A bare call without a receiver.
+  - |
+    build_pack(reference=reference, commit=commit)
+  # A harmless variable rename still matches.
+  - |
+    def helper(cat):
+        result = cat.build_pack(reference=reference, commit=commit)
+  # Name collision: an unrelated class with a build_packs method.
+  - |
+    class OtherCatalog:
+        def build_packs(self):
+            return self.build_pack(reference=reference, commit=commit)
+  # Name collision: a top-level function named build_packs.
+  - |
+    def build_packs(catalog):
+        return catalog.build_pack(reference=reference, commit=commit)
