@@ -2,6 +2,34 @@
 
 <!-- version list -->
 
+## v0.46.0 (2026-12-19)
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#564](https://github.com/justmatias/rulepack/pull/564),
+  [`ec90e9d`](https://github.com/justmatias/rulepack/commit/ec90e9d0f92292b2f9a66e8f742b625bcbc14fa6))
+
+### Features
+
+- **lint**: Enforce a single pack builder with a local ast-grep rule
+  ([#565](https://github.com/justmatias/rulepack/pull/565),
+  [`35ee558`](https://github.com/justmatias/rulepack/commit/35ee55877a141a0486f4144a0fd3837505891f05))
+
+### Testing
+
+- **hook**: Apply hook target files through action fixtures
+  ([#564](https://github.com/justmatias/rulepack/pull/564),
+  [`ec90e9d`](https://github.com/justmatias/rulepack/commit/ec90e9d0f92292b2f9a66e8f742b625bcbc14fa6))
+
+- **hook**: Write the two-warning target through an action fixture
+  ([#564](https://github.com/justmatias/rulepack/pull/564),
+  [`ec90e9d`](https://github.com/justmatias/rulepack/commit/ec90e9d0f92292b2f9a66e8f742b625bcbc14fa6))
+
+- **hook**: Write the violating target through an action fixture
+  ([#564](https://github.com/justmatias/rulepack/pull/564),
+  [`ec90e9d`](https://github.com/justmatias/rulepack/commit/ec90e9d0f92292b2f9a66e8f742b625bcbc14fa6))
+
+
 ## v0.45.0 (2026-12-19)
 
 ### Documentation

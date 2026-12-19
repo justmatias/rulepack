@@ -1,0 +1,53 @@
+id: no-direct-build-pack
+valid:
+  # The authorized call: the batch builder's own loop.
+  - |
+    class SourceCatalog:
+        def build_packs(self, *, references, commit=None):
+            packs = []
+            for reference in self.expand_references(references):
+                packs.append(self.build_pack(reference=reference, commit=commit))
+            return packs
+  # A harmless variable rename must not flip the verdict; this guards a future
+  # pattern that pins argument text instead of the call shape.
+  - |
+    class SourceCatalog:
+        def build_packs(self, *, references, commit=None):
+            packs = []
+            for item in self.expand_references(references):
+                packs.append(self.build_pack(reference=item, commit=commit))
+            return packs
+  # The batch builder itself and whole-node method names stay quiet.
+  - built = catalog.build_packs(references=references)
+  - body = selection.build_pack_check_body(check_id)
+invalid:
+  # A direct call elsewhere, under any receiver name.
+  - |
+    def build_one(catalog, reference):
+        return catalog.build_pack(reference=reference)
+  # A second build loop outside the batch builder (#247).
+  - |
+    def validate_selection(catalog, references):
+        packs = []
+        for reference in catalog.expand_references(references):
+            packs.append(catalog.build_pack(reference=reference))
+        return packs
+  # Inside SourceCatalog but outside the batch builder is still a bypass.
+  - |
+    class SourceCatalog:
+        def one(self, reference):
+            return self.build_pack(reference=reference)
+  # The prototype exempted any function named build_packs; this one is unrelated.
+  - |
+    def build_packs(catalog):
+        return catalog.build_pack(reference=reference)
+  # So did an unrelated class's own build_packs method.
+  - |
+    class Shipper:
+        def build_packs(self, boxes):
+            return [self.build_pack(box) for box in boxes]
+  # Limitation: the rule matches the method name on any receiver, so an
+  # unrelated class with a build_pack method is flagged too.
+  - |
+    def send(box):
+        return box.build_pack(contents)
