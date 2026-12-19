@@ -104,19 +104,21 @@ def test_post_edit_preserves_session_state_when_scan_times_out(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook_with_short_budget: Callable[..., subprocess.CompletedProcess[str]],
     run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
-    append_sandbox_config: Callable[[str], None],
 ) -> None:
     first = run_session_post_edit(session_id="timeout", file_path="a.py")
     assert first.returncode == 2
 
-    original_config = (lint_sandbox / ".rulepack.toml").read_text(encoding="utf-8")
-    append_sandbox_config("[hooks]\ntimeout = 0.000001\n")
-    timed_out = run_session_post_edit(session_id="timeout", file_path="a.py")
+    timed_out = run_hook_with_short_budget(
+        repository=lint_sandbox,
+        min_severity="warning",
+        session_id="timeout",
+        tool_input={"file_path": "a.py"},
+    )
     assert timed_out.returncode == 0
     assert "timed out" in timed_out.stderr
 
-    (lint_sandbox / ".rulepack.toml").write_text(original_config, encoding="utf-8")
     stop = run_hook(repository=lint_sandbox, event="stop", session_id="timeout")
     assert "a.py" not in stop.stderr
 

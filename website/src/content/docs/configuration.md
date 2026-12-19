@@ -66,14 +66,9 @@ By default the scan covers the whole repo, hidden folders included, and respects
 rulepack lint --changed --base-ref origin/develop
 ```
 
-## Tune agent hooks
+## Agent hooks
 
-```toml
-[hooks]
-timeout = 10.0   # seconds a hook may run before it lets the agent continue
-```
-
-See [agent hooks](/agent-hooks/).
+Hooks use a fixed 10-second budget so they can stop, report partial results and exit before the agent's own hook timeout. Keep the agent's hook timeout above 10 seconds. See [agent hooks](/agent-hooks/).
 
 ## See the resolved config
 

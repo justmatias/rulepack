@@ -30,10 +30,6 @@ class ScanSettings(StrictModel):
     extensions: list[str] | None = None
 
 
-class HookSettings(StrictModel):
-    timeout: float = Field(default=10.0, gt=0, allow_inf_nan=False)
-
-
 class GitSource(StrictModel):
     """Packs from a git repo at a branch, tag or commit."""
 
@@ -116,7 +112,6 @@ class ProjectConfig(StrictModel):
     sources: dict[str, PackSource] = {}
     pack_overrides: PackOverrides = PackOverrides()
     scan: ScanSettings = ScanSettings()
-    hooks: HookSettings = HookSettings()
 
     @model_validator(mode="before")
     @classmethod

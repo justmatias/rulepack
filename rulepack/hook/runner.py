@@ -30,6 +30,8 @@ from .policy import filter_scan_result
 from .session import HookScan, HookSession
 
 DEFAULT_MIN_SEVERITY: dict[str, Severity] = {"post-edit": "error", "stop": "warning"}
+# Below Antigravity and Cursor defaults (~30s); Claude Code and Codex default to 600s.
+HOOK_TIMEOUT = 10.0
 
 
 def run_lint(*, root: Path, arguments: list[str], timeout: float) -> HookScan:
@@ -131,11 +133,10 @@ class HookRunner(BaseModel):
         session: str,
     ) -> ProjectScan:
         min_severity = self.min_severity or DEFAULT_MIN_SEVERITY[self.event]
-        budget = config.values.hooks.timeout
-        deadline = self.started + budget
+        deadline = self.started + HOOK_TIMEOUT
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise subprocess.TimeoutExpired("rulepack lint", budget)
+            raise subprocess.TimeoutExpired("rulepack lint", HOOK_TIMEOUT)
         scan = run_lint(root=config.root, arguments=arguments, timeout=remaining)
         if not session.strip() or scan.skipped or scan.has_engine_error():
             return ProjectScan(scan=filter_scan_result(scan, min_severity=min_severity))

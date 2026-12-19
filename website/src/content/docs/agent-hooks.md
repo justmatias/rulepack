@@ -106,7 +106,7 @@ Stop requests one correction with `{"decision":"continue","reason":"..."}` for n
 ## When hooks run
 
 - Hooks run when the project has a `.rulepack.toml` or you have personal rules. To stop hooks, remove the hook entry from the agent's hook settings.
-- Hooks read pack sources from the cache. If a locked commit is missing, the hook fetches it within the `[hooks] timeout` budget (10 seconds by default). Run `rulepack packs lock` once after cloning to fill the cache up front.
+- Hooks read pack sources from the cache. If a locked commit is missing, the hook fetches it within a fixed 10-second budget (below the supported agents' default hook timeouts). Keep the agent's hook timeout above 10 seconds. Run `rulepack packs lock` once after cloning to fill the cache up front.
 
 The following table applies to Claude Code, Codex and Cursor. See [Antigravity](#antigravity) for its JSON responses.
 
