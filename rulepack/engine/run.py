@@ -163,6 +163,7 @@ def run_file_inspection(
             "--inspect",
             "entity",
             "--json=stream",
+            "--",
             *[str(path) for path in files],
         ],
         root=root,
