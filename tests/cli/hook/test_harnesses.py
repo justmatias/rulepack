@@ -12,6 +12,7 @@ from .helpers import (
 )
 
 
+@pytest.mark.usefixtures("_write_violating_target")
 def test_edit_and_stop_share_history_when_session_matches(
     *,
     violating_target: Path,
@@ -42,7 +43,7 @@ def test_edit_and_stop_share_history_when_session_matches(
     assert "sample-error" in harness_case.read_stop_report(fresh)
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_stop_reports_finding_when_cursor_edit_is_after_file_edit(
     *,
     lint_sandbox: Path,
@@ -63,7 +64,7 @@ def test_stop_reports_finding_when_cursor_edit_is_after_file_edit(
     assert "sample-error" in read_cursor_followup(stop)
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_stop_returns_followup_when_cursor_event_name_is_absent(
     *,
     lint_sandbox: Path,

@@ -145,10 +145,13 @@ def bare_except_source() -> str:
 
 
 @pytest.fixture
-def violating_target(lint_sandbox: Path, bare_except_source: str) -> Path:
-    target = lint_sandbox / "target.py"
-    target.write_text(bare_except_source, encoding="utf-8")
-    return target
+def violating_target(lint_sandbox: Path) -> Path:
+    return lint_sandbox / "target.py"
+
+
+@pytest.fixture
+def _write_violating_target(violating_target: Path, bare_except_source: str) -> None:
+    violating_target.write_text(bare_except_source, encoding="utf-8")
 
 
 @pytest.fixture
@@ -263,9 +266,12 @@ def _write_sample_eval_rule(lint_sandbox: Path) -> None:
 
 @pytest.fixture
 def two_warning_target(lint_sandbox: Path) -> Path:
-    target = lint_sandbox / "target.py"
-    target.write_text("print(1)\nprint(2)\n", encoding="utf-8")
-    return target
+    return lint_sandbox / "target.py"
+
+
+@pytest.fixture
+def _write_two_warning_target(two_warning_target: Path) -> None:
+    two_warning_target.write_text("print(1)\nprint(2)\n", encoding="utf-8")
 
 
 @pytest.fixture
@@ -377,6 +383,7 @@ def antigravity_tool(request: pytest.FixtureRequest) -> str:
 def antigravity_edit(
     *,
     violating_target: Path,
+    _write_violating_target: None,  # pylint: disable=unused-argument  # file exists first
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
     antigravity_tool: str,
 ) -> subprocess.CompletedProcess[str]:

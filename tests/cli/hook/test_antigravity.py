@@ -40,7 +40,7 @@ def test_reports_only_to_new_conversation_when_edit_already_reported(
     assert response.reason and "sample-error" in response.reason
 
 
-@pytest.mark.usefixtures("violating_target", "_write_broken_rule")
+@pytest.mark.usefixtures("_write_violating_target", "_write_broken_rule")
 def test_allows_stop_when_rule_is_broken(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -48,7 +48,7 @@ def test_allows_stop_when_rule_is_broken(
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_allows_stop_when_continuation_is_active(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:

@@ -53,6 +53,7 @@ def test_post_edit_and_stop_deduplicate_when_findings_change_across_edits(
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
 
 
+@pytest.mark.usefixtures("_write_two_warning_target")
 def test_post_edit_suppresses_repeats_when_lines_shift_or_occurrences_repeat(
     *,
     run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
@@ -123,7 +124,7 @@ def test_post_edit_preserves_session_state_when_scan_times_out(
     assert "a.py" not in stop.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_repeats_findings_when_session_id_is_missing(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -160,7 +161,7 @@ def test_stop_stays_quiet_when_concurrent_edits_report_both_files(
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
 
 
-@pytest.mark.usefixtures("two_warning_target")
+@pytest.mark.usefixtures("_write_two_warning_target")
 def test_stop_preserves_history_when_post_edit_filters_warnings(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -177,7 +178,7 @@ def test_stop_preserves_history_when_post_edit_filters_warnings(
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
 
 
-@pytest.mark.usefixtures("violating_target", "_block_session_lock")
+@pytest.mark.usefixtures("_write_violating_target", "_block_session_lock")
 def test_hook_warns_when_session_lock_cannot_open(
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],

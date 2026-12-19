@@ -10,7 +10,7 @@ from tests import point_origin_head_at, run_git
 from .helpers import QUIET
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_stop_reports_finding_when_changed_file_violates_rule(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -20,7 +20,7 @@ def test_stop_reports_finding_when_changed_file_violates_rule(
     assert "sample-error" in result.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_stop_is_silent_when_session_already_reported_findings(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -31,7 +31,7 @@ def test_stop_is_silent_when_session_already_reported_findings(
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_stop_is_silent_when_repository_has_no_config(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -76,6 +76,7 @@ def test_stop_compares_against_the_remote_default_branch_when_origin_head_is_set
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
 
+@pytest.mark.usefixtures("_write_violating_target")
 def test_stop_reports_a_finding_again_when_it_returns_after_a_fix(
     *,
     lint_sandbox: Path,

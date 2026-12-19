@@ -134,7 +134,7 @@ def test_pack_severity_override_defers_rule_when_downgraded_to_warning(
     assert "sample-error" in stop.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_personal_rules_follow_hook_thresholds_when_project_has_no_config(
     *,
     lint_sandbox: Path,
@@ -170,7 +170,7 @@ def test_personal_rules_follow_hook_thresholds_when_project_has_no_config(
     assert "personal-warning" not in full_stop.stderr
 
 
-@pytest.mark.usefixtures("_write_broken_rule")
+@pytest.mark.usefixtures("_write_violating_target", "_write_broken_rule")
 def test_stop_reports_the_ast_grep_error_when_a_rule_is_broken(
     *,
     lint_sandbox: Path,
@@ -184,7 +184,7 @@ def test_stop_reports_the_ast_grep_error_when_a_rule_is_broken(
     assert "broken.yml" in result.stderr
 
 
-@pytest.mark.usefixtures("_write_info_and_hint_rules")
+@pytest.mark.usefixtures("_write_violating_target", "_write_info_and_hint_rules")
 def test_stop_clears_marker_when_only_filtered_findings_remain(
     *,
     lint_sandbox: Path,

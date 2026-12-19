@@ -34,7 +34,7 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
     )
 
 
-@pytest.mark.usefixtures("_enable_timings")
+@pytest.mark.usefixtures("_write_violating_target", "_enable_timings")
 def test_post_edit_preserves_findings_when_timings_are_enabled(
     violating_target: Path,
     run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
@@ -54,7 +54,7 @@ def test_post_edit_preserves_findings_when_timings_are_enabled(
     ] == [expected_finding]
 
 
-@pytest.mark.usefixtures("_enable_timings")
+@pytest.mark.usefixtures("_write_violating_target", "_enable_timings")
 def test_post_edit_reports_all_phases_when_timings_are_enabled(
     violating_target: Path,
     run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
@@ -75,7 +75,7 @@ def test_post_edit_reports_all_phases_when_timings_are_enabled(
     assert all(float(milliseconds) >= 0 for _, milliseconds in timings)
 
 
-@pytest.mark.usefixtures("_unset_timings")
+@pytest.mark.usefixtures("_write_violating_target", "_unset_timings")
 def test_post_edit_omits_timing_phases_when_timings_are_unset(
     violating_target: Path,
     run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
@@ -139,6 +139,7 @@ def test_post_edit_checks_only_edited_file_when_other_file_has_exception(
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
 
+@pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_is_silent_when_repository_has_no_config(
     *,
     lint_sandbox: Path,
@@ -161,7 +162,7 @@ def test_post_edit_is_silent_when_file_is_not_scanned(
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_warns_when_time_budget_expires(
     *,
     lint_sandbox: Path,
@@ -175,7 +176,7 @@ def test_post_edit_warns_when_time_budget_expires(
     assert "timed out" in result.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_warns_when_payload_is_malformed(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -187,6 +188,7 @@ def test_post_edit_warns_when_payload_is_malformed(
     assert "validation error" in result.stderr
 
 
+@pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_reports_finding_when_cursor_supplies_workspace_root(
     *,
     lint_sandbox: Path,
@@ -205,7 +207,7 @@ def test_post_edit_reports_finding_when_cursor_supplies_workspace_root(
     assert "sample-error" in result.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_uses_installed_cli_when_repo_has_matching_module(
     lint_sandbox: Path, run_post_edit: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -271,7 +273,7 @@ def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
     assert "context.py" not in result.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_is_silent_when_codex_patch_only_deletes_files(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -287,7 +289,7 @@ def test_post_edit_is_silent_when_codex_patch_only_deletes_files(
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_reports_finding_when_codex_patch_header_has_padding(
     *,
     lint_sandbox: Path,
@@ -310,7 +312,7 @@ def test_post_edit_reports_finding_when_codex_patch_header_has_padding(
     assert "Lines 3:1-4:10." in result.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_warns_when_lint_cannot_run(
     *,
     lint_sandbox: Path,
@@ -330,7 +332,7 @@ def test_post_edit_warns_when_lint_cannot_run(
     assert "has no packs.toml" in result.stderr
 
 
-@pytest.mark.usefixtures("violating_target", "_write_broken_rule")
+@pytest.mark.usefixtures("_write_violating_target", "_write_broken_rule")
 def test_post_edit_reports_the_ast_grep_error_when_a_rule_is_broken(
     run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
