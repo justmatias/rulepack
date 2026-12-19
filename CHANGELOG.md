@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.45.0 (2026-12-19)
+
+### Documentation
+
+- **hooks**: Keep agent timeout above the fixed budget
+  ([#557](https://github.com/justmatias/rulepack/pull/557),
+  [`9c233e3`](https://github.com/justmatias/rulepack/commit/9c233e3192d9daabfdfba08585645b34e3bc7ed3))
+
+### Features
+
+- **hooks**: Replace [hooks].timeout with a fixed budget
+  ([#557](https://github.com/justmatias/rulepack/pull/557),
+  [`9c233e3`](https://github.com/justmatias/rulepack/commit/9c233e3192d9daabfdfba08585645b34e3bc7ed3))
+
+
 ## v0.44.0 (2026-12-18)
 
 ### Documentation
