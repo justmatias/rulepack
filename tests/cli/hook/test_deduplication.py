@@ -124,7 +124,7 @@ def test_post_edit_preserves_session_state_when_scan_times_out(
     assert "a.py" not in stop.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_repeats_findings_when_session_id_is_missing(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -178,7 +178,7 @@ def test_stop_preserves_history_when_post_edit_filters_warnings(
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
 
 
-@pytest.mark.usefixtures("violating_target", "_block_session_lock")
+@pytest.mark.usefixtures("_write_violating_target", "_block_session_lock")
 def test_hook_warns_when_session_lock_cannot_open(
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
