@@ -27,8 +27,7 @@ RULE_SUMMARY_LINE = re.compile(
     r"^sg: summary\|rule: effectiveRuleCount=(?P<count>\d+)\b", re.MULTILINE
 )
 FILE_RULES_LINE = re.compile(
-    r"^sg: entity\|file\|(?P<path>.+): language=[^,]+,appliedRuleCount=(?P<count>\d+)$",
-    re.MULTILINE,
+    r"sg: entity\|file\|(?P<path>.+): language=[^,]+,appliedRuleCount=(?P<count>\d+)"
 )
 FILE_SUMMARY_LINE = re.compile(r"^sg: summary\|file: ", re.MULTILINE)
 
@@ -184,14 +183,24 @@ def parse_file_inspection(
     """Parse `ast-grep scan --inspect entity` stderr into the files a rule applies to.
 
     A scan with findings exits nonzero, so success is the file summary line.
+    A file in no known language gets no file line, so the rule lines show
+    that the trace format is still the one parsed here.
     """
-    if FILE_SUMMARY_LINE.search(completed.stderr) is None:
-        return EngineError(messages=[completed.stderr.strip()])
-    return {
-        Path(match["path"])
-        for match in FILE_RULES_LINE.finditer(completed.stderr)
-        if int(match["count"])
-    }
+    stderr = completed.stderr
+    if FILE_SUMMARY_LINE.search(stderr) is None:
+        return EngineError(messages=[stderr.strip()])
+    file_lines = [
+        line for line in stderr.splitlines() if line.startswith("sg: entity|file|")
+    ]
+    matches = [FILE_RULES_LINE.fullmatch(line) for line in file_lines]
+    if RULE_SEVERITY_LINE.search(stderr) is None or None in matches:
+        message = (
+            "unrecognized ast-grep --inspect output: expected entity rule and "
+            "file lines; this ast-grep version may be unsupported:\n"
+            f"{stderr.strip()}"
+        )
+        return EngineError(messages=[message])
+    return {Path(match["path"]) for match in matches if match and int(match["count"])}
 
 
 def run_file_inspection(

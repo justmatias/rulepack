@@ -81,6 +81,7 @@ def test_parse_file_inspection_returns_files_with_rules_when_stderr_lists_entity
         returncode=1,
         stdout="",
         stderr=(
+            "sg: entity|rule|no-print: finalSeverity=Error\n"
             "sg: entity|file|app.py: language=Python,appliedRuleCount=2\n"
             "sg: entity|file|notes.md: language=Markdown,appliedRuleCount=0\n"
             "sg: entity|file|page.html: language=Html,appliedRuleCount=0\n"
@@ -105,3 +106,23 @@ def test_parse_file_inspection_returns_engine_error_when_file_summary_is_missing
     assert parse_file_inspection(completed) == EngineError(
         messages=["Error: Cannot read configuration."]
     )
+
+
+def test_parse_file_inspection_returns_engine_error_when_file_lines_are_unrecognized() -> (
+    None
+):
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=0,
+        stdout="",
+        stderr=(
+            "sg: entity|rule|no-print: finalSeverity=Error\n"
+            "sg: entity|file|app.py: lang=Python,rules=2\n"
+            "sg: summary|file: scannedFileCount=1,skippedFileCount=0\n"
+        ),
+    )
+
+    outcome = parse_file_inspection(completed)
+
+    assert isinstance(outcome, EngineError)
+    assert "unrecognized ast-grep --inspect output" in outcome.messages[0]
