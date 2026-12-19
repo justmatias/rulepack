@@ -33,3 +33,10 @@ def clear_selection(consumer: Path) -> None:
         config.read_text(encoding="utf-8").replace('"team/python-core"', ""),
         encoding="utf-8",
     )
+
+
+def read_selection_files(repository: Path) -> list[bytes]:
+    """The config and lock that pack selection writes, as bytes."""
+    return [
+        (repository / name).read_bytes() for name in (".rulepack.toml", "rulepack.lock")
+    ]

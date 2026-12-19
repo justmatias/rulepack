@@ -1,12 +1,14 @@
+import shutil
 import subprocess
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 import pytest
 
 from tests import write_source
 
-from .helpers import read_pin
+from .helpers import read_pin, read_selection_files
 
 
 def test_upgrade_moves_to_the_newest_stable_version_when_ref_is_a_version(
@@ -455,3 +457,36 @@ def test_upgrade_preview_matches_apply_and_preserves_files_when_pack_fails(
     assert preview.stderr == applied.stderr
     assert "missing check 'missing-check'" in applied.stderr
     assert read_project_files() == before
+
+
+def test_upgrade_reports_the_pending_changes_when_retried_after_an_interrupted_lock_write(
+    *,
+    consumer: Path,
+    publish_tag: Callable[[str], str],
+    lock_at_ref: Callable[[str], None],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    block_rename: Callable[[str], AbstractContextManager[None]],
+) -> None:
+    publish_tag("v1.0.0")
+    lock_at_ref("v1.0.0")
+    publish_tag("v2.0.0")
+    start = read_selection_files(consumer)
+    twin = shutil.copytree(consumer, consumer.with_name("twin"))
+
+    with block_rename("rulepack.lock"):
+        interrupted = run_rulepack("packs", "upgrade", working_directory=consumer)
+
+    # upgrade writes the config first, so only the config changed.
+    assert interrupted.returncode != 0
+    config, lock = read_selection_files(consumer)
+    assert config != start[0]
+    assert lock == start[1]
+    retried = run_rulepack("packs", "upgrade", working_directory=consumer)
+    expected = run_rulepack("packs", "upgrade", working_directory=twin)
+    assert retried.returncode == 0, retried.stderr
+    assert "team: v1.0.0" in retried.stdout
+    assert retried.stdout == expected.stdout
+    assert read_selection_files(consumer) == read_selection_files(twin)
+    repeated = run_rulepack("packs", "upgrade", working_directory=consumer)
+    assert repeated.stdout == "Nothing to upgrade.\n"
+    assert read_selection_files(consumer) == read_selection_files(twin)

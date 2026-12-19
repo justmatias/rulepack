@@ -1,14 +1,16 @@
 import json
+import shutil
 import subprocess
 import tomllib
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 import pytest
 
 from tests import publish_source, write_source
 
-from .helpers import UnbuildablePack
+from .helpers import UnbuildablePack, read_selection_files
 
 
 def test_round_trip_preserves_config_when_managing_pack_selection(
@@ -369,3 +371,71 @@ def test_remove_prunes_only_unused_pins_when_pack_forms_are_mixed(
     assert updated_config["packs"] == []
     assert updated_config.get("sources", {}) == {}
     assert tomllib.loads(lock_file.read_text(encoding="utf-8")) == {"sources": {}}
+
+
+def test_add_converges_when_retried_after_an_interrupted_config_write(
+    *,
+    fresh_repository: Path,
+    add_team_pack: Callable[..., subprocess.CompletedProcess[str]],
+    block_rename: Callable[[str], AbstractContextManager[None]],
+) -> None:
+    config = fresh_repository / ".rulepack.toml"
+    lock = fresh_repository / "rulepack.lock"
+    assert not config.exists()
+    assert not lock.exists()
+    twin = shutil.copytree(fresh_repository, fresh_repository.with_name("twin"))
+
+    with block_rename(config.name):
+        interrupted = add_team_pack()
+
+    # add writes the lock first, so only the lock changed.
+    assert interrupted.returncode != 0
+    assert not config.exists()
+    assert lock.exists()
+    retried = add_team_pack()
+    assert retried.returncode == 0, retried.stderr
+    expected = add_team_pack(twin)
+    assert expected.returncode == 0, expected.stderr
+    assert read_selection_files(fresh_repository) == read_selection_files(twin)
+    repeated = add_team_pack()
+    assert repeated.returncode == 0, repeated.stderr
+    assert read_selection_files(fresh_repository) == read_selection_files(twin)
+
+
+def test_remove_converges_when_retried_after_an_interrupted_lock_write(
+    *,
+    fresh_repository: Path,
+    add_team_pack: Callable[[], subprocess.CompletedProcess[str]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    block_rename: Callable[[str], AbstractContextManager[None]],
+) -> None:
+    added = add_team_pack()
+    assert added.returncode == 0, added.stderr
+    start = read_selection_files(fresh_repository)
+    twin = shutil.copytree(fresh_repository, fresh_repository.with_name("twin"))
+
+    # Removing the source's only pack makes its pin stale, so both files change.
+    with block_rename("rulepack.lock"):
+        interrupted = run_rulepack(
+            "packs", "remove", "team/python-core", working_directory=fresh_repository
+        )
+
+    # remove writes the config first, so only the config changed.
+    assert interrupted.returncode != 0
+    config, lock = read_selection_files(fresh_repository)
+    assert config != start[0]
+    assert lock == start[1]
+    retried = run_rulepack(
+        "packs", "remove", "team/python-core", working_directory=fresh_repository
+    )
+    assert retried.returncode == 0, retried.stderr
+    expected = run_rulepack(
+        "packs", "remove", "team/python-core", working_directory=twin
+    )
+    assert expected.returncode == 0, expected.stderr
+    assert read_selection_files(fresh_repository) == read_selection_files(twin)
+    repeated = run_rulepack(
+        "packs", "remove", "team/python-core", working_directory=fresh_repository
+    )
+    assert repeated.returncode == 0, repeated.stderr
+    assert read_selection_files(fresh_repository) == read_selection_files(twin)

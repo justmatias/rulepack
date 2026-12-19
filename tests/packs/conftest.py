@@ -1,6 +1,7 @@
 import subprocess
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 
 import pytest
@@ -154,6 +155,25 @@ def _patch_rename_to_fail(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Path, "replace", deny)
 
 
+@pytest.fixture
+def block_rename() -> Callable[[str], AbstractContextManager[None]]:
+    """Fail renames onto files with the given name, so that write never lands."""
+    replace = Path.replace
+
+    @contextmanager
+    def block(name: str) -> Generator[None, None, None]:
+        def deny(pending: Path, destination: Path) -> Path:
+            if Path(destination).name == name:
+                raise PermissionError("rename denied")
+            return replace(pending, destination)
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(Path, "replace", deny)
+            yield
+
+    return block
+
+
 @pytest.fixture(params=BROKEN_LISTED_PACKS)
 def broken_listed_pack(request: pytest.FixtureRequest) -> UnbuildablePack:
     """A pack the manifest lists but the source cannot build."""
@@ -166,17 +186,19 @@ def add_team_pack(
     fresh_repository: Path,
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> Callable[[], subprocess.CompletedProcess[str]]:
-    """Run `packs add team/python-core` from the published source in a fresh repo."""
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    """Run `packs add team/python-core` from the published source in a repository."""
 
-    def run() -> subprocess.CompletedProcess[str]:
+    def run(
+        repository: Path = fresh_repository,
+    ) -> subprocess.CompletedProcess[str]:
         return run_rulepack(
             "packs",
             "add",
             "team/python-core",
             "--source",
             f"team={source_url}@main",
-            working_directory=fresh_repository,
+            working_directory=repository,
         )
 
     return run
