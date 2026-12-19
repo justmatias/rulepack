@@ -1,0 +1,30 @@
+id: no-direct-build-pack
+language: python
+severity: error
+message: Build packs through SourceCatalog.build_packs so every caller shares one validation.
+note: |
+  A second build path skipped the shared validation in #247. Keep validation in
+  SourceCatalog.build_packs (#526). ast-grep cannot type-check the receiver, so
+  the rule matches the build_pack method by name on any receiver: an unrelated
+  class with a build_pack method is flagged too. The exemption is also
+  name-based: a call is valid only inside the build_packs method of a class
+  named SourceCatalog, so renaming either name needs an update here. A bare
+  call, a bound-method alias or getattr(catalog, "build_pack") evades the
+  rule, as with any name-based check.
+files:
+  - 'rulepack/**/*.py'
+rule:
+  pattern: $OBJ.build_pack($$$ARGS)
+  not:
+    inside:
+      stopBy: end
+      kind: function_definition
+      has:
+        field: name
+        regex: ^build_packs$
+      inside:
+        stopBy: end
+        kind: class_definition
+        has:
+          field: name
+          regex: ^SourceCatalog$
