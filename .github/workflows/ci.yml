@@ -279,7 +279,7 @@ jobs:
         run: |
           requirements="$RUNNER_TEMP/requirements-audit.txt"
           uv export --frozen --all-groups --no-emit-project --format requirements-txt -o "$requirements"
-          uvx pip-audit -r "$requirements" --disable-pip --require-hashes
+          uv run --frozen --only-group audit pip-audit -r "$requirements" --disable-pip --require-hashes
 
   versioning:
     name: Versioning
@@ -356,7 +356,7 @@ jobs:
         run: uv build
 
       - name: Check package metadata
-        run: uvx twine check --strict dist/*
+        run: uv run --frozen --only-group publish twine check --strict dist/*
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
