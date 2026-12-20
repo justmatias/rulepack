@@ -15,12 +15,22 @@
 | Project setup or agent feedback | [init](rulepack/init/) or [hook](rulepack/hook/) |
 
 For a new command, add a module to [cli/commands](rulepack/cli/commands/) and
-register it in [COMMANDS](rulepack/cli/dispatcher.py). Flags and output shared
+register it in [COMMANDS](rulepack/cli/dispatcher.py). Typer owns command
+registration, input parsing, help and usage errors there: each command module
+declares a `typer.Typer` app of typed handlers behind a `main` that the
+dispatcher calls while the migration to Typer runs. Flags and output shared
 by several commands live beside the dispatcher in [cli](rulepack/cli/).
-The console entry point calls `rulepack.cli:main`. The dispatcher parses the
-first argument, looks up the selected module and passes the remaining arguments
-to its `main`. Keep argument parsing and presentation there. Put reusable
-behavior in the feature package so callers can use it without importing the CLI.
+The console entry point calls `rulepack.cli:main`.
+
+The CLI is a boundary, not a feature. CLI handlers translate typed arguments
+into domain values — reusing the feature packages' Pydantic validation, such
+as `PackReference.parse` and `SourceArgument.parse` — and render results.
+Typer contexts, Typer exit exceptions, Rich renderables and console writes
+belong to the CLI layer. Feature APIs accept ordinary Python or Pydantic
+values and return domain results or raise domain errors. The
+[import-linter contracts](pyproject.toml#L57) keep it that way: features and
+the shared modules (`rulepack.errors`, `rulepack.sgconfig`) cannot import
+`rulepack.cli`, `typer` or `rich`, directly or indirectly.
 
 Import another package through its `__init__.py` exports. Dependencies run
 from CLI to features. For example, lint asks rules for a configuration, and the rules package loads packs. Each dependency

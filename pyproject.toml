@@ -50,6 +50,9 @@ per_rule_ignores = { DEP002 = ["ast-grep-cli"] }
 
 [tool.importlinter]
 root_package = "rulepack"
+# The `Features cannot import cli` contract names `typer` and `rich`, so the
+# external packages have to be part of the import graph.
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Feature CLI imports are limited to their entry point callers"
@@ -71,15 +74,17 @@ type = "forbidden"
 source_modules = [
     "rulepack.config",
     "rulepack.engine",
+    "rulepack.errors",
     "rulepack.hook",
     "rulepack.init",
     "rulepack.lint",
     "rulepack.packs",
     "rulepack.rules",
+    "rulepack.sgconfig",
     "rulepack.utils",
     "rulepack.verify",
 ]
-forbidden_modules = ["rulepack.cli"]
+forbidden_modules = ["rulepack.cli", "typer", "rich"]
 
 [[tool.importlinter.contracts]]
 name = "Engine can only depend on utils within rulepack"
