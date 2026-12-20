@@ -23,6 +23,7 @@ from rulepack.lint import (
 )
 from rulepack.utils import apply_deadline, measure_phase
 
+from .attribution import GitChangeCollector
 from .format import (
     POST_EDIT_CHAR_BUDGET,
     STOP_CHAR_BUDGET,
@@ -131,7 +132,12 @@ class HookRunner(BaseModel):
         if remaining <= 0:
             raise subprocess.TimeoutExpired("rulepack lint", HOOK_TIMEOUT)
         scan = scan_project(config=config, files=files, deadline=deadline)
-        if not session.strip() or scan.skipped or scan.has_engine_error():
+        can_process_scan = not scan.skipped and not scan.has_engine_error()
+        if can_process_scan and scan.findings:
+            collector = GitChangeCollector(root=config.root, deadline=deadline)
+            changed = collector.collect_changed_lines(scan.files)
+            scan = changed.keep_attributable(scan, root=config.root)
+        if not can_process_scan or not session.strip():
             return ProjectScan(scan=filter_scan_result(scan, min_severity=min_severity))
         return HookSession(
             scan=scan,
@@ -139,6 +145,7 @@ class HookRunner(BaseModel):
             root=config.root,
             threshold=min_severity,
             deadline=deadline,
+            record_edited=self.event == "post-edit",
         )
 
     def _scan_changed_files(

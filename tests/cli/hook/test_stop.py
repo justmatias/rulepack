@@ -64,15 +64,24 @@ def test_stop_scans_tracked_edit_when_default_base_is_missing(
 
 @pytest.mark.usefixtures("_commit_warning_on_origin_develop")
 def test_stop_compares_against_the_remote_default_branch_when_origin_head_is_set(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    *,
+    lint_sandbox: Path,
+    violating_target: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    commit: Callable[..., None],
 ) -> None:
+    warning_source = violating_target.read_text(encoding="utf-8")
+    violating_target.write_text("value = 1\n", encoding="utf-8")
+    commit(lint_sandbox, "fix warning on feature")
+    violating_target.write_text(warning_source, encoding="utf-8")
     before = run_hook(repository=lint_sandbox, event="stop", session_id="before")
+    assert before.returncode == 2
+    assert "sample-warning" in before.stderr
+
     point_origin_head_at(lint_sandbox, "develop")
 
     result = run_hook(repository=lint_sandbox, event="stop", session_id="after")
 
-    assert before.returncode == 2
-    assert "sample-warning" in before.stderr
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
 
