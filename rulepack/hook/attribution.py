@@ -4,8 +4,10 @@ import os
 import re
 import subprocess
 from collections import defaultdict
+from dataclasses import dataclass
 from pathlib import Path
 from time import monotonic
+from typing import ClassVar
 
 from pydantic import BaseModel, Field
 
@@ -54,14 +56,15 @@ class ChangedLines(BaseModel):
         return scan.model_copy(update={"ok": not findings, "findings": findings})
 
 
+@dataclass(kw_only=True, eq=False)
 class GitChangeCollector:
     """Read the uncommitted changes in a project within the hook deadline."""
 
-    _HUNK_HEADER_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
-
-    def __init__(self, *, root: Path, deadline: float) -> None:
-        self.root = root
-        self.deadline = deadline
+    HUNK_HEADER_PATTERN: ClassVar[re.Pattern[str]] = re.compile(
+        r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@"
+    )
+    root: Path
+    deadline: float
 
     def collect_changed_lines(self, files: set[str]) -> ChangedLines:
         """Collect uncommitted changed line ranges relative to HEAD and untracked files.
@@ -125,7 +128,7 @@ class GitChangeCollector:
                 continue
             if current_file is None or not line.startswith("@@ "):
                 continue
-            match = self._HUNK_HEADER_PATTERN.match(line)
+            match = self.HUNK_HEADER_PATTERN.match(line)
             if not match:
                 continue
             start = int(match.group(1))
