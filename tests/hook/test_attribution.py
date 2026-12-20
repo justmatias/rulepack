@@ -1,3 +1,4 @@
+import math
 from collections.abc import Callable
 from pathlib import Path
 
@@ -77,13 +78,13 @@ def test_every_finding_is_attributable_when_changes_are_unavailable(
 
 
 def test_collect_changed_lines_skips_git_when_no_files(tmp_path: Path) -> None:
-    assert collect_changed_lines(root=tmp_path, files=set(), timeout=5.0) == (
+    assert collect_changed_lines(root=tmp_path, files=set(), deadline=math.inf) == (
         ChangedLines(available=True)
     )
 
 
 def test_collect_changed_lines_is_unavailable_when_outside_git(tmp_path: Path) -> None:
-    changed = collect_changed_lines(root=tmp_path, files={"a.py"}, timeout=5.0)
+    changed = collect_changed_lines(root=tmp_path, files={"a.py"}, deadline=math.inf)
 
     assert not changed.available
 
@@ -95,7 +96,7 @@ def test_collect_changed_lines_reports_ranges_when_files_are_new_or_modified(
     (fresh_repository / "new.py").write_text("x = 1\n", encoding="utf-8")
 
     changed = collect_changed_lines(
-        root=fresh_repository, files={"tracked.py", "new.py"}, timeout=5.0
+        root=fresh_repository, files={"tracked.py", "new.py"}, deadline=math.inf
     )
 
     assert changed == ChangedLines(
@@ -113,7 +114,7 @@ def test_collect_changed_lines_keeps_hunks_when_added_lines_resemble_headers(
     )
 
     changed = collect_changed_lines(
-        root=fresh_repository, files={"tracked.py"}, timeout=5.0
+        root=fresh_repository, files={"tracked.py"}, deadline=math.inf
     )
 
     assert changed.ranges == {"tracked.py": [(2, 3), (6, 6)]}
@@ -126,7 +127,7 @@ def test_collect_changed_lines_reports_ranges_when_git_disables_prefixes(
     tracked_file.write_text("a = 10\nb = 2\nc = 3\n", encoding="utf-8")
 
     changed = collect_changed_lines(
-        root=fresh_repository, files={"tracked.py"}, timeout=5.0
+        root=fresh_repository, files={"tracked.py"}, deadline=math.inf
     )
 
     assert changed.ranges == {"tracked.py": [(1, 1)]}
@@ -139,7 +140,7 @@ def test_collect_changed_lines_keeps_edits_separate_when_git_joins_hunks(
     tracked_file.write_text("a = 10\nb = 2\nc = 30\n", encoding="utf-8")
 
     changed = collect_changed_lines(
-        root=fresh_repository, files={"tracked.py"}, timeout=5.0
+        root=fresh_repository, files={"tracked.py"}, deadline=math.inf
     )
 
     assert changed.ranges == {"tracked.py": [(1, 1), (3, 3)]}
@@ -154,7 +155,7 @@ def test_collect_changed_lines_reports_ranges_when_path_has_spaces(
     spaced.write_text("a = 1\nb = 2\n", encoding="utf-8")
 
     changed = collect_changed_lines(
-        root=fresh_repository, files={"my file.py"}, timeout=5.0
+        root=fresh_repository, files={"my file.py"}, deadline=math.inf
     )
 
     assert changed.ranges == {"my file.py": [(2, 2)]}
@@ -166,7 +167,7 @@ def test_collect_changed_lines_marks_neighbors_when_lines_are_only_deleted(
     tracked_file.write_text("a = 1\nc = 3\n", encoding="utf-8")
 
     changed = collect_changed_lines(
-        root=fresh_repository, files={"tracked.py"}, timeout=5.0
+        root=fresh_repository, files={"tracked.py"}, deadline=math.inf
     )
 
     assert changed.ranges == {"tracked.py": [(1, 2)]}
@@ -178,7 +179,7 @@ def test_collect_changed_lines_counts_file_as_untracked_when_gitignored(
     relative = ignored_file.relative_to(fresh_repository).as_posix()
 
     changed = collect_changed_lines(
-        root=fresh_repository, files={relative}, timeout=5.0
+        root=fresh_repository, files={relative}, deadline=math.inf
     )
 
     assert changed.untracked == {relative}
@@ -190,7 +191,7 @@ def test_collect_changed_lines_matches_path_literally_when_it_has_glob_character
     tracked_file.write_text("a = 10\nb = 2\nc = 3\n", encoding="utf-8")
 
     changed = collect_changed_lines(
-        root=fresh_repository, files={"[st]racked.py"}, timeout=5.0
+        root=fresh_repository, files={"[st]racked.py"}, deadline=math.inf
     )
 
     assert changed == ChangedLines(available=True)
@@ -200,7 +201,7 @@ def test_collect_changed_lines_matches_path_literally_when_it_has_glob_character
 def test_collect_changed_lines_is_unavailable_when_git_cannot_start(
     tmp_path: Path,
 ) -> None:
-    changed = collect_changed_lines(root=tmp_path, files={"a.py"}, timeout=5.0)
+    changed = collect_changed_lines(root=tmp_path, files={"a.py"}, deadline=math.inf)
 
     assert not changed.available
 
@@ -209,7 +210,7 @@ def test_collect_changed_lines_is_unavailable_when_git_cannot_start(
 def test_collect_changed_lines_is_unavailable_when_git_times_out(
     tmp_path: Path,
 ) -> None:
-    changed = collect_changed_lines(root=tmp_path, files={"a.py"}, timeout=5.0)
+    changed = collect_changed_lines(root=tmp_path, files={"a.py"}, deadline=math.inf)
 
     assert not changed.available
 
@@ -218,7 +219,7 @@ def test_collect_changed_lines_is_unavailable_when_git_times_out(
 def test_collect_changed_lines_is_unavailable_when_git_command_fails(
     tmp_path: Path,
 ) -> None:
-    changed = collect_changed_lines(root=tmp_path, files={"a.py"}, timeout=5.0)
+    changed = collect_changed_lines(root=tmp_path, files={"a.py"}, deadline=math.inf)
 
     assert not changed.available
 

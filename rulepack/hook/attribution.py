@@ -40,14 +40,11 @@ class ChangedLines(BaseModel):
         path = normalize_file_key(finding.file or "", root=root)
         if path in self.untracked:
             return True
-        file_ranges = self.ranges.get(path)
-        if not file_ranges:
-            return False
         start = finding.line
-        end = finding.end_line or finding.line
+        end = finding.end_line or start
         return any(
             range_start <= end and start <= range_end
-            for range_start, range_end in file_ranges
+            for range_start, range_end in self.ranges.get(path, [])
         )
 
     def keep_attributable[Scan: StepResult](self, scan: Scan, *, root: Path) -> Scan:
@@ -124,16 +121,15 @@ def _read_git_output(root: Path, *arguments: str, deadline: float) -> bytes | No
 
 
 def collect_changed_lines(
-    *, root: Path, files: set[str], timeout: float
+    *, root: Path, files: set[str], deadline: float
 ) -> ChangedLines:
     """Collect uncommitted changed line ranges relative to HEAD and untracked files.
 
-    All Git calls share `timeout`. Attribution is unavailable when Git fails or
-    times out, including outside a repository and before the first commit.
+    All Git calls share the monotonic deadline. Attribution is unavailable when Git
+    fails or times out, including outside a repository and before the first commit.
     """
     if not files:
         return ChangedLines(available=True)
-    deadline = time.monotonic() + timeout
     pathspec = ["--", *sorted(files)]
     diff = _read_git_output(
         root,
