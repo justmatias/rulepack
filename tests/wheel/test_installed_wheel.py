@@ -8,7 +8,7 @@ import pytest
 from pydantic import TypeAdapter
 
 from rulepack.lint import StepResult
-from tests import run_command
+from tests.helpers import run_command
 
 pytestmark = [
     pytest.mark.slow,

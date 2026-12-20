@@ -38,6 +38,11 @@ def point_origin_head_at(repository: Path, branch: str) -> None:
     )
 
 
+def make_git_repository(repository: Path) -> Path:
+    (repository / ".git").mkdir(parents=True)
+    return repository
+
+
 def init_git_repository(repository: Path) -> Path:
     run_git(repository, "init", "--quiet", "--initial-branch=main")
     run_git(repository, "config", "user.email", "tests@example.invalid")
@@ -50,6 +55,14 @@ def init_git_repository(repository: Path) -> Path:
 
 def list_relative_names(paths: list[Path], repository: Path) -> list[str]:
     return [path.relative_to(repository).as_posix() for path in paths]
+
+
+def write_config_file(
+    *, repository: Path, content: str, name: str = ".rulepack.toml"
+) -> Path:
+    path = repository / name
+    path.write_text(content, encoding="utf-8")
+    return path
 
 
 def write_consumer(repository: Path, source_settings: str) -> None:

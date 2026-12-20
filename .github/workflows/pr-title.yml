@@ -21,8 +21,6 @@ jobs:
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
 
-      # The title becomes the squash commit on main, so it gets the same
-      # commitlint hook as local commit messages.
       - name: Lint the title with the commit-msg hook
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}

@@ -21,7 +21,7 @@ from rulepack.utils import measure_phase, write_to_stream
 from .models import LintRun
 from .sarif import (
     finish_sarif_scan,
-    remove_stale_sarif_report,
+    prepare_sarif_destination,
     validate_sarif_destination,
 )
 from .verdict import judge_scan
@@ -89,14 +89,11 @@ def run_scan_step(run: LintRun) -> StepResult:
 def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult:
     """Open the merged ast-grep config for `run` and execute its scan step."""
     if run.sarif_path is not None:
-        # Clear a prior report before packs load so an open failure leaves none.
-        # Skip the selected-file check until after rule-language filtering.
-        validate_sarif_destination(
+        prepare_sarif_destination(
             destination=run.sarif_path,
-            run=run.model_copy(update={"selection": ScanSelection()}),
+            run=run,
             user_rules=user_rules,
         )
-        remove_stale_sarif_report(run.sarif_path)
     with open_lint_sgconfig(config=run.config, user_rules=user_rules) as opened:
         selection = run.selection
         if selection.files is not None:

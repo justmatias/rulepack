@@ -20,9 +20,11 @@ from .helpers import (
     SAMPLE_REPOSITORY,
     find_git_maintenance_locks_to_ignore,
     init_git_repository,
+    make_git_repository,
     publish_source,
     read_head_commit,
     run_git,
+    write_config_file,
     write_consumer,
     write_source,
 )
@@ -83,17 +85,13 @@ def run_rulepack(
 
 @pytest.fixture
 def git_repository(tmp_path: Path) -> Path:
-    repository = tmp_path / "repository"
-    (repository / ".git").mkdir(parents=True)
-    return repository
+    return make_git_repository(tmp_path / "repository")
 
 
 @pytest.fixture
 def write_config(git_repository: Path) -> Callable[..., Path]:
     def write(content: str, name: str = ".rulepack.toml") -> Path:
-        path = git_repository / name
-        path.write_text(content, encoding="utf-8")
-        return path
+        return write_config_file(repository=git_repository, content=content, name=name)
 
     return write
 
@@ -401,6 +399,6 @@ def _link_rule_test_outside(tmp_path: Path, source_work: Path) -> None:
 
 
 @pytest.fixture
-def _freeze_monotonic_clock(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Pin the deadline helper's monotonic clock at 100 seconds."""
-    monkeypatch.setattr("rulepack.utils.deadline._monotonic", lambda: 100.0)
+def frozen_clock() -> Callable[[], float]:
+    """A monotonic clock fixed at 100 seconds."""
+    return lambda: 100.0

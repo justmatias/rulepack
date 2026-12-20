@@ -4,10 +4,9 @@ import sqlite3
 import subprocess
 import sys
 import time
-from typing import get_args
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
-from rulepack.config import Severity
+from rulepack.config import SEVERITY_ORDER
 from rulepack.hook import (
     HookRunner,
     ProjectScan,
@@ -31,7 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--notes", action="store_true", help="Show bounded rule notes.")
     parser.add_argument(
         "--min-severity",
-        choices=get_args(Severity),
+        choices=SEVERITY_ORDER,
         help=(
             "Minimum finding severity to report (default: 'error' for post-edit,"
             " 'warning' for stop). Use 'hint' for full feedback."

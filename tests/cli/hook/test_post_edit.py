@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests import run_git
+from tests.helpers import run_git
 
 from .helpers import QUIET
 

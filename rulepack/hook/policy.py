@@ -1,10 +1,10 @@
-from typing import get_args
-
-from rulepack.config import Severity
+from rulepack.config import SEVERITY_ORDER, Severity
 from rulepack.engine import Finding
 from rulepack.lint import StepResult
 
-SEVERITY_RANK = {severity: rank for rank, severity in enumerate(get_args(Severity))}
+SEVERITY_RANK: dict[str, int] = {
+    severity: rank for rank, severity in enumerate(SEVERITY_ORDER)
+}
 
 
 UNKNOWN_SEVERITY_RANK = len(SEVERITY_RANK)

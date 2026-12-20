@@ -252,8 +252,6 @@ line-length = 88
 extend-exclude = ["tests/fixtures"]
 preview = true
 fix = true
-# B: bugbear, PERF: performance, SIM: simplification, T20: no print(), UP: pyupgrade.
-# C901: cyclomatic complexity, FURB: refurb.
 lint.extend-select = ["B", "C901", "FURB", "PERF", "SIM", "T20", "UP"]
 format.indent-style = "space"
 format.quote-style = "double"
@@ -265,7 +263,6 @@ format.skip-magic-trailing-comma = false
 ##################################
 
 [tool.unref]
-# tests/fixtures/ is a sample repo with deliberate violations, not project code.
 exclude = ["tests/fixtures/"]
 
 ##################################

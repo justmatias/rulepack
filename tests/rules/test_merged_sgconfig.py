@@ -15,7 +15,7 @@ from rulepack.cli.commands import lint as cli
 from rulepack.config import ConfigError, resolve_config
 from rulepack.rules import merged_sgconfig, open_lint_sgconfig
 from rulepack.sgconfig import read_sgconfig
-from tests import (
+from tests.helpers import (
     publish_source,
     write_source,
 )

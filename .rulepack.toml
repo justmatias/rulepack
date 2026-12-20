@@ -7,5 +7,4 @@ git = "https://github.com/justmatias/mstack"
 ref = "v9.18.0"
 
 [scan]
-# Exclude intentional violations from the scan.
 exclude = ["tests/fixtures/invalid/**"]

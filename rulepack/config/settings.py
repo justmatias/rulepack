@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import (
     BaseModel,
@@ -17,8 +17,8 @@ from pydantic import (
 from .project_paths import CHECKS_DIR_NAME
 
 Origin = Literal["default", "file"]
-# Hook thresholds use this order, most severe first.
 Severity = Literal["error", "warning", "info", "hint"]
+SEVERITY_ORDER: tuple[Severity, ...] = get_args(Severity)
 
 
 class StrictModel(BaseModel):

@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from rulepack.lint import StepResult
-from tests import init_git_repository, point_origin_head_at, run_git
+from tests.helpers import init_git_repository, point_origin_head_at, run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
 
