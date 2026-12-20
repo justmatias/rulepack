@@ -43,6 +43,10 @@ dev = [
 ]
 # The versioning job runs this exact version; Dependabot proposes bumps.
 release = ["python-semantic-release==10.7.0"]
+# The security and publish jobs run these exact versions; Dependabot proposes
+# bumps the same way.
+audit = ["pip-audit==2.10.1"]
+publish = ["twine==7.0.0"]
 
 [tool.deptry]
 # The engine runs ast-grep as a subprocess.
