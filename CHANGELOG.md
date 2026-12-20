@@ -2,6 +2,69 @@
 
 <!-- version list -->
 
+## v0.48.0 (2026-12-20)
+
+### Bug Fixes
+
+- **hook**: Attribute every line a session change touches
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+- **hook**: Honor the deadline during Git attribution
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+- **hook**: Keep session attribution consistent across Git settings
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+### Features
+
+- **hook**: Report only findings the agent's session introduced
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+### Refactoring
+
+- **hook**: Order fallback files with a boolean flag
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+- **hook**: Simplify finding attribution ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+- **hook**: Use a dataclass for Git collection
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+### Testing
+
+- **packs**: Reuse add_team_pack in the add interruption test
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+- **packs**: Scope the rename interruption to one command
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+- **packs**: Verify pack commands converge after an interrupted write
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+- **packs**: Verify selection converges after an interrupted write
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+- **packs**: Verify upgrade converges after an interrupted lock write
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+
 ## v0.47.0 (2026-12-19)
 
 ### Bug Fixes
