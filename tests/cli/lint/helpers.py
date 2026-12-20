@@ -63,3 +63,12 @@ def list_finding_ranges(
         )
         for finding in findings
     )
+
+
+def write_target_files(sandbox: Path, *names: str) -> list[str]:
+    """A file matching the sample-warning check for each given name."""
+    for name in names:
+        path = sandbox / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("print(1)\n", encoding="utf-8")
+    return list(names)
