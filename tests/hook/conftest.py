@@ -3,6 +3,7 @@ import os
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
@@ -183,6 +184,20 @@ def _fail_git_command(
         return next(calls)
 
     monkeypatch.setattr(subprocess, "run", return_next_result)
+
+
+@pytest.fixture
+def git_process() -> Mock:
+    return Mock(return_value=subprocess.CompletedProcess(["git"], 0, b"", b""))
+
+
+@pytest.fixture
+def _expire_attribution_deadline(
+    monkeypatch: pytest.MonkeyPatch, git_process: Mock
+) -> None:
+    clock = iter((100.0, 101.0))
+    monkeypatch.setattr("rulepack.hook.attribution.monotonic", lambda: next(clock))
+    monkeypatch.setattr(subprocess, "run", git_process)
 
 
 @pytest.fixture

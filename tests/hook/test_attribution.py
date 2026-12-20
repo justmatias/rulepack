@@ -1,6 +1,7 @@
 import math
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -11,11 +12,7 @@ from rulepack.hook import (
     ProjectScan,
     SessionState,
 )
-from rulepack.hook.attribution import (
-    ChangedLines,
-    collect_changed_lines,
-    parse_diff_ranges,
-)
+from rulepack.hook.attribution import ChangedLines, GitChangeCollector
 from rulepack.lint import StepResult
 from tests.conftest import FindingFactory
 from tests.helpers import run_git
@@ -46,15 +43,15 @@ def test_parse_diff_ranges_marks_changed_lines_when_hunks_add_delete_and_malform
         "@@ malformed header\n"
     )
 
-    assert parse_diff_ranges(diff, root=tmp_path) == {
-        "a.py": [(2, 4), (13, 14), (21, 21)]
-    }
+    collector = GitChangeCollector(root=tmp_path, deadline=math.inf)
+    assert collector.parse_diff_ranges(diff) == {"a.py": [(2, 4), (13, 14), (21, 21)]}
 
 
 def test_parse_diff_ranges_unquotes_path_when_git_escapes_it(tmp_path: Path) -> None:
     diff = '+++ "b/q\\"x\\303\\261.py"\n@@ -1 +1 @@\n+changed\n'
 
-    assert parse_diff_ranges(diff, root=tmp_path) == {'q"xñ.py': [(1, 1)]}
+    collector = GitChangeCollector(root=tmp_path, deadline=math.inf)
+    assert collector.parse_diff_ranges(diff) == {'q"xñ.py': [(1, 1)]}
 
 
 def test_finding_is_attributable_when_untracked_or_overlapping_changes(
@@ -78,13 +75,28 @@ def test_every_finding_is_attributable_when_changes_are_unavailable(
 
 
 def test_collect_changed_lines_skips_git_when_no_files(tmp_path: Path) -> None:
-    assert collect_changed_lines(root=tmp_path, files=set(), deadline=math.inf) == (
-        ChangedLines(available=True)
-    )
+    assert GitChangeCollector(root=tmp_path, deadline=math.inf).collect_changed_lines(
+        set()
+    ) == (ChangedLines(available=True))
+
+
+@pytest.mark.usefixtures("_expire_attribution_deadline")
+def test_collect_changed_lines_stops_when_git_uses_the_remaining_budget(
+    tmp_path: Path, git_process: Mock
+) -> None:
+    collector = GitChangeCollector(root=tmp_path, deadline=100.0625)
+
+    changed = collector.collect_changed_lines({"a.py"})
+
+    assert not changed.available
+    assert git_process.call_count == 1
+    assert git_process.call_args.kwargs["timeout"] == 0.0625
 
 
 def test_collect_changed_lines_is_unavailable_when_outside_git(tmp_path: Path) -> None:
-    changed = collect_changed_lines(root=tmp_path, files={"a.py"}, deadline=math.inf)
+    changed = GitChangeCollector(
+        root=tmp_path, deadline=math.inf
+    ).collect_changed_lines({"a.py"})
 
     assert not changed.available
 
@@ -95,9 +107,9 @@ def test_collect_changed_lines_reports_ranges_when_files_are_new_or_modified(
     tracked_file.write_text("a = 1\nb = 20\nc = 3\nd = 4\n", encoding="utf-8")
     (fresh_repository / "new.py").write_text("x = 1\n", encoding="utf-8")
 
-    changed = collect_changed_lines(
-        root=fresh_repository, files={"tracked.py", "new.py"}, deadline=math.inf
-    )
+    changed = GitChangeCollector(
+        root=fresh_repository, deadline=math.inf
+    ).collect_changed_lines({"tracked.py", "new.py"})
 
     assert changed == ChangedLines(
         available=True,
@@ -113,9 +125,9 @@ def test_collect_changed_lines_keeps_hunks_when_added_lines_resemble_headers(
         "a = 1\n-- old.py\n++ new.py\nb = 2\nc = 3\nd = 40\n", encoding="utf-8"
     )
 
-    changed = collect_changed_lines(
-        root=fresh_repository, files={"tracked.py"}, deadline=math.inf
-    )
+    changed = GitChangeCollector(
+        root=fresh_repository, deadline=math.inf
+    ).collect_changed_lines({"tracked.py"})
 
     assert changed.ranges == {"tracked.py": [(2, 3), (6, 6)]}
 
@@ -126,9 +138,9 @@ def test_collect_changed_lines_reports_ranges_when_git_disables_prefixes(
     run_git(fresh_repository, "config", "diff.noprefix", "true")
     tracked_file.write_text("a = 10\nb = 2\nc = 3\n", encoding="utf-8")
 
-    changed = collect_changed_lines(
-        root=fresh_repository, files={"tracked.py"}, deadline=math.inf
-    )
+    changed = GitChangeCollector(
+        root=fresh_repository, deadline=math.inf
+    ).collect_changed_lines({"tracked.py"})
 
     assert changed.ranges == {"tracked.py": [(1, 1)]}
 
@@ -139,9 +151,9 @@ def test_collect_changed_lines_keeps_edits_separate_when_git_joins_hunks(
     run_git(fresh_repository, "config", "diff.interHunkContext", "1")
     tracked_file.write_text("a = 10\nb = 2\nc = 30\n", encoding="utf-8")
 
-    changed = collect_changed_lines(
-        root=fresh_repository, files={"tracked.py"}, deadline=math.inf
-    )
+    changed = GitChangeCollector(
+        root=fresh_repository, deadline=math.inf
+    ).collect_changed_lines({"tracked.py"})
 
     assert changed.ranges == {"tracked.py": [(1, 1), (3, 3)]}
 
@@ -154,9 +166,9 @@ def test_collect_changed_lines_reports_ranges_when_path_has_spaces(
     commit(fresh_repository, "spaced")
     spaced.write_text("a = 1\nb = 2\n", encoding="utf-8")
 
-    changed = collect_changed_lines(
-        root=fresh_repository, files={"my file.py"}, deadline=math.inf
-    )
+    changed = GitChangeCollector(
+        root=fresh_repository, deadline=math.inf
+    ).collect_changed_lines({"my file.py"})
 
     assert changed.ranges == {"my file.py": [(2, 2)]}
 
@@ -166,9 +178,9 @@ def test_collect_changed_lines_marks_neighbors_when_lines_are_only_deleted(
 ) -> None:
     tracked_file.write_text("a = 1\nc = 3\n", encoding="utf-8")
 
-    changed = collect_changed_lines(
-        root=fresh_repository, files={"tracked.py"}, deadline=math.inf
-    )
+    changed = GitChangeCollector(
+        root=fresh_repository, deadline=math.inf
+    ).collect_changed_lines({"tracked.py"})
 
     assert changed.ranges == {"tracked.py": [(1, 2)]}
 
@@ -178,9 +190,9 @@ def test_collect_changed_lines_counts_file_as_untracked_when_gitignored(
 ) -> None:
     relative = ignored_file.relative_to(fresh_repository).as_posix()
 
-    changed = collect_changed_lines(
-        root=fresh_repository, files={relative}, deadline=math.inf
-    )
+    changed = GitChangeCollector(
+        root=fresh_repository, deadline=math.inf
+    ).collect_changed_lines({relative})
 
     assert changed.untracked == {relative}
 
@@ -190,9 +202,9 @@ def test_collect_changed_lines_matches_path_literally_when_it_has_glob_character
 ) -> None:
     tracked_file.write_text("a = 10\nb = 2\nc = 3\n", encoding="utf-8")
 
-    changed = collect_changed_lines(
-        root=fresh_repository, files={"[st]racked.py"}, deadline=math.inf
-    )
+    changed = GitChangeCollector(
+        root=fresh_repository, deadline=math.inf
+    ).collect_changed_lines({"[st]racked.py"})
 
     assert changed == ChangedLines(available=True)
 
@@ -201,7 +213,9 @@ def test_collect_changed_lines_matches_path_literally_when_it_has_glob_character
 def test_collect_changed_lines_is_unavailable_when_git_cannot_start(
     tmp_path: Path,
 ) -> None:
-    changed = collect_changed_lines(root=tmp_path, files={"a.py"}, deadline=math.inf)
+    changed = GitChangeCollector(
+        root=tmp_path, deadline=math.inf
+    ).collect_changed_lines({"a.py"})
 
     assert not changed.available
 
@@ -210,7 +224,9 @@ def test_collect_changed_lines_is_unavailable_when_git_cannot_start(
 def test_collect_changed_lines_is_unavailable_when_git_times_out(
     tmp_path: Path,
 ) -> None:
-    changed = collect_changed_lines(root=tmp_path, files={"a.py"}, deadline=math.inf)
+    changed = GitChangeCollector(
+        root=tmp_path, deadline=math.inf
+    ).collect_changed_lines({"a.py"})
 
     assert not changed.available
 
@@ -219,7 +235,9 @@ def test_collect_changed_lines_is_unavailable_when_git_times_out(
 def test_collect_changed_lines_is_unavailable_when_git_command_fails(
     tmp_path: Path,
 ) -> None:
-    changed = collect_changed_lines(root=tmp_path, files={"a.py"}, deadline=math.inf)
+    changed = GitChangeCollector(
+        root=tmp_path, deadline=math.inf
+    ).collect_changed_lines({"a.py"})
 
     assert not changed.available
 

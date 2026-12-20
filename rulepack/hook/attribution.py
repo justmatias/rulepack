@@ -3,9 +3,9 @@ import math
 import os
 import re
 import subprocess
-import time
 from collections import defaultdict
 from pathlib import Path
+from time import monotonic
 
 from pydantic import BaseModel, Field
 
@@ -13,9 +13,6 @@ from rulepack.engine import Finding
 from rulepack.lint import StepResult
 
 from .state import normalize_file_key
-
-HUNK_HEADER_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
-MINIMUM_GIT_TIMEOUT_SECONDS = 0.1
 
 
 class ChangedLines(BaseModel):
@@ -57,111 +54,110 @@ class ChangedLines(BaseModel):
         return scan.model_copy(update={"ok": not findings, "findings": findings})
 
 
-def decode_diff_path(header_path: str) -> str:
-    """Undo Git's quoting of a `+++` path and drop the tab it adds after spaces."""
-    path = header_path.removesuffix("\t")
-    if not (len(path) > 1 and path.startswith('"') and path.endswith('"')):
-        return path
-    unescaped, _ = codecs.escape_decode(path[1:-1].encode())
-    return unescaped.decode("utf-8", errors="replace")
+class GitChangeCollector:
+    """Read the uncommitted changes in a project within the hook deadline."""
 
+    _HUNK_HEADER_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
-def parse_diff_ranges(
-    diff_text: str, *, root: Path
-) -> dict[str, list[tuple[int, int]]]:
-    """Parse unified diff (`-U0`) output into inclusive `(start, end)` line ranges per file.
+    def __init__(self, *, root: Path, deadline: float) -> None:
+        self.root = root
+        self.deadline = deadline
 
-    A hunk that only deletes lines (`+start,0`) marks lines `start` and `start + 1`,
-    the two lines the deletion joined.
-    """
-    ranges: dict[str, list[tuple[int, int]]] = defaultdict(list)
-    current_file: str | None = None
-    for line in diff_text.split("\n"):
-        if line.startswith("diff --git "):
-            current_file = None
-            continue
-        if current_file is None and line.startswith("+++ "):
-            path = decode_diff_path(line[4:])
-            current_file = (
-                normalize_file_key(path[2:], root=root)
-                if path.startswith("b/")
-                else None
-            )
-            continue
-        if current_file is None or not line.startswith("@@ "):
-            continue
-        match = HUNK_HEADER_PATTERN.match(line)
-        if not match:
-            continue
-        start = int(match.group(1))
-        count = int(match.group(2)) if match.group(2) is not None else 1
-        end = start + count - 1 if count > 0 else start + 1
-        ranges[current_file].append((start, end))
-    return dict(ranges)
+    def collect_changed_lines(self, files: set[str]) -> ChangedLines:
+        """Collect uncommitted changed line ranges relative to HEAD and untracked files.
 
-
-def _read_git_output(root: Path, *arguments: str, deadline: float) -> bytes | None:
-    """Run git and return its stdout, or None when it fails or passes `deadline`."""
-    timeout = (
-        None
-        if math.isinf(deadline)
-        else max(MINIMUM_GIT_TIMEOUT_SECONDS, deadline - time.monotonic())
-    )
-    try:
-        completed = subprocess.run(
-            ["git", "--literal-pathspecs", *arguments],
-            cwd=root,
-            capture_output=True,
-            timeout=timeout,
-            check=False,
+        All Git calls share the monotonic deadline. Attribution is unavailable when Git
+        fails or times out, including outside a repository and before the first commit.
+        """
+        if not files:
+            return ChangedLines(available=True)
+        pathspec = ["--", *sorted(files)]
+        diff = self._read_git_output(
+            "-c",
+            "core.quotepath=false",
+            "diff",
+            "-U0",
+            "--inter-hunk-context=0",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-renames",
+            "--no-textconv",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            "--relative",
+            "HEAD",
+            *pathspec,
         )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    return completed.stdout if completed.returncode == 0 else None
+        if diff is None:
+            return ChangedLines(available=False)
+        untracked = self._read_git_output("ls-files", "--others", "-z", *pathspec)
+        if untracked is None:
+            return ChangedLines(available=False)
+        return ChangedLines(
+            available=True,
+            untracked={
+                normalize_file_key(os.fsdecode(name), root=self.root)
+                for name in untracked.split(b"\0")
+                if name
+            },
+            ranges=self.parse_diff_ranges(diff.decode("utf-8", errors="replace")),
+        )
 
+    def parse_diff_ranges(self, diff_text: str) -> dict[str, list[tuple[int, int]]]:
+        """Parse unified diff (`-U0`) output into inclusive `(start, end)` line ranges per file.
 
-def collect_changed_lines(
-    *, root: Path, files: set[str], deadline: float
-) -> ChangedLines:
-    """Collect uncommitted changed line ranges relative to HEAD and untracked files.
+        A hunk that only deletes lines (`+start,0`) marks lines `start` and `start + 1`,
+        the two lines the deletion joined.
+        """
+        ranges: dict[str, list[tuple[int, int]]] = defaultdict(list)
+        current_file: str | None = None
+        for line in diff_text.split("\n"):
+            if line.startswith("diff --git "):
+                current_file = None
+                continue
+            if current_file is None and line.startswith("+++ "):
+                path = self._decode_diff_path(line[4:])
+                current_file = (
+                    normalize_file_key(path[2:], root=self.root)
+                    if path.startswith("b/")
+                    else None
+                )
+                continue
+            if current_file is None or not line.startswith("@@ "):
+                continue
+            match = self._HUNK_HEADER_PATTERN.match(line)
+            if not match:
+                continue
+            start = int(match.group(1))
+            count = int(match.group(2)) if match.group(2) is not None else 1
+            end = start + count - 1 if count > 0 else start + 1
+            ranges[current_file].append((start, end))
+        return dict(ranges)
 
-    All Git calls share the monotonic deadline. Attribution is unavailable when Git
-    fails or times out, including outside a repository and before the first commit.
-    """
-    if not files:
-        return ChangedLines(available=True)
-    pathspec = ["--", *sorted(files)]
-    diff = _read_git_output(
-        root,
-        "-c",
-        "core.quotepath=false",
-        "diff",
-        "-U0",
-        "--inter-hunk-context=0",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-renames",
-        "--no-textconv",
-        "--src-prefix=a/",
-        "--dst-prefix=b/",
-        "--relative",
-        "HEAD",
-        *pathspec,
-        deadline=deadline,
-    )
-    if diff is None:
-        return ChangedLines(available=False)
-    untracked = _read_git_output(
-        root, "ls-files", "--others", "-z", *pathspec, deadline=deadline
-    )
-    if untracked is None:
-        return ChangedLines(available=False)
-    return ChangedLines(
-        available=True,
-        untracked={
-            normalize_file_key(os.fsdecode(name), root=root)
-            for name in untracked.split(b"\0")
-            if name
-        },
-        ranges=parse_diff_ranges(diff.decode("utf-8", errors="replace"), root=root),
-    )
+    @staticmethod
+    def _decode_diff_path(header_path: str) -> str:
+        """Undo Git's quoting of a `+++` path and drop the tab it adds after spaces."""
+        path = header_path.removesuffix("\t")
+        if not (len(path) > 1 and path.startswith('"') and path.endswith('"')):
+            return path
+        unescaped, _ = codecs.escape_decode(path[1:-1].encode())
+        return unescaped.decode("utf-8", errors="replace")
+
+    def _read_git_output(self, *arguments: str) -> bytes | None:
+        """Run git and return its stdout, or None when it fails or passes `deadline`."""
+        timeout = None
+        if self.deadline != math.inf:
+            timeout = self.deadline - monotonic()
+            if timeout <= 0:
+                return None
+        try:
+            completed = subprocess.run(
+                ["git", "--literal-pathspecs", *arguments],
+                cwd=self.root,
+                capture_output=True,
+                timeout=timeout,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        return completed.stdout if completed.returncode == 0 else None
