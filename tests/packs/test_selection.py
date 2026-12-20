@@ -223,6 +223,77 @@ def test_add_rejects_the_source_when_it_has_no_ref(
     assert not (fresh_repository / ".rulepack.toml").exists()
 
 
+def test_add_rejects_the_source_when_its_name_has_other_characters(
+    *,
+    fresh_repository: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    assert not (fresh_repository / ".rulepack.toml").exists()
+
+    result = run_rulepack(
+        "packs",
+        "add",
+        "--source",
+        "te am=https://example.invalid/repo.git@main",
+        working_directory=fresh_repository,
+    )
+
+    assert result.returncode == 2
+    assert "with a name of letters, digits, '-' or '_'" in result.stderr
+    assert not (fresh_repository / ".rulepack.toml").exists()
+
+
+def test_add_keeps_one_source_when_the_same_source_is_repeated(
+    *,
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_rulepack(
+        "packs",
+        "add",
+        "team/python-core",
+        "team/python-core",
+        "--source",
+        f"team={source_url}@main",
+        "--source",
+        f"team={source_url}@main",
+        working_directory=fresh_repository,
+    )
+
+    assert result.returncode == 0, result.stderr
+    config = tomllib.loads(
+        (fresh_repository / ".rulepack.toml").read_text(encoding="utf-8")
+    )
+    assert config["packs"] == ["team/python-core"]
+    assert config["sources"] == {"team": {"git": source_url, "ref": "main"}}
+    assert "[sources.team]" in (fresh_repository / "rulepack.lock").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_add_cuts_the_source_at_the_last_at_sign_when_the_url_contains_one(
+    *,
+    fresh_repository: Path,
+    source_work: Path,
+    tmp_path: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    url = publish_source(source_work, tmp_path / "repo@hub.git")
+
+    result = run_rulepack(
+        "packs",
+        "add",
+        "--source",
+        f"team={url}@main",
+        working_directory=fresh_repository,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "@main (" in result.stdout
+    assert "team/python-core: sample-error" in result.stdout
+
+
 def test_remove_fails_when_the_name_has_no_source(
     locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
