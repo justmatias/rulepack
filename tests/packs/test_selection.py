@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from tests import publish_source, write_source
+from tests.helpers import publish_source, write_source
 
 from .helpers import UnbuildablePack, read_selection_files
 
@@ -459,7 +459,6 @@ def test_add_converges_when_retried_after_an_interrupted_config_write(
     with block_rename(config.name):
         interrupted = add_team_pack()
 
-    # add writes the lock first, so only the lock changed.
     assert interrupted.returncode != 0
     assert not config.exists()
     assert lock.exists()
@@ -485,13 +484,11 @@ def test_remove_converges_when_retried_after_an_interrupted_lock_write(
     start = read_selection_files(fresh_repository)
     twin = shutil.copytree(fresh_repository, fresh_repository.with_name("twin"))
 
-    # Removing the source's only pack makes its pin stale, so both files change.
     with block_rename("rulepack.lock"):
         interrupted = run_rulepack(
             "packs", "remove", "team/python-core", working_directory=fresh_repository
         )
 
-    # remove writes the config first, so only the config changed.
     assert interrupted.returncode != 0
     config, lock = read_selection_files(fresh_repository)
     assert config != start[0]

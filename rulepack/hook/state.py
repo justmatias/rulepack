@@ -20,8 +20,7 @@ from .policy import meets_severity
 STATE_FILE_PREFIX = "rulepack-hook-state-"
 MAX_TRACKED_FILES = 256
 SESSION_LOCK_NAME = "rulepack-hook.lock"
-# One displayed range can cover arbitrarily many occurrences. Evict whole groups.
-MAX_GROUPS_PER_FILE = 256
+MAX_DISPLAY_GROUPS_PER_FILE = 256
 MAX_STATE_FILES = 128
 
 
@@ -100,7 +99,7 @@ class SessionState(BaseModel):
             if updated:
                 next_files[path] = {
                     key: count
-                    for group in list(updated.values())[-MAX_GROUPS_PER_FILE:]
+                    for group in list(updated.values())[-MAX_DISPLAY_GROUPS_PER_FILE:]
                     for key, count in group.items()
                 }
 

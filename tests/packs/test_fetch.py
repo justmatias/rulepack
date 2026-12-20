@@ -5,8 +5,9 @@ import signal
 import subprocess
 import sys
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,7 +15,7 @@ from rulepack.config import ConfigError
 from rulepack.packs.sources import fetch
 from rulepack.utils import apply_deadline
 from rulepack.utils.settings import RuntimeSettings
-from tests import read_head_commit, run_git
+from tests.helpers import read_head_commit, run_git
 
 
 def test_fetch_clone_keeps_the_other_clone_when_a_parallel_run_finished_first(
@@ -89,17 +90,20 @@ def test_fetch_clone_times_out_when_clone_stalls(
     assert not list(cache_directory.glob("*/*"))
 
 
-@pytest.mark.usefixtures("_freeze_monotonic_clock")
 def test_fetch_clone_times_out_at_the_deadline_when_it_comes_before_the_git_timeout(
     *,
     source_url: str,
     cache_directory: Path,
     install_stalled_git: Callable[[], list[float]],
+    frozen_clock: Callable[[], float],
 ) -> None:
     assert not list(cache_directory.glob("*/*"))
     timeouts = install_stalled_git()
 
-    with apply_deadline(100.01), pytest.raises(ConfigError, match="timed out"):
+    with (
+        apply_deadline(100.01, clock=frozen_clock),
+        pytest.raises(ConfigError, match="timed out"),
+    ):
         fetch.fetch_clone(source_url)
 
     assert timeouts[0] == pytest.approx(0.01)
@@ -192,19 +196,17 @@ def test_run_git_timeout_interrupts_stub_when_child_holds_output_handles(
     )
     real_popen = subprocess.Popen
 
+    @contextlib.contextmanager
     def popen_with_stub(
-        command: list[str], **kwargs: object
-    ) -> subprocess.Popen[bytes]:
-        process = real_popen(  # pylint: disable=consider-using-with  # caller closes Popen
-            [sys.executable, str(stub), *command[1:]],
-            **kwargs,  # type: ignore[call-overload]
-        )
-        waiter = threading.Event()
-        for _ in range(200):
-            if child_ready.is_file() and child_ready.read_text(encoding="utf-8"):
-                break
-            waiter.wait(0.05)
-        return process
+        command: list[str], **kwargs: Any
+    ) -> Generator[subprocess.Popen[bytes], None, None]:
+        with real_popen([sys.executable, str(stub), *command[1:]], **kwargs) as process:
+            waiter = threading.Event()
+            for _ in range(200):
+                if child_ready.is_file() and child_ready.read_text(encoding="utf-8"):
+                    break
+                waiter.wait(0.05)
+            yield process
 
     monkeypatch.setattr(subprocess, "Popen", popen_with_stub)
 

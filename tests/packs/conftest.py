@@ -3,6 +3,7 @@ import tomllib
 from collections.abc import Callable, Generator
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
+from typing import Any
 
 import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
@@ -10,8 +11,8 @@ from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.packs import LockEntry, Pack
 from rulepack.utils import Settings
-from tests import publish_source, read_head_commit, run_git, write_source
 from tests.conftest import BROKEN_LISTED_PACKS
+from tests.helpers import publish_source, read_head_commit, run_git, write_source
 
 from .helpers import UnbuildablePack, append_git_sources, clear_selection, read_pin
 
@@ -298,17 +299,13 @@ def install_stalled_git(
         real_run = subprocess.run
 
         def run_with_fake(
-            command: list[str], *args: object, **kwargs: object
+            command: list[str], *args: Any, check: bool = False, **kwargs: Any
         ) -> subprocess.CompletedProcess[bytes]:
             timeout = kwargs.get("timeout")
             if command[:1] == ["git"] and isinstance(timeout, float):
                 timeouts.append(timeout)
                 raise subprocess.TimeoutExpired(command, timeout)
-            return real_run(  # pylint: disable=subprocess-run-check  # caller passes check
-                command,
-                *args,
-                **kwargs,  # type: ignore[call-overload]
-            )
+            return real_run(command, *args, check=check, **kwargs)
 
         monkeypatch.setattr(subprocess, "run", run_with_fake)
         monkeypatch.setattr(Settings, "RULEPACK_GIT_TIMEOUT", 0.05)

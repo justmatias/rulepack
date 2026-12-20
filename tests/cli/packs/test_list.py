@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests import read_head_commit
+from tests.helpers import read_head_commit
 
 
 def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(

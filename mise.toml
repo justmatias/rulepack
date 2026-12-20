@@ -1,9 +1,6 @@
-# Contributors and CI install these tools with `mise install`.
 [tools]
-# The oldest supported Python. CI sets MISE_PYTHON_VERSION to test the others.
 python = "3.12"
 uv = "0.12.3"
-# website/package.json requires Node.js 24.
 node = "24"
 
 [settings]

@@ -5,7 +5,7 @@ import pytest
 
 from rulepack.config import resolve_config
 from rulepack.lint import LintError, select_scan
-from tests import list_relative_names
+from tests.helpers import list_relative_names
 
 
 @pytest.mark.usefixtures("_change_nested_project")

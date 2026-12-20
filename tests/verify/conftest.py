@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from tests import SAMPLE_CHECKS, write_source
+from tests.helpers import SAMPLE_CHECKS, write_source
 
 
 @pytest.fixture

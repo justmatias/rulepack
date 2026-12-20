@@ -1,6 +1,4 @@
 version: 2
-# Each ecosystem waits 7 days before proposing a release, so a compromised
-# release has time to be found and pulled.
 updates:
   - package-ecosystem: 'npm'
     directory: '/website'

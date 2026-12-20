@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from tests import init_git_repository
 from tests.cli.helpers import write_user_rule
+from tests.helpers import init_git_repository
 
 from .helpers import QUIET
 

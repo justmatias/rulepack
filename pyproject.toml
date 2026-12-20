@@ -43,6 +43,10 @@ dev = [
 ]
 # The versioning job runs this exact version; Dependabot proposes bumps.
 release = ["python-semantic-release==10.7.0"]
+# The security and publish jobs run these exact versions; Dependabot proposes
+# bumps the same way.
+audit = ["pip-audit==2.10.1"]
+publish = ["twine==7.0.0"]
 
 [tool.deptry]
 # The engine runs ast-grep as a subprocess.
@@ -257,8 +261,6 @@ line-length = 88
 extend-exclude = ["tests/fixtures"]
 preview = true
 fix = true
-# B: bugbear, PERF: performance, SIM: simplification, T20: no print(), UP: pyupgrade.
-# C901: cyclomatic complexity, FURB: refurb.
 lint.extend-select = ["B", "C901", "FURB", "PERF", "SIM", "T20", "UP"]
 format.indent-style = "space"
 format.quote-style = "double"
@@ -270,7 +272,6 @@ format.skip-magic-trailing-comma = false
 ##################################
 
 [tool.unref]
-# tests/fixtures/ is a sample repo with deliberate violations, not project code.
 exclude = ["tests/fixtures/"]
 
 ##################################
