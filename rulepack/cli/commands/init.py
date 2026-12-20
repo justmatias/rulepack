@@ -10,8 +10,6 @@ from rulepack.init import InitPlan
 
 logger = logging.getLogger(__name__)
 
-app = typer.Typer(add_completion=False, rich_markup_mode=None)
-
 LocalChecks = Annotated[
     bool,
     typer.Option(
@@ -49,13 +47,12 @@ def ask_yes_no(question: str) -> bool:
     return sys.stdin.readline().strip().lower() in {"y", "yes"}
 
 
-@app.command()
 def scaffold(
     *,
     local_checks: LocalChecks = False,
     dry_run: DryRun = False,
     yes: AssumeYes = False,
-) -> int:
+) -> None:
     """Scaffold the rules-as-checks layout: .rulepack.toml, and with
     --local-checks an empty lint/rules/ folder for the repo's checks.
     Shows the plan and waits for confirmation."""
@@ -65,26 +62,12 @@ def scaffold(
     show_plan(plan)
     if plan.changes_nothing:
         logger.info("init: nothing to write")
-        return 0
+        return
     if dry_run:
         logger.info("init: dry run, nothing written")
-        return 0
+        return
     if not yes and not ask_yes_no("Write these files?"):
         logger.info("init: nothing written")
         raise typer.Exit(1)
     plan.apply()
     logger.info("init: done. Run 'rulepack lint' to check your project.")
-    return 0
-
-
-def main(argv: list[str] | None = None) -> int:
-    """`rulepack init`: scaffold the rules-as-checks layout in any repo.
-
-    It shows every file it would write and waits for confirmation.
-    """
-    exit_code = 0
-    try:
-        app(args=argv, prog_name="rulepack init", standalone_mode=True)
-    except SystemExit as error:
-        exit_code = int(error.code or 0)
-    return exit_code

@@ -11,7 +11,6 @@ import pytest
 import yaml
 
 from rulepack import sgconfig
-from rulepack.cli.commands import lint as cli
 from rulepack.config import ConfigError, resolve_config
 from rulepack.rules import merged_sgconfig, open_lint_sgconfig
 from rulepack.sgconfig import read_sgconfig
@@ -311,15 +310,14 @@ def test_open_lint_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_
 def test_lint_uses_the_pack_check_when_a_user_rule_shares_its_id(
     *,
     locked_consumer: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    monkeypatch.chdir(locked_consumer)
+    completed = run_rulepack(
+        "lint", "--json", "--personal-rules", working_directory=locked_consumer
+    )
 
-    exit_code = cli.main(["--json", "--personal-rules"])
-
-    assert exit_code == 1
-    findings = json.loads(capsys.readouterr().out)["scan"]["findings"]
+    assert completed.returncode == 1, completed.stderr
+    findings = json.loads(completed.stdout)["scan"]["findings"]
     assert sorted((finding["rule"], finding["message"]) for finding in findings) == [
         ("personal-error", "Personal rule finding"),
         (
@@ -356,8 +354,7 @@ def test_lint_runs_the_pack_check_when_the_repo_check_with_its_id_is_ignored(
 def test_lint_runs_the_personal_rule_when_the_repo_check_with_its_id_is_ignored(
     *,
     locked_consumer: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     local_check = locked_consumer / "lint" / "rules" / "local.yml"
     local_check.write_text(
@@ -366,12 +363,12 @@ def test_lint_runs_the_personal_rule_when_the_repo_check_with_its_id_is_ignored(
         ),
         encoding="utf-8",
     )
-    monkeypatch.chdir(locked_consumer)
+    completed = run_rulepack(
+        "lint", "--json", "--personal-rules", working_directory=locked_consumer
+    )
 
-    exit_code = cli.main(["--json", "--personal-rules"])
-
-    assert exit_code == 1
-    findings = json.loads(capsys.readouterr().out)["scan"]["findings"]
+    assert completed.returncode == 1, completed.stderr
+    findings = json.loads(completed.stdout)["scan"]["findings"]
     assert sorted(finding["rule"] for finding in findings) == [
         "personal-error",
         "sample-error",

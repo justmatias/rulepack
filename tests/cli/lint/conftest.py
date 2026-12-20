@@ -180,77 +180,9 @@ def _write_malformed_checks_dir_sgconfig(
 
 @pytest.fixture(
     params=[
-        ([], []),
-        (["--changed"], ["--changed"]),
-        (["--files", "a.py"], ["--files", "a.py"]),
-        (
-            ["--files", "a.py", "b.py", "c.py"],
-            ["--files", "a.py", "--files", "b.py", "--files", "c.py"],
-        ),
-        (
-            ["--json", "--files", "example.js", "./--help"],
-            ["--json", "--files", "example.js", "--files", "./--help"],
-        ),
-        (
-            ["--files", "first one.py", "sub/second one.py"],
-            ["--files", "first one.py", "--files", "sub/second one.py"],
-        ),
-        (
-            ["--files", "a.py", "--files", "b.py"],
-            ["--files", "a.py", "--files", "b.py"],
-        ),
-        (
-            ["--files", "a.py", "--json", "b.py"],
-            ["--files", "a.py", "--json", "b.py"],
-        ),
-        (["--files", "a.py", "--", "-"], ["--files", "a.py", "--", "-"]),
-        (["--files=a.py", "b.py"], ["--files=a.py", "--files", "b.py"]),
-        (["--files=--help"], ["--files=--help"]),
-    ],
-    ids=[
-        "empty",
-        "no-files-option",
-        "one-path",
-        "pre-commit-form",
-        "help-lookalike-path",
-        "paths-with-spaces",
-        "repeated-option",
-        "option-ends-the-list",
-        "double-dash-ends-the-list",
-        "attached-path-keeps-list-going",
-        "attached-path-lookalike",
-    ],
-)
-def expansion_case(request: pytest.FixtureRequest) -> tuple[list[str], list[str]]:
-    """`--files` arguments and their repeated-option expansion."""
-    return request.param
-
-
-@pytest.fixture(
-    params=[
-        ["--files"],
-        ["--json", "--files"],
-        ["--files", "--json"],
-        ["--files", "--"],
-        ["--changed", "--files"],
-    ],
-    ids=[
-        "files-at-the-end",
-        "files-at-the-end-after-an-option",
-        "option-where-a-path-belongs",
-        "double-dash-where-a-path-belongs",
-        "changed-before-files",
-    ],
-)
-def pathless_files_arguments(request: pytest.FixtureRequest) -> list[str]:
-    """`--files` arguments that select no path."""
-    return request.param
-
-
-@pytest.fixture(
-    params=[
         (("--files",), "--files needs at least one FILE"),
         (("--files", "--json"), "--files needs at least one FILE"),
+        (("--files", "--files", "a.py"), "--files needs at least one FILE"),
         (("--changed", "--files"), "--files needs at least one FILE"),
         (
             ("--changed", "--files", "a.py"),
@@ -260,6 +192,7 @@ def pathless_files_arguments(request: pytest.FixtureRequest) -> list[str]:
     ids=[
         "files-at-the-end",
         "option-where-a-path-belongs",
+        "repeated-option-with-missing-path",
         "changed-before-files",
         "changed-with-a-path",
     ],
@@ -348,3 +281,8 @@ def missing_input_destination(request: pytest.FixtureRequest) -> str:
     """A SARIF destination where lint would later read a lock file or a rule."""
     destination: str = request.param
     return destination
+
+
+@pytest.fixture(params=[False, True], ids=["separate", "attached"])
+def files_use_equals(request: pytest.FixtureRequest) -> bool:
+    return request.param

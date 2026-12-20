@@ -146,3 +146,11 @@ def hook_operational_error(request: pytest.FixtureRequest) -> Exception:
 )
 def inspection_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
     return request.param
+
+
+@pytest.fixture(
+    params=[((), "Missing command"), (("unknown",), "No such command")],
+    ids=["missing", "unknown"],
+)
+def invalid_root_command(request: pytest.FixtureRequest) -> tuple[tuple[str, ...], str]:
+    return request.param

@@ -3,6 +3,8 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
+from typer._click import Context
+from typer.core import TyperCommand
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
 from rulepack.cli.report import report_results
@@ -18,8 +20,6 @@ from rulepack.utils import measure_phase
 
 logger = logging.getLogger(__name__)
 
-app = typer.Typer(add_completion=False, rich_markup_mode=None)
-
 Changed = Annotated[
     bool,
     typer.Option("--changed", help="Scan only the files changed against the base ref."),
@@ -29,7 +29,7 @@ Files = Annotated[
     typer.Option(
         "--files",
         metavar="FILE",
-        help="Scan exactly these files (for pre-commit). One --files per file.",
+        help="Scan exactly these files. Repeat --files or pass multiple paths together.",
     ),
 ]
 BaseRef = Annotated[
@@ -66,46 +66,31 @@ SarifPath = Annotated[
 ]
 
 
-def looks_like_an_option(token: str) -> bool:
-    """Whether a command-line token is an option and never a file path.
-
-    One dash on its own is a file name; anything else that starts with a dash
-    is an option.
-    """
-    return token.startswith("-") and len(token) > 1
-
-
-def expand_files_option(argv: list[str] | None) -> list[str] | None:
-    """Repeat `--files` before each path pre-commit appended to one flag.
-
-    pre-commit runs `rulepack lint --files` and appends the paths to scan to
-    it, so `rulepack lint --files a.py b.py` has to keep working. Typer takes
-    one path per `--files`, so this rewrites that form to
-    `--files a.py --files b.py` (and reads the command line unchanged when
-    `argv` is `None`). A path that looks like an option ends the list,
-    `--files=path` attaches one path and keeps the list going, and `--files`
-    without a path is a usage error, as under argparse.
-    """
-    if argv is None:
-        return None
-    expanded: list[str] = []
-    collecting = pending = False
-    for token in argv:
-        if collecting and not looks_like_an_option(token):
-            expanded.extend(("--files", token))
-            pending = False
-            continue
-        collecting = False
-        name, separator, _value = token.partition("=")
-        if name == "--files":
-            collecting, pending = True, not separator
-            if separator:
+class LintCommand(TyperCommand):
+    def parse_args(self, ctx: Context, args: list[str]) -> list[str]:
+        # Pre-commit appends all staged paths to one --files flag.
+        expanded: list[str] = []
+        collecting = pending = False
+        for index, token in enumerate(args):
+            if collecting and (token == "-" or not token.startswith("-")):
+                expanded.append(f"--files={token}")
+                pending = False
+                continue
+            if pending:
+                break
+            if token == "--":
+                expanded.extend(args[index:])
+                break
+            name, separator, _value = token.partition("=")
+            collecting = name == "--files"
+            pending = collecting and not separator
+            if not pending:
                 expanded.append(token)
-        else:
-            expanded.append(token)
-    if pending:
-        raise typer.BadParameter("--files needs at least one FILE")
-    return expanded
+        if pending:
+            raise typer.BadParameter(
+                "--files needs at least one FILE", ctx=ctx, param_hint="--files"
+            )
+        return super().parse_args(ctx, expanded)
 
 
 def build_run(
@@ -129,7 +114,6 @@ def build_run(
     )
 
 
-@app.command()
 def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint flag
     *,
     changed: Changed = False,
@@ -155,7 +139,6 @@ def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint 
         raise typer.BadParameter(
             "--sarif can't be combined with --json", param_hint="--sarif"
         )
-    user_rules: Path | None = None
     try:
         run = build_run(
             changed=changed,
@@ -164,8 +147,7 @@ def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint 
             output=output,
             sarif_path=sarif,
         )
-        if personal_rules:
-            user_rules = find_user_rules()
+        user_rules = find_user_rules() if personal_rules else None
         result = run_lint_scan(run, user_rules=user_rules)
     except OPERATIONAL_ERRORS as error:
         logger.error("rulepack lint: %s", error)
@@ -173,21 +155,3 @@ def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint 
     report_results(command="lint", results={"scan": result}, output=output)
     if not result.ok:
         raise typer.Exit(1)
-
-
-def main(argv: list[str] | None = None) -> int:
-    """`rulepack lint`: scan the repo with its own checks and the selected
-    packs' checks. Findings fail lint at every severity."""
-    exit_code = 0
-    try:
-        app(
-            args=expand_files_option(argv),
-            prog_name="rulepack lint",
-            standalone_mode=True,
-        )
-    except typer.BadParameter as error:
-        error.show()
-        exit_code = error.exit_code
-    except SystemExit as error:
-        exit_code = int(error.code or 0)
-    return exit_code

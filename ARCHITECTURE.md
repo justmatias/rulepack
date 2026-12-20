@@ -15,11 +15,9 @@
 | Project setup or agent feedback | [init](rulepack/init/) or [hook](rulepack/hook/) |
 
 For a new command, add a module to [cli/commands](rulepack/cli/commands/) and
-register it in [COMMANDS](rulepack/cli/dispatcher.py). Typer owns command
-registration, input parsing, help and usage errors there: each command module
-declares a `typer.Typer` app of typed handlers behind a `main` that the
-dispatcher calls while the migration to Typer runs. Flags and output shared
-by several commands live beside the dispatcher in [cli](rulepack/cli/).
+register its typed handler or subapp in the [root app](rulepack/cli/application.py).
+Typer owns command registration, input parsing, help and usage errors.
+Flags and output shared by several commands live in [cli](rulepack/cli/).
 The console entry point calls `rulepack.cli:main`.
 
 The CLI is a boundary, not a feature. CLI handlers translate typed arguments
@@ -46,7 +44,7 @@ See the [import-linter contracts](pyproject.toml#L49) for the exact boundaries.
 From this checkout, after [setup](.github/CONTRIBUTING.md#set-up), run
 
 ```bash
-uv run rulepack lint --json --files rulepack/cli/dispatcher.py
+uv run rulepack lint --json --files rulepack/cli/application.py
 ```
 
 1. [The lint command](rulepack/cli/commands/lint.py) parses the flags, calls

@@ -8,6 +8,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 
 | Command | What it does |
 | --- | --- |
+| `rulepack --help` | Lists commands. Run `rulepack hook --help` or `rulepack packs add --help` for arguments and options. |
 | `rulepack --version` | Prints the installed version and exits. |
 | `rulepack init` | Scaffolds the layout (below). |
 | `rulepack lint` | Scans the repo with the checks (below). |

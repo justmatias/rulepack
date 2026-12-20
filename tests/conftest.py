@@ -69,9 +69,6 @@ def run_rulepack(
                 invocation.chdir(working_directory)
                 invocation.setattr(root_logger, "handlers", [])
                 return_code = cli.main(cli_arguments)
-        except SystemExit as error:
-            assert isinstance(error.code, int)
-            return_code = error.code
         finally:
             root_logger.setLevel(previous_level)
             package_logger.setLevel(previous_package_level)
