@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from rulepack.engine import INVALID_STREAM_MESSAGE
-from tests import run_git
+from tests.helpers import run_git
 
 
 @pytest.fixture

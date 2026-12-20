@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests import write_source
+from tests.helpers import write_source
 
 from .helpers import read_pin, read_selection_files
 
@@ -476,7 +476,6 @@ def test_upgrade_reports_the_pending_changes_when_retried_after_an_interrupted_l
     with block_rename("rulepack.lock"):
         interrupted = run_rulepack("packs", "upgrade", working_directory=consumer)
 
-    # upgrade writes the config first, so only the config changed.
     assert interrupted.returncode != 0
     config, lock = read_selection_files(consumer)
     assert config != start[0]

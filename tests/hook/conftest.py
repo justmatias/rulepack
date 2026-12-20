@@ -15,7 +15,7 @@ from rulepack.engine import Finding
 from rulepack.hook import HookRunner, ReconciledFindings, SessionState
 from rulepack.hook.attribution import ChangedLines
 from rulepack.hook.state import (
-    MAX_GROUPS_PER_FILE,
+    MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
     STATE_FILE_PREFIX,
 )
@@ -96,7 +96,7 @@ def two_file_findings(
 def excess_file_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
     return [
         finding_factory.build(file="big.py", line=index, rule=f"r-{index:04d}")
-        for index in range(MAX_GROUPS_PER_FILE + 10)
+        for index in range(MAX_DISPLAY_GROUPS_PER_FILE + 10)
     ]
 
 

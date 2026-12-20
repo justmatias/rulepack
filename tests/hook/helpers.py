@@ -54,7 +54,6 @@ HEADERS = st.sampled_from([
     "*** Delete File: ",
     "*** Move to: ",
 ])
-# File content that a parser reading it as headers would mistake for an edit.
 CONTENT = st.one_of(
     st.text(st.characters(exclude_characters="\r\n", exclude_categories=["Cs"])),
     st.builds("".join, st.tuples(HEADERS, PATHS)),

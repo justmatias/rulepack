@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.hook.state import MAX_TRACKED_FILES
-from tests import point_origin_head_at, run_git
+from tests.helpers import point_origin_head_at, run_git
 
 from .helpers import QUIET
 

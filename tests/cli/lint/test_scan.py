@@ -11,7 +11,7 @@ from pydantic import TypeAdapter
 
 from rulepack.cli import main
 from rulepack.lint import StepResult
-from tests import run_command, run_git
+from tests.helpers import run_command, run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
 

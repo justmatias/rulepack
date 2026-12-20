@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests import run_git
+from tests.helpers import run_git
 
 from .helpers import write_user_rule
 

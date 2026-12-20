@@ -5,7 +5,7 @@ from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
-from tests import publish_source, read_head_commit, run_git
+from tests.helpers import publish_source, read_head_commit, run_git
 from tests.packs.helpers import UnbuildablePack, append_git_sources
 
 

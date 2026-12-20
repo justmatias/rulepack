@@ -16,7 +16,6 @@ rule:
 constraints:
   FUNCTION:
     regex: '(^|\.)(__import__|import_module)$'
-  # A literal name of a module outside rulepack is the only argument allowed.
   NAME:
     not:
       all:

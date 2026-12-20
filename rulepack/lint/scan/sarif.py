@@ -13,6 +13,7 @@ from rulepack.engine import (
     write_sarif_report,
 )
 from rulepack.lint.models import LintError, StepResult
+from rulepack.lint.selection import ScanSelection
 from rulepack.utils import write_to_stream
 
 from .models import LintRun
@@ -78,6 +79,21 @@ def validate_sarif_destination(
         raise LintError(
             f"SARIF destination '{destination}' exists and is not a SARIF report"
         ) from error
+
+
+def prepare_sarif_destination(
+    *, destination: Path, run: LintRun, user_rules: Path | None
+) -> None:
+    """Validate static inputs and remove a stale report before packs load.
+
+    The selected-file check waits until after rule-language filtering.
+    """
+    validate_sarif_destination(
+        destination=destination,
+        run=run.model_copy(update={"selection": ScanSelection()}),
+        user_rules=user_rules,
+    )
+    remove_stale_sarif_report(destination)
 
 
 def remove_stale_sarif_report(destination: Path) -> None:

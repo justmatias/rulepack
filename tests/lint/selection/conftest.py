@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from tests import init_git_repository, run_git
+from tests.helpers import init_git_repository, run_git
 
 
 @pytest.fixture

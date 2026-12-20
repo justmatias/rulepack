@@ -10,7 +10,7 @@ from rulepack.hook import (
     prune_session_states,
 )
 from rulepack.hook.state import (
-    MAX_GROUPS_PER_FILE,
+    MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
     STATE_FILE_PREFIX,
 )
@@ -109,7 +109,7 @@ def test_reconcile_keeps_one_group_when_messages_differ_only_in_spacing(
 ) -> None:
     findings = [
         base_finding.model_copy(update={"line": line, "message": "warn" + " " * line})
-        for line in range(1, MAX_GROUPS_PER_FILE + 2)
+        for line in range(1, MAX_DISPLAY_GROUPS_PER_FILE + 2)
     ]
     assert len(scan_session(findings=findings).new_findings) == len(findings)
     assert scan_session(findings=findings).new_findings == []
@@ -122,7 +122,7 @@ def test_reconcile_bounds_state_when_limits_are_exceeded(
     excess_session_findings: list[Finding],
 ) -> None:
     per_file = scan_session(findings=excess_file_findings)
-    assert len(per_file.state.files["big.py"]) == MAX_GROUPS_PER_FILE
+    assert len(per_file.state.files["big.py"]) == MAX_DISPLAY_GROUPS_PER_FILE
     assert (
         len(scan_session(findings=excess_session_findings).state.files)
         == MAX_TRACKED_FILES

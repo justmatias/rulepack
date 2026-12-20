@@ -328,16 +328,11 @@ class FindingsFormatter(StrictModel):
                 command=self.retrieval_command,
             )
 
-        # Reserve the longest summary before choosing which locations to report.
-        summary = footer()
-        remaining = (
-            self.char_budget
-            - max(
-                len(summary),
-                len(_format_omission_footer(command=self.retrieval_command)),
-            )
-            - 1
+        reserved_footer_length = max(
+            len(footer()),
+            len(_format_omission_footer(command=self.retrieval_command)),
         )
+        remaining = self.char_budget - reserved_footer_length - 1
         lines: list[str] = []
 
         def append(line: str, *, fallback: str | None = None) -> bool:

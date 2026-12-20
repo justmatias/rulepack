@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from rulepack.cli.commands.packs import main
-from tests import read_head_commit
+from tests.helpers import read_head_commit
 from tests.packs.helpers import clear_selection
 
 

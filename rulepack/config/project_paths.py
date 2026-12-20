@@ -2,7 +2,6 @@ from itertools import chain, takewhile
 from pathlib import Path
 
 CONFIG_FILE_NAME = ".rulepack.toml"
-# The repo's own checks: `rules/`, `rule-tests/` and an optional `sgconfig.yml`.
 CHECKS_DIR_NAME = "lint"
 
 
