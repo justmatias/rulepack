@@ -95,6 +95,7 @@ repos:
           - pytest==9.2.0
           - pyyaml==6.0.4
           - tomlkit==0.15.3
+          - typer==0.29.5
           - types-pyyaml==6.0.12.20261206
           - wcmatch==13.0
 
@@ -111,6 +112,7 @@ repos:
           - pytest==9.2.0
           - pyyaml==6.0.4
           - tomlkit==0.15.3
+          - typer==0.29.5
           - types-pyyaml==6.0.12.20261206
           - wcmatch==13.0
 
