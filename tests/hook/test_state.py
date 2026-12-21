@@ -136,6 +136,9 @@ def test_load_session_state_returns_empty_when_file_is_missing_or_invalid(
     state_path.write_text("{not-valid-json", encoding="utf-8")
     assert SessionState.load(state_path) == SessionState()
 
+    state_path.write_bytes(b'{"files": {"a.py": {}}}\xff')
+    assert SessionState.load(state_path) == SessionState()
+
 
 def test_save_session_state_persists_and_unlinks_when_empty(
     tmp_path: Path, session_state_factory: type[SessionStateFactory]
