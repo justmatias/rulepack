@@ -8,6 +8,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 
 | Command | What it does |
 | --- | --- |
+| `rulepack --help` | Lists commands. Run `rulepack hook --help` or `rulepack packs add --help` for arguments and options. |
 | `rulepack --version` | Prints the installed version and exits. |
 | `rulepack init` | Scaffolds the layout (below). |
 | `rulepack lint` | Scans the repo with the checks (below). |
@@ -50,19 +51,19 @@ rulepack init [--local-checks] [--dry-run] [--yes]
 ### `rulepack lint`
 
 ```text
-rulepack lint [--changed [--base-ref REF] | --files FILE ...]
+rulepack lint [--changed [--base-ref REF] | FILE ...]
               [--personal-rules] [--json] [--sarif FILE]
 ```
 
-Lint runs one step, `scan`: `ast-grep scan` with the repo's checks and the selected packs', skipping the `[scan].exclude` globs. It is skipped when there are no local checks and no selected packs, or when `--changed` or `--files` selected no file.
+Lint runs one step, `scan`: `ast-grep scan` with the repo's checks and the selected packs', skipping the `[scan].exclude` globs. It is skipped when there are no local checks and no selected packs, or when a targeted scan selects no files.
 
-- **Modes.** The scan fails on findings at every enabled severity. By default it scans the project directory, including hidden directories, subject to ast-grep's ignore files and Rulepack's exclusions. `--changed` scans only the files changed against the default branch: the first of `origin/HEAD`, `origin/main` and `main` that exists (`--base-ref` picks another ref). When `.rulepack.toml` is in a subdirectory of a Git repository, `--changed` and the stop hook only scan files under that directory. `--files` can explicitly select files outside it: one `--files` with several paths, as pre-commit passes it, or one `--files` per path, and a path that begins with a dash ends the list either way. Both targeted modes keep existing files that match no `[scan].exclude` glob and that at least one loaded rule applies to, as ast-grep decides.
+- **Modes.** The scan fails on findings at every enabled severity. By default it scans the project directory, including hidden directories, subject to ast-grep's ignore files and Rulepack's exclusions. `--changed` scans only the files changed against the default branch: the first of `origin/HEAD`, `origin/main` and `main` that exists (`--base-ref` picks another ref). When `.rulepack.toml` is in a subdirectory of a Git repository, `--changed` and the stop hook only scan files under that directory. Explicit paths can select files outside that directory. Use `--` before paths that start with a dash. Explicit paths and `--changed` are mutually exclusive. Both targeted modes keep existing files that match no `[scan].exclude` glob and that at least one loaded rule applies to, as ast-grep decides.
 - **Exclusions.** All scan modes and edit hooks match `[scan].exclude` against case-sensitive paths relative to the configuration root. Use `/` as the separator. A bare name like `vendor` matches files or directories at any depth. A leading or interior slash anchors the pattern to the root. A trailing slash limits matches to directories, so `cache/` skips directories named `cache` at any depth. Matching directories exclude their contents. In `src/*.py`, `*` stays within one path component, so `src/sub/bad.py` is still scanned. In `**/generated.py`, `**/` matches zero or more directories, so both `generated.py` and `src/generated.py` are skipped.
 - **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID unless ast-grep skips its file through an ignore file, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
 - **Exit codes.** 1 when the scan fails, 2 for a usage, config, lock, git, filesystem or process-launch error (reported to stderr without a Python traceback and without writing to stdout). `--json` prints `{"scan": {ok, skipped, findings}}` with [match ranges and bounded notes](/lint/) on each finding.
 - **ast-grep scan exits.** JSON-stream and SARIF scans accept valid output from ast-grep exit 0, or exit 1 with findings. Any other exit or malformed output fails the scan as an engine error. Findings emitted before an engine failure are discarded.
 - `--personal-rules` also loads personal ast-grep rules from `~/.config/rulepack/lint/rules/`, matching what agent hooks scan. Project rules with the same ID take precedence. Default `rulepack lint`, pre-commit and CI do not load personal rules.
-- **SARIF.** `--sarif FILE` writes ast-grep's native SARIF 2.1.0 report of the scan to `FILE`, from the same single scan. Any result still fails the scan, at every enabled severity (`hint` and `info` appear as `note`). A skipped scan writes a valid report with no results. Once the configuration resolves and the files are selected, lint removes an old report, and an ast-grep error or invalid output writes none. Lint exits 2 and leaves `FILE` untouched when it is the project's `.rulepack.toml`, its `rulepack.lock`, a file selected by `--files` or `--changed`, a path inside the checks folder or a local pack source, or an existing file that is not a SARIF report. Different spellings of the same path count as the same path. `--sarif` can't be combined with `--json`. URIs are relative to the folder lint runs in. The report contains source snippets of each finding, so treat it like the code.
+- **SARIF.** `--sarif FILE` writes ast-grep's native SARIF 2.1.0 report of the scan to `FILE`, from the same single scan. Any result still fails the scan, at every enabled severity (`hint` and `info` appear as `note`). A skipped scan writes a valid report with no results. Once the configuration resolves and the files are selected, lint removes an old report, and an ast-grep error or invalid output writes none. Lint exits 2 and leaves `FILE` untouched when it is the project's `.rulepack.toml`, its `rulepack.lock`, a file selected explicitly or by `--changed`, a path inside the checks folder or a local pack source, or an existing file that is not a SARIF report. Different spellings of the same path count as the same path. `--sarif` can't be combined with `--json`. URIs are relative to the folder lint runs in. The report contains source snippets of each finding, so treat it like the code.
 - **Tools.** ast-grep comes from the environment rulepack runs in.
 
 ### `rulepack packs validate`
@@ -143,7 +144,7 @@ The exit code is 0 on success, whether or not anything changed, and 2 for a usag
 
 | Hook | Runs | When |
 | --- | --- | --- |
-| `rulepack-lint` | `rulepack lint --files` on the staged files | every commit |
+| `rulepack-lint` | `rulepack lint --` followed by the staged paths | every commit |
 
 Neither declares a stage, so both run at every stage the repo installs. Set `default_stages: [pre-commit]` in `.pre-commit-config.yaml` to keep them out of the commit-msg stage.
 

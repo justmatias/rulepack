@@ -55,7 +55,7 @@ Naming a check that no selected pack defines is an error. Lowering a check to `w
 exclude = ["migrations/**", "vendor/**"]   # globs every scan skips
 ```
 
-By default the scan covers the whole repo, hidden folders included, and respects ast-grep's ignore files such as `.gitignore`. `--changed`, `--files`, and agent hooks keep only files that at least one loaded rule applies to, so a Markdown edit does not start the scan when every active rule is Python. ast-grep decides, so HTML that embeds JavaScript or CSS, `languageGlobs`, and custom languages count.
+By default the scan covers the whole repo, hidden folders included, and respects ast-grep's ignore files such as `.gitignore`. `--changed`, explicit file paths, and agent hooks keep only files that at least one loaded rule applies to, so a Markdown edit does not start the scan when every active rule is Python. ast-grep decides, so HTML that embeds JavaScript or CSS, `languageGlobs`, and custom languages count.
 
 ## Compare against another branch
 

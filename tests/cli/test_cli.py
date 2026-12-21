@@ -10,10 +10,7 @@ from rulepack import cli
 def test_prints_package_version_when_called_with_version_flag(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    with pytest.raises(SystemExit) as exit_info:
-        cli.main(["--version"])
-
-    assert exit_info.value.code == 0
+    assert cli.main(["--version"]) == 0
     assert capsys.readouterr().out == f"rulepack {metadata.version('rulepack')}\n"
 
 
@@ -26,3 +23,36 @@ def test_packs_prints_usage_when_called_without_a_subcommand(
     assert (
         "Usage: rulepack packs [OPTIONS] COMMAND" in completed.stdout + completed.stderr
     )
+
+
+def test_root_writes_usage_errors_to_stderr_when_command_is_invalid(
+    invalid_root_command: tuple[tuple[str, ...], str],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    arguments, detail = invalid_root_command
+    assert cli.main(list(arguments)) == 2
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert detail in captured.err
+
+
+def test_root_lists_commands_when_short_help_is_requested(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    completed = run_rulepack("-h")
+
+    assert completed.returncode == 0, completed.stderr
+    assert "Commands:" in completed.stdout
+    assert completed.stderr == ""
+
+
+def test_hook_lists_events_when_short_help_is_requested(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    completed = run_rulepack("hook", "-h")
+
+    assert completed.returncode == 0, completed.stderr
+    assert "post-edit" in completed.stdout
+    assert "stop" in completed.stdout
+    assert completed.stderr == ""

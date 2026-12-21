@@ -7,7 +7,9 @@ Run `rulepack lint` from your repository root to scan the whole repository with 
 `rulepack lint --json` includes `column`, `end_line`, `end_column` and `note` on each scan finding. Lines and columns are one-based. Columns count Unicode code points and the end position is exclusive. A missing note is `null`. Rule author notes are flattened to one line, with control characters replaced by spaces and whitespace collapsed, then limited to 240 characters.
 
 - Run `rulepack lint --changed` to scan changed files.
-- Run `rulepack lint --files FILE ...` to scan given files. One `--files` with several paths, as pre-commit passes it, or one `--files` per path.
+- Run `rulepack lint src/app.py tests/test_app.py` to scan specific files. Put `--` before a filename that starts with a dash, as in `rulepack lint -- -example.py`.
+
+If your scripts use `--files`, remove each occurrence and pass the paths directly. Keep `--changed` and explicit paths in separate invocations.
 
 See the [lint reference](/reference/#rulepack-lint) for file selection, exit codes, and additional flags.
 
