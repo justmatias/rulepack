@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 
@@ -47,6 +48,26 @@ def test_keep_scanned_files_keeps_every_file_when_the_sgconfig_cannot_load(
 def test_keep_scanned_files_keeps_every_file_when_ast_grep_is_missing(
     *, inspection_root: Path, inspection_files: list[Path]
 ) -> None:
+    kept = keep_scanned_files(
+        sgconfig=inspection_root / "sgconfig.yml",
+        root=inspection_root,
+        files=inspection_files,
+    )
+
+    assert kept == inspection_files
+
+
+def test_keep_scanned_files_keeps_every_file_when_ast_grep_cannot_launch(
+    *,
+    monkeypatch: pytest.MonkeyPatch,
+    inspection_root: Path,
+    inspection_files: list[Path],
+) -> None:
+    def raise_launch_error(*, command: list[str], root: Path) -> NoReturn:
+        raise OSError("[WinError 206] The filename or extension is too long")
+
+    monkeypatch.setattr("rulepack.engine.run.run_tool", raise_launch_error)
+
     kept = keep_scanned_files(
         sgconfig=inspection_root / "sgconfig.yml",
         root=inspection_root,

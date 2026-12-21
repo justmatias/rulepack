@@ -1,4 +1,6 @@
 import subprocess
+from collections.abc import Callable
+from pathlib import Path
 
 import pytest
 
@@ -76,3 +78,26 @@ def stream_match_missing_a_field(
 )
 def incomplete_trace(request: pytest.FixtureRequest) -> str:
     return request.param
+
+
+@pytest.fixture
+def patch_batched_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[[list[subprocess.CompletedProcess[str]]], list[list[str]]]:
+    def patch(
+        responses: list[subprocess.CompletedProcess[str]],
+    ) -> list[list[str]]:
+        seen_batches: list[list[str]] = []
+        iterator = iter(responses)
+
+        def fake_run_tool(
+            *, command: list[str], root: Path
+        ) -> subprocess.CompletedProcess[str]:
+            del root
+            seen_batches.append(command[command.index("--") + 1 :])
+            return next(iterator)
+
+        monkeypatch.setattr("rulepack.engine.run.run_tool", fake_run_tool)
+        return seen_batches
+
+    return patch
