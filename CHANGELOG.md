@@ -2,6 +2,137 @@
 
 <!-- version list -->
 
+## v0.48.1 (2026-12-21)
+
+### Bug Fixes
+
+- **engine**: Retain scan inputs on unreliable inspection traces
+  ([#586](https://github.com/justmatias/rulepack/pull/586),
+  [`6224798`](https://github.com/justmatias/rulepack/commit/622479830b95eb131418e7234adc77d638781472))
+
+- **hook**: Apply the scan deadline to Git discovery
+  ([#588](https://github.com/justmatias/rulepack/pull/588),
+  [`8bd3304`](https://github.com/justmatias/rulepack/commit/8bd330481cb1427697a8d14d299c1f95dd99f73d))
+
+- **lint**: Cover all rule readers with the YAML loader check
+  ([#585](https://github.com/justmatias/rulepack/pull/585),
+  [`53b6aac`](https://github.com/justmatias/rulepack/commit/53b6aac37005d7ecb4c1a757af9810690fca8292))
+
+- **lint**: Preserve selected SARIF inputs during cleanup
+  ([#589](https://github.com/justmatias/rulepack/pull/589),
+  [`02c2dc2`](https://github.com/justmatias/rulepack/commit/02c2dc23f4bf577430d6e74cdfc9f1946d6dc256))
+
+- **packs**: Handle malformed YAML as a configuration error
+  ([#587](https://github.com/justmatias/rulepack/pull/587),
+  [`3824430`](https://github.com/justmatias/rulepack/commit/38244303a4abc64f6b43202e2a1c39a44fa29932))
+
+### Chores
+
+- **config**: Autoupdate pre-commit hooks ([#587](https://github.com/justmatias/rulepack/pull/587),
+  [`3824430`](https://github.com/justmatias/rulepack/commit/38244303a4abc64f6b43202e2a1c39a44fa29932))
+
+- **config**: Autoupdate pre-commit hooks ([#586](https://github.com/justmatias/rulepack/pull/586),
+  [`6224798`](https://github.com/justmatias/rulepack/commit/622479830b95eb131418e7234adc77d638781472))
+
+- **config**: Autoupdate pre-commit hooks ([#585](https://github.com/justmatias/rulepack/pull/585),
+  [`53b6aac`](https://github.com/justmatias/rulepack/commit/53b6aac37005d7ecb4c1a757af9810690fca8292))
+
+- **config**: Autoupdate pre-commit hooks ([#588](https://github.com/justmatias/rulepack/pull/588),
+  [`8bd3304`](https://github.com/justmatias/rulepack/commit/8bd330481cb1427697a8d14d299c1f95dd99f73d))
+
+- **config**: Autoupdate pre-commit hooks ([#589](https://github.com/justmatias/rulepack/pull/589),
+  [`02c2dc2`](https://github.com/justmatias/rulepack/commit/02c2dc23f4bf577430d6e74cdfc9f1946d6dc256))
+
+- **config**: Autoupdate pre-commit hooks ([#593](https://github.com/justmatias/rulepack/pull/593),
+  [`2c8a7ce`](https://github.com/justmatias/rulepack/commit/2c8a7ce24811aa2a2dd23e168e4e2a6c6f4760d0))
+
+- **config**: Autoupdate pre-commit hooks ([#584](https://github.com/justmatias/rulepack/pull/584),
+  [`2e3da9b`](https://github.com/justmatias/rulepack/commit/2e3da9b7fcd1691e2b1d2fc320bf3b0cea199fc0))
+
+- **packs**: Upgrade rule sources ([#580](https://github.com/justmatias/rulepack/pull/580),
+  [`ffd6f08`](https://github.com/justmatias/rulepack/commit/ffd6f08296b6d4899a8cd9bca694f8ae6507c18e))
+
+### Continuous Integration
+
+- Cap every job at 30 minutes ([#581](https://github.com/justmatias/rulepack/pull/581),
+  [`037e596`](https://github.com/justmatias/rulepack/commit/037e596848494849ca1c01c27cc6d94adada12a0))
+
+- Cap job runtime, pin audit and publish tools, skip fork SARIF upload
+  ([#581](https://github.com/justmatias/rulepack/pull/581),
+  [`037e596`](https://github.com/justmatias/rulepack/commit/037e596848494849ca1c01c27cc6d94adada12a0))
+
+- Pin pip-audit and twine in dependency groups
+  ([#581](https://github.com/justmatias/rulepack/pull/581),
+  [`037e596`](https://github.com/justmatias/rulepack/commit/037e596848494849ca1c01c27cc6d94adada12a0))
+
+- Skip the SARIF upload on fork pull requests
+  ([#581](https://github.com/justmatias/rulepack/pull/581),
+  [`037e596`](https://github.com/justmatias/rulepack/commit/037e596848494849ca1c01c27cc6d94adada12a0))
+
+### Documentation
+
+- Correct hook failure and personal-rule coverage
+  ([#529](https://github.com/justmatias/rulepack/pull/529),
+  [`7ead69b`](https://github.com/justmatias/rulepack/commit/7ead69babf155058b3ffe0792e14f2a5def1bed6))
+
+- Divide guidance between instructions and checks
+  ([#529](https://github.com/justmatias/rulepack/pull/529),
+  [`7ead69b`](https://github.com/justmatias/rulepack/commit/7ead69babf155058b3ffe0792e14f2a5def1bed6))
+
+### Refactoring
+
+- Remove unneeded comments and test re-exports
+  ([#579](https://github.com/justmatias/rulepack/pull/579),
+  [`59bff17`](https://github.com/justmatias/rulepack/commit/59bff1788f4d054a077fe25d3679e48cae74216b))
+
+- **cli**: Accept positional lint paths ([#593](https://github.com/justmatias/rulepack/pull/593),
+  [`2c8a7ce`](https://github.com/justmatias/rulepack/commit/2c8a7ce24811aa2a2dd23e168e4e2a6c6f4760d0))
+
+- **cli**: Accept positional lint paths ([#584](https://github.com/justmatias/rulepack/pull/584),
+  [`2e3da9b`](https://github.com/justmatias/rulepack/commit/2e3da9b7fcd1691e2b1d2fc320bf3b0cea199fc0))
+
+- **cli**: Complete the Typer migration ([#593](https://github.com/justmatias/rulepack/pull/593),
+  [`2c8a7ce`](https://github.com/justmatias/rulepack/commit/2c8a7ce24811aa2a2dd23e168e4e2a6c6f4760d0))
+
+- **cli**: Complete the Typer migration ([#584](https://github.com/justmatias/rulepack/pull/584),
+  [`2e3da9b`](https://github.com/justmatias/rulepack/commit/2e3da9b7fcd1691e2b1d2fc320bf3b0cea199fc0))
+
+- **cli**: Parse init and config commands with typer
+  ([#580](https://github.com/justmatias/rulepack/pull/580),
+  [`ffd6f08`](https://github.com/justmatias/rulepack/commit/ffd6f08296b6d4899a8cd9bca694f8ae6507c18e))
+
+- **cli**: Parse packs commands with typer ([#583](https://github.com/justmatias/rulepack/pull/583),
+  [`49265fc`](https://github.com/justmatias/rulepack/commit/49265fc07a85ba2bbf348a8eec8da65a0e1a9f10))
+
+- **cli**: Parse the lint command with typer
+  ([#582](https://github.com/justmatias/rulepack/pull/582),
+  [`ed88428`](https://github.com/justmatias/rulepack/commit/ed8842820c447f6f5bc4afcd6f5d0c33a0c497f5))
+
+- **cli**: Remove unused argparse output helper
+  ([#587](https://github.com/justmatias/rulepack/pull/587),
+  [`3824430`](https://github.com/justmatias/rulepack/commit/38244303a4abc64f6b43202e2a1c39a44fa29932))
+
+- **cli**: Remove unused argparse output helper
+  ([#586](https://github.com/justmatias/rulepack/pull/586),
+  [`6224798`](https://github.com/justmatias/rulepack/commit/622479830b95eb131418e7234adc77d638781472))
+
+- **cli**: Remove unused argparse output helper
+  ([#585](https://github.com/justmatias/rulepack/pull/585),
+  [`53b6aac`](https://github.com/justmatias/rulepack/commit/53b6aac37005d7ecb4c1a757af9810690fca8292))
+
+- **cli**: Remove unused argparse output helper
+  ([#588](https://github.com/justmatias/rulepack/pull/588),
+  [`8bd3304`](https://github.com/justmatias/rulepack/commit/8bd330481cb1427697a8d14d299c1f95dd99f73d))
+
+- **cli**: Remove unused argparse output helper
+  ([#589](https://github.com/justmatias/rulepack/pull/589),
+  [`02c2dc2`](https://github.com/justmatias/rulepack/commit/02c2dc23f4bf577430d6e74cdfc9f1946d6dc256))
+
+- **hook**: Remove the test-only max_delivered limit
+  ([#593](https://github.com/justmatias/rulepack/pull/593),
+  [`2c8a7ce`](https://github.com/justmatias/rulepack/commit/2c8a7ce24811aa2a2dd23e168e4e2a6c6f4760d0))
+
+
 ## v0.48.0 (2026-12-20)
 
 ### Bug Fixes
