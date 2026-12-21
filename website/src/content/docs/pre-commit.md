@@ -21,7 +21,7 @@ pre-commit install
 
 | Hook | Runs | When |
 | --- | --- | --- |
-| `rulepack-lint` | `rulepack lint --files` on the staged files | every commit |
+| `rulepack-lint` | `rulepack lint --` followed by the staged paths | every commit |
 
 The first run fetches the locked commits into the cache, so it needs network access once.
 

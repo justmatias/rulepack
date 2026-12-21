@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.cli.commands import init as init_cli
+from rulepack.cli import main
 
 from .helpers import read_tree
 
@@ -167,7 +167,7 @@ def test_init_writes_only_config_when_terminal_user_confirms(
     git_repository: Path,
 ) -> None:
     assert not read_tree(git_repository)
-    exit_code = init_cli.main([])
+    exit_code = main(["init"])
 
     assert exit_code == 0
     assert list(read_tree(git_repository)) == [".rulepack.toml"]

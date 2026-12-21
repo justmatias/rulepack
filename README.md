@@ -32,7 +32,7 @@
 Agents write more of the code now, and reviewing it often means repeating the same corrections: a naming habit, a test layout, an exception style. Prose rules in Markdown help, but an agent follows them only some of the time. rulepack turns those preferences into static, deterministic [ast-grep](https://ast-grep.github.io/) checks configured in `.rulepack.toml` and pinned in `rulepack.lock`, so a broken rule fails the same way every time and the agent fixes it before you see the diff.
 
 - **Share and pin checks.** Write checks once in a Git repo or local folder with a `packs.toml`, select them in `.rulepack.toml`, and lock each Git source to an exact commit in `rulepack.lock`.
-- **Scan deterministically.** `rulepack lint` runs ast-grep rules with zero LLM calls on the CLI, in pre-commit, and in CI—supporting `--changed`, `--files`, JSON, and SARIF 2.1.0 output.
+- **Scan deterministically.** `rulepack lint` runs ast-grep rules with zero LLM calls on the CLI, in pre-commit, and in CI—supporting `--changed`, explicit file paths, JSON, and SARIF 2.1.0 output.
 - **Catch violations as agents edit.** `rulepack hook post-edit` and `rulepack hook stop` feed findings back to Claude Code, Codex, Cursor, and Antigravity while they work.
 - **Validate a pack before publishing.** Run `rulepack packs validate` in the pack source to check its manifest and that every exported check has valid and invalid rule-test examples (list untested checks in `private` instead).
 
@@ -229,7 +229,7 @@ rulepack enforces only what ast-grep can express and statically scan:
 
 rulepack runs on [ast-grep](https://ast-grep.github.io/) (bundled via `ast-grep-cli`), so it supports every language ast-grep supports out of the box—including **Python**, **TypeScript / JavaScript**, **Rust**, **Go**, **C / C++**, **Java**, **Kotlin**, **Swift**, **C#**, **Ruby**, **Bash**, **HTML**, **CSS**, **YAML**, and **JSON**—plus `customLanguages` when configured in `lint/sgconfig.yml`.
 
-Targeted scans (`--changed`, `--files`, and agent hooks) keep only files that at least one loaded rule applies to, as ast-grep decides, so a Markdown edit does not start the scan when every active rule is for another language.
+Targeted scans (`--changed`, explicit file paths, and agent hooks) keep only files that at least one loaded rule applies to, as ast-grep decides, so a Markdown edit does not start the scan when every active rule is for another language.
 
 ## Documentation
 

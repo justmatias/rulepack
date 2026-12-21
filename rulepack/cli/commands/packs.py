@@ -1,7 +1,6 @@
 import json
 import logging
 import sys
-from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -24,7 +23,11 @@ from rulepack.verify import check_source_packs
 
 logger = logging.getLogger(__name__)
 
-app = typer.Typer(add_completion=False, rich_markup_mode=None, no_args_is_help=True)
+app = typer.Typer(
+    help="Manage pack sources and validate the local pack manifest.",
+    rich_markup_mode=None,
+    no_args_is_help=True,
+)
 
 JsonOutput = Annotated[
     bool,
@@ -72,9 +75,9 @@ def parse_source_argument(value: str) -> SourceArgument:
 
 
 @app.command()
-def lock(*, ctx: typer.Context) -> None:
+def lock() -> None:
     """Pin every git source in rulepack.lock and fetch it."""
-    config = resolve_config(start=ctx.obj)
+    config = resolve_config()
     written = lock_project_sources(config=config)
     logger.info(
         "packs: locked %d source(s) in %s", len(written.sources), config.lock_file
@@ -82,9 +85,9 @@ def lock(*, ctx: typer.Context) -> None:
 
 
 @app.command()
-def validate(*, ctx: typer.Context, json_output: JsonOutput = False) -> None:
+def validate(*, json_output: JsonOutput = False) -> None:
     """Validate this repository's packs.toml."""
-    config = resolve_config(start=ctx.obj)
+    config = resolve_config()
     try:
         errors = check_source_packs(config.root)
     except ConfigError as error:
@@ -104,21 +107,20 @@ def validate(*, ctx: typer.Context, json_output: JsonOutput = False) -> None:
 @app.command()
 def upgrade(
     *,
-    ctx: typer.Context,
     sources: Annotated[list[str] | None, typer.Argument(metavar="SOURCE")] = None,
     dry_run: DryRun = False,
 ) -> None:
     """Move sources to their newest version (default: all)."""
-    config = resolve_config(start=ctx.obj)
+    config = resolve_config()
     sys.stdout.write(
         upgrade_sources(config=config, names=sources or [], dry_run=dry_run)
     )
 
 
 @app.command(name="list")
-def listing(*, ctx: typer.Context, json_output: JsonOutput = False) -> None:
+def listing(*, json_output: JsonOutput = False) -> None:
     """List every source's packs and checks."""
-    config = resolve_config(start=ctx.obj)
+    config = resolve_config()
     described = describe_sources(config, read_lock(config.lock_file))
     if json_output:
         payload = {name: source.model_dump() for name, source in described.items()}
@@ -130,7 +132,6 @@ def listing(*, ctx: typer.Context, json_output: JsonOutput = False) -> None:
 @app.command()
 def add(
     *,
-    ctx: typer.Context,
     packs: Annotated[list[str] | None, typer.Argument(metavar="SOURCE/PACK")] = None,
     source: SourceOption = None,
 ) -> None:
@@ -139,7 +140,7 @@ def add(
     arguments = [parse_source_argument(value) for value in source or []]
     if not (references or arguments):
         raise typer.BadParameter("specify at least one pack or --source")
-    config = resolve_config(start=ctx.obj)
+    config = resolve_config()
     if references:
         add_packs(config=config, references=references, arguments=arguments)
     else:
@@ -149,19 +150,8 @@ def add(
 @app.command()
 def remove(
     *,
-    ctx: typer.Context,
     packs: Annotated[list[str], typer.Argument(metavar="SOURCE/PACK")],
 ) -> None:
     """Deselect packs and drop unused sources."""
     references = [parse_pack_argument(value) for value in packs]
-    remove_packs(resolve_config(start=ctx.obj), references)
-
-
-def main(argv: list[str] | None = None, *, start: Path | None = None) -> int:
-    """`rulepack packs`: manage pack sources and validate the local pack manifest."""
-    exit_code = 0
-    try:
-        app(args=argv, prog_name="rulepack packs", standalone_mode=True, obj=start)
-    except SystemExit as error:
-        exit_code = int(error.code or 0)
-    return exit_code
+    remove_packs(resolve_config(), references)

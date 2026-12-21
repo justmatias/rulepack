@@ -20,7 +20,7 @@ def _set_ascii_terminal_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
     params=[
         ((), True, ["local.py"]),
         (("--changed",), True, ["local.py"]),
-        (("--files", "../b/other.py"), True, [str(Path("../b/other.py"))]),
+        (("../b/other.py",), True, [str(Path("../b/other.py"))]),
         (("--changed",), False, []),
     ],
     ids=[
@@ -130,7 +130,7 @@ def _stub_failed_json_scan(
     params=[
         (),
         ("--changed", "--base-ref", "main"),
-        ("--files", "example.js", "./--help"),
+        ("example.js", "./--help"),
     ],
     ids=["full", "changed", "files"],
 )
@@ -176,97 +176,6 @@ def _write_malformed_checks_dir_sgconfig(
     (lint_sandbox / "lint" / "sgconfig.yml").write_text(
         f"{request.param}\n", encoding="utf-8"
     )
-
-
-@pytest.fixture(
-    params=[
-        ([], []),
-        (["--changed"], ["--changed"]),
-        (["--files", "a.py"], ["--files", "a.py"]),
-        (
-            ["--files", "a.py", "b.py", "c.py"],
-            ["--files", "a.py", "--files", "b.py", "--files", "c.py"],
-        ),
-        (
-            ["--json", "--files", "example.js", "./--help"],
-            ["--json", "--files", "example.js", "--files", "./--help"],
-        ),
-        (
-            ["--files", "first one.py", "sub/second one.py"],
-            ["--files", "first one.py", "--files", "sub/second one.py"],
-        ),
-        (
-            ["--files", "a.py", "--files", "b.py"],
-            ["--files", "a.py", "--files", "b.py"],
-        ),
-        (
-            ["--files", "a.py", "--json", "b.py"],
-            ["--files", "a.py", "--json", "b.py"],
-        ),
-        (["--files", "a.py", "--", "-"], ["--files", "a.py", "--", "-"]),
-        (["--files=a.py", "b.py"], ["--files=a.py", "--files", "b.py"]),
-        (["--files=--help"], ["--files=--help"]),
-    ],
-    ids=[
-        "empty",
-        "no-files-option",
-        "one-path",
-        "pre-commit-form",
-        "help-lookalike-path",
-        "paths-with-spaces",
-        "repeated-option",
-        "option-ends-the-list",
-        "double-dash-ends-the-list",
-        "attached-path-keeps-list-going",
-        "attached-path-lookalike",
-    ],
-)
-def expansion_case(request: pytest.FixtureRequest) -> tuple[list[str], list[str]]:
-    """`--files` arguments and their repeated-option expansion."""
-    return request.param
-
-
-@pytest.fixture(
-    params=[
-        ["--files"],
-        ["--json", "--files"],
-        ["--files", "--json"],
-        ["--files", "--"],
-        ["--changed", "--files"],
-    ],
-    ids=[
-        "files-at-the-end",
-        "files-at-the-end-after-an-option",
-        "option-where-a-path-belongs",
-        "double-dash-where-a-path-belongs",
-        "changed-before-files",
-    ],
-)
-def pathless_files_arguments(request: pytest.FixtureRequest) -> list[str]:
-    """`--files` arguments that select no path."""
-    return request.param
-
-
-@pytest.fixture(
-    params=[
-        (("--files",), "--files needs at least one FILE"),
-        (("--files", "--json"), "--files needs at least one FILE"),
-        (("--changed", "--files"), "--files needs at least one FILE"),
-        (
-            ("--changed", "--files", "a.py"),
-            "--changed can't be combined with --files",
-        ),
-    ],
-    ids=[
-        "files-at-the-end",
-        "option-where-a-path-belongs",
-        "changed-before-files",
-        "changed-with-a-path",
-    ],
-)
-def files_usage_error(request: pytest.FixtureRequest) -> tuple[tuple[str, ...], str]:
-    """Lint arguments that fail usage, and the detail their error names."""
-    return request.param
 
 
 @pytest.fixture
@@ -325,7 +234,7 @@ def non_ascii_finding_locations(
 
 @pytest.fixture(
     params=[
-        (("--files", "valid/greeting.py"), "valid/../valid/greeting.py"),
+        (("valid/greeting.py",), "valid/../valid/greeting.py"),
         ((), ".rulepack.toml"),
         ((), "lint/rules/sample-error.yml"),
         ((), "valid/greeting.py"),
