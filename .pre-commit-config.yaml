@@ -126,7 +126,7 @@ repos:
         always_run: true
       - id: rulepack-lint
         name: rulepack lint (ast-grep scan of the staged files)
-        entry: uv run --frozen rulepack lint --files
+        entry: uv run --frozen rulepack lint --
         language: system
         types: [python]
       - id: local-rule-tests
