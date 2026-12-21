@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.hook import SessionState, find_session_state_path
+
 from .helpers import QUIET
 
 
@@ -177,3 +179,23 @@ def test_hook_warns_when_session_lock_cannot_open(
     result = run_hook(repository=lint_sandbox, event="stop", session_id="locked")
     assert result.returncode == 0
     assert "report unavailable" in result.stderr
+
+
+@pytest.mark.usefixtures("_write_violating_target")
+def test_post_edit_recovers_findings_when_session_state_holds_invalid_utf8(
+    *,
+    lint_sandbox: Path,
+    run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    """An unreadable state file is replaced, not repeated forever."""
+    state_path = find_session_state_path(root=lint_sandbox, session="corrupt")
+    state_path.write_bytes(b"\xff")
+
+    recovered = run_session_post_edit(session_id="corrupt")
+    assert recovered.returncode == 2
+    assert "sample-error" in recovered.stderr
+
+    assert SessionState.load(state_path).files
+
+    repeated = run_session_post_edit(session_id="corrupt")
+    assert (repeated.returncode, repeated.stdout, repeated.stderr) == QUIET
