@@ -1,12 +1,14 @@
-import argparse
 import logging
 import sqlite3
 import subprocess
 import sys
 import time
+from typing import Annotated, Literal
+
+import typer
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
-from rulepack.config import SEVERITY_ORDER
+from rulepack.config import Severity
 from rulepack.hook import (
     HookRunner,
     ProjectScan,
@@ -18,34 +20,32 @@ logger = logging.getLogger(__name__)
 HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, sqlite3.OperationalError, ValueError)
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Deliver findings using the harness response format."""
+def deliver(
+    *,
+    event: Annotated[Literal["post-edit", "stop"], typer.Argument()],
+    notes: Annotated[
+        bool, typer.Option("--notes", help="Show bounded rule notes.")
+    ] = False,
+    min_severity: Annotated[
+        Severity | None,
+        typer.Option(
+            help="Minimum severity (default: error for post-edit, warning for stop).",
+        ),
+    ] = None,
+) -> None:
+    """Run checks for agent edits and stops."""
     # Harnesses show the hook's stderr to the agent, so keep lint's info logs out.
     logging.getLogger("rulepack").setLevel(logging.WARNING)
     started = time.monotonic()
-    parser = argparse.ArgumentParser(
-        prog="rulepack hook", description="Run checks for agent edits and stops."
-    )
-    parser.add_argument("event", choices=("post-edit", "stop"))
-    parser.add_argument("--notes", action="store_true", help="Show bounded rule notes.")
-    parser.add_argument(
-        "--min-severity",
-        choices=SEVERITY_ORDER,
-        help=(
-            "Minimum finding severity to report (default: 'error' for post-edit,"
-            " 'warning' for stop). Use 'hint' for full feedback."
-        ),
-    )
-    arguments = parser.parse_args(argv)
     runner = HookRunner(
         started=started,
-        min_severity=arguments.min_severity,
-        include_notes=arguments.notes,
-        event=arguments.event,
+        min_severity=min_severity,
+        include_notes=notes,
+        event=event,
     )
     scans: list[ProjectScan] = []
     try:
-        harness = select_harness(sys.stdin.read(), arguments.event)
+        harness = select_harness(sys.stdin.read(), event)
         payload = harness.normalize()
         scans.extend(
             item
@@ -59,12 +59,12 @@ def main(argv: list[str] | None = None) -> int:
     except HOOK_ERRORS as error:
         logger.warning("rulepack hook: scan incomplete: %s", error)
     if not scans:
-        return 0
+        return
     try:
         findings = runner.report(scans)
     except HOOK_ERRORS as error:
         logger.warning("rulepack hook: report unavailable: %s", error)
-        return 0
+        return
     if not findings:
-        return 0
-    return harness.write("\n".join(findings))
+        return
+    raise typer.Exit(harness.write("\n".join(findings)))

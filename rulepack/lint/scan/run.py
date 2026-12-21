@@ -22,6 +22,7 @@ from .models import LintRun
 from .sarif import (
     finish_sarif_scan,
     prepare_sarif_destination,
+    remove_stale_sarif_report,
     validate_sarif_destination,
 )
 from .verdict import judge_scan
@@ -111,6 +112,8 @@ def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult
                 run=filtered_run,
                 user_rules=user_rules,
             )
+            if filtered_run.sarif_path.resolve() in (run.selection.files or []):
+                remove_stale_sarif_report(filtered_run.sarif_path)
         logger.info("lint: running scan")
         try:
             return run_scan_step(filtered_run)
