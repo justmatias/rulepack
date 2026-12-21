@@ -81,11 +81,41 @@ def incomplete_trace(request: pytest.FixtureRequest) -> str:
 
 
 @pytest.fixture
+def long_file_selection() -> list[str]:
+    return ["a" * 10_000, "b" * 10_000, "c" * 10_000]
+
+
+@pytest.fixture
+def stream_match_json() -> Callable[[str], str]:
+    def build(rule: str) -> str:
+        return (
+            f'{{"file": "a.py", "ruleId": "{rule}", "severity": "error", '
+            '"message": "msg", "range": {"start": {"line": 0, "column": 0}, '
+            '"end": {"line": 0, "column": 1}}}\n'
+        )
+
+    return build
+
+
+@pytest.fixture
+def sarif_log_json() -> Callable[[str], str]:
+    def build(rule: str) -> str:
+        return (
+            '{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "ast-grep"}}, '
+            f'"results": [{{"ruleId": "{rule}", "level": "error", "message": {{"text": "msg"}}, '
+            '"locations": [{"physicalLocation": {"artifactLocation": {"uri": "a.py"}, '
+            '"region": {"startLine": 1}}}]}]}]}'
+        )
+
+    return build
+
+
+@pytest.fixture
 def patch_batched_run(
     monkeypatch: pytest.MonkeyPatch,
-) -> Callable[[list[subprocess.CompletedProcess[str]]], list[list[str]]]:
+) -> Callable[..., list[list[str]]]:
     def patch(
-        responses: list[subprocess.CompletedProcess[str]],
+        *responses: subprocess.CompletedProcess[str],
     ) -> list[list[str]]:
         seen_batches: list[list[str]] = []
         iterator = iter(responses)

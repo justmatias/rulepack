@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 
@@ -337,3 +338,11 @@ def _remove_ast_grep(monkeypatch: pytest.MonkeyPatch) -> None:
         raise ToolNotFoundError(f"{name} not found")
 
     monkeypatch.setattr("rulepack.engine.run.find_tool", raise_not_found)
+
+
+@pytest.fixture
+def _fail_ast_grep_launch(monkeypatch: pytest.MonkeyPatch) -> None:
+    def raise_launch_error(*, command: list[str], root: Path) -> NoReturn:
+        raise OSError("[WinError 206] The filename or extension is too long")
+
+    monkeypatch.setattr("rulepack.engine.run.run_tool", raise_launch_error)

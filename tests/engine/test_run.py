@@ -158,77 +158,60 @@ def test_inspection_returns_engine_error_when_trace_is_incomplete(
     assert isinstance(parse_file_inspection(completed), EngineError)
 
 
-_STREAM_MATCH = (
-    '{{"file": "a.py", "ruleId": "{rule}", "severity": "error", '
-    '"message": "msg", "range": {{"start": {{"line": 0, "column": 0}}, '
-    '"end": {{"line": 0, "column": 1}}}}}}\n'
-)
-_SARIF_LOG = (
-    '{{"version": "2.1.0", "runs": [{{"tool": {{"driver": {{"name": "ast-grep"}}}}, '
-    '"results": [{{"ruleId": "{rule}", "level": "error", "message": {{"text": "msg"}}, '
-    '"locations": [{{"physicalLocation": {{"artifactLocation": {{"uri": "a.py"}}, '
-    '"region": {{"startLine": 1}}}}}}]}}]}}]}}'
-)
-_LONG_FILES = ["a" * 10_000, "b" * 10_000, "c" * 10_000]
-
-
 def test_run_json_scan_merges_findings_when_selection_exceeds_argv_budget(
-    patch_batched_run: Callable[
-        [list[subprocess.CompletedProcess[str]]], list[list[str]]
-    ],
+    *,
+    patch_batched_run: Callable[..., list[list[str]]],
+    long_file_selection: list[str],
+    stream_match_json: Callable[[str], str],
     tmp_path: Path,
 ) -> None:
-    batches = patch_batched_run([
-        subprocess.CompletedProcess(
-            ["ast-grep"], 0, _STREAM_MATCH.format(rule="a"), ""
-        ),
-        subprocess.CompletedProcess(
-            ["ast-grep"], 1, _STREAM_MATCH.format(rule="b"), ""
-        ),
-    ])
-
-    outcome = run_json_scan(
-        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=_LONG_FILES
+    batches = patch_batched_run(
+        subprocess.CompletedProcess(["ast-grep"], 0, stream_match_json("a"), ""),
+        subprocess.CompletedProcess(["ast-grep"], 1, stream_match_json("b"), ""),
     )
 
-    assert batches == [_LONG_FILES[:2], _LONG_FILES[2:]]
+    outcome = run_json_scan(
+        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
+    )
+
+    assert batches == [long_file_selection[:2], long_file_selection[2:]]
     assert not isinstance(outcome, EngineError)
     assert [finding.rule for finding in outcome] == ["a", "b"]
 
 
 def test_run_json_scan_returns_engine_error_when_a_batch_fails(
-    patch_batched_run: Callable[
-        [list[subprocess.CompletedProcess[str]]], list[list[str]]
-    ],
+    *,
+    patch_batched_run: Callable[..., list[list[str]]],
+    long_file_selection: list[str],
+    stream_match_json: Callable[[str], str],
     tmp_path: Path,
 ) -> None:
-    patch_batched_run([
-        subprocess.CompletedProcess(
-            ["ast-grep"], 0, _STREAM_MATCH.format(rule="a"), ""
-        ),
+    patch_batched_run(
+        subprocess.CompletedProcess(["ast-grep"], 0, stream_match_json("a"), ""),
         subprocess.CompletedProcess(["ast-grep"], 2, "", "broken rule\n"),
-    ])
+    )
 
     outcome = run_json_scan(
-        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=_LONG_FILES
+        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
     )
 
     assert outcome == EngineError(messages=["broken rule"])
 
 
 def test_run_sarif_scan_merges_results_when_selection_exceeds_argv_budget(
-    patch_batched_run: Callable[
-        [list[subprocess.CompletedProcess[str]]], list[list[str]]
-    ],
+    *,
+    patch_batched_run: Callable[..., list[list[str]]],
+    long_file_selection: list[str],
+    sarif_log_json: Callable[[str], str],
     tmp_path: Path,
 ) -> None:
-    patch_batched_run([
-        subprocess.CompletedProcess(["ast-grep"], 0, _SARIF_LOG.format(rule="a"), ""),
-        subprocess.CompletedProcess(["ast-grep"], 1, _SARIF_LOG.format(rule="b"), ""),
-    ])
+    patch_batched_run(
+        subprocess.CompletedProcess(["ast-grep"], 0, sarif_log_json("a"), ""),
+        subprocess.CompletedProcess(["ast-grep"], 1, sarif_log_json("b"), ""),
+    )
 
     result = run_sarif_scan(
-        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=_LONG_FILES
+        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
     )
 
     assert not isinstance(result.outcome, EngineError)
@@ -238,18 +221,18 @@ def test_run_sarif_scan_merges_results_when_selection_exceeds_argv_budget(
 
 
 def test_run_sarif_scan_returns_engine_error_when_batches_emit_no_sarif(
-    patch_batched_run: Callable[
-        [list[subprocess.CompletedProcess[str]]], list[list[str]]
-    ],
+    *,
+    patch_batched_run: Callable[..., list[list[str]]],
+    long_file_selection: list[str],
     tmp_path: Path,
 ) -> None:
-    patch_batched_run([
+    patch_batched_run(
         subprocess.CompletedProcess(["ast-grep"], 0, "", ""),
         subprocess.CompletedProcess(["ast-grep"], 0, "  ", ""),
-    ])
+    )
 
     result = run_sarif_scan(
-        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=_LONG_FILES
+        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
     )
 
     assert result.outcome == EngineError(messages=[INVALID_SARIF_MESSAGE])
