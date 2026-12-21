@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -13,9 +14,14 @@ from tests.cli.helpers import write_user_rule
 from tests.helpers import run_git
 
 from .helpers import (
+    BROKEN_CLAUDE_HOOKS,
     CURSOR_EDIT,
     CURSOR_STOP,
+    DOCUMENTED_HOOK_FILES,
+    BrokenHookCase,
     HarnessCase,
+    HookFileCase,
+    make_claude_hooks,
     read_cursor_context,
     read_cursor_followup,
     read_stderr_report,
@@ -448,3 +454,82 @@ def _write_uncommitted_print(lint_sandbox: Path) -> None:
 def _write_dirty_violation(lint_sandbox: Path, bare_except_source: str) -> None:
     """Leave an uncommitted bare `except:` in dirty.py from before the session."""
     (lint_sandbox / "dirty.py").write_text(bare_except_source, encoding="utf-8")
+
+
+@pytest.fixture
+def _install_fake_rulepack(tool_directory: Path, _patch_tool_directories: None) -> None:
+    """Put an empty `rulepack` on PATH; doctor must resolve it without running it."""
+    for name in ("rulepack", "rulepack.exe"):
+        (tool_directory / name).touch(mode=0o755)
+
+
+@pytest.fixture
+def _write_empty_config(write_config: Callable[..., Path]) -> None:
+    write_config("")
+
+
+@pytest.fixture
+def write_hook_file() -> Callable[[Path, object], None]:
+    """Write a document as JSON, or a string as-is, creating parent folders."""
+
+    def write(path: Path, document: object) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = document if isinstance(document, str) else json.dumps(document)
+        path.write_text(text, encoding="utf-8")
+
+    return write
+
+
+@pytest.fixture
+def run_doctor(
+    *,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
+) -> Callable[[], subprocess.CompletedProcess[str]]:
+    return partial(run_rulepack, "hook", "doctor", working_directory=git_repository)
+
+
+@pytest.fixture(
+    params=list(DOCUMENTED_HOOK_FILES.values()), ids=list(DOCUMENTED_HOOK_FILES)
+)
+def documented_hook_file(request: pytest.FixtureRequest) -> HookFileCase:
+    return request.param
+
+
+@pytest.fixture
+def _write_documented_hook_file(
+    *,
+    documented_hook_file: HookFileCase,
+    git_repository: Path,
+    user_home: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> None:
+    base = user_home if documented_hook_file.in_home else git_repository
+    write_hook_file(base / documented_hook_file.path, documented_hook_file.document)
+
+
+@pytest.fixture
+def claude_settings_path(git_repository: Path) -> Path:
+    return git_repository / ".claude" / "settings.json"
+
+
+@pytest.fixture
+def _write_claude_hooks(
+    claude_settings_path: Path, write_hook_file: Callable[[Path, object], None]
+) -> None:
+    write_hook_file(claude_settings_path, make_claude_hooks())
+
+
+@pytest.fixture(
+    params=list(BROKEN_CLAUDE_HOOKS.values()), ids=list(BROKEN_CLAUDE_HOOKS)
+)
+def broken_hooks_failure(
+    *,
+    request: pytest.FixtureRequest,
+    claude_settings_path: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> str:
+    """Write one broken Claude Code setup; return the FAIL line doctor prints."""
+    case: BrokenHookCase = request.param
+    write_hook_file(claude_settings_path, case.document)
+    return f"FAIL  Claude Code .claude/settings.json{case.failure}"

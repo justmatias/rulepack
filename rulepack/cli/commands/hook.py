@@ -3,6 +3,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from pathlib import Path
 from typing import Annotated, Literal
 
 import typer
@@ -12,28 +13,36 @@ from rulepack.config import Severity
 from rulepack.hook import (
     HookRunner,
     ProjectScan,
+    diagnose_hooks,
     select_harness,
 )
 
 logger = logging.getLogger(__name__)
 
 HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, sqlite3.OperationalError, ValueError)
+CHECK_LABELS = {"pass": "PASS ", "fail": "FAIL ", "manual": "CHECK"}
+
+app = typer.Typer(
+    help="Run checks for agent edits and stops.",
+    rich_markup_mode=None,
+    no_args_is_help=True,
+)
+
+NotesOption = Annotated[bool, typer.Option("--notes", help="Show bounded rule notes.")]
+MinSeverityOption = Annotated[
+    Severity | None,
+    typer.Option(
+        help="Minimum severity (default: error for post-edit, warning for stop).",
+    ),
+]
 
 
-def deliver(
+def _deliver(
     *,
-    event: Annotated[Literal["post-edit", "stop"], typer.Argument()],
-    notes: Annotated[
-        bool, typer.Option("--notes", help="Show bounded rule notes.")
-    ] = False,
-    min_severity: Annotated[
-        Severity | None,
-        typer.Option(
-            help="Minimum severity (default: error for post-edit, warning for stop).",
-        ),
-    ] = None,
+    event: Literal["post-edit", "stop"],
+    notes: bool,
+    min_severity: Severity | None,
 ) -> None:
-    """Run checks for agent edits and stops."""
     # Harnesses show the hook's stderr to the agent, so keep lint's info logs out.
     logging.getLogger("rulepack").setLevel(logging.WARNING)
     started = time.monotonic()
@@ -68,3 +77,38 @@ def deliver(
     if not findings:
         return
     raise typer.Exit(harness.write("\n".join(findings)))
+
+
+@app.command("post-edit")
+def post_edit(
+    *,
+    notes: NotesOption = False,
+    min_severity: MinSeverityOption = None,
+) -> None:
+    """Scan the files the agent just edited."""
+    _deliver(event="post-edit", notes=notes, min_severity=min_severity)
+
+
+@app.command("stop")
+def stop(
+    *,
+    notes: NotesOption = False,
+    min_severity: MinSeverityOption = None,
+) -> None:
+    """Scan the changed files when the agent finishes its turn."""
+    _deliver(event="stop", notes=notes, min_severity=min_severity)
+
+
+@app.command("doctor")
+def doctor() -> None:
+    """Check the agent hook setup without running any hook."""
+    checks = diagnose_hooks(directory=Path.cwd(), home=Path.home())
+    for check in checks:
+        sys.stdout.write(
+            f"{CHECK_LABELS[check.status]} {check.subject}: {check.message}\n"
+        )
+    failures = sum(check.status == "fail" for check in checks)
+    manual = sum(check.status == "manual" for check in checks)
+    sys.stdout.write(f"{failures} failed, {manual} to check by hand.\n")
+    if failures:
+        raise typer.Exit(1)
