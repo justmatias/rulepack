@@ -65,3 +65,14 @@ def stream_match_missing_a_field(
     line, missing_field = request.param
     completed = subprocess.CompletedProcess(["ast-grep"], 0, line + "\n", "")
     return completed, missing_field
+
+
+@pytest.fixture(
+    params=[
+        "sg: malformed",
+        "sg: entity|file|app.py: appliedRuleCount=unknown",
+        "",
+    ]
+)
+def incomplete_trace(request: pytest.FixtureRequest) -> str:
+    return request.param
