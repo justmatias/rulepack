@@ -25,8 +25,8 @@ for initial in "tTfF":
     ))
 
 
-class YamlEncodingError(ConfigError):
-    """A YAML file that is not valid UTF-8, so neither rulepack nor ast-grep reads it."""
+class YamlReadError(ConfigError):
+    """A YAML file that cannot be decoded or parsed."""
 
 
 @contextlib.contextmanager
@@ -34,11 +34,13 @@ def open_ast_grep_yaml(path: Path) -> Generator[yaml.SafeLoader, None, None]:
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as error:
-        raise YamlEncodingError(f"{path}: expected UTF-8 encoded YAML") from error
+        raise YamlReadError(f"{path}: expected UTF-8 encoded YAML") from error
     loader = yaml.SafeLoader(text)
     loader.yaml_implicit_resolvers = AST_GREP_RESOLVERS
     try:
         yield loader
+    except yaml.YAMLError as error:
+        raise YamlReadError(f"{path}: {error}") from error
     finally:
         loader.dispose()
 
@@ -144,7 +146,7 @@ class Sgconfig(BaseModel):
                 try:
                     for document in read_rule_documents(path):
                         yield path, document
-                except (OSError, YamlEncodingError, yaml.YAMLError):
+                except (OSError, YamlReadError):
                     if not skip_unreadable:
                         raise
 
