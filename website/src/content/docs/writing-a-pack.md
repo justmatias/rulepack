@@ -30,58 +30,36 @@ If an old pin contains an invalid ID and blocks a preview, set the source's `ref
 
 ## Instructions or checks?
 
-Both reach the agent, but they cost different things. Instructions are loaded
-into every conversation, so a rule repeated there consumes context on unrelated
-tasks. Checks run when they are relevant and report exact locations. Keep each
-piece of guidance in the place that pays for it.
+Agents load instructions such as `AGENTS.md` into every conversation, so each rule there costs context even on unrelated tasks. A check runs only on the files it matches and reports the exact location. Put each piece of guidance where it pays for itself.
 
 Keep in instructions:
 
-- judgment calls a check cannot decide, such as which of two designs fits a codebase;
-- context an agent needs to act at all: where the entrypoint is, which command validates a change;
-- preventive guidance for costly mistakes, even when a check also catches them
-  (an instruction can stop the edit; a check only reports it).
+- Judgment calls a check cannot decide, such as which of two designs fits the codebase.
+- Context an agent needs before it can act, such as where the entrypoint is or which command validates a change.
+- Preventive guidance for costly mistakes, even when a check also catches some of them. An instruction can stop the edit; a check reports it only after the edit is made.
 
 Put in checks:
 
-- anything mechanically decidable: naming, imports, forbidden calls, file layout;
-- rules that must hold in CI and pre-commit, not only in an interactive session;
-- anything you would otherwise repeat in review.
+- Anything a pattern can decide, such as naming, imports, forbidden calls and file layout.
+- Rules that must hold in pre-commit and CI, not only in an agent session.
+- Anything you would otherwise repeat in review.
 
-Do not repeat in instructions a rule a check already enforces; link to it
-instead. See [When hooks run](/agent-hooks/#when-hooks-run) for where checks run.
+Don't repeat a rule in instructions once a check enforces it. Put the reason in the check's `note` instead. Hooks show it with [`--notes`](/agent-hooks/), and `rulepack lint --json` includes it on each finding, so an agent reads the explanation only when it breaks the rule.
 
 ### Worked example
 
 Before, all in `AGENTS.md`:
 
 ```text
-Never call print(); use the logger. Log lines must carry the request id.
+Never call print(); use the logger.
+Pick the log level for whoever acts on the line: warning when an operator must act, info for normal milestones, debug for developers.
+Never log request bodies. They can contain customer credentials, and our logs are shipped to a third-party service.
 ```
 
-After:
-
-- a check, `no-print`, in the pack's `lint/rules/`, with `valid` and `invalid`
-  examples in `lint/rule-tests/`;
-- the instruction keeps only the judgment call:
-
-```text
-When adding a log line, pass the request id as a structured field
-(logger.info("sent", extra={"request_id": rid})). Reviewers read that
-more closely than the message text.
-```
-
-The deterministic half is now enforced on edits, in pre-commit and in CI; the
-instruction keeps the part that needs a human decision.
+After, the first line becomes a `no-print` check in the pack's `lint/rules/` with `severity: error` and a `note` that says to use the logger, plus `valid` and `invalid` examples in `lint/rule-tests/`. `AGENTS.md` keeps the other two lines. Choosing a log level is a judgment call. A check can't reliably tell which variable holds a request body, and a leaked credential can't be recalled from a third-party service, so that warning stays where it prevents the mistake.
 
 ### Coverage and exceptions
 
-- Pre-commit and CI run the full lint even when an interactive hook did not
-  report something. A hook threshold (`post-edit` defaults to error, `stop` to
-  warning) changes what is shown during a session, not what CI enforces.
-- Hooks fail open: if a scan cannot run, the hook stays quiet instead of
-  blocking the edit. Never rely on a hook as the only guard for a rule that
-  matters - the CI run is the backstop.
-- Personal rules (see [Personal rules](/agent-hooks/#personal-rules)) apply on
-  one machine across projects. They are not a substitute for team rules in the
-  pack: team-wide rules belong in the pack so every consumer and CI gets them.
+- **Pre-commit and CI.** The `post-edit` hook reports errors and `stop` reports warnings by default, but these thresholds change only what an agent sees during a session. pre-commit runs `rulepack lint --files` on the staged files and CI runs `rulepack lint` on the project, and a finding at any severity fails both. See [Agent hooks](/agent-hooks/) and [pre-commit](/pre-commit/).
+- **When hooks are unavailable.** Hooks run only in agents that support them and in projects with a `.rulepack.toml` or personal rules. When a scan times out or fails, the hook warns on stderr and lets the agent continue (see [When hooks run](/agent-hooks/#when-hooks-run)). Don't rely on a hook as the only guard for a rule; pre-commit and CI catch what a session missed.
+- **Personal rules.** [Personal rules](/agent-hooks/#personal-rules) in `~/.config/rulepack/lint/rules/` apply to your own agent sessions in every repo, but `rulepack lint`, pre-commit and CI leave them out unless you pass `--personal-rules`. Put any rule the team must follow in a pack.
