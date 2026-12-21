@@ -10,6 +10,7 @@ import pytest
 
 from rulepack.hook.state import SESSION_LOCK_NAME
 from tests.cli.helpers import write_user_rule
+from tests.helpers import run_git
 
 from .helpers import (
     CURSOR_EDIT,
@@ -145,10 +146,13 @@ def bare_except_source() -> str:
 
 
 @pytest.fixture
-def violating_target(lint_sandbox: Path, bare_except_source: str) -> Path:
-    target = lint_sandbox / "target.py"
-    target.write_text(bare_except_source, encoding="utf-8")
-    return target
+def violating_target(lint_sandbox: Path) -> Path:
+    return lint_sandbox / "target.py"
+
+
+@pytest.fixture
+def _write_violating_target(violating_target: Path, bare_except_source: str) -> None:
+    violating_target.write_text(bare_except_source, encoding="utf-8")
 
 
 @pytest.fixture
@@ -263,9 +267,12 @@ def _write_sample_eval_rule(lint_sandbox: Path) -> None:
 
 @pytest.fixture
 def two_warning_target(lint_sandbox: Path) -> Path:
-    target = lint_sandbox / "target.py"
-    target.write_text("print(1)\nprint(2)\n", encoding="utf-8")
-    return target
+    return lint_sandbox / "target.py"
+
+
+@pytest.fixture
+def _write_two_warning_target(two_warning_target: Path) -> None:
+    two_warning_target.write_text("print(1)\nprint(2)\n", encoding="utf-8")
 
 
 @pytest.fixture
@@ -301,10 +308,8 @@ def run_two_project_patch(
     (nested / "clean.py").write_text("value = 1\n", encoding="utf-8")
 
     def run_patch(*, failing: bool = False) -> subprocess.CompletedProcess[str]:
-        extensions = '"invalid"' if failing else '[".py"]'
-        (nested / ".rulepack.toml").write_text(
-            f"[scan]\nextensions = {extensions}\n", encoding="utf-8"
-        )
+        content = "[scan]\nnot_a_setting = true\n" if failing else ""
+        (nested / ".rulepack.toml").write_text(content, encoding="utf-8")
 
         return run_hook(
             repository=lint_sandbox,
@@ -377,6 +382,7 @@ def antigravity_tool(request: pytest.FixtureRequest) -> str:
 def antigravity_edit(
     *,
     violating_target: Path,
+    _write_violating_target: None,  # pylint: disable=unused-argument  # file exists first
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
     antigravity_tool: str,
 ) -> subprocess.CompletedProcess[str]:
@@ -389,3 +395,56 @@ def antigravity_edit(
         toolCall={"name": antigravity_tool, "args": {"Path": violating_target.name}},
         result="Saved",
     )
+
+
+@pytest.fixture
+def _commit_preexisting_violation(
+    *,
+    violating_target: Path,
+    _write_violating_target: None,  # pylint: disable=unused-argument  # file exists first
+    commit: Callable[..., None],
+) -> None:
+    """Commit target.py with a bare `except:` on lines 3-4."""
+    commit(violating_target.parent, "preexisting violation")
+
+
+@pytest.fixture
+def _append_new_violation(
+    *,
+    _commit_preexisting_violation: None,
+    violating_target: Path,
+    bare_except_source: str,
+) -> None:
+    """Add an uncommitted bare `except:` on lines 8-9, after the commit."""
+    with violating_target.open("a", encoding="utf-8") as stream:
+        stream.write("\n" + bare_except_source)
+
+
+@pytest.fixture(params=["Edit", "replace"], ids=["claude-edit", "gemini-replace"])
+def edit_payload(
+    request: pytest.FixtureRequest, violating_target: Path
+) -> dict[str, object]:
+    return {
+        "tool_name": request.param,
+        "tool_input": {"file_path": str(violating_target)},
+    }
+
+
+@pytest.fixture
+def _commit_on_earlier_branch(lint_sandbox: Path, commit: Callable[..., None]) -> None:
+    """Commit earlier.py with a print call on a feature branch."""
+    run_git(lint_sandbox, "checkout", "-b", "feature/earlier-work")
+    (lint_sandbox / "earlier.py").write_text("print('old')\n", encoding="utf-8")
+    commit(lint_sandbox, "earlier branch commit")
+
+
+@pytest.fixture
+def _write_uncommitted_print(lint_sandbox: Path) -> None:
+    """Write current.py with a print call, as a shell edit would."""
+    (lint_sandbox / "current.py").write_text("print('new')\n", encoding="utf-8")
+
+
+@pytest.fixture
+def _write_dirty_violation(lint_sandbox: Path, bare_except_source: str) -> None:
+    """Leave an uncommitted bare `except:` in dirty.py from before the session."""
+    (lint_sandbox / "dirty.py").write_text(bare_except_source, encoding="utf-8")

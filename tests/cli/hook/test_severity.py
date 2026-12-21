@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from tests import init_git_repository
 from tests.cli.helpers import write_user_rule
+from tests.helpers import init_git_repository
 
 from .helpers import QUIET
 
@@ -72,9 +72,7 @@ def test_hooks_stay_silent_while_lint_fails_when_only_low_severities_match(
         event="stop",
         session_id="low",
     )
-    lint = run_rulepack(
-        "lint", "--json", "--files", "target.py", working_directory=lint_sandbox
-    )
+    lint = run_rulepack("lint", "--json", "target.py", working_directory=lint_sandbox)
 
     assert (post_edit.returncode, post_edit.stdout, post_edit.stderr) == QUIET
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
@@ -134,7 +132,7 @@ def test_pack_severity_override_defers_rule_when_downgraded_to_warning(
     assert "sample-error" in stop.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_personal_rules_follow_hook_thresholds_when_project_has_no_config(
     *,
     lint_sandbox: Path,
@@ -170,7 +168,7 @@ def test_personal_rules_follow_hook_thresholds_when_project_has_no_config(
     assert "personal-warning" not in full_stop.stderr
 
 
-@pytest.mark.usefixtures("_write_broken_rule")
+@pytest.mark.usefixtures("_write_violating_target", "_write_broken_rule")
 def test_stop_reports_the_ast_grep_error_when_a_rule_is_broken(
     *,
     lint_sandbox: Path,
@@ -184,7 +182,7 @@ def test_stop_reports_the_ast_grep_error_when_a_rule_is_broken(
     assert "broken.yml" in result.stderr
 
 
-@pytest.mark.usefixtures("_write_info_and_hint_rules")
+@pytest.mark.usefixtures("_write_violating_target", "_write_info_and_hint_rules")
 def test_stop_clears_marker_when_only_filtered_findings_remain(
     *,
     lint_sandbox: Path,

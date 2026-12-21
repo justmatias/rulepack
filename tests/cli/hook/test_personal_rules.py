@@ -9,7 +9,7 @@ from rulepack.lint import StepResult
 
 
 @pytest.mark.usefixtures(
-    "violating_target", "_configure_project", "_write_personal_rule"
+    "_write_violating_target", "_configure_project", "_write_personal_rule"
 )
 def test_hook_reports_personal_rule_when_user_rules_exist(
     *,
@@ -28,7 +28,7 @@ def test_hook_reports_personal_rule_when_user_rules_exist(
     )
 
 
-@pytest.mark.usefixtures("violating_target", "_write_conflicting_personal_rule")
+@pytest.mark.usefixtures("_write_violating_target", "_write_conflicting_personal_rule")
 def test_hook_uses_project_rule_when_personal_rule_shares_id(
     run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
@@ -39,14 +39,13 @@ def test_hook_uses_project_rule_when_personal_rule_shares_id(
     assert "Personal rule finding" not in result.stderr
 
 
-@pytest.mark.usefixtures("violating_target", "_write_personal_rule")
+@pytest.mark.usefixtures("_write_violating_target", "_write_personal_rule")
 def test_lint_ignores_personal_rules_when_user_rules_exist(
     lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     result = run_rulepack(
         "lint",
         "--json",
-        "--files",
         "target.py",
         working_directory=lint_sandbox,
     )
@@ -56,7 +55,7 @@ def test_lint_ignores_personal_rules_when_user_rules_exist(
     assert "personal-error" not in result.stdout
 
 
-@pytest.mark.usefixtures("violating_target", "_write_personal_rule")
+@pytest.mark.usefixtures("_write_violating_target", "_write_personal_rule")
 def test_lint_includes_personal_rules_when_flag_is_passed(
     lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -64,7 +63,6 @@ def test_lint_includes_personal_rules_when_flag_is_passed(
         "lint",
         "--personal-rules",
         "--json",
-        "--files",
         "target.py",
         working_directory=lint_sandbox,
     )
@@ -77,7 +75,7 @@ def test_lint_includes_personal_rules_when_flag_is_passed(
     }
 
 
-@pytest.mark.usefixtures("violating_target", "_write_personal_rule")
+@pytest.mark.usefixtures("_write_violating_target", "_write_personal_rule")
 def test_post_edit_ignores_an_empty_document_when_it_is_in_a_personal_rule_file(
     run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
     user_home: Path,

@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-from tests import init_git_repository, run_git
+from tests.helpers import init_git_repository, run_git
 
 
 @pytest.fixture
@@ -47,12 +47,10 @@ def _branch_from_origin_develop(
 
 @pytest.fixture
 def nested_project(feature_repository: Path, commit: Callable[..., None]) -> Path:
-    """A project in a subfolder of feature_repository that scans only .py files."""
+    """A project in a subfolder of feature_repository."""
     project = feature_repository / "project"
     project.mkdir()
-    (project / ".rulepack.toml").write_text(
-        'scan.extensions = [".py"]\n', encoding="utf-8"
-    )
+    (project / ".rulepack.toml").write_text("", encoding="utf-8")
     (project / "kept.py").write_text("x = 1\n", encoding="utf-8")
     commit(feature_repository)
     return project
@@ -70,8 +68,14 @@ def _change_nested_project(nested_project: Path) -> None:
     params=[
         ({}, None),
         ({"files": []}, []),
-        ({"files": ["kept.py", "missing.py", "notes.txt"]}, ["kept.py"]),
-        ({"changed": True, "base_ref": "HEAD"}, ["untracked.py"]),
+        (
+            {"files": ["kept.py", "missing.py", "notes.txt"]},
+            ["kept.py", "notes.txt"],
+        ),
+        (
+            {"changed": True, "base_ref": "HEAD"},
+            ["notes.txt", "untracked.py"],
+        ),
     ],
     ids=["full", "empty", "explicit", "changed"],
 )

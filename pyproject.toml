@@ -1,6 +1,6 @@
 [project]
 name = "rulepack"
-version = "0.45.0"
+version = "0.48.0"
 description = "Run ast-grep checks from shared, versioned rule packs in any repo."
 readme = "README.md"
 license = "MIT"
@@ -9,13 +9,16 @@ authors = [
   { name = "Matias Gimenez", email = "matiasgimenez.dev@gmail.com" },
 ]
 requires-python = ">=3.12"
-# ast-grep ships with the CLI, so `rulepack lint` works in any repo.
+# ast-grep ships with the CLI, so `rulepack lint` works in any repo. The upper
+# bound holds back ast-grep minor releases until the tests pass on them, since
+# rulepack parses its `--inspect` trace text.
 dependencies = [
-    "ast-grep-cli>=0.51.1",
+    "ast-grep-cli>=0.51.1,<0.52",
     "pydantic>=2",
     "pydantic-settings>=2.16.4",
     "pyyaml>=6",
     "tomlkit>=0.13",
+    "typer>=0.29.5",
     "wcmatch>=13.0",
 ]
 
@@ -40,6 +43,10 @@ dev = [
 ]
 # The versioning job runs this exact version; Dependabot proposes bumps.
 release = ["python-semantic-release==10.7.0"]
+# The security and publish jobs run these exact versions; Dependabot proposes
+# bumps the same way.
+audit = ["pip-audit==2.10.1"]
+publish = ["twine==7.0.0"]
 
 [tool.deptry]
 # The engine runs ast-grep as a subprocess.
@@ -47,12 +54,15 @@ per_rule_ignores = { DEP002 = ["ast-grep-cli"] }
 
 [tool.importlinter]
 root_package = "rulepack"
+# The `Features cannot import cli` contract names `typer` and `rich`, so the
+# external packages have to be part of the import graph.
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Feature CLI imports are limited to their entry point callers"
 type = "protected"
 protected_modules = ["rulepack.cli.commands.*"]
-allowed_importers = ["rulepack.cli.dispatcher"]
+allowed_importers = ["rulepack.cli.application"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
@@ -68,15 +78,17 @@ type = "forbidden"
 source_modules = [
     "rulepack.config",
     "rulepack.engine",
+    "rulepack.errors",
     "rulepack.hook",
     "rulepack.init",
     "rulepack.lint",
     "rulepack.packs",
     "rulepack.rules",
+    "rulepack.sgconfig",
     "rulepack.utils",
     "rulepack.verify",
 ]
-forbidden_modules = ["rulepack.cli"]
+forbidden_modules = ["rulepack.cli", "typer", "rich"]
 
 [[tool.importlinter.contracts]]
 name = "Engine can only depend on utils within rulepack"
@@ -249,8 +261,6 @@ line-length = 88
 extend-exclude = ["tests/fixtures"]
 preview = true
 fix = true
-# B: bugbear, PERF: performance, SIM: simplification, T20: no print(), UP: pyupgrade.
-# C901: cyclomatic complexity, FURB: refurb.
 lint.extend-select = ["B", "C901", "FURB", "PERF", "SIM", "T20", "UP"]
 format.indent-style = "space"
 format.quote-style = "double"
@@ -262,7 +272,6 @@ format.skip-magic-trailing-comma = false
 ##################################
 
 [tool.unref]
-# tests/fixtures/ is a sample repo with deliberate violations, not project code.
 exclude = ["tests/fixtures/"]
 
 ##################################

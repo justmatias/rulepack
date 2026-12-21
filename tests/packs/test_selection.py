@@ -1,14 +1,16 @@
 import json
+import shutil
 import subprocess
 import tomllib
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 import pytest
 
-from tests import publish_source, write_source
+from tests.helpers import publish_source, write_source
 
-from .helpers import UnbuildablePack
+from .helpers import UnbuildablePack, read_selection_files
 
 
 def test_round_trip_preserves_config_when_managing_pack_selection(
@@ -221,6 +223,77 @@ def test_add_rejects_the_source_when_it_has_no_ref(
     assert not (fresh_repository / ".rulepack.toml").exists()
 
 
+def test_add_rejects_the_source_when_its_name_has_other_characters(
+    *,
+    fresh_repository: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    assert not (fresh_repository / ".rulepack.toml").exists()
+
+    result = run_rulepack(
+        "packs",
+        "add",
+        "--source",
+        "te am=https://example.invalid/repo.git@main",
+        working_directory=fresh_repository,
+    )
+
+    assert result.returncode == 2
+    assert "with a name of letters, digits, '-' or '_'" in result.stderr
+    assert not (fresh_repository / ".rulepack.toml").exists()
+
+
+def test_add_keeps_one_source_when_the_same_source_is_repeated(
+    *,
+    fresh_repository: Path,
+    source_url: str,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_rulepack(
+        "packs",
+        "add",
+        "team/python-core",
+        "team/python-core",
+        "--source",
+        f"team={source_url}@main",
+        "--source",
+        f"team={source_url}@main",
+        working_directory=fresh_repository,
+    )
+
+    assert result.returncode == 0, result.stderr
+    config = tomllib.loads(
+        (fresh_repository / ".rulepack.toml").read_text(encoding="utf-8")
+    )
+    assert config["packs"] == ["team/python-core"]
+    assert config["sources"] == {"team": {"git": source_url, "ref": "main"}}
+    assert "[sources.team]" in (fresh_repository / "rulepack.lock").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_add_cuts_the_source_at_the_last_at_sign_when_the_url_contains_one(
+    *,
+    fresh_repository: Path,
+    source_work: Path,
+    tmp_path: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    url = publish_source(source_work, tmp_path / "repo@hub.git")
+
+    result = run_rulepack(
+        "packs",
+        "add",
+        "--source",
+        f"team={url}@main",
+        working_directory=fresh_repository,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "@main (" in result.stdout
+    assert "team/python-core: sample-error" in result.stdout
+
+
 def test_remove_fails_when_the_name_has_no_source(
     locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -369,3 +442,68 @@ def test_remove_prunes_only_unused_pins_when_pack_forms_are_mixed(
     assert updated_config["packs"] == []
     assert updated_config.get("sources", {}) == {}
     assert tomllib.loads(lock_file.read_text(encoding="utf-8")) == {"sources": {}}
+
+
+def test_add_converges_when_retried_after_an_interrupted_config_write(
+    *,
+    fresh_repository: Path,
+    add_team_pack: Callable[..., subprocess.CompletedProcess[str]],
+    block_rename: Callable[[str], AbstractContextManager[None]],
+) -> None:
+    config = fresh_repository / ".rulepack.toml"
+    lock = fresh_repository / "rulepack.lock"
+    assert not config.exists()
+    assert not lock.exists()
+    twin = shutil.copytree(fresh_repository, fresh_repository.with_name("twin"))
+
+    with block_rename(config.name):
+        interrupted = add_team_pack()
+
+    assert interrupted.returncode != 0
+    assert not config.exists()
+    assert lock.exists()
+    retried = add_team_pack()
+    assert retried.returncode == 0, retried.stderr
+    expected = add_team_pack(twin)
+    assert expected.returncode == 0, expected.stderr
+    assert read_selection_files(fresh_repository) == read_selection_files(twin)
+    repeated = add_team_pack()
+    assert repeated.returncode == 0, repeated.stderr
+    assert read_selection_files(fresh_repository) == read_selection_files(twin)
+
+
+def test_remove_converges_when_retried_after_an_interrupted_lock_write(
+    *,
+    fresh_repository: Path,
+    add_team_pack: Callable[[], subprocess.CompletedProcess[str]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    block_rename: Callable[[str], AbstractContextManager[None]],
+) -> None:
+    added = add_team_pack()
+    assert added.returncode == 0, added.stderr
+    start = read_selection_files(fresh_repository)
+    twin = shutil.copytree(fresh_repository, fresh_repository.with_name("twin"))
+
+    with block_rename("rulepack.lock"):
+        interrupted = run_rulepack(
+            "packs", "remove", "team/python-core", working_directory=fresh_repository
+        )
+
+    assert interrupted.returncode != 0
+    config, lock = read_selection_files(fresh_repository)
+    assert config != start[0]
+    assert lock == start[1]
+    retried = run_rulepack(
+        "packs", "remove", "team/python-core", working_directory=fresh_repository
+    )
+    assert retried.returncode == 0, retried.stderr
+    expected = run_rulepack(
+        "packs", "remove", "team/python-core", working_directory=twin
+    )
+    assert expected.returncode == 0, expected.stderr
+    assert read_selection_files(fresh_repository) == read_selection_files(twin)
+    repeated = run_rulepack(
+        "packs", "remove", "team/python-core", working_directory=fresh_repository
+    )
+    assert repeated.returncode == 0, repeated.stderr
+    assert read_selection_files(fresh_repository) == read_selection_files(twin)

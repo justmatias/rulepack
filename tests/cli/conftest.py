@@ -1,12 +1,10 @@
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 import yaml
 
-from tests import run_git
+from tests.helpers import run_git
 
 from .helpers import write_user_rule
 
@@ -54,7 +52,7 @@ def scan_mode_argument_sets(scan_paths: list[str]) -> list[tuple[str, ...]]:
     """A full, explicit and changed scan of the files _stage_scan_files adds."""
     return [
         (),
-        ("--files", *scan_paths),
+        tuple(scan_paths),
         ("--changed", "--base-ref", "HEAD"),
     ]
 
@@ -129,20 +127,6 @@ def write_rule(git_repository: Path) -> Callable[..., None]:
 
 @pytest.fixture(
     params=[
-        "sg: summary|rule: effectiveRuleCount=1,skippedRuleCount=0\n",
-        "sg: entity|rule|sample: finalSeverity=Hint\n",
-    ],
-    ids=["no-severity-line", "no-rule-summary"],
-)
-def _stub_unrecognized_inspect_output(
-    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    completed = subprocess.CompletedProcess(["ast-grep"], 0, "", request.param)
-    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: completed)
-
-
-@pytest.fixture(
-    params=[
         OSError("failed to run 'ast-grep': too long"),
         yaml.YAMLError("bad yaml"),
     ],
@@ -150,13 +134,6 @@ def _stub_unrecognized_inspect_output(
 )
 def hook_operational_error(request: pytest.FixtureRequest) -> Exception:
     return request.param
-
-
-@pytest.fixture
-def _fail_git_launch(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        "subprocess.run", Mock(side_effect=FileNotFoundError("missing executable"))
-    )
 
 
 @pytest.fixture(
@@ -168,4 +145,12 @@ def _fail_git_launch(monkeypatch: pytest.MonkeyPatch) -> None:
     ids=["lint-json", "config-rules-text", "config-rules-json"],
 )
 def inspection_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
+    return request.param
+
+
+@pytest.fixture(
+    params=[((), "Missing command"), (("unknown",), "No such command")],
+    ids=["missing", "unknown"],
+)
+def invalid_root_command(request: pytest.FixtureRequest) -> tuple[tuple[str, ...], str]:
     return request.param

@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.engine import ToolNotFoundError
 from rulepack.packs import PackCheck
 from rulepack.packs.catalog import discovery
 from rulepack.rules import merged_sgconfig
@@ -123,10 +124,16 @@ def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
 
 
 @pytest.fixture
-def _write_user_rules(tmp_path: Path, source_work: Path) -> None:
+def user_home(tmp_path: Path) -> Path:
+    """An isolated home directory, so `find_user_rules` finds only fixture rules."""
+    return tmp_path / "home"
+
+
+@pytest.fixture
+def _write_user_rules(user_home: Path, source_work: Path) -> None:
     """A personal rule and one that reuses the pack's sample-error id."""
-    directory = tmp_path / "user-rules"
-    directory.mkdir()
+    directory = user_home / ".config" / "rulepack" / "lint" / "rules"
+    directory.mkdir(parents=True)
     pack_check = (source_work / "lint" / "rules" / "sample-error.yml").read_text(
         encoding="utf-8"
     )
@@ -142,10 +149,22 @@ def _write_user_rules(tmp_path: Path, source_work: Path) -> None:
 
 @pytest.fixture
 def user_rules(
-    tmp_path: Path,
+    user_home: Path,
     _write_user_rules: None,  # pylint: disable=unused-argument  # the rules exist first
 ) -> Path:
-    return tmp_path / "user-rules"
+    return user_home / ".config" / "rulepack" / "lint" / "rules"
+
+
+@pytest.fixture
+def _point_home_at_user_rules(
+    *,
+    user_rules: Path,  # pylint: disable=unused-argument  # the rules exist first
+    user_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Make `find_user_rules` discover the fixture rules from `--personal-rules`."""
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(user_home))
 
 
 @pytest.fixture
@@ -278,3 +297,43 @@ def standalone_sgconfig(path_consumer: Path) -> Path:
     path = checks / "sgconfig.yml"
     path.write_text("ruleDirs: [rules]\n", encoding="utf-8")
     return path
+
+
+@pytest.fixture
+def inspection_root(tmp_path: Path) -> Path:
+    """A project whose JavaScript rule also reaches HTML and globbed .mdc files."""
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "no-debugger.yml").write_text(
+        "id: no-debugger\nlanguage: JavaScript\nseverity: error\n"
+        "rule: {pattern: debugger}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "sgconfig.yml").write_text(
+        'ruleDirs: [rules]\nlanguageGlobs: {javascript: ["*.mdc"]}\n',
+        encoding="utf-8",
+    )
+    for name, text in {
+        "app.js": "debugger\n",
+        "notes.md": "# notes\n",
+        "page.html": "<script>debugger</script>\n",
+        "rule.mdc": "debugger\n",
+    }.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+@pytest.fixture
+def inspection_files(inspection_root: Path) -> list[Path]:
+    return [
+        inspection_root / name
+        for name in ("app.js", "notes.md", "page.html", "rule.mdc")
+    ]
+
+
+@pytest.fixture
+def _remove_ast_grep(monkeypatch: pytest.MonkeyPatch) -> None:
+    def raise_not_found(name: str) -> str:
+        raise ToolNotFoundError(f"{name} not found")
+
+    monkeypatch.setattr("rulepack.engine.run.find_tool", raise_not_found)

@@ -5,9 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.cli.commands import config as config_cli
-from rulepack.config import ConfigError
-
 
 @pytest.mark.usefixtures("_write_scan_exclude_config")
 def test_config_command_reports_sources_when_run_from_a_subfolder(
@@ -22,7 +19,6 @@ def test_config_command_reports_sources_when_run_from_a_subfolder(
     assert completed.returncode == 0, completed.stderr
     assert "rules" not in description
     assert settings["scan.exclude"] == {"value": ["generated/**"], "source": "file"}
-    assert settings["scan.extensions"] == {"value": None, "source": "default"}
 
 
 def test_command_exits_with_message_when_config_is_invalid(
@@ -207,14 +203,19 @@ def test_config_fails_when_the_sgconfig_is_not_a_mapping(
     assert "the ast-grep config must be a mapping" in completed.stderr
 
 
-@pytest.mark.usefixtures("_patch_tool_directories", "_change_to_git_repository")
+@pytest.mark.usefixtures("_patch_tool_directories")
 def test_config_fails_when_ast_grep_is_not_installed(
+    *,
     write_rule: Callable[..., None],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
 ) -> None:
     write_rule("id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n")
 
-    with pytest.raises(ConfigError, match="'ast-grep' was not found"):
-        config_cli.main(["--rules"])
+    completed = run_rulepack("config", "--rules", working_directory=git_repository)
+
+    assert completed.returncode == 2
+    assert "'ast-grep' was not found" in completed.stderr
 
 
 @pytest.mark.usefixtures("_patch_tool_directories")
@@ -243,18 +244,3 @@ def test_config_command_shows_packs_as_source_slash_pack_when_packs_are_selected
         "value": ["team/python-core"],
         "source": "file",
     }
-
-
-@pytest.mark.usefixtures("_stub_unrecognized_inspect_output")
-def test_config_fails_when_ast_grep_rule_inspection_output_is_unrecognized(
-    *,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-    git_repository: Path,
-    write_rule: Callable[..., None],
-) -> None:
-    write_rule("id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n")
-
-    completed = run_rulepack("config", "--rules", working_directory=git_repository)
-
-    assert completed.returncode == 2
-    assert "unrecognized ast-grep --inspect output" in completed.stderr

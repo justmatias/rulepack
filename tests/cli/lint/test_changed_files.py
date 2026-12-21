@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from rulepack.lint import StepResult
-from tests import init_git_repository, point_origin_head_at, run_git
+from tests.helpers import init_git_repository, point_origin_head_at, run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
 
@@ -72,12 +72,12 @@ def test_files_skips_scan_when_extension_is_not_scanned(
 ) -> None:
     (lint_sandbox / "notes.md").write_text("# Notes\n", encoding="utf-8")
 
-    _, report = run_lint("--files", "notes.md")
+    _, report = run_lint("notes.md")
 
     assert report["scan"]["skipped"] == "no changed files to scan"
 
 
-def test_scan_reports_javascript_when_extensions_are_unset(
+def test_scan_reports_javascript_when_a_javascript_rule_is_loaded(
     *,
     run_lint: Callable[..., tuple[int, dict[str, Any]]],
     lint_sandbox: Path,
@@ -108,7 +108,7 @@ def test_files_scan_fails_when_file_has_a_warning(
 ) -> None:
     shutil.copy(sample_warning_file, lint_sandbox / "models.py")
 
-    exit_code, report = run_lint("--files", "models.py")
+    exit_code, report = run_lint("models.py")
 
     assert exit_code == 1
     assert {finding["rule"] for finding in report["scan"]["findings"]} == {
@@ -124,7 +124,7 @@ def test_files_skips_scan_when_file_is_in_an_excluded_directory(
 ) -> None:
     relative = sample_error_file.relative_to(sample_repository).as_posix()
 
-    _, report = run_lint("--files", relative)
+    _, report = run_lint(relative)
 
     assert report["scan"]["skipped"] == "no changed files to scan"
 
@@ -176,7 +176,7 @@ def test_files_scans_a_file_when_it_is_outside_the_repo(
 ) -> None:
     shutil.copy(sample_error_file, tmp_path / "outside.py")
 
-    exit_code, report = run_lint("--files", "../outside.py")
+    exit_code, report = run_lint("../outside.py")
 
     assert exit_code == 1
     assert [finding["rule"] for finding in report["scan"]["findings"]] == [

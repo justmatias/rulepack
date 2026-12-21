@@ -3,13 +3,11 @@ from pathlib import Path
 
 from hypothesis import strategies as st
 
-# Absolute, so resolving them against the config file leaves them unchanged.
 ABSOLUTE_PATHS = st.lists(
     st.text(string.ascii_lowercase + string.digits + "_-", min_size=1, max_size=8),
     min_size=1,
     max_size=3,
 ).map(lambda parts: Path.cwd().joinpath(*parts).as_posix())
-# Dotted names must stay whole in tables keyed by names the user chose.
 NAMES = st.lists(
     st.text(string.ascii_lowercase + "-", min_size=1, max_size=5),
     min_size=1,
@@ -18,7 +16,6 @@ NAMES = st.lists(
 TEXT = st.text(st.characters(exclude_categories=["Cc", "Cs"]), max_size=10)
 GIT_VALUE = TEXT.filter(lambda value: not value.startswith("-"))
 TEXTS = st.lists(TEXT, max_size=3)
-# Each pack is `<source>/<pack>`: a source with no slash, then a nonempty pack name.
 PACK_PART = st.text(
     st.characters(exclude_categories=["Cc", "Cs"], exclude_characters="/"),
     max_size=10,
@@ -45,8 +42,6 @@ PROJECT_CONFIGS = st.fixed_dictionaries(
                 ),
             },
         ),
-        "scan": st.fixed_dictionaries(
-            {}, optional={"exclude": TEXTS, "extensions": TEXTS}
-        ),
+        "scan": st.fixed_dictionaries({}, optional={"exclude": TEXTS}),
     },
 )

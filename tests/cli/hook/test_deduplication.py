@@ -17,13 +17,11 @@ def test_post_edit_and_stop_deduplicate_when_findings_change_across_edits(
     two_finding_target: Path,
     bare_except_source: str,
 ) -> None:
-    # A + B
     first = run_session_post_edit(session_id="seq")
     assert first.returncode == 2
     assert "sample-error" in first.stderr
     assert "sample-warning" in first.stderr
 
-    # A + B + C
     two_finding_target.write_text(
         bare_except_source + "print(1)\neval('1')\n", encoding="utf-8"
     )
@@ -33,12 +31,10 @@ def test_post_edit_and_stop_deduplicate_when_findings_change_across_edits(
     assert "sample-error" not in second.stderr
     assert "sample-warning" not in second.stderr
 
-    # A + C (B removed) -> silence
     two_finding_target.write_text(bare_except_source + "eval('1')\n", encoding="utf-8")
     third = run_session_post_edit(session_id="seq")
     assert (third.returncode, third.stdout, third.stderr) == QUIET
 
-    # A + B + C (B reintroduced) -> emit B only
     two_finding_target.write_text(
         bare_except_source + "print(1)\neval('1')\n", encoding="utf-8"
     )
@@ -48,11 +44,11 @@ def test_post_edit_and_stop_deduplicate_when_findings_change_across_edits(
     assert "sample-error" not in fourth.stderr
     assert "sample-eval" not in fourth.stderr
 
-    # Stop with A + B + C -> silence
     stop = run_hook(repository=lint_sandbox, event="stop", session_id="seq")
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
 
 
+@pytest.mark.usefixtures("_write_two_warning_target")
 def test_post_edit_suppresses_repeats_when_lines_shift_or_occurrences_repeat(
     *,
     run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
@@ -62,17 +58,14 @@ def test_post_edit_suppresses_repeats_when_lines_shift_or_occurrences_repeat(
     assert first.returncode == 2
     assert "Lines 1-2." in first.stderr
 
-    # Shift lines down without changing findings -> silence
     two_warning_target.write_text("\n\n\nprint(1)\nprint(2)\n", encoding="utf-8")
     shifted = run_session_post_edit(session_id="lines")
     assert (shifted.returncode, shifted.stdout, shifted.stderr) == QUIET
 
-    # Remove one occurrence -> silence
     two_warning_target.write_text("\n\n\nprint(2)\n", encoding="utf-8")
     reduced = run_session_post_edit(session_id="lines")
     assert (reduced.returncode, reduced.stdout, reduced.stderr) == QUIET
 
-    # Reintroduce second occurrence -> emits only the new one
     two_warning_target.write_text("\n\n\nprint(2)\nprint(3)\n", encoding="utf-8")
     reintroduced = run_session_post_edit(session_id="lines")
     assert reintroduced.returncode == 2
@@ -90,7 +83,6 @@ def test_post_edit_preserves_unscanned_file_state_when_scan_is_partial(
     assert first.returncode == 2
     assert "a.py" in first.stderr
 
-    # Editing b.py must not clear a.py's reported state
     second = run_session_post_edit(session_id="partial", file_path="b.py")
     assert second.returncode == 2
     assert "b.py" in second.stderr
@@ -123,7 +115,7 @@ def test_post_edit_preserves_session_state_when_scan_times_out(
     assert "a.py" not in stop.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_repeats_findings_when_session_id_is_missing(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -160,7 +152,7 @@ def test_stop_stays_quiet_when_concurrent_edits_report_both_files(
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
 
 
-@pytest.mark.usefixtures("two_warning_target")
+@pytest.mark.usefixtures("_write_two_warning_target")
 def test_stop_preserves_history_when_post_edit_filters_warnings(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -177,7 +169,7 @@ def test_stop_preserves_history_when_post_edit_filters_warnings(
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
 
 
-@pytest.mark.usefixtures("violating_target", "_block_session_lock")
+@pytest.mark.usefixtures("_write_violating_target", "_block_session_lock")
 def test_hook_warns_when_session_lock_cannot_open(
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],

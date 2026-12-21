@@ -56,7 +56,9 @@ with its Refurb rules. Pylint also checks complexity. When Python files,
 to check imports against declared dependencies.
 
 The Rulepack lint job also publishes validated SARIF to GitHub code scanning,
-including when findings fail lint. GitHub runs CodeQL separately.
+including when findings fail lint. A pull request from a fork skips the upload:
+its `GITHUB_TOKEN` is read-only and cannot write code scanning results. GitHub
+runs CodeQL separately.
 
 ## Documentation
 
@@ -76,6 +78,6 @@ The pull request title decides the version bump: `feat` is a minor bump, `fix` a
 
 After the merge, the `versioning` job in `ci.yml` runs semantic-release on `main`: it commits the bump, `CHANGELOG.md`, `uv.lock` and the tags in the documentation, tags that commit, creates the GitHub release and moves the `v<major>` tag. Pull requests carry no release commit, so open pull requests never compete for the same version. The `Release-owned files` job in `ci.yml` fails a pull request that edits `CHANGELOG.md` or the project version in `pyproject.toml`.
 
-The job runs the `python-semantic-release` version pinned in the `release` dependency group of `pyproject.toml` and locked in `uv.lock`. To change it, edit that pin and run `uv lock`; Dependabot opens these bumps as pull requests.
+The job runs the `python-semantic-release` version pinned in the `release` dependency group of `pyproject.toml` and locked in `uv.lock`. To change it, edit that pin and run `uv lock`; Dependabot opens these bumps as pull requests. The security and publish jobs run the `pip-audit` and `twine` versions pinned the same way in the `audit` and `publish` groups.
 
 The repository settings these workflows rely on are in [docs/maintaining.md](../docs/maintaining.md).

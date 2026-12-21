@@ -32,7 +32,7 @@
 Agents write more of the code now, and reviewing it often means repeating the same corrections: a naming habit, a test layout, an exception style. Prose rules in Markdown help, but an agent follows them only some of the time. rulepack turns those preferences into static, deterministic [ast-grep](https://ast-grep.github.io/) checks configured in `.rulepack.toml` and pinned in `rulepack.lock`, so a broken rule fails the same way every time and the agent fixes it before you see the diff.
 
 - **Share and pin checks.** Write checks once in a Git repo or local folder with a `packs.toml`, select them in `.rulepack.toml`, and lock each Git source to an exact commit in `rulepack.lock`.
-- **Scan deterministically.** `rulepack lint` runs ast-grep rules with zero LLM calls on the CLI, in pre-commit, and in CI—supporting `--changed`, `--files`, JSON, and SARIF 2.1.0 output.
+- **Scan deterministically.** `rulepack lint` runs ast-grep rules with zero LLM calls on the CLI, in pre-commit, and in CI—supporting `--changed`, explicit file paths, JSON, and SARIF 2.1.0 output.
 - **Catch violations as agents edit.** `rulepack hook post-edit` and `rulepack hook stop` feed findings back to Claude Code, Codex, Cursor, and Antigravity while they work.
 - **Validate a pack before publishing.** Run `rulepack packs validate` in the pack source to check its manifest and that every exported check has valid and invalid rule-test examples (list untested checks in `private` instead).
 
@@ -171,7 +171,7 @@ The day-to-day workflow is three commands:
 
 ### Rule layers
 
-rulepack layers repo-local checks, pack overrides, selected packs, and optional personal hook rules on top of `ast-grep`:
+rulepack layers repo-local checks, pack overrides, selected packs, and optional personal rules on top of `ast-grep`:
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
@@ -188,7 +188,8 @@ rulepack layers repo-local checks, pack overrides, selected packs, and optional 
 └────────────────────────────────────────────────────────────────────────────┘
 ┌────────────────────────────────────────────────────────────────────────────┐
 │  Personal rules   ~/.config/rulepack/lint/rules/                           │
-│  Agent hooks only; active project rules with the same ID take precedence   │
+│  Automatic in agent hooks; on demand with rulepack lint --personal-rules   │
+│  Active project rules with the same ID take precedence                     │
 └────────────────────────────────────────────────────────────────────────────┘
 ┌────────────────────────────────────────────────────────────────────────────┐
 │  Engine   ast-grep (bundled via ast-grep-cli)                              │
@@ -222,13 +223,13 @@ rulepack enforces only what ast-grep can express and statically scan:
 - **Does not enforce prose.** Prose guidelines that cannot be expressed as an ast-grep rule still belong in documentation and code review.
 - **Respects ast-grep ignore files.** Files skipped by `.gitignore` or `.ignore` are not scanned—and an ignored local rule file will not override a pack check.
 - **Path sources are not locked.** Local `path = "..."` sources always read from disk and are never recorded in `rulepack.lock`.
-- **Personal rules stay local.** Rules in `~/.config/rulepack/lint/rules/` run in agent hooks by default. `rulepack lint --personal-rules` can include them locally; pre-commit and CI do not unless you pass that flag.
+- **Personal rules stay local.** Rules in `~/.config/rulepack/lint/rules/` run automatically only in agent hooks. Include them on demand with `rulepack lint --personal-rules`; pre-commit and CI do not load them unless you pass that flag.
 
 ## Language support
 
 rulepack runs on [ast-grep](https://ast-grep.github.io/) (bundled via `ast-grep-cli`), so it supports every language ast-grep supports out of the box—including **Python**, **TypeScript / JavaScript**, **Rust**, **Go**, **C / C++**, **Java**, **Kotlin**, **Swift**, **C#**, **Ruby**, **Bash**, **HTML**, **CSS**, **YAML**, and **JSON**—plus `customLanguages` when configured in `lint/sgconfig.yml`.
 
-Set `[scan].extensions` in `.rulepack.toml` to restrict targeted scans (`--changed`, `--files`, and agent hooks) to specific file extensions.
+Targeted scans (`--changed`, explicit file paths, and agent hooks) keep only files that at least one loaded rule applies to, as ast-grep decides, so a Markdown edit does not start the scan when every active rule is for another language.
 
 ## Documentation
 

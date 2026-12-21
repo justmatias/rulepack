@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests import SAMPLE_CHECKS
+from tests.helpers import SAMPLE_CHECKS
 
 
 @pytest.fixture

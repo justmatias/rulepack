@@ -1,6 +1,3 @@
-# tests/fixtures/ is a sample repo with deliberate violations for the checks to
-# catch, so the Python linters skip it.
-# `pre-commit install` also installs the commit-msg hook that checks commit subjects.
 default_install_hook_types: [pre-commit, commit-msg]
 # Without this, hooks with no stages also run on the commit message.
 default_stages: [pre-commit]
@@ -17,7 +14,6 @@ repos:
       - id: end-of-file-fixer
       - id: check-yaml
       - id: detect-private-key
-      # Branch first. CI skips it on main pushes.
       - id: no-commit-to-branch
         args: [--branch, main]
 
@@ -26,8 +22,6 @@ repos:
     hooks:
       - id: gitleaks
 
-  # Checks the message against .commitlintrc.yaml. The PR title workflow runs
-  # this hook too, so commits and titles follow one rule.
   - repo: https://github.com/alessandrojcm/commitlint-pre-commit-hook
     rev: v9.27.0
     hooks:
@@ -50,7 +44,7 @@ repos:
   # Reports Python definitions nothing uses. It scans the whole project, not only
   # the staged files, so tests/fixtures/ is excluded in [tool.unref].
   - repo: https://github.com/Apakottur/unref-pre-commit
-    rev: v0.7.4
+    rev: v0.7.5
     hooks:
       - id: unref
 
@@ -82,7 +76,7 @@ repos:
       - id: hookpin
 
   - repo: https://github.com/pylint-dev/pylint
-    rev: v4.2.0
+    rev: v4.2.1
     hooks:
       - id: pylint
         types: [python]
@@ -95,6 +89,7 @@ repos:
           - pytest==9.2.0
           - pyyaml==6.0.4
           - tomlkit==0.15.3
+          - typer==0.29.5
           - types-pyyaml==6.0.12.20261206
           - wcmatch==13.0
 
@@ -111,11 +106,10 @@ repos:
           - pytest==9.2.0
           - pyyaml==6.0.4
           - tomlkit==0.15.3
+          - typer==0.29.5
           - types-pyyaml==6.0.12.20261206
           - wcmatch==13.0
 
-  # rulepack lints itself with this checkout's code and the packs in .rulepack.toml.
-  # CI skips rulepack-lint and local-rule-tests here and runs them in the rulepack job.
   - repo: local
     hooks:
       - id: deptry
@@ -132,7 +126,7 @@ repos:
         always_run: true
       - id: rulepack-lint
         name: rulepack lint (ast-grep scan of the staged files)
-        entry: uv run --frozen rulepack lint --files
+        entry: uv run --frozen rulepack lint --
         language: system
         types: [python]
       - id: local-rule-tests

@@ -1,23 +1,31 @@
 #!/usr/bin/env bash
-# Fail when a branch edits a file that semantic-release owns: CHANGELOG.md
-# and the project version. The release job writes both on main after merge,
-# so a pull request edit either conflicts with the release or lands twice.
-#
 # Usage: scripts/check_release_owned_files.sh <base-ref>
 # Example: scripts/check_release_owned_files.sh origin/main
 set -euo pipefail
 
 base_ref="${1:?usage: check_release_owned_files.sh <base-ref>}"
 diff_range="$base_ref...HEAD"
+base_commit="$(git merge-base "$base_ref" HEAD)"
 
 violations=()
 if ! git diff --quiet "$diff_range" -- CHANGELOG.md; then
   violations+=("CHANGELOG.md")
 fi
 
-# The version line is the only `version = ` line in pyproject.toml.
-pyproject_diff="$(git diff "$diff_range" -- pyproject.toml)"
-if printf '%s\n' "$pyproject_diff" | grep -qE '^[-+]version = '; then
+if command -v python3 >/dev/null 2>&1; then
+  python=python3
+else
+  python=python
+fi
+
+project_version() {
+  git show "$1:pyproject.toml" |
+    "$python" -c 'import sys, tomllib; print(tomllib.load(sys.stdin.buffer)["project"]["version"])'
+}
+
+base_version="$(project_version "$base_commit")"
+head_version="$(project_version HEAD)"
+if [ "$base_version" != "$head_version" ]; then
   violations+=("the project version in pyproject.toml")
 fi
 

@@ -1,6 +1,4 @@
 import subprocess
-import sys
-import tempfile
 import time
 from collections.abc import Iterator
 from pathlib import Path
@@ -15,9 +13,17 @@ from rulepack.config import (
     find_user_rules,
     resolve_config,
 )
-from rulepack.lint import StepResult, select_files
-from rulepack.utils import TIMING_PREFIX, Settings
+from rulepack.lint import (
+    LintRun,
+    OutputFormat,
+    StepResult,
+    run_lint_scan,
+    select_files,
+    select_scan,
+)
+from rulepack.utils import apply_deadline, measure_phase
 
+from .attribution import GitChangeCollector
 from .format import (
     POST_EDIT_CHAR_BUDGET,
     STOP_CHAR_BUDGET,
@@ -28,44 +34,32 @@ from .format import (
 from .harnesses import HookInput
 from .policy import filter_scan_result
 from .session import HookScan, HookSession
+from .state import normalize_file_key
 
 DEFAULT_MIN_SEVERITY: dict[str, Severity] = {"post-edit": "error", "stop": "warning"}
 # Below Antigravity and Cursor defaults (~30s); Claude Code and Codex default to 600s.
 HOOK_TIMEOUT = 10.0
 
 
-def run_lint(*, root: Path, arguments: list[str], timeout: float) -> HookScan:
-    command = [
-        sys.executable,
-        "-P",
-        "-m",
-        "rulepack.hook.scan_worker",
-        *arguments,
-    ]
-    # Files let a timed-out lint process return without waiting for a child's pipes.
-    with tempfile.TemporaryFile() as output, tempfile.TemporaryFile() as errors:
-        completed = subprocess.run(
-            command,
-            cwd=root,
-            stdout=output,
-            stderr=errors,
-            timeout=timeout,
-            check=False,
+def scan_project(
+    *, config: ResolvedConfig, files: list[Path] | None, deadline: float
+) -> HookScan:
+    """Lint the edited files, or the changed ones, with subprocesses capped at `deadline`."""
+    with apply_deadline(deadline):
+        selection = select_scan(
+            config=config, files=files, changed=files is None, base_ref=None
         )
-        if completed.returncode:
-            errors.seek(0)
-            raise RuntimeError(errors.read().decode("utf-8", errors="replace").strip())
-        if Settings.RULEPACK_TIMING_ENABLED:
-            errors.seek(0)
-            for line in errors.read().decode("utf-8", errors="replace").splitlines():
-                if line.startswith(TIMING_PREFIX):
-                    sys.stderr.write(line + "\n")
-        output.seek(0)
-        return HookScan.model_validate_json(output.read())
+        run = LintRun(config=config, selection=selection, output=OutputFormat.JSON)
+        scan = run_lint_scan(run, user_rules=find_user_rules())
+    scanned_files = {
+        normalize_file_key(path, root=config.root) for path in selection.files or []
+    }
+    return HookScan(files=scanned_files, **scan.model_dump())
 
 
 def resolve_hook_config(start: Path) -> ResolvedConfig | None:
-    config = resolve_config(start=start)
+    with measure_phase("config"):
+        config = resolve_config(start=start)
     if config.file or find_user_rules():
         return config
     return None
@@ -129,7 +123,7 @@ class HookRunner(BaseModel):
         self,
         *,
         config: ResolvedConfig,
-        arguments: list[str],
+        files: list[Path] | None,
         session: str,
     ) -> ProjectScan:
         min_severity = self.min_severity or DEFAULT_MIN_SEVERITY[self.event]
@@ -137,8 +131,13 @@ class HookRunner(BaseModel):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise subprocess.TimeoutExpired("rulepack lint", HOOK_TIMEOUT)
-        scan = run_lint(root=config.root, arguments=arguments, timeout=remaining)
-        if not session.strip() or scan.skipped or scan.has_engine_error():
+        scan = scan_project(config=config, files=files, deadline=deadline)
+        can_process_scan = not scan.skipped and not scan.has_engine_error()
+        if can_process_scan and scan.findings:
+            collector = GitChangeCollector(root=config.root, deadline=deadline)
+            changed = collector.collect_changed_lines(scan.files)
+            scan = changed.keep_attributable(scan, root=config.root)
+        if not can_process_scan or not session.strip():
             return ProjectScan(scan=filter_scan_result(scan, min_severity=min_severity))
         return HookSession(
             scan=scan,
@@ -146,6 +145,7 @@ class HookRunner(BaseModel):
             root=config.root,
             threshold=min_severity,
             deadline=deadline,
+            record_edited=self.event == "post-edit",
         )
 
     def _scan_changed_files(
@@ -160,7 +160,7 @@ class HookRunner(BaseModel):
             return ProjectScan(scan=StepResult(ok=True))
         return self._scan_files(
             config=config,
-            arguments=["--changed"],
+            files=None,
             session=session,
         )
 
@@ -178,7 +178,7 @@ class HookRunner(BaseModel):
             assert config is not None
             delivery = self._scan_files(
                 config=config,
-                arguments=["--files", *[str(path) for path in files]],
+                files=files,
                 session=payload.session_id,
             )
             if len(projects) > 1:

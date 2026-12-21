@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 import tomlkit
-from hypothesis import HealthCheck, given, settings
+from hypothesis import given
 
 from rulepack.config import ConfigError, PathSource, ProjectConfig, resolve_config
 
@@ -26,7 +26,6 @@ def test_config_reads_rulepack_toml_when_it_exists(git_repository: Path) -> None
 
     assert config.values.scan.exclude == ["generated/**"]
     assert config.origins["scan.exclude"] == "file"
-    assert config.origins["scan.extensions"] == "default"
 
 
 def test_pyproject_table_is_ignored_when_no_rulepack_toml(
@@ -126,17 +125,15 @@ def test_config_fails_when_the_file_is_not_valid_toml(
         resolve_config(start=git_repository)
 
 
-# Each example rewrites the same config file, so sharing the repository is safe.
-@settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(file_values=PROJECT_CONFIGS)
 def test_config_values_equal_the_validated_file_when_its_paths_are_absolute(
     *,
-    git_repository: Path,
-    write_config: Callable[..., Path],
+    property_git_repository: Path,
+    property_write_config: Callable[[str], Path],
     file_values: dict[str, Any],
 ) -> None:
-    write_config(tomlkit.dumps(file_values))
+    property_write_config(tomlkit.dumps(file_values))
 
-    config = resolve_config(start=git_repository)
+    config = resolve_config(start=property_git_repository)
 
     assert config.values == ProjectConfig.model_validate(file_values)

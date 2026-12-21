@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from rulepack.engine import INVALID_STREAM_MESSAGE
-from tests import run_git
+from tests.helpers import run_git
 
 
 @pytest.fixture
@@ -20,7 +20,7 @@ def _set_ascii_terminal_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
     params=[
         ((), True, ["local.py"]),
         (("--changed",), True, ["local.py"]),
-        (("--files", "../b/other.py"), True, [str(Path("../b/other.py"))]),
+        (("../b/other.py",), True, [str(Path("../b/other.py"))]),
         (("--changed",), False, []),
     ],
     ids=[
@@ -130,7 +130,7 @@ def _stub_failed_json_scan(
     params=[
         (),
         ("--changed", "--base-ref", "main"),
-        ("--files", "example.js", "./--help"),
+        ("example.js", "./--help"),
     ],
     ids=["full", "changed", "files"],
 )
@@ -234,7 +234,7 @@ def non_ascii_finding_locations(
 
 @pytest.fixture(
     params=[
-        (("--files", "valid/greeting.py"), "valid/../valid/greeting.py"),
+        (("valid/greeting.py",), "valid/../valid/greeting.py"),
         ((), ".rulepack.toml"),
         ((), "lint/rules/sample-error.yml"),
         ((), "valid/greeting.py"),

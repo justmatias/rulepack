@@ -4,7 +4,6 @@ on:
   push:
     branches: ["main"]
   schedule:
-    # Weekly audit to catch newly published advisories and stale action refs.
     - cron: "0 9 * * 1"
 
 permissions: {}

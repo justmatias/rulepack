@@ -1,6 +1,7 @@
 from pathlib import Path
+from typing import Self
 
-from pydantic import Field
+from pydantic import Field, ValidationError
 
 from rulepack.config import (
     ConfigError,
@@ -30,7 +31,23 @@ def resolve_source(*, name: str, source: PackSource, lock: Lock) -> ResolvedSour
 
 
 class SourceArgument(GitSource):
-    name: str
+    name: str = Field(pattern=r"^[A-Za-z0-9_-]+$")
+
+    @classmethod
+    def parse(cls, value: str) -> Self:
+        """`NAME=GIT@REF`, where `GIT@REF` is cut at the last `@`."""
+        name, separator, location = value.partition("=")
+        git, ref_separator, ref = location.rpartition("@")
+        shape_error = ValueError(
+            f"'{value}' must look like <name>=<git url>@<ref>, "
+            "with a name of letters, digits, '-' or '_'"
+        )
+        if not (separator and ref_separator and git and ref):
+            raise shape_error
+        try:
+            return cls(name=name, git=git, ref=ref)
+        except ValidationError as error:
+            raise shape_error from error
 
 
 class SourceDescription(StrictModel):

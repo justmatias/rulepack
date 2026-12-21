@@ -1,9 +1,10 @@
-import argparse
 import logging
 from pathlib import Path
+from typing import Annotated
+
+import typer
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
-from rulepack.cli.options import add_output_flags
 from rulepack.cli.report import report_results
 from rulepack.config import find_user_rules, resolve_config
 from rulepack.lint import (
@@ -17,91 +18,107 @@ from rulepack.utils import measure_phase
 
 logger = logging.getLogger(__name__)
 
-
-def build_run(arguments: argparse.Namespace, start: Path | None = None) -> LintRun:
-    with measure_phase("config"):
-        config = resolve_config(start=start)
-    files = (
-        None if arguments.files is None else [Path(name) for name in arguments.files]
-    )
-    return LintRun(
-        config=config,
-        selection=select_scan(
-            config=config,
-            files=files,
-            changed=arguments.changed,
-            base_ref=arguments.base_ref,
-        ),
-        output=arguments.output,
-        sarif_path=arguments.sarif,
-    )
-
-
-def parse_arguments(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(
-        prog="rulepack lint",
-        description=(
-            "Scan the repo with its own checks and the selected packs' checks. "
-            "Findings fail lint at every severity."
-        ),
-    )
-    selection = parser.add_mutually_exclusive_group()
-    selection.add_argument(
-        "--changed",
-        action="store_true",
-        help="Scan only the files changed against the base ref.",
-    )
-    selection.add_argument(
-        "--files",
-        nargs="+",
-        metavar="FILE",
-        help="Scan exactly these files (for pre-commit).",
-    )
-    parser.add_argument(
+Changed = Annotated[
+    bool,
+    typer.Option("--changed", help="Scan only the files changed against the base ref."),
+]
+Files = Annotated[
+    list[Path] | None,
+    typer.Argument(metavar="FILE", help="Scan only the listed files."),
+]
+BaseRef = Annotated[
+    str | None,
+    typer.Option(
         "--base-ref",
         help=(
             "With --changed: compare against this ref (default: the first of "
             f"{', '.join(DEFAULT_BASE_REFS)} that exists)."
         ),
-    )
-    parser.add_argument(
+    ),
+]
+PersonalRules = Annotated[
+    bool,
+    typer.Option(
         "--personal-rules",
-        action="store_true",
         help="Also load personal rules from ~/.config/rulepack/lint/rules/.",
-    )
-    add_output_flags(parser)
-    parser.add_argument(
+    ),
+]
+JsonOutput = Annotated[
+    bool,
+    typer.Option("--json", help="Print {step: {ok, skipped, findings}} as JSON."),
+]
+SarifPath = Annotated[
+    Path | None,
+    typer.Option(
         "--sarif",
-        type=Path,
         metavar="FILE",
         help=(
             "Write the scan's native SARIF 2.1.0 report to FILE. Any result still "
             "fails lint, at every severity."
         ),
-    )
-    arguments = parser.parse_args(argv)
-    if arguments.base_ref is not None and not arguments.changed:
-        parser.error("--base-ref needs --changed")
-    # SARIF has no rule notes and reports hint and info both as note.
-    if arguments.sarif and arguments.output != OutputFormat.TEXT:
-        parser.error("--sarif can't be combined with --json")
-    return arguments
+    ),
+]
 
 
-def main(
+def build_run(
     *,
-    argv: list[str] | None = None,
-    start: Path | None = None,
-    user_rules: Path | None = None,
-) -> int:
-    arguments = parse_arguments(argv)
+    changed: bool,
+    files: list[Path] | None,
+    base_ref: str | None,
+    output: OutputFormat,
+    sarif_path: Path | None,
+) -> LintRun:
+    """Resolve the config and select the files the arguments ask to scan."""
+    with measure_phase("config"):
+        config = resolve_config()
+    return LintRun(
+        config=config,
+        selection=select_scan(
+            config=config, files=files, changed=changed, base_ref=base_ref
+        ),
+        output=output,
+        sarif_path=sarif_path,
+    )
+
+
+def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint flag
+    *,
+    changed: Changed = False,
+    files: Files = None,
+    base_ref: BaseRef = None,
+    personal_rules: PersonalRules = False,
+    json_output: JsonOutput = False,
+    sarif: SarifPath = None,
+) -> None:
+    """Scan the repo with its own checks and the selected packs' checks.
+
+    Findings fail lint at every severity.
+    """
+    output = OutputFormat.JSON if json_output else OutputFormat.TEXT
+    if changed and files is not None:
+        raise typer.BadParameter(
+            "--changed can't be combined with file paths", param_hint="--changed"
+        )
+    if base_ref is not None and not changed:
+        raise typer.BadParameter("--base-ref needs --changed", param_hint="--base-ref")
+    # SARIF has no rule notes and reports hint and info both as note.
+    if sarif is not None and output != OutputFormat.TEXT:
+        raise typer.BadParameter(
+            "--sarif can't be combined with --json", param_hint="--sarif"
+        )
     try:
-        run = build_run(arguments, start)
-        if user_rules is None and arguments.personal_rules:
-            user_rules = find_user_rules()
-        scan = run_lint_scan(run, user_rules=user_rules)
+        run = build_run(
+            changed=changed,
+            files=files,
+            base_ref=base_ref,
+            output=output,
+            sarif_path=sarif,
+        )
+        user_rules = find_user_rules() if personal_rules else None
+        result = run_lint_scan(run, user_rules=user_rules)
     except OPERATIONAL_ERRORS as error:
         logger.error("rulepack lint: %s", error)
-        return 2
-    report_results(command="lint", results={"scan": scan}, output=run.output)
-    return 0 if scan.ok else 1
+        raise typer.Exit(2) from error
+    report_results(command="lint", results={"scan": result}, output=output)
+    if not result.ok:
+        raise typer.Exit(1)

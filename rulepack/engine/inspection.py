@@ -1,0 +1,73 @@
+import subprocess
+from pathlib import Path
+
+from pydantic import BaseModel, Field
+
+from .outcome import EngineError, InspectionOutcome
+
+
+class InspectLine(BaseModel):
+    """One `sg: <granularity>|<entity>|<identifier>: key=value,...` trace line."""
+
+    granularity: str = Field(description="`entity` or `summary`.")
+    entity: str = Field(description="`rule`, `file` or `project`.")
+    identifier: str = Field(description="Rule ID or file path; empty in summaries.")
+    fields: dict[str, str] = Field(description="The line's key=value pairs.")
+
+
+def parse_inspect_lines(stderr: str) -> list[InspectLine]:
+    """Parse the `--inspect` trace lines in ast-grep's stderr, skipping the rest."""
+    lines = []
+    for line in stderr.splitlines():
+        if not line.startswith("sg: "):
+            continue
+        head, _, values = line.removeprefix("sg: ").rpartition(": ")
+        granularity, entity, *identifier = head.split("|", 2)
+        lines.append(
+            InspectLine(
+                granularity=granularity,
+                entity=entity,
+                identifier="".join(identifier),
+                fields=dict(pair.partition("=")[::2] for pair in values.split(",")),
+            )
+        )
+    return lines
+
+
+def select_entities(lines: list[InspectLine], entity: str) -> list[InspectLine]:
+    return [
+        line for line in lines if line.granularity == "entity" and line.entity == entity
+    ]
+
+
+def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionOutcome:
+    """Parse `ast-grep scan --inspect entity` stderr into rule severities by ID."""
+    if completed.returncode:
+        return EngineError(messages=[completed.stderr.strip()])
+    rules = select_entities(parse_inspect_lines(completed.stderr), "rule")
+    try:
+        return {line.identifier: line.fields["finalSeverity"].lower() for line in rules}
+    except KeyError as error:
+        return EngineError(messages=[f"ast-grep --inspect rule line lacks {error}"])
+
+
+def parse_file_inspection(
+    completed: subprocess.CompletedProcess[str],
+) -> set[Path] | EngineError:
+    """Parse `ast-grep scan --inspect entity` stderr into the files a rule applies to.
+
+    A scan with findings exits nonzero, so success is the file summary line.
+    """
+    lines = parse_inspect_lines(completed.stderr)
+    if not any(
+        line.granularity == "summary" and line.entity == "file" for line in lines
+    ):
+        return EngineError(messages=[completed.stderr.strip()])
+    try:
+        return {
+            Path(line.identifier)
+            for line in select_entities(lines, "file")
+            if int(line.fields["appliedRuleCount"])
+        }
+    except KeyError as error:
+        return EngineError(messages=[f"ast-grep --inspect file line lacks {error}"])

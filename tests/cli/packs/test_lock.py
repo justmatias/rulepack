@@ -5,8 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from rulepack.cli.commands.packs import main
-from tests import read_head_commit
+from tests.helpers import read_head_commit
 from tests.packs.helpers import clear_selection
 
 
@@ -61,8 +60,13 @@ def test_reads_lock_once_when_previewing_pack_changes(
     consumer: Path,
     lock_file: Path,
     read_text_spy: MagicMock,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    assert main([pack_change_command, "--dry-run"], start=consumer) == 0
+    completed = run_rulepack(
+        "packs", pack_change_command, "--dry-run", working_directory=consumer
+    )
+
+    assert completed.returncode == 0, completed.stderr
     lock_reads = [
         call.args[0]
         for call in read_text_spy.call_args_list
@@ -78,10 +82,13 @@ def test_reads_lock_once_when_locking_sources(
     consumer: Path,
     lock_file: Path,
     read_text_spy: MagicMock,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     assert "[sources.team]" not in lock_file.read_bytes().decode()
 
-    assert main(lock_command, start=consumer) == 0
+    completed = run_rulepack("packs", *lock_command, working_directory=consumer)
+
+    assert completed.returncode == 0, completed.stderr
     lock_reads = [
         call.args[0]
         for call in read_text_spy.call_args_list

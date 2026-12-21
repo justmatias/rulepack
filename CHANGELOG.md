@@ -2,6 +2,180 @@
 
 <!-- version list -->
 
+## v0.48.0 (2026-12-20)
+
+### Bug Fixes
+
+- **hook**: Attribute every line a session change touches
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+- **hook**: Honor the deadline during Git attribution
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+- **hook**: Keep session attribution consistent across Git settings
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+### Features
+
+- **hook**: Report only findings the agent's session introduced
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+### Refactoring
+
+- **hook**: Order fallback files with a boolean flag
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+- **hook**: Simplify finding attribution ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+- **hook**: Use a dataclass for Git collection
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+### Testing
+
+- **packs**: Reuse add_team_pack in the add interruption test
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+- **packs**: Scope the rename interruption to one command
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+- **packs**: Verify pack commands converge after an interrupted write
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+- **packs**: Verify selection converges after an interrupted write
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+- **packs**: Verify upgrade converges after an interrupted lock write
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+
+## v0.47.0 (2026-12-19)
+
+### Bug Fixes
+
+- **engine**: End ast-grep options before inspected file paths
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **engine**: Keep every file when --inspect file lines change format
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **lint**: Clear stale SARIF before config open fails
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Keep files ast-grep maps beyond their extension
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Pass ast-grep relative paths when inspecting files
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Build System
+
+- **deps**: Cap ast-grep-cli below 0.52 ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Continuous Integration
+
+- **deps**: Update uv requirements only when a release falls outside
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Features
+
+- **config**: Remove [scan].extensions ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Performance Improvements
+
+- **hook**: Lint in the hook process instead of a worker
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Refactoring
+
+- **config**: Drop [scan].extensions removal tombstone
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **engine**: Parse --inspect lines by key instead of regex
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **engine**: Trust the ast-grep --inspect trace format
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **hook**: Set the hook's log level once instead of per scan
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Ask ast-grep which targeted files a rule applies to
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Let ast-grep decide which targeted files to scan
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Simplify the rule-language extension filter
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Testing
+
+- **hook**: Prove post-edit skips the worker for non-matching files
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+
+## v0.46.0 (2026-12-19)
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#564](https://github.com/justmatias/rulepack/pull/564),
+  [`ec90e9d`](https://github.com/justmatias/rulepack/commit/ec90e9d0f92292b2f9a66e8f742b625bcbc14fa6))
+
+### Features
+
+- **lint**: Enforce a single pack builder with a local ast-grep rule
+  ([#565](https://github.com/justmatias/rulepack/pull/565),
+  [`35ee558`](https://github.com/justmatias/rulepack/commit/35ee55877a141a0486f4144a0fd3837505891f05))
+
+### Testing
+
+- **hook**: Apply hook target files through action fixtures
+  ([#564](https://github.com/justmatias/rulepack/pull/564),
+  [`ec90e9d`](https://github.com/justmatias/rulepack/commit/ec90e9d0f92292b2f9a66e8f742b625bcbc14fa6))
+
+- **hook**: Write the two-warning target through an action fixture
+  ([#564](https://github.com/justmatias/rulepack/pull/564),
+  [`ec90e9d`](https://github.com/justmatias/rulepack/commit/ec90e9d0f92292b2f9a66e8f742b625bcbc14fa6))
+
+- **hook**: Write the violating target through an action fixture
+  ([#564](https://github.com/justmatias/rulepack/pull/564),
+  [`ec90e9d`](https://github.com/justmatias/rulepack/commit/ec90e9d0f92292b2f9a66e8f742b625bcbc14fa6))
+
+
 ## v0.45.0 (2026-12-19)
 
 ### Documentation

@@ -122,7 +122,7 @@ def build_invocation(
     lint = [*CLI, "lint", "--json"]
     paths = [f"sample_{index}.py" for index in range(count)]
     if mode != "hook":
-        return [*lint, "--files", *paths], None
+        return [*lint, "--", *paths], None
     patch = "\n".join(f"*** Update File: {path}" for path in paths)
     payload = json.dumps({
         "cwd": str(root),

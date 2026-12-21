@@ -11,11 +11,10 @@ import pytest
 import yaml
 
 from rulepack import sgconfig
-from rulepack.cli.commands import lint as cli
 from rulepack.config import ConfigError, resolve_config
 from rulepack.rules import merged_sgconfig, open_lint_sgconfig
 from rulepack.sgconfig import read_sgconfig
-from tests import (
+from tests.helpers import (
     publish_source,
     write_source,
 )
@@ -307,13 +306,18 @@ def test_open_lint_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_
     assert set(reads.values()) == {1}
 
 
+@pytest.mark.usefixtures("_point_home_at_user_rules")
 def test_lint_uses_the_pack_check_when_a_user_rule_shares_its_id(
-    *, locked_consumer: Path, user_rules: Path, capsys: pytest.CaptureFixture[str]
+    *,
+    locked_consumer: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    exit_code = cli.main(argv=["--json"], start=locked_consumer, user_rules=user_rules)
+    completed = run_rulepack(
+        "lint", "--json", "--personal-rules", working_directory=locked_consumer
+    )
 
-    assert exit_code == 1
-    findings = json.loads(capsys.readouterr().out)["scan"]["findings"]
+    assert completed.returncode == 1, completed.stderr
+    findings = json.loads(completed.stdout)["scan"]["findings"]
     assert sorted((finding["rule"], finding["message"]) for finding in findings) == [
         ("personal-error", "Personal rule finding"),
         (
@@ -344,9 +348,13 @@ def test_lint_runs_the_pack_check_when_the_repo_check_with_its_id_is_ignored(
     assert report["scan"]["findings"] == []
 
 
-@pytest.mark.usefixtures("_ignore_local_check_with_pack_id")
+@pytest.mark.usefixtures(
+    "_ignore_local_check_with_pack_id", "_point_home_at_user_rules"
+)
 def test_lint_runs_the_personal_rule_when_the_repo_check_with_its_id_is_ignored(
-    *, locked_consumer: Path, user_rules: Path, capsys: pytest.CaptureFixture[str]
+    *,
+    locked_consumer: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     local_check = locked_consumer / "lint" / "rules" / "local.yml"
     local_check.write_text(
@@ -355,11 +363,12 @@ def test_lint_runs_the_personal_rule_when_the_repo_check_with_its_id_is_ignored(
         ),
         encoding="utf-8",
     )
+    completed = run_rulepack(
+        "lint", "--json", "--personal-rules", working_directory=locked_consumer
+    )
 
-    exit_code = cli.main(argv=["--json"], start=locked_consumer, user_rules=user_rules)
-
-    assert exit_code == 1
-    findings = json.loads(capsys.readouterr().out)["scan"]["findings"]
+    assert completed.returncode == 1, completed.stderr
+    findings = json.loads(completed.stdout)["scan"]["findings"]
     assert sorted(finding["rule"] for finding in findings) == [
         "personal-error",
         "sample-error",

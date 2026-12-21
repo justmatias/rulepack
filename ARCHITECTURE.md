@@ -15,12 +15,20 @@
 | Project setup or agent feedback | [init](rulepack/init/) or [hook](rulepack/hook/) |
 
 For a new command, add a module to [cli/commands](rulepack/cli/commands/) and
-register it in [COMMANDS](rulepack/cli/dispatcher.py). Flags and output shared
-by several commands live beside the dispatcher in [cli](rulepack/cli/).
-The console entry point calls `rulepack.cli:main`. The dispatcher parses the
-first argument, looks up the selected module and passes the remaining arguments
-to its `main`. Keep argument parsing and presentation there. Put reusable
-behavior in the feature package so callers can use it without importing the CLI.
+register its typed handler or subapp in the [root app](rulepack/cli/application.py).
+Typer owns command registration, input parsing, help and usage errors.
+Flags and output shared by several commands live in [cli](rulepack/cli/).
+The console entry point calls `rulepack.cli:main`.
+
+The CLI is a boundary, not a feature. CLI handlers translate typed arguments
+into domain values — reusing the feature packages' Pydantic validation, such
+as `PackReference.parse` and `SourceArgument.parse` — and render results.
+Typer contexts, Typer exit exceptions, Rich renderables and console writes
+belong to the CLI layer. Feature APIs accept ordinary Python or Pydantic
+values and return domain results or raise domain errors. The
+[import-linter contracts](pyproject.toml#L57) keep it that way: features and
+the shared modules (`rulepack.errors`, `rulepack.sgconfig`) cannot import
+`rulepack.cli`, `typer` or `rich`, directly or indirectly.
 
 Import another package through its `__init__.py` exports. Dependencies run
 from CLI to features. For example, lint asks rules for a configuration, and the rules package loads packs. Each dependency
@@ -36,19 +44,20 @@ See the [import-linter contracts](pyproject.toml#L49) for the exact boundaries.
 From this checkout, after [setup](.github/CONTRIBUTING.md#set-up), run
 
 ```bash
-uv run rulepack lint --json --files rulepack/cli/dispatcher.py
+uv run rulepack lint --json rulepack/cli/application.py
 ```
 
 1. [The lint command](rulepack/cli/commands/lint.py) parses the flags, calls
    [resolve_config](rulepack/config/resolve.py) and builds a `LintRun` with
-   [select_scan](rulepack/lint/selection/files.py), which filters the requested path
-   through the project's file selection rules. An empty selection skips the
-   scan. Omitting file selection entirely requests a full scan.
+   [select_scan](rulepack/lint/selection/files.py), which keeps requested paths
+   that exist and are not excluded. An empty selection skips the scan. Omitting
+   file selection entirely requests a full scan.
 2. [run_lint_scan](rulepack/lint/scan/run.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
    The rules package loads the selected packs and reads the local and personal checks.
    [RuleSelection.select](rulepack/rules/selection.py) decides which of them run: a project
    check that ast-grep loads replaces a pack check with its ID, and a personal rule
-   runs only when no running check has its ID. The rule files are rendered
+   runs only when no running check has its ID. Targeted scans then keep only files
+   that ast-grep's `--inspect entity` output says a rule applies to. The rule files are rendered
    from that one selection. The configuration can reuse a standalone project
    configuration or keep a generated one alive in a temporary directory for the
    duration of the scan.

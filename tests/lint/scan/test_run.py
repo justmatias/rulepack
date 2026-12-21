@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.config import resolve_config
+from rulepack.config import ConfigError, resolve_config
 from rulepack.lint import LintError, LintRun, run_lint_scan
 
 
@@ -14,6 +14,24 @@ def test_lint_scan_removes_the_old_report_when_the_scan_is_interrupted(
     run = LintRun(config=resolve_config(start=lint_sandbox), sarif_path=sarif_path)
 
     with pytest.raises(KeyboardInterrupt):
+        run_lint_scan(run)
+
+    assert not sarif_path.exists()
+
+
+@pytest.mark.usefixtures("_write_stale_sarif_report")
+def test_lint_scan_removes_the_old_report_when_opening_the_config_fails(
+    lint_sandbox: Path, sarif_path: Path
+) -> None:
+    assert sarif_path.is_file()
+    (lint_sandbox / "empty-source").mkdir()
+    (lint_sandbox / ".rulepack.toml").write_text(
+        'packs = ["local/missing"]\n[sources.local]\npath = "empty-source"\n',
+        encoding="utf-8",
+    )
+    run = LintRun(config=resolve_config(start=lint_sandbox), sarif_path=sarif_path)
+
+    with pytest.raises(ConfigError, match=r"packs\.toml"):
         run_lint_scan(run)
 
     assert not sarif_path.exists()
