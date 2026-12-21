@@ -151,3 +151,27 @@ def test_sarif_lists_the_same_paths_when_only_the_mode_changes(
         assert completed.returncode == 1, (arguments, completed.stderr)
         uris = list_sarif_uris(read_sarif_results(sarif_path))
         assert {unquote(uri) for uri in uris} == scan_finding_paths, arguments
+
+
+@pytest.mark.usefixtures("_write_stale_sarif_report")
+def test_selected_report_survives_when_destination_collides(
+    *,
+    sarif_path: Path,
+    lint_sandbox: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    target = sarif_path.rename(lint_sandbox / "report.py")
+    original = target.read_bytes()
+    assert original
+
+    completed = run_rulepack(
+        "lint",
+        "--files",
+        "report.py",
+        "--sarif",
+        "valid/../report.py",
+        working_directory=lint_sandbox,
+    )
+
+    assert completed.returncode == 2
+    assert target.read_bytes() == original
