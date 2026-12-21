@@ -231,26 +231,3 @@ def test_lint_fails_when_an_empty_base_ref_is_given_without_changed(
 
     assert completed.returncode == 2
     assert "--base-ref needs --changed" in completed.stderr
-
-
-def test_changed_scans_every_file_when_the_selection_exceeds_the_argv_limit(
-    lint_sandbox: Path,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-) -> None:
-    names: list[str] = []
-    for i in range(500):
-        name = f"many_{i:03d}_" + "a" * 70 + ".py"
-        (lint_sandbox / name).write_text("print(1)\n", encoding="utf-8")
-        names.append(name)
-    run_git(lint_sandbox, "add", ".")
-
-    exit_code, report = run_lint("--changed", "--base-ref", "main")
-
-    files = [
-        finding.file or ""
-        for finding in StepResult.model_validate(report["scan"]).findings
-    ]
-    # The first and last files land in different batches: every batch was scanned.
-    assert exit_code == 1, report
-    assert any(path.endswith(names[0]) for path in files)
-    assert any(path.endswith(names[-1]) for path in files)

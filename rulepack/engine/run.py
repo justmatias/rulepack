@@ -1,17 +1,15 @@
-import json
 import logging
 import shutil
 import subprocess
 import sys
 import sysconfig
 import tempfile
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal
 
 from rulepack.utils import limit_timeout
 
-from .findings import accepts_scan_exit, parse_json_stream
+from .findings import parse_json_stream
 from .inspection import parse_file_inspection, parse_inspection
 from .outcome import (
     EngineError,
@@ -61,62 +59,6 @@ def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[s
         raise OSError(f"failed to run '{command[0]}': {error}") from error
 
 
-# Windows fails a process launch past ~32k command-line characters (WinError 206),
-# so a large selection is scanned in batches under this budget. The headroom
-# covers the executable path, the merged config path and the fixed flags.
-ARGV_CHAR_BUDGET = 24_000
-
-
-def _file_batches(files: list[str]) -> Iterator[list[str]]:
-    """Split `files` so each ast-grep command line stays under the OS limit."""
-    batch: list[str] = []
-    size = 0
-    for file in files:
-        if batch and size + len(file) + 1 > ARGV_CHAR_BUDGET:
-            yield batch
-            batch, size = [], 0
-        batch.append(file)
-        size += len(file) + 1
-    if batch:
-        yield batch
-
-
-def _merge_sarif(documents: list[str]) -> str:
-    """One SARIF document from per-batch ones: results merged into the first run."""
-    logs = [json.loads(document) for document in documents if document.strip()]
-    if not logs:
-        return ""
-    results = logs[0]["runs"][0].setdefault("results", [])
-    for log in logs[1:]:
-        results.extend(log["runs"][0].get("results", []))
-    return json.dumps(logs[0])
-
-
-def _merge_batches(
-    *,
-    command: list[str],
-    completed: list[subprocess.CompletedProcess[str]],
-    sarif: bool,
-) -> subprocess.CompletedProcess[str]:
-    """One scan from per-batch ones: outputs merged, an engine failure kept an error."""
-    if any(
-        not accepts_scan_exit(item.returncode, has_findings=bool(item.stdout.strip()))
-        for item in completed
-    ):
-        # Findings before a batch's engine failure would be a partial success.
-        stdout = ""
-    elif sarif:
-        stdout = _merge_sarif([item.stdout for item in completed])
-    else:
-        stdout = "".join(item.stdout for item in completed)
-    return subprocess.CompletedProcess(
-        args=command,
-        returncode=max(item.returncode for item in completed),
-        stdout=stdout,
-        stderr="".join(item.stderr for item in completed),
-    )
-
-
 def _run_scan(
     *,
     root: Path,
@@ -130,19 +72,14 @@ def _run_scan(
         command.extend(["--format", "sarif"])
     elif output == "json":
         command.append("--json=stream")
-    if files is None:
+    if files is not None:
+        command.extend(["--", *files])
+    else:
         command.extend(["--no-ignore", "hidden"])
         for glob in excludes:
             command.extend(["--globs", f"!{glob}"])
         command.append(".")
-        return run_tool(command=command, root=root)
-    batches = list(_file_batches(files))
-    if len(batches) <= 1:
-        return run_tool(command=[*command, "--", *files], root=root)
-    completed = [
-        run_tool(command=[*command, "--", *batch], root=root) for batch in batches
-    ]
-    return _merge_batches(command=command, completed=completed, sarif=output == "sarif")
+    return run_tool(command=command, root=root)
 
 
 def run_text_scan(

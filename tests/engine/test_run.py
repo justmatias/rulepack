@@ -1,4 +1,3 @@
-import json
 import subprocess
 import sys
 import sysconfig
@@ -11,11 +10,6 @@ from rulepack.engine import (
     find_tool,
     parse_file_inspection,
     parse_inspection,
-)
-from rulepack.engine.run import (  # pylint: disable=import-private-name  # batching helpers under test
-    _file_batches,
-    _merge_batches,
-    _merge_sarif,
 )
 
 
@@ -157,96 +151,3 @@ def test_inspection_returns_engine_error_when_trace_is_incomplete(
     )
 
     assert isinstance(parse_file_inspection(completed), EngineError)
-
-
-def test_file_batches_yield_nothing_when_there_are_no_files() -> None:
-    assert not list(_file_batches([]))
-
-
-def test_file_batches_split_files_when_the_selection_exceeds_the_budget() -> None:
-    files = ["a" * 10_000, "b" * 10_000, "c" * 10_000]
-
-    batches = list(_file_batches(files))
-
-    assert batches == [files[:2], files[2:]]
-
-
-def test_merge_sarif_appends_results_when_documents_carry_runs() -> None:
-    first = json.dumps({
-        "version": "2.1.0",
-        "runs": [{"results": [{"ruleId": "a"}]}],
-    })
-    second = json.dumps({
-        "version": "2.1.0",
-        "runs": [{"results": [{"ruleId": "b"}]}],
-    })
-
-    merged = json.loads(_merge_sarif([first, second]))
-
-    assert merged["version"] == "2.1.0"
-    assert merged["runs"][0]["results"] == [{"ruleId": "a"}, {"ruleId": "b"}]
-
-
-def test_merge_sarif_writes_nothing_when_no_document_parses() -> None:
-    assert _merge_sarif(["", "  "]) == ""
-
-
-def test_merge_batches_discards_output_when_a_batch_is_an_engine_error() -> None:
-    completed = [
-        subprocess.CompletedProcess(["ast-grep"], 0, '{"ruleId": "a"}\n', ""),
-        subprocess.CompletedProcess(["ast-grep"], 2, "", "broken rule\n"),
-    ]
-
-    merged = _merge_batches(command=["ast-grep"], completed=completed, sarif=False)
-
-    assert merged.returncode == 2
-    assert merged.stdout == ""
-    assert merged.stderr == "broken rule\n"
-
-
-def test_merge_batches_discards_output_when_a_batch_finds_nothing_at_exit_one() -> None:
-    completed = [
-        subprocess.CompletedProcess(["ast-grep"], 1, "", ""),
-        subprocess.CompletedProcess(["ast-grep"], 1, '{"ruleId": "b"}\n', ""),
-    ]
-
-    merged = _merge_batches(command=["ast-grep"], completed=completed, sarif=False)
-
-    assert merged.returncode == 1
-    assert merged.stdout == ""
-
-
-def test_merge_batches_joins_output_when_every_batch_is_acceptable() -> None:
-    completed = [
-        subprocess.CompletedProcess(["ast-grep"], 0, '{"ruleId": "a"}\n', ""),
-        subprocess.CompletedProcess(["ast-grep"], 1, '{"ruleId": "b"}\n', ""),
-    ]
-
-    merged = _merge_batches(command=["ast-grep"], completed=completed, sarif=False)
-
-    assert merged.returncode == 1
-    assert merged.stdout == '{"ruleId": "a"}\n{"ruleId": "b"}\n'
-
-
-def test_merge_batches_merges_documents_when_the_scan_writes_sarif() -> None:
-    completed = [
-        subprocess.CompletedProcess(
-            ["ast-grep"],
-            0,
-            '{"version": "2.1.0", "runs": [{"results": [{"ruleId": "a"}]}]}',
-            "",
-        ),
-        subprocess.CompletedProcess(
-            ["ast-grep"],
-            1,
-            '{"version": "2.1.0", "runs": [{"results": [{"ruleId": "b"}]}]}',
-            "",
-        ),
-    ]
-
-    merged = _merge_batches(command=["ast-grep"], completed=completed, sarif=True)
-
-    assert json.loads(merged.stdout)["runs"][0]["results"] == [
-        {"ruleId": "a"},
-        {"ruleId": "b"},
-    ]
