@@ -3,6 +3,7 @@ import subprocess
 from pathlib import Path
 
 from rulepack.errors import OperationalError
+from rulepack.utils import limit_timeout
 
 
 class ChangedFilesError(OperationalError):
@@ -16,6 +17,7 @@ def run_git(root: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
             cwd=root,
             capture_output=True,
             check=False,
+            timeout=limit_timeout(None),
         )
     except OSError as error:
         raise ChangedFilesError(
