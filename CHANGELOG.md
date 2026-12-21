@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.49.0 (2026-12-21)
+
+### Bug Fixes
+
+- **hook**: Treat invalid UTF-8 session state as malformed JSON
+  ([#595](https://github.com/justmatias/rulepack/pull/595),
+  [`dd16f02`](https://github.com/justmatias/rulepack/commit/dd16f02c43b840bb8f6414290077982b55533700))
+
+### Features
+
+- **hook**: Diagnose agent hook setup with rulepack hook doctor
+  ([#523](https://github.com/justmatias/rulepack/pull/523),
+  [`fb5b0cb`](https://github.com/justmatias/rulepack/commit/fb5b0cb54a73dce968108c8d9ae069b6df665a71))
+
+
 ## v0.48.2 (2026-12-21)
 
 ### Bug Fixes
