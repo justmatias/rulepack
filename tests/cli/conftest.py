@@ -52,7 +52,7 @@ def scan_mode_argument_sets(scan_paths: list[str]) -> list[tuple[str, ...]]:
     """A full, explicit and changed scan of the files _stage_scan_files adds."""
     return [
         (),
-        ("--files", *scan_paths),
+        tuple(scan_paths),
         ("--changed", "--base-ref", "HEAD"),
     ]
 
@@ -145,4 +145,12 @@ def hook_operational_error(request: pytest.FixtureRequest) -> Exception:
     ids=["lint-json", "config-rules-text", "config-rules-json"],
 )
 def inspection_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
+    return request.param
+
+
+@pytest.fixture(
+    params=[((), "Missing command"), (("unknown",), "No such command")],
+    ids=["missing", "unknown"],
+)
+def invalid_root_command(request: pytest.FixtureRequest) -> tuple[tuple[str, ...], str]:
     return request.param

@@ -56,7 +56,7 @@ def test_json_includes_the_range_and_note_when_the_scan_finds_a_match(
 ) -> None:
     (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
 
-    exit_code, report = run_lint("--files", "target.py")
+    exit_code, report = run_lint("target.py")
 
     assert exit_code == 1
     assert report["scan"]["findings"] == [SAMPLE_WARNING_FIELDS]

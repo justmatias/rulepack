@@ -72,9 +72,7 @@ def test_hooks_stay_silent_while_lint_fails_when_only_low_severities_match(
         event="stop",
         session_id="low",
     )
-    lint = run_rulepack(
-        "lint", "--json", "--files", "target.py", working_directory=lint_sandbox
-    )
+    lint = run_rulepack("lint", "--json", "target.py", working_directory=lint_sandbox)
 
     assert (post_edit.returncode, post_edit.stdout, post_edit.stderr) == QUIET
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
