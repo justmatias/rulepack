@@ -85,16 +85,18 @@ def test_config_names_file_when_permission_is_denied(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     error = PermissionError(13, "Permission denied", ".rulepack.toml")
-    monkeypatch.setattr("rulepack.cli.commands.config.main", Mock(side_effect=error))
+    monkeypatch.setattr(
+        "rulepack.cli.commands.config.resolve_config", Mock(side_effect=error)
+    )
 
     assert_operational_error(run_rulepack("config", "--json"), str(error))
 
 
-def test_dispatcher_propagates_key_error_when_command_has_a_bug(
+def test_cli_propagates_key_error_when_command_has_a_bug(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "rulepack.cli.commands.config.main",
+        "rulepack.cli.commands.config.resolve_config",
         Mock(side_effect=KeyError("unexpected-bug")),
     )
 

@@ -93,7 +93,8 @@ def prepare_sarif_destination(
         run=run.model_copy(update={"selection": ScanSelection()}),
         user_rules=user_rules,
     )
-    remove_stale_sarif_report(destination)
+    if destination.resolve() not in (run.selection.files or []):
+        remove_stale_sarif_report(destination)
 
 
 def remove_stale_sarif_report(destination: Path) -> None:

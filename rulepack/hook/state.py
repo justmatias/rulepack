@@ -66,7 +66,6 @@ class SessionState(BaseModel):
         root: Path,
         scanned_files: set[str] | None,
         min_severity: Severity | None = None,
-        max_delivered: int | None = None,
     ) -> "ReconciledFindings":
         """Emit undelivered findings and reconcile counts only for scanned files."""
         grouped: dict[str, list[Finding]] = defaultdict(list)
@@ -91,8 +90,6 @@ class SessionState(BaseModel):
                     if min_severity and not meets_severity(
                         finding, min_severity=min_severity
                     ):
-                        continue
-                    if max_delivered is not None and len(new_findings) >= max_delivered:
                         continue
                     new_findings.append(finding)
                 updated[build_group_key(finding)][key] += 1

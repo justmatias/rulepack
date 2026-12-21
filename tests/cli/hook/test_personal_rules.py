@@ -46,7 +46,6 @@ def test_lint_ignores_personal_rules_when_user_rules_exist(
     result = run_rulepack(
         "lint",
         "--json",
-        "--files",
         "target.py",
         working_directory=lint_sandbox,
     )
@@ -64,7 +63,6 @@ def test_lint_includes_personal_rules_when_flag_is_passed(
         "lint",
         "--personal-rules",
         "--json",
-        "--files",
         "target.py",
         working_directory=lint_sandbox,
     )

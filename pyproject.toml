@@ -62,7 +62,7 @@ include_external_packages = true
 name = "Feature CLI imports are limited to their entry point callers"
 type = "protected"
 protected_modules = ["rulepack.cli.commands.*"]
-allowed_importers = ["rulepack.cli.dispatcher"]
+allowed_importers = ["rulepack.cli.application"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
