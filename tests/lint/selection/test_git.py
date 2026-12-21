@@ -1,9 +1,11 @@
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from rulepack.lint.selection import ChangedFilesError, list_changed_files
+from rulepack.utils import apply_deadline
 from tests.helpers import list_relative_names, point_origin_head_at, run_git
 
 
@@ -118,3 +120,10 @@ def test_compares_against_the_remote_default_branch_when_origin_head_is_set(
 
     assert list_relative_names(before, feature_repository) == ["a.py", "b.py"]
     assert list_relative_names(after, feature_repository) == ["a.py"]
+
+
+def test_changed_files_times_out_when_deadline_has_expired(
+    feature_repository: Path,
+) -> None:
+    with apply_deadline(0, clock=lambda: 1), pytest.raises(subprocess.TimeoutExpired):
+        list_changed_files(root=feature_repository)
