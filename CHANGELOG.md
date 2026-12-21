@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.48.2 (2026-12-21)
+
+### Bug Fixes
+
+- **engine**: Batch large file selections under the argv limit
+  ([#527](https://github.com/justmatias/rulepack/pull/527),
+  [`c17d4fb`](https://github.com/justmatias/rulepack/commit/c17d4fbef204e0e840b094af34b7ea5e083277e0))
+
+
 ## v0.48.1 (2026-12-21)
 
 ### Bug Fixes
