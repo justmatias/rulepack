@@ -156,3 +156,15 @@ def test_pack_tests_combine_only_matching_ids_when_directories_overlap(
 
     assert ids == [["outer", "inner"]]
     read.assert_called_once_with((nested / "cases.yml").resolve())
+
+
+def test_validate_reports_json_when_yaml_is_malformed(
+    source_work: Path, lint_source_packs: Callable[[], tuple[int, dict[str, Any]]]
+) -> None:
+    (source_work / "lint/rules/broken.yml").write_text("id: [", encoding="utf-8")
+
+    code, result = lint_source_packs()
+
+    assert code == 1
+    assert not result["ok"]
+    assert "broken.yml" in result["findings"][0]

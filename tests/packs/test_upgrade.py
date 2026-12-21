@@ -489,3 +489,27 @@ def test_upgrade_reports_the_pending_changes_when_retried_after_an_interrupted_l
     repeated = run_rulepack("packs", "upgrade", working_directory=consumer)
     assert repeated.stdout == "Nothing to upgrade.\n"
     assert read_selection_files(consumer) == read_selection_files(twin)
+
+
+def test_upgrade_recovers_when_previous_yaml_is_malformed(
+    *,
+    consumer: Path,
+    source_work: Path,
+    publish_old_pin: Callable[[str | None], str],
+    publish_tag: Callable[[str], str],
+    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    (source_work / "lint/rules/sample-error.yml").write_text("id: [", encoding="utf-8")
+    old = publish_old_pin('[packs.python-core]\nchecks = ["sample-error"]\n')
+    new = publish_tag("v2.0.0")
+    assert read_pin(consumer)["commit"] == old
+
+    preview = upgrade("--dry-run")
+    assert preview.returncode == 0, preview.stderr
+    assert "rule diff unavailable" in preview.stdout
+    assert read_pin(consumer)["commit"] == old
+
+    applied = upgrade()
+    assert applied.returncode == 0, applied.stderr
+    assert applied.stdout == preview.stdout
+    assert read_pin(consumer)["commit"] == new
