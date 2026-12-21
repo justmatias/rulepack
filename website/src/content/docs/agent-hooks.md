@@ -155,6 +155,24 @@ A scan records only the findings that meet its threshold. With the defaults, `po
 
 Each history holds up to 256 files and 256 findings per file, and rulepack keeps the 128 most recently updated histories, one per session and project. A finding dropped from the history is reported again the next time a scan finds it.
 
+## Troubleshooting
+
+Run `rulepack hook doctor` from the project the agent works in. It reads the project and user hook files of each agent below and checks every `rulepack hook` command in them without running any command:
+
+| Agent | Project file | User file |
+| --- | --- | --- |
+| Claude Code | `.claude/settings.json`, `.claude/settings.local.json` | `~/.claude/settings.json` |
+| Codex | `.codex/hooks.json` | `~/.codex/hooks.json` |
+| Cursor | `.cursor/hooks.json` | `~/.cursor/hooks.json` |
+| Antigravity | `.agents/hooks.json` | `~/.gemini/config/hooks.json` |
+
+The project folder is the Git root, or the current folder outside Git. Each line starts with `PASS`, `FAIL` or `CHECK`:
+
+- `PASS` and `FAIL` are verified. Doctor checks that the project has a `.rulepack.toml` or personal rules, that each hook file parses, that the command's first word resolves on this shell's `PATH`, that `post-edit` and `stop` sit under the right agent event, and that the `post-edit` matcher selects the agent's edit tools. Each failure says how to fix it.
+- `CHECK` lines are steps that static configuration cannot verify, such as trusting Codex hooks with `/hooks`, Cursor's delivery through `additional_context` and `followup_message`, or the Antigravity version. Doctor never reports that findings reach the agent. To confirm, make an edit that breaks a check and see that the agent reports it.
+
+Doctor exits `0` when no check fails, `1` when one does, including when no hook file registers `rulepack hook`, and `2` for a usage error. An agent started outside your shell, such as from a desktop app, may use a different `PATH`. If the agent cannot find `rulepack`, use its absolute path in the hook command.
+
 ## Personal rules
 
 Put ast-grep rule files in `~/.config/rulepack/lint/rules/` to apply your own preferences in every repo you work in. Hooks scan with them alongside the repo's checks and selected packs, and also run in repos without a `.rulepack.toml`. A project rule with the same ID takes precedence. Personal rules are excluded from `rulepack lint`, pre-commit and CI by default; pass `--personal-rules` to `rulepack lint` to include them when inspecting omitted hook findings.

@@ -17,7 +17,7 @@ app = typer.Typer(
     pretty_exceptions_enable=False,
 )
 app.command("config")(config.describe)
-app.command("hook")(hook.deliver)
+app.add_typer(hook.app, name="hook")
 app.command("init")(init.scaffold)
 app.command("lint")(lint.scan)
 app.add_typer(packs.app, name="packs")
