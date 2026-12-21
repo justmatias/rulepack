@@ -132,6 +132,10 @@ validation, previous-pin diffs and
    the omitted occurrences to exclude unseen findings before saving history
    atomically under the lock. The CLI hands the lines to the adapter's `write`.
 
+`rulepack hook doctor` runs no hook. [Discovery](rulepack/hook/discovery.py)
+reads each harness's project and user hook files into registrations, and
+[diagnose_hooks](rulepack/hook/doctor.py) checks them statically.
+
 ### Verification boundary
 
 [Sanitized CLI cases](tests/cli/hook/test_harnesses.py) replay representative

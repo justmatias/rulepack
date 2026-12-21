@@ -64,7 +64,7 @@ Agents write more of the code now, and reviewing it often means repeating the sa
 
 ### Agent hooks
 
-To show findings to a coding agent while it works, wire `rulepack hook post-edit` and `rulepack hook stop` into your agent's hook config (`.claude/settings.json` for Claude Code, `.codex/hooks.json` for Codex, `.cursor/hooks.json` for Cursor, or Antigravity's hooks file). Add `--notes` to include one rule author note per rule ID. By default, `post-edit` reports `error` findings and `stop` reports `error` and `warning`; pass `--min-severity hint` for full feedback.
+To show findings to a coding agent while it works, wire `rulepack hook post-edit` and `rulepack hook stop` into your agent's hook config (`.claude/settings.json` for Claude Code, `.codex/hooks.json` for Codex, `.cursor/hooks.json` for Cursor, or Antigravity's hooks file). Add `--notes` to include one rule author note per rule ID. By default, `post-edit` reports `error` findings and `stop` reports `error` and `warning`; pass `--min-severity hint` for full feedback. Run `rulepack hook doctor` to check the setup.
 
 Personal ast-grep rules in `~/.config/rulepack/lint/rules/` run automatically in agent hooks across every repo, even without a `.rulepack.toml`, while project rules with the same ID take precedence. See [Agent hooks](https://rulepack.vercel.app/agent-hooks/) for copy-paste configs, per-agent response formats, and hook behavior.
 
