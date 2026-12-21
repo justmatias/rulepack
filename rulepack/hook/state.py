@@ -40,7 +40,8 @@ class SessionState(BaseModel):
     def load(cls, path: Path) -> Self:
         """Load persisted session state, returning empty state if missing or invalid."""
         try:
-            return cls.model_validate_json(path.read_text(encoding="utf-8"))
+            # Bytes, not text: invalid UTF-8 must fail validation like malformed JSON.
+            return cls.model_validate_json(path.read_bytes())
         except (OSError, ValidationError):
             return cls()
 
