@@ -39,7 +39,8 @@ def keep_scanned_files(
         outcome = run_file_inspection(
             root=root, sgconfig=sgconfig, files=relative_files
         )
-    except ToolNotFoundError:
+    except (ToolNotFoundError, OSError):
+        # A launch past the OS command-line limit cannot say which files apply.
         return files
     if isinstance(outcome, EngineError):
         return files
