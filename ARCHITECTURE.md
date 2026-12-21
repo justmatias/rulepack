@@ -44,7 +44,7 @@ See the [import-linter contracts](pyproject.toml#L49) for the exact boundaries.
 From this checkout, after [setup](.github/CONTRIBUTING.md#set-up), run
 
 ```bash
-uv run rulepack lint --json --files rulepack/cli/application.py
+uv run rulepack lint --json rulepack/cli/application.py
 ```
 
 1. [The lint command](rulepack/cli/commands/lint.py) parses the flags, calls

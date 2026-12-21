@@ -19,7 +19,7 @@ app = typer.Typer(
 app.command("config")(config.describe)
 app.command("hook")(hook.deliver)
 app.command("init")(init.scaffold)
-app.command("lint", cls=lint.LintCommand)(lint.scan)
+app.command("lint")(lint.scan)
 app.add_typer(packs.app, name="packs")
 
 

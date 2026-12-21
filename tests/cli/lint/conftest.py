@@ -20,7 +20,7 @@ def _set_ascii_terminal_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
     params=[
         ((), True, ["local.py"]),
         (("--changed",), True, ["local.py"]),
-        (("--files", "../b/other.py"), True, [str(Path("../b/other.py"))]),
+        (("../b/other.py",), True, [str(Path("../b/other.py"))]),
         (("--changed",), False, []),
     ],
     ids=[
@@ -130,7 +130,7 @@ def _stub_failed_json_scan(
     params=[
         (),
         ("--changed", "--base-ref", "main"),
-        ("--files", "example.js", "./--help"),
+        ("example.js", "./--help"),
     ],
     ids=["full", "changed", "files"],
 )
@@ -176,30 +176,6 @@ def _write_malformed_checks_dir_sgconfig(
     (lint_sandbox / "lint" / "sgconfig.yml").write_text(
         f"{request.param}\n", encoding="utf-8"
     )
-
-
-@pytest.fixture(
-    params=[
-        (("--files",), "--files needs at least one FILE"),
-        (("--files", "--json"), "--files needs at least one FILE"),
-        (("--files", "--files", "a.py"), "--files needs at least one FILE"),
-        (("--changed", "--files"), "--files needs at least one FILE"),
-        (
-            ("--changed", "--files", "a.py"),
-            "--changed can't be combined with --files",
-        ),
-    ],
-    ids=[
-        "files-at-the-end",
-        "option-where-a-path-belongs",
-        "repeated-option-with-missing-path",
-        "changed-before-files",
-        "changed-with-a-path",
-    ],
-)
-def files_usage_error(request: pytest.FixtureRequest) -> tuple[tuple[str, ...], str]:
-    """Lint arguments that fail usage, and the detail their error names."""
-    return request.param
 
 
 @pytest.fixture
@@ -258,7 +234,7 @@ def non_ascii_finding_locations(
 
 @pytest.fixture(
     params=[
-        (("--files", "valid/greeting.py"), "valid/../valid/greeting.py"),
+        (("valid/greeting.py",), "valid/../valid/greeting.py"),
         ((), ".rulepack.toml"),
         ((), "lint/rules/sample-error.yml"),
         ((), "valid/greeting.py"),
@@ -281,8 +257,3 @@ def missing_input_destination(request: pytest.FixtureRequest) -> str:
     """A SARIF destination where lint would later read a lock file or a rule."""
     destination: str = request.param
     return destination
-
-
-@pytest.fixture(params=[False, True], ids=["separate", "attached"])
-def files_use_equals(request: pytest.FixtureRequest) -> bool:
-    return request.param

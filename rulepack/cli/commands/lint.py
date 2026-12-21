@@ -3,8 +3,6 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from typer._click import Context
-from typer.core import TyperCommand
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
 from rulepack.cli.report import report_results
@@ -26,11 +24,7 @@ Changed = Annotated[
 ]
 Files = Annotated[
     list[Path] | None,
-    typer.Option(
-        "--files",
-        metavar="FILE",
-        help="Scan exactly these files. Repeat --files or pass multiple paths together.",
-    ),
+    typer.Argument(metavar="FILE", help="Scan only the listed files."),
 ]
 BaseRef = Annotated[
     str | None,
@@ -64,33 +58,6 @@ SarifPath = Annotated[
         ),
     ),
 ]
-
-
-class LintCommand(TyperCommand):
-    def parse_args(self, ctx: Context, args: list[str]) -> list[str]:
-        # Pre-commit appends all staged paths to one --files flag.
-        expanded: list[str] = []
-        collecting = pending = False
-        for index, token in enumerate(args):
-            if collecting and (token == "-" or not token.startswith("-")):
-                expanded.append(f"--files={token}")
-                pending = False
-                continue
-            if pending:
-                break
-            if token == "--":
-                expanded.extend(args[index:])
-                break
-            name, separator, _value = token.partition("=")
-            collecting = name == "--files"
-            pending = collecting and not separator
-            if not pending:
-                expanded.append(token)
-        if pending:
-            raise typer.BadParameter(
-                "--files needs at least one FILE", ctx=ctx, param_hint="--files"
-            )
-        return super().parse_args(ctx, expanded)
 
 
 def build_run(
@@ -130,7 +97,7 @@ def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint 
     output = OutputFormat.JSON if json_output else OutputFormat.TEXT
     if changed and files is not None:
         raise typer.BadParameter(
-            "--changed can't be combined with --files", param_hint="--files"
+            "--changed can't be combined with file paths", param_hint="--changed"
         )
     if base_ref is not None and not changed:
         raise typer.BadParameter("--base-ref needs --changed", param_hint="--base-ref")

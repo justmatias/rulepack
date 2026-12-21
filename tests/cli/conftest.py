@@ -52,7 +52,7 @@ def scan_mode_argument_sets(scan_paths: list[str]) -> list[tuple[str, ...]]:
     """A full, explicit and changed scan of the files _stage_scan_files adds."""
     return [
         (),
-        ("--files", *scan_paths),
+        tuple(scan_paths),
         ("--changed", "--base-ref", "HEAD"),
     ]
 
