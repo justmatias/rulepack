@@ -138,3 +138,16 @@ def test_parse_inspection_returns_engine_error_when_final_severity_is_missing() 
     assert parse_inspection(completed) == EngineError(
         messages=["ast-grep --inspect rule line lacks 'finalSeverity'"]
     )
+
+
+def test_inspection_returns_engine_error_when_trace_is_incomplete(
+    incomplete_trace: str,
+) -> None:
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=0,
+        stdout='{"file":"app.py"}',
+        stderr=f"{incomplete_trace}\nsg: summary|file: scannedFileCount=1,skippedFileCount=0\n",
+    )
+
+    assert isinstance(parse_file_inspection(completed), EngineError)

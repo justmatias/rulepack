@@ -44,10 +44,10 @@ def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionO
     """Parse `ast-grep scan --inspect entity` stderr into rule severities by ID."""
     if completed.returncode:
         return EngineError(messages=[completed.stderr.strip()])
-    rules = select_entities(parse_inspect_lines(completed.stderr), "rule")
     try:
+        rules = select_entities(parse_inspect_lines(completed.stderr), "rule")
         return {line.identifier: line.fields["finalSeverity"].lower() for line in rules}
-    except KeyError as error:
+    except (KeyError, ValueError) as error:
         return EngineError(messages=[f"ast-grep --inspect rule line lacks {error}"])
 
 
@@ -58,16 +58,23 @@ def parse_file_inspection(
 
     A scan with findings exits nonzero, so success is the file summary line.
     """
-    lines = parse_inspect_lines(completed.stderr)
-    if not any(
-        line.granularity == "summary" and line.entity == "file" for line in lines
-    ):
-        return EngineError(messages=[completed.stderr.strip()])
     try:
-        return {
+        lines = parse_inspect_lines(completed.stderr)
+        if not any(
+            line.granularity == "summary" and line.entity == "file" for line in lines
+        ):
+            return EngineError(messages=[completed.stderr.strip()])
+        selected = {
             Path(line.identifier)
             for line in select_entities(lines, "file")
             if int(line.fields["appliedRuleCount"])
         }
+    except ValueError:
+        return EngineError(messages=[completed.stderr.strip()])
     except KeyError as error:
         return EngineError(messages=[f"ast-grep --inspect file line lacks {error}"])
+    if completed.stdout.strip() and not selected:
+        return EngineError(
+            messages=["ast-grep reported matches without applicable files"]
+        )
+    return selected
