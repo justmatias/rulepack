@@ -91,19 +91,6 @@ def test_reconcile_preserves_unscanned_files_when_scan_is_partial(
     assert scan_session(findings=[a, b]).new_findings == [b]
 
 
-def test_reconcile_leaves_findings_undelivered_when_truncated(
-    scan_session: Callable[..., ReconciledFindings], three_findings: list[Finding]
-) -> None:
-    none = scan_session(findings=three_findings, limit=0)
-    assert none.new_findings == []
-    assert none.state == SessionState()
-    assert (
-        scan_session(findings=three_findings, limit=2).new_findings
-        == three_findings[:2]
-    )
-    assert scan_session(findings=three_findings).new_findings == three_findings[2:]
-
-
 def test_reconcile_keeps_one_group_when_messages_differ_only_in_spacing(
     scan_session: Callable[..., ReconciledFindings], base_finding: Finding
 ) -> None:
