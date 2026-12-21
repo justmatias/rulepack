@@ -18,4 +18,4 @@ def _interrupt_scan_engine(monkeypatch: pytest.MonkeyPatch) -> None:
     def interrupt(**_arguments: object) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("rulepack.engine.run._run_scan", interrupt)
+    monkeypatch.setattr("rulepack.engine.scan._run_scan", interrupt)

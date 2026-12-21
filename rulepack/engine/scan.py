@@ -1,64 +1,12 @@
 import json
-import logging
-import shutil
 import subprocess
-import sys
-import sysconfig
-import tempfile
 from pathlib import Path
 from typing import Literal
 
-from rulepack.utils import limit_timeout
-
 from .findings import accepts_scan_exit, parse_json_stream
-from .inspection import parse_file_inspection, parse_inspection
-from .outcome import (
-    EngineError,
-    InspectionOutcome,
-    SarifScanResult,
-    ScanOutcome,
-    TextScanResult,
-)
+from .outcome import SarifScanResult, ScanOutcome, TextScanResult
+from .process import find_tool, run_tool
 from .sarif import parse_sarif
-
-logger = logging.getLogger(__name__)
-
-
-class ToolNotFoundError(Exception):
-    pass
-
-
-def find_tool(name: str) -> str:
-    """The tool installed with rulepack wins over whatever is on PATH."""
-    directories = [Path(sysconfig.get_path("scripts")), Path(sys.executable).parent]
-    for directory in directories:
-        for candidate in (directory / name, directory / f"{name}.exe"):
-            if candidate.is_file():
-                return str(candidate)
-    if found := shutil.which(name):
-        return found
-    raise ToolNotFoundError(
-        f"'{name}' was not found next to {sys.executable} or on PATH; "
-        "reinstall rulepack (uv tool install --editable <checkout>)"
-    )
-
-
-def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[str]:
-    logger.debug("run: %s", " ".join(command))
-    try:
-        return subprocess.run(
-            command,
-            cwd=root,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=limit_timeout(None),
-            check=False,
-        )
-    except OSError as error:
-        raise OSError(f"failed to run '{command[0]}': {error}") from error
-
 
 # Windows fails a process launch past ~32k command-line characters (WinError 206).
 ARGV_CHAR_BUDGET = 24_000
@@ -182,45 +130,3 @@ def run_sarif_scan(
         document=completed.stdout,
         stderr=completed.stderr,
     )
-
-
-def run_inspection(
-    *, root: Path, sgconfig: Path, enable_all: bool
-) -> InspectionOutcome:
-    executable = find_tool("ast-grep")
-    with tempfile.TemporaryDirectory(prefix="rulepack-inspect-") as empty:
-        completed = run_tool(
-            command=[
-                executable,
-                "scan",
-                "-c",
-                str(sgconfig),
-                "--inspect",
-                "entity",
-                *(["--warning"] if enable_all else []),
-                empty,
-            ],
-            root=root,
-        )
-    return parse_inspection(completed)
-
-
-def run_file_inspection(
-    *, root: Path, sgconfig: Path, files: list[Path]
-) -> set[Path] | EngineError:
-    """The files ast-grep applies at least one rule in `sgconfig` to."""
-    completed = run_tool(
-        command=[
-            find_tool("ast-grep"),
-            "scan",
-            "-c",
-            str(sgconfig),
-            "--inspect",
-            "entity",
-            "--json=stream",
-            "--",
-            *[str(path) for path in files],
-        ],
-        root=root,
-    )
-    return parse_file_inspection(completed)

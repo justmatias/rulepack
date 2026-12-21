@@ -127,7 +127,7 @@ def patch_batched_run(
             seen_batches.append(command[command.index("--") + 1 :])
             return next(iterator)
 
-        monkeypatch.setattr("rulepack.engine.run.run_tool", fake_run_tool)
+        monkeypatch.setattr("rulepack.engine.scan.run_tool", fake_run_tool)
         return seen_batches
 
     return patch
