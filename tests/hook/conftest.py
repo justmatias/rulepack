@@ -53,14 +53,12 @@ def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
         *,
         findings: list[Finding],
         files: set[str] | None = None,
-        limit: int | None = None,
     ) -> ReconciledFindings:
         nonlocal state
         result = state.reconcile(
             root=tmp_path,
             findings=findings,
             scanned_files=files,
-            max_delivered=limit,
         )
         state = result.state
         return result
