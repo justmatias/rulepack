@@ -36,7 +36,7 @@ def test_round_trip_preserves_config_when_managing_pack_selection(
 
     added = run_rulepack("packs", "add", *arguments, working_directory=fresh_repository)
     assert added.returncode == 0, added.stderr
-    original = config.read_bytes(), lock.read_bytes()
+    original = read_selection_files(fresh_repository)
     assert tomllib.loads(original[0].decode())["packs"] == [
         "team/python-core",
         "team/extra",
@@ -48,7 +48,7 @@ def test_round_trip_preserves_config_when_managing_pack_selection(
         "packs", "add", *arguments, working_directory=fresh_repository
     )
     assert repeated.returncode == 0, repeated.stderr
-    assert (config.read_bytes(), lock.read_bytes()) == original
+    assert read_selection_files(fresh_repository) == original
 
     removed = run_rulepack(
         "packs", "remove", "team/extra", working_directory=fresh_repository
@@ -71,31 +71,27 @@ def test_round_trip_preserves_config_when_managing_pack_selection(
 def test_add_preserves_files_when_a_pack_does_not_exist(
     locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    config = locked_consumer / ".rulepack.toml"
-    lock = locked_consumer / "rulepack.lock"
-    original = config.read_bytes(), lock.read_bytes()
+    original = read_selection_files(locked_consumer)
     result = run_rulepack(
         "packs", "add", "team/missing", working_directory=locked_consumer
     )
 
     assert result.returncode == 2
     assert "has no pack 'missing'" in result.stderr
-    assert (config.read_bytes(), lock.read_bytes()) == original
+    assert read_selection_files(locked_consumer) == original
 
 
 def test_add_preserves_files_when_a_pack_has_no_source(
     locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    config = locked_consumer / ".rulepack.toml"
-    lock = locked_consumer / "rulepack.lock"
-    original = config.read_bytes(), lock.read_bytes()
+    original = read_selection_files(locked_consumer)
     result = run_rulepack(
         "packs", "add", "python-core", working_directory=locked_consumer
     )
 
     assert result.returncode == 2
     assert "pack 'python-core': select packs as '<source>/<pack>'" in result.stderr
-    assert (config.read_bytes(), lock.read_bytes()) == original
+    assert read_selection_files(locked_consumer) == original
 
 
 def test_add_selects_every_pack_when_the_pack_is_a_wildcard(
@@ -125,9 +121,7 @@ def test_add_preserves_files_when_the_source_conflicts(
     source_url: str,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    config = locked_consumer / ".rulepack.toml"
-    lock = locked_consumer / "rulepack.lock"
-    original = config.read_bytes(), lock.read_bytes()
+    original = read_selection_files(locked_consumer)
     result = run_rulepack(
         "packs",
         "add",
@@ -139,7 +133,7 @@ def test_add_preserves_files_when_the_source_conflicts(
 
     assert result.returncode == 2
     assert "already configured differently" in result.stderr
-    assert (config.read_bytes(), lock.read_bytes()) == original
+    assert read_selection_files(locked_consumer) == original
 
 
 def test_add_lists_packs_without_saving_when_only_a_source_is_given(
@@ -308,16 +302,14 @@ def test_remove_fails_when_the_name_has_no_source(
 def test_remove_preserves_files_when_the_pack_is_not_selected(
     locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    config = locked_consumer / ".rulepack.toml"
-    lock = locked_consumer / "rulepack.lock"
-    original = config.read_bytes(), lock.read_bytes()
+    original = read_selection_files(locked_consumer)
 
     result = run_rulepack(
         "packs", "remove", "team/extra", working_directory=locked_consumer
     )
 
     assert result.returncode == 0, result.stderr
-    assert (config.read_bytes(), lock.read_bytes()) == original
+    assert read_selection_files(locked_consumer) == original
 
 
 def test_remove_keeps_other_pins_when_a_source_becomes_unused(
