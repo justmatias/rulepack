@@ -39,7 +39,7 @@ def keep_scanned_files(
         outcome = run_file_inspection(
             root=root, sgconfig=sgconfig, files=relative_files
         )
-    except ToolNotFoundError:
+    except (ToolNotFoundError, OSError):
         return files
     if isinstance(outcome, EngineError):
         return files

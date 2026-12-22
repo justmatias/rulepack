@@ -1,9 +1,11 @@
 import subprocess
+import tempfile
 from pathlib import Path
 
 from pydantic import BaseModel, Field
 
 from .outcome import EngineError, InspectionOutcome
+from .process import find_tool, run_tool
 
 
 class InspectLine(BaseModel):
@@ -78,3 +80,45 @@ def parse_file_inspection(
             messages=["ast-grep reported matches without applicable files"]
         )
     return selected
+
+
+def run_inspection(
+    *, root: Path, sgconfig: Path, enable_all: bool
+) -> InspectionOutcome:
+    executable = find_tool("ast-grep")
+    with tempfile.TemporaryDirectory(prefix="rulepack-inspect-") as empty:
+        completed = run_tool(
+            command=[
+                executable,
+                "scan",
+                "-c",
+                str(sgconfig),
+                "--inspect",
+                "entity",
+                *(["--warning"] if enable_all else []),
+                empty,
+            ],
+            root=root,
+        )
+    return parse_inspection(completed)
+
+
+def run_file_inspection(
+    *, root: Path, sgconfig: Path, files: list[Path]
+) -> set[Path] | EngineError:
+    """The files ast-grep applies at least one rule in `sgconfig` to."""
+    completed = run_tool(
+        command=[
+            find_tool("ast-grep"),
+            "scan",
+            "-c",
+            str(sgconfig),
+            "--inspect",
+            "entity",
+            "--json=stream",
+            "--",
+            *[str(path) for path in files],
+        ],
+        root=root,
+    )
+    return parse_file_inspection(completed)

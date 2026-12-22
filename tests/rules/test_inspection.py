@@ -56,6 +56,19 @@ def test_keep_scanned_files_keeps_every_file_when_ast_grep_is_missing(
     assert kept == inspection_files
 
 
+@pytest.mark.usefixtures("_fail_ast_grep_launch")
+def test_keep_scanned_files_keeps_every_file_when_ast_grep_cannot_launch(
+    *, inspection_root: Path, inspection_files: list[Path]
+) -> None:
+    kept = keep_scanned_files(
+        sgconfig=inspection_root / "sgconfig.yml",
+        root=inspection_root,
+        files=inspection_files,
+    )
+
+    assert kept == inspection_files
+
+
 def test_keep_scanned_files_keeps_a_file_when_its_name_starts_with_a_dash(
     inspection_root: Path,
 ) -> None:

@@ -6,11 +6,9 @@ from pathlib import Path
 from rulepack.config import CHECKS_DIR_NAME, ConfigError
 from rulepack.engine import (
     EMPTY_SARIF_DOCUMENT,
+    AstGrepScan,
     TextScanResult,
     ToolNotFoundError,
-    run_json_scan,
-    run_sarif_scan,
-    run_text_scan,
     write_sarif_report,
 )
 from rulepack.lint.models import LintError, StepResult
@@ -55,33 +53,19 @@ def run_scan_step(run: LintRun) -> StepResult:
         else None
     )
     excludes = ("/.git", *run.config.values.scan.exclude) if files is None else ()
+    scan = AstGrepScan(
+        root=run.config.root,
+        sgconfig=sgconfig,
+        files=relative_files,
+        excludes=excludes,
+    )
     with measure_phase("engine"):
         if run.sarif_path is not None:
-            step = finish_sarif_scan(
-                run_sarif_scan(
-                    root=run.config.root,
-                    sgconfig=sgconfig,
-                    files=relative_files,
-                    excludes=excludes,
-                ),
-                run.sarif_path,
-            )
+            step = finish_sarif_scan(scan.run_sarif(), run.sarif_path)
         elif run.json_output:
-            step = judge_scan(
-                run_json_scan(
-                    root=run.config.root,
-                    sgconfig=sgconfig,
-                    files=relative_files,
-                    excludes=excludes,
-                )
-            )
+            step = judge_scan(scan.run_json())
         else:
-            text_result = run_text_scan(
-                root=run.config.root,
-                sgconfig=sgconfig,
-                files=relative_files,
-                excludes=excludes,
-            )
+            text_result = scan.run_text()
             write_scan_diagnostics(text_result)
             step = StepResult(ok=text_result.ok)
     return step
