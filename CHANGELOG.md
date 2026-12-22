@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.50.1 (2026-12-22)
+
+### Bug Fixes
+
+- **cli**: Print the upgrade header only on dry-run
+  ([#602](https://github.com/justmatias/rulepack/pull/602),
+  [`762bc4e`](https://github.com/justmatias/rulepack/commit/762bc4ef8d71dd2dd213bbd0338156668d71d369))
+
+### Testing
+
+- **packs**: Reuse read_selection_files for selection snapshots
+  ([#604](https://github.com/justmatias/rulepack/pull/604),
+  [`aa1e5ec`](https://github.com/justmatias/rulepack/commit/aa1e5ecf0d9419a1ca43a8d2fe6ed3f8c7b01aa1))
+
+
 ## v0.50.0 (2026-12-22)
 
 ### Features
