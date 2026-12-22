@@ -87,12 +87,10 @@ def plan_upgrade(
     )
 
 
-def render_upgrade(lines: list[str], *, dry_run: bool) -> str:
+def render_upgrade(lines: list[str]) -> str:
     if not lines:
-        return "Dry run: nothing to upgrade.\n" if dry_run else "Nothing to upgrade.\n"
-    header = "Dry run (proposed changes):\n" if dry_run else "Upgraded:\n"
-    body = "".join(re.sub(r"^( *)", r"\1- ", line) + "\n" for line in lines)
-    return header + body
+        return "Nothing to upgrade.\n"
+    return "".join(re.sub(r"^( *)", r"\1- ", line) + "\n" for line in lines)
 
 
 def upgrade_sources(*, config: ResolvedConfig, names: list[str], dry_run: bool) -> str:
@@ -111,7 +109,7 @@ def upgrade_sources(*, config: ResolvedConfig, names: list[str], dry_run: bool) 
     lines = compare_sources(
         config=plan.config, planned=planned, sources=planned.changed_sources
     )
-    rendered = render_upgrade(lines, dry_run=dry_run)
+    rendered = render_upgrade(lines)
     if dry_run:
         return rendered
     # Config first: after a crash, a rerun sees the old lock and reports every change.

@@ -92,7 +92,7 @@ def test_upgrade_refreshes_once_per_run_when_branch_and_tag_share_a_url(
     assert preview_trace.count("git for-each-ref '--format=%(refname)' refs/tags") == 1
     assert preview_trace.count("git for-each-ref '--format=%(refname)' refs/heads") == 1
     assert preview.stdout.splitlines() == [
-        "Dry run (proposed changes):",
+        "Dry run, nothing written:",
         f"- release: v1.0.0 ({untouched['commit']}) -> v2.0.0 ({stable})",
         f"- team: {untouched['commit']} -> {stable}",
         "  - team/python-core:",
@@ -215,7 +215,7 @@ def test_upgrade_prints_rule_changes_and_writes_nothing_when_dry_run(
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines() == [
-        "Dry run (proposed changes):",
+        "Dry run, nothing written:",
         f"- team: v1.0.0 ({old}) -> v2.0.0 ({new})",
         "  - team/python-core:",
         "    - added: sample-warning",
@@ -248,7 +248,7 @@ def test_upgrade_prints_a_new_pack_when_the_selection_is_a_wildcard(
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines() == [
-        "Dry run (proposed changes):",
+        "Dry run, nothing written:",
         f"- team: v1.0.0 ({old}) -> v2.0.0 ({new})",
         "  - team/python-core:",
         "    - no rule changes",
@@ -283,7 +283,7 @@ def test_upgrade_prints_a_removed_pack_when_the_selection_is_a_wildcard(
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines() == [
-        "Dry run (proposed changes):",
+        "Dry run, nothing written:",
         f"- team: v1.0.0 ({old}) -> v2.0.0 ({new})",
         "  - team/python-core:",
         "    - no rule changes",
@@ -307,7 +307,6 @@ def test_upgrade_reports_no_rule_diff_when_the_old_pack_is_malformed(
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines() == [
-        "Upgraded:",
         f"- team: v1.0.0 ({old}) -> v2.0.0 ({new})",
         "  - rule diff unavailable: pack 'team/python-core' is missing check 'missing'",
         "  - team/python-core:",
@@ -330,7 +329,7 @@ def test_upgrade_prints_every_rule_as_added_when_the_old_pin_lacks_the_pack(
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines() == [
-        "Dry run (proposed changes):",
+        "Dry run, nothing written:",
         f"- team: v1.0.0 ({old}) -> v2.0.0 ({new})",
         "  - team/python-core:",
         "    - added: sample-error",
@@ -497,7 +496,7 @@ def test_upgrade_reports_the_pending_changes_when_retried_after_an_interrupted_l
     dry_repeated = run_rulepack(
         "packs", "upgrade", "--dry-run", working_directory=consumer
     )
-    assert dry_repeated.stdout == "Dry run: nothing to upgrade.\n"
+    assert dry_repeated.stdout == "Dry run, nothing written:\nNothing to upgrade.\n"
     assert read_selection_files(consumer) == read_selection_files(twin)
 
 
@@ -521,7 +520,5 @@ def test_upgrade_recovers_when_previous_yaml_is_malformed(
 
     applied = upgrade()
     assert applied.returncode == 0, applied.stderr
-    assert applied.stdout.splitlines()[0] == "Upgraded:"
-    assert preview.stdout.splitlines()[0] == "Dry run (proposed changes):"
-    assert applied.stdout.splitlines()[1:] == preview.stdout.splitlines()[1:]
+    assert preview.stdout == f"Dry run, nothing written:\n{applied.stdout}"
     assert read_pin(consumer)["commit"] == new

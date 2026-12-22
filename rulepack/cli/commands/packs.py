@@ -56,11 +56,10 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
             else source.path
         )
         sys.stdout.write(f"{name}: {origin}\n")
-        width = max((len(f"{name}/{pack}") for pack in source.packs), default=0)
+        width = max((len(pack) for pack in source.packs), default=0) + 1
         for pack, checks in source.packs.items():
-            label = f"{name}/{pack}:"
             sys.stdout.write(
-                f"  {label:<{width + 1}} {', '.join(checks) or '(no checks)'}\n"
+                f"  {name}/{pack + ':':<{width}} {', '.join(checks) or '(no checks)'}\n"
             )
 
 
@@ -118,9 +117,10 @@ def upgrade(
 ) -> None:
     """Move sources to their newest version (default: all)."""
     config = resolve_config()
-    sys.stdout.write(
-        upgrade_sources(config=config, names=sources or [], dry_run=dry_run)
-    )
+    changes = upgrade_sources(config=config, names=sources or [], dry_run=dry_run)
+    if dry_run:
+        sys.stdout.write("Dry run, nothing written:\n")
+    sys.stdout.write(changes)
 
 
 @app.command(name="list")
