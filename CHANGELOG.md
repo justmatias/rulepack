@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.51.0 (2026-12-22)
+
+### Features
+
+- **hook**: Drop --notes and simplify budget formatting
+  ([#606](https://github.com/justmatias/rulepack/pull/606),
+  [`5e1d115`](https://github.com/justmatias/rulepack/commit/5e1d1152147e9871b6c9fec4774755fa6b81456b))
+
+
 ## v0.50.1 (2026-12-22)
 
 ### Bug Fixes
