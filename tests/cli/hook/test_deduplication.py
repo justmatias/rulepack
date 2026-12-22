@@ -181,6 +181,16 @@ def test_hook_warns_when_session_lock_cannot_open(
     assert "report unavailable" in result.stderr
 
 
+@pytest.mark.usefixtures("_write_violating_target", "_block_shared_temp_lock")
+def test_hook_reports_findings_when_shared_temp_lock_is_blocked(
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_hook(repository=lint_sandbox, event="stop", session_id="shared")
+    assert result.returncode == 2
+    assert "sample-error" in result.stderr
+
+
 @pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_recovers_findings_when_session_state_holds_invalid_utf8(
     *,
@@ -189,6 +199,7 @@ def test_post_edit_recovers_findings_when_session_state_holds_invalid_utf8(
 ) -> None:
     """An unreadable state file is replaced, not repeated forever."""
     state_path = find_session_state_path(root=lint_sandbox, session="corrupt")
+    state_path.parent.mkdir(parents=True)
     state_path.write_bytes(b"\xff")
 
     recovered = run_session_post_edit(session_id="corrupt")
