@@ -172,7 +172,9 @@ def test_stop_reports_omitted_and_new_findings_when_previous_report_was_bounded(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     for index in range(25):
-        (lint_sandbox / f"file_{index:02}.py").write_text("print(1)\n", encoding="utf-8")
+        (lint_sandbox / f"file_{index:02}.py").write_text(
+            "print(1)\n", encoding="utf-8"
+        )
     first = run_hook(repository=lint_sandbox, event="stop", session_id="one")
     assert "file_00.py" in first.stderr
     assert "file_24.py" not in first.stderr
