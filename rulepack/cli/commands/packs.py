@@ -47,15 +47,21 @@ SourceOption = Annotated[
 
 
 def print_sources(described: dict[str, SourceDescription]) -> None:
-    for name, source in described.items():
+    for index, (name, source) in enumerate(described.items()):
+        if index:
+            sys.stdout.write("\n")
         origin = (
             f"{source.git}@{source.ref} ({source.commit})"
             if source.git
             else source.path
         )
         sys.stdout.write(f"{name}: {origin}\n")
+        width = max((len(f"{name}/{pack}") for pack in source.packs), default=0)
         for pack, checks in source.packs.items():
-            sys.stdout.write(f"  {name}/{pack}: {', '.join(checks) or '(no checks)'}\n")
+            label = f"{name}/{pack}:"
+            sys.stdout.write(
+                f"  {label:<{width + 1}} {', '.join(checks) or '(no checks)'}\n"
+            )
 
 
 def parse_pack_argument(value: str) -> PackReference:
