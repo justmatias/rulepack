@@ -153,6 +153,24 @@ def test_post_edit_is_silent_when_repository_has_no_config(
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
 
+@pytest.mark.usefixtures("_write_violating_target")
+def test_post_edit_uses_updated_project_config_when_config_changes(
+    *,
+    lint_sandbox: Path,
+    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    initial = run_post_edit()
+    assert initial.returncode == 2
+    assert "sample-error" in initial.stderr
+
+    (lint_sandbox / ".rulepack.toml").write_text(
+        'scan.exclude = ["target.py"]\n', encoding="utf-8"
+    )
+    excluded = run_post_edit()
+
+    assert (excluded.returncode, excluded.stdout, excluded.stderr) == QUIET
+
+
 def test_post_edit_is_silent_when_file_is_not_scanned(
     run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
     unscanned_target: Path,
