@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.hook.state import SESSION_LOCK_NAME
+from rulepack.hook.state import SESSION_LOCK_NAME, locate_state_directory
 from tests.cli.helpers import write_user_rule
 from tests.helpers import run_git
 
@@ -26,14 +26,6 @@ from .helpers import (
     read_cursor_followup,
     read_stderr_report,
 )
-
-
-@pytest.fixture(autouse=True)
-def _isolate_temp_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Isolate the stop hook's temp-directory marker from other tests."""
-    for name in ("TMPDIR", "TEMP", "TMP"):
-        monkeypatch.setenv(name, str(tmp_path))
-    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
 
 
 @pytest.fixture
@@ -333,7 +325,16 @@ def run_two_project_patch(
 
 
 @pytest.fixture
-def _block_session_lock(tmp_path: Path) -> None:
+def _block_session_lock() -> None:
+    (locate_state_directory() / SESSION_LOCK_NAME).mkdir(parents=True)
+
+
+@pytest.fixture
+def _block_shared_temp_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Put an unopenable lock in the temp directory, as another account's lock is."""
+    for name in ("TMPDIR", "TEMP", "TMP"):
+        monkeypatch.setenv(name, str(tmp_path))
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     (tmp_path / SESSION_LOCK_NAME).mkdir()
 
 

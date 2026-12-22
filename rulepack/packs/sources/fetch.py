@@ -1,6 +1,5 @@
 import hashlib
 import io
-import os
 import subprocess
 import tarfile
 import tempfile
@@ -8,13 +7,13 @@ from pathlib import Path
 from typing import cast
 
 from rulepack.config import ConfigError
-from rulepack.utils import Settings, limit_timeout
+from rulepack.utils import Settings, limit_timeout, locate_cache_root
 
 
 def locate_cache_directory(url: str) -> Path:
-    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     # 16 hex digits keep clone paths under Windows' 260-character limit.
-    return base / "rulepack" / "sources" / hashlib.sha256(url.encode()).hexdigest()[:16]
+    key = hashlib.sha256(url.encode()).hexdigest()[:16]
+    return locate_cache_root() / "sources" / key
 
 
 def run_git(

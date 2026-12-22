@@ -153,7 +153,7 @@ For example, take one session where `post-edit` and `stop` use the same severity
 
 A scan records only the findings that meet its threshold. With the defaults, `post-edit` reports errors and `stop` reports warnings, so a warning first appears at `stop`.
 
-Each history holds up to 256 files and 256 findings per file, and rulepack keeps the 128 most recently updated histories, one per session and project. A finding dropped from the history is reported again the next time a scan finds it.
+Each history holds up to 256 files and 256 findings per file, and rulepack keeps the 128 most recently updated histories, one per session and project. A finding dropped from the history is reported again the next time a scan finds it. The histories and their lock are in `$XDG_CACHE_HOME/rulepack/hook/` (default `~/.cache/rulepack/hook/`), so accounts on a shared host do not affect each other. The hook needs write access to that folder.
 
 ## Troubleshooting
 

@@ -2,7 +2,6 @@ import contextlib
 import hashlib
 import json
 import sqlite3
-import tempfile
 from collections import Counter, defaultdict
 from collections.abc import Generator, Iterator
 from pathlib import Path
@@ -12,7 +11,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from rulepack.config import Severity
 from rulepack.engine import Finding
-from rulepack.utils import write_text_atomically
+from rulepack.utils import locate_cache_root, write_text_atomically
 
 from .format import build_group_key
 from .policy import meets_severity
@@ -162,12 +161,20 @@ def match_occurrences(
         remaining[identity] -= 1
 
 
+def locate_state_directory() -> Path:
+    """The user's own folder for the session lock and state files.
+
+    A folder in the shared temp directory would let one account's lock block another's.
+    """
+    return locate_cache_root() / "hook"
+
+
 def find_session_state_path(*, root: Path, session: str) -> Path:
-    """Temp file storing reported findings for one project and session."""
+    """File storing reported findings for one project and session."""
     key = hashlib.sha256(
         json.dumps([str(root.resolve()), session]).encode("utf-8")
     ).hexdigest()
-    return Path(tempfile.gettempdir()) / f"{STATE_FILE_PREFIX}{key}.json"
+    return locate_state_directory() / f"{STATE_FILE_PREFIX}{key}.json"
 
 
 @contextlib.contextmanager
@@ -175,6 +182,7 @@ def lock_session_states(
     directory: Path, *, timeout: float
 ) -> Generator[None, None, None]:
     """Use SQLite's cross-process writer lock for updates and pruning."""
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     with contextlib.closing(
         sqlite3.connect(directory / SESSION_LOCK_NAME, timeout=timeout)
     ) as lock:
