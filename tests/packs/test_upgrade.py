@@ -98,3 +98,23 @@ def test_upgrade_preserves_files_when_proposed_pack_is_invalid(
 
     assert completed.returncode != 0
     assert read_selection_files(consumer) == before
+
+
+def test_upgrade_fails_when_source_name_is_unknown(
+    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    completed = upgrade("unknown")
+
+    assert completed.returncode == 2
+    assert "no git source named unknown" in completed.stderr
+
+
+def test_upgrade_ignores_path_sources_when_locking_git_sources(
+    *,
+    path_consumer: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    completed = run_rulepack("packs", "lock", working_directory=path_consumer)
+
+    assert completed.returncode == 0, completed.stderr
+    assert not (path_consumer / "rulepack.lock").read_text().strip().endswith("local]")

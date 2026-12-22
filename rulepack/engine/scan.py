@@ -38,8 +38,8 @@ class AstGrepScan(BaseModel):
             size += len(file) + 1
         return batches
 
+    @staticmethod
     def _merge_batches(
-        self,
         *,
         command: list[str],
         completed: list[subprocess.CompletedProcess[str]],

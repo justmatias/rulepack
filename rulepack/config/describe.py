@@ -31,9 +31,7 @@ def _flatten_settings(
     for name, value in model:
         key = f"{prefix}{name}"
         if isinstance(value, StrictModel):
-            settings.update(
-                _flatten_settings(model=value, root=root, prefix=f"{key}.")
-            )
+            settings.update(_flatten_settings(model=value, root=root, prefix=f"{key}."))
         else:
             settings[key] = display_value(dumped[name], root)
     return settings

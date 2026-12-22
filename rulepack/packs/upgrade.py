@@ -8,11 +8,7 @@ def render_pin_heading(
     *, source: str, old_entry: LockEntry | None, new_entry: LockEntry
 ) -> str:
     old_label = old_entry.commit if old_entry else "(unlocked)"
-    new_label = new_entry.commit
-    if old_entry and old_entry.ref != new_entry.ref:
-        old_label = f"{old_entry.ref} ({old_label})"
-        new_label = f"{new_entry.ref} ({new_label})"
-    return f"{source}: {old_label} -> {new_label}"
+    return f"{source}: {old_label} -> {new_entry.commit}"
 
 
 def upgrade_sources(*, config: ResolvedConfig, names: list[str], dry_run: bool) -> str:
@@ -26,7 +22,13 @@ def upgrade_sources(*, config: ResolvedConfig, names: list[str], dry_run: bool) 
         previous=previous,
     )
     lines = [
-        f"- {render_pin_heading(source=source, old_entry=planned.previous.sources.get(source), new_entry=planned.lock.sources[source])}\n"
+        f"- {
+            render_pin_heading(
+                source=source,
+                old_entry=planned.previous.sources.get(source),
+                new_entry=planned.lock.sources[source],
+            )
+        }\n"
         for source in sorted(planned.changed_sources)
     ]
     rendered = "".join(lines) if lines else "Nothing to upgrade.\n"

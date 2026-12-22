@@ -6,7 +6,6 @@ from unittest.mock import MagicMock
 import pytest
 
 from tests.helpers import read_head_commit
-from tests.packs.helpers import clear_selection
 
 
 def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
