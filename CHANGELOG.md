@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.49.2 (2026-12-22)
+
+### Bug Fixes
+
+- **hook**: Keep session state and its lock in a per-user directory
+  ([#598](https://github.com/justmatias/rulepack/pull/598),
+  [`a21bc17`](https://github.com/justmatias/rulepack/commit/a21bc1735abfc4601102f168b4083c63d23c50a0))
+
+
 ## v0.49.1 (2026-12-22)
 
 ### Bug Fixes
