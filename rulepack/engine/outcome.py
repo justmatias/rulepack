@@ -42,14 +42,4 @@ class TextScanResult(BaseModel):
     stderr: str = Field(description="Raw stderr from ast-grep.")
 
 
-class SarifScanResult(BaseModel):
-    """The parsed outcome and raw output of a SARIF ast-grep scan."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    outcome: ScanOutcome = Field(description="Parsed findings or an engine error.")
-    document: str = Field(description="Raw SARIF JSON written to stdout.")
-    stderr: str = Field(description="Raw stderr from ast-grep.")
-
-
 type InspectionOutcome = dict[str, str] | EngineError

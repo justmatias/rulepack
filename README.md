@@ -32,7 +32,7 @@
 Agents write more of the code now, and reviewing it often means repeating the same corrections: a naming habit, a test layout, an exception style. Prose rules in Markdown help, but an agent follows them only some of the time. rulepack turns those preferences into static, deterministic [ast-grep](https://ast-grep.github.io/) checks configured in `.rulepack.toml` and pinned in `rulepack.lock`, so a broken rule fails the same way every time and the agent fixes it before you see the diff.
 
 - **Share and pin checks.** Write checks once in a Git repo or local folder with a `packs.toml`, select them in `.rulepack.toml`, and lock each Git source to an exact commit in `rulepack.lock`.
-- **Scan deterministically.** `rulepack lint` runs ast-grep rules with zero LLM calls on the CLI, in pre-commit, and in CI—supporting `--changed`, explicit file paths, JSON, and SARIF 2.1.0 output.
+- **Scan deterministically.** `rulepack lint` runs ast-grep rules with zero LLM calls on the CLI, in pre-commit, and in CI—supporting `--changed`, explicit file paths, and JSON output.
 - **Catch violations as agents edit.** `rulepack hook post-edit` and `rulepack hook stop` feed findings back to Claude Code, Codex, Cursor, and Antigravity while they work.
 - **Validate a pack before publishing.** Run `rulepack packs validate` in the pack source to check its manifest and that every exported check has valid and invalid rule-test examples (list untested checks in `private` instead).
 
@@ -48,11 +48,11 @@ Agents write more of the code now, and reviewing it often means repeating the sa
 
    ```bash
    rulepack init
-   rulepack packs add --source team=https://github.com/your-org/rules@v1.0.0 \
-     team/python-core team/testing
+   # Add [sources.<name>] and packs = ["<name>/<pack>"] to .rulepack.toml
+   rulepack packs lock
    ```
 
-   `init` previews its plan and asks before writing `.rulepack.toml`. `packs add` selects the packs and pins the source in `rulepack.lock`. To inspect a source's packs before selecting any, run `rulepack packs add --source NAME=URL@REF`.
+   `init` creates `.rulepack.toml` without overwriting existing files. `packs lock` pins each Git source in `rulepack.lock`.
 
 3. **Check the project and commit the setup:**
 
@@ -165,7 +165,7 @@ Claude Code and Codex pass stderr back to the model when a hook exits `2`, so th
 
 The day-to-day workflow is three commands:
 
-1. **Configure and lock:** `.rulepack.toml` declares sources, selected `<source>/<pack>` packs, overrides, and optional local checks; `rulepack packs add` / `rulepack packs lock` pin every Git source to its exact commit in `rulepack.lock`.
+1. **Configure and lock:** `.rulepack.toml` declares sources, selected `<source>/<pack>` packs, overrides, and optional local checks; `rulepack packs lock` pins every Git source to its exact commit in `rulepack.lock`.
 2. **Scan everywhere:** `rulepack lint` resolves the active rule set from cached pack commits and local rules, then runs `ast-grep scan`—locally, in pre-commit, in CI, or via agent hooks.
 3. **Upgrade packs.** `rulepack packs upgrade` previews rule changes and aborts without writing if any selected pack fails to build.
 
@@ -193,7 +193,7 @@ rulepack layers repo-local checks, pack overrides, selected packs, and optional 
 └────────────────────────────────────────────────────────────────────────────┘
 ┌────────────────────────────────────────────────────────────────────────────┐
 │  Engine   ast-grep (bundled via ast-grep-cli)                              │
-│  Deterministic AST scanning, JSON and SARIF 2.1.0 output                   │
+│  Deterministic AST scanning and JSON output                                │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 

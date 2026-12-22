@@ -1,12 +1,9 @@
-from collections.abc import Collection
 from pathlib import Path
-from typing import Self
 
-import tomlkit
 from pydantic import Field, ValidationError
 
 from rulepack.config import ConfigError, GitSource, StrictModel, read_toml
-from rulepack.utils import write_text_atomically
+from rulepack.utils import format_toml_key, format_toml_string, write_text_atomically
 
 LOCK_HEADER = "# Written by `rulepack packs lock`. Commit this file.\n\n"
 LOCK_COMMAND = "run `rulepack packs lock`"
@@ -35,13 +32,6 @@ class Lock(StrictModel):
             )
         return entry
 
-    def without(self, names: Collection[str]) -> Self:
-        return type(self)(
-            sources={
-                name: entry for name, entry in self.sources.items() if name not in names
-            }
-        )
-
 
 def read_lock(path: Path) -> Lock:
     if not path.is_file():
@@ -53,8 +43,18 @@ def read_lock(path: Path) -> Lock:
 
 
 def render_lock(lock: Lock) -> str:
-    sources = {name: lock.sources[name].model_dump() for name in sorted(lock.sources)}
-    return LOCK_HEADER + tomlkit.dumps({"sources": sources})
+    if not lock.sources:
+        return LOCK_HEADER + "[sources]\n"
+    blocks = [
+        "\n".join([
+            f"[sources.{format_toml_key(name)}]",
+            f"git = {format_toml_string(entry.git)}",
+            f"ref = {format_toml_string(entry.ref)}",
+            f"commit = {format_toml_string(entry.commit)}",
+        ])
+        for name, entry in sorted(lock.sources.items())
+    ]
+    return LOCK_HEADER + "\n\n".join(blocks) + "\n"
 
 
 def write_lock(path: Path, lock: Lock) -> None:

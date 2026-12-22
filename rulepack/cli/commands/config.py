@@ -17,8 +17,7 @@ JsonOutput = Annotated[
 
 
 def describe(*, rules: Rules = False, json_output: JsonOutput = False) -> None:
-    """Print the resolved project config (.rulepack.toml) and where each value
-    comes from."""
+    """Print the resolved project config (.rulepack.toml)."""
     config = resolve_config()
     description = describe_config(config)
     described_rules = describe_rules(config) if rules else None
@@ -33,8 +32,7 @@ def describe(*, rules: Rules = False, json_output: JsonOutput = False) -> None:
         f"# root: {description.root}",
     ]
     lines.extend(
-        f"{key} = {json.dumps(setting.value)}  # {setting.source}"
-        for key, setting in description.settings.items()
+        f"{key} = {json.dumps(value)}" for key, value in description.settings.items()
     )
     if described_rules is not None:
         lines.extend(("", "# Rules"))

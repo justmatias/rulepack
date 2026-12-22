@@ -50,7 +50,6 @@ def initialized_consumer(
         [
             installed_wheel_executable,
             "init",
-            "--yes",
             "--local-checks",
         ],
         cwd=fresh_repository,

@@ -21,26 +21,6 @@ jobs:
 
 The same `uvx` command works on any CI provider. To scan only the files a pull request changed, check out with `fetch-depth: 0` and add `--changed --base-ref origin/${{ github.base_ref }}` ([`rulepack lint`](/reference/#rulepack-lint)).
 
-## Upload SARIF
-
-Add `--sarif rulepack.sarif` to also write the scan's native SARIF report. Findings still fail the step, so upload with `if: ${{ !cancelled() }}`. The report contains source snippets of each finding. Run lint from the repo root so the report's paths match the checkout.
-
-```yaml
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v7
-      - run: uvx --from git+https://github.com/justmatias/rulepack@v0.51.0 rulepack lint --sarif rulepack.sarif
-      - uses: github/codeql-action/upload-sarif@v4
-        if: ${{ !cancelled() }}
-        with:
-          sarif_file: rulepack.sarif
-```
-
-Uploading, filtering findings to the pull request and commenting are the workflow's job, not rulepack's.
-
 ## Automate upgrades
 
 The upgrade action runs `rulepack packs upgrade` on every pull request. When a source has something newer, it commits the upgrade to the pull request's branch and lists the rule changes in the commit message. Add this as `.github/workflows/upgrade-rules.yml`:

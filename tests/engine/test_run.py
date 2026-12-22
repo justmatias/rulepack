@@ -1,4 +1,3 @@
-import json
 import subprocess
 import sys
 import sysconfig
@@ -8,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from rulepack.engine import (
-    INVALID_SARIF_MESSAGE,
     AstGrepScan,
     EngineError,
     find_tool,
@@ -195,43 +193,3 @@ def test_run_json_scan_returns_engine_error_when_a_batch_fails(
     ).run_json()
 
     assert outcome == EngineError(messages=["broken rule"])
-
-
-def test_run_sarif_scan_merges_results_when_selection_exceeds_argv_budget(
-    *,
-    patch_batched_run: Callable[..., list[list[str]]],
-    long_file_selection: list[str],
-    sarif_log_json: Callable[[str], str],
-    tmp_path: Path,
-) -> None:
-    patch_batched_run(
-        subprocess.CompletedProcess(["ast-grep"], 0, sarif_log_json("a"), ""),
-        subprocess.CompletedProcess(["ast-grep"], 1, sarif_log_json("b"), ""),
-    )
-
-    result = AstGrepScan(
-        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
-    ).run_sarif()
-
-    assert not isinstance(result.outcome, EngineError)
-    assert [finding.rule for finding in result.outcome] == ["a", "b"]
-    merged = json.loads(result.document)
-    assert [item["ruleId"] for item in merged["runs"][0]["results"]] == ["a", "b"]
-
-
-def test_run_sarif_scan_returns_engine_error_when_batches_emit_no_sarif(
-    *,
-    patch_batched_run: Callable[..., list[list[str]]],
-    long_file_selection: list[str],
-    tmp_path: Path,
-) -> None:
-    patch_batched_run(
-        subprocess.CompletedProcess(["ast-grep"], 0, "", ""),
-        subprocess.CompletedProcess(["ast-grep"], 0, "  ", ""),
-    )
-
-    result = AstGrepScan(
-        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
-    ).run_sarif()
-
-    assert result.outcome == EngineError(messages=[INVALID_SARIF_MESSAGE])

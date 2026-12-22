@@ -147,22 +147,6 @@ def lint_sandbox(lint_sandbox_path: Path, _copy_lint_sandbox: None) -> Path:
 
 
 @pytest.fixture
-def sarif_path(lint_sandbox: Path) -> Path:
-    return lint_sandbox / "reports" / "lint.sarif"
-
-
-@pytest.fixture
-def _write_stale_sarif_report(sarif_path: Path) -> None:
-    """A report from an earlier run, with one result for the rule `stale`."""
-    sarif_path.parent.mkdir()
-    sarif_path.write_text(
-        '{"version": "2.1.0", "runs": [{"tool": {"driver": {"name": "ast-grep"}}, '
-        '"results": [{"ruleId": "stale"}]}]}\n',
-        encoding="utf-8",
-    )
-
-
-@pytest.fixture
 def tool_directory(tmp_path: Path) -> Path:
     return tmp_path / "bin"
 

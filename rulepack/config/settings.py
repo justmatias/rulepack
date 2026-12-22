@@ -16,7 +16,6 @@ from pydantic import (
 
 from .project_paths import CHECKS_DIR_NAME
 
-Origin = Literal["default", "file"]
 Severity = Literal["error", "warning", "info", "hint"]
 SEVERITY_ORDER: tuple[Severity, ...] = get_args(Severity)
 
@@ -131,9 +130,6 @@ class ResolvedConfig(StrictModel):
     file: Path | None
     lock_file: Path = Field(description="rulepack.lock, next to the config file.")
     values: ProjectConfig
-    origins: dict[str, Origin] = Field(
-        description="Where each setting came from, keyed by dotted setting name."
-    )
 
     @property
     def checks_dir(self) -> Path:
