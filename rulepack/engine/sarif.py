@@ -3,7 +3,14 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import unquote
 
-from pydantic import BaseModel, Field, JsonValue, ValidationError
+from pydantic import (
+    AliasPath,
+    BaseModel,
+    Field,
+    JsonValue,
+    ValidationError,
+    model_validator,
+)
 
 from rulepack.utils import write_text_atomically
 
@@ -18,43 +25,32 @@ EMPTY_SARIF_DOCUMENT = (
 )
 
 
-class SarifDriver(BaseModel):
-    name: str = Field(description="The tool that wrote the report.")
-
-
-class SarifTool(BaseModel):
-    driver: SarifDriver = Field(description="The tool's main component.")
-
-
-class SarifRegion(BaseModel):
-    start_line: int = Field(
-        ge=1, validation_alias="startLine", description="The match's first line."
-    )
-
-
-class SarifArtifactLocation(BaseModel):
-    uri: str | None = Field(
-        default=None, description="The scanned file's percent-encoded path."
-    )
-
-
-class SarifPhysicalLocation(BaseModel):
-    artifact_location: SarifArtifactLocation = Field(
-        default_factory=SarifArtifactLocation,
-        validation_alias="artifactLocation",
-        description="The scanned file.",
-    )
-    region: SarifRegion = Field(description="Where the match is in the file.")
-
-
 class SarifLocation(BaseModel):
-    physical_location: SarifPhysicalLocation = Field(
-        validation_alias="physicalLocation", description="The match's position."
+    uri: str | None = Field(
+        default=None,
+        validation_alias=AliasPath("physicalLocation", "artifactLocation", "uri"),
+        description="The scanned file's percent-encoded path.",
+    )
+    start_line: int = Field(
+        ge=1,
+        validation_alias=AliasPath("physicalLocation", "region", "startLine"),
+        description="The match's first line.",
     )
 
-
-class SarifMessage(BaseModel):
-    text: str | None = Field(default=None, description="The rule's message.")
+    @model_validator(mode="before")
+    @classmethod
+    def require_artifact_location_object(cls, data: object) -> object:
+        if not isinstance(data, dict):
+            return data
+        physical = data.get("physicalLocation")
+        if (
+            isinstance(physical, dict)
+            and "artifactLocation" in physical
+            and not isinstance(physical["artifactLocation"], dict)
+        ):
+            # Pydantic turns ValueError, not TypeError, into a ValidationError.
+            raise ValueError("physicalLocation.artifactLocation must be an object")
+        return data
 
 
 class SarifResult(BaseModel):
@@ -64,14 +60,31 @@ class SarifResult(BaseModel):
         default=None, validation_alias="ruleId", description="The rule that fired."
     )
     level: str | None = Field(default=None, description="The SARIF severity.")
-    message: SarifMessage = Field(description="What the rule reports.")
+    message: str | None = Field(
+        default=None,
+        validation_alias=AliasPath("message", "text"),
+        description="The rule's message.",
+    )
     locations: list[SarifLocation] = Field(
         min_length=1, description="Where the match is; the first one is used."
     )
 
+    @model_validator(mode="before")
+    @classmethod
+    def require_message_object(cls, data: object) -> object:
+        if isinstance(data, dict) and not isinstance(data.get("message"), dict):
+            # Pydantic turns ValueError, not TypeError, into a ValidationError.
+            raise ValueError(  # ruff: ignore[type-check-without-type-error]
+                "message must be an object"
+            )
+        return data
+
 
 class SarifRun(BaseModel):
-    tool: SarifTool = Field(description="The tool that produced the run.")
+    tool_name: str = Field(
+        validation_alias=AliasPath("tool", "driver", "name"),
+        description="The tool that wrote the report.",
+    )
     results: list[dict[str, JsonValue]] = Field(
         description="The findings of one ast-grep run, as ast-grep wrote them."
     )
@@ -96,14 +109,13 @@ def write_sarif_report(path: Path, document: str) -> None:
 def parse_sarif_finding(result: dict[str, JsonValue]) -> Finding:
     """One native SARIF result, with its percent-encoded URI decoded."""
     sarif_result = SarifResult.model_validate(result)
-    location = sarif_result.locations[0].physical_location
-    uri = location.artifact_location.uri
+    location = sarif_result.locations[0]
     return Finding(
-        file=None if uri is None else unquote(uri),
-        line=location.region.start_line,
+        file=None if location.uri is None else unquote(location.uri),
+        line=location.start_line,
         rule=sarif_result.rule_id,
         severity=sarif_result.level,
-        message=sarif_result.message.text,
+        message=sarif_result.message,
     )
 
 

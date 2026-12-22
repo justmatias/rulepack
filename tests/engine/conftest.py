@@ -25,14 +25,35 @@ def incomplete_sarif_document(request: pytest.FixtureRequest) -> str:
         (0, '{"message":{"text":"match"},"locations":[null]}'),
         (2, '{"message":{"text":"match"},"locations":[null]}'),
         (1, "{}"),
+        (
+            1,
+            (
+                '{"message":null,"locations":[{"physicalLocation":'
+                '{"region":{"startLine":1}}}]}'
+            ),
+        ),
         (1, '{"message":{"text":"match"},"locations":[{"physicalLocation":{}}]}'),
+        (
+            1,
+            '{"message":{"text":"match"},"locations":[{"physicalLocation":null}]}',
+        ),
+        (
+            1,
+            (
+                '{"message":{"text":"match"},"locations":[{"physicalLocation":'
+                '{"artifactLocation":null,"region":{"startLine":1}}}]}'
+            ),
+        ),
         (1, '{"message":{"text":"match"},"locations":[]}'),
     ],
     ids=[
         "successful-exit",
         "operational-exit",
         "missing-message",
+        "null-message",
         "missing-region",
+        "null-physical-location",
+        "null-artifact-location",
         "missing-location",
     ],
 )

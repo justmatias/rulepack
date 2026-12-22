@@ -10,7 +10,6 @@ from rulepack.config import find_user_rules, resolve_config
 from rulepack.lint import (
     DEFAULT_BASE_REFS,
     LintRun,
-    OutputFormat,
     run_lint_scan,
     select_scan,
 )
@@ -65,7 +64,7 @@ def build_run(
     changed: bool,
     files: list[Path] | None,
     base_ref: str | None,
-    output: OutputFormat,
+    json_output: bool,
     sarif_path: Path | None,
 ) -> LintRun:
     """Resolve the config and select the files the arguments ask to scan."""
@@ -76,7 +75,7 @@ def build_run(
         selection=select_scan(
             config=config, files=files, changed=changed, base_ref=base_ref
         ),
-        output=output,
+        json_output=json_output,
         sarif_path=sarif_path,
     )
 
@@ -94,7 +93,6 @@ def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint 
 
     Findings fail lint at every severity.
     """
-    output = OutputFormat.JSON if json_output else OutputFormat.TEXT
     if changed and files is not None:
         raise typer.BadParameter(
             "--changed can't be combined with file paths", param_hint="--changed"
@@ -102,7 +100,7 @@ def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint 
     if base_ref is not None and not changed:
         raise typer.BadParameter("--base-ref needs --changed", param_hint="--base-ref")
     # SARIF has no rule notes and reports hint and info both as note.
-    if sarif is not None and output != OutputFormat.TEXT:
+    if sarif is not None and json_output:
         raise typer.BadParameter(
             "--sarif can't be combined with --json", param_hint="--sarif"
         )
@@ -111,7 +109,7 @@ def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint 
             changed=changed,
             files=files,
             base_ref=base_ref,
-            output=output,
+            json_output=json_output,
             sarif_path=sarif,
         )
         user_rules = find_user_rules() if personal_rules else None
@@ -119,6 +117,6 @@ def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint 
     except OPERATIONAL_ERRORS as error:
         logger.error("rulepack lint: %s", error)
         raise typer.Exit(2) from error
-    report_results(command="lint", results={"scan": result}, output=output)
+    report_results(command="lint", results={"scan": result}, json_output=json_output)
     if not result.ok:
         raise typer.Exit(1)

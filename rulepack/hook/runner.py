@@ -15,7 +15,6 @@ from rulepack.config import (
 )
 from rulepack.lint import (
     LintRun,
-    OutputFormat,
     StepResult,
     run_lint_scan,
     select_files,
@@ -49,7 +48,7 @@ def scan_project(
         selection = select_scan(
             config=config, files=files, changed=files is None, base_ref=None
         )
-        run = LintRun(config=config, selection=selection, output=OutputFormat.JSON)
+        run = LintRun(config=config, selection=selection, json_output=True)
         scan = run_lint_scan(run, user_rules=find_user_rules())
     scanned_files = {
         normalize_file_key(path, root=config.root) for path in selection.files or []

@@ -82,23 +82,30 @@ def parse_file_inspection(
     return selected
 
 
+def run_entity_scan(
+    root: Path, sgconfig: Path, *arguments: str
+) -> subprocess.CompletedProcess[str]:
+    """Run `ast-grep scan --inspect entity` with the given trailing arguments."""
+    return run_tool(
+        command=[
+            find_tool("ast-grep"),
+            "scan",
+            "-c",
+            str(sgconfig),
+            "--inspect",
+            "entity",
+            *arguments,
+        ],
+        root=root,
+    )
+
+
 def run_inspection(
     *, root: Path, sgconfig: Path, enable_all: bool
 ) -> InspectionOutcome:
-    executable = find_tool("ast-grep")
     with tempfile.TemporaryDirectory(prefix="rulepack-inspect-") as empty:
-        completed = run_tool(
-            command=[
-                executable,
-                "scan",
-                "-c",
-                str(sgconfig),
-                "--inspect",
-                "entity",
-                *(["--warning"] if enable_all else []),
-                empty,
-            ],
-            root=root,
+        completed = run_entity_scan(
+            root, sgconfig, *(["--warning"] if enable_all else []), empty
         )
     return parse_inspection(completed)
 
@@ -107,18 +114,7 @@ def run_file_inspection(
     *, root: Path, sgconfig: Path, files: list[Path]
 ) -> set[Path] | EngineError:
     """The files ast-grep applies at least one rule in `sgconfig` to."""
-    completed = run_tool(
-        command=[
-            find_tool("ast-grep"),
-            "scan",
-            "-c",
-            str(sgconfig),
-            "--inspect",
-            "entity",
-            "--json=stream",
-            "--",
-            *[str(path) for path in files],
-        ],
-        root=root,
+    completed = run_entity_scan(
+        root, sgconfig, "--json=stream", "--", *(str(path) for path in files)
     )
     return parse_file_inspection(completed)
