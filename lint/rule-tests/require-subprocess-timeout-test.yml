@@ -1,0 +1,37 @@
+id: require-subprocess-timeout
+valid:
+  - |
+    import subprocess
+
+    def run_tool(root, *arguments):
+        return subprocess.run(
+            ["tool", *arguments],
+            cwd=root,
+            capture_output=True,
+            check=False,
+            timeout=30,
+        )
+  - |
+    import subprocess
+
+    def run_with_deadline(command, deadline):
+        return subprocess.run(command, timeout=deadline)
+  - |
+    def run_custom(runner, command):
+        return runner.run(command, check=False)
+invalid:
+  - |
+    import subprocess
+
+    def do_work(root, *arguments):
+        return subprocess.run(
+            ["tool", *arguments],
+            cwd=root,
+            capture_output=True,
+            check=False,
+        )
+  - |
+    import subprocess
+
+    def run_with_nested_timeout(build_command):
+        return subprocess.run(build_command(timeout=5), capture_output=True)
