@@ -18,9 +18,6 @@ class LintRun(StrictModel):
     )
 
     selection: ScanSelection = Field(default_factory=ScanSelection)
-    sarif_path: Path | None = Field(
-        default=None, description="Where the scan writes its native SARIF report."
-    )
 
     @property
     def json_output(self) -> bool:

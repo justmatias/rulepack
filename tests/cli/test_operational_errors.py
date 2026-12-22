@@ -14,41 +14,6 @@ from rulepack.packs.sources import fetch
 from .helpers import assert_operational_error
 
 
-def test_lint_preserves_directory_when_used_as_sarif_destination(
-    *,
-    lint_sandbox: Path,
-    tmp_path: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    assert tmp_path.is_dir()
-    result = run_rulepack(
-        "lint", "--sarif", str(tmp_path), working_directory=lint_sandbox
-    )
-
-    assert_operational_error(result, str(tmp_path))
-    assert tmp_path.is_dir()
-
-
-def test_lint_names_destination_when_sarif_write_fails(
-    *,
-    lint_sandbox: Path,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    report = tmp_path / "report.sarif"
-    monkeypatch.setattr(
-        "rulepack.engine.sarif.write_text_atomically",
-        Mock(side_effect=PermissionError("denied")),
-    )
-
-    result = run_rulepack(
-        "lint", "--sarif", str(report), working_directory=lint_sandbox
-    )
-
-    assert_operational_error(result, f"cannot write SARIF report '{report}'")
-
-
 def test_inspection_identifies_tool_when_launch_fails(
     *,
     inspection_arguments: tuple[str, ...],

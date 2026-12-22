@@ -6,17 +6,13 @@ from typing import Annotated
 import typer
 
 from rulepack.cli.report import report_results
-from rulepack.config import ConfigError, PackReference, resolve_config
+from rulepack.config import ConfigError, resolve_config
 from rulepack.lint import OutputFormat, StepResult
 from rulepack.packs import (
-    SourceArgument,
     SourceDescription,
-    add_packs,
-    describe_configured_sources,
     describe_sources,
     lock_project_sources,
     read_lock,
-    remove_packs,
     upgrade_sources,
 )
 from rulepack.verify import check_source_packs
@@ -34,15 +30,7 @@ JsonOutput = Annotated[
     typer.Option("--json", help="Print {step: {ok, skipped, findings}} as JSON."),
 ]
 DryRun = Annotated[
-    bool, typer.Option("--dry-run", help="Show rule changes and write nothing.")
-]
-SourceOption = Annotated[
-    list[str] | None,
-    typer.Option(
-        "--source",
-        metavar="NAME=URL@REF",
-        help="Declare a source, or list its packs when no pack is given.",
-    ),
+    bool, typer.Option("--dry-run", help="Show commit changes and write nothing.")
 ]
 
 
@@ -61,22 +49,6 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
             sys.stdout.write(
                 f"  {name}/{pack + ':':<{width}} {', '.join(checks) or '(no checks)'}\n"
             )
-
-
-def parse_pack_argument(value: str) -> PackReference:
-    """`SOURCE/PACK`: reuse the pack reference's Pydantic validation."""
-    try:
-        return PackReference.parse(value)
-    except ValueError as error:
-        raise typer.BadParameter(str(error)) from error
-
-
-def parse_source_argument(value: str) -> SourceArgument:
-    """`NAME=URL@REF`: reuse the source argument's Pydantic validation."""
-    try:
-        return SourceArgument.parse(value)
-    except ValueError as error:
-        raise typer.BadParameter(str(error)) from error
 
 
 @app.command()
@@ -115,7 +87,7 @@ def upgrade(
     sources: Annotated[list[str] | None, typer.Argument(metavar="SOURCE")] = None,
     dry_run: DryRun = False,
 ) -> None:
-    """Move sources to their newest version (default: all)."""
+    """Move sources to their newest commits (default: all)."""
     config = resolve_config()
     changes = upgrade_sources(config=config, names=sources or [], dry_run=dry_run)
     if dry_run:
@@ -133,31 +105,3 @@ def listing(*, json_output: JsonOutput = False) -> None:
         sys.stdout.write(json.dumps(payload, indent=2) + "\n")
     else:
         print_sources(described)
-
-
-@app.command()
-def add(
-    *,
-    packs: Annotated[list[str] | None, typer.Argument(metavar="SOURCE/PACK")] = None,
-    source: SourceOption = None,
-) -> None:
-    """Select packs and lock their sources."""
-    references = [parse_pack_argument(value) for value in packs or []]
-    arguments = [parse_source_argument(value) for value in source or []]
-    if not (references or arguments):
-        raise typer.BadParameter("specify at least one pack or --source")
-    config = resolve_config()
-    if references:
-        add_packs(config=config, references=references, arguments=arguments)
-    else:
-        print_sources(describe_configured_sources(config, arguments))
-
-
-@app.command()
-def remove(
-    *,
-    packs: Annotated[list[str], typer.Argument(metavar="SOURCE/PACK")],
-) -> None:
-    """Deselect packs and drop unused sources."""
-    references = [parse_pack_argument(value) for value in packs]
-    remove_packs(resolve_config(), references)

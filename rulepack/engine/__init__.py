@@ -9,30 +9,18 @@ from .outcome import (
     EngineError,
     Finding,
     InspectionOutcome,
-    SarifScanResult,
     ScanOutcome,
     TextScanResult,
 )
 from .process import ToolNotFoundError, find_tool
-from .sarif import (
-    EMPTY_SARIF_DOCUMENT,
-    INVALID_SARIF_MESSAGE,
-    SarifLog,
-    parse_sarif,
-    write_sarif_report,
-)
 from .scan import AstGrepScan
 
 __all__ = [
-    "EMPTY_SARIF_DOCUMENT",
-    "INVALID_SARIF_MESSAGE",
     "INVALID_STREAM_MESSAGE",
     "AstGrepScan",
     "EngineError",
     "Finding",
     "InspectionOutcome",
-    "SarifLog",
-    "SarifScanResult",
     "ScanOutcome",
     "TextScanResult",
     "ToolNotFoundError",
@@ -40,8 +28,6 @@ __all__ = [
     "parse_file_inspection",
     "parse_inspection",
     "parse_json_stream",
-    "parse_sarif",
     "run_file_inspection",
     "run_inspection",
-    "write_sarif_report",
 ]

@@ -55,11 +55,6 @@ with its Refurb rules. Pylint also checks complexity. When Python files,
 `pyproject.toml` or `uv.lock` change, pre-commit runs deptry across the project
 to check imports against declared dependencies.
 
-The Rulepack lint job also publishes validated SARIF to GitHub code scanning,
-including when findings fail lint. A pull request from a fork skips the upload:
-its `GITHUB_TOKEN` is read-only and cannot write code scanning results. GitHub
-runs CodeQL separately.
-
 ## Documentation
 
 Edit the Starlight guides in `website/src/content/docs/`. Run `mise run docs`

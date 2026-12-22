@@ -1,17 +1,12 @@
 from pathlib import Path
 
-from .settings import Origin, ResolvedConfig, StrictModel
-
-
-class SettingDescription(StrictModel):
-    value: object
-    source: Origin
+from .settings import ResolvedConfig, StrictModel
 
 
 class ConfigDescription(StrictModel):
     file: str | None
     root: str
-    settings: dict[str, SettingDescription]
+    settings: dict[str, object]
 
 
 def display_value(value: object, root: Path) -> object:
@@ -28,18 +23,23 @@ def display_value(value: object, root: Path) -> object:
     return value
 
 
+def _flatten_settings(
+    model: StrictModel, *, root: Path, prefix: str = ""
+) -> dict[str, object]:
+    dumped = model.model_dump()
+    settings: dict[str, object] = {}
+    for name, value in model:
+        key = f"{prefix}{name}"
+        if isinstance(value, StrictModel):
+            settings.update(_flatten_settings(value, root=root, prefix=f"{key}."))
+        else:
+            settings[key] = display_value(dumped[name], root)
+    return settings
+
+
 def describe_config(config: ResolvedConfig) -> ConfigDescription:
-    values = config.values.model_dump()
-    settings: dict[str, SettingDescription] = {}
-    for key, source in config.origins.items():
-        value = values
-        for name in key.split("."):
-            value = value[name]
-        settings[key] = SettingDescription(
-            value=display_value(value, config.root), source=source
-        )
     return ConfigDescription(
         file=str(config.file) if config.file else None,
         root=str(config.root),
-        settings=settings,
+        settings=_flatten_settings(config.values, root=config.root),
     )

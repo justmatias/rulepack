@@ -8,17 +8,15 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 
 | Command | What it does |
 | --- | --- |
-| `rulepack --help` | Lists commands. Run `rulepack hook --help` or `rulepack packs add --help` for arguments and options. |
+| `rulepack --help` | Lists commands. Run `rulepack hook --help` or `rulepack packs --help` for arguments and options. |
 | `rulepack --version` | Prints the installed version and exits. |
 | `rulepack init` | Scaffolds the layout (below). |
 | `rulepack lint` | Scans the repo with the checks (below). |
 | `rulepack packs validate [--json]` | Checks the local pack manifest and optional example coverage. |
-| `rulepack packs add SOURCE/PACK ... [--source NAME=URL@REF]` | Selects one or more packs, builds them as `lint` does and locks the sources. A missing pack, a missing check or a check listed twice fails before anything is written. With only `--source`, lists the supplied sources without writing config or lock files. |
-| `rulepack packs remove SOURCE/PACK ...` | Deselects packs and removes a source and its pin when its last selected pack is removed. |
 | `rulepack packs lock` | Pins every git source in `rulepack.lock` and fetches it. Pins whose `git` and `ref` still match the config are kept; a changed `ref` is re-resolved. |
-| `rulepack packs upgrade [--dry-run] [SOURCE ...]` | Moves the named git sources (default: all) to their newest version and prints the rule changes as a Markdown list ([details](#upgrading-sources)). With `--dry-run`, writes nothing and starts the output with `Dry run, nothing written:`. |
+| `rulepack packs upgrade [--dry-run] [SOURCE ...]` | Moves the named git sources (default: all) to their newest commits and prints the commit changes as a Markdown list ([details](#upgrading-sources)). With `--dry-run`, writes nothing and starts the output with `Dry run, nothing written:`. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
-| `rulepack config [--rules] [--json]` | Prints the resolved config and where each value comes from. If `--rules` cannot launch ast-grep, the command exits with code 2 and writes the error to stderr. Stdout stays empty. |
+| `rulepack config [--rules] [--json]` | Prints the resolved config. If `--rules` cannot launch ast-grep, the command exits with code 2 and writes the error to stderr. Stdout stays empty. |
 | `rulepack hook post-edit [--min-severity LEVEL]`, `rulepack hook stop [--min-severity LEVEL]` | Agent hooks (below). |
 | `rulepack hook doctor` | Checks the agent hook setup without running any hook. Exits 0 when no check fails, 1 when one does and 2 for a usage error ([troubleshooting](/agent-hooks/#troubleshooting)). |
 
@@ -39,7 +37,7 @@ With `--rules --json`, the top-level `rules` array contains entries with `id`,
 ### `rulepack init`
 
 ```text
-rulepack init [--local-checks] [--dry-run] [--yes]
+rulepack init [--local-checks]
 ```
 
 | Flag | Writes |
@@ -47,24 +45,23 @@ rulepack init [--local-checks] [--dry-run] [--yes]
 | (always) | `.rulepack.toml` |
 | `--local-checks` | On first setup, `lint/rules/.gitkeep`. |
 
-`init` shows the plan and asks first: `--yes` skips the question and `--dry-run` writes nothing. Select and lock packs with `rulepack packs add`. Run `rulepack lint` separately.
+`init` writes missing files directly and skips existing ones. Edit `.rulepack.toml` to select packs and run `rulepack packs lock`. Run `rulepack lint` separately.
 
 ### `rulepack lint`
 
 ```text
 rulepack lint [--changed [--base-ref REF] | FILE ...]
-              [--personal-rules] [--json] [--sarif FILE]
+              [--personal-rules] [--json]
 ```
 
 Lint runs one step, `scan`: `ast-grep scan` with the repo's checks and the selected packs', skipping the `[scan].exclude` globs. It is skipped when there are no local checks and no selected packs, or when a targeted scan selects no files.
 
-- **Modes.** The scan fails on findings at every enabled severity. By default it scans the project directory, including hidden directories, subject to ast-grep's ignore files and Rulepack's exclusions. `--changed` scans only the files changed against the default branch: the first of `origin/HEAD`, `origin/main` and `main` that exists (`--base-ref` picks another ref). When `.rulepack.toml` is in a subdirectory of a Git repository, `--changed` and the stop hook only scan files under that directory. Explicit paths can select files outside that directory. Use `--` before paths that start with a dash. Explicit paths and `--changed` are mutually exclusive. Both targeted modes keep existing files that match no `[scan].exclude` glob and that at least one loaded rule applies to, as ast-grep decides. A selection too long for a single process launch — Windows stops one past about 32k command-line characters — is scanned in batches: the batches' findings, exit codes and SARIF reports are merged into one scan's.
+- **Modes.** The scan fails on findings at every enabled severity. By default it scans the project directory, including hidden directories, subject to ast-grep's ignore files and Rulepack's exclusions. `--changed` scans only the files changed against the default branch: the first of `origin/HEAD`, `origin/main` and `main` that exists (`--base-ref` picks another ref). When `.rulepack.toml` is in a subdirectory of a Git repository, `--changed` and the stop hook only scan files under that directory. Explicit paths can select files outside that directory. Use `--` before paths that start with a dash. Explicit paths and `--changed` are mutually exclusive. Both targeted modes keep existing files that match no `[scan].exclude` glob and that at least one loaded rule applies to, as ast-grep decides. A selection too long for a single process launch — Windows stops one past about 32k command-line characters — is scanned in batches: the batches' findings and exit codes are merged into one scan's.
 - **Exclusions.** All scan modes and edit hooks match `[scan].exclude` against case-sensitive paths relative to the configuration root. Use `/` as the separator. A bare name like `vendor` matches files or directories at any depth. A leading or interior slash anchors the pattern to the root. A trailing slash limits matches to directories, so `cache/` skips directories named `cache` at any depth. Matching directories exclude their contents. In `src/*.py`, `*` stays within one path component, so `src/sub/bad.py` is still scanned. In `**/generated.py`, `**/` matches zero or more directories, so both `generated.py` and `src/generated.py` are skipped.
 - **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID unless ast-grep skips its file through an ignore file, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
 - **Exit codes.** 1 when the scan fails, 2 for a usage, config, lock, git, filesystem or process-launch error (reported to stderr without a Python traceback and without writing to stdout). `--json` prints `{"scan": {ok, skipped, findings}}` with [match ranges and bounded notes](/lint/) on each finding.
-- **ast-grep scan exits.** JSON-stream and SARIF scans accept valid output from ast-grep exit 0, or exit 1 with findings. Any other exit or malformed output fails the scan as an engine error. Findings emitted before an engine failure are discarded.
+- **ast-grep scan exits.** JSON-stream scans accept valid output from ast-grep exit 0, or exit 1 with findings. Any other exit or malformed output fails the scan as an engine error. Findings emitted before an engine failure are discarded.
 - `--personal-rules` also loads personal ast-grep rules from `~/.config/rulepack/lint/rules/`, matching what agent hooks scan. Project rules with the same ID take precedence. Default `rulepack lint`, pre-commit and CI do not load personal rules.
-- **SARIF.** `--sarif FILE` writes ast-grep's native SARIF 2.1.0 report of the scan to `FILE`, from the same single scan: a batched selection merges its per-batch reports into this one report. Any result still fails the scan, at every enabled severity (`hint` and `info` appear as `note`). A skipped scan writes a valid report with no results. Once the configuration resolves and the files are selected, lint removes an old report, and an ast-grep error or invalid output writes none. Lint exits 2 and leaves `FILE` untouched when it is the project's `.rulepack.toml`, its `rulepack.lock`, a file selected explicitly or by `--changed`, a path inside the checks folder or a local pack source, or an existing file that is not a SARIF report. Different spellings of the same path count as the same path. `--sarif` can't be combined with `--json`. URIs are relative to the folder lint runs in. The report contains source snippets of each finding, so treat it like the code.
 - **Tools.** ast-grep comes from the environment rulepack runs in.
 
 ### `rulepack packs validate`

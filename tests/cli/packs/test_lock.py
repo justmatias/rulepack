@@ -98,54 +98,6 @@ def test_reads_lock_once_when_locking_sources(
     assert "[sources.team]" in lock_file.read_bytes().decode()
 
 
-def test_add_preserves_files_when_packs_share_a_check(
-    *,
-    colliding_references: list[str],
-    locked_consumer: Path,
-    source_url: str,
-    read_project_files: Callable[[], list[bytes]],
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    if "team/python-core" in colliding_references:
-        clear_selection(locked_consumer)
-    before = read_project_files()
-
-    result = run_rulepack(
-        "packs",
-        "add",
-        *colliding_references,
-        "--source",
-        f"other={source_url}@main",
-        working_directory=locked_consumer,
-    )
-
-    assert result.returncode == 2
-    assert (
-        "check 'sample-error' is in pack 'team/python-core' and in pack 'other/python-core'"
-        in result.stderr
-    )
-    assert read_project_files() == before
-
-
-def test_remove_preserves_files_when_an_override_needs_the_pack(
-    *,
-    locked_consumer: Path,
-    append_config: Callable[[str], None],
-    read_project_files: Callable[[], list[bytes]],
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    append_config('[pack_overrides.severity]\nsample-error = "warning"\n')
-    before = read_project_files()
-
-    result = run_rulepack(
-        "packs", "remove", "team/python-core", working_directory=locked_consumer
-    )
-
-    assert result.returncode == 2
-    assert "pack_overrides: unknown checks: sample-error" in result.stderr
-    assert read_project_files() == before
-
-
 def test_lock_preserves_files_when_a_new_source_duplicates_a_check(
     *,
     locked_consumer: Path,

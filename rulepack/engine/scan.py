@@ -1,4 +1,3 @@
-import json
 import subprocess
 from pathlib import Path
 from typing import Literal
@@ -6,9 +5,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .findings import accepts_scan_exit, parse_json_stream
-from .outcome import SarifScanResult, ScanOutcome, TextScanResult
+from .outcome import ScanOutcome, TextScanResult
 from .process import find_tool, run_tool
-from .sarif import parse_sarif
 
 # Windows fails a process launch past ~32k command-line characters (WinError 206).
 ARGV_CHAR_BUDGET = 24_000
@@ -40,22 +38,11 @@ class AstGrepScan(BaseModel):
             size += len(file) + 1
         return batches
 
-    @staticmethod
-    def _merge_sarif(documents: list[str]) -> str:
-        logs = [json.loads(document) for document in documents if document.strip()]
-        if not logs:
-            return ""
-        results = logs[0]["runs"][0].setdefault("results", [])
-        for log in logs[1:]:
-            results.extend(log["runs"][0].get("results", []))
-        return json.dumps(logs[0])
-
     def _merge_batches(
         self,
         *,
         command: list[str],
         completed: list[subprocess.CompletedProcess[str]],
-        sarif: bool,
     ) -> subprocess.CompletedProcess[str]:
         if any(
             not accepts_scan_exit(
@@ -64,8 +51,6 @@ class AstGrepScan(BaseModel):
             for item in completed
         ):
             stdout = ""
-        elif sarif:
-            stdout = self._merge_sarif([item.stdout for item in completed])
         else:
             stdout = "".join(item.stdout for item in completed)
         return subprocess.CompletedProcess(
@@ -76,12 +61,10 @@ class AstGrepScan(BaseModel):
         )
 
     def _run(
-        self, *, output: Literal["text", "json", "sarif"] = "text"
+        self, *, output: Literal["text", "json"] = "text"
     ) -> subprocess.CompletedProcess[str]:
         command = [find_tool("ast-grep"), "scan", "-c", str(self.sgconfig)]
-        if output == "sarif":
-            command.extend(["--format", "sarif"])
-        elif output == "json":
+        if output == "json":
             command.append("--json=stream")
         if self.files is None:
             command.extend(["--no-ignore", "hidden"])
@@ -96,9 +79,7 @@ class AstGrepScan(BaseModel):
             run_tool(command=[*command, "--", *batch], root=self.root)
             for batch in batches
         ]
-        return self._merge_batches(
-            command=command, completed=completed, sarif=output == "sarif"
-        )
+        return self._merge_batches(command=command, completed=completed)
 
     def run_text(self) -> TextScanResult:
         completed = self._run(output="text")
@@ -110,11 +91,3 @@ class AstGrepScan(BaseModel):
 
     def run_json(self) -> ScanOutcome:
         return parse_json_stream(self._run(output="json"))
-
-    def run_sarif(self) -> SarifScanResult:
-        completed = self._run(output="sarif")
-        return SarifScanResult(
-            outcome=parse_sarif(completed),
-            document=completed.stdout,
-            stderr=completed.stderr,
-        )

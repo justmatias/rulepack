@@ -18,7 +18,7 @@ def test_config_command_reports_sources_when_run_from_a_subfolder(
     settings = description["settings"]
     assert completed.returncode == 0, completed.stderr
     assert "rules" not in description
-    assert settings["scan.exclude"] == {"value": ["generated/**"], "source": "file"}
+    assert settings["scan.exclude"] == ["generated/**"]
 
 
 def test_command_exits_with_message_when_config_is_invalid(
@@ -43,8 +43,7 @@ def test_config_command_shows_a_path_source_relative_to_the_repo_when_inside_it(
     completed = run_rulepack("config", "--json", working_directory=git_repository)
 
     assert json.loads(completed.stdout)["settings"]["sources"] == {
-        "value": {"team": {"path": "packs/team"}},
-        "source": "file",
+        "team": {"path": "packs/team"},
     }
 
 
@@ -105,13 +104,13 @@ def test_config_reports_ambiguous_origin_when_an_ignored_rule_shares_an_active_i
 
 
 @pytest.mark.usefixtures("_write_scan_exclude_config")
-def test_config_prints_each_value_with_its_source_when_json_is_not_set(
+def test_config_prints_each_value_when_json_is_not_set(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_rulepack("config", working_directory=git_repository)
 
     assert completed.returncode == 0, completed.stderr
-    assert 'scan.exclude = ["generated/**"]  # file' in completed.stdout.splitlines()
+    assert 'scan.exclude = ["generated/**"]' in completed.stdout.splitlines()
     assert "# Rules" not in completed.stdout
 
 
@@ -240,7 +239,4 @@ def test_config_command_shows_packs_as_source_slash_pack_when_packs_are_selected
     completed = run_rulepack("config", "--json", working_directory=git_repository)
 
     assert completed.returncode == 0, completed.stderr
-    assert json.loads(completed.stdout)["settings"]["packs"] == {
-        "value": ["team/python-core"],
-        "source": "file",
-    }
+    assert json.loads(completed.stdout)["settings"]["packs"] == ["team/python-core"]
