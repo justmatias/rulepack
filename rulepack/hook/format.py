@@ -1,4 +1,4 @@
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -7,6 +7,7 @@ from pydantic import Field
 from rulepack.config import StrictModel
 from rulepack.engine import Finding
 from rulepack.lint import StepResult
+from rulepack.utils import collapse_text
 
 from .policy import SEVERITY_RANK, rank_finding_severity
 
@@ -108,12 +109,6 @@ class FindingGroup(StrictModel):
         while limit > 1 and len(self.render(limit)) > remaining:
             limit -= 1
         return max(limit, 1)
-
-
-def collapse_text(text: str) -> str:
-    """Replace non-printable characters and runs of whitespace with single spaces."""
-    printable = "".join(char if char.isprintable() else " " for char in text)
-    return " ".join(printable.split())
 
 
 def truncate_text(text: str, *, limit: int) -> str:
@@ -256,14 +251,18 @@ def _collect_omitted_findings(groups: list[FindingGroup]) -> dict[str, list[Find
     return dict(omitted)
 
 
+def _plural(count: int, singular: str) -> str:
+    return f"{count} {singular if count == 1 else f'{singular}s'}"
+
+
 def _format_omission_footer(
     *,
     errors: int = 0,
-    groups: list[FindingGroup] | None = None,
+    groups: Iterable[FindingGroup] = (),
     notes: int = 0,
     command: str,
 ) -> str:
-    hidden_groups = groups or []
+    hidden_groups = list(groups)
     findings = sum(group.total_locations for group in hidden_groups)
     finding_errors = sum(
         group.total_locations
@@ -272,15 +271,14 @@ def _format_omission_footer(
     )
     parts = []
     if errors:
-        parts.append(f"{errors} more {'error' if errors == 1 else 'errors'}")
+        parts.append(f"{_plural(errors, 'more error')}")
     if findings:
-        detail = f"{findings} more {'finding' if findings == 1 else 'findings'}"
+        detail = _plural(findings, "more finding")
         if finding_errors:
-            noun = "error" if finding_errors == 1 else "errors"
-            detail += f" ({finding_errors} {noun})"
+            detail += f" ({_plural(finding_errors, 'error')})"
         parts.append(detail)
     if notes:
-        parts.append(f"{notes} {'note' if notes == 1 else 'notes'}")
+        parts.append(_plural(notes, "note"))
     prefix = f"... {', '.join(parts)} omitted." if parts else "... details truncated."
     return f"{prefix} Run `{command}` at each project root."
 
@@ -320,11 +318,15 @@ class FindingsFormatter(StrictModel):
         groups: list[FindingGroup],
         note_lines: list[str],
     ) -> FindingsReport:
+        pending_errors = deque(error_lines)
+        pending_groups = deque(groups)
+        pending_notes = deque(note_lines)
+
         def footer() -> str:
             return _format_omission_footer(
-                errors=len(error_lines),
-                groups=groups,
-                notes=len(note_lines),
+                errors=len(pending_errors),
+                groups=pending_groups,
+                notes=len(pending_notes),
                 command=self.retrieval_command,
             )
 
@@ -345,21 +347,26 @@ class FindingsFormatter(StrictModel):
             remaining -= len(line) + 1
             return True
 
-        while error_lines and append(error_lines[0]):
-            error_lines = error_lines[1:]
-        while groups and not error_lines:
-            group = groups[0]
+        while pending_errors and append(pending_errors[0]):
+            pending_errors.popleft()
+        while pending_groups and not pending_errors:
+            group = pending_groups[0]
             limit = group.fit(remaining)
             if not append(group.render(limit), fallback=group.prefix):
                 break
+            pending_groups.popleft()
             if limit < len(group.tokens):
-                rest = group.model_copy(update={"tokens": group.tokens[limit:]})
-                groups = [rest, *groups[1:]]
+                pending_groups.appendleft(
+                    group.model_copy(update={"tokens": group.tokens[limit:]})
+                )
                 break
-            groups = groups[1:]
-        while note_lines and not (error_lines or groups) and append(note_lines[0]):
-            note_lines = note_lines[1:]
+        while (
+            pending_notes
+            and not (pending_errors or pending_groups)
+            and append(pending_notes[0])
+        ):
+            pending_notes.popleft()
         return FindingsReport(
             lines=[*lines, truncate_text(footer(), limit=self.char_budget)],
-            omitted=_collect_omitted_findings(groups),
+            omitted=_collect_omitted_findings(list(pending_groups)),
         )

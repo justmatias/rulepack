@@ -3,7 +3,8 @@ from pathlib import Path
 import pytest
 
 from rulepack.config import ConfigError, resolve_config
-from rulepack.lint import LintError, LintRun, run_lint_scan
+from rulepack.engine import EMPTY_SARIF_DOCUMENT
+from rulepack.lint import LintError, LintRun, ScanSelection, run_lint_scan
 
 
 @pytest.mark.usefixtures("_write_stale_sarif_report", "_interrupt_scan_engine")
@@ -48,6 +49,29 @@ def test_lint_scan_keeps_the_project_config_when_it_is_the_report_destination(
         run_lint_scan(run)
 
     assert config_file.read_bytes() == original
+
+
+def test_lint_scan_keeps_a_selected_sarif_file_when_it_is_the_report_destination(
+    lint_sandbox: Path,
+) -> None:
+    report = lint_sandbox / "report.json"
+    report.write_text(EMPTY_SARIF_DOCUMENT, encoding="utf-8")
+    (lint_sandbox / "lint" / "rules" / "json-rule.yml").write_text(
+        "id: check-json\nlanguage: json\nseverity: warning\n"
+        "message: found\nrule:\n  pattern: '\"2.1.0\"'\n",
+        encoding="utf-8",
+    )
+    original = report.read_bytes()
+    run = LintRun(
+        config=resolve_config(start=lint_sandbox),
+        selection=ScanSelection(files=[report]),
+        sarif_path=report,
+    )
+
+    with pytest.raises(LintError, match="is a selected file"):
+        run_lint_scan(run)
+
+    assert report.read_bytes() == original
 
 
 @pytest.mark.usefixtures("_patch_tool_directories")

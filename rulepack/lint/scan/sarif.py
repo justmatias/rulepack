@@ -13,7 +13,6 @@ from rulepack.engine import (
     write_sarif_report,
 )
 from rulepack.lint.models import LintError, StepResult
-from rulepack.lint.selection import ScanSelection
 from rulepack.utils import write_to_stream
 
 from .models import LintRun
@@ -42,19 +41,27 @@ def finish_sarif_scan(result: SarifScanResult, sarif_path: Path) -> StepResult:
     return judge_scan(outcome)
 
 
-def validate_sarif_destination(
+def validate_sarif_not_selected(destination: Path, files: list[Path] | None) -> None:
+    """Refuse a SARIF destination that matches one of the selected input files."""
+    target = destination.resolve()
+    if any(target == path.resolve() for path in files or []):
+        raise LintError(f"SARIF destination '{destination}' is a selected file")
+
+
+def prepare_sarif_destination(
     *, destination: Path, run: LintRun, user_rules: Path | None
 ) -> None:
-    """Refuse a SARIF destination that would replace or add to the lint inputs."""
+    """Validate static inputs and remove a stale report before packs load.
+
+    The selected-file check waits until after rule-language filtering.
+    """
     config = run.config
     target = destination.resolve()
-    input_files = {
-        "a selected file": run.selection.files or [],
-        "the project config": [config.file] if config.file else [],
-        "the lock file": [config.lock_file],
-    }
-    for description, paths in input_files.items():
-        if any(target == path.resolve() for path in paths):
+    for description, path in (
+        ("the project config", config.file),
+        ("the lock file", config.lock_file),
+    ):
+        if path is not None and target == path.resolve():
             raise LintError(f"SARIF destination '{destination}' is {description}")
     rule_folders = [
         config.checks_dir,
@@ -71,29 +78,14 @@ def validate_sarif_destination(
                 f"SARIF destination '{destination}' is inside the rule folder "
                 f"'{folder}'"
             )
-    if not target.is_file():
-        return
-    try:
-        SarifLog.model_validate_json(target.read_bytes())
-    except ValidationError as error:
-        raise LintError(
-            f"SARIF destination '{destination}' exists and is not a SARIF report"
-        ) from error
-
-
-def prepare_sarif_destination(
-    *, destination: Path, run: LintRun, user_rules: Path | None
-) -> None:
-    """Validate static inputs and remove a stale report before packs load.
-
-    The selected-file check waits until after rule-language filtering.
-    """
-    validate_sarif_destination(
-        destination=destination,
-        run=run.model_copy(update={"selection": ScanSelection()}),
-        user_rules=user_rules,
-    )
-    if destination.resolve() not in (run.selection.files or []):
+    if target.is_file():
+        try:
+            SarifLog.model_validate_json(target.read_bytes())
+        except ValidationError as error:
+            raise LintError(
+                f"SARIF destination '{destination}' exists and is not a SARIF report"
+            ) from error
+    if target not in (run.selection.files or []):
         remove_stale_sarif_report(destination)
 
 

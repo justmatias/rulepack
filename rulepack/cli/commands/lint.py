@@ -60,27 +60,6 @@ SarifPath = Annotated[
 ]
 
 
-def build_run(
-    *,
-    changed: bool,
-    files: list[Path] | None,
-    base_ref: str | None,
-    output: OutputFormat,
-    sarif_path: Path | None,
-) -> LintRun:
-    """Resolve the config and select the files the arguments ask to scan."""
-    with measure_phase("config"):
-        config = resolve_config()
-    return LintRun(
-        config=config,
-        selection=select_scan(
-            config=config, files=files, changed=changed, base_ref=base_ref
-        ),
-        output=output,
-        sarif_path=sarif_path,
-    )
-
-
 def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint flag
     *,
     changed: Changed = False,
@@ -107,10 +86,13 @@ def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint 
             "--sarif can't be combined with --json", param_hint="--sarif"
         )
     try:
-        run = build_run(
-            changed=changed,
-            files=files,
-            base_ref=base_ref,
+        with measure_phase("config"):
+            config = resolve_config()
+        run = LintRun(
+            config=config,
+            selection=select_scan(
+                config=config, files=files, changed=changed, base_ref=base_ref
+            ),
             output=output,
             sarif_path=sarif,
         )

@@ -1,6 +1,7 @@
 import json
 import logging
 import sys
+from collections.abc import Callable
 from typing import Annotated
 
 import typer
@@ -64,18 +65,9 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
             )
 
 
-def parse_pack_argument(value: str) -> PackReference:
-    """`SOURCE/PACK`: reuse the pack reference's Pydantic validation."""
+def _parse_argument[T](parser: Callable[[str], T], value: str) -> T:
     try:
-        return PackReference.parse(value)
-    except ValueError as error:
-        raise typer.BadParameter(str(error)) from error
-
-
-def parse_source_argument(value: str) -> SourceArgument:
-    """`NAME=URL@REF`: reuse the source argument's Pydantic validation."""
-    try:
-        return SourceArgument.parse(value)
+        return parser(value)
     except ValueError as error:
         raise typer.BadParameter(str(error)) from error
 
@@ -142,8 +134,8 @@ def add(
     source: SourceOption = None,
 ) -> None:
     """Select packs and lock their sources."""
-    references = [parse_pack_argument(value) for value in packs or []]
-    arguments = [parse_source_argument(value) for value in source or []]
+    references = [_parse_argument(PackReference.parse, value) for value in packs or []]
+    arguments = [_parse_argument(SourceArgument.parse, value) for value in source or []]
     if not (references or arguments):
         raise typer.BadParameter("specify at least one pack or --source")
     config = resolve_config()
@@ -159,5 +151,5 @@ def remove(
     packs: Annotated[list[str], typer.Argument(metavar="SOURCE/PACK")],
 ) -> None:
     """Deselect packs and drop unused sources."""
-    references = [parse_pack_argument(value) for value in packs]
+    references = [_parse_argument(PackReference.parse, value) for value in packs]
     remove_packs(resolve_config(), references)

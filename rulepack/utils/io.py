@@ -6,6 +6,12 @@ from typing import TextIO
 from uuid import uuid4
 
 
+def collapse_text(text: str) -> str:
+    """Replace non-printable characters and runs of whitespace with single spaces."""
+    printable = "".join(char if char.isprintable() else " " for char in text)
+    return " ".join(printable.split())
+
+
 def locate_cache_root() -> Path:
     """The user's own rulepack folder for pack sources and hook state."""
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")

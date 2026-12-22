@@ -21,7 +21,7 @@ from .sarif import (
     finish_sarif_scan,
     prepare_sarif_destination,
     remove_stale_sarif_report,
-    validate_sarif_destination,
+    validate_sarif_not_selected,
 )
 from .verdict import judge_scan
 
@@ -91,10 +91,8 @@ def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult
             update={"sgconfig": opened.path, "selection": selection}
         )
         if filtered_run.sarif_path is not None:
-            validate_sarif_destination(
-                destination=filtered_run.sarif_path,
-                run=filtered_run,
-                user_rules=user_rules,
+            validate_sarif_not_selected(
+                filtered_run.sarif_path, filtered_run.selection.files
             )
             if filtered_run.sarif_path.resolve() in (run.selection.files or []):
                 remove_stale_sarif_report(filtered_run.sarif_path)
