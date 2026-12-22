@@ -4,7 +4,6 @@ import tempfile
 from collections.abc import Generator
 from pathlib import Path
 
-import yaml
 from pydantic import Field
 
 from rulepack.config import ResolvedConfig, StrictModel
@@ -16,6 +15,8 @@ from rulepack.packs import (
 from rulepack.sgconfig import (
     RuleDocument,
     Sgconfig,
+    dump_yaml,
+    dump_yaml_all,
     list_rule_yaml,
     load_checks_root,
     read_rule_documents,
@@ -51,7 +52,7 @@ class OpenedSgconfig(StrictModel):
 
 def render_pack_checks(selection: RuleSelection) -> list[str]:
     return [
-        yaml.safe_dump(selection.build_pack_check_body(check_id))
+        dump_yaml(selection.build_pack_check_body(check_id))
         for check_id in sorted(selection.selected)
     ]
 
@@ -120,7 +121,7 @@ def plan_sgconfig(
         rule_files["rules"] = render_pack_checks(selection)
     if user_rules is not None:
         rule_files["user-rules"] = [
-            yaml.safe_dump_all(document.body for document in documents)
+            dump_yaml_all(document.body for document in documents)
             for documents in selection.user_checks
         ]
     return SgconfigPlan(

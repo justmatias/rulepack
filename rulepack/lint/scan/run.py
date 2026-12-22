@@ -54,11 +54,40 @@ def run_scan_step(run: LintRun) -> StepResult:
     return step
 
 
+def run_inspected_json_scan(run: LintRun) -> StepResult:
+    """Scan targeted files once with `--inspect entity` and `--json=stream`."""
+    files = run.selection.files
+    if files is not None and not files:
+        return StepResult(ok=True, skipped="no changed files to scan")
+    sgconfig = run.sgconfig
+    if sgconfig is None:
+        return StepResult(ok=True, skipped=f"no local checks in {CHECKS_DIR_NAME}/")
+    assert files is not None
+    relative_files = [os.path.relpath(path, run.config.root) for path in files]
+    scan = AstGrepScan(
+        root=run.config.root,
+        sgconfig=sgconfig,
+        files=relative_files,
+    )
+    with measure_phase("engine"):
+        outcome, inspected = scan.run_json_inspected()
+        if isinstance(inspected, set):
+            kept = [
+                path
+                for path, relative in zip(files, relative_files, strict=True)
+                if Path(relative) in inspected
+            ]
+            if not kept:
+                return StepResult(ok=True, skipped="no changed files to scan")
+        return judge_scan(outcome)
+
+
 def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult:
     """Open the merged ast-grep config for `run` and execute its scan step."""
     with open_lint_sgconfig(config=run.config, user_rules=user_rules) as opened:
         selection = run.selection
-        if selection.files is not None:
+        combined = run.json_output and selection.files is not None
+        if not combined and selection.files is not None:
             selection = ScanSelection(
                 files=keep_scanned_files(
                     sgconfig=opened.path, root=run.config.root, files=selection.files
@@ -69,6 +98,8 @@ def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult
         )
         logger.info("lint: running scan")
         try:
+            if combined:
+                return run_inspected_json_scan(filtered_run)
             return run_scan_step(filtered_run)
         except (LintError, ConfigError, ToolNotFoundError) as error:
             logger.error("lint: scan: %s", error)

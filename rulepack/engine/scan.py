@@ -5,7 +5,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .findings import accepts_scan_exit, parse_json_stream
-from .outcome import ScanOutcome, TextScanResult
+from .inspection import parse_file_inspection, strip_inspect_lines
+from .outcome import EngineError, ScanOutcome, TextScanResult
 from .process import find_tool, run_tool
 
 # Windows fails a process launch past ~32k command-line characters (WinError 206).
@@ -61,9 +62,14 @@ class AstGrepScan(BaseModel):
         )
 
     def _run(
-        self, *, output: Literal["text", "json"] = "text"
+        self,
+        *,
+        output: Literal["text", "json"] = "text",
+        inspect: bool = False,
     ) -> subprocess.CompletedProcess[str]:
         command = [find_tool("ast-grep"), "scan", "-c", str(self.sgconfig)]
+        if inspect:
+            command.extend(["--inspect", "entity"])
         if output == "json":
             command.append("--json=stream")
         if self.files is None:
@@ -91,3 +97,17 @@ class AstGrepScan(BaseModel):
 
     def run_json(self) -> ScanOutcome:
         return parse_json_stream(self._run(output="json"))
+
+    def run_json_inspected(self) -> tuple[ScanOutcome, set[Path] | EngineError]:
+        """Run one `--inspect entity --json=stream` scan and parse both outputs."""
+        completed = self._run(output="json", inspect=True)
+        files = parse_file_inspection(completed)
+        outcome = parse_json_stream(
+            subprocess.CompletedProcess(
+                args=completed.args,
+                returncode=completed.returncode,
+                stdout=completed.stdout,
+                stderr=strip_inspect_lines(completed.stderr),
+            )
+        )
+        return outcome, files
