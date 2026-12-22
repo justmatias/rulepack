@@ -24,14 +24,16 @@ def display_value(value: object, root: Path) -> object:
 
 
 def _flatten_settings(
-    model: StrictModel, *, root: Path, prefix: str = ""
+    *, model: StrictModel, root: Path, prefix: str = ""
 ) -> dict[str, object]:
     dumped = model.model_dump()
     settings: dict[str, object] = {}
     for name, value in model:
         key = f"{prefix}{name}"
         if isinstance(value, StrictModel):
-            settings.update(_flatten_settings(value, root=root, prefix=f"{key}."))
+            settings.update(
+                _flatten_settings(model=value, root=root, prefix=f"{key}.")
+            )
         else:
             settings[key] = display_value(dumped[name], root)
     return settings
@@ -41,5 +43,5 @@ def describe_config(config: ResolvedConfig) -> ConfigDescription:
     return ConfigDescription(
         file=str(config.file) if config.file else None,
         root=str(config.root),
-        settings=_flatten_settings(config.values, root=config.root),
+        settings=_flatten_settings(model=config.values, root=config.root),
     )

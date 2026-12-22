@@ -7,7 +7,7 @@ import pytest
 from .helpers import read_pin, read_selection_files
 
 
-def test_upgrade_moves_branch_pin_to_newest_commit(
+def test_upgrade_moves_branch_pin_when_remote_has_newer_commit(
     *,
     consumer: Path,
     publish_tag: Callable[[str], str],
