@@ -93,7 +93,11 @@ def test_source_lint_fails_naming_the_side_when_one_side_is_missing(
     )
 
 
-@pytest.mark.usefixtures("_split_examples_across_nested_files")
+@pytest.mark.usefixtures(
+    "_add_unlisted_check",
+    "_mark_unlisted_check_private",
+    "_split_examples_across_nested_files",
+)
 def test_source_lint_passes_when_examples_are_split_across_nested_files(
     lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
 ) -> None:
@@ -102,7 +106,7 @@ def test_source_lint_passes_when_examples_are_split_across_nested_files(
     assert (exit_code, result["findings"]) == (0, [])
 
 
-@pytest.mark.usefixtures("_mark_unlisted_check_private")
+@pytest.mark.usefixtures("_add_unlisted_check", "_mark_unlisted_check_private")
 def test_source_lint_passes_when_only_a_private_check_has_no_tests(
     lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
 ) -> None:

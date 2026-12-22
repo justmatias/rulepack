@@ -50,10 +50,7 @@ def _add_unlisted_check(source_work: Path) -> None:
 
 
 @pytest.fixture
-def _mark_unlisted_check_private(
-    _add_unlisted_check: None,  # pylint: disable=unused-argument  # the check exists first
-    source_work: Path,
-) -> None:
+def _mark_unlisted_check_private(source_work: Path) -> None:
     write_source(
         root=source_work,
         packs={"python-core": ["sample-error"]},
@@ -79,10 +76,7 @@ def _remove_invalid_examples(request: pytest.FixtureRequest, source_work: Path) 
 
 
 @pytest.fixture
-def _split_examples_across_nested_files(
-    _mark_unlisted_check_private: None,  # pylint: disable=unused-argument  # sample-warning is a private check
-    source_work: Path,
-) -> None:
+def _split_examples_across_nested_files(source_work: Path) -> None:
     """sample-error's valid case in one file, its invalid case in another's second document."""
     tests = source_work / "lint" / "rule-tests"
     (tests / "sample-error-test.yml").unlink()
