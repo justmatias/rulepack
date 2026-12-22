@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.50.0 (2026-12-22)
+
+### Features
+
+- **cli**: Improve plain-text pack list and upgrade output
+  ([#600](https://github.com/justmatias/rulepack/pull/600),
+  [`8e7c91b`](https://github.com/justmatias/rulepack/commit/8e7c91b50c0a22e3048741a805907a6de49266d5))
+
+
 ## v0.49.2 (2026-12-22)
 
 ### Bug Fixes
