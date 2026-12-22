@@ -19,7 +19,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack packs upgrade [--dry-run] [SOURCE ...]` | Moves the named git sources (default: all) to their newest version and prints the rule changes as a Markdown list ([details](#upgrading-sources)). With `--dry-run`, writes nothing and starts the output with `Dry run, nothing written:`. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
 | `rulepack config [--rules] [--json]` | Prints the resolved config and where each value comes from. If `--rules` cannot launch ast-grep, the command exits with code 2 and writes the error to stderr. Stdout stays empty. |
-| `rulepack hook post-edit [--notes] [--min-severity LEVEL]`, `rulepack hook stop [--notes] [--min-severity LEVEL]` | Agent hooks (below). |
+| `rulepack hook post-edit [--min-severity LEVEL]`, `rulepack hook stop [--min-severity LEVEL]` | Agent hooks (below). |
 | `rulepack hook doctor` | Checks the agent hook setup without running any hook. Exits 0 when no check fails, 1 when one does and 2 for a usage error ([troubleshooting](/agent-hooks/#troubleshooting)). |
 
 Add `--rules` to see the rules resolved for project lint. Each entry shows the
@@ -169,7 +169,7 @@ For Claude Code and Codex, when a completed scan returns findings meeting the ev
 
 For a Cursor payload, `post-edit` exits 0 and returns `additional_context` JSON on stdout. `stop` exits 0 and returns `followup_message` JSON on stdout, which Cursor submits as the next user message. `conversation_id` is the session key when `session_id` is absent. Wire `post-edit` to `postToolUse` with a matcher for file edits. `afterFileEdit` has no response the agent reads, so `post-edit` skips the scan there and `stop` reports the findings.
 
-Findings are [grouped by project, file, rule and message](/agent-hooks/), prioritized by engine errors and severity, and bounded to 600 characters for `post-edit` and 1600 characters for `stop`. When output is omitted or truncated, the report names the `rulepack lint` command (with `--personal-rules` when personal rules exist) to retrieve full details. `--notes` adds one bounded rule author note per rule ID when budget allows.
+Findings are [grouped by project, file, rule and message](/agent-hooks/), prioritized by engine errors and severity, and bounded to 600 characters for `post-edit` and 1600 characters for `stop`. When output is omitted or truncated, the report names the `rulepack lint` command (with `--personal-rules` when personal rules exist) to retrieve full details.
 
 If either hook times out or cannot run lint (for example, because of an invalid payload or missing pack), it warns on stderr and exits 0 when it has nothing to report. All projects in a `post-edit` run share the same start time. If a later project fails, the hook stops scanning, warns on stderr that the scan is incomplete, and prints any new findings or diagnostics from completed projects. When it prints those results, Claude Code and Codex exit 2. Cursor exits 0 and does not show that stderr warning to the agent. A locked commit missing from the cache is fetched within the fixed 10-second hook budget. Keep the agent's hook timeout above 10 seconds.
 

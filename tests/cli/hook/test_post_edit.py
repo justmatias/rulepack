@@ -89,27 +89,7 @@ def test_post_edit_omits_timing_phases_when_timings_are_unset(
 @pytest.mark.usefixtures(
     "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
 )
-def test_post_edit_shows_one_capped_note_when_notes_are_requested(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    result = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        notes=True,
-        min_severity="warning",
-        tool_input={"file_path": "target.py"},
-    )
-
-    assert result.returncode == 2
-    assert [line for line in result.stderr.splitlines() if " note: " in line] == [
-        "sample-warning note: Use logging " + "x" * 228
-    ]
-
-
-@pytest.mark.usefixtures(
-    "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
-)
-def test_post_edit_omits_notes_when_notes_are_not_requested(
+def test_post_edit_omits_notes_when_rule_has_a_note(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     result = run_hook(
@@ -378,7 +358,7 @@ def test_post_edit_is_silent_when_the_file_is_outside_the_workspace(
 def test_post_edit_skips_root_file_when_globstar_matches_zero_directories(
     run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    result = run_post_edit("generated.py", notes=True)
+    result = run_post_edit("generated.py")
 
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
@@ -390,7 +370,6 @@ def test_post_edit_reports_nested_file_when_single_star_excludes_direct_children
     result = run_hook(
         repository=lint_sandbox,
         event="post-edit",
-        notes=True,
         min_severity="warning",
         tool_input={"file_path": "src/sub/bad.py"},
     )
@@ -504,7 +483,6 @@ def test_post_edit_reports_completed_project_once_when_second_project_fails(
     assert first.returncode == 2
     assert first.stderr.count("target.py sample-warning:") == 1
     assert "Lines 1:1-1:9, 1:11-1:19." in first.stderr
-    assert first.stderr.count("sample-warning note:") == 1
     assert "scan incomplete" in first.stderr
 
     repeated = run_two_project_patch(failing=True)

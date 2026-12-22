@@ -42,14 +42,6 @@ class FindingsReport(StrictModel):
     )
 
 
-class LocationToken(StrictModel):
-    """One rendered location, such as `5`, `1-10` or `2:7-2:15`."""
-
-    text: str = Field(description="The rendered location.")
-    locations: int = Field(description="Distinct locations the token covers.")
-    findings: list[Finding] = Field(description="Findings at those locations.")
-
-
 class FindingGroup(StrictModel):
     """Findings grouped by project, file, rule and normalized message."""
 
@@ -61,53 +53,9 @@ class FindingGroup(StrictModel):
     severity_rank: int = Field(
         description="Lowest policy rank in the group appears first."
     )
-    prefix: str = Field(description="Path, rule, message and location label.")
-    tokens: list[LocationToken] = Field(description="Sorted location tokens.")
-
-    @staticmethod
-    def compact_locations(locations: list[list[Finding]]) -> list[LocationToken]:
-        """Merge consecutive lines only when a line number identifies one range."""
-        starts = Counter(items[0].line for items in locations)
-        tokens: list[LocationToken] = []
-        previous = None
-        for items in locations:
-            finding = items[0]
-            line = finding.line
-            simple = starts[line] == 1 and finding.end_line in (None, line)
-            if simple and previous == line - 1:
-                run = tokens[-1]
-                run.text = f"{run.findings[0].line}-{line}"
-                run.locations += 1
-                run.findings.extend(items)
-            else:
-                text = str(line) if simple else _format_precise_location(finding)
-                tokens.append(LocationToken(text=text, locations=1, findings=items))
-            previous = line if simple else None
-        return tokens
-
-    @property
-    def total_locations(self) -> int:
-        return sum(token.locations for token in self.tokens)
-
-    def render(self, limit: int | None = None) -> str:
-        shown = self.tokens[:limit]
-        hidden = self.total_locations - sum(token.locations for token in shown)
-        locations = ", ".join(token.text for token in shown)
-        suffix = f" (+{hidden} more)" if hidden else ""
-        return f"{self.prefix} {locations}{suffix}."
-
-    def fit(self, remaining: int) -> int:
-        """How many location tokens fit in `remaining` characters, at least one."""
-        length = len(self.prefix)
-        limit = 0
-        for token in self.tokens:
-            length += len(token.text) + 2
-            if length > remaining:
-                break
-            limit += 1
-        while limit > 1 and len(self.render(limit)) > remaining:
-            limit -= 1
-        return max(limit, 1)
+    line: str = Field(description="Rendered diagnostic line for this group.")
+    locations: int = Field(description="Distinct locations in this group.")
+    findings: list[Finding] = Field(description="Findings in this group.")
 
 
 def collapse_text(text: str) -> str:
@@ -157,6 +105,25 @@ def _format_precise_location(finding: Finding) -> str:
     return str(finding.line)
 
 
+def _compact_locations(locations: list[list[Finding]]) -> str:
+    """Merge consecutive lines only when a line number identifies one range."""
+    starts = Counter(items[0].line for items in locations)
+    tokens: list[tuple[int, str]] = []
+    previous = None
+    for items in locations:
+        finding = items[0]
+        line = finding.line
+        simple = starts[line] == 1 and finding.end_line in (None, line)
+        if simple and previous == line - 1:
+            start_line = tokens[-1][0]
+            tokens[-1] = (start_line, f"{start_line}-{line}")
+        else:
+            text = str(line) if simple else _format_precise_location(finding)
+            tokens.append((line, text))
+        previous = line if simple else None
+    return ", ".join(text for _, text in tokens)
+
+
 def _collect_engine_errors(failed_scans: list[ProjectScan]) -> tuple[list[str], bool]:
     errors: list[str] = []
     truncated = False
@@ -175,7 +142,7 @@ def _collect_engine_errors(failed_scans: list[ProjectScan]) -> tuple[list[str], 
     return errors, truncated
 
 
-def _format_prefix(
+def _format_group_line(
     *, project: str, file: str, rule: str, message: str, locations: list[list[Finding]]
 ) -> str:
     path = f"{project}/{file}" if project and project != "." else file
@@ -185,7 +152,8 @@ def _format_prefix(
     first = locations[0][0]
     single = len(locations) == 1 and first.end_line in (None, first.line)
     label = "Line" if single else "Lines"
-    return f"{path} {rule}: {text} {label}" if text else f"{path} {rule}: {label}"
+    prefix = f"{path} {rule}: {text} {label}" if text else f"{path} {rule}: {label}"
+    return f"{prefix} {_compact_locations(locations)}."
 
 
 def build_group_key(finding: Finding) -> tuple[str, str]:
@@ -221,38 +189,25 @@ def _collect_finding_groups(
                 project=project,
                 is_fallback=is_fallback_file,
                 severity_rank=min(rank_finding_severity(item) for item in findings),
-                prefix=_format_prefix(
+                line=_format_group_line(
                     project=project,
                     file=file,
                     rule=rule,
                     message=message,
                     locations=locations,
                 ),
-                tokens=FindingGroup.compact_locations(locations),
+                locations=len(locations),
+                findings=[item for items in locations for item in items],
             )
         )
     groups.sort(key=lambda group: (group.is_fallback, group.severity_rank))
     return groups, truncated
 
 
-def _collect_rule_notes(failed_scans: list[ProjectScan]) -> list[str]:
-    notes: dict[str, tuple[int, str]] = {}
-    all_findings = (
-        finding for entry in failed_scans for finding in entry.scan.findings
-    )
-    for finding in all_findings:
-        if finding.rule and finding.note:
-            candidate = (rank_finding_severity(finding), finding.note)
-            notes[finding.rule] = min(notes.get(finding.rule, candidate), candidate)
-    ordered = sorted(notes, key=lambda rule: (notes[rule][0], rule))
-    return [f"{rule} note: {notes[rule][1]}" for rule in ordered]
-
-
 def _collect_omitted_findings(groups: list[FindingGroup]) -> dict[str, list[Finding]]:
     omitted: dict[str, list[Finding]] = defaultdict(list)
     for group in groups:
-        for token in group.tokens:
-            omitted[group.project].extend(token.findings)
+        omitted[group.project].extend(group.findings)
     return dict(omitted)
 
 
@@ -260,13 +215,12 @@ def _format_omission_footer(
     *,
     errors: int = 0,
     groups: list[FindingGroup] | None = None,
-    notes: int = 0,
     command: str,
 ) -> str:
     hidden_groups = groups or []
-    findings = sum(group.total_locations for group in hidden_groups)
+    findings = sum(group.locations for group in hidden_groups)
     finding_errors = sum(
-        group.total_locations
+        group.locations
         for group in hidden_groups
         if group.severity_rank == SEVERITY_RANK["error"]
     )
@@ -279,14 +233,11 @@ def _format_omission_footer(
             noun = "error" if finding_errors == 1 else "errors"
             detail += f" ({finding_errors} {noun})"
         parts.append(detail)
-    if notes:
-        parts.append(f"{notes} {'note' if notes == 1 else 'notes'}")
     prefix = f"... {', '.join(parts)} omitted." if parts else "... details truncated."
     return f"{prefix} Run `{command}` at each project root."
 
 
 class FindingsFormatter(StrictModel):
-    include_notes: bool = Field(description="Include rule notes when space permits.")
     char_budget: int = Field(description="Maximum characters in the report.")
     retrieval_command: str = Field(description="Command to recover omitted details.")
 
@@ -297,9 +248,8 @@ class FindingsFormatter(StrictModel):
             return FindingsReport()
         error_lines, errors_truncated = _collect_engine_errors(failed_scans)
         groups, messages_truncated = _collect_finding_groups(failed_scans)
-        note_lines = _collect_rule_notes(failed_scans) if self.include_notes else []
 
-        all_lines = [*error_lines, *(group.render() for group in groups), *note_lines]
+        all_lines = [*error_lines, *(group.line for group in groups)]
         if (
             not errors_truncated
             and not messages_truncated
@@ -307,24 +257,18 @@ class FindingsFormatter(StrictModel):
         ):
             return FindingsReport(lines=all_lines)
 
-        return self._format_within_budget(
-            error_lines=error_lines,
-            groups=groups,
-            note_lines=note_lines,
-        )
+        return self._format_within_budget(error_lines=error_lines, groups=groups)
 
     def _format_within_budget(
         self,
         *,
         error_lines: list[str],
         groups: list[FindingGroup],
-        note_lines: list[str],
     ) -> FindingsReport:
         def footer() -> str:
             return _format_omission_footer(
                 errors=len(error_lines),
                 groups=groups,
-                notes=len(note_lines),
                 command=self.retrieval_command,
             )
 
@@ -335,11 +279,11 @@ class FindingsFormatter(StrictModel):
         remaining = self.char_budget - reserved_footer_length - 1
         lines: list[str] = []
 
-        def append(line: str, *, fallback: str | None = None) -> bool:
+        def append(line: str) -> bool:
             nonlocal remaining
             if len(line) > remaining:
                 if not lines and remaining > 0:
-                    lines.append(truncate_text(fallback or line, limit=remaining))
+                    lines.append(truncate_text(line, limit=remaining))
                 return False
             lines.append(line)
             remaining -= len(line) + 1
@@ -347,18 +291,8 @@ class FindingsFormatter(StrictModel):
 
         while error_lines and append(error_lines[0]):
             error_lines = error_lines[1:]
-        while groups and not error_lines:
-            group = groups[0]
-            limit = group.fit(remaining)
-            if not append(group.render(limit), fallback=group.prefix):
-                break
-            if limit < len(group.tokens):
-                rest = group.model_copy(update={"tokens": group.tokens[limit:]})
-                groups = [rest, *groups[1:]]
-                break
+        while groups and not error_lines and append(groups[0].line):
             groups = groups[1:]
-        while note_lines and not (error_lines or groups) and append(note_lines[0]):
-            note_lines = note_lines[1:]
         return FindingsReport(
             lines=[*lines, truncate_text(footer(), limit=self.char_budget)],
             omitted=_collect_omitted_findings(groups),

@@ -21,7 +21,6 @@ from .helpers import RETRIEVAL_COMMAND, render_findings
 def test_is_silent_when_all_scans_pass() -> None:
     assert (
         FindingsFormatter(
-            include_notes=True,
             char_budget=STOP_CHAR_BUDGET,
             retrieval_command=RETRIEVAL_COMMAND,
         )
@@ -213,7 +212,6 @@ def test_separates_projects_when_file_paths_collide(
 
     lines = (
         FindingsFormatter(
-            include_notes=False,
             char_budget=STOP_CHAR_BUDGET,
             retrieval_command=RETRIEVAL_COMMAND,
         )
@@ -234,7 +232,6 @@ def test_recovery_names_each_project_root_when_a_project_is_omitted(
 ) -> None:
     scan = StepResult(ok=False, findings=[print_finding_factory.build()])
     report = FindingsFormatter(
-        include_notes=False,
         char_budget=180,
         retrieval_command=RETRIEVAL_COMMAND,
     ).format([
@@ -316,9 +313,9 @@ def test_keeps_sparse_locations_when_only_message_is_capped(
         print_finding_factory.build(line=line, message="x" * 200, note="Fix this")
         for line in range(1, 20, 2)
     ]
-    lines = render_findings(findings=findings, notes=True).lines
+    lines = render_findings(findings=findings).lines
     assert lines[0].endswith("Lines 1, 3, 5, 7, 9, 11, 13, 15, 17, 19.")
-    assert lines[1] == "no-print note: Fix this"
+    assert not any("note:" in line for line in lines)
 
 
 def test_skips_warnings_when_an_error_does_not_fit(
@@ -348,50 +345,6 @@ def test_skips_findings_when_engine_errors_are_omitted(
     assert "1 more error, 1 more finding" in lines[1]
 
 
-def test_budgets_notes_when_remaining_space_is_limited(
-    print_finding_factory: type[PrintFindingFactory],
-) -> None:
-    findings = [
-        print_finding_factory.build(
-            rule="warn-rule", severity="warning", note="Warning note " + "w" * 120
-        ),
-        print_finding_factory.build(
-            rule="err-rule", severity="error", note="Error note " + "e" * 120
-        ),
-        print_finding_factory.build(rule="no-note-rule", severity="info", note=None),
-    ]
-
-    lines = render_findings(
-        findings=findings, notes=True, budget=460, command="rulepack lint --changed"
-    ).lines
-
-    rendered = "\n".join(lines)
-    assert len(rendered) <= 460
-    assert any(line.startswith("err-rule note:") for line in lines)
-    assert not any(line.startswith("warn-rule note:") for line in lines)
-    assert "1 note omitted." in lines[-1]
-
-
-def test_omits_notes_when_findings_are_omitted(
-    print_finding_factory: type[PrintFindingFactory],
-) -> None:
-    findings = [
-        print_finding_factory.build(
-            file=f"src/file_{index}.py",
-            rule=f"rule-{index}",
-            severity="warning",
-            note="Helpful note",
-        )
-        for index in range(12)
-    ]
-
-    lines = render_findings(findings=findings, notes=True, budget=300).lines
-
-    assert len("\n".join(lines)) <= 300
-    assert not any(" note: " in line for line in lines)
-    assert "notes omitted." in lines[-1]
-
-
 def test_counts_errors_when_only_one_fits() -> None:
     tight = render_findings(
         messages=["alpha " + "a" * 80, "beta " + "b" * 80, "gamma " + "c" * 80],
@@ -414,12 +367,12 @@ def test_clips_footer_when_no_entry_fits() -> None:
     assert tiny[0].endswith("...")
 
 
-def test_hides_partial_locations_when_the_first_range_cannot_fit(
+def test_clips_first_group_and_omits_all_its_findings_when_it_exceeds_budget(
     print_finding_factory: type[PrintFindingFactory],
 ) -> None:
     findings = [print_finding_factory.build(line=line) for line in range(10, 110, 2)]
     report = render_findings(findings=findings, budget=153)
-    assert "Lines 10" not in report.lines[0]
+    assert report.lines[0].endswith("...")
     assert report.omitted[""] == findings
 
 
@@ -465,35 +418,6 @@ def test_preserves_special_characters_when_truncated(
     assert len(diagnostic_text) <= POST_EDIT_CHAR_BUDGET
     assert 'Avoid "\u00e9\U0001f600" and \\ backslashes and control chars.' in lines[0]
     assert "omitted." in lines[-1]
-
-
-def test_lists_omitted_findings_when_locations_are_trimmed(
-    print_finding_factory: type[PrintFindingFactory],
-) -> None:
-    findings = [
-        print_finding_factory.build(line=line * 2, severity="error")
-        for line in range(1, 50)
-    ]
-
-    report = FindingsFormatter(
-        include_notes=False,
-        char_budget=200,
-        retrieval_command=RETRIEVAL_COMMAND,
-    ).format([ProjectScan(project="api", scan=StepResult(ok=False, findings=findings))])
-
-    assert len("\n".join(report.lines)) <= 200
-    assert "(+" in report.lines[0]
-    shown = {
-        int(token)
-        for token in report.lines[0].split("Lines ")[1].split(" (")[0].split(", ")
-    }
-    omitted = report.omitted["api"]
-    assert omitted
-    assert {finding.line for finding in omitted} == {f.line for f in findings} - shown
-    assert (
-        f"{len(omitted)} more findings ({len(omitted)} errors) omitted."
-        in report.lines[-1]
-    )
 
 
 def test_truncate_text_fills_with_dots_when_limit_leaves_no_room() -> None:
