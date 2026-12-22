@@ -4,6 +4,7 @@ import json
 import sqlite3
 from collections import Counter, defaultdict
 from collections.abc import Generator, Iterator
+from operator import attrgetter
 from pathlib import Path
 from typing import Self
 
@@ -80,30 +81,22 @@ class SessionState(BaseModel):
             for path, counts in self.files.items()
             if scanned_files is not None and path not in scanned_files
         }
-        occurrences: dict[str, list[Occurrence]] = {}
-        new_findings: list[Finding] = []
+        occurrences: dict[str, list[Occurrence]] = defaultdict(list)
         for path, matches in sorted(grouped.items()):
-            path_occurrences: list[Occurrence] = []
-            for key, finding, reported in match_occurrences(
+            for occurrence in match_occurrences(
                 path=root / path, findings=matches, previous=self.files.get(path, {})
             ):
-                if not reported:
-                    if min_severity and not meets_severity(
-                        finding, min_severity=min_severity
-                    ):
-                        continue
-                    new_findings.append(finding)
-                path_occurrences.append(
-                    Occurrence(finding=finding, key=key, reported=reported)
-                )
-            if path_occurrences:
-                occurrences[path] = path_occurrences
+                if (
+                    occurrence.reported
+                    or min_severity is None
+                    or meets_severity(occurrence.finding, min_severity=min_severity)
+                ):
+                    occurrences[path].append(occurrence)
 
         return ReconciledFindings(
             unscanned_files=unscanned_files,
             occurrences=occurrences,
-            edited_files=list(self.edited_files),
-            new_findings=new_findings,
+            edited_files=self.edited_files,
         )
 
 
@@ -119,35 +112,39 @@ class ReconciledFindings(BaseModel):
     """Matched occurrences and undelivered findings awaiting formatting."""
 
     unscanned_files: dict[str, dict[str, int]] = Field(
-        default_factory=dict,
         description="Reported finding counts for files outside this scan.",
     )
     occurrences: dict[str, list[Occurrence]] = Field(
-        default_factory=dict,
         description="Ordered occurrences per scanned file path.",
     )
     edited_files: list[str] = Field(
-        default_factory=list,
         description="Normalized relative paths observed in post-edit during this session.",
     )
-    new_findings: list[Finding] = Field(
-        description="Findings not yet delivered in this session."
-    )
+
+    @property
+    def new_findings(self) -> list[Finding]:
+        """Findings not yet delivered in this session."""
+        return [
+            occurrence.finding
+            for path_occurrences in self.occurrences.values()
+            for occurrence in path_occurrences
+            if not occurrence.reported
+        ]
 
     def finalize(self, omitted: list[Finding] | None = None) -> SessionState:
         """Build the next session state without re-reading source files."""
-        omitted_counts = Counter(
-            FindingLocation.from_finding(item) for item in (omitted or ())
+        locate = attrgetter(
+            "file", "rule", "message", "line", "column", "end_line", "end_column"
         )
+        omitted_counts = Counter(locate(item) for item in omitted or ())
         next_files = dict(self.unscanned_files)
         for path, path_occurrences in self.occurrences.items():
             updated: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
             for occurrence in path_occurrences:
-                if not occurrence.reported:
-                    location = FindingLocation.from_finding(occurrence.finding)
-                    if omitted_counts[location] > 0:
-                        omitted_counts[location] -= 1
-                        continue
+                location = locate(occurrence.finding)
+                if not occurrence.reported and omitted_counts[location] > 0:
+                    omitted_counts[location] -= 1
+                    continue
                 updated[build_group_key(occurrence.finding)][occurrence.key] += 1
             if updated:
                 next_files[path] = {
@@ -157,24 +154,8 @@ class ReconciledFindings(BaseModel):
                 }
         return SessionState(
             files=dict(list(next_files.items())[-MAX_TRACKED_FILES:]),
-            edited_files=list(self.edited_files),
+            edited_files=self.edited_files,
         )
-
-
-class FindingLocation(BaseModel, frozen=True):
-    """Location key for matching omitted findings against new occurrences."""
-
-    file: str | None = Field(description="Reported file path.")
-    rule: str | None = Field(description="Rule identifier.")
-    message: str | None = Field(description="Finding message.")
-    line: int = Field(description="Start line.")
-    column: int | None = Field(description="Start column.")
-    end_line: int | None = Field(description="End line.")
-    end_column: int | None = Field(description="End column.")
-
-    @classmethod
-    def from_finding(cls, finding: Finding) -> Self:
-        return cls.model_validate(finding, from_attributes=True)
 
 
 def normalize_file_key(path: str | Path, *, root: Path) -> str:
@@ -200,7 +181,7 @@ def compute_finding_key(finding: Finding, lines: list[str]) -> str:
 
 def match_occurrences(
     *, path: Path, findings: list[Finding], previous: dict[str, int]
-) -> Iterator[tuple[str, Finding, bool]]:
+) -> Iterator[Occurrence]:
     """Match unchanged locations first, then allow remaining copies to shift."""
     lines: list[str] = []
     with contextlib.suppress(OSError):
@@ -214,7 +195,7 @@ def match_occurrences(
     ]
     for key, finding in sorted(matches, key=lambda item: item[0] not in previous):
         identity = key.partition(":")[0]
-        yield key, finding, remaining[identity] > 0
+        yield Occurrence(finding=finding, key=key, reported=remaining[identity] > 0)
         remaining[identity] -= 1
 
 

@@ -39,25 +39,21 @@ class HookSession(ProjectScan):
     def path(self) -> Path:
         return find_session_state_path(root=self.root, session=self.session)
 
-    def reconcile(
-        self, state: SessionState, findings: list[Finding]
-    ) -> ReconciledFindings:
-        base = state.with_edited_files(self.scan.files) if self.record_edited else state
-        return base.reconcile(
-            findings=findings,
+    def prepare(self) -> "PreparedDelivery":
+        state = SessionState.load(self.path)
+        if self.record_edited:
+            state = state.with_edited_files(self.scan.files)
+        result = state.reconcile(
+            findings=self.scan.findings,
             root=self.root,
             scanned_files=self.scan.files,
             min_severity=self.threshold,
         )
-
-    def prepare(self) -> "PreparedDelivery":
-        state = SessionState.load(self.path)
-        result = self.reconcile(state, self.scan.findings)
         return PreparedDelivery(
             project=self.project,
             scan=StepResult(ok=not result.new_findings, findings=result.new_findings),
             priority_files=set(result.edited_files),
-            session=self,
+            state_path=self.path,
             reconciled=result,
         )
 
@@ -87,10 +83,10 @@ class HookSession(ProjectScan):
 
 
 class PreparedDelivery(ProjectScan):
-    session: HookSession = Field(description="Session holding the complete scan.")
+    state_path: Path = Field(description="File storing the session's history.")
     reconciled: ReconciledFindings = Field(
         description="Reconciled occurrences awaiting formatting."
     )
 
     def record(self, omitted: list[Finding]) -> None:
-        self.reconciled.finalize(omitted).save(self.session.path)
+        self.reconciled.finalize(omitted).save(self.state_path)
