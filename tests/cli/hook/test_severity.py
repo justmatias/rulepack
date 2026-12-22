@@ -15,7 +15,7 @@ from .helpers import QUIET
 def test_post_edit_reports_only_errors_when_file_has_mixed_severities(
     run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    result = run_post_edit(notes=True)
+    result = run_post_edit()
 
     assert result.returncode == 2
     assert "sample-error" in result.stderr

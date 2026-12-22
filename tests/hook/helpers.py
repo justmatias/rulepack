@@ -19,13 +19,11 @@ def render_findings(
     *,
     findings: list[Finding] | None = None,
     messages: list[str] | None = None,
-    notes: bool = False,
     budget: int = STOP_CHAR_BUDGET,
     command: str = RETRIEVAL_COMMAND,
 ) -> FindingsReport:
     scan = StepResult(ok=False, findings=findings or [], messages=messages or [])
     return FindingsFormatter(
-        include_notes=notes,
         char_budget=budget,
         retrieval_command=command,
     ).format([ProjectScan(scan=scan)])

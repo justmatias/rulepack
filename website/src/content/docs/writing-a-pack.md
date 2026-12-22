@@ -44,7 +44,7 @@ Put in checks:
 - Rules that must hold in pre-commit and CI, not only in an agent session.
 - Anything you would otherwise repeat in review.
 
-Don't repeat a rule in instructions once a check enforces it. Put the reason in the check's `note` instead. Hooks show it with [`--notes`](/agent-hooks/), and `rulepack lint --json` includes it on each finding, so an agent reads the explanation only when it breaks the rule.
+Don't repeat a rule in instructions once a check enforces it. Put the reason in the check's `note` instead. `rulepack lint --json` includes it on each finding, so an agent reads the explanation only when it needs it.
 
 ### Worked example
 

@@ -28,7 +28,6 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 
-NotesOption = Annotated[bool, typer.Option("--notes", help="Show bounded rule notes.")]
 MinSeverityOption = Annotated[
     Severity | None,
     typer.Option(
@@ -40,7 +39,6 @@ MinSeverityOption = Annotated[
 def _deliver(
     *,
     event: Literal["post-edit", "stop"],
-    notes: bool,
     min_severity: Severity | None,
 ) -> None:
     # Harnesses show the hook's stderr to the agent, so keep lint's info logs out.
@@ -49,7 +47,6 @@ def _deliver(
     runner = HookRunner(
         started=started,
         min_severity=min_severity,
-        include_notes=notes,
         event=event,
     )
     scans: list[ProjectScan] = []
@@ -82,21 +79,19 @@ def _deliver(
 @app.command("post-edit")
 def post_edit(
     *,
-    notes: NotesOption = False,
     min_severity: MinSeverityOption = None,
 ) -> None:
     """Scan the files the agent just edited."""
-    _deliver(event="post-edit", notes=notes, min_severity=min_severity)
+    _deliver(event="post-edit", min_severity=min_severity)
 
 
 @app.command("stop")
 def stop(
     *,
-    notes: NotesOption = False,
     min_severity: MinSeverityOption = None,
 ) -> None:
     """Scan the changed files when the agent finishes its turn."""
-    _deliver(event="stop", notes=notes, min_severity=min_severity)
+    _deliver(event="stop", min_severity=min_severity)
 
 
 @app.command("doctor")

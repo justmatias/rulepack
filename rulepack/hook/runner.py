@@ -91,9 +91,6 @@ class HookRunner(BaseModel):
         default=None,
         description="The --min-severity flag; unset uses the event's default.",
     )
-    include_notes: bool = Field(
-        default=False, description="Show rule notes in the report."
-    )
     event: str = Field(description="Hook operation requested by the CLI.")
 
     def scan(self, payload: HookInput) -> Iterator[ProjectScan]:
@@ -111,7 +108,6 @@ class HookRunner(BaseModel):
         if self.event == "stop":
             command += " --changed"
         formatter = FindingsFormatter(
-            include_notes=self.include_notes,
             char_budget=STOP_CHAR_BUDGET
             if self.event == "stop"
             else POST_EDIT_CHAR_BUDGET,

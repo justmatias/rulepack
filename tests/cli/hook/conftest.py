@@ -65,11 +65,10 @@ def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
         *,
         repository: Path,
         event: str,
-        notes: bool = False,
         min_severity: str | None = None,
         **payload: object,
     ) -> subprocess.CompletedProcess[str]:
-        arguments = ["--notes"] if notes else []
+        arguments: list[str] = []
         if min_severity is not None:
             arguments.extend(["--min-severity", min_severity])
         return subprocess.run(
@@ -115,13 +114,10 @@ def run_hook_with_short_budget(
 def run_post_edit(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> Callable[..., subprocess.CompletedProcess[str]]:
-    def run(
-        file_path: str = "target.py", *, notes: bool = False
-    ) -> subprocess.CompletedProcess[str]:
+    def run(file_path: str = "target.py") -> subprocess.CompletedProcess[str]:
         return run_hook(
             repository=lint_sandbox,
             event="post-edit",
-            notes=notes,
             tool_input={"file_path": file_path},
         )
 
@@ -312,7 +308,6 @@ def run_two_project_patch(
         return run_hook(
             repository=lint_sandbox,
             event="post-edit",
-            notes=True,
             min_severity="warning",
             session_id="partial",
             tool_name="apply_patch",
