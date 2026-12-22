@@ -131,12 +131,12 @@ class ReconciledFindings(BaseModel):
             if not occurrence.reported
         ]
 
-    def finalize(self, omitted: list[Finding] | None = None) -> SessionState:
+    def finalize(self, omitted: list[Finding]) -> SessionState:
         """Build the next session state without re-reading source files."""
         locate = attrgetter(
             "file", "rule", "message", "line", "column", "end_line", "end_column"
         )
-        omitted_counts = Counter(locate(item) for item in omitted or ())
+        omitted_counts = Counter(locate(item) for item in omitted)
         next_files = dict(self.unscanned_files)
         for path, path_occurrences in self.occurrences.items():
             updated: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)

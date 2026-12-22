@@ -61,7 +61,7 @@ def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
             findings=findings,
             scanned_files=files,
         )
-        state = result.finalize(omitted)
+        state = result.finalize(omitted or [])
         return result
 
     return run
