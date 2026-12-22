@@ -1,24 +1,73 @@
 :root {
   --sl-font: "Geist", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --sl-font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --sl-color-accent-low: #382c62;
-  --sl-color-accent: #9371ef;
-  --sl-color-accent-high: #c0aaff;
+  --sl-text-h1: clamp(1.75rem, 2.5vw, 2.15rem);
+  --sl-text-h2: clamp(1.3rem, 1.8vw, 1.5rem);
+  --sl-text-h3: 1.15rem;
+
+  /* Dusk Rose — Dark */
+  --sl-color-bg: #121014;
+  --sl-color-bg-nav: #17141a;
+  --sl-color-bg-sidebar: #151218;
+  --sl-color-bg-inline-code: #211d26;
+  --sl-color-hairline-light: rgba(248, 243, 245, 0.10);
+  --sl-color-hairline: rgba(248, 243, 245, 0.08);
+  --sl-color-text: #f8f3f5;
+  --sl-color-text-accent: #e4a3b5;
+  --sl-color-accent-low: #2b1f27;
+  --sl-color-accent: #c97f96;
+  --sl-color-accent-high: #f0bfd0;
 }
+
 :root[data-theme='light'] {
-  --sl-color-accent-low: #eee8ff;
-  --sl-color-accent: #6236bc;
-  --sl-color-accent-high: #41207e;
+  /* Dusk Rose — Light */
+  --sl-color-bg: #faf6f5;
+  --sl-color-bg-nav: #ffffff;
+  --sl-color-bg-sidebar: #f4eeec;
+  --sl-color-bg-inline-code: #efe7e5;
+  --sl-color-hairline-light: rgba(31, 25, 28, 0.10);
+  --sl-color-hairline: rgba(31, 25, 28, 0.08);
+  --sl-color-text: #1f191c;
+  --sl-color-text-accent: #9c435f;
+  --sl-color-accent-low: #f7e6ec;
+  --sl-color-accent: #9c435f;
+  --sl-color-accent-high: #6b293e;
 }
+
 .site-title {
-  letter-spacing: -0.05em;
+  letter-spacing: -0.045em;
   font-weight: 750;
   gap: 0.65rem;
 }
+
 .site-title img {
   border-radius: 7px;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sl-color-accent-high) 28%, transparent);
+  box-shadow: 0 0 0 1px var(--sl-color-hairline-light);
 }
+
 header.header {
-  border-bottom: 1px solid color-mix(in srgb, var(--sl-color-accent-high) 18%, var(--sl-color-hairline));
+  border-bottom: 1px solid var(--sl-color-hairline-light);
+}
+
+.sl-markdown-content details {
+  border: 1px solid var(--sl-color-hairline-light);
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  background: var(--sl-color-bg-nav);
+  transition: border-color 180ms ease;
+}
+
+.sl-markdown-content details:hover {
+  border-color: var(--sl-color-accent);
+}
+
+.sl-markdown-content details summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--sl-color-text);
+}
+
+.expressive-code pre[data-language="text"] code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
