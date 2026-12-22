@@ -4,10 +4,12 @@ import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
+from typing import cast
 
 from rulepack.config import ConfigError
 from rulepack.utils import (
     Settings,
+    limit_timeout,
     locate_cache_root,
     move_into_place,
 )
@@ -26,13 +28,14 @@ def run_git(
     timeout: float | None = None,
     source: str | None = None,
 ) -> bytes:
+    effective_timeout = limit_timeout(timeout)
     try:
-        completed = run_git_process(*arguments, cwd=cwd, timeout=timeout)
+        completed = run_git_process(*arguments, cwd=cwd, timeout=effective_timeout)
     except subprocess.TimeoutExpired as error:
         target = f" for {source}" if source is not None else ""
         raise ConfigError(
             f"git {' '.join(arguments)} failed{target}: "
-            f"timed out after {error.timeout:g}s"
+            f"timed out after {cast(float, effective_timeout):g}s"
         ) from error
     except OSError as error:
         target = f" for {source}" if source is not None else ""
