@@ -7,7 +7,7 @@ Add the following hooks to the `repos` list in `.pre-commit-config.yaml`. pre-co
 ```yaml
 repos:
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.49.0
+    rev: v0.49.1
     hooks:
       - id: rulepack-lint    # ast-grep scan of the staged files; warnings fail too
 ```

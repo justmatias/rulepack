@@ -2,6 +2,35 @@
 
 <!-- version list -->
 
+## v0.49.1 (2026-12-22)
+
+### Bug Fixes
+
+- **engine**: Batch large file selections under the argv limit
+  ([#596](https://github.com/justmatias/rulepack/pull/596),
+  [`6f90383`](https://github.com/justmatias/rulepack/commit/6f90383037fe96850172592a3e0aceec73e6ad46))
+
+### Refactoring
+
+- **engine**: Model ast-grep scan as AstGrepScan class
+  ([#596](https://github.com/justmatias/rulepack/pull/596),
+  [`6f90383`](https://github.com/justmatias/rulepack/commit/6f90383037fe96850172592a3e0aceec73e6ad46))
+
+- **engine**: Split run into process, scan, and inspection
+  ([#596](https://github.com/justmatias/rulepack/pull/596),
+  [`6f90383`](https://github.com/justmatias/rulepack/commit/6f90383037fe96850172592a3e0aceec73e6ad46))
+
+### Testing
+
+- **engine**: Move batching test helpers into fixtures
+  ([#596](https://github.com/justmatias/rulepack/pull/596),
+  [`6f90383`](https://github.com/justmatias/rulepack/commit/6f90383037fe96850172592a3e0aceec73e6ad46))
+
+- **hook**: Verify config and pack freshness
+  ([#597](https://github.com/justmatias/rulepack/pull/597),
+  [`786ed47`](https://github.com/justmatias/rulepack/commit/786ed4743842eb676419a4e1a1cc13d1d2d548e5))
+
+
 ## v0.49.0 (2026-12-21)
 
 ### Bug Fixes
