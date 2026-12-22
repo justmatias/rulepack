@@ -15,7 +15,7 @@ See the [lint reference](/reference/#rulepack-lint) for file selection, exit cod
 
 ## Test the checks
 
-Run [local rule tests](/own-checks/#test-it) with ast-grep. Pack authors can also run [`rulepack packs validate`](/reference/#rulepack-packs-validate) before publishing. Consumers only need `rulepack lint`.
+Run [local rule tests](/own-checks/#test-it) with `rulepack test`. Pack authors can also run [`rulepack packs validate`](/reference/#rulepack-packs-validate) before publishing. Consumers only need `rulepack lint`.
 
 ## Check agent edits
 

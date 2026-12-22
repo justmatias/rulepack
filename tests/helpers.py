@@ -126,13 +126,6 @@ def read_head_commit(repository: Path) -> str:
     return run_git(repository, "rev-parse", "HEAD").strip()
 
 
-def write_failing_pack_source(root: Path) -> None:
-    write_source(root=root, packs={"python-core": ["sample-error"]})
-    (root / "lint" / "rule-tests" / "sample-error-test.yml").write_text(
-        INVERTED_SAMPLE_ERROR_TEST, encoding="utf-8"
-    )
-
-
 def write_local_rule_and_nested_test(repository: Path) -> Path:
     rules = repository / "lint" / "rules"
     nested_tests = repository / "lint" / "rule-tests" / "nested"

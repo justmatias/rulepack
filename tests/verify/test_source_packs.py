@@ -93,11 +93,7 @@ def test_source_lint_fails_naming_the_side_when_one_side_is_missing(
     )
 
 
-@pytest.mark.usefixtures(
-    "_add_unlisted_check",
-    "_mark_unlisted_check_private",
-    "_split_examples_across_nested_files",
-)
+@pytest.mark.usefixtures("_split_examples_across_nested_files")
 def test_source_lint_passes_when_examples_are_split_across_nested_files(
     lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
 ) -> None:
@@ -106,7 +102,7 @@ def test_source_lint_passes_when_examples_are_split_across_nested_files(
     assert (exit_code, result["findings"]) == (0, [])
 
 
-@pytest.mark.usefixtures("_add_unlisted_check", "_mark_unlisted_check_private")
+@pytest.mark.usefixtures("_mark_unlisted_check_private")
 def test_source_lint_passes_when_only_a_private_check_has_no_tests(
     lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
 ) -> None:
@@ -199,14 +195,41 @@ def test_validate_uses_explicit_sgconfig_when_present(
     source_work: Path,
     lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
 ) -> None:
+    custom_tests = source_work / "lint" / "custom-tests"
+    custom_tests.mkdir()
+    (custom_tests / "sample-error-test.yml").write_text(
+        INVERTED_SAMPLE_ERROR_TEST, encoding="utf-8"
+    )
     (source_work / "lint" / "sgconfig.yml").write_text(
-        "ruleDirs: [rules]\ntestConfigs:\n  - testDir: rule-tests\n",
+        "ruleDirs: [rules]\ntestConfigs:\n  - testDir: custom-tests\n",
         encoding="utf-8",
     )
 
     exit_code, result = lint_source_packs()
 
-    assert (exit_code, result["findings"]) == (0, [])
+    assert (exit_code, result["ok"]) == (1, False)
+    assert "sample-error" in result["findings"][0]
+
+
+def test_validate_fails_when_severity_off_rule_has_inverted_examples(
+    source_work: Path,
+    lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
+) -> None:
+    rule_file = source_work / "lint" / "rules" / "sample-error.yml"
+    rule_file.write_text(
+        rule_file.read_text(encoding="utf-8").replace(
+            "severity: error", "severity: off"
+        ),
+        encoding="utf-8",
+    )
+    (source_work / "lint" / "rule-tests" / "sample-error-test.yml").write_text(
+        INVERTED_SAMPLE_ERROR_TEST, encoding="utf-8"
+    )
+
+    exit_code, result = lint_source_packs()
+
+    assert (exit_code, result["ok"]) == (1, False)
+    assert "sample-error" in result["findings"][0]
 
 
 def test_validate_passes_when_manifest_has_only_empty_packs_and_no_tests(

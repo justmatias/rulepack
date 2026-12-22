@@ -5,7 +5,7 @@ from typing import Annotated
 
 import typer
 
-from rulepack.cli.report import report_results
+from rulepack.cli.report import JsonOutput, report_results
 from rulepack.config import ConfigError, PackReference, resolve_config
 from rulepack.lint import OutputFormat, StepResult
 from rulepack.packs import (
@@ -29,10 +29,6 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 
-JsonOutput = Annotated[
-    bool,
-    typer.Option("--json", help="Print {step: {ok, skipped, findings}} as JSON."),
-]
 DryRun = Annotated[
     bool, typer.Option("--dry-run", help="Show rule changes and write nothing.")
 ]

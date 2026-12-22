@@ -34,7 +34,7 @@ Agents write more of the code now, and reviewing it often means repeating the sa
 - **Share and pin checks.** Write checks once in a Git repo or local folder with a `packs.toml`, select them in `.rulepack.toml`, and lock each Git source to an exact commit in `rulepack.lock`.
 - **Scan deterministically.** `rulepack lint` runs ast-grep rules with zero LLM calls on the CLI, in pre-commit, and in CI—supporting `--changed`, explicit file paths, JSON, and SARIF 2.1.0 output.
 - **Catch violations as agents edit.** `rulepack hook post-edit` and `rulepack hook stop` feed findings back to Claude Code, Codex, Cursor, and Antigravity while they work.
-- **Validate a pack before publishing.** Run `rulepack packs validate` in the pack source to check its manifest and that every exported check has valid and invalid rule-test examples (list untested checks in `private` instead).
+- **Validate a pack before publishing.** Run `rulepack packs validate` in the pack source to check its manifest, verify that every exported check has valid and invalid rule-test examples (list untested checks in `private` instead), and run the source's rule tests.
 
 ## Quick start
 

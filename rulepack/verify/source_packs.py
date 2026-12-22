@@ -1,16 +1,11 @@
 from collections.abc import Iterator
 from pathlib import Path
 
-from rulepack.config import CHECKS_DIR_NAME, PackReference
+from rulepack.config import PackReference
 from rulepack.packs import ALL_PACKS, load_source_catalog, resolve_inside
-from rulepack.sgconfig import (
-    RuleDocument,
-    list_rule_yaml,
-    load_checks_root,
-    read_rule_documents,
-)
+from rulepack.sgconfig import RuleDocument, list_rule_yaml, read_rule_documents
 
-from .rule_tests import execute_checks_rule_tests
+from .rule_tests import run_checks_rule_tests
 
 EXAMPLE_SIDES = ("valid", "invalid")
 
@@ -38,16 +33,11 @@ def check_source_packs(root: Path) -> list[str]:
         )
     )
     if not errors:
-        checks_dir = resolve_inside(
-            root=root, relative=Path(CHECKS_DIR_NAME), field_label=CHECKS_DIR_NAME
+        errors.extend(
+            run_checks_rule_tests(
+                checks_root=catalog.discovered.checks_root, root=root
+            ).messages
         )
-        checks_root = load_checks_root(
-            checks_dir=checks_dir,
-            resolve_sgconfig=lambda path: resolve_inside(
-                root=root, relative=path, field_label="sgconfig"
-            ),
-        )
-        errors.extend(execute_checks_rule_tests(checks_root=checks_root, root=root))
     return errors
 
 

@@ -48,6 +48,7 @@ class RuleTestResult(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ok: bool = Field(description="Whether ast-grep test exited cleanly.")
+    returncode: int = Field(description="Process exit code from ast-grep test.")
     stdout: str = Field(description="Raw stdout from ast-grep.")
     stderr: str = Field(description="Raw stderr from ast-grep.")
 

@@ -5,15 +5,23 @@ from pathlib import Path
 
 from rulepack.config import ResolvedConfig
 from rulepack.engine import RuleTestResult, run_rule_tests
-from rulepack.lint import StepResult
+from rulepack.lint import LintError, StepResult
 from rulepack.sgconfig import ChecksRoot, Sgconfig, list_rule_yaml, load_checks_root
 
+AST_GREP_TEST_FAILURE_EXIT = 4
 
-def has_rule_test_files(sgconfig: Sgconfig) -> bool:
-    """Whether any configured test directory contains at least one YAML file."""
+
+def has_configured_test_cases(sgconfig: Sgconfig) -> bool:
+    """Whether test directories are configured and either missing or non-empty.
+
+    A missing configured `testDir` returns True so ast-grep reports the error
+    instead of silently skipping the suite.
+    """
+    directories = sgconfig.list_test_directories()
+    if not directories:
+        return False
     return any(
-        directory.is_dir() and bool(list_rule_yaml(directory))
-        for directory in sgconfig.list_test_directories()
+        not directory.is_dir() or list_rule_yaml(directory) for directory in directories
     )
 
 
@@ -38,24 +46,25 @@ def open_checks_sgconfig(checks_root: ChecksRoot) -> Generator[Path, None, None]
         yield path
 
 
-def execute_checks_rule_tests(*, checks_root: ChecksRoot, root: Path) -> list[str]:
-    """Run ast-grep rule tests for `checks_root`, returning diagnostics on failure."""
-    if checks_root.sgconfig is None or not has_rule_test_files(checks_root.sgconfig):
-        return []
+def run_checks_rule_tests(*, checks_root: ChecksRoot, root: Path) -> StepResult:
+    """Run ast-grep rule tests for `checks_root`, raising LintError on engine errors."""
+    if checks_root.sgconfig is None or not has_configured_test_cases(
+        checks_root.sgconfig
+    ):
+        return StepResult(ok=True, skipped="no local rule tests found")
     with open_checks_sgconfig(checks_root) as sgconfig_path:
         result = run_rule_tests(sgconfig=sgconfig_path, root=root)
     if result.ok:
-        return []
-    return collect_rule_test_diagnostics(result)
+        return StepResult(ok=True)
+    diagnostics = collect_rule_test_diagnostics(result)
+    if result.returncode != AST_GREP_TEST_FAILURE_EXIT:
+        raise LintError("\n".join(diagnostics))
+    return StepResult(ok=False, messages=diagnostics)
 
 
 def run_local_rule_tests(config: ResolvedConfig) -> StepResult:
     """Run only the project's local rule tests, never falling back to dependencies."""
-    checks_root = load_checks_root(checks_dir=config.checks_dir)
-    if checks_root.sgconfig is None or not has_rule_test_files(checks_root.sgconfig):
-        return StepResult(ok=True, skipped="no local rule tests found")
-    with open_checks_sgconfig(checks_root) as sgconfig_path:
-        result = run_rule_tests(sgconfig=sgconfig_path, root=config.root)
-    if result.ok:
-        return StepResult(ok=True)
-    return StepResult(ok=False, messages=collect_rule_test_diagnostics(result))
+    return run_checks_rule_tests(
+        checks_root=load_checks_root(checks_dir=config.checks_dir),
+        root=config.root,
+    )

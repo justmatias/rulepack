@@ -1,27 +1,22 @@
+import io
 import json
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from tests.helpers import (
-    INVERTED_SAMPLE_ERROR_TEST,
-    write_consumer,
-    write_failing_pack_source,
-    write_local_rule_and_nested_test,
-)
+import pytest
+
+from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, write_local_rule_and_nested_test
 
 
+@pytest.mark.usefixtures("_invert_source_examples")
 def test_rulepack_test_passes_when_local_nested_tests_pass_and_pack_fails(
-    tmp_path: Path,
+    path_consumer: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    source = tmp_path / "source"
-    write_failing_pack_source(source)
-    consumer = tmp_path / "consumer"
-    write_consumer(consumer, f'path = "{source.as_posix()}"\n')
-    write_local_rule_and_nested_test(consumer)
+    write_local_rule_and_nested_test(path_consumer)
 
-    completed = run_rulepack("test", "--json", working_directory=consumer)
+    completed = run_rulepack("test", "--json", working_directory=path_consumer)
 
     assert completed.returncode == 0, completed.stderr
     assert json.loads(completed.stdout) == {
@@ -29,16 +24,12 @@ def test_rulepack_test_passes_when_local_nested_tests_pass_and_pack_fails(
     }
 
 
+@pytest.mark.usefixtures("_invert_source_examples")
 def test_rulepack_test_reports_when_no_local_tests_exist_and_ignores_dependencies(
-    tmp_path: Path,
+    path_consumer: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    source = tmp_path / "source"
-    write_failing_pack_source(source)
-    consumer = tmp_path / "consumer"
-    write_consumer(consumer, f'path = "{source.as_posix()}"\n')
-
-    completed = run_rulepack("test", "--json", working_directory=consumer)
+    completed = run_rulepack("test", "--json", working_directory=path_consumer)
 
     assert completed.returncode == 0, completed.stderr
     assert "no local rule tests found" in completed.stderr
@@ -83,16 +74,59 @@ def test_rulepack_test_exits_two_when_config_is_invalid(
     assert "rulepack test:" in completed.stderr
 
 
-def test_consumer_lint_passes_when_dependency_rule_tests_fail(
+def test_rulepack_test_exits_two_when_configured_test_dir_is_missing(
     tmp_path: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    source = tmp_path / "source"
-    write_failing_pack_source(source)
-    consumer = tmp_path / "consumer"
-    write_consumer(consumer, f'path = "{source.as_posix()}"\n')
-    (consumer / "target.py").write_text("x = 1\n", encoding="utf-8")
+    write_local_rule_and_nested_test(tmp_path)
+    (tmp_path / "lint" / "sgconfig.yml").write_text(
+        "ruleDirs: [rules]\ntestConfigs:\n  - testDir: rule-testz\n",
+        encoding="utf-8",
+    )
 
-    completed = run_rulepack("lint", working_directory=consumer)
+    completed = run_rulepack("test", working_directory=tmp_path)
+
+    assert completed.returncode == 2
+    assert "rulepack test:" in completed.stderr
+
+
+def test_rulepack_test_exits_two_when_test_yaml_is_malformed(
+    tmp_path: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    test_file = write_local_rule_and_nested_test(tmp_path)
+    test_file.write_text("id: [\n", encoding="utf-8")
+
+    completed = run_rulepack("test", working_directory=tmp_path)
+
+    assert completed.returncode == 2
+    assert "rulepack test:" in completed.stderr
+
+
+@pytest.mark.usefixtures("_invert_source_examples")
+def test_consumer_lint_passes_when_dependency_rule_tests_fail(
+    path_consumer: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    (path_consumer / "target.py").write_text("x = 1\n", encoding="utf-8")
+
+    completed = run_rulepack("lint", working_directory=path_consumer)
+
+    assert completed.returncode == 0, completed.stderr
+
+
+@pytest.mark.usefixtures("_invert_source_examples")
+def test_consumer_hook_passes_when_dependency_rule_tests_fail(
+    *,
+    path_consumer: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    (path_consumer / "target.py").write_text("x = 1\n", encoding="utf-8")
+    monkeypatch.setattr(
+        "sys.stdin", io.StringIO(json.dumps({"tool_input": {"file_path": "target.py"}}))
+    )
+
+    completed = run_rulepack("hook", "post-edit", working_directory=path_consumer)
 
     assert completed.returncode == 0, completed.stderr
