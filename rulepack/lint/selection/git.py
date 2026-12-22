@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 
 from rulepack.errors import OperationalError
-from rulepack.utils import limit_timeout
+from rulepack.utils import run_git as run_git_process
 
 
 class ChangedFilesError(OperationalError):
@@ -12,13 +12,7 @@ class ChangedFilesError(OperationalError):
 
 def run_git(root: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
     try:
-        return subprocess.run(
-            ["git", *arguments],
-            cwd=root,
-            capture_output=True,
-            check=False,
-            timeout=limit_timeout(None),
-        )
+        return run_git_process(*arguments, cwd=root)
     except OSError as error:
         raise ChangedFilesError(
             f"failed to run git {' '.join(arguments)}: {error}"

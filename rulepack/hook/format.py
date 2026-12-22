@@ -1,12 +1,12 @@
 from collections import Counter, defaultdict
 from collections.abc import Iterable
-from pathlib import Path
 
 from pydantic import Field
 
 from rulepack.config import StrictModel
 from rulepack.engine import Finding
 from rulepack.lint import StepResult
+from rulepack.utils import collapse_text, truncate_text
 
 from .policy import SEVERITY_RANK, rank_finding_severity
 
@@ -56,28 +56,6 @@ class FindingGroup(StrictModel):
     line: str = Field(description="Rendered diagnostic line for this group.")
     locations: int = Field(description="Distinct locations in this group.")
     findings: list[Finding] = Field(description="Findings in this group.")
-
-
-def collapse_text(text: str) -> str:
-    """Replace non-printable characters and runs of whitespace with single spaces."""
-    printable = "".join(char if char.isprintable() else " " for char in text)
-    return " ".join(printable.split())
-
-
-def truncate_text(text: str, *, limit: int) -> str:
-    """Cap text at `limit` characters, ending with an ellipsis when truncated."""
-    if len(text) <= limit:
-        return text
-    if limit <= 3:
-        return "." * limit
-    return text[: limit - 3].rstrip() + "..."
-
-
-def format_project_label(*, root: Path, workspace: Path) -> str:
-    """A project root relative to its workspace, using POSIX separators."""
-    if root.is_relative_to(workspace):
-        return root.relative_to(workspace).as_posix()
-    return root.as_posix()
 
 
 def _group_by_location(findings: list[Finding]) -> list[list[Finding]]:

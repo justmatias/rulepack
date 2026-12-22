@@ -11,7 +11,11 @@ from pydantic import BaseModel, Field, ValidationError
 
 from rulepack.config import Severity
 from rulepack.engine import Finding
-from rulepack.utils import locate_cache_root, write_text_atomically
+from rulepack.utils import (
+    locate_cache_root,
+    normalize_file_key,
+    write_text_atomically,
+)
 
 from .format import build_group_key
 from .policy import meets_severity
@@ -118,18 +122,6 @@ class ReconciledFindings(BaseModel):
     new_findings: list[Finding] = Field(
         description="Findings not yet delivered in this session."
     )
-
-
-def normalize_file_key(path: str | Path, *, root: Path) -> str:
-    """Normalize a file path to POSIX form relative to `root` when possible."""
-    candidate = Path(path)
-    if candidate.is_absolute():
-        resolved = candidate.resolve()
-        try:
-            return resolved.relative_to(root.resolve()).as_posix()
-        except ValueError:
-            return resolved.as_posix()
-    return candidate.as_posix().replace("\\", "/")
 
 
 def compute_finding_key(finding: Finding, lines: list[str]) -> str:

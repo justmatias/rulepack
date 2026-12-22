@@ -6,7 +6,6 @@ from rulepack.hook import (
     ReconciledFindings,
     SessionState,
     find_session_state_path,
-    normalize_file_key,
     prune_session_states,
 )
 from rulepack.hook.state import (
@@ -114,17 +113,6 @@ def test_reconcile_bounds_state_when_limits_are_exceeded(
         len(scan_session(findings=excess_session_findings).state.files)
         == MAX_TRACKED_FILES
     )
-
-
-def test_normalize_file_key_resolves_paths_when_relative_or_absolute(
-    tmp_path: Path, repo_root: Path
-) -> None:
-    inside = repo_root / "src" / "app.py"
-    outside = tmp_path / "other" / "file.py"
-
-    assert normalize_file_key("src\\app.py", root=repo_root) == "src/app.py"
-    assert normalize_file_key(inside, root=repo_root) == "src/app.py"
-    assert normalize_file_key(outside, root=repo_root) == outside.resolve().as_posix()
 
 
 def test_load_session_state_returns_empty_when_file_is_missing_or_invalid(
