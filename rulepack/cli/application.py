@@ -4,7 +4,7 @@ from typing import Annotated
 
 import typer
 
-from .commands import config, hook, init, lint, packs
+from .commands import config, hook, init, lint, packs, test
 from .errors import OPERATIONAL_ERRORS
 
 logger = logging.getLogger(__name__)
@@ -21,6 +21,7 @@ app.add_typer(hook.app, name="hook")
 app.command("init")(init.scaffold)
 app.command("lint")(lint.scan)
 app.add_typer(packs.app, name="packs")
+app.command("test")(test.run)
 
 
 def print_version(value: bool) -> None:

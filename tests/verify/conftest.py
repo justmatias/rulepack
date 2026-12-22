@@ -79,16 +79,20 @@ def _remove_invalid_examples(request: pytest.FixtureRequest, source_work: Path) 
 
 
 @pytest.fixture
-def _split_examples_across_nested_files(source_work: Path) -> None:
+def _split_examples_across_nested_files(
+    _mark_unlisted_check_private: None,  # pylint: disable=unused-argument  # sample-warning is a private check
+    source_work: Path,
+) -> None:
     """sample-error's valid case in one file, its invalid case in another's second document."""
     tests = source_work / "lint" / "rule-tests"
     (tests / "sample-error-test.yml").unlink()
     (tests / "nested").mkdir()
     (tests / "nested" / "valid.yml").write_text(
-        "id: sample-error\nvalid: ['x = 1']\n", encoding="utf-8"
+        "id: sample-error\nvalid:\n  - 'x = 1'\n", encoding="utf-8"
     )
     (tests / "nested" / "invalid.yml").write_text(
-        "id: private-check\nvalid: ['x = 1']\n---\n"
-        "id: sample-error\ninvalid: ['try: run()\nexcept: pass']\n",
+        "id: sample-warning\nvalid:\n  - 'x = 1'\n---\n"
+        "id: sample-error\ninvalid:\n"
+        "  - |\n    try:\n        run()\n    except:\n        pass\n",
         encoding="utf-8",
     )

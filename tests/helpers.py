@@ -1,9 +1,21 @@
+import shutil
 import subprocess
 from pathlib import Path
 
 SAMPLE_REPOSITORY = Path(__file__).resolve().parent / "fixtures"
 SAMPLE_CHECKS = SAMPLE_REPOSITORY / "lint"
 SAMPLE_ERROR = SAMPLE_REPOSITORY / "invalid" / "sample_error.py"
+INVERTED_SAMPLE_ERROR_TEST = (
+    "id: sample-error\n"
+    "valid:\n"
+    "  - |\n"
+    "    try:\n"
+    "        run()\n"
+    "    except:\n"
+    "        pass\n"
+    "invalid:\n"
+    "  - 'x = 1'\n"
+)
 
 
 def find_git_maintenance_locks_to_ignore(directory: str, names: list[str]) -> set[str]:
@@ -112,3 +124,21 @@ def publish_source(work: Path, bare: Path) -> str:
 
 def read_head_commit(repository: Path) -> str:
     return run_git(repository, "rev-parse", "HEAD").strip()
+
+
+def write_failing_pack_source(root: Path) -> None:
+    write_source(root=root, packs={"python-core": ["sample-error"]})
+    (root / "lint" / "rule-tests" / "sample-error-test.yml").write_text(
+        INVERTED_SAMPLE_ERROR_TEST, encoding="utf-8"
+    )
+
+
+def write_local_rule_and_nested_test(repository: Path) -> Path:
+    rules = repository / "lint" / "rules"
+    nested_tests = repository / "lint" / "rule-tests" / "nested"
+    rules.mkdir(parents=True)
+    nested_tests.mkdir(parents=True)
+    shutil.copy(SAMPLE_CHECKS / "rules" / "sample-error.yml", rules)
+    test_file = nested_tests / "sample-error-test.yml"
+    shutil.copy(SAMPLE_CHECKS / "rule-tests" / "sample-error-test.yml", test_file)
+    return test_file

@@ -42,6 +42,16 @@ class TextScanResult(BaseModel):
     stderr: str = Field(description="Raw stderr from ast-grep.")
 
 
+class RuleTestResult(BaseModel):
+    """The result of running ast-grep rule tests."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ok: bool = Field(description="Whether ast-grep test exited cleanly.")
+    stdout: str = Field(description="Raw stdout from ast-grep.")
+    stderr: str = Field(description="Raw stderr from ast-grep.")
+
+
 class SarifScanResult(BaseModel):
     """The parsed outcome and raw output of a SARIF ast-grep scan."""
 

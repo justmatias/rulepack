@@ -11,9 +11,9 @@ Rule and rule test IDs must be non-empty YAML strings. Quote IDs such as `"0123"
 checks = ["no-bare-except"]
 ```
 
-Put YAML rule tests in `lint/rule-tests/` and match each test's `id` to its check. Run [the local rule tests](/own-checks/#test-it) with ast-grep and `rulepack packs validate` in the source repository to check the manifest.
+Put YAML rule tests in `lint/rule-tests/` and match each test's `id` to its check. Run `rulepack packs validate` in the source repository to check the manifest, verify example coverage and execute the source's rule tests.
 
-`rulepack packs validate` fails for each check a pack lists that has no `valid` or no `invalid` example. Examples count across every test file and YAML document with the check's `id`, so a check's cases can be split across files. Checks listed only in `private` need none, and consumers never run this check. See the [pack source reference](/reference/#pack-sources) for custom paths and private checks.
+`rulepack packs validate` fails for each check a pack lists that has no `valid` or no `invalid` example, and then runs the source's configured rule tests with `ast-grep test --skip-snapshot-tests` using the bundled `ast-grep` executable. Examples count across every test file and YAML document with the check's `id`, including nested files, so a check's cases can be split across files. Checks listed only in `private` need none, and consumers never run this check. See the [pack source reference](/reference/#pack-sources) for custom paths and private checks.
 
 To try the source from a consumer repository, add it to `.rulepack.toml` and select a pack.
 

@@ -9,11 +9,13 @@ from .outcome import (
     EngineError,
     Finding,
     InspectionOutcome,
+    RuleTestResult,
     SarifScanResult,
     ScanOutcome,
     TextScanResult,
 )
 from .process import ToolNotFoundError, find_tool
+from .rule_tests import run_rule_tests
 from .sarif import (
     EMPTY_SARIF_DOCUMENT,
     INVALID_SARIF_MESSAGE,
@@ -31,6 +33,7 @@ __all__ = [
     "EngineError",
     "Finding",
     "InspectionOutcome",
+    "RuleTestResult",
     "SarifLog",
     "SarifScanResult",
     "ScanOutcome",
@@ -43,5 +46,6 @@ __all__ = [
     "parse_sarif",
     "run_file_inspection",
     "run_inspection",
+    "run_rule_tests",
     "write_sarif_report",
 ]

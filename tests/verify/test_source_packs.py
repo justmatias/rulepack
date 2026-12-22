@@ -6,6 +6,7 @@ from unittest.mock import patch
 import pytest
 
 from rulepack.verify import source_packs
+from tests.helpers import INVERTED_SAMPLE_ERROR_TEST
 
 
 def test_source_lint_passes_when_every_check_is_listed(
@@ -168,3 +169,50 @@ def test_validate_reports_json_when_yaml_is_malformed(
     assert code == 1
     assert not result["ok"]
     assert "broken.yml" in result["findings"][0]
+
+
+def test_validate_fails_on_inverted_examples_and_passes_when_fixed(
+    source_work: Path,
+    run_rulepack: Callable[..., Any],
+) -> None:
+    test_file = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
+    original = test_file.read_text(encoding="utf-8")
+    test_file.write_text(INVERTED_SAMPLE_ERROR_TEST, encoding="utf-8")
+
+    failed = run_rulepack("packs", "validate", working_directory=source_work)
+
+    assert failed.returncode == 1
+    assert "sample-error" in failed.stderr
+    assert "x = 1" in failed.stderr
+
+    test_file.write_text(original, encoding="utf-8")
+    passed = run_rulepack("packs", "validate", working_directory=source_work)
+
+    assert passed.returncode == 0, passed.stderr
+
+
+def test_validate_uses_explicit_sgconfig_when_present(
+    source_work: Path,
+    lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
+) -> None:
+    (source_work / "lint" / "sgconfig.yml").write_text(
+        "ruleDirs: [rules]\ntestConfigs:\n  - testDir: rule-tests\n",
+        encoding="utf-8",
+    )
+
+    exit_code, result = lint_source_packs()
+
+    assert (exit_code, result["findings"]) == (0, [])
+
+
+def test_validate_passes_when_manifest_has_only_empty_packs_and_no_tests(
+    tmp_path: Path,
+    run_rulepack: Callable[..., Any],
+) -> None:
+    (tmp_path / "packs.toml").write_text(
+        "[packs.empty]\nchecks = []\n", encoding="utf-8"
+    )
+
+    completed = run_rulepack("packs", "validate", working_directory=tmp_path)
+
+    assert completed.returncode == 0, completed.stderr

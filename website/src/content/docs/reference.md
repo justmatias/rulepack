@@ -12,7 +12,8 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack --version` | Prints the installed version and exits. |
 | `rulepack init` | Scaffolds the layout (below). |
 | `rulepack lint` | Scans the repo with the checks (below). |
-| `rulepack packs validate [--json]` | Checks the local pack manifest and optional example coverage. |
+| `rulepack test [--json]` | Runs the project's local ast-grep rule tests (below). |
+| `rulepack packs validate [--json]` | Checks the local pack manifest, example coverage and rule tests. |
 | `rulepack packs add SOURCE/PACK ... [--source NAME=URL@REF]` | Selects one or more packs, builds them as `lint` does and locks the sources. A missing pack, a missing check or a check listed twice fails before anything is written. With only `--source`, lists the supplied sources without writing config or lock files. |
 | `rulepack packs remove SOURCE/PACK ...` | Deselects packs and removes a source and its pin when its last selected pack is removed. |
 | `rulepack packs lock` | Pins every git source in `rulepack.lock` and fetches it. Pins whose `git` and `ref` still match the config are kept; a changed `ref` is re-resolved. |
@@ -67,13 +68,23 @@ Lint runs one step, `scan`: `ast-grep scan` with the repo's checks and the selec
 - **SARIF.** `--sarif FILE` writes ast-grep's native SARIF 2.1.0 report of the scan to `FILE`, from the same single scan: a batched selection merges its per-batch reports into this one report. Any result still fails the scan, at every enabled severity (`hint` and `info` appear as `note`). A skipped scan writes a valid report with no results. Once the configuration resolves and the files are selected, lint removes an old report, and an ast-grep error or invalid output writes none. Lint exits 2 and leaves `FILE` untouched when it is the project's `.rulepack.toml`, its `rulepack.lock`, a file selected explicitly or by `--changed`, a path inside the checks folder or a local pack source, or an existing file that is not a SARIF report. Different spellings of the same path count as the same path. `--sarif` can't be combined with `--json`. URIs are relative to the folder lint runs in. The report contains source snippets of each finding, so treat it like the code.
 - **Tools.** ast-grep comes from the environment rulepack runs in.
 
+### `rulepack test`
+
+```text
+rulepack test [--json]
+```
+
+Runs `ast-grep test --skip-snapshot-tests` on the project's own local rule tests (`lint/rule-tests/` or `testConfigs` in `lint/sgconfig.yml`), including nested test files. It uses the bundled `ast-grep` executable without requiring `ast-grep` on `PATH`, and never loads or falls back to pack dependencies.
+
+When no local rule tests are found, the command reports that none were found and exits 0. It exits 0 when tests pass, 1 when a test fails (printing native ast-grep diagnostics), and 2 for a config or operational error. `--json` returns a `rule-tests` object with `ok`, `skipped` and `findings`.
+
 ### `rulepack packs validate`
 
 ```text
 rulepack packs validate [--json]
 ```
 
-Run this in a pack source. Validation fails if `packs.toml` is missing, a listed check is missing, or a check belongs to neither a pack nor `private`. Each exported check needs both valid and invalid examples. Validation reads the examples without executing them.
+Run this in a pack source. Validation fails if `packs.toml` is missing, a listed check is missing, or a check belongs to neither a pack nor `private`. Each exported check needs both valid and invalid examples (checks listed only in `private` need none). After manifest, coverage and example-presence checks pass, validation runs the source's configured rule tests with `ast-grep test --skip-snapshot-tests` using the bundled `ast-grep` executable, including nested test files.
 
 The command exits 0 on success and 1 on validation failure. `--json` returns a `packs` object with `ok`, `skipped` and `findings`.
 

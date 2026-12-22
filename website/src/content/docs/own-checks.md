@@ -43,20 +43,14 @@ invalid:
   - print("ready")
 ```
 
-Save this ast-grep configuration as `lint/sgconfig.yml` so ast-grep can find the local rules and tests.
-
-```yaml
-ruleDirs: [rules]
-testConfigs:
-  - testDir: rule-tests
-```
-
-With the ast-grep CLI on your PATH, run the local tests and scan the repository.
+Run the local rule tests and scan the repository:
 
 ```bash
-ast-grep test --config lint/sgconfig.yml --skip-snapshot-tests
+rulepack test
 rulepack lint
 ```
+
+`rulepack test` runs `ast-grep test --skip-snapshot-tests` against your local `lint/rule-tests/` (or `testConfigs` in `lint/sgconfig.yml`), including nested test files, using the bundled `ast-grep` executable. It never runs tests from selected pack dependencies.
 
 The scan reports each match with its file and line, and fails at every severity, warnings included:
 
