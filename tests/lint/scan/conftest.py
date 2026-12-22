@@ -15,7 +15,7 @@ def finding_at_each_severity(
 def _interrupt_scan_engine(monkeypatch: pytest.MonkeyPatch) -> None:
     """Stop the scan with Ctrl+C at the moment ast-grep would start."""
 
-    def interrupt(**_arguments: object) -> None:
+    def interrupt(*_args: object, **_arguments: object) -> None:
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("rulepack.engine.scan._run_scan", interrupt)
+    monkeypatch.setattr("rulepack.engine.scan.AstGrepScan._run", interrupt)

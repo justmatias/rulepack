@@ -9,12 +9,11 @@ import pytest
 
 from rulepack.engine import (
     INVALID_SARIF_MESSAGE,
+    AstGrepScan,
     EngineError,
     find_tool,
     parse_file_inspection,
     parse_inspection,
-    run_json_scan,
-    run_sarif_scan,
 )
 
 
@@ -170,9 +169,9 @@ def test_run_json_scan_merges_findings_when_selection_exceeds_argv_budget(
         subprocess.CompletedProcess(["ast-grep"], 1, stream_match_json("b"), ""),
     )
 
-    outcome = run_json_scan(
+    outcome = AstGrepScan(
         root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
-    )
+    ).run_json()
 
     assert batches == [long_file_selection[:2], long_file_selection[2:]]
     assert not isinstance(outcome, EngineError)
@@ -191,9 +190,9 @@ def test_run_json_scan_returns_engine_error_when_a_batch_fails(
         subprocess.CompletedProcess(["ast-grep"], 2, "", "broken rule\n"),
     )
 
-    outcome = run_json_scan(
+    outcome = AstGrepScan(
         root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
-    )
+    ).run_json()
 
     assert outcome == EngineError(messages=["broken rule"])
 
@@ -210,9 +209,9 @@ def test_run_sarif_scan_merges_results_when_selection_exceeds_argv_budget(
         subprocess.CompletedProcess(["ast-grep"], 1, sarif_log_json("b"), ""),
     )
 
-    result = run_sarif_scan(
+    result = AstGrepScan(
         root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
-    )
+    ).run_sarif()
 
     assert not isinstance(result.outcome, EngineError)
     assert [finding.rule for finding in result.outcome] == ["a", "b"]
@@ -231,8 +230,8 @@ def test_run_sarif_scan_returns_engine_error_when_batches_emit_no_sarif(
         subprocess.CompletedProcess(["ast-grep"], 0, "  ", ""),
     )
 
-    result = run_sarif_scan(
+    result = AstGrepScan(
         root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
-    )
+    ).run_sarif()
 
     assert result.outcome == EngineError(messages=[INVALID_SARIF_MESSAGE])
