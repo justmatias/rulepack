@@ -1,6 +1,5 @@
 import time
 from contextlib import nullcontext
-from operator import attrgetter
 from pathlib import Path
 
 from pydantic import Field
@@ -57,10 +56,9 @@ class HookSession(ProjectScan):
         return PreparedDelivery(
             project=self.project,
             scan=StepResult(ok=not result.new_findings, findings=result.new_findings),
-            priority_files=set(result.state.edited_files),
+            priority_files=set(result.edited_files),
             session=self,
-            previous=state,
-            delivered=result.state,
+            reconciled=result,
         )
 
     @classmethod
@@ -90,20 +88,9 @@ class HookSession(ProjectScan):
 
 class PreparedDelivery(ProjectScan):
     session: HookSession = Field(description="Session holding the complete scan.")
-    previous: SessionState = Field(description="History before this report.")
-    delivered: SessionState = Field(description="History if all new findings fit.")
+    reconciled: ReconciledFindings = Field(
+        description="Reconciled occurrences awaiting formatting."
+    )
 
     def record(self, omitted: list[Finding]) -> None:
-        state = self.delivered
-        if omitted:
-            location = attrgetter(
-                "file", "rule", "message", "line", "column", "end_line", "end_column"
-            )
-            hidden = {location(item) for item in omitted}
-            shown = [
-                item
-                for item in self.session.scan.findings
-                if location(item) not in hidden
-            ]
-            state = self.session.reconcile(self.previous, shown).state
-        state.save(self.session.path)
+        self.reconciled.finalize(omitted).save(self.session.path)

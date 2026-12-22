@@ -75,14 +75,15 @@ class SessionState(BaseModel):
         ):
             grouped[normalize_file_key(finding.file or "", root=root)].append(finding)
 
-        next_files = {
+        unscanned_files = {
             path: counts
             for path, counts in self.files.items()
             if scanned_files is not None and path not in scanned_files
         }
+        occurrences: dict[str, list[Occurrence]] = {}
         new_findings: list[Finding] = []
         for path, matches in sorted(grouped.items()):
-            updated: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
+            path_occurrences: list[Occurrence] = []
             for key, finding, reported in match_occurrences(
                 path=root / path, findings=matches, previous=self.files.get(path, {})
             ):
@@ -92,32 +93,88 @@ class SessionState(BaseModel):
                     ):
                         continue
                     new_findings.append(finding)
-                updated[build_group_key(finding)][key] += 1
+                path_occurrences.append(
+                    Occurrence(finding=finding, key=key, reported=reported)
+                )
+            if path_occurrences:
+                occurrences[path] = path_occurrences
+
+        return ReconciledFindings(
+            unscanned_files=unscanned_files,
+            occurrences=occurrences,
+            edited_files=list(self.edited_files),
+            new_findings=new_findings,
+        )
+
+
+class Occurrence(BaseModel):
+    """A matched finding with its source key and prior delivery status."""
+
+    finding: Finding = Field(description="The matched finding.")
+    key: str = Field(description="Source-content key with line number.")
+    reported: bool = Field(description="Whether a matching copy was already reported.")
+
+
+class ReconciledFindings(BaseModel):
+    """Matched occurrences and undelivered findings awaiting formatting."""
+
+    unscanned_files: dict[str, dict[str, int]] = Field(
+        default_factory=dict,
+        description="Reported finding counts for files outside this scan.",
+    )
+    occurrences: dict[str, list[Occurrence]] = Field(
+        default_factory=dict,
+        description="Ordered occurrences per scanned file path.",
+    )
+    edited_files: list[str] = Field(
+        default_factory=list,
+        description="Normalized relative paths observed in post-edit during this session.",
+    )
+    new_findings: list[Finding] = Field(
+        description="Findings not yet delivered in this session."
+    )
+
+    def finalize(self, omitted: list[Finding] | None = None) -> SessionState:
+        """Build the next session state without re-reading source files."""
+        omitted_counts = Counter(
+            FindingLocation.from_finding(item) for item in (omitted or ())
+        )
+        next_files = dict(self.unscanned_files)
+        for path, path_occurrences in self.occurrences.items():
+            updated: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
+            for occurrence in path_occurrences:
+                if not occurrence.reported:
+                    location = FindingLocation.from_finding(occurrence.finding)
+                    if omitted_counts[location] > 0:
+                        omitted_counts[location] -= 1
+                        continue
+                updated[build_group_key(occurrence.finding)][occurrence.key] += 1
             if updated:
                 next_files[path] = {
                     key: count
                     for group in list(updated.values())[-MAX_DISPLAY_GROUPS_PER_FILE:]
                     for key, count in group.items()
                 }
-
-        return ReconciledFindings(
-            state=SessionState(
-                files=dict(list(next_files.items())[-MAX_TRACKED_FILES:]),
-                edited_files=self.edited_files,
-            ),
-            new_findings=new_findings,
+        return SessionState(
+            files=dict(list(next_files.items())[-MAX_TRACKED_FILES:]),
+            edited_files=list(self.edited_files),
         )
 
 
-class ReconciledFindings(BaseModel):
-    """Updated session state and the findings not yet delivered in this session."""
+class FindingLocation(BaseModel, frozen=True):
+    """Location key for matching omitted findings against new occurrences."""
 
-    state: SessionState = Field(
-        description="Updated session state after reconciliation."
-    )
-    new_findings: list[Finding] = Field(
-        description="Findings not yet delivered in this session."
-    )
+    file: str | None = Field(description="Reported file path.")
+    rule: str | None = Field(description="Rule identifier.")
+    message: str | None = Field(description="Finding message.")
+    line: int = Field(description="Start line.")
+    column: int | None = Field(description="Start column.")
+    end_line: int | None = Field(description="End line.")
+    end_column: int | None = Field(description="End column.")
+
+    @classmethod
+    def from_finding(cls, finding: Finding) -> Self:
+        return cls.model_validate(finding, from_attributes=True)
 
 
 def normalize_file_key(path: str | Path, *, root: Path) -> str:

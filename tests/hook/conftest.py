@@ -53,6 +53,7 @@ def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
         *,
         findings: list[Finding],
         files: set[str] | None = None,
+        omitted: list[Finding] | None = None,
     ) -> ReconciledFindings:
         nonlocal state
         result = state.reconcile(
@@ -60,7 +61,7 @@ def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
             findings=findings,
             scanned_files=files,
         )
-        state = result.state
+        state = result.finalize(omitted)
         return result
 
     return run
