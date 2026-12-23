@@ -1,5 +1,6 @@
 import hashlib
 import io
+import os
 import subprocess
 import tarfile
 import tempfile
@@ -17,6 +18,25 @@ from rulepack.utils import (
 
 from .lock import LockEntry
 
+# Git hooks export these, and they override `cwd`: a source command would run on the
+# user's repository. This is `git rev-parse --local-env-vars` without
+# GIT_CONFIG_COUNT and GIT_CONFIG_PARAMETERS, which can hold a source's credentials.
+REPOSITORY_VARIABLES = frozenset({
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_COMMON_DIR",
+    "GIT_CONFIG",
+    "GIT_DIR",
+    "GIT_GRAFT_FILE",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_PREFIX",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_SHALLOW_FILE",
+    "GIT_WORK_TREE",
+})
+
 
 def locate_cache_directory(url: str) -> Path:
     # 16 hex digits keep clone paths under Windows' 260-character limit.
@@ -32,9 +52,18 @@ def run_git(
 ) -> bytes:
     effective_timeout = limit_timeout(timeout)
     target = f" for {source}" if source is not None else ""
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if name not in REPOSITORY_VARIABLES
+    }
     try:
         completed = run_git_process(
-            *arguments, cwd=cwd, timeout=effective_timeout, output_to_files=True
+            *arguments,
+            cwd=cwd,
+            timeout=effective_timeout,
+            env=environment,
+            output_to_files=True,
         )
     except subprocess.TimeoutExpired as error:
         raise ConfigError(

@@ -1,5 +1,6 @@
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 
 from .deadline import limit_timeout
@@ -22,6 +23,7 @@ def run_git_process(
     cwd: Path | None = None,
     timeout: float | None = None,
     stdin: bytes | None = None,
+    env: Mapping[str, str] | None = None,
     output_to_files: bool = False,
 ) -> subprocess.CompletedProcess[bytes]:
     """Run git and capture its output, within the active deadline.
@@ -35,6 +37,7 @@ def run_git_process(
         return subprocess.run(
             command,
             cwd=cwd,
+            env=env,
             input=stdin,
             capture_output=True,
             timeout=timeout,
@@ -47,6 +50,7 @@ def run_git_process(
         completed = subprocess.run(
             command,
             cwd=cwd,
+            env=env,
             input=stdin,
             stdout=stdout_file,
             stderr=stderr_file,

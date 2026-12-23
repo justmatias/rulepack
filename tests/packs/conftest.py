@@ -215,3 +215,34 @@ def _run_git_through_stalled_stub(
             yield process
 
     monkeypatch.setattr(subprocess, "Popen", popen_with_stub)
+
+
+@pytest.fixture
+def hook_repository(tmp_path: Path, source_url: str) -> Path:
+    """A user's repository, with a branch its `origin` does not have."""
+    repository = tmp_path / "hook-repository"
+    run_git(tmp_path, "clone", "--quiet", source_url, str(repository))
+    run_git(repository, "branch", "local-only")
+    run_git(repository, "checkout", "--quiet", "-b", "topic")
+    return repository
+
+
+@pytest.fixture
+def _export_git_dir(hook_repository: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Set `GIT_DIR` as a git hook in a linked worktree does."""
+    monkeypatch.setenv("GIT_DIR", str(hook_repository / ".git"))
+
+
+@pytest.fixture
+def aliased_source_url() -> str:
+    return "rulepack-test://source"
+
+
+@pytest.fixture
+def _rewrite_alias_to_source(
+    *, aliased_source_url: str, source_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Set the `git -c` settings that resolve the alias, through the environment."""
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", f"url.{source_url}.insteadOf")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", aliased_source_url)
