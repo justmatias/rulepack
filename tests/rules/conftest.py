@@ -8,6 +8,7 @@ from rulepack.packs.catalog import discovery
 from rulepack.rules import merged_sgconfig
 from rulepack.sgconfig import Sgconfig
 from rulepack.verify import source_packs
+from tests.helpers import INVERTED_SAMPLE_ERROR_TEST
 
 from .helpers import build_rule_document
 
@@ -45,10 +46,13 @@ def _write_pack_rule_without_id(
     check.write_text(request.param(check.read_text()), encoding="utf-8")
 
 
-@pytest.fixture
-def _break_pack_rule_tests(source_work: Path) -> None:
+@pytest.fixture(
+    params=["id: [unclosed\n", INVERTED_SAMPLE_ERROR_TEST],
+    ids=["malformed", "failing"],
+)
+def _break_pack_rule_tests(request: pytest.FixtureRequest, source_work: Path) -> None:
     test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
-    test.write_text("id: [unclosed\n", encoding="utf-8")
+    test.write_text(request.param, encoding="utf-8")
 
 
 @pytest.fixture(params=[("on", "on"), ('"0123"', "0123"), ('"false"', "false")])

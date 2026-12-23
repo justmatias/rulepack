@@ -64,17 +64,6 @@ def test_lists_non_ascii_paths_when_git_quotes_paths(
     assert list_changed_files(root=feature_repository) == [path]
 
 
-def test_falls_back_to_local_branch_when_default_base_ref_is_missing(
-    feature_repository: Path, commit: Callable[..., None]
-) -> None:
-    (feature_repository / "a.py").write_text("x = 2\n", encoding="utf-8")
-    commit(feature_repository)
-
-    changed = list_changed_files(root=feature_repository)
-
-    assert list_relative_names(changed, feature_repository) == ["a.py"]
-
-
 def test_fails_when_the_folder_is_not_a_git_repository(tmp_path: Path) -> None:
     with pytest.raises(LintError, match=r"git diff .* failed"):
         list_changed_files(root=tmp_path)

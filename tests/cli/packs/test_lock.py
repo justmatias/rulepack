@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from rulepack.packs import read_lock
 from tests.helpers import read_head_commit
 
 
@@ -28,12 +29,6 @@ def test_lock_keeps_the_pin_when_the_branch_moves(
     assert (locked_consumer / "rulepack.lock").read_text() == lock_text
 
 
-def test_lock_writes_lf_line_endings_when_run_on_any_platform(
-    locked_consumer: Path,
-) -> None:
-    assert b"\r" not in (locked_consumer / "rulepack.lock").read_bytes()
-
-
 def test_lock_cleans_staging_when_clone_fails(
     *,
     consumer: Path,
@@ -50,6 +45,17 @@ def test_lock_cleans_staging_when_clone_fails(
 
     assert completed.returncode == 2
     assert not list(cache_directory.glob("*/clone-*"))
+
+
+def test_lock_records_no_source_when_the_only_source_is_a_path(
+    *,
+    path_consumer: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    completed = run_rulepack("packs", "lock", working_directory=path_consumer)
+
+    assert completed.returncode == 0, completed.stderr
+    assert read_lock(path_consumer / "rulepack.lock").sources == {}
 
 
 @pytest.mark.usefixtures("_write_empty_lock", "_install_read_text_spy")

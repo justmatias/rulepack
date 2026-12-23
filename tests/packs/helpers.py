@@ -32,10 +32,3 @@ def append_git_sources(*, consumer: Path, url: str, refs: dict[str, str]) -> Non
     with (consumer / ".rulepack.toml").open("a", encoding="utf-8") as stream:
         for name, ref in refs.items():
             stream.write(f'\n[sources.{name}]\ngit = "{url}"\nref = "{ref}"\n')
-
-
-def read_selection_files(repository: Path) -> list[bytes]:
-    """The config and lock that pack selection writes, as bytes."""
-    return [
-        (repository / name).read_bytes() for name in (".rulepack.toml", "rulepack.lock")
-    ]

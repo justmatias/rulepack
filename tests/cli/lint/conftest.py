@@ -190,3 +190,8 @@ def launched_commands(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 
     monkeypatch.setattr(subprocess, "run", record)
     return commands
+
+
+@pytest.fixture(params=["main", ""])
+def unused_base_ref(request: pytest.FixtureRequest) -> str:
+    return request.param
