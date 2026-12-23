@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.54.0 (2026-12-23)
+
+### Features
+
+- **hook**: Print one line per finding in hook reports
+  ([#625](https://github.com/justmatias/rulepack/pull/625),
+  [`bb2488f`](https://github.com/justmatias/rulepack/commit/bb2488fcf5ed0f17989fdd5c3a2398b780905a1b))
+
+
 ## v0.53.2 (2026-12-23)
 
 ### Bug Fixes
