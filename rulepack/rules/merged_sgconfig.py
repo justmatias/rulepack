@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rulepack.config import ResolvedConfig, StrictModel
+from rulepack.config import ResolvedConfig
 from rulepack.packs import PackCheck, load_pack_checks
 from rulepack.sgconfig import (
     RuleDocument,
@@ -16,7 +16,7 @@ from rulepack.sgconfig import (
     load_checks_root,
     read_rule_documents,
 )
-from rulepack.utils import measure_phase
+from rulepack.utils import StrictModel, measure_phase
 
 from .inspection import inspect_rule_severities
 from .selection import RuleSelection

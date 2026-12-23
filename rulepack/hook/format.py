@@ -4,10 +4,9 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rulepack.config import StrictModel
 from rulepack.engine import Finding
 from rulepack.lint import StepResult
-from rulepack.utils import collapse_text, truncate_text
+from rulepack.utils import StrictModel, collapse_text, truncate_text
 
 from .policy import rank_finding_severity
 

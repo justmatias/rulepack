@@ -5,6 +5,7 @@ from .io import (
     move_into_place,
     write_text_atomically,
 )
+from .models import StrictModel
 from .paths import format_relative_posix, normalize_file_key
 from .settings import Settings
 from .text import collapse_text, truncate_text
@@ -15,6 +16,7 @@ from .validation import describe_validation_error
 __all__ = [
     "TIMING_PREFIX",
     "Settings",
+    "StrictModel",
     "apply_deadline",
     "collapse_text",
     "describe_validation_error",

@@ -1,7 +1,7 @@
 from collections import Counter
 
-from rulepack.config import ResolvedConfig, StrictModel
-from rulepack.utils import format_relative_posix
+from rulepack.config import ResolvedConfig
+from rulepack.utils import StrictModel, format_relative_posix
 
 from .inspection import inspect_rule_severities
 from .merged_sgconfig import open_lint_sgconfig

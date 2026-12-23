@@ -5,8 +5,8 @@ from typing import NamedTuple
 import tomlkit
 from pydantic import Field
 
-from rulepack.config import CONFIG_FILE_NAME, GitSource, ResolvedConfig, StrictModel
-from rulepack.utils import write_text_atomically
+from rulepack.config import CONFIG_FILE_NAME, GitSource, ResolvedConfig
+from rulepack.utils import StrictModel, write_text_atomically
 
 from .planning import resolve_lock, select_git_sources
 from .sources import (

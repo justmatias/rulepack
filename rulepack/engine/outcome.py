@@ -1,11 +1,11 @@
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import Field
+
+from rulepack.utils import StrictModel
 
 
-class Finding(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class Finding(StrictModel):
     file: str | None
     line: int
     rule: str | None
@@ -23,10 +23,8 @@ class Finding(BaseModel):
     )
 
 
-class EngineError(BaseModel):
+class EngineError(StrictModel):
     """ast-grep could not finish the scan, so its findings are not the full set."""
-
-    model_config = ConfigDict(extra="forbid")
 
     messages: list[str] = Field(description="What ast-grep or rulepack reported.")
 
@@ -34,10 +32,8 @@ class EngineError(BaseModel):
 type ScanOutcome = list[Finding] | EngineError
 
 
-class JsonScanResult(BaseModel):
+class JsonScanResult(StrictModel):
     """The result of a JSON-mode ast-grep scan."""
-
-    model_config = ConfigDict(extra="forbid")
 
     outcome: ScanOutcome = Field(description="The findings, or why the scan failed.")
     files: set[Path] | None = Field(
@@ -46,10 +42,8 @@ class JsonScanResult(BaseModel):
     )
 
 
-class TextScanResult(BaseModel):
+class TextScanResult(StrictModel):
     """The result of a text-mode ast-grep scan."""
-
-    model_config = ConfigDict(extra="forbid")
 
     ok: bool = Field(description="Whether the scan exited cleanly with no stdout.")
     stdout: str = Field(description="Raw stdout from ast-grep.")
@@ -60,10 +54,8 @@ class TextScanResult(BaseModel):
     )
 
 
-class RuleTestResult(BaseModel):
+class RuleTestResult(StrictModel):
     """The result of running ast-grep rule tests."""
-
-    model_config = ConfigDict(extra="forbid")
 
     returncode: int = Field(description="Process exit code from ast-grep test.")
     stdout: str = Field(description="Raw stdout from ast-grep.")

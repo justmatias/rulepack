@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from rulepack.utils import format_relative_posix
+from rulepack.utils import StrictModel, format_relative_posix
 
-from .settings import ResolvedConfig, StrictModel
+from .settings import ResolvedConfig
 
 
 class ConfigDescription(StrictModel):

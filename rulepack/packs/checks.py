@@ -1,11 +1,8 @@
 from pydantic import Field
 
-from rulepack.config import (
-    ConfigError,
-    PackOverrides,
-    StrictModel,
-)
+from rulepack.config import ConfigError, PackOverrides
 from rulepack.sgconfig import RuleDocument
+from rulepack.utils import StrictModel
 
 from .catalog import Pack
 

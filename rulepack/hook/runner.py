@@ -3,7 +3,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from rulepack.config import (
     ResolvedConfig,
@@ -22,6 +22,7 @@ from rulepack.lint import (
     select_scan,
 )
 from rulepack.utils import (
+    StrictModel,
     apply_deadline,
     find_git_root,
     format_relative_posix,
@@ -75,7 +76,7 @@ def group_paths_by_project(
     return projects
 
 
-class HookRunner(BaseModel):
+class HookRunner(StrictModel):
     started: float = Field(description="Monotonic start shared by all project scans.")
     min_severity: Severity | None = Field(
         default=None,

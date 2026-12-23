@@ -1,15 +1,15 @@
 from itertools import chain, takewhile
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
-from rulepack.utils import find_git_root
+from rulepack.utils import StrictModel, find_git_root
 
 CONFIG_FILE_NAME = ".rulepack.toml"
 CHECKS_DIR_NAME = "lint"
 
 
-class ProjectLocation(BaseModel):
+class ProjectLocation(StrictModel):
     root: Path = Field(description="Folder of the config, else Git root or start.")
     config_file: Path | None = Field(description="Nearest config inside the Git root.")
     git_root: Path | None = Field(description="Git root above the start folder.")

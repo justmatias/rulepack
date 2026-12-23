@@ -2,7 +2,8 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rulepack.config import ConfigError, PackName, StrictModel, read_toml_model
+from rulepack.config import ConfigError, PackName, read_toml_model
+from rulepack.utils import StrictModel
 
 MANIFEST_FILE_NAME = "packs.toml"
 

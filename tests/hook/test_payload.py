@@ -111,3 +111,15 @@ def test_rejects_payload_when_antigravity_continuation_is_a_string() -> None:
         select_harness(
             '{"hookEventName":"Stop","cwd":".","continuationActive":"false"}', "stop"
         )
+
+
+def test_reads_edited_path_when_payload_has_unknown_fields(tmp_path: Path) -> None:
+    data = {
+        "cwd": str(tmp_path),
+        "added_by_agent": True,
+        "tool_input": {"file_path": str(tmp_path / "a.py"), "added_by_agent": True},
+    }
+
+    request = select_harness(json.dumps(data), "post-edit").normalize()
+
+    assert request.paths == [(tmp_path / "a.py").resolve()]
