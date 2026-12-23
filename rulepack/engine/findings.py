@@ -2,7 +2,7 @@ import subprocess
 
 from pydantic import BaseModel, Field, ValidationError
 
-from rulepack.utils import collapse_text
+from rulepack.utils import collapse_text, describe_validation_error
 
 from .outcome import EngineError, Finding, ScanOutcome
 
@@ -53,15 +53,6 @@ def parse_stream_finding(line: str) -> Finding:
         end_column=end.column + 1,
         note=flatten_note(match.note) if match.note else None,
     )
-
-
-def describe_validation_error(error: ValidationError) -> str:
-    """Each failed field of `error` with its reason, as `path: reason`."""
-    reasons = []
-    for detail in error.errors(include_url=False):
-        path = ".".join(str(part) for part in detail["loc"])
-        reasons.append(f"{path}: {detail['msg']}" if path else detail["msg"])
-    return "; ".join(reasons)
 
 
 def accepts_scan_exit(returncode: int, *, has_findings: bool) -> bool:

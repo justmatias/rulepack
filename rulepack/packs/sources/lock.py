@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from pydantic import Field, ValidationError
+from pydantic import Field
 
-from rulepack.config import ConfigError, GitSource, StrictModel, read_toml
+from rulepack.config import ConfigError, GitSource, StrictModel, read_toml_model
 from rulepack.utils import format_toml_key, format_toml_string, write_text_atomically
 
 LOCK_HEADER = "# Written by `rulepack packs lock`. Commit this file.\n\n"
@@ -36,10 +36,7 @@ class Lock(StrictModel):
 def read_lock(path: Path) -> Lock:
     if not path.is_file():
         return Lock()
-    try:
-        return Lock.model_validate(read_toml(path))
-    except ValidationError as error:
-        raise ConfigError(f"{path}: {error}") from error
+    return read_toml_model(path, Lock)
 
 
 def render_lock(lock: Lock) -> str:
