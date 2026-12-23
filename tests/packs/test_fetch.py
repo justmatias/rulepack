@@ -1,14 +1,10 @@
 import contextlib
 import os
 import re
-import shutil
 import signal
 import subprocess
-import sys
-import threading
-from collections.abc import Callable, Generator
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -18,21 +14,13 @@ from rulepack.utils import apply_deadline
 from rulepack.utils.settings import RuntimeSettings
 from tests.helpers import read_head_commit, run_git
 
+from .helpers import StalledGitScripts
 
+
+@pytest.mark.usefixtures("_publish_another_clone_first")
 def test_fetch_clone_keeps_the_other_clone_when_a_parallel_run_finished_first(
-    *, source_url: str, source_work: Path, monkeypatch: pytest.MonkeyPatch
+    source_url: str, source_work: Path
 ) -> None:
-    replace = Path.replace
-
-    def publish_after_another_clone(pending: Path, destination: Path) -> Path:
-        winner = pending.with_name("winner")
-        shutil.copytree(pending, winner)
-        (winner / "winner-marker").touch()
-        replace(winner, destination)
-        return replace(pending, destination)
-
-    monkeypatch.setattr(Path, "replace", publish_after_another_clone)
-
     clone = fetch.fetch_clone(source_url)
 
     assert read_head_commit(clone) == read_head_commit(source_work)
@@ -190,42 +178,11 @@ def test_runtime_settings_reads_git_timeout_when_env_is_set() -> None:
     assert pytest.approx(12.5) == RuntimeSettings().RULEPACK_GIT_TIMEOUT
 
 
+@pytest.mark.usefixtures("_run_git_through_stalled_stub")
 def test_run_git_timeout_interrupts_stub_when_child_holds_output_handles(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    stalled_git_scripts: StalledGitScripts,
 ) -> None:
-    child_ready = tmp_path / "child-ready.txt"
-    stub_finished = tmp_path / "stub-finished.txt"
-    child_script = tmp_path / "holding_child.py"
-    child_script.write_text(
-        "import os, pathlib, sys, threading\n"
-        "pathlib.Path(sys.argv[1]).write_text(str(os.getpid()), encoding='utf-8')\n"
-        "threading.Event().wait(30)\n",
-        encoding="utf-8",
-    )
-    stub = tmp_path / "git_with_child.py"
-    stub.write_text(
-        "import pathlib, subprocess, sys, threading\n"
-        f"subprocess.Popen([sys.executable, {str(child_script)!r}, "
-        f"{str(child_ready)!r}])\n"
-        "threading.Event().wait(30)\n"
-        f"pathlib.Path({str(stub_finished)!r}).write_text('done', encoding='utf-8')\n",
-        encoding="utf-8",
-    )
-    real_popen = subprocess.Popen
-
-    @contextlib.contextmanager
-    def popen_with_stub(
-        command: list[str], **kwargs: Any
-    ) -> Generator[subprocess.Popen[bytes], None, None]:
-        with real_popen([sys.executable, str(stub), *command[1:]], **kwargs) as process:
-            waiter = threading.Event()
-            for _ in range(200):
-                if child_ready.is_file() and child_ready.read_text(encoding="utf-8"):
-                    break
-                waiter.wait(0.05)
-            yield process
-
-    monkeypatch.setattr(subprocess, "Popen", popen_with_stub)
+    child_ready = stalled_git_scripts.child_ready
 
     try:
         with pytest.raises(
@@ -246,4 +203,4 @@ def test_run_git_timeout_interrupts_stub_when_child_holds_output_handles(
                     os.kill(int(pid_text), signal.SIGTERM)
 
     assert child_ready.is_file()
-    assert not stub_finished.exists()
+    assert not stalled_git_scripts.stub_finished.exists()

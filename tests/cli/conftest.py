@@ -1,5 +1,9 @@
+import io
+import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 import yaml
@@ -134,6 +138,56 @@ def write_rule(git_repository: Path) -> Callable[..., None]:
 )
 def hook_operational_error(request: pytest.FixtureRequest) -> Exception:
     return request.param
+
+
+@pytest.fixture
+def _fail_hook_scan(
+    hook_operational_error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "rulepack.cli.commands.hook.HookRunner.scan",
+        Mock(side_effect=hook_operational_error),
+    )
+
+
+@pytest.fixture
+def _feed_empty_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
+
+
+@pytest.fixture
+def tool_launch_error() -> OSError:
+    return OSError(206, "The filename or extension is too long")
+
+
+@pytest.fixture
+def _fail_tool_launch(
+    tool_launch_error: OSError, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(subprocess, "run", Mock(side_effect=tool_launch_error))
+
+
+@pytest.fixture
+def config_permission_error() -> PermissionError:
+    return PermissionError(13, "Permission denied", ".rulepack.toml")
+
+
+@pytest.fixture
+def _deny_config_read(
+    config_permission_error: PermissionError, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "rulepack.cli.commands.config.resolve_config",
+        Mock(side_effect=config_permission_error),
+    )
+
+
+@pytest.fixture
+def _raise_key_error_from_config(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "rulepack.cli.commands.config.resolve_config",
+        Mock(side_effect=KeyError("unexpected-bug")),
+    )
 
 
 @pytest.fixture(

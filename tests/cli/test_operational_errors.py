@@ -1,9 +1,6 @@
-import io
 import subprocess
-import sys
 from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 
@@ -14,20 +11,18 @@ from rulepack.packs.sources import fetch
 from .helpers import assert_operational_error
 
 
+@pytest.mark.usefixtures("_fail_tool_launch")
 def test_inspection_identifies_tool_when_launch_fails(
     *,
     inspection_arguments: tuple[str, ...],
     lint_sandbox: Path,
-    monkeypatch: pytest.MonkeyPatch,
+    tool_launch_error: OSError,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    error = OSError(206, "The filename or extension is too long")
-    monkeypatch.setattr(subprocess, "run", Mock(side_effect=error))
-
     result = run_rulepack(*inspection_arguments, working_directory=lint_sandbox)
 
     assert_operational_error(result, "ast-grep")
-    assert str(error) in result.stderr
+    assert str(tool_launch_error) in result.stderr
 
 
 @pytest.mark.usefixtures("_fail_process_launch")
@@ -45,42 +40,27 @@ def test_packs_fetch_names_source_when_git_launch_fails() -> None:
         fetch.run_git("ls-remote", "https://example.invalid/repo.git", source="demo")
 
 
+@pytest.mark.usefixtures("_deny_config_read")
 def test_config_names_file_when_permission_is_denied(
-    monkeypatch: pytest.MonkeyPatch,
+    config_permission_error: PermissionError,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    error = PermissionError(13, "Permission denied", ".rulepack.toml")
-    monkeypatch.setattr(
-        "rulepack.cli.commands.config.resolve_config", Mock(side_effect=error)
-    )
+    result = run_rulepack("config", "--json")
 
-    assert_operational_error(run_rulepack("config", "--json"), str(error))
+    assert_operational_error(result, str(config_permission_error))
 
 
-def test_cli_propagates_key_error_when_command_has_a_bug(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        "rulepack.cli.commands.config.resolve_config",
-        Mock(side_effect=KeyError("unexpected-bug")),
-    )
-
+@pytest.mark.usefixtures("_raise_key_error_from_config")
+def test_cli_propagates_key_error_when_command_has_a_bug() -> None:
     with pytest.raises(KeyError, match="unexpected-bug"):
         cli.main(["config"])
 
 
+@pytest.mark.usefixtures("_feed_empty_payload", "_fail_hook_scan")
 def test_hook_stays_fail_open_when_operational_error_occurs(
-    *,
     hook_operational_error: Exception,
-    monkeypatch: pytest.MonkeyPatch,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
-    monkeypatch.setattr(
-        "rulepack.cli.commands.hook.HookRunner.scan",
-        Mock(side_effect=hook_operational_error),
-    )
-
     result = run_rulepack("hook", "post-edit")
 
     assert result.returncode == 0
