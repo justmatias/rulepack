@@ -47,7 +47,7 @@ def run_git(
         ) from error
     if completed.returncode != 0:
         message = completed.stderr.decode("utf-8", errors="replace").strip()
-        raise ConfigError(f"git {' '.join(arguments)} failed: {message}")
+        raise ConfigError(f"git {' '.join(arguments)} failed{target}: {message}")
     return completed.stdout
 
 

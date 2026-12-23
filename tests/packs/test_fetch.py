@@ -1,5 +1,6 @@
 import contextlib
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -123,6 +124,22 @@ def test_fetch_clone_times_out_when_fetch_stalls(
     assert message.startswith("git fetch ")
     assert f"failed for {source_url}:" in message
     assert timeouts[0] == pytest.approx(0.05)
+
+
+def test_fetch_clone_names_the_source_when_fetch_exits_with_an_error(
+    source_url: str, source_work: Path
+) -> None:
+    clone = fetch.fetch_clone(source_url)
+    assert clone.is_dir()
+    bare = source_work.with_suffix(".git")
+    bare.rename(bare.with_name("moved.git"))
+
+    with pytest.raises(
+        ConfigError, match=rf"^git fetch .+ failed for {re.escape(source_url)}: "
+    ):
+        fetch.fetch_clone(source_url)
+
+    assert clone.is_dir()
 
 
 def test_fetch_commit_times_out_when_archive_stalls(
