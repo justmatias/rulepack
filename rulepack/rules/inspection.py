@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from rulepack.config import ConfigError
-from rulepack.engine import EngineError, ToolNotFoundError, run_inspection
+from rulepack.engine import EngineError, run_inspection
 
 
 def inspect_rule_severities(
@@ -12,10 +12,7 @@ def inspect_rule_severities(
     ast-grep leaves out rule files its ignore files skip. With `enable_all`,
     rules set to off are listed too, each as a warning.
     """
-    try:
-        outcome = run_inspection(root=root, sgconfig=sgconfig, enable_all=enable_all)
-    except ToolNotFoundError as error:
-        raise ConfigError(str(error)) from error
+    outcome = run_inspection(root=root, sgconfig=sgconfig, enable_all=enable_all)
     if isinstance(outcome, EngineError):
         raise ConfigError("\n".join(outcome.messages))
     return outcome
