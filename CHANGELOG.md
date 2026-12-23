@@ -2,6 +2,124 @@
 
 <!-- version list -->
 
+## v0.52.0 (2026-12-23)
+
+### Bug Fixes
+
+- Resolve lint, unref, pylint, and 100% coverage
+  ([#608](https://github.com/justmatias/rulepack/pull/608),
+  [`9326347`](https://github.com/justmatias/rulepack/commit/9326347dc99bb127bc2ad4e832be2690091e0989))
+
+- Satisfy rulepack lint checks ([#608](https://github.com/justmatias/rulepack/pull/608),
+  [`9326347`](https://github.com/justmatias/rulepack/commit/9326347dc99bb127bc2ad4e832be2690091e0989))
+
+- **hook**: Match occurrences once and save only delivered findings
+  ([#601](https://github.com/justmatias/rulepack/pull/601),
+  [`d950c11`](https://github.com/justmatias/rulepack/commit/d950c11590244c0a0cb65704b231b98931b3f23b))
+
+- **rules**: Import when PyYAML has no libyaml
+  ([#613](https://github.com/justmatias/rulepack/pull/613),
+  [`4c519ac`](https://github.com/justmatias/rulepack/commit/4c519ac9bddb9a1328baafe1b4617f711b9cd6b4))
+
+- **test**: Remove unused UnconfirmedRun fixture from init conftest
+  ([#608](https://github.com/justmatias/rulepack/pull/608),
+  [`9326347`](https://github.com/justmatias/rulepack/commit/9326347dc99bb127bc2ad4e832be2690091e0989))
+
+### Build System
+
+- **release**: Point version pins at the moved docs pages
+  ([#621](https://github.com/justmatias/rulepack/pull/621),
+  [`7c511a2`](https://github.com/justmatias/rulepack/commit/7c511a20d059e5eed3cb6376eef31c4eb4904acb))
+
+### Chores
+
+- **config**: Autoupdate pre-commit hooks ([#613](https://github.com/justmatias/rulepack/pull/613),
+  [`4c519ac`](https://github.com/justmatias/rulepack/commit/4c519ac9bddb9a1328baafe1b4617f711b9cd6b4))
+
+- **config**: Autoupdate pre-commit hooks ([#612](https://github.com/justmatias/rulepack/pull/612),
+  [`61628c4`](https://github.com/justmatias/rulepack/commit/61628c431ab2ef510fc4ef2bd36e4d43c35b0dec))
+
+- **packs**: Upgrade rule sources ([#601](https://github.com/justmatias/rulepack/pull/601),
+  [`d950c11`](https://github.com/justmatias/rulepack/commit/d950c11590244c0a0cb65704b231b98931b3f23b))
+
+- **packs**: Upgrade rule sources ([#613](https://github.com/justmatias/rulepack/pull/613),
+  [`4c519ac`](https://github.com/justmatias/rulepack/commit/4c519ac9bddb9a1328baafe1b4617f711b9cd6b4))
+
+- **packs**: Upgrade rule sources ([#621](https://github.com/justmatias/rulepack/pull/621),
+  [`7c511a2`](https://github.com/justmatias/rulepack/commit/7c511a20d059e5eed3cb6376eef31c4eb4904acb))
+
+### Continuous Integration
+
+- Stop a missing macOS runner from blocking releases
+  ([#622](https://github.com/justmatias/rulepack/pull/622),
+  [`9a67975`](https://github.com/justmatias/rulepack/commit/9a679758c49fb4d684ce3795da36a7f196367883))
+
+### Documentation
+
+- **website**: Align CLI docs with simplified commands from #608
+  ([#615](https://github.com/justmatias/rulepack/pull/615),
+  [`9d14ca1`](https://github.com/justmatias/rulepack/commit/9d14ca19abd083e8d5fa13a9f0370d045140bc79))
+
+- **website**: Restructure docs and redesign landing UI
+  ([#614](https://github.com/justmatias/rulepack/pull/614),
+  [`37d107b`](https://github.com/justmatias/rulepack/commit/37d107b4d8ded27db5e5e23f06ca8d08a7cbcbf0))
+
+### Features
+
+- Simplify lint, packs, config, and init ([#608](https://github.com/justmatias/rulepack/pull/608),
+  [`9326347`](https://github.com/justmatias/rulepack/commit/9326347dc99bb127bc2ad4e832be2690091e0989))
+
+- **lint**: Require explicit timeout on subprocess.run calls
+  ([#612](https://github.com/justmatias/rulepack/pull/612),
+  [`61628c4`](https://github.com/justmatias/rulepack/commit/61628c431ab2ef510fc4ef2bd36e4d43c35b0dec))
+
+- **rules**: Add require-subprocess-timeout check
+  ([#612](https://github.com/justmatias/rulepack/pull/612),
+  [`61628c4`](https://github.com/justmatias/rulepack/commit/61628c431ab2ef510fc4ef2bd36e4d43c35b0dec))
+
+### Performance Improvements
+
+- Speed up scans and compact lint JSON output
+  ([#613](https://github.com/justmatias/rulepack/pull/613),
+  [`4c519ac`](https://github.com/justmatias/rulepack/commit/4c519ac9bddb9a1328baafe1b4617f711b9cd6b4))
+
+### Refactoring
+
+- **hook**: Define PreparedDelivery before its user
+  ([#601](https://github.com/justmatias/rulepack/pull/601),
+  [`d950c11`](https://github.com/justmatias/rulepack/commit/d950c11590244c0a0cb65704b231b98931b3f23b))
+
+- **hook**: Reduce reconciliation to one list of occurrences
+  ([#601](https://github.com/justmatias/rulepack/pull/601),
+  [`d950c11`](https://github.com/justmatias/rulepack/commit/d950c11590244c0a0cb65704b231b98931b3f23b))
+
+- **hook**: Require omitted findings when finalizing state
+  ([#601](https://github.com/justmatias/rulepack/pull/601),
+  [`d950c11`](https://github.com/justmatias/rulepack/commit/d950c11590244c0a0cb65704b231b98931b3f23b))
+
+- **hook**: Skip omitted groups when finalizing state
+  ([#601](https://github.com/justmatias/rulepack/pull/601),
+  [`d950c11`](https://github.com/justmatias/rulepack/commit/d950c11590244c0a0cb65704b231b98931b3f23b))
+
+- **lint**: Fold the single-pass scan into the scan step
+  ([#613](https://github.com/justmatias/rulepack/pull/613),
+  [`4c519ac`](https://github.com/justmatias/rulepack/commit/4c519ac9bddb9a1328baafe1b4617f711b9cd6b4))
+
+- **utils**: Move TOML formatting helpers into rulepack.utils.toml
+  ([#608](https://github.com/justmatias/rulepack/pull/608),
+  [`9326347`](https://github.com/justmatias/rulepack/commit/9326347dc99bb127bc2ad4e832be2690091e0989))
+
+### Testing
+
+- **hook**: Reuse scan_session and assert starting state
+  ([#601](https://github.com/justmatias/rulepack/pull/601),
+  [`d950c11`](https://github.com/justmatias/rulepack/commit/d950c11590244c0a0cb65704b231b98931b3f23b))
+
+- **lint**: Cover the single ast-grep pass and a crashed batch
+  ([#613](https://github.com/justmatias/rulepack/pull/613),
+  [`4c519ac`](https://github.com/justmatias/rulepack/commit/4c519ac9bddb9a1328baafe1b4617f711b9cd6b4))
+
+
 ## v0.51.0 (2026-12-22)
 
 ### Features

@@ -82,8 +82,8 @@ on that selection, and an import contract keeps the dependency one-way.
 [Lint's models](rulepack/lint/models.py) hold the step result and output
 formats that the CLI and hooks read.
 
-[Pack validation](rulepack/verify/source_packs.py) reads the local manifest directly.
-It reads local test documents only when example coverage is required.
+[Pack validation](rulepack/verify/source_packs.py) reads the local manifest directly,
+checks example coverage for exported checks, and runs the source's configured rule tests.
 
 ## How packs reach the scan
 
