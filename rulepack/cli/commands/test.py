@@ -3,7 +3,7 @@ import logging
 import typer
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
-from rulepack.cli.report import JsonOutput, report_results
+from rulepack.cli.report import StepJsonOutput, report_results
 from rulepack.config import resolve_config
 from rulepack.lint import OutputFormat
 from rulepack.verify import run_local_rule_tests
@@ -11,7 +11,7 @@ from rulepack.verify import run_local_rule_tests
 logger = logging.getLogger(__name__)
 
 
-def run(*, json_output: JsonOutput = False) -> None:
+def run(*, json_output: StepJsonOutput = False) -> None:
     """Run the project's local ast-grep rule tests."""
     output = OutputFormat.JSON if json_output else OutputFormat.TEXT
     try:

@@ -11,12 +11,12 @@ Rules = Annotated[
     bool,
     typer.Option("--rules", help="Include the rules resolved for project lint."),
 ]
-JsonOutput = Annotated[
+ConfigJsonOutput = Annotated[
     bool, typer.Option("--json", help="Print the resolved config as JSON.")
 ]
 
 
-def describe(*, rules: Rules = False, json_output: JsonOutput = False) -> None:
+def describe(*, rules: Rules = False, json_output: ConfigJsonOutput = False) -> None:
     """Print the resolved project config (.rulepack.toml)."""
     config = resolve_config()
     description = describe_config(config)
