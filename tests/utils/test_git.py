@@ -1,22 +1,35 @@
 from pathlib import Path
+from unittest.mock import Mock
 
-from rulepack.utils import find_git_root, run_git
+import pytest
+
+from rulepack.utils import find_git_root, run_git_process
 
 
 def test_find_git_root_returns_nearest_ancestor_when_git_directory_exists(
-    tmp_path: Path,
+    git_repository: Path,
 ) -> None:
-    repo = tmp_path / "repo"
-    (repo / ".git").mkdir(parents=True)
-    nested = repo / "a" / "b"
+    nested = git_repository / "a" / "b"
     nested.mkdir(parents=True)
 
-    assert find_git_root(nested) == repo
+    assert find_git_root(nested) == git_repository
+
+
+def test_find_git_root_returns_none_when_no_ancestor_has_git(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The temporary folder may itself sit inside a checkout.
+    monkeypatch.setattr(Path, "exists", Mock(return_value=False))
+
     assert find_git_root(tmp_path) is None
 
 
-def test_run_git_captures_stdout_when_command_succeeds(tmp_path: Path) -> None:
-    completed = run_git("--version", cwd=tmp_path)
+def test_run_git_process_captures_stdout_when_command_succeeds(
+    tmp_path: Path, output_to_files: bool
+) -> None:
+    completed = run_git_process(
+        "--version", cwd=tmp_path, output_to_files=output_to_files
+    )
 
     assert completed.returncode == 0
     assert completed.stdout.startswith(b"git version ")

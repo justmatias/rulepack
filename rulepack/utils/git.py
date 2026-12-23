@@ -17,14 +17,23 @@ def find_git_root(start: Path) -> Path | None:
     )
 
 
-def run_git(
+def run_git_process(
     *arguments: str,
     cwd: Path | None = None,
     timeout: float | None = None,
+    output_to_files: bool = False,
 ) -> subprocess.CompletedProcess[bytes]:
-    """Run git with output redirected to temporary files to avoid pipe deadlocks."""
+    """Run git and capture its output, within the active deadline.
+
+    Set `output_to_files` when git can spawn helpers that outlive a timeout:
+    they would hold the pipes open and block the caller.
+    """
     command = ["git", *arguments]
-    effective_timeout = limit_timeout(timeout)
+    timeout = limit_timeout(timeout)
+    if not output_to_files:
+        return subprocess.run(
+            command, cwd=cwd, capture_output=True, timeout=timeout, check=False
+        )
     with (
         tempfile.TemporaryFile() as stdout_file,
         tempfile.TemporaryFile() as stderr_file,
@@ -34,7 +43,7 @@ def run_git(
             cwd=cwd,
             stdout=stdout_file,
             stderr=stderr_file,
-            timeout=effective_timeout,
+            timeout=timeout,
             check=False,
         )
         stdout_file.seek(0)

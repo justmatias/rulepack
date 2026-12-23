@@ -3,7 +3,6 @@ from pathlib import Path
 from pydantic import Field, ValidationError
 
 from rulepack.config import ConfigError, PackName, StrictModel, read_toml
-from rulepack.utils import resolve_path_inside
 
 MANIFEST_FILE_NAME = "packs.toml"
 
@@ -19,10 +18,10 @@ class Manifest(StrictModel):
 
 def resolve_inside(*, root: Path, relative: Path, field_label: str) -> Path:
     """`root / relative`, which must not leave `root`."""
-    try:
-        return resolve_path_inside(root=root, relative=relative)
-    except ValueError as error:
-        raise ConfigError(f"{root}: {field_label} escapes the source") from error
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root.resolve()):
+        raise ConfigError(f"{root}: {field_label} escapes the source")
+    return path
 
 
 def load_manifest(root: Path) -> Manifest:

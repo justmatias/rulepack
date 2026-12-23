@@ -3,7 +3,7 @@ import subprocess
 from pathlib import Path
 
 from rulepack.errors import OperationalError
-from rulepack.utils import run_git as run_git_process
+from rulepack.utils import run_git_process
 
 
 class ChangedFilesError(OperationalError):

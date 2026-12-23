@@ -12,8 +12,8 @@ from rulepack.utils import (
     limit_timeout,
     locate_cache_root,
     move_into_place,
+    run_git_process,
 )
-from rulepack.utils import run_git as run_git_process
 
 
 def locate_cache_directory(url: str) -> Path:
@@ -29,16 +29,17 @@ def run_git(
     source: str | None = None,
 ) -> bytes:
     effective_timeout = limit_timeout(timeout)
+    target = f" for {source}" if source is not None else ""
     try:
-        completed = run_git_process(*arguments, cwd=cwd, timeout=effective_timeout)
+        completed = run_git_process(
+            *arguments, cwd=cwd, timeout=effective_timeout, output_to_files=True
+        )
     except subprocess.TimeoutExpired as error:
-        target = f" for {source}" if source is not None else ""
         raise ConfigError(
             f"git {' '.join(arguments)} failed{target}: "
             f"timed out after {cast(float, effective_timeout):g}s"
         ) from error
     except OSError as error:
-        target = f" for {source}" if source is not None else ""
         raise ConfigError(
             f"failed to run git {' '.join(arguments)}{target}: {error}"
         ) from error

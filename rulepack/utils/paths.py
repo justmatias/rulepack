@@ -16,11 +16,3 @@ def normalize_file_key(path: str | Path, *, root: Path) -> str:
     if candidate.is_absolute():
         return format_relative_posix(path=candidate.resolve(), root=root.resolve())
     return candidate.as_posix().replace("\\", "/")
-
-
-def resolve_path_inside(*, root: Path, relative: Path) -> Path:
-    """Resolve `root / relative`, raising `ValueError` if it escapes `root`."""
-    resolved = (root / relative).resolve()
-    if not resolved.is_relative_to(root.resolve()):
-        raise ValueError(f"{relative} escapes {root}")
-    return resolved

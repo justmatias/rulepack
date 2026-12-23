@@ -22,10 +22,8 @@ def test_atomic_write_preserves_original_when_replacement_fails(
 
 
 def test_move_into_place_publishes_directory_when_target_is_absent(
-    tmp_path: Path,
+    tmp_path: Path, pending: Path
 ) -> None:
-    pending = tmp_path / "pending"
-    pending.mkdir()
     (pending / "marker.txt").write_text("ok", encoding="utf-8")
     final = tmp_path / "final"
     assert not final.exists()
@@ -37,14 +35,16 @@ def test_move_into_place_publishes_directory_when_target_is_absent(
 
 
 def test_move_into_place_keeps_existing_directory_when_replace_races(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    *, tmp_path: Path, pending: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    pending = tmp_path / "pending"
-    pending.mkdir()
+    (pending / "marker.txt").write_text("loser", encoding="utf-8")
     final = tmp_path / "final"
     final.mkdir()
+    marker = final / "marker.txt"
+    marker.write_text("winner", encoding="utf-8")
+    assert marker.read_text(encoding="utf-8") == "winner"
     monkeypatch.setattr(Path, "replace", Mock(side_effect=OSError("already exists")))
 
     move_into_place(pending, final)
 
-    assert final.is_dir()
+    assert marker.read_text(encoding="utf-8") == "winner"
