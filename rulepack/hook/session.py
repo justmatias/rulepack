@@ -21,6 +21,16 @@ class HookScan(StepResult):
     files: set[str] = Field(description="Project-relative files selected by lint.")
 
 
+class PreparedDelivery(ProjectScan):
+    state_path: Path = Field(description="File storing the session's history.")
+    reconciled: ReconciledFindings = Field(
+        description="Reconciled occurrences awaiting formatting."
+    )
+
+    def record(self, omitted: list[Finding]) -> None:
+        self.reconciled.finalize(omitted).save(self.state_path)
+
+
 class HookSession(ProjectScan):
     scan: HookScan = Field(description="Scan with the files covered by lint.")
     session: str = Field(description="Harness session identity.")
@@ -39,7 +49,7 @@ class HookSession(ProjectScan):
     def path(self) -> Path:
         return find_session_state_path(root=self.root, session=self.session)
 
-    def prepare(self) -> "PreparedDelivery":
+    def prepare(self) -> PreparedDelivery:
         state = SessionState.load(self.path)
         if self.record_edited:
             state = state.with_edited_files(self.scan.files)
@@ -80,13 +90,3 @@ class HookSession(ProjectScan):
             for item in prepared.values():
                 item.record(report.omitted.get(item.project, []))
             return report.lines
-
-
-class PreparedDelivery(ProjectScan):
-    state_path: Path = Field(description="File storing the session's history.")
-    reconciled: ReconciledFindings = Field(
-        description="Reconciled occurrences awaiting formatting."
-    )
-
-    def record(self, omitted: list[Finding]) -> None:
-        self.reconciled.finalize(omitted).save(self.state_path)
