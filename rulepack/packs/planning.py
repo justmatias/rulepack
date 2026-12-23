@@ -15,10 +15,6 @@ from .loading import load_proposed_packs
 from .sources import (
     Lock,
     LockEntry,
-    SourceArgument,
-    SourceDescription,
-    configure_sources,
-    describe_sources,
     fetch_clone,
     fetch_commit,
     read_commit_id,
@@ -50,13 +46,6 @@ class PlannedLock(StrictModel):
     )
 
     @property
-    def packs_by_source(self) -> dict[str, dict[PackReference, Pack]]:
-        grouped: dict[str, dict[PackReference, Pack]] = {}
-        for reference, pack in self.proposed_packs.items():
-            grouped.setdefault(reference.source, {})[reference] = pack
-        return grouped
-
-    @property
     def changed_sources(self) -> set[str]:
         return {
             name
@@ -71,7 +60,6 @@ def lock_sources(
     update: set[str],
     previous: Lock,
     selected_only: bool = False,
-    pins: dict[str, str] | None = None,
 ) -> Lock:
     """Pin every git source: keep unchanged pins, re-resolve the ones in `update`."""
     lock = Lock(sources=previous.sources.copy()) if selected_only else Lock()
@@ -86,9 +74,7 @@ def lock_sources(
             entry = LockEntry(
                 git=source.git,
                 ref=source.ref,
-                commit=pins[name]
-                if pins is not None
-                else read_commit_id(refresh(source.git), source.ref),
+                commit=read_commit_id(refresh(source.git), source.ref),
             )
         fetch_commit(entry.git, entry.commit)
         lock.sources[name] = entry
@@ -101,7 +87,6 @@ def plan_source_lock(
     update: set[str],
     selected_only: bool,
     previous: Lock | None = None,
-    pins: dict[str, str] | None = None,
 ) -> PlannedLock:
     """Resolve and validate the proposed lock without writing it."""
     previous_lock = read_lock(config.lock_file) if previous is None else previous
@@ -110,7 +95,6 @@ def plan_source_lock(
         update=update,
         previous=previous_lock,
         selected_only=selected_only,
-        pins=pins,
     )
     return PlannedLock(
         updated=update,
@@ -125,18 +109,3 @@ def lock_project_sources(*, config: ResolvedConfig) -> Lock:
     planned = plan_source_lock(config=config, update=set(), selected_only=False)
     write_lock(config.lock_file, planned.lock)
     return planned.lock
-
-
-def describe_configured_sources(
-    config: ResolvedConfig, arguments: list[SourceArgument]
-) -> dict[str, SourceDescription]:
-    configured = configure_sources(config, arguments)
-    configured.values.sources = {
-        source.name: configured.values.sources[source.name] for source in arguments
-    }
-    lock = lock_sources(
-        config=configured,
-        update=set(),
-        previous=read_lock(config.lock_file),
-    )
-    return describe_sources(configured, lock)

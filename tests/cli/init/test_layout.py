@@ -5,10 +5,6 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
-import pytest
-
-from rulepack.cli import main
-
 from .helpers import read_tree
 
 
@@ -16,7 +12,7 @@ def test_init_writes_only_an_empty_config_when_local_checks_is_not_given(
     run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     assert not read_tree(git_repository)
-    completed = run_init("--yes")
+    completed = run_init()
 
     assert completed.returncode == 0, completed.stderr
     assert list(read_tree(git_repository)) == [".rulepack.toml"]
@@ -28,7 +24,7 @@ def test_init_creates_the_lint_rules_folder_and_an_empty_config_when_local_check
 ) -> None:
     assert not read_tree(git_repository)
 
-    completed = run_init("--yes", "--local-checks")
+    completed = run_init("--local-checks")
 
     assert completed.returncode == 0, completed.stderr
     assert sorted(read_tree(git_repository)) == [
@@ -49,7 +45,7 @@ def test_init_writes_config_when_only_an_ast_grep_layout_exists(
     (checks / "sgconfig.yml").write_text(sgconfig, encoding="utf-8")
     before = read_tree(git_repository)
 
-    completed = run_init("--yes")
+    completed = run_init()
 
     assert completed.returncode == 0, completed.stderr
     after = read_tree(git_repository)
@@ -64,11 +60,11 @@ def test_init_changes_nothing_when_run_twice(
     git_repository: Path,
     init_arguments: tuple[str, ...],
 ) -> None:
-    first = run_init("--yes", *init_arguments)
+    first = run_init(*init_arguments)
     assert first.returncode == 0, first.stderr
     before = read_tree(git_repository)
 
-    completed = run_init("--yes", *init_arguments)
+    completed = run_init(*init_arguments)
 
     assert read_tree(git_repository) == before
     assert "nothing to write" in completed.stderr
@@ -81,7 +77,7 @@ def test_init_writes_the_root_layout_when_run_below_a_nested_config(
     nested.mkdir()
     (nested / ".rulepack.toml").write_text("packs = []\n", encoding="utf-8")
 
-    completed = run_rulepack("init", "--yes", working_directory=nested)
+    completed = run_rulepack("init", working_directory=nested)
 
     assert completed.returncode == 0, completed.stderr
     assert (git_repository / ".rulepack.toml").is_file()
@@ -99,7 +95,7 @@ def test_init_skips_lint_when_the_project_has_a_violation(
     )
     assert not (git_repository / ".rulepack.toml").exists()
 
-    completed = run_rulepack("init", "--yes", working_directory=git_repository)
+    completed = run_rulepack("init", working_directory=git_repository)
 
     assert completed.returncode == 0, completed.stderr
     assert (git_repository / ".rulepack.toml").is_file()
@@ -113,7 +109,7 @@ def test_init_uses_normal_file_mode_when_creating_config(
     ordinary_file = git_repository / "ordinary.txt"
     ordinary_file.touch()
 
-    completed = run_init("--yes")
+    completed = run_init()
 
     assert completed.returncode == 0, completed.stderr
     config = git_repository / ".rulepack.toml"
@@ -122,55 +118,16 @@ def test_init_uses_normal_file_mode_when_creating_config(
     )
 
 
-def test_init_writes_nothing_when_dry_run_is_set(
-    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
-) -> None:
-    completed = run_init("--dry-run", "--local-checks")
-
-    assert completed.returncode == 0
-    assert read_tree(git_repository) == {}
-    assert "create           .rulepack.toml" in completed.stderr
-
-
-def test_init_writes_nothing_when_not_confirmed(
-    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
-) -> None:
-    completed = run_init(answer="n\n")
-
-    assert completed.returncode == 1
-    assert read_tree(git_repository) == {}
-
-
-def test_init_writes_the_plan_when_confirmed(
-    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
-) -> None:
-    completed = run_init(answer="y\n")
-
-    assert completed.returncode == 0, completed.stderr
-    assert (git_repository / ".rulepack.toml").is_file()
-
-
 def test_init_leaves_layout_as_it_is_when_config_exists(
     run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     (git_repository / ".rulepack.toml").write_text("packs = []\n")
 
-    completed = run_init("--yes", "--local-checks")
+    completed = run_init("--local-checks")
 
     assert (git_repository / ".rulepack.toml").read_text() == "packs = []\n"
     assert not (git_repository / "lint").exists()
     assert "already exists" in completed.stderr
-
-
-@pytest.mark.usefixtures("_confirm_in_terminal")
-def test_init_writes_only_config_when_terminal_user_confirms(
-    git_repository: Path,
-) -> None:
-    assert not read_tree(git_repository)
-    exit_code = main(["init"])
-
-    assert exit_code == 0
-    assert list(read_tree(git_repository)) == [".rulepack.toml"]
 
 
 def test_init_preserves_placeholder_when_rules_folder_already_exists(
@@ -182,7 +139,7 @@ def test_init_preserves_placeholder_when_rules_folder_already_exists(
     before = read_tree(git_repository)
     assert before == {"lint/rules/.gitkeep": "keep"}
 
-    completed = run_init("--yes", "--local-checks")
+    completed = run_init("--local-checks")
 
     assert completed.returncode == 0, completed.stderr
     assert placeholder.read_text(encoding="utf-8") == "keep"

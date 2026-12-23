@@ -5,11 +5,9 @@ from pathlib import Path
 
 from rulepack.config import CHECKS_DIR_NAME, ConfigError
 from rulepack.engine import (
-    EMPTY_SARIF_DOCUMENT,
     AstGrepScan,
     TextScanResult,
     ToolNotFoundError,
-    write_sarif_report,
 )
 from rulepack.lint.models import LintError, StepResult
 from rulepack.lint.selection import ScanSelection
@@ -17,12 +15,6 @@ from rulepack.rules import keep_scanned_files, open_lint_sgconfig
 from rulepack.utils import measure_phase, write_to_stream
 
 from .models import LintRun
-from .sarif import (
-    finish_sarif_scan,
-    prepare_sarif_destination,
-    remove_stale_sarif_report,
-    validate_sarif_destination,
-)
 from .verdict import judge_scan
 
 logger = logging.getLogger(__name__)
@@ -33,19 +25,12 @@ def write_scan_diagnostics(result: TextScanResult) -> None:
     write_to_stream(sys.stderr, result.stderr)
 
 
-def skip_scan_step(run: LintRun, reason: str) -> StepResult:
-    """Skip the scan, still leaving an empty report for the CI upload."""
-    if run.sarif_path is not None:
-        write_sarif_report(run.sarif_path, EMPTY_SARIF_DOCUMENT)
-    return StepResult(ok=True, skipped=reason)
-
-
 def run_scan_step(run: LintRun) -> StepResult:
     if run.selection.files is not None and not run.selection.files:
-        return skip_scan_step(run, "no changed files to scan")
+        return StepResult(ok=True, skipped="no changed files to scan")
     sgconfig = run.sgconfig
     if sgconfig is None:
-        return skip_scan_step(run, f"no local checks in {CHECKS_DIR_NAME}/")
+        return StepResult(ok=True, skipped=f"no local checks in {CHECKS_DIR_NAME}/")
     files = run.selection.files
     relative_files = (
         [os.path.relpath(path, run.config.root) for path in files]
@@ -60,9 +45,7 @@ def run_scan_step(run: LintRun) -> StepResult:
         excludes=excludes,
     )
     with measure_phase("engine"):
-        if run.sarif_path is not None:
-            step = finish_sarif_scan(scan.run_sarif(), run.sarif_path)
-        elif run.json_output:
+        if run.json_output:
             step = judge_scan(scan.run_json())
         else:
             text_result = scan.run_text()
@@ -73,12 +56,6 @@ def run_scan_step(run: LintRun) -> StepResult:
 
 def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult:
     """Open the merged ast-grep config for `run` and execute its scan step."""
-    if run.sarif_path is not None:
-        prepare_sarif_destination(
-            destination=run.sarif_path,
-            run=run,
-            user_rules=user_rules,
-        )
     with open_lint_sgconfig(config=run.config, user_rules=user_rules) as opened:
         selection = run.selection
         if selection.files is not None:
@@ -90,14 +67,6 @@ def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult
         filtered_run = run.model_copy(
             update={"sgconfig": opened.path, "selection": selection}
         )
-        if filtered_run.sarif_path is not None:
-            validate_sarif_destination(
-                destination=filtered_run.sarif_path,
-                run=filtered_run,
-                user_rules=user_rules,
-            )
-            if filtered_run.sarif_path.resolve() in (run.selection.files or []):
-                remove_stale_sarif_report(filtered_run.sarif_path)
         logger.info("lint: running scan")
         try:
             return run_scan_step(filtered_run)

@@ -6,7 +6,7 @@ from pydantic import ValidationError
 from rulepack.errors import ConfigError
 
 from .project_paths import find_config_path, find_git_root
-from .settings import Origin, PathSource, ProjectConfig, ResolvedConfig, StrictModel
+from .settings import PathSource, ProjectConfig, ResolvedConfig
 
 LOCK_FILE_NAME = "rulepack.lock"
 
@@ -18,17 +18,6 @@ def read_toml(path: Path) -> dict[str, object]:
         raise ConfigError(f"{path}: expected UTF-8 encoded TOML") from error
     except tomllib.TOMLDecodeError as error:
         raise ConfigError(f"{path}: invalid TOML ({error})") from error
-
-
-def collect_origins(model: StrictModel, prefix: str = "") -> dict[str, Origin]:
-    origins: dict[str, Origin] = {}
-    for name, value in model:
-        key = f"{prefix}{name}"
-        if isinstance(value, StrictModel):
-            origins.update(collect_origins(value, f"{key}."))
-        else:
-            origins[key] = "file" if name in model.model_fields_set else "default"
-    return origins
 
 
 def resolve_path(path: Path, base: Path) -> Path:
@@ -52,7 +41,6 @@ def resolve_config(*, start: Path | None = None) -> ResolvedConfig:
     project_config = validate(
         read_toml(config_file) if config_file else {}, str(config_file)
     )
-    origins = collect_origins(project_config)
     for name, source in project_config.sources.items():
         if isinstance(source, PathSource):
             project_config.sources[name] = source.model_copy(
@@ -65,5 +53,4 @@ def resolve_config(*, start: Path | None = None) -> ResolvedConfig:
         file=config_file,
         lock_file=root / LOCK_FILE_NAME,
         values=project_config,
-        origins=origins,
     )

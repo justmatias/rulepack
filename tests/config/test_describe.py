@@ -3,7 +3,6 @@ from pathlib import Path
 
 from rulepack.config import (
     ConfigDescription,
-    SettingDescription,
     describe_config,
     resolve_config,
 )
@@ -19,12 +18,10 @@ def test_describe_config_reports_defaults_when_no_config_file_exists(
     assert isinstance(description, ConfigDescription)
     assert description.file is None
     assert description.root == str(git_repository)
-    assert description.settings["scan.exclude"] == SettingDescription(
-        value=[], source="default"
-    )
+    assert description.settings["scan.exclude"] == []
 
 
-def test_describe_config_formats_paths_and_origins_when_file_is_set(
+def test_describe_config_formats_paths_when_file_is_set(
     *,
     git_repository: Path,
     tmp_path: Path,
@@ -42,13 +39,8 @@ def test_describe_config_formats_paths_and_origins_when_file_is_set(
     description = describe_config(resolved)
 
     assert description.file == str(config_file)
-    assert description.settings["scan.exclude"] == SettingDescription(
-        value=["bad"], source="file"
-    )
-    assert description.settings["sources"] == SettingDescription(
-        value={
-            "local": {"path": "packs/local"},
-            "external": {"path": str(external_source)},
-        },
-        source="file",
-    )
+    assert description.settings["scan.exclude"] == ["bad"]
+    assert description.settings["sources"] == {
+        "local": {"path": "packs/local"},
+        "external": {"path": str(external_source)},
+    }

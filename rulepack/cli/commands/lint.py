@@ -43,17 +43,6 @@ PersonalRules = Annotated[
         help="Also load personal rules from ~/.config/rulepack/lint/rules/.",
     ),
 ]
-SarifPath = Annotated[
-    Path | None,
-    typer.Option(
-        "--sarif",
-        metavar="FILE",
-        help=(
-            "Write the scan's native SARIF 2.1.0 report to FILE. Any result still "
-            "fails lint, at every severity."
-        ),
-    ),
-]
 
 
 def build_run(
@@ -62,7 +51,6 @@ def build_run(
     files: list[Path] | None,
     base_ref: str | None,
     output: OutputFormat,
-    sarif_path: Path | None,
 ) -> LintRun:
     """Resolve the config and select the files the arguments ask to scan."""
     with measure_phase("config"):
@@ -73,18 +61,16 @@ def build_run(
             config=config, files=files, changed=changed, base_ref=base_ref
         ),
         output=output,
-        sarif_path=sarif_path,
     )
 
 
-def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint flag
+def scan(
     *,
     changed: Changed = False,
     files: Files = None,
     base_ref: BaseRef = None,
     personal_rules: PersonalRules = False,
     json_output: JsonOutput = False,
-    sarif: SarifPath = None,
 ) -> None:
     """Scan the repo with its own checks and the selected packs' checks.
 
@@ -97,18 +83,12 @@ def scan(  # pylint: disable=too-many-arguments  # one Typer parameter per lint 
         )
     if base_ref is not None and not changed:
         raise typer.BadParameter("--base-ref needs --changed", param_hint="--base-ref")
-    # SARIF has no rule notes and reports hint and info both as note.
-    if sarif is not None and output != OutputFormat.TEXT:
-        raise typer.BadParameter(
-            "--sarif can't be combined with --json", param_hint="--sarif"
-        )
     try:
         run = build_run(
             changed=changed,
             files=files,
             base_ref=base_ref,
             output=output,
-            sarif_path=sarif,
         )
         user_rules = find_user_rules() if personal_rules else None
         result = run_lint_scan(run, user_rules=user_rules)

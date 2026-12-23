@@ -171,20 +171,23 @@ def test_stop_reports_new_findings_when_a_fresh_turn_starts(
 def test_stop_reports_omitted_and_new_findings_when_previous_report_was_bounded(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    target = lint_sandbox / "target.py"
-    source = "print(1)\n\n" * 400
-    target.write_text(source + "print(2)\n", encoding="utf-8")
+    for index in range(25):
+        (lint_sandbox / f"file_{index:02}.py").write_text(
+            "print(1)\n", encoding="utf-8"
+        )
     first = run_hook(repository=lint_sandbox, event="stop", session_id="one")
-    assert "Lines 1, 3," in first.stderr
+    assert "file_00.py" in first.stderr
+    assert "file_24.py" not in first.stderr
     assert "omitted." in first.stderr
     assert "`rulepack lint --json --changed`" in first.stderr
 
-    target.write_text(source + "print(2)\nprint(3)\n", encoding="utf-8")
+    (lint_sandbox / "file_99.py").write_text("print(2)\n", encoding="utf-8")
     second = run_hook(repository=lint_sandbox, event="stop", session_id="one")
 
     assert second.returncode == 2
-    assert "Lines 1, 3," not in second.stderr
-    assert second.stderr.rstrip().endswith(", 801-802.")
+    assert "file_00.py" not in second.stderr
+    assert "file_24.py" in second.stderr
+    assert "file_99.py" in second.stderr
 
 
 def test_stop_advances_when_changed_files_exceed_session_capacity(

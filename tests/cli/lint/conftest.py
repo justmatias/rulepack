@@ -178,27 +178,6 @@ def _write_malformed_checks_dir_sgconfig(
     )
 
 
-@pytest.fixture
-def run_sarif_lint(
-    *,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-    lint_sandbox: Path,
-    sarif_path: Path,
-) -> Callable[..., subprocess.CompletedProcess[str]]:
-    """Run the scan step, writing its SARIF report to sarif_path."""
-
-    def run(*arguments: str) -> subprocess.CompletedProcess[str]:
-        return run_rulepack(
-            "lint",
-            "--sarif",
-            str(sarif_path),
-            *arguments,
-            working_directory=lint_sandbox,
-        )
-
-    return run
-
-
 @pytest.fixture(params=["hint", "info", "warning", "error"])
 def _write_function_rule(request: pytest.FixtureRequest, lint_sandbox: Path) -> None:
     """A rule that fires once on valid/greeting.py, at each enabled severity."""
@@ -230,30 +209,3 @@ def non_ascii_finding_locations(
         ("sample-warning", "valid/módulo/wärning.py", 2),
         ("sample-warning", "valid/módulo/ünïcode.py", 1),
     ]
-
-
-@pytest.fixture(
-    params=[
-        (("valid/greeting.py",), "valid/../valid/greeting.py"),
-        ((), ".rulepack.toml"),
-        ((), "lint/rules/sample-error.yml"),
-        ((), "valid/greeting.py"),
-    ],
-    ids=["selected-file", "project-config", "rule-file", "scanned-file"],
-)
-def existing_input_destination(
-    request: pytest.FixtureRequest,
-) -> tuple[tuple[str, ...], str]:
-    """Lint arguments and a SARIF destination that names an existing input."""
-    case: tuple[tuple[str, ...], str] = request.param
-    return case
-
-
-@pytest.fixture(
-    params=["rulepack.lock", "lint/rules/report.sarif"],
-    ids=["lock-file", "rule-folder"],
-)
-def missing_input_destination(request: pytest.FixtureRequest) -> str:
-    """A SARIF destination where lint would later read a lock file or a rule."""
-    destination: str = request.param
-    return destination

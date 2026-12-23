@@ -65,7 +65,11 @@ def create_workspace(*, root: Path, count: int, locked: bool) -> None:
     (root / ".rulepack.toml").write_text(settings, encoding="utf-8")
     if locked:
         subprocess.run(
-            [*CLI, "packs", "lock"], cwd=root, check=True, capture_output=True
+            [*CLI, "packs", "lock"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            timeout=60,
         )
     commit_fixture(root)
     for index in range(count):
@@ -157,6 +161,7 @@ def measure_invocation(
             capture_output=True,
             encoding="utf-8",
             env=environment,
+            timeout=60,
             check=False,
         )
         return completed, (perf_counter() - started) * 1000

@@ -4,9 +4,9 @@ from rulepack.config import (
     ResolvedConfig,
 )
 
-from .catalog import ALL_PACKS, MANIFEST_FILE_NAME, Pack, load_source_catalog
+from .catalog import Pack, load_source_catalog
 from .checks import collect_pack_checks
-from .sources import Lock, LockEntry, fetch_commit, read_lock, resolve_source
+from .sources import Lock, read_lock, resolve_source
 
 
 def group_selected_packs(config: ResolvedConfig) -> dict[str, list[PackReference]]:
@@ -19,40 +19,6 @@ def group_selected_packs(config: ResolvedConfig) -> dict[str, list[PackReference
             )
         by_source.setdefault(reference.source, []).append(reference)
     return by_source
-
-
-class PreviousPacksError(ConfigError):
-    """The previous checkout is available but its packs cannot be built."""
-
-
-def load_previous_packs(
-    *,
-    references: list[PackReference],
-    old_entry: LockEntry | None,
-    new_entry: LockEntry,
-    proposed: dict[PackReference, Pack],
-) -> dict[PackReference, Pack]:
-    """Reuse unchanged packs and skip packs absent from the previous pin."""
-    if old_entry == new_entry:
-        return proposed
-    if old_entry is None or not references:
-        return {}
-    root = fetch_commit(old_entry.git, old_entry.commit)
-    if not (root / MANIFEST_FILE_NAME).exists():
-        return {}
-    try:
-        catalog = load_source_catalog(root)
-        available = [
-            reference
-            for reference in references
-            if reference.name == ALL_PACKS or reference.name in catalog.manifest.packs
-        ]
-        return {
-            pack.reference: pack
-            for pack in catalog.build_packs(references=available).require_valid()
-        }
-    except ConfigError as error:
-        raise PreviousPacksError(str(error)) from error
 
 
 def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]:

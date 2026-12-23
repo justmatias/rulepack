@@ -2,6 +2,39 @@
 
 <!-- version list -->
 
+## v0.51.0 (2026-12-22)
+
+### Features
+
+- **hook**: Drop --notes and simplify budget formatting
+  ([#606](https://github.com/justmatias/rulepack/pull/606),
+  [`5e1d115`](https://github.com/justmatias/rulepack/commit/5e1d1152147e9871b6c9fec4774755fa6b81456b))
+
+
+## v0.50.1 (2026-12-22)
+
+### Bug Fixes
+
+- **cli**: Print the upgrade header only on dry-run
+  ([#602](https://github.com/justmatias/rulepack/pull/602),
+  [`762bc4e`](https://github.com/justmatias/rulepack/commit/762bc4ef8d71dd2dd213bbd0338156668d71d369))
+
+### Testing
+
+- **packs**: Reuse read_selection_files for selection snapshots
+  ([#604](https://github.com/justmatias/rulepack/pull/604),
+  [`aa1e5ec`](https://github.com/justmatias/rulepack/commit/aa1e5ecf0d9419a1ca43a8d2fe6ed3f8c7b01aa1))
+
+
+## v0.50.0 (2026-12-22)
+
+### Features
+
+- **cli**: Improve plain-text pack list and upgrade output
+  ([#600](https://github.com/justmatias/rulepack/pull/600),
+  [`8e7c91b`](https://github.com/justmatias/rulepack/commit/8e7c91b50c0a22e3048741a805907a6de49266d5))
+
+
 ## v0.49.2 (2026-12-22)
 
 ### Bug Fixes

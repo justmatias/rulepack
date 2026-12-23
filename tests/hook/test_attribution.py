@@ -252,7 +252,6 @@ def test_formatter_lists_observed_files_first_when_fallback_findings_are_more_se
         file=observed_path, line=2, severity="warning", rule="r-edit", message="Edited."
     )
     report = FindingsFormatter(
-        include_notes=False,
         char_budget=STOP_CHAR_BUDGET,
         retrieval_command="rulepack lint --json --changed",
     ).format([
