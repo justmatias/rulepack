@@ -3,6 +3,7 @@ from collections import Counter
 import yaml
 
 from rulepack.config import ConfigError, ResolvedConfig, StrictModel
+from rulepack.utils import format_relative_posix
 
 from .inspection import inspect_rule_severities
 from .merged_sgconfig import open_lint_sgconfig
@@ -33,9 +34,9 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
         describe_rule(
             check_id=document.id,
             severity=document.body.get("severity"),
-            origin=path.relative_to(config.root).as_posix()
-            if path.is_relative_to(config.root)
-            else str(path),
+            origin=format_relative_posix(
+                path=path, root=config.root, native_outside=True
+            ),
             reason=None
             if document.id in selection.local_ids
             else SKIPPED_DURING_DISCOVERY,

@@ -1,6 +1,14 @@
 from .deadline import apply_deadline, limit_timeout
-from .io import locate_cache_root, write_text_atomically, write_to_stream
+from .git import find_git_root, run_git_process
+from .io import (
+    locate_cache_root,
+    move_into_place,
+    write_text_atomically,
+    write_to_stream,
+)
+from .paths import format_relative_posix, normalize_file_key
 from .settings import Settings
+from .text import collapse_text, truncate_text
 from .timing import TIMING_PREFIX, measure_phase
 from .toml import format_toml_key, format_toml_string
 
@@ -8,11 +16,18 @@ __all__ = [
     "TIMING_PREFIX",
     "Settings",
     "apply_deadline",
+    "collapse_text",
+    "find_git_root",
+    "format_relative_posix",
     "format_toml_key",
     "format_toml_string",
     "limit_timeout",
     "locate_cache_root",
     "measure_phase",
+    "move_into_place",
+    "normalize_file_key",
+    "run_git_process",
+    "truncate_text",
     "write_text_atomically",
     "write_to_stream",
 ]

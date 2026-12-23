@@ -2,6 +2,8 @@ import subprocess
 
 from pydantic import BaseModel, Field, ValidationError
 
+from rulepack.utils import collapse_text
+
 from .outcome import EngineError, Finding, ScanOutcome
 
 NOTE_LIMIT = 240
@@ -33,8 +35,7 @@ class StreamMatch(BaseModel):
 
 def flatten_note(note: str) -> str | None:
     """A pack-authored note as one line of printable text, at most NOTE_LIMIT long."""
-    printable = "".join(char if char.isprintable() else " " for char in note)
-    return " ".join(printable.split())[:NOTE_LIMIT].rstrip() or None
+    return collapse_text(note)[:NOTE_LIMIT].rstrip() or None
 
 
 def parse_stream_finding(line: str) -> Finding:

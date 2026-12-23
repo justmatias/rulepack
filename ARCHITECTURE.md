@@ -13,6 +13,7 @@
 | How to run ast-grep or decode its output | [engine](rulepack/engine/) |
 | How to validate a pack source | [verify](rulepack/verify/) |
 | Project setup or agent feedback | [init](rulepack/init/) or [hook](rulepack/hook/) |
+| Low-level Git, path, text and file helpers shared across packages | [utils](rulepack/utils/) |
 
 For a new command, add a module to [cli/commands](rulepack/cli/commands/) and
 register its typed handler or subapp in the [root app](rulepack/cli/application.py).

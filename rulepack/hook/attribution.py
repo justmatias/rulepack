@@ -13,8 +13,7 @@ from pydantic import BaseModel, Field
 
 from rulepack.engine import Finding
 from rulepack.lint import StepResult
-
-from .state import normalize_file_key
+from rulepack.utils import normalize_file_key, run_git_process
 
 
 class ChangedLines(BaseModel):
@@ -154,12 +153,11 @@ class GitChangeCollector:
             if timeout <= 0:
                 return None
         try:
-            completed = subprocess.run(
-                ["git", "--literal-pathspecs", *arguments],
+            completed = run_git_process(
+                "--literal-pathspecs",
+                *arguments,
                 cwd=self.root,
-                capture_output=True,
                 timeout=timeout,
-                check=False,
             )
         except (OSError, subprocess.TimeoutExpired):
             return None

@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from rulepack.hook import (
     POST_EDIT_CHAR_BUDGET,
     STOP_CHAR_BUDGET,
@@ -9,8 +7,6 @@ from rulepack.hook import (
 from rulepack.hook.format import (
     MAX_ERROR_CHARS,
     MAX_MESSAGE_CHARS,
-    format_project_label,
-    truncate_text,
 )
 from rulepack.lint import StepResult
 
@@ -418,20 +414,3 @@ def test_preserves_special_characters_when_truncated(
     assert len(diagnostic_text) <= POST_EDIT_CHAR_BUDGET
     assert 'Avoid "\u00e9\U0001f600" and \\ backslashes and control chars.' in lines[0]
     assert "omitted." in lines[-1]
-
-
-def test_truncate_text_fills_with_dots_when_limit_leaves_no_room() -> None:
-    assert truncate_text("abcdef", limit=3) == "..."
-    assert truncate_text("abcdef", limit=2) == ".."
-
-
-def test_format_project_label_is_relative_when_root_is_inside_workspace(
-    tmp_path: Path,
-) -> None:
-    workspace = tmp_path / "repo"
-    subproject = workspace / "packages" / "api"
-    outside = tmp_path / "other"
-
-    assert format_project_label(root=workspace, workspace=workspace) == "."
-    assert format_project_label(root=subproject, workspace=workspace) == "packages/api"
-    assert format_project_label(root=outside, workspace=workspace) == outside.as_posix()

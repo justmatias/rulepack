@@ -7,7 +7,13 @@ from pathlib import Path
 from typing import cast
 
 from rulepack.config import ConfigError
-from rulepack.utils import Settings, limit_timeout, locate_cache_root
+from rulepack.utils import (
+    Settings,
+    limit_timeout,
+    locate_cache_root,
+    move_into_place,
+    run_git_process,
+)
 
 
 def locate_cache_directory(url: str) -> Path:
@@ -22,49 +28,25 @@ def run_git(
     timeout: float | None = None,
     source: str | None = None,
 ) -> bytes:
-    timeout = limit_timeout(timeout)
-    with (
-        tempfile.TemporaryFile() as stdout_file,
-        tempfile.TemporaryFile() as stderr_file,
-    ):
-        try:
-            completed = subprocess.run(
-                ["git", *arguments],
-                cwd=cwd,
-                stdout=stdout_file,
-                stderr=stderr_file,
-                timeout=timeout,
-                check=False,
-            )
-        except subprocess.TimeoutExpired as error:
-            target = f" for {source}" if source is not None else ""
-            raise ConfigError(
-                f"git {' '.join(arguments)} failed{target}: "
-                f"timed out after {cast(float, timeout):g}s"
-            ) from error
-        except OSError as error:
-            target = f" for {source}" if source is not None else ""
-            raise ConfigError(
-                f"failed to run git {' '.join(arguments)}{target}: {error}"
-            ) from error
-        if completed.returncode != 0:
-            stderr_file.seek(0)
-            message = stderr_file.read().decode("utf-8", errors="replace").strip()
-            raise ConfigError(f"git {' '.join(arguments)} failed: {message}")
-        stdout_file.seek(0)
-        return stdout_file.read()
-
-
-def move_into_place(pending: Path, final: Path) -> None:
-    """Publish `pending` unless a parallel run got there first.
-
-    pre-commit runs hooks in parallel, so two runs can fetch the same thing at once.
-    """
+    effective_timeout = limit_timeout(timeout)
+    target = f" for {source}" if source is not None else ""
     try:
-        pending.replace(final)
-    except OSError:
-        if not final.is_dir():
-            raise
+        completed = run_git_process(
+            *arguments, cwd=cwd, timeout=effective_timeout, output_to_files=True
+        )
+    except subprocess.TimeoutExpired as error:
+        raise ConfigError(
+            f"git {' '.join(arguments)} failed{target}: "
+            f"timed out after {cast(float, effective_timeout):g}s"
+        ) from error
+    except OSError as error:
+        raise ConfigError(
+            f"failed to run git {' '.join(arguments)}{target}: {error}"
+        ) from error
+    if completed.returncode != 0:
+        message = completed.stderr.decode("utf-8", errors="replace").strip()
+        raise ConfigError(f"git {' '.join(arguments)} failed: {message}")
+    return completed.stdout
 
 
 def fetch_clone(url: str) -> Path:

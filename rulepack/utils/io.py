@@ -37,3 +37,15 @@ def write_text_atomically(*, path: Path, text: str, creation_mode: int = 0o600) 
             # A copied read-only mode can prevent cleanup on Windows.
             temporary.chmod(stat.S_IREAD | stat.S_IWRITE)
             temporary.unlink()
+
+
+def move_into_place(pending: Path, final: Path) -> None:
+    """Publish `pending` unless a parallel run got there first.
+
+    pre-commit runs hooks in parallel, so two runs can fetch the same thing at once.
+    """
+    try:
+        pending.replace(final)
+    except OSError:
+        if not final.is_dir():
+            raise

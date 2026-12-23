@@ -132,3 +132,12 @@ def test_config_resolves_pack_selection_once_when_project_replaces_pack_rule(
     assert replacement_logs == [
         "lint: the repo's check sample-error replaces the pack check"
     ]
+
+
+@pytest.mark.usefixtures("_write_local_check_outside_repository")
+def test_describe_rules_keeps_native_origin_when_rule_is_outside_repository(
+    locked_consumer: Path, outside_rule: Path
+) -> None:
+    rules = describe_rules(resolve_config(start=locked_consumer))
+
+    assert str(outside_rule) in [rule.origin for rule in rules]
