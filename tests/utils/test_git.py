@@ -1,5 +1,4 @@
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 
@@ -15,12 +14,8 @@ def test_find_git_root_returns_nearest_ancestor_when_git_directory_exists(
     assert find_git_root(nested) == git_repository
 
 
-def test_find_git_root_returns_none_when_no_ancestor_has_git(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    # The temporary folder may itself sit inside a checkout.
-    monkeypatch.setattr(Path, "exists", Mock(return_value=False))
-
+@pytest.mark.usefixtures("_hide_git_directories")
+def test_find_git_root_returns_none_when_no_ancestor_has_git(tmp_path: Path) -> None:
     assert find_git_root(tmp_path) is None
 
 

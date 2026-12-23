@@ -11,6 +11,13 @@ class UnbuildablePack(BaseModel):
     error: str = Field(description="The error every command gives for that pack.")
 
 
+class StalledGitScripts(BaseModel):
+    stub: Path = Field(description="The script that runs in place of git.")
+    child: Path = Field(description="The script of the process the stub starts.")
+    child_ready: Path = Field(description="Where the child writes its process id.")
+    stub_finished: Path = Field(description="Written only if the stub is not stopped.")
+
+
 def read_pin(consumer: Path, source: str = "team") -> dict[str, str]:
     """The source's pin, whose ref must match the one in the config."""
     config = tomllib.loads((consumer / ".rulepack.toml").read_text(encoding="utf-8"))
