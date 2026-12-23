@@ -4,8 +4,8 @@ from .describe import ConfigDescription, describe_config
 from .project_paths import (
     CHECKS_DIR_NAME,
     CONFIG_FILE_NAME,
-    find_config_path,
     find_user_rules,
+    locate_project,
 )
 from .resolve import LOCK_FILE_NAME, read_toml, resolve_config
 from .settings import (
@@ -40,8 +40,8 @@ __all__ = [
     "Severity",
     "StrictModel",
     "describe_config",
-    "find_config_path",
     "find_user_rules",
+    "locate_project",
     "read_toml",
     "resolve_config",
 ]
