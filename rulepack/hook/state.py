@@ -4,7 +4,6 @@ import json
 import sqlite3
 from collections import Counter, defaultdict
 from collections.abc import Generator, Iterator
-from operator import attrgetter
 from pathlib import Path
 from typing import Self
 
@@ -133,19 +132,16 @@ class ReconciledFindings(BaseModel):
 
     def finalize(self, omitted: list[Finding]) -> SessionState:
         """Build the next session state, leaving out new findings in `omitted`."""
-        locate = attrgetter(
-            "file", "rule", "message", "line", "column", "end_line", "end_column"
-        )
-        omitted_counts = Counter(locate(item) for item in omitted)
+        omitted_groups = {(item.file, *build_group_key(item)) for item in omitted}
         next_files = dict(self.unscanned_files)
         for path, path_occurrences in self.occurrences.items():
             updated: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
             for occurrence in path_occurrences:
-                location = locate(occurrence.finding)
-                if not occurrence.reported and omitted_counts[location] > 0:
-                    omitted_counts[location] -= 1
+                group = build_group_key(occurrence.finding)
+                omitted_group = (occurrence.finding.file, *group)
+                if not occurrence.reported and omitted_group in omitted_groups:
                     continue
-                updated[build_group_key(occurrence.finding)][occurrence.key] += 1
+                updated[group][occurrence.key] += 1
             if updated:
                 next_files[path] = {
                     key: count
