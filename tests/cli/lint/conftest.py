@@ -209,3 +209,17 @@ def non_ascii_finding_locations(
         ("sample-warning", "valid/módulo/wärning.py", 2),
         ("sample-warning", "valid/módulo/ünïcode.py", 1),
     ]
+
+
+@pytest.fixture
+def launched_commands(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    """Every command launched through `subprocess.run`, which still runs."""
+    commands: list[list[str]] = []
+    real_run = subprocess.run
+
+    def record(command: list[str], **options: Any) -> subprocess.CompletedProcess[Any]:
+        commands.append(command)
+        return real_run(command, **options)  # pylint: disable=subprocess-run-check
+
+    monkeypatch.setattr(subprocess, "run", record)
+    return commands

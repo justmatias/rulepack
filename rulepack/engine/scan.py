@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from .findings import accepts_scan_exit, parse_json_stream
+from .inspection import parse_file_inspection, strip_inspect_lines
 from .outcome import ScanOutcome, TextScanResult
 from .process import find_tool, run_tool
 
@@ -61,9 +62,14 @@ class AstGrepScan(BaseModel):
         )
 
     def _run(
-        self, *, output: Literal["text", "json"] = "text"
+        self,
+        *,
+        output: Literal["text", "json"] = "text",
+        inspect: bool = False,
     ) -> subprocess.CompletedProcess[str]:
         command = [find_tool("ast-grep"), "scan", "-c", str(self.sgconfig)]
+        if inspect:
+            command.extend(["--inspect", "entity"])
         if output == "json":
             command.append("--json=stream")
         if self.files is None:
@@ -91,3 +97,18 @@ class AstGrepScan(BaseModel):
 
     def run_json(self) -> ScanOutcome:
         return parse_json_stream(self._run(output="json"))
+
+    def run_json_inspected(self) -> ScanOutcome | None:
+        """The findings, or None when no rule applies to any of the files."""
+        completed = self._run(output="json", inspect=True)
+        outcome = parse_json_stream(
+            subprocess.CompletedProcess(
+                args=completed.args,
+                returncode=completed.returncode,
+                stdout=completed.stdout,
+                stderr=strip_inspect_lines(completed.stderr),
+            )
+        )
+        if outcome == [] and parse_file_inspection(completed) == set():
+            return None
+        return outcome

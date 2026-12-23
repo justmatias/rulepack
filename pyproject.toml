@@ -356,8 +356,13 @@ commit_message = "chore(release): release version {version}"
 allow_zero_version = true
 major_on_zero = false
 version_toml = ["pyproject.toml:project.version"]
-# The CI guide pins `rulepack@v<version>` and the pre-commit guide pins `rev: v<version>`.
-version_variables = ["website/src/content/docs/github-action.md:rulepack:tf", "website/src/content/docs/pre-commit.md:rev:tf"]
+# These pages pin `rulepack@v<version>` or `rev: v<version>`.
+version_variables = [
+    "website/src/content/docs/guides/run-in-github-actions.md:rulepack:tf",
+    "website/src/content/docs/guides/run-in-pre-commit.md:rev:tf",
+    "website/src/content/docs/quick-starts/ci.md:rulepack:tf",
+    "website/src/content/docs/quick-starts/ci.md:rev:tf",
+]
 build_command = "uv lock --upgrade-package rulepack && git add uv.lock"
 
 [tool.semantic_release.branches.main]

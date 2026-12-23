@@ -28,4 +28,4 @@ def report_results(
     if output == OutputFormat.TEXT:
         return
     serialized = {name: result.model_dump() for name, result in results.items()}
-    sys.stdout.write(json.dumps(serialized, indent=2) + "\n")
+    sys.stdout.write(json.dumps(serialized, separators=(",", ":")) + "\n")
