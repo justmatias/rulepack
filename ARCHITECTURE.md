@@ -83,7 +83,9 @@ on that selection, and an import contract keeps the dependency one-way.
 formats that the CLI and hooks read.
 
 [Pack validation](rulepack/verify/source_packs.py) reads the local manifest directly,
-checks example coverage for exported checks, and runs the source's configured rule tests.
+checks that exported checks have examples in the rule test documents that
+[`SourceCatalog`](rulepack/packs/catalog/building.py) reads from inside the source,
+and runs the source's configured rule tests.
 
 ## How packs reach the scan
 
