@@ -1,11 +1,9 @@
-import logging
 import sys
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from rulepack.cli.errors import OPERATIONAL_ERRORS
 from rulepack.cli.output import write_output, write_to_stream
 from rulepack.cli.report import StepJsonOutput, report_results
 from rulepack.config import find_user_rules, resolve_config
@@ -17,8 +15,6 @@ from rulepack.lint import (
     select_scan,
 )
 from rulepack.utils import measure_phase
-
-logger = logging.getLogger(__name__)
 
 Changed = Annotated[
     bool,
@@ -85,21 +81,17 @@ def scan(
         )
     if base_ref is not None and not changed:
         raise typer.BadParameter("--base-ref needs --changed", param_hint="--base-ref")
-    try:
-        run = build_run(
-            changed=changed,
-            files=files,
-            base_ref=base_ref,
-            output=output,
-        )
-        user_rules = find_user_rules() if personal_rules else None
-        result = run_lint_scan(run, user_rules=user_rules)
-        if result.report:
-            write_output(result.report.stdout)
-            write_to_stream(sys.stderr, result.report.stderr)
-    except OPERATIONAL_ERRORS as error:
-        logger.error("rulepack lint: %s", error)
-        raise typer.Exit(2) from error
+    run = build_run(
+        changed=changed,
+        files=files,
+        base_ref=base_ref,
+        output=output,
+    )
+    user_rules = find_user_rules() if personal_rules else None
+    result = run_lint_scan(run, user_rules=user_rules)
+    if result.report:
+        write_output(result.report.stdout)
+        write_to_stream(sys.stderr, result.report.stderr)
     report_results(command="lint", results={"scan": result.step}, output=output)
     if not result.step.ok:
         raise typer.Exit(1)
