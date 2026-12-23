@@ -223,8 +223,7 @@ def test_list_identifies_the_file_when_a_field_has_the_wrong_type(
     completed = run_rulepack("packs", "list", working_directory=path_consumer)
 
     assert completed.returncode == 2
-    assert str(toml_input) in completed.stderr
-    assert toml_field in completed.stderr
+    assert f"{toml_input}: {toml_field}: " in completed.stderr
     assert toml_input.read_text(encoding="utf-8") == invalid
 
 

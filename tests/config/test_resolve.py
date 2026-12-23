@@ -45,6 +45,19 @@ def test_config_fails_when_key_is_unknown(
         resolve_config(start=git_repository)
 
 
+def test_config_error_names_the_file_and_field_when_a_key_is_unknown(
+    git_repository: Path, write_config: Callable[..., Path]
+) -> None:
+    config_file = write_config("bogus = 1\n")
+
+    with pytest.raises(ConfigError) as error_info:
+        resolve_config(start=git_repository)
+
+    assert str(error_info.value) == (
+        f"{config_file}: bogus: Extra inputs are not permitted"
+    )
+
+
 def test_config_fails_when_source_lint_require_examples_is_set(
     git_repository: Path, write_config: Callable[..., Path]
 ) -> None:
