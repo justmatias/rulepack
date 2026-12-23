@@ -34,14 +34,6 @@ def append_git_sources(*, consumer: Path, url: str, refs: dict[str, str]) -> Non
             stream.write(f'\n[sources.{name}]\ngit = "{url}"\nref = "{ref}"\n')
 
 
-def clear_selection(consumer: Path) -> None:
-    config = consumer / ".rulepack.toml"
-    config.write_text(
-        config.read_text(encoding="utf-8").replace('"team/python-core"', ""),
-        encoding="utf-8",
-    )
-
-
 def read_selection_files(repository: Path) -> list[bytes]:
     """The config and lock that pack selection writes, as bytes."""
     return [

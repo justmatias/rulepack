@@ -55,14 +55,13 @@ def test_lock_cleans_staging_when_clone_fails(
 @pytest.mark.usefixtures("_write_empty_lock", "_install_read_text_spy")
 def test_reads_lock_once_when_previewing_pack_changes(
     *,
-    pack_change_command: str,
     consumer: Path,
     lock_file: Path,
     read_text_spy: MagicMock,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     completed = run_rulepack(
-        "packs", pack_change_command, "--dry-run", working_directory=consumer
+        "packs", "upgrade", "--dry-run", working_directory=consumer
     )
 
     assert completed.returncode == 0, completed.stderr
@@ -77,7 +76,6 @@ def test_reads_lock_once_when_previewing_pack_changes(
 @pytest.mark.usefixtures("_write_empty_lock", "_install_read_text_spy")
 def test_reads_lock_once_when_locking_sources(
     *,
-    lock_command: list[str],
     consumer: Path,
     lock_file: Path,
     read_text_spy: MagicMock,
@@ -85,7 +83,7 @@ def test_reads_lock_once_when_locking_sources(
 ) -> None:
     assert "[sources.team]" not in lock_file.read_bytes().decode()
 
-    completed = run_rulepack("packs", *lock_command, working_directory=consumer)
+    completed = run_rulepack("packs", "lock", working_directory=consumer)
 
     assert completed.returncode == 0, completed.stderr
     lock_reads = [
