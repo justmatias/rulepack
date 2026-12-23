@@ -1,8 +1,6 @@
 from collections import Counter
 
-import yaml
-
-from rulepack.config import ConfigError, ResolvedConfig, StrictModel
+from rulepack.config import ResolvedConfig, StrictModel
 from rulepack.utils import format_relative_posix
 
 from .inspection import inspect_rule_severities
@@ -20,15 +18,12 @@ class RuleDescription(StrictModel):
 
 
 def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
-    try:
-        with open_lint_sgconfig(config=config) as opened:
-            severities = (
-                inspect_rule_severities(sgconfig=opened.path, root=config.root)
-                if opened.path
-                else {}
-            )
-    except (OSError, yaml.YAMLError) as error:
-        raise ConfigError(str(error)) from error
+    with open_lint_sgconfig(config=config) as opened:
+        severities = (
+            inspect_rule_severities(sgconfig=opened.path, root=config.root)
+            if opened.path
+            else {}
+        )
     selection = opened.selection
     rules = [
         describe_rule(

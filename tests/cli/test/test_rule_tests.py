@@ -71,7 +71,7 @@ def test_rulepack_test_exits_two_when_config_is_invalid(
     completed = run_rulepack("test", working_directory=tmp_path)
 
     assert completed.returncode == 2
-    assert "rulepack test:" in completed.stderr
+    assert "rulepack: " in completed.stderr
 
 
 def test_rulepack_test_exits_two_when_configured_test_dir_is_missing(
@@ -87,7 +87,7 @@ def test_rulepack_test_exits_two_when_configured_test_dir_is_missing(
     completed = run_rulepack("test", working_directory=tmp_path)
 
     assert completed.returncode == 2
-    assert "rulepack test:" in completed.stderr
+    assert "rulepack: " in completed.stderr
 
 
 @pytest.mark.usefixtures("_hide_ast_grep")
@@ -113,7 +113,7 @@ def test_rulepack_test_exits_two_when_test_yaml_is_malformed(
     completed = run_rulepack("test", working_directory=tmp_path)
 
     assert completed.returncode == 2
-    assert "rulepack test:" in completed.stderr
+    assert "rulepack: " in completed.stderr
 
 
 @pytest.mark.usefixtures("_invert_source_examples")
