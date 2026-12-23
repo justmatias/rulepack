@@ -1,12 +1,10 @@
-from rulepack.hook import (
-    POST_EDIT_CHAR_BUDGET,
-    STOP_CHAR_BUDGET,
-    FindingsFormatter,
-    ProjectScan,
-)
+from rulepack.hook import ProjectScan
 from rulepack.hook.format import (
     MAX_ERROR_CHARS,
     MAX_MESSAGE_CHARS,
+    POST_EDIT_CHAR_BUDGET,
+    STOP_CHAR_BUDGET,
+    FindingsFormatter,
 )
 from rulepack.lint import StepResult
 

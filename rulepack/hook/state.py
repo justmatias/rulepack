@@ -58,8 +58,8 @@ class SessionState(BaseModel):
         *,
         findings: list[Finding],
         root: Path,
-        scanned_files: set[str] | None,
-        min_severity: Severity | None = None,
+        scanned_files: set[str],
+        min_severity: Severity,
     ) -> "ReconciledFindings":
         """Match findings against this session's history, keeping unscanned files."""
         grouped: dict[str, list[Finding]] = defaultdict(list)
@@ -72,17 +72,15 @@ class SessionState(BaseModel):
         unscanned_files = {
             path: counts
             for path, counts in self.files.items()
-            if scanned_files is not None and path not in scanned_files
+            if path not in scanned_files
         }
         occurrences: dict[str, list[Occurrence]] = defaultdict(list)
         for path, matches in sorted(grouped.items()):
             for occurrence in match_occurrences(
                 path=root / path, findings=matches, previous=self.files.get(path, {})
             ):
-                if (
-                    occurrence.reported
-                    or min_severity is None
-                    or meets_severity(occurrence.finding, min_severity=min_severity)
+                if occurrence.reported or meets_severity(
+                    occurrence.finding, min_severity=min_severity
                 ):
                     occurrences[path].append(occurrence)
 
@@ -201,16 +199,16 @@ def lock_session_states(
         yield
 
 
-def prune_session_states(directory: Path, *, keep: int = MAX_STATE_FILES) -> None:
-    """Keep at most `keep` most recently modified session state files."""
+def prune_session_states(directory: Path) -> None:
+    """Keep at most `MAX_STATE_FILES` most recently modified session state files."""
     candidates = list(directory.glob(f"{STATE_FILE_PREFIX}*.json"))
-    if len(candidates) <= keep:
+    if len(candidates) <= MAX_STATE_FILES:
         return
     ranked = sorted(
         candidates,
         key=lambda candidate: candidate.stat().st_mtime if candidate.exists() else 0.0,
         reverse=True,
     )
-    for stale in ranked[keep:]:
+    for stale in ranked[MAX_STATE_FILES:]:
         with contextlib.suppress(OSError):
             stale.unlink()

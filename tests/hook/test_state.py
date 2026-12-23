@@ -1,17 +1,17 @@
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from rulepack.engine import Finding
-from rulepack.hook import (
-    ReconciledFindings,
-    SessionState,
-    find_session_state_path,
-    prune_session_states,
-)
 from rulepack.hook.state import (
     MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
     STATE_FILE_PREFIX,
+    ReconciledFindings,
+    SessionState,
+    find_session_state_path,
+    prune_session_states,
 )
 
 from .conftest import SessionStateFactory
@@ -145,19 +145,22 @@ def test_finalize_preserves_original_key_when_source_changes_before_saving(
     )
 
     reconciled = SessionState().reconcile(
-        findings=[finding], root=tmp_path, scanned_files={"a.py"}
+        findings=[finding], root=tmp_path, scanned_files={"a.py"}, min_severity="hint"
     )
     assert reconciled.new_findings == [finding]
     source.write_text("changed()\n", encoding="utf-8")
     state = reconciled.finalize([])
 
     assert state.reconcile(
-        findings=[finding], root=tmp_path, scanned_files={"a.py"}
+        findings=[finding], root=tmp_path, scanned_files={"a.py"}, min_severity="hint"
     ).new_findings == [finding]
     source.write_text("first()\n", encoding="utf-8")
     assert (
         state.reconcile(
-            findings=[finding], root=tmp_path, scanned_files={"a.py"}
+            findings=[finding],
+            root=tmp_path,
+            scanned_files={"a.py"},
+            min_severity="hint",
         ).new_findings
         == []
     )
@@ -242,10 +245,12 @@ def test_finalize_keeps_delivered_findings_when_one_of_their_rule_is_omitted(
     assert later.new_findings == [second]
 
 
+@pytest.mark.usefixtures("_keep_two_state_files")
 def test_prune_session_states_keeps_newest_when_limit_exceeded(
     tmp_path: Path, stale_state_files: list[Path]
 ) -> None:
-    prune_session_states(tmp_path, keep=2)
+    assert sorted(tmp_path.glob(f"{STATE_FILE_PREFIX}*.json")) == stale_state_files
+    prune_session_states(tmp_path)
     remaining = sorted(tmp_path.glob(f"{STATE_FILE_PREFIX}*.json"))
     assert remaining == stale_state_files[-2:]
 

@@ -1,4 +1,3 @@
-from .findings import INVALID_STREAM_MESSAGE
 from .inspection import run_inspection
 from .outcome import (
     EngineError,
@@ -14,7 +13,6 @@ from .rule_tests import run_rule_tests
 from .scan import AstGrepScan
 
 __all__ = [
-    "INVALID_STREAM_MESSAGE",
     "AstGrepScan",
     "EngineError",
     "Finding",

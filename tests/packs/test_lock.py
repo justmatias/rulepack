@@ -3,7 +3,8 @@ from pathlib import Path
 import pytest
 
 from rulepack.config import ConfigError
-from rulepack.packs import Lock, LockEntry, read_lock, write_lock
+from rulepack.packs import Lock, LockEntry, read_lock
+from rulepack.packs.sources import write_lock
 
 from .conftest import LockEntryFactory
 
