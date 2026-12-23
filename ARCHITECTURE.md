@@ -134,13 +134,14 @@ validation, previous-pin diffs and
    or scans changed files on a fresh stop. Each timeout counts from the same
    start. The CLI keeps completed scans if a later one fails.
 3. `HookRunner.report` chooses the budget and recovery command.
-   [HookSession.report](rulepack/hook/session.py) takes one lock across tracked
-   projects using the earliest deadline. Each session prepares new occurrences
-   using [history matching](rulepack/hook/state.py) and [severity policy](rulepack/hook/policy.py).
+   [FindingsReporter.report](rulepack/hook/report.py) takes one lock across the
+   scans that carry a `SessionScope`, within the hook's deadline. It reduces each
+   of those to new occurrences using [history matching](rulepack/hook/state.py),
+   and filters the rest with the [severity policy](rulepack/hook/policy.py).
    The lock and histories live in the user's cache folder, never in the shared
    temp directory, where one account's lock would block another's.
 4. [FindingsFormatter.format](rulepack/hook/format.py) fits one line per error
-   and finding into the report. Each prepared delivery uses
+   and finding into the report. The reporter uses
    the omitted occurrences to exclude unseen findings before saving history
    atomically under the lock. The CLI hands the lines to the adapter's `write`.
 
