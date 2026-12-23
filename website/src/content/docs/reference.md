@@ -134,9 +134,9 @@ What `rulepack packs upgrade` does depends on the source's `ref`:
 
 A version tag is three numbers with an optional lowercase `v`, such as `v7.4.0`, and a `-` suffix makes it a prerelease, such as `v8.0.0-rc.1`. Tags with build metadata (`v7.4.0+build.5`) or fewer numbers (`v7`) count as other tags. A branch named like a version counts as a branch unless a tag has the same name. When two tags name the same version, the one that sorts first as text wins: between `v8.0.0` and `8.0.0`, the ref becomes `8.0.0`.
 
-It updates `rulepack.lock` and prints `old_commit -> new_commit` for each changed source without editing `.rulepack.toml`. If any new version can't build a selected pack, it saves nothing. `--dry-run` fails the same way.
+It updates `.rulepack.toml` (when a version tag moves) and `rulepack.lock`, and prints each changed source's old and new pin. If any new version can't build a selected pack, it saves nothing. `--dry-run` fails the same way.
 
-The exit code is 0 on success, whether or not anything changed, and 2 for a usage, config, lock or git error. To detect changes in a script, check `git diff` on `rulepack.lock`.
+The exit code is 0 on success, whether or not anything changed, and 2 for a usage, config, lock or git error. To detect changes in a script, check `git diff` on `.rulepack.toml` and `rulepack.lock`.
 
 ## pre-commit hooks
 

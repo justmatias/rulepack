@@ -107,6 +107,14 @@ def read_commit_id(clone: Path, ref: str) -> str:
     )
 
 
+def list_ref_names(clone: Path, namespace: str) -> set[str]:
+    """The short names of the refs in `namespace`: `refs/heads` or `refs/tags`."""
+    listing = run_git("for-each-ref", "--format=%(refname)", namespace, cwd=clone)
+    return {
+        line.removeprefix(f"{namespace}/") for line in listing.decode().splitlines()
+    }
+
+
 def fetch_commit(url: str, commit: str) -> Path:
     """The commit's files in the cache, extracted through a temporary folder."""
     final = locate_cache_directory(url) / commit
