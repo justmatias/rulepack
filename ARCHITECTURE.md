@@ -57,16 +57,15 @@ uv run rulepack lint --json rulepack/cli/application.py
    The rules package loads the selected packs and reads the local and personal checks.
    [RuleSelection.select](rulepack/rules/selection.py) decides which of them run: a project
    check that ast-grep loads replaces a pack check with its ID, and a personal rule
-   runs only when no running check has its ID. Targeted text scans then keep only
-   files that ast-grep's `--inspect entity` output says a rule applies to. The rule files are rendered
+   runs only when no running check has its ID. The rule files are rendered
    from that one selection. The configuration can reuse a standalone project
    configuration or keep a generated one alive in a temporary directory for the
    duration of the scan.
-3. `run_scan_step` asks the engine to run ast-grep. Without `--json`, it
-   writes ast-grep's own report and fails the step if ast-grep printed
-   findings or exited nonzero. With `--json`, ast-grep streams JSON and a
-   targeted scan adds `--inspect entity` to the same run and is skipped when no
-   rule applies to any of its files.
+3. `run_scan_step` asks the engine to run ast-grep once. A targeted scan adds
+   `--inspect entity` to that run, is skipped when no rule applies to any of its
+   files, and returns the files a rule did apply to. Without `--json`, the step
+   fails if ast-grep printed findings or exited nonzero, and the CLI writes
+   ast-grep's own report. With `--json`, ast-grep streams JSON.
    The [parser](rulepack/engine/findings.py) returns findings or an engine
    error. [judge_scan](rulepack/lint/scan/verdict.py) returns a failed
    step if there is an error or even one finding, regardless of severity.
@@ -87,7 +86,7 @@ checks example coverage for exported checks, and runs the source's configured ru
 
 ## How packs reach the scan
 
-[load_packs](rulepack/packs/loading.py) groups selections by source. Local
+[load_pack_checks](rulepack/packs/loading.py) groups selections by source. Local
 sources use their directories directly. For Git sources, the
 [lock](rulepack/packs/sources/lock.py) records the pinned commit for a configured
 source. [Fetch](rulepack/packs/sources/fetch.py) supplies that commit from the cache
@@ -159,7 +158,7 @@ and [shared fixtures](tests/conftest.py) before adding setup.
 
 Consumers depend on command names, flags, exit codes, output formats and
 the files they commit, including project TOML, pack manifests and locks.
-For example, the [hook runner](rulepack/hook/runner.py) reads lint JSON back
-into step results. When changing serialization, test what that reader receives.
+For example, CI and agents parse `rulepack lint --json`. When changing
+serialization, test what such a reader receives.
 Update the [user guides](website/src/content/docs/) alongside command, flag
 or configuration changes.

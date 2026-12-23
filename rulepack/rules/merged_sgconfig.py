@@ -7,11 +7,7 @@ from pathlib import Path
 from pydantic import Field
 
 from rulepack.config import ResolvedConfig, StrictModel
-from rulepack.packs import (
-    Pack,
-    collect_pack_checks,
-    load_packs,
-)
+from rulepack.packs import PackCheck, load_pack_checks
 from rulepack.sgconfig import (
     RuleDocument,
     Sgconfig,
@@ -83,11 +79,11 @@ def read_user_checks(user_rules: Path) -> list[list[RuleDocument]]:
 def plan_sgconfig(
     *,
     config: ResolvedConfig,
-    packs: list[Pack],
+    checks: dict[str, PackCheck],
     user_rules: Path | None,
 ) -> SgconfigPlan:
     """Select the rules, and the files a temporary config needs, without writing it."""
-    needs_temporary_config = bool(packs) or user_rules is not None
+    needs_temporary_config = bool(config.values.packs) or user_rules is not None
     local = load_checks_root(checks_dir=config.checks_dir)
     sgconfig = local.sgconfig or Sgconfig()
     # With no packs or user rules, ast-grep reads the rule files itself and skips
@@ -96,7 +92,6 @@ def plan_sgconfig(
         sgconfig.iter_rule_documents(skip_unreadable=not needs_temporary_config)
     )
     overrides = config.values.pack_overrides
-    checks = collect_pack_checks(packs, overrides)
     user_checks = read_user_checks(user_rules) if user_rules is not None else []
     local_ids = find_loaded_local_ids(
         sgconfig=sgconfig,
@@ -117,7 +112,7 @@ def plan_sgconfig(
     ):
         return SgconfigPlan(selection=selection, source=local.sgconfig_path)
     rule_files: dict[str, list[str]] = {}
-    if packs:
+    if config.values.packs:
         rule_files["rules"] = render_pack_checks(selection)
     if user_rules is not None:
         rule_files["user-rules"] = [
@@ -157,10 +152,10 @@ def open_lint_sgconfig(
     remove it when the caller is done.
     """
     with measure_phase("packs"):
-        packs = load_packs(config)
+        checks = load_pack_checks(config)
     with contextlib.ExitStack() as stack:
         with measure_phase("merged_config"):
-            plan = plan_sgconfig(config=config, packs=packs, user_rules=user_rules)
+            plan = plan_sgconfig(config=config, checks=checks, user_rules=user_rules)
             source = plan.source
             if isinstance(source, GeneratedSgconfig):
                 directory = stack.enter_context(

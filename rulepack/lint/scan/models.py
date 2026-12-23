@@ -3,6 +3,7 @@ from pathlib import Path
 from pydantic import Field
 
 from rulepack.config import ResolvedConfig, StrictModel
+from rulepack.engine import TextScanResult
 from rulepack.lint.models import OutputFormat, StepResult
 from rulepack.lint.selection import ScanSelection
 
@@ -30,4 +31,7 @@ class LintScanResult(StrictModel):
     step: StepResult
     selection: ScanSelection = Field(
         description="The files a rule applied to, or the full-scan marker."
+    )
+    report: TextScanResult | None = Field(
+        default=None, description="ast-grep's own report, for text output."
     )

@@ -17,3 +17,9 @@ def test_step_result_lists_messages_first_when_serialized(
         "error: bad rule",
         finding_with_range_and_note.model_dump(),
     ]
+
+
+def test_step_result_has_no_engine_error_when_a_text_scan_only_fails() -> None:
+    result = StepResult(ok=False)
+
+    assert not result.has_engine_error()

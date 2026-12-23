@@ -5,8 +5,8 @@ from .catalog import (
     load_source_catalog,
     resolve_inside,
 )
-from .checks import PackCheck, collect_pack_checks
-from .loading import group_selected_packs, load_packs
+from .checks import PackCheck
+from .loading import group_selected_packs, load_pack_checks
 from .planning import lock_project_sources
 from .sources import (
     Lock,
@@ -26,10 +26,9 @@ __all__ = [
     "Pack",
     "PackCheck",
     "SourceDescription",
-    "collect_pack_checks",
     "describe_sources",
     "group_selected_packs",
-    "load_packs",
+    "load_pack_checks",
     "load_source_catalog",
     "lock_project_sources",
     "read_lock",
