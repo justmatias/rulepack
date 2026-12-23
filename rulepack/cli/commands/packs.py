@@ -10,6 +10,7 @@ from rulepack.config import resolve_config
 from rulepack.lint import OutputFormat, StepResult
 from rulepack.packs import (
     SourceDescription,
+    SourceUpgrade,
     describe_sources,
     lock_project_sources,
     read_lock,
@@ -53,6 +54,20 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
             )
 
 
+def render_pin_heading(change: SourceUpgrade) -> str:
+    old_label = change.previous.commit if change.previous else "(unlocked)"
+    new_label = change.current.commit
+    if change.previous and change.previous.ref != change.current.ref:
+        old_label = f"{change.previous.ref} ({old_label})"
+        new_label = f"{change.current.ref} ({new_label})"
+    return f"{change.name}: {old_label} -> {new_label}"
+
+
+def print_upgrades(changes: list[SourceUpgrade]) -> None:
+    lines = [f"- {render_pin_heading(change)}\n" for change in changes]
+    write_output("".join(lines) or "Nothing to upgrade.\n")
+
+
 @app.command()
 def lock() -> None:
     """Pin every git source in rulepack.lock and fetch it."""
@@ -94,7 +109,7 @@ def upgrade(
     changes = upgrade_sources(config=config, names=sources or [], dry_run=dry_run)
     if dry_run:
         write_output("Dry run, nothing written:\n")
-    write_output(changes)
+    print_upgrades(changes)
 
 
 @app.command(name="list")

@@ -38,6 +38,12 @@ class UpgradePlan(StrictModel):
     )
 
 
+class SourceUpgrade(StrictModel):
+    name: str = Field(description="Source name.")
+    previous: LockEntry | None = Field(description="Old lock entry, if locked.")
+    current: LockEntry = Field(description="New lock entry.")
+
+
 def parse_version(tag: str) -> Version | None:
     match = VERSION_PATTERN.fullmatch(tag)
     if match is None:
@@ -106,44 +112,26 @@ def update_config_refs(*, config: ResolvedConfig, refs: dict[str, str]) -> None:
     write_text_atomically(path=path, text=document.as_string())
 
 
-def render_pin_heading(
-    *, source: str, old_entry: LockEntry | None, new_entry: LockEntry
-) -> str:
-    old_label = old_entry.commit if old_entry else "(unlocked)"
-    new_label = new_entry.commit
-    if old_entry and old_entry.ref != new_entry.ref:
-        old_label = f"{old_entry.ref} ({old_label})"
-        new_label = f"{new_entry.ref} ({new_label})"
-    return f"{source}: {old_label} -> {new_label}"
-
-
-def upgrade_sources(*, config: ResolvedConfig, names: list[str], dry_run: bool) -> str:
-    """Move the named git sources to their newest versions; return the changes."""
+def upgrade_sources(
+    *, config: ResolvedConfig, names: list[str], dry_run: bool
+) -> list[SourceUpgrade]:
+    """Move the named git sources to their newest versions; return the changed ones."""
     git_sources = select_git_sources(config, names)
     previous = read_lock(config.lock_file)
     plan = plan_upgrade(config=config, git_sources=git_sources, previous=previous)
     lock = resolve_lock(config=plan.config, previous=previous, updates=plan.updates)
-    changed = [
-        name
+    upgrades = [
+        SourceUpgrade(
+            name=name, previous=previous.sources.get(name), current=lock.sources[name]
+        )
         for name in sorted(plan.updates)
         if previous.sources.get(name) != lock.sources[name]
     ]
-    lines = [
-        f"- {
-            render_pin_heading(
-                source=source,
-                old_entry=previous.sources.get(source),
-                new_entry=lock.sources[source],
-            )
-        }\n"
-        for source in changed
-    ]
-    rendered = "".join(lines) if lines else "Nothing to upgrade.\n"
     if dry_run:
-        return rendered
+        return upgrades
     # Config first: after a crash, a rerun sees the old lock and reports every change.
     if plan.moved_refs:
         update_config_refs(config=config, refs=plan.moved_refs)
-    if changed:
+    if upgrades:
         write_lock(config.lock_file, lock)
-    return rendered
+    return upgrades
