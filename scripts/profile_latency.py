@@ -12,7 +12,7 @@ from operator import itemgetter
 from pathlib import Path
 from time import perf_counter
 
-from rulepack.engine import find_tool
+from rulepack.engine import locate_tool
 from rulepack.utils import TIMING_PREFIX
 
 SAMPLES = 30
@@ -207,7 +207,7 @@ def measure_case(
 
 
 def main() -> None:
-    engine = subprocess.check_output([find_tool("ast-grep"), "--version"], text=True)
+    engine = subprocess.check_output([locate_tool("ast-grep"), "--version"], text=True)
     sys.stdout.write(
         f"{platform.platform()}, Python {platform.python_version()}, {engine.strip()}\n"
     )

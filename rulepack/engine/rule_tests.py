@@ -1,13 +1,13 @@
 from pathlib import Path
 
 from .outcome import RuleTestResult
-from .process import find_tool, run_tool
+from .process import locate_tool, run_tool
 
 
 def run_rule_tests(*, sgconfig: Path, root: Path) -> RuleTestResult:
     """Run ast-grep rule tests without snapshot assertions."""
     command = [
-        find_tool("ast-grep"),
+        locate_tool("ast-grep"),
         "test",
         "-c",
         str(sgconfig),

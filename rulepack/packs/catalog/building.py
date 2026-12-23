@@ -12,7 +12,7 @@ from rulepack.sgconfig import (
 from rulepack.utils import StrictModel
 
 from .discovery import SourceChecks, discover_source_checks
-from .manifest import Manifest, load_manifest, resolve_inside
+from .manifest import Manifest, read_manifest, resolve_inside
 
 ALL_PACKS = "*"
 
@@ -119,6 +119,6 @@ def load_source_catalog(root: Path) -> SourceCatalog:
     """The packs.toml and discovered checks of the source checked out at `root`."""
     return SourceCatalog(
         root=root,
-        manifest=load_manifest(root),
+        manifest=read_manifest(root),
         discovered=discover_source_checks(root),
     )

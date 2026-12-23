@@ -9,13 +9,13 @@ import pytest
 from rulepack.engine import (
     AstGrepScan,
     EngineError,
-    find_tool,
+    locate_tool,
     run_inspection,
 )
 
 
-def test_find_tool_returns_bundled_ast_grep_when_it_is_installed() -> None:
-    resolved = Path(find_tool("ast-grep")).parent
+def test_locate_tool_returns_bundled_ast_grep_when_it_is_installed() -> None:
+    resolved = Path(locate_tool("ast-grep")).parent
 
     assert resolved in {
         Path(sysconfig.get_path("scripts")),
@@ -24,13 +24,13 @@ def test_find_tool_returns_bundled_ast_grep_when_it_is_installed() -> None:
 
 
 @pytest.mark.usefixtures("_patch_tool_directories")
-def test_find_tool_returns_the_tool_on_path_when_none_is_bundled(
+def test_locate_tool_returns_the_tool_on_path_when_none_is_bundled(
     tool_directory: Path,
 ) -> None:
     tool = tool_directory / "ast-grep.exe"
     tool.touch(mode=0o755)
 
-    assert Path(find_tool("ast-grep.exe")) == tool
+    assert Path(locate_tool("ast-grep.exe")) == tool
 
 
 def test_run_inspection_returns_severities_by_rule_id_when_stderr_lists_entity_rules(

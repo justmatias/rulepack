@@ -9,12 +9,12 @@ type MonotonicClock = Callable[[], float]
 
 
 @dataclass(frozen=True, slots=True)
-class _Deadline:
+class Deadline:
     at: float
     clock: MonotonicClock
 
 
-_ACTIVE_DEADLINE: ContextVar[_Deadline | None] = ContextVar("deadline", default=None)
+_ACTIVE_DEADLINE: ContextVar[Deadline | None] = ContextVar("deadline", default=None)
 
 
 @contextlib.contextmanager
@@ -22,7 +22,7 @@ def apply_deadline(
     deadline: float, *, clock: MonotonicClock = time.monotonic
 ) -> Generator[None, None, None]:
     """Cap every subprocess started inside the block at a monotonic `deadline`."""
-    token = _ACTIVE_DEADLINE.set(_Deadline(at=deadline, clock=clock))
+    token = _ACTIVE_DEADLINE.set(Deadline(at=deadline, clock=clock))
     try:
         yield
     finally:

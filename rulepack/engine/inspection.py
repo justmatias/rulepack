@@ -7,7 +7,7 @@ from pydantic import Field
 from rulepack.utils import StrictModel
 
 from .outcome import EngineError, InspectionOutcome
-from .process import find_tool, run_tool
+from .process import locate_tool, run_tool
 
 
 class InspectLine(StrictModel):
@@ -91,7 +91,7 @@ def parse_file_inspection(
 def run_inspection(
     *, root: Path, sgconfig: Path, enable_all: bool
 ) -> InspectionOutcome:
-    executable = find_tool("ast-grep")
+    executable = locate_tool("ast-grep")
     with tempfile.TemporaryDirectory(prefix="rulepack-inspect-") as empty:
         completed = run_tool(
             command=[

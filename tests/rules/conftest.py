@@ -271,7 +271,7 @@ def read_rules(
         ),
         "pack": lambda: discovery.discover_source_checks(tmp_path),
         "pack-test": check_pack_tests,
-        "user": lambda: merged_sgconfig.read_user_checks(rules),
+        "user": lambda: merged_sgconfig.load_user_checks(rules),
     }
     return readers[request.param]
 

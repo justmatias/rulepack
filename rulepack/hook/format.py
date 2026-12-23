@@ -67,7 +67,7 @@ def build_group_key(finding: Finding) -> tuple[str, str]:
     return finding.rule or "<unknown>", collapse_text(finding.message or "")
 
 
-def _collect_error_entries(failed_scans: list[ProjectScan]) -> list[ReportEntry]:
+def collect_error_entries(failed_scans: list[ProjectScan]) -> list[ReportEntry]:
     entries: list[ReportEntry] = []
     for entry in sorted(failed_scans, key=lambda item: item.project):
         raw_messages = entry.scan.messages or (
@@ -85,7 +85,7 @@ def _collect_error_entries(failed_scans: list[ProjectScan]) -> list[ReportEntry]
     return entries
 
 
-def _format_finding_entry(*, project: str, finding: Finding) -> ReportEntry:
+def format_finding_entry(*, project: str, finding: Finding) -> ReportEntry:
     file = finding.file or "<unknown>"
     path = f"{project}/{file}" if project and project != "." else file
     rule, message = build_group_key(finding)
@@ -99,7 +99,7 @@ def _format_finding_entry(*, project: str, finding: Finding) -> ReportEntry:
     )
 
 
-def _rank_finding(pair: tuple[str, Finding]) -> tuple[int, str, str, int, int, str]:
+def rank_finding(pair: tuple[str, Finding]) -> tuple[int, str, str, int, int, str]:
     project, finding = pair
     return (
         rank_finding_severity(finding),
@@ -111,7 +111,7 @@ def _rank_finding(pair: tuple[str, Finding]) -> tuple[int, str, str, int, int, s
     )
 
 
-def _collect_finding_entries(failed_scans: list[ProjectScan]) -> list[ReportEntry]:
+def collect_finding_entries(failed_scans: list[ProjectScan]) -> list[ReportEntry]:
     """One entry per finding, by severity, then path and line."""
     findings = [
         (entry.project, finding)
@@ -119,8 +119,8 @@ def _collect_finding_entries(failed_scans: list[ProjectScan]) -> list[ReportEntr
         for finding in entry.scan.findings
     ]
     return [
-        _format_finding_entry(project=project, finding=finding)
-        for project, finding in sorted(findings, key=_rank_finding)
+        format_finding_entry(project=project, finding=finding)
+        for project, finding in sorted(findings, key=rank_finding)
     ]
 
 
@@ -134,8 +134,8 @@ class FindingsFormatter(StrictModel):
         if not failed_scans:
             return FindingsReport()
         entries = [
-            *_collect_error_entries(failed_scans),
-            *_collect_finding_entries(failed_scans),
+            *collect_error_entries(failed_scans),
+            *collect_finding_entries(failed_scans),
         ]
         lines = [entry.text for entry in entries]
         truncated = any(entry.truncated for entry in entries)
