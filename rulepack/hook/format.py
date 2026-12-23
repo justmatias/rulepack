@@ -1,5 +1,6 @@
 from collections import defaultdict
 from collections.abc import Iterable
+from pathlib import Path
 
 from pydantic import Field
 
@@ -16,6 +17,16 @@ MAX_MESSAGE_CHARS = 160
 MAX_ERROR_CHARS = 240
 
 
+class SessionScope(StrictModel):
+    """What a session's history needs from one project's scan."""
+
+    session: str = Field(description="Harness session identity.")
+    root: Path = Field(description="Project root.")
+    scanned_files: set[str] = Field(
+        description="Project-relative files selected by lint."
+    )
+
+
 class ProjectScan(StrictModel):
     """One project's scan outcome, with its label for multi-project reports."""
 
@@ -24,6 +35,10 @@ class ProjectScan(StrictModel):
         description="Project label relative to the workspace; empty for one project.",
     )
     scan: StepResult = Field(description="The scan result for this project.")
+    scope: SessionScope | None = Field(
+        default=None,
+        description="Session history to update; unset leaves history alone.",
+    )
 
 
 class FindingsReport(StrictModel):
