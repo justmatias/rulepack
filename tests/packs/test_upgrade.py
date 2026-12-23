@@ -219,3 +219,20 @@ def test_upgrade_preserves_toml_comments_when_bumping_version_tag(
     updated_text = config_file.read_text()
     assert updated_text.startswith("# keep this comment\n")
     assert 'ref = "v1.1.0"' in updated_text
+
+
+def test_upgrade_reports_source_as_unlocked_when_it_has_no_pin(
+    *,
+    consumer: Path,
+    lock_file: Path,
+    publish_tag: Callable[[str], str],
+    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    newest = publish_tag("v2.0.0")
+    assert not lock_file.exists()
+
+    completed = upgrade()
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout == f"- team: (unlocked) -> {newest}\n"
+    assert read_pin(consumer)["commit"] == newest
