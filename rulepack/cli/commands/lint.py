@@ -1,4 +1,5 @@
 import logging
+import sys
 from pathlib import Path
 from typing import Annotated
 
@@ -14,7 +15,7 @@ from rulepack.lint import (
     run_lint_scan,
     select_scan,
 )
-from rulepack.utils import measure_phase
+from rulepack.utils import measure_phase, write_to_stream
 
 logger = logging.getLogger(__name__)
 
@@ -91,10 +92,13 @@ def scan(
             output=output,
         )
         user_rules = find_user_rules() if personal_rules else None
-        result = run_lint_scan(run, user_rules=user_rules).step
+        result = run_lint_scan(run, user_rules=user_rules)
+        if result.report:
+            write_to_stream(sys.stdout, result.report.stdout)
+            write_to_stream(sys.stderr, result.report.stderr)
     except OPERATIONAL_ERRORS as error:
         logger.error("rulepack lint: %s", error)
         raise typer.Exit(2) from error
-    report_results(command="lint", results={"scan": result}, output=output)
-    if not result.ok:
+    report_results(command="lint", results={"scan": result.step}, output=output)
+    if not result.step.ok:
         raise typer.Exit(1)

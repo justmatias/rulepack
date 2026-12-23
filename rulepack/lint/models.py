@@ -29,7 +29,7 @@ class StepResult(StrictModel):
     )
 
     def has_engine_error(self) -> bool:
-        return bool(self.messages) or (not self.ok and not self.findings)
+        return bool(self.messages)
 
     @model_serializer(mode="wrap")
     def merge_messages_into_findings(

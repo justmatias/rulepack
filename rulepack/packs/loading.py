@@ -5,6 +5,7 @@ from rulepack.config import (
 )
 
 from .catalog import Pack, load_source_catalog
+from .checks import PackCheck, collect_pack_checks
 from .sources import Lock, read_lock, resolve_source
 
 
@@ -20,7 +21,16 @@ def group_selected_packs(config: ResolvedConfig) -> dict[str, list[PackReference
     return by_source
 
 
-def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]:
+def load_pack_checks(
+    config: ResolvedConfig, lock: Lock | None = None
+) -> dict[str, PackCheck]:
+    """Every check of the selected packs, by ID, validated as one set."""
+    return collect_pack_checks(
+        build_selected_packs(config, lock), config.values.pack_overrides
+    )
+
+
+def build_selected_packs(config: ResolvedConfig, lock: Lock | None) -> list[Pack]:
     """The selected packs at the pins in `lock`, or in the lock file by default.
 
     Fetches a locked commit the cache does not hold, and refuses a pack the source

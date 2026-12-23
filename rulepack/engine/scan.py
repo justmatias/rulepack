@@ -87,12 +87,22 @@ class AstGrepScan(BaseModel):
         ]
         return self._merge_batches(command=command, completed=completed)
 
+    @staticmethod
+    def _read_applicable_files(
+        completed: subprocess.CompletedProcess[str],
+    ) -> set[Path] | None:
+        files = parse_file_inspection(completed)
+        return None if isinstance(files, EngineError) else files
+
     def run_text(self) -> TextScanResult:
-        completed = self._run(output="text")
+        """ast-grep's own report, with the applicable files of a targeted scan."""
+        inspect = self.files is not None
+        completed = self._run(output="text", inspect=inspect)
         return TextScanResult(
             ok=completed.returncode == 0 and not completed.stdout.strip(),
             stdout=completed.stdout,
-            stderr=completed.stderr,
+            stderr=strip_inspect_lines(completed.stderr),
+            files=self._read_applicable_files(completed) if inspect else None,
         )
 
     def run_json(self) -> ScanOutcome:
@@ -111,7 +121,6 @@ class AstGrepScan(BaseModel):
         )
         if isinstance(outcome, EngineError):
             return InspectedScan(outcome=outcome, files=None)
-        files = parse_file_inspection(completed)
         return InspectedScan(
-            outcome=outcome, files=None if isinstance(files, EngineError) else files
+            outcome=outcome, files=self._read_applicable_files(completed)
         )

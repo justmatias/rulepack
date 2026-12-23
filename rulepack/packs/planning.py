@@ -2,8 +2,7 @@ from functools import cache
 
 from rulepack.config import ConfigError, GitSource, ResolvedConfig
 
-from .checks import collect_pack_checks
-from .loading import load_packs
+from .loading import load_pack_checks
 from .sources import (
     Lock,
     LockEntry,
@@ -61,8 +60,7 @@ def resolve_lock(
         for name, entry in sorted(updates.items()):
             fetch_commit(entry.git, entry.commit)
             lock.sources[name] = entry
-    packs = load_packs(config, lock)
-    collect_pack_checks(packs, config.values.pack_overrides)
+    load_pack_checks(config, lock)
     return lock
 
 

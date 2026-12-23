@@ -77,6 +77,18 @@ def test_files_skips_scan_when_extension_is_not_scanned(
     assert report["scan"]["skipped"] == "no changed files to scan"
 
 
+def test_files_skips_the_text_scan_when_no_rule_applies_to_them(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
+) -> None:
+    (lint_sandbox / "notes.md").write_text("# Notes\n", encoding="utf-8")
+
+    completed = run_rulepack("lint", "notes.md", working_directory=lint_sandbox)
+
+    assert completed.returncode == 0
+    assert "scan skipped (no changed files to scan)" in completed.stderr
+    assert completed.stdout == ""
+
+
 def test_scan_reports_javascript_when_a_javascript_rule_is_loaded(
     *,
     run_lint: Callable[..., tuple[int, dict[str, Any]]],

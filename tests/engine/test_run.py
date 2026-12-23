@@ -233,3 +233,44 @@ def test_run_json_inspected_lists_the_applicable_files_when_ast_grep_traces_them
 
     assert result.outcome == []
     assert result.files == files
+
+
+def test_run_text_lists_only_the_files_a_rule_applies_to_when_ast_grep_traces_them(
+    *, inspection_root: Path, inspection_files: list[Path]
+) -> None:
+    result = AstGrepScan(
+        root=inspection_root,
+        sgconfig=inspection_root / "sgconfig.yml",
+        files=[path.name for path in inspection_files],
+    ).run_text()
+
+    assert result.files == {Path("app.js"), Path("page.html"), Path("rule.mdc")}
+    assert "no-debugger" in result.stdout
+    assert "sg: " not in result.stderr
+
+
+def test_run_text_cannot_say_which_files_apply_when_the_sgconfig_cannot_load(
+    *, inspection_root: Path
+) -> None:
+    result = AstGrepScan(
+        root=inspection_root,
+        sgconfig=inspection_root / "missing.yml",
+        files=["app.js"],
+    ).run_text()
+
+    assert not result.ok
+    assert result.files is None
+
+
+def test_run_text_lists_a_file_when_its_name_starts_with_a_dash(
+    inspection_root: Path,
+) -> None:
+    (inspection_root / "-dashed.js").write_text("debugger\n", encoding="utf-8")
+
+    result = AstGrepScan(
+        root=inspection_root,
+        sgconfig=inspection_root / "sgconfig.yml",
+        files=["-dashed.js", "notes.md"],
+    ).run_text()
+
+    assert result.files == {Path("-dashed.js")}

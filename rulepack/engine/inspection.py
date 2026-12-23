@@ -38,8 +38,8 @@ def parse_inspect_lines(stderr: str) -> list[InspectLine]:
 
 def strip_inspect_lines(stderr: str) -> str:
     """The stderr diagnostics without the `--inspect` trace lines."""
-    return "\n".join(
-        line for line in stderr.splitlines() if not line.startswith("sg: ")
+    return "".join(
+        line for line in stderr.splitlines(keepends=True) if not line.startswith("sg: ")
     )
 
 
@@ -108,24 +108,3 @@ def run_inspection(
             root=root,
         )
     return parse_inspection(completed)
-
-
-def run_file_inspection(
-    *, root: Path, sgconfig: Path, files: list[Path]
-) -> set[Path] | EngineError:
-    """The files ast-grep applies at least one rule in `sgconfig` to."""
-    completed = run_tool(
-        command=[
-            find_tool("ast-grep"),
-            "scan",
-            "-c",
-            str(sgconfig),
-            "--inspect",
-            "entity",
-            "--json=stream",
-            "--",
-            *[str(path) for path in files],
-        ],
-        root=root,
-    )
-    return parse_file_inspection(completed)

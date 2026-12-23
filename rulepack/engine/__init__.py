@@ -2,7 +2,6 @@ from .findings import INVALID_STREAM_MESSAGE, parse_json_stream
 from .inspection import (
     parse_file_inspection,
     parse_inspection,
-    run_file_inspection,
     run_inspection,
 )
 from .outcome import (
@@ -33,7 +32,6 @@ __all__ = [
     "parse_file_inspection",
     "parse_inspection",
     "parse_json_stream",
-    "run_file_inspection",
     "run_inspection",
     "run_rule_tests",
 ]
