@@ -19,3 +19,8 @@ class RuntimeSettings(BaseModel):
 
 
 Settings = RuntimeSettings()  # pylint: disable=invalid-name
+
+
+def copy_environment_without(names: frozenset[str]) -> dict[str, str]:
+    """The current environment for a child process, without the variables `names`."""
+    return {name: value for name, value in os.environ.items() if name not in names}
