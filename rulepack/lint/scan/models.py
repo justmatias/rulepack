@@ -12,13 +12,16 @@ class LintRun(StrictModel):
 
     config: ResolvedConfig
     json_output: bool = False
-    selection: ScanSelection = Field(default_factory=ScanSelection)
+    selection: ScanSelection = Field(
+        default_factory=ScanSelection,
+        description="The files to scan; by default, all of them.",
+    )
 
 
 class LintScanResult(StrictModel):
     """One lint scan's outcome with the files it covered."""
 
-    step: StepResult
+    step: StepResult = Field(description="Whether the scan passed, and what it found.")
     selection: ScanSelection = Field(
         description="The files a rule applied to, or the full-scan marker."
     )
