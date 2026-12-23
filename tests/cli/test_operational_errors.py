@@ -5,8 +5,6 @@ from pathlib import Path
 import pytest
 
 from rulepack import cli
-from rulepack.config import ConfigError
-from rulepack.packs.sources import fetch
 
 from .helpers import assert_operational_error
 
@@ -32,12 +30,6 @@ def test_lint_identifies_git_when_changed_files_cannot_be_listed(
     result = run_rulepack("lint", "--changed", "--json", working_directory=lint_sandbox)
 
     assert_operational_error(result, "failed to run git")
-
-
-@pytest.mark.usefixtures("_fail_process_launch")
-def test_packs_fetch_names_source_when_git_launch_fails() -> None:
-    with pytest.raises(ConfigError, match=r"failed to run git ls-remote .* for demo"):
-        fetch.run_git("ls-remote", "https://example.invalid/repo.git", source="demo")
 
 
 @pytest.mark.usefixtures("_deny_config_read")

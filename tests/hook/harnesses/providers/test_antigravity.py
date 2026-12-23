@@ -1,0 +1,52 @@
+import json
+from pathlib import Path
+
+import pytest
+from pydantic import ValidationError
+
+from rulepack.hook.harnesses import select_harness
+
+
+def test_skips_scan_when_edit_cannot_be_reported(
+    tmp_path: Path, ignored_edit: dict[str, object]
+) -> None:
+    data = {
+        "hookEventName": "PostToolUse",
+        "cwd": str(tmp_path),
+        "toolCall": {"name": "edit_file", "args": {"Path": "sample.py"}},
+        "result": "ok",
+        **ignored_edit,
+    }
+    assert select_harness(json.dumps(data), "post-edit").normalize().paths == []
+
+
+def test_selects_matching_workspace_when_edit_is_absolute(tmp_path: Path) -> None:
+    target = tmp_path / "second" / "sample.py"
+    data = {
+        "hookEventName": "PostToolUse",
+        "workspacePaths": [str(tmp_path / "first"), str(target.parent)],
+        "toolCall": {"name": "write_file", "args": {"Path": str(target)}},
+        "result": "",
+    }
+    request = select_harness(json.dumps(data), "post-edit").normalize()
+    assert request.directory == target.parent
+    assert request.paths == [target]
+
+
+def test_stop_uses_first_workspace_when_cwd_is_absent(tmp_path: Path) -> None:
+    data = {"hookEventName": "Stop", "workspacePaths": [str(tmp_path)]}
+    assert select_harness(json.dumps(data), "stop").normalize().directory == tmp_path
+
+
+def test_rejects_stop_when_workspace_or_event_is_invalid(
+    invalid_stop: dict[str, object],
+) -> None:
+    with pytest.raises(ValueError, match="Antigravity"):
+        select_harness(json.dumps(invalid_stop), "stop")
+
+
+def test_rejects_payload_when_antigravity_continuation_is_a_string() -> None:
+    with pytest.raises(ValidationError):
+        select_harness(
+            '{"hookEventName":"Stop","cwd":".","continuationActive":"false"}', "stop"
+        )

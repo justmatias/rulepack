@@ -226,3 +226,37 @@ def test_stop_resumes_a_repeated_rule_when_previous_report_was_bounded(
 
     assert second.returncode == 2
     assert "target.py:1 " not in second.stderr
+
+
+@pytest.mark.usefixtures("_write_violating_target", "_write_broken_rule")
+def test_stop_reports_the_ast_grep_error_when_a_rule_is_broken(
+    *,
+    lint_sandbox: Path,
+    violating_target: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    assert violating_target.is_file()
+    result = run_hook(repository=lint_sandbox, event="stop", session_id="broken")
+
+    assert result.returncode == 2
+    assert "broken.yml" in result.stderr
+
+
+@pytest.mark.usefixtures("_write_violating_target", "_write_info_and_hint_rules")
+def test_stop_clears_marker_when_only_filtered_findings_remain(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    violating_target: Path,
+    bare_except_source: str,
+) -> None:
+    first = run_hook(repository=lint_sandbox, event="stop", session_id="marker")
+    violating_target.write_text("hint_call(1)\n", encoding="utf-8")
+    filtered = run_hook(repository=lint_sandbox, event="stop", session_id="marker")
+    violating_target.write_text(bare_except_source, encoding="utf-8")
+    returned = run_hook(repository=lint_sandbox, event="stop", session_id="marker")
+
+    assert first.returncode == 2
+    assert (filtered.returncode, filtered.stdout, filtered.stderr) == QUIET
+    assert returned.returncode == 2
+    assert "sample-error" in returned.stderr

@@ -67,28 +67,6 @@ def test_changed_skips_scan_when_a_symlink_replaces_a_regular_file(
     assert report["scan"]["skipped"] == "no files to scan"
 
 
-def test_files_skips_scan_when_extension_is_not_scanned(
-    run_lint: Callable[..., tuple[int, dict[str, Any]]], lint_sandbox: Path
-) -> None:
-    (lint_sandbox / "notes.md").write_text("# Notes\n", encoding="utf-8")
-
-    _, report = run_lint("notes.md")
-
-    assert report["scan"]["skipped"] == "no files to scan"
-
-
-def test_files_skips_the_text_scan_when_no_rule_applies_to_them(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
-) -> None:
-    (lint_sandbox / "notes.md").write_text("# Notes\n", encoding="utf-8")
-
-    completed = run_rulepack("lint", "notes.md", working_directory=lint_sandbox)
-
-    assert completed.returncode == 0
-    assert "scan skipped (no files to scan)" in completed.stderr
-    assert completed.stdout == ""
-
-
 def test_scan_reports_javascript_when_a_javascript_rule_is_loaded(
     *,
     run_lint: Callable[..., tuple[int, dict[str, Any]]],
@@ -110,19 +88,6 @@ def test_scan_reports_javascript_when_a_javascript_rule_is_loaded(
 
     assert exit_code == 1
     assert {finding["rule"] for finding in report["scan"]["findings"]} == {"sample-js"}
-
-
-def test_files_skips_scan_when_file_is_in_an_excluded_directory(
-    *,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    sample_error_file: Path,
-    sample_repository: Path,
-) -> None:
-    relative = sample_error_file.relative_to(sample_repository).as_posix()
-
-    _, report = run_lint(relative)
-
-    assert report["scan"]["skipped"] == "no files to scan"
 
 
 def test_lint_fails_when_base_ref_is_given_without_changed(
@@ -165,22 +130,6 @@ def test_nested_project_scans_sibling_only_when_explicit(
     assert [finding.file for finding in scan.findings] == expected
     if not expected:
         assert scan.skipped == "no files to scan"
-
-
-def test_files_scans_a_file_when_it_is_outside_the_repo(
-    *,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    tmp_path: Path,
-    sample_error_file: Path,
-) -> None:
-    shutil.copy(sample_error_file, tmp_path / "outside.py")
-
-    exit_code, report = run_lint("../outside.py")
-
-    assert exit_code == 1
-    assert [finding["rule"] for finding in report["scan"]["findings"]] == [
-        "sample-error"
-    ]
 
 
 def test_changed_fails_when_the_folder_is_not_a_git_repository(
@@ -243,3 +192,14 @@ def test_changed_scans_every_file_when_the_selection_exceeds_the_argv_limit(
     assert exit_code == 1, report
     assert any(path.endswith(names[0]) for path in files)
     assert any(path.endswith(names[-1]) for path in files)
+
+
+@pytest.mark.usefixtures("_commit_on_earlier_branch", "_write_uncommitted_print")
+def test_lint_changed_reports_earlier_branch_commit_when_hooks_omit_it(
+    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    result = run_rulepack("lint", "--changed", working_directory=lint_sandbox)
+
+    assert result.returncode == 1
+    assert "earlier.py" in result.stdout
+    assert "current.py" in result.stdout

@@ -122,6 +122,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(tests/.*\.py|pyproject\.toml|uv\.lock)$
+      - id: test-layout
+        name: Check test files mirror rulepack modules
+        entry: uv run --locked python lint/check_test_layout.py
+        language: system
+        pass_filenames: false
+        always_run: true
       - id: import-linter
         name: Check package import boundaries
         entry: uv run --locked lint-imports

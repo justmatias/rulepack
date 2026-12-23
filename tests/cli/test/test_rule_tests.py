@@ -113,16 +113,3 @@ def test_rulepack_test_exits_two_when_test_yaml_is_malformed(
 
     assert completed.returncode == 2
     assert "rulepack: " in completed.stderr
-
-
-@pytest.mark.usefixtures("_invert_source_examples", "_feed_post_edit_payload")
-def test_consumer_hook_passes_when_dependency_rule_tests_fail(
-    path_consumer: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    (path_consumer / "target.py").write_text("x = 1\n", encoding="utf-8")
-
-    completed = run_rulepack("hook", "post-edit", working_directory=path_consumer)
-
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stderr == ""
