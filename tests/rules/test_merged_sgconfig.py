@@ -5,21 +5,17 @@ from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 import yaml
 
-from rulepack.cli import lint as cli
+from rulepack import sgconfig
 from rulepack.config import ConfigError, resolve_config
-from rulepack.rules import (
-    merged_sgconfig,
-    open_lint_sgconfig,
-)
+from rulepack.rules import merged_sgconfig, open_lint_sgconfig
 from rulepack.sgconfig import read_sgconfig
-from tests import (
+from tests.helpers import (
     publish_source,
-    run_git,
     write_source,
 )
 
@@ -120,22 +116,6 @@ def test_lint_passes_when_the_pack_check_is_disabled(
     assert (exit_code, report["scan"]["findings"]) == (0, [])
 
 
-def test_lint_fails_when_a_pack_finding_is_overridden_to_warning(
-    *,
-    locked_consumer: Path,
-    append_config: Callable[[str], None],
-    scan: Callable[..., tuple[int, dict[str, Any]]],
-) -> None:
-    append_config('\n[pack_overrides]\nseverity = { sample-error = "warning" }\n')
-
-    exit_code, report = scan(locked_consumer)
-
-    assert (exit_code, report["scan"]["ok"]) == (1, False)
-    assert [finding["severity"] for finding in report["scan"]["findings"]] == [
-        "warning"
-    ]
-
-
 def test_lint_fails_when_an_override_names_an_unknown_check(
     *,
     locked_consumer: Path,
@@ -174,21 +154,6 @@ def test_lint_rejects_overrides_when_no_packs_are_selected(
     assert "pack_overrides: unknown checks: missing" in completed.stderr
 
 
-def test_test_runs_the_pack_rule_tests_when_a_pack_is_selected(
-    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    completed = run_rulepack(
-        "test", "--only", "rules", "--json", working_directory=locked_consumer
-    )
-
-    assert completed.returncode == 0, completed.stderr
-    assert json.loads(completed.stdout)["rules"] == {
-        "ok": True,
-        "skipped": None,
-        "findings": [],
-    }
-
-
 def test_lint_scans_with_a_path_source_when_the_folder_is_not_a_git_repo(
     path_consumer: Path, scan: Callable[..., tuple[int, dict[str, Any]]]
 ) -> None:
@@ -199,96 +164,43 @@ def test_lint_scans_with_a_path_source_when_the_folder_is_not_a_git_repo(
     assert not (path_consumer / "rulepack.lock").exists()
 
 
-def test_pack_tests_combine_only_matching_ids_when_directories_overlap(
-    tmp_path: Path,
-) -> None:
-    parent = tmp_path / "tests"
-    nested = parent / "sub"
-    other = tmp_path / "other"
-    nested.mkdir(parents=True)
-    other.mkdir()
-    (nested / "cases.yml").write_text(
-        "id: outer\n---\nid: inner\n---\nid: unrelated\n", encoding="utf-8"
-    )
-
-    files = merged_sgconfig.iter_pack_test_documents_by_file({
-        parent: {"outer"},
-        nested: {"inner"},
-        other: {"unrelated"},
-    })
-
-    assert [[case.id for case in cases] for cases in files] == [["outer", "inner"]]
-
-
-@pytest.mark.usefixtures("_move_source_checks_to_custom_folder")
-def test_test_runs_pack_tests_once_when_custom_directories_overlap(
+def test_source_validation_passes_when_rule_test_links_to_sibling_dir(
     *,
-    path_consumer: Path,
     source_work: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    checks = source_work / "custom"
-    (checks / "sgconfig.yml").write_text(
-        "ruleDirs: [empty, rules]\ntestConfigs: [{testDir: empty}, "
-        "{testDir: rule-tests}, {testDir: rule-tests/sub}]\n",
-        encoding="utf-8",
-    )
-    (checks / "empty").mkdir()
-    rule = checks / "rules" / "sample-error.yml"
-    rule.rename(rule.with_name("different.yaml"))
-    case = checks / "rule-tests" / "sample-error-test.yml"
-    nested = case.parent / "sub"
-    nested.mkdir()
-    examples = [
-        {"id": "sample-error", "invalid": ["pass"]},
-        {"id": "sample-error", "valid": ["pass"]},
-    ]
-    case.write_text(yaml.safe_dump_all(examples), encoding="utf-8")
-    shutil.copy(case, nested)
+    original = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
+    sibling = source_work / "lint" / "shared-tests" / "sample-error-test.yml"
+    sibling.parent.mkdir()
+    original.rename(sibling)
+    try:
+        original.symlink_to(sibling)
+    except OSError:
+        pytest.skip(reason="this system cannot create symlinks")
 
-    config = resolve_config(start=path_consumer)
-    with open_lint_sgconfig(config=config, include_tests=True) as opened:
-        assert opened.path is not None
-        generated = (opened.path.parent / "tests").glob("*.yml")
-        assert [
-            list(yaml.safe_load_all(path.read_text(encoding="utf-8")))
-            for path in generated
-        ] == [examples, examples]
-
-    completed = run_rulepack(
-        "test", "--only", "rules", "--json", working_directory=path_consumer
+    source_result = run_rulepack(
+        "packs", "validate", "--json", working_directory=source_work
     )
 
-    assert completed.returncode == 1, completed.stderr
-    result = json.loads(completed.stdout)["rules"]
-    assert not result["ok"]
-    assert any("sample-error" in finding for finding in result["findings"])
+    assert source_result.returncode == 0, source_result.stderr
+    assert json.loads(source_result.stdout)["packs"]["findings"] == []
 
 
-@pytest.mark.usefixtures("_move_source_checks_to_custom_folder")
-def test_lint_runs_pack_checks_when_source_sets_checks_dir_without_sgconfig(
-    path_consumer: Path, scan: Callable[..., tuple[int, dict[str, Any]]]
-) -> None:
-    exit_code, report = scan(path_consumer)
-
-    assert exit_code == 1
-    assert report["scan"]["findings"][0]["rule"] == "sample-error"
-
-
-def test_lint_rejects_the_manifest_when_a_pack_lists_the_same_check_twice(
+@pytest.mark.usefixtures("_link_rule_test_outside")
+def test_source_validation_fails_when_rule_test_links_outside_source(
     *,
-    path_consumer: Path,
     source_work: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    write_source(
-        root=source_work, packs={"python-core": ["sample-error", "sample-error"]}
+    source_result = run_rulepack(
+        "packs", "validate", "--json", working_directory=source_work
     )
 
-    completed = run_rulepack("lint", working_directory=path_consumer)
-
-    assert completed.returncode == 2
-    assert "lists check 'sample-error' twice" in completed.stderr
+    assert source_result.returncode == 1
+    assert (
+        "rule test escapes the source"
+        in json.loads(source_result.stdout)["packs"]["findings"][0]
+    )
 
 
 def test_lint_fails_with_the_lock_message_when_the_lock_is_missing(
@@ -315,18 +227,6 @@ def test_lint_fails_with_the_lock_message_when_the_ref_changed(
     assert completed.returncode == 2
     assert "run `rulepack packs lock`" in completed.stderr
     assert (locked_consumer / "rulepack.lock").read_text() == lock_text
-
-
-def test_lint_fails_when_a_selected_pack_is_not_in_the_source(
-    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    config = locked_consumer / ".rulepack.toml"
-    config.write_text(config.read_text().replace("team/python-core", "team/missing"))
-
-    completed = run_rulepack("lint", working_directory=locked_consumer)
-
-    assert completed.returncode == 2
-    assert "source 'team' has no pack 'missing'" in completed.stderr
 
 
 def test_lint_runs_every_pack_of_the_source_when_the_selection_is_a_wildcard(
@@ -393,14 +293,12 @@ def test_open_lint_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_
 ) -> None:
     config = resolve_config(start=locked_consumer)
     project_rule = (locked_consumer / "lint" / "rules" / "local.yml").resolve()
+    read = MagicMock(wraps=sgconfig.read_rule_documents)
 
     with (
-        patch.object(
-            merged_sgconfig,
-            "read_rule_documents",
-            wraps=merged_sgconfig.read_rule_documents,
-        ) as read,
-        open_lint_sgconfig(config=config, include_tests=True, user_rules=user_rules),
+        patch.object(sgconfig, "read_rule_documents", read),
+        patch.object(merged_sgconfig, "read_rule_documents", read),
+        open_lint_sgconfig(config=config, user_rules=user_rules),
     ):
         reads = Counter(Path(call.args[0]).resolve() for call in read.call_args_list)
 
@@ -408,13 +306,18 @@ def test_open_lint_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_
     assert set(reads.values()) == {1}
 
 
+@pytest.mark.usefixtures("_point_home_at_user_rules")
 def test_lint_uses_the_pack_check_when_a_user_rule_shares_its_id(
-    *, locked_consumer: Path, user_rules: Path, capsys: pytest.CaptureFixture[str]
+    *,
+    locked_consumer: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    exit_code = cli.main(["--json"], start=locked_consumer, user_rules=user_rules)
+    completed = run_rulepack(
+        "lint", "--json", "--personal-rules", working_directory=locked_consumer
+    )
 
-    assert exit_code == 1
-    findings = json.loads(capsys.readouterr().out)["scan"]["findings"]
+    assert completed.returncode == 1, completed.stderr
+    findings = json.loads(completed.stdout)["scan"]["findings"]
     assert sorted((finding["rule"], finding["message"]) for finding in findings) == [
         ("personal-error", "Personal rule finding"),
         (
@@ -445,9 +348,13 @@ def test_lint_runs_the_pack_check_when_the_repo_check_with_its_id_is_ignored(
     assert report["scan"]["findings"] == []
 
 
-@pytest.mark.usefixtures("_ignore_local_check_with_pack_id")
+@pytest.mark.usefixtures(
+    "_ignore_local_check_with_pack_id", "_point_home_at_user_rules"
+)
 def test_lint_runs_the_personal_rule_when_the_repo_check_with_its_id_is_ignored(
-    *, locked_consumer: Path, user_rules: Path, capsys: pytest.CaptureFixture[str]
+    *,
+    locked_consumer: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     local_check = locked_consumer / "lint" / "rules" / "local.yml"
     local_check.write_text(
@@ -456,11 +363,12 @@ def test_lint_runs_the_personal_rule_when_the_repo_check_with_its_id_is_ignored(
         ),
         encoding="utf-8",
     )
+    completed = run_rulepack(
+        "lint", "--json", "--personal-rules", working_directory=locked_consumer
+    )
 
-    exit_code = cli.main(["--json"], start=locked_consumer, user_rules=user_rules)
-
-    assert exit_code == 1
-    findings = json.loads(capsys.readouterr().out)["scan"]["findings"]
+    assert completed.returncode == 1, completed.stderr
+    findings = json.loads(completed.stdout)["scan"]["findings"]
     assert sorted(finding["rule"] for finding in findings) == [
         "personal-error",
         "sample-error",
@@ -512,41 +420,6 @@ def test_lint_scans_changed_files_with_pack_checks_when_asked_for_changes(
     assert {finding["file"] for finding in report["scan"]["findings"]} == {"added.py"}
 
 
-def test_lint_scans_index_content_when_a_file_is_partially_staged(
-    *,
-    locked_consumer: Path,
-    scan: Callable[..., tuple[int, dict[str, Any]]],
-    staged_filename: str,
-) -> None:
-    path = locked_consumer / staged_filename
-    path.write_bytes((locked_consumer / "target.py").read_bytes())
-    run_git(locked_consumer, "add", "--", path.name)
-    path.write_text("pass\n", encoding="utf-8")
-
-    exit_code, report = scan(locked_consumer, "--changed", "--staged")
-
-    assert exit_code == 1
-    assert {finding["file"] for finding in report["scan"]["findings"]} == {path.name}
-    assert path.read_text(encoding="utf-8") == "pass\n"
-
-
-def test_lint_scans_each_files_own_index_content_when_several_are_staged(
-    locked_consumer: Path, scan: Callable[..., tuple[int, dict[str, Any]]]
-) -> None:
-    violation = (locked_consumer / "target.py").read_bytes()
-    clean, violating = locked_consumer / "a_clean.py", locked_consumer / "b_bad.py"
-    clean.write_text("pass\n", encoding="utf-8")
-    violating.write_bytes(violation)
-    run_git(locked_consumer, "add", "--", clean.name, violating.name)
-    clean.write_bytes(violation)
-    violating.write_text("pass\n", encoding="utf-8")
-
-    exit_code, report = scan(locked_consumer, "--changed", "--staged")
-
-    assert exit_code == 1
-    assert {finding["file"] for finding in report["scan"]["findings"]} == {"b_bad.py"}
-
-
 @pytest.mark.usefixtures("_write_pack_rule_without_id")
 def test_lint_names_the_file_when_a_pack_rule_has_no_id(
     path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
@@ -568,36 +441,6 @@ def test_lint_scans_when_the_pack_rule_tests_are_broken(
 
     assert exit_code == 1
     assert report["scan"]["findings"][0]["rule"] == "sample-error"
-
-
-@pytest.mark.usefixtures("_write_pack_rule_test_as_a_list")
-def test_test_names_the_file_when_a_pack_rule_test_is_not_a_mapping(
-    path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    completed = run_rulepack("test", "--only", "rules", working_directory=path_consumer)
-
-    assert completed.returncode == 2
-    assert (
-        "sample-error-test.yml: every rule document needs a non-empty string id"
-        in completed.stderr
-    )
-
-
-def test_test_runs_pack_rule_tests_when_the_filename_differs_from_the_id(
-    *,
-    path_consumer: Path,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    tests = source_work / "lint" / "rule-tests"
-    (tests / "sample-error-test.yml").rename(tests / "bare-except-cases.yaml")
-
-    completed = run_rulepack(
-        "test", "--only", "rules", "--json", working_directory=path_consumer
-    )
-
-    assert completed.returncode == 0, completed.stderr
-    assert json.loads(completed.stdout)["rules"]["skipped"] is None
 
 
 def test_lint_preserves_a_pack_check_id_when_it_is_a_string_scalar(
@@ -698,26 +541,6 @@ def test_lint_ignores_an_empty_document_when_it_is_in_a_pack_rule_file(
     assert report["scan"]["findings"][0]["rule"] == "sample-error"
 
 
-def test_test_ignores_pack_rule_tests_when_they_are_empty_or_for_other_checks(
-    *,
-    path_consumer: Path,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    tests = source_work / "lint" / "rule-tests"
-    (tests / "empty-test.yml").write_text("---\n", encoding="utf-8")
-    (tests / "other-test.yml").write_text(
-        "id: other\ninvalid: [pass]\n", encoding="utf-8"
-    )
-
-    completed = run_rulepack(
-        "test", "--only", "rules", "--json", working_directory=path_consumer
-    )
-
-    assert completed.returncode == 0, completed.stderr
-    assert json.loads(completed.stdout)["rules"]["skipped"] is None
-
-
 def test_lint_fails_when_a_local_rule_file_is_not_valid_yaml(
     path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -730,22 +553,6 @@ def test_lint_fails_when_a_local_rule_file_is_not_valid_yaml(
     assert completed.returncode == 2
     assert "while parsing a flow sequence" in completed.stderr
     assert "Traceback" not in completed.stderr
-
-
-def test_lint_fails_when_a_local_rule_file_is_not_utf8(
-    path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    rule = path_consumer / "lint" / "rules" / "broken.yml"
-    rule.parent.mkdir(parents=True)
-    invalid = b"id: caf\xe9\n"
-    rule.write_bytes(invalid)
-
-    completed = run_rulepack("lint", working_directory=path_consumer)
-
-    assert completed.returncode == 2
-    assert f"{rule}: expected UTF-8 encoded YAML" in completed.stderr
-    assert "Traceback" not in completed.stderr
-    assert rule.read_bytes() == invalid
 
 
 def test_lint_runs_pack_checks_when_the_local_sgconfig_is_empty(
@@ -799,3 +606,51 @@ def test_lint_names_the_sgconfig_when_a_test_config_has_no_test_directory(
     assert f"{sgconfig_without_test_directory.name}: " in completed.stderr
     assert "testConfigs.0.testDir\n  Field required" in completed.stderr
     assert "Traceback" not in completed.stderr
+
+
+def test_open_lint_sgconfig_reuses_the_repo_sgconfig_when_nothing_is_combined(
+    standalone_sgconfig: Path,
+) -> None:
+    config = resolve_config(start=standalone_sgconfig.parent.parent)
+    sgconfig_text = standalone_sgconfig.read_text(encoding="utf-8")
+
+    with open_lint_sgconfig(config=config) as opened:
+        assert opened.path == standalone_sgconfig
+
+    assert standalone_sgconfig.read_text(encoding="utf-8") == sgconfig_text
+
+
+def test_open_lint_sgconfig_removes_the_generated_files_when_the_scan_finishes(
+    path_consumer: Path,
+) -> None:
+    config = resolve_config(start=path_consumer)
+
+    with open_lint_sgconfig(config=config) as opened:
+        assert opened.path is not None
+        generated = opened.path.parent
+        assert {path.name for path in generated.iterdir()} == {
+            "rules",
+            "sgconfig.yml",
+        }
+
+    assert not generated.exists()
+
+
+def test_open_lint_sgconfig_removes_the_generated_files_when_the_scan_fails(
+    path_consumer: Path,
+) -> None:
+    config = resolve_config(start=path_consumer)
+    generated: list[Path] = []
+
+    def scan_and_fail() -> None:
+        with open_lint_sgconfig(config=config) as opened:
+            assert opened.path is not None
+            assert opened.path.is_file()
+            generated.append(opened.path.parent)
+            raise LookupError
+
+    with pytest.raises(LookupError):
+        scan_and_fail()
+
+    assert len(generated) == 1
+    assert not generated[0].exists()

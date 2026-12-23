@@ -1,27 +1,33 @@
 from .findings import INVALID_STREAM_MESSAGE, parse_json_stream
-from .outcome import EngineError, Finding, ScanOutcome
-from .run import ToolNotFoundError, collect_output_lines, find_tool, run_tool
-from .sarif import (
-    EMPTY_SARIF_DOCUMENT,
-    INVALID_SARIF_MESSAGE,
-    SarifLog,
-    parse_sarif,
-    write_sarif_report,
+from .inspection import (
+    parse_file_inspection,
+    parse_inspection,
+    run_file_inspection,
+    run_inspection,
 )
+from .outcome import (
+    EngineError,
+    Finding,
+    InspectionOutcome,
+    ScanOutcome,
+    TextScanResult,
+)
+from .process import ToolNotFoundError, find_tool
+from .scan import AstGrepScan
 
 __all__ = [
-    "EMPTY_SARIF_DOCUMENT",
-    "INVALID_SARIF_MESSAGE",
     "INVALID_STREAM_MESSAGE",
+    "AstGrepScan",
     "EngineError",
     "Finding",
-    "SarifLog",
+    "InspectionOutcome",
     "ScanOutcome",
+    "TextScanResult",
     "ToolNotFoundError",
-    "collect_output_lines",
     "find_tool",
+    "parse_file_inspection",
+    "parse_inspection",
     "parse_json_stream",
-    "parse_sarif",
-    "run_tool",
-    "write_sarif_report",
+    "run_file_inspection",
+    "run_inspection",
 ]

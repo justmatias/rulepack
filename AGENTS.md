@@ -8,6 +8,7 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup, the checks 
 
 ## Rules to know before you edit
 
+- Keep checks specific to rulepack in `lint/`. Add reusable checks and their tests to the appropriate mstack pack. When moving an existing check, upgrade the pack pin in the same change that removes the local copy so enforcement continues.
 - Do not hand-edit `rulepack.lock`; `rulepack packs upgrade` writes it.
 - A change to commands, flags or configuration must update `website/src/content/docs/` in the same pull request.
 - When setup or contributor workflows change, update the affected instructions in the same pull request.
@@ -15,11 +16,11 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup, the checks 
 
 ## Review rules
 
-A reviewer checks these in every pull request. No linter enforces them yet.
+A reviewer checks these in every pull request. The local check `no-direct-build-pack` enforces the pack-builder rule; no linter enforces the rest yet.
 
 - **Reuse test setup.** Before writing setup in a test, look for a fixture in `tests/conftest.py` or the `conftest.py` of the test's package, and use it. Why: a copied setup drifts from the original, and a reviewer found one copy in #252.
 - **Assert the state before and after a change.** A test that changes state asserts the state before the action and the state after it. Why: checking only the exit code passes even when nothing changed.
-- **Build packs in one place.** Build packs through `build_packs`, which both pack selection and source lint use, and do not add a new loop that calls `build_pack`. Why: a second loop drifts from the first, which is how `validate_pack_selection` came to skip checks that `lint` enforces (#247).
+- **Build packs in one place.** The local check `no-direct-build-pack` fails a direct call to `build_pack` outside `SourceCatalog.build_packs`, so build packs through `build_packs`, which both pack selection and source lint use. Why: a second loop drifts from the first, which is how `validate_pack_selection` came to skip checks that `lint` enforces (#247).
 - **Model data with pydantic.** Use `pydantic.BaseModel` for data models. Why: a model validates its fields and gives them a JSON schema.
 - **Keep unit tests off the network.** Use a fake or a local fixture instead. Why: network tests flake and slow the suite.
 - **Delete a test that cannot fail.** A test that only asserts a mock it configured proves nothing. Why: it gives false confidence in the code.

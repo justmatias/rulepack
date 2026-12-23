@@ -14,15 +14,13 @@ jobs:
     name: Conventional PR title
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup environment
         uses: ./.github/actions/setup-python-env
-        with:
-          python-version: '3.12'
 
-      # The title becomes the squash commit on main, so it gets the same
-      # commitlint hook as local commit messages.
       - name: Lint the title with the commit-msg hook
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}

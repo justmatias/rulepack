@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from contextlib import nullcontext
+from operator import itemgetter
 from pathlib import Path
 from time import perf_counter
 
@@ -64,7 +65,11 @@ def create_workspace(*, root: Path, count: int, locked: bool) -> None:
     (root / ".rulepack.toml").write_text(settings, encoding="utf-8")
     if locked:
         subprocess.run(
-            [*CLI, "packs", "lock"], cwd=root, check=True, capture_output=True
+            [*CLI, "packs", "lock"],
+            cwd=root,
+            check=True,
+            capture_output=True,
+            timeout=60,
         )
     commit_fixture(root)
     for index in range(count):
@@ -85,18 +90,25 @@ def read_result(
             diagnostics.append(line)
     normalized_output = completed.stdout
     if mode == "hook":
+        omitted = 0
+        shown = diagnostics
+        expected_omitted = count - (len(diagnostics) - 1)
+        if diagnostics and diagnostics[-1].startswith(
+            f"... {expected_omitted} more findings omitted."
+        ):
+            shown = diagnostics[:-1]
+            omitted = expected_omitted
         valid = (
             completed.returncode == 2
             and not completed.stdout
-            and (
-                len(diagnostics) == count
-                and all(": sample-warning:" in line for line in diagnostics)
-            )
+            and bool(shown)
+            and len(shown) + omitted == count
+            and all(" sample-warning:" in line for line in shown)
         )
     else:
         report = json.loads(completed.stdout)
         findings = report["scan"]["findings"]
-        findings.sort(key=lambda finding: finding["file"])
+        findings.sort(key=itemgetter("file"))
         normalized_output = json.dumps(report)
         valid = (
             completed.returncode == 1
@@ -112,18 +124,16 @@ def build_invocation(
     *, root: Path, count: int, mode: str
 ) -> tuple[list[str], str | None]:
     lint = [*CLI, "lint", "--json"]
-    if mode == "staged":
-        return [*lint, "--changed", "--staged"], None
     paths = [f"sample_{index}.py" for index in range(count)]
     if mode != "hook":
-        return [*lint, "--files", *paths], None
+        return [*lint, "--", *paths], None
     patch = "\n".join(f"*** Update File: {path}" for path in paths)
     payload = json.dumps({
         "cwd": str(root),
         "tool_name": "apply_patch",
         "tool_input": {"command": patch},
     })
-    return [*CLI, "hook", "post-edit"], payload
+    return [*CLI, "hook", "post-edit", "--min-severity", "warning"], payload
 
 
 def measure_invocation(
@@ -151,6 +161,7 @@ def measure_invocation(
             capture_output=True,
             encoding="utf-8",
             env=environment,
+            timeout=60,
             check=False,
         )
         return completed, (perf_counter() - started) * 1000
@@ -207,11 +218,11 @@ def main() -> None:
         os.environ["HOME"] = os.environ["USERPROFILE"] = directory
         cases = [
             (False, 1, "working", False),
-            (False, 20, "staged", False),
+            (False, 20, "working", False),
             (False, 1, "hook", False),
             (True, 20, "working", False),
             (True, 20, "working", True),
-            (True, 1, "staged", False),
+            (True, 1, "working", False),
             (True, 20, "hook", False),
         ]
         for index, (locked, count, mode, cold) in enumerate(cases):
@@ -219,9 +230,6 @@ def main() -> None:
             case.mkdir()
             workspace = case / "project"
             create_workspace(root=workspace, count=count, locked=locked)
-            if mode == "staged":
-                for path in workspace.glob("sample_*.py"):
-                    path.write_text("pass\n", encoding="utf-8")
             samples = measure_case(root=workspace, count=count, mode=mode, cold=cold)
             report_case(
                 samples=samples, count=count, mode=mode, locked=locked, cold=cold

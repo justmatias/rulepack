@@ -5,15 +5,15 @@ import pytest
 from rulepack.config import ConfigError
 from rulepack.packs import Lock, LockEntry, read_lock, write_lock
 
+from .conftest import LockEntryFactory
+
 
 def test_lock_reads_back_what_it_wrote_when_names_and_urls_are_not_ascii(
-    tmp_path: Path,
+    tmp_path: Path, lock_entry_factory: type[LockEntryFactory]
 ) -> None:
     lock = Lock(
         sources={
-            "équipe 😀": LockEntry(
-                git="https://example.invalid/😀.git", ref="main", commit="0" * 40
-            )
+            "équipe 😀": lock_entry_factory.build(git="https://example.invalid/😀.git")
         }
     )
     path = tmp_path / "rulepack.lock"

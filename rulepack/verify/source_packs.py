@@ -1,17 +1,18 @@
+from collections.abc import Iterator
 from pathlib import Path
 
 from rulepack.config import PackReference
-from rulepack.packs import ALL_PACKS, build_packs, load_source_catalog
-from rulepack.rules import iter_pack_test_documents_by_file
+from rulepack.packs import ALL_PACKS, load_source_catalog, resolve_inside
+from rulepack.sgconfig import RuleDocument, list_rule_yaml, read_rule_documents
 
 EXAMPLE_SIDES = ("valid", "invalid")
 
 
-def check_source_packs(root: Path, *, require_examples: bool) -> list[str]:
+def check_source_packs(root: Path) -> list[str]:
     """Load the repo's own packs.toml the way a consumer would, and report problems."""
     catalog = load_source_catalog(root)
-    errors = build_packs(
-        references=[PackReference(source=root.name, name=ALL_PACKS)], catalog=catalog
+    errors = catalog.build_packs(
+        references=[PackReference(source=root.name, name=ALL_PACKS)]
     ).errors
     listed = {
         check for pack in catalog.manifest.packs.values() for check in pack.checks
@@ -21,15 +22,14 @@ def check_source_packs(root: Path, *, require_examples: bool) -> list[str]:
         f"check {check!r} is in no pack; list it in a pack or in `private`"
         for check in sorted(unlisted)
     )
-    if require_examples:
-        exported = listed & catalog.discovered.checks.keys()
-        errors.extend(
-            find_missing_examples(
-                root=root,
-                test_directories=catalog.discovered.test_directories,
-                exported=exported,
-            )
+    exported = listed & catalog.discovered.checks.keys()
+    errors.extend(
+        find_missing_examples(
+            root=root,
+            test_directories=catalog.discovered.test_directories,
+            exported=exported,
         )
+    )
     return errors
 
 
@@ -54,3 +54,21 @@ def find_missing_examples(
         for side in EXAMPLE_SIDES
         if side not in covered[check]
     ]
+
+
+def iter_pack_test_documents_by_file(
+    check_ids_by_directory: dict[Path, set[str]], *, source_root: Path
+) -> Iterator[list[RuleDocument]]:
+    """The rule test documents of the given checks, one list per file.
+
+    A file under several of the directories is read once, for all their checks.
+    """
+    check_ids_by_file: dict[Path, set[str]] = {}
+    for directory, check_ids in sorted(check_ids_by_directory.items()):
+        for path in list_rule_yaml(directory):
+            resolved = resolve_inside(
+                root=source_root, relative=path, field_label="rule test"
+            )
+            check_ids_by_file.setdefault(resolved, set()).update(check_ids)
+    for path, check_ids in check_ids_by_file.items():
+        yield [case for case in read_rule_documents(path) if case.id in check_ids]

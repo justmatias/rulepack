@@ -1,0 +1,104 @@
+import os
+import subprocess
+from pathlib import Path
+
+from rulepack.errors import OperationalError
+from rulepack.utils import limit_timeout
+
+
+class ChangedFilesError(OperationalError):
+    pass
+
+
+def run_git(root: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
+    try:
+        return subprocess.run(
+            ["git", *arguments],
+            cwd=root,
+            capture_output=True,
+            check=False,
+            timeout=limit_timeout(None),
+        )
+    except OSError as error:
+        raise ChangedFilesError(
+            f"failed to run git {' '.join(arguments)}: {error}"
+        ) from error
+
+
+def read_git_output(root: Path, *arguments: str) -> bytes:
+    completed = run_git(root, *arguments)
+    if completed.returncode != 0:
+        message = completed.stderr.decode("utf-8", errors="replace").strip()
+        raise ChangedFilesError(f"git {' '.join(arguments)} failed: {message}")
+    return completed.stdout
+
+
+def read_git_paths(root: Path, command: str, *arguments: str) -> list[str]:
+    output = read_git_output(root, command, "-z", *arguments)
+    return [os.fsdecode(name) for name in output.split(b"\0") if name]
+
+
+def ref_exists(root: Path, ref: str) -> bool:
+    completed = run_git(
+        root,
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        "--end-of-options",
+        f"{ref}^{{commit}}",
+    )
+    return completed.returncode == 0
+
+
+# origin/HEAD names the remote's default branch when the clone recorded it.
+DEFAULT_BASE_REFS = ("origin/HEAD", "origin/main", "main")
+
+
+def resolve_base_ref(*, root: Path, explicit: str | None) -> str | None:
+    if explicit is not None:
+        if not ref_exists(root, explicit):
+            raise ChangedFilesError(
+                f"base ref '{explicit}' does not exist. Fetch it first "
+                "(CI: actions/checkout with fetch-depth: 0)."
+            )
+        return explicit
+    return next(
+        (candidate for candidate in DEFAULT_BASE_REFS if ref_exists(root, candidate)),
+        None,
+    )
+
+
+def resolve_diff_base(*, root: Path, base_ref: str | None, explicit: bool) -> str:
+    if base_ref is not None:
+        merge_base = run_git(root, "merge-base", "--", base_ref, "HEAD")
+        if merge_base.returncode == 0:
+            return merge_base.stdout.decode("ascii").strip()
+        if explicit:
+            raise ChangedFilesError(
+                f"no merge base between '{base_ref}' and HEAD (shallow clone?)."
+            )
+    return "HEAD" if ref_exists(root, "HEAD") else "--cached"
+
+
+def list_changed_files(*, root: Path, base_ref: str | None = None) -> list[Path]:
+    """Changed files under `root` as absolute paths, sorted.
+
+    Committed changes since the merge base with the base ref, uncommitted
+    changes, and untracked files. Without an explicit base, the base is the
+    first of `DEFAULT_BASE_REFS` that exists. If it has no merge base,
+    compare against HEAD (or include staged files before the first commit).
+    An explicit base must resolve.
+    """
+    resolved = resolve_base_ref(root=root, explicit=base_ref)
+    base = resolve_diff_base(
+        root=root, base_ref=resolved, explicit=base_ref is not None
+    )
+    names = read_git_paths(
+        root, "diff", "--relative", "--name-only", "--diff-filter=ACMRT", base, "--"
+    )
+    names += read_git_paths(root, "ls-files", "--others", "--exclude-standard")
+    return sorted(
+        path
+        for name in names
+        if not (path := root / name).is_symlink() and path.is_file()
+    )

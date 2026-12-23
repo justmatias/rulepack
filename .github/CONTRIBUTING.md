@@ -8,26 +8,35 @@ Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 
 ## Set up
 
-You need [`uv`](https://docs.astral.sh/uv/) and Git.
+You need Git and [mise](https://mise.jdx.dev/getting-started.html). `mise.toml`
+pins the Python, `uv` and Node.js versions that CI uses, and defines the tasks
+below.
 
 ```bash
 git clone https://github.com/justmatias/rulepack
 cd rulepack
-uv sync                     # dev dependencies
-uv run pre-commit install   # installs the pre-commit and commit-msg hooks
+mise trust                  # lets mise read the repository's mise.toml
+mise install                # Python, uv and Node.js
+mise exec -- uv sync        # creates .venv with the dev dependencies
+mise exec -- uv run pre-commit install   # installs the pre-commit and commit-msg hooks
 ```
+
+[Activate mise in your shell](https://mise.jdx.dev/getting-started.html#activate-mise)
+to put these tools and `.venv` on your `PATH` whenever you enter the repository.
+Then you can drop the `mise exec --` prefix. `mise tasks` lists the tasks.
 
 ## Make a change
 
-Coding agents should also read [AGENTS.md](../AGENTS.md), which lists the layout and the rules a check cannot enforce.
+See [the architecture guide](../ARCHITECTURE.md) for where to put a command, feature or test.
+Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check cannot enforce.
 
 1. Branch from `main` as `type/short-description`, for example `fix/changed-scan-base-ref`. The hooks refuse commits to `main`.
 2. Keep each pull request to one logical change, with tests for the behavior it adds or fixes.
 3. Before you push, run both and fix everything they report:
 
    ```bash
-   uv run poe lint   # every pre-commit hook on every file
-   uv run poe test   # pytest with coverage (100% minimum)
+   mise run lint   # every pre-commit hook on every file
+   mise run test   # pytest with coverage (100% minimum)
    ```
 
 4. Open the pull request and fill in the template.
@@ -39,18 +48,18 @@ pushes to `main`. The `versioning` job waits for it before creating a release ta
 ## Static analysis in CI
 
 The required **Lint (Python 3.12)** check fails when more than 3% of the Python
-lines scanned in `rulepack/` are duplicated. To run it locally, use Node.js with npm
-and run
-`npx --yes jscpd@5.4.3 --format python --threshold 3 --fail-on-empty rulepack`.
-Pylint checks complexity as part of lint.
-
-The Rulepack lint job also publishes validated SARIF to GitHub code scanning,
-including when findings fail lint. GitHub runs CodeQL separately.
+lines scanned in `rulepack/` are duplicated. To run it locally, run
+`mise run duplication`.
+Ruff checks cyclomatic complexity (maximum 10) and suggests simplifications
+with its Refurb rules. Pylint also checks complexity. When Python files,
+`pyproject.toml` or `uv.lock` change, pre-commit runs deptry across the project
+to check imports against declared dependencies.
 
 ## Documentation
 
-Edit the Starlight guides in `website/src/content/docs/`. See the
-[website setup](../website/README.md) for local previews and the build checks.
+Edit the Starlight guides in `website/src/content/docs/`. Run `mise run docs`
+to build the site and check its links. See the
+[website setup](../website/README.md) for local previews.
 
 ## Commits and pull request titles
 
@@ -64,6 +73,6 @@ The pull request title decides the version bump: `feat` is a minor bump, `fix` a
 
 After the merge, the `versioning` job in `ci.yml` runs semantic-release on `main`: it commits the bump, `CHANGELOG.md`, `uv.lock` and the tags in the documentation, tags that commit, creates the GitHub release and moves the `v<major>` tag. Pull requests carry no release commit, so open pull requests never compete for the same version. The `Release-owned files` job in `ci.yml` fails a pull request that edits `CHANGELOG.md` or the project version in `pyproject.toml`.
 
-The job runs the `python-semantic-release` version pinned in the `release` dependency group of `pyproject.toml` and locked in `uv.lock`. To change it, edit that pin and run `uv lock`; Dependabot opens these bumps as pull requests.
+The job runs the `python-semantic-release` version pinned in the `release` dependency group of `pyproject.toml` and locked in `uv.lock`. To change it, edit that pin and run `uv lock`; Dependabot opens these bumps as pull requests. The security and publish jobs run the `pip-audit` and `twine` versions pinned the same way in the `audit` and `publish` groups.
 
 The repository settings these workflows rely on are in [docs/maintaining.md](../docs/maintaining.md).

@@ -1,15 +1,40 @@
+import json
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from pydantic import BaseModel, Field
 
-from tests import SAMPLE_CHECKS, init_git_repository, read_head_commit
+from tests.helpers import (
+    SAMPLE_CHECKS,
+    SAMPLE_ERROR,
+    init_git_repository,
+    read_head_commit,
+)
 
 COMPATIBILITY_FIXTURES = Path(__file__).resolve().parent / "fixtures"
 FROZEN_SOURCE_URL = "https://example.invalid/frozen-source.git"
-FROZEN_COMMIT = "0000000000000000000000000000000000000000"
+FROZEN_COMMIT = "0" * 40
+
+
+class LintCase(BaseModel):
+    arguments: list[str] = Field(description="Arguments after `rulepack lint`.")
+    exit_code: int = Field(description="The released exit code.")
+
+
+@pytest.fixture(
+    params=[
+        LintCase(arguments=["clean.py"], exit_code=0),
+        LintCase(arguments=[], exit_code=1),
+        LintCase(arguments=["--unknown-flag"], exit_code=2),
+    ],
+    ids=["clean", "findings", "usage-error"],
+)
+def lint_case(request: pytest.FixtureRequest) -> LintCase:
+    return request.param
 
 
 @pytest.fixture
@@ -54,10 +79,7 @@ def initialized_consumer(
         [
             installed_wheel_executable,
             "init",
-            "--yes",
-            "--checks-dir=lint",
-            "--pre-commit",
-            "--ci=github",
+            "--local-checks",
         ],
         cwd=fresh_repository,
         check=True,
@@ -70,22 +92,46 @@ def initialized_consumer(
 
 
 @pytest.fixture
-def frozen_consumer(tmp_path: Path, sample_repository: Path) -> Path:
+def frozen_consumer(tmp_path: Path) -> Path:
+    """A committed consumer of released files, with one untracked violation."""
     source = tmp_path / "frozen-source"
     shutil.copytree(COMPATIBILITY_FIXTURES / "source", source)
     init_git_repository(source)
     commit = read_head_commit(source)
-    source_uri = source.as_uri()
 
     consumer = tmp_path / "frozen-consumer"
     shutil.copytree(COMPATIBILITY_FIXTURES / "consumer", consumer)
-    shutil.copy(
-        sample_repository / "invalid/sample_error.py", consumer / "violating.py"
-    )
     for name in (".rulepack.toml", "rulepack.lock"):
         artifact = consumer / name
         content = artifact.read_text(encoding="utf-8")
-        content = content.replace(FROZEN_SOURCE_URL, source_uri)
+        content = content.replace(FROZEN_SOURCE_URL, source.as_uri())
         content = content.replace(FROZEN_COMMIT, commit)
         artifact.write_text(content, encoding="utf-8")
-    return init_git_repository(consumer)
+    init_git_repository(consumer)
+    # Hooks report only uncommitted lines.
+    shutil.copy(SAMPLE_ERROR, consumer / "violating.py")
+    return consumer
+
+
+@pytest.fixture
+def run_hook(
+    *, installed_wheel_executable: str, frozen_consumer: Path, tmp_path: Path
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    def run(event: str, **payload: object) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [installed_wheel_executable, "hook", event],
+            cwd=tmp_path,
+            input=json.dumps({"cwd": str(frozen_consumer), **payload}),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    return run
+
+
+@pytest.fixture
+def _write_unknown_config_key(frozen_consumer: Path) -> None:
+    (frozen_consumer / ".rulepack.toml").write_text(
+        'unknown_key = "boom"\n', encoding="utf-8"
+    )

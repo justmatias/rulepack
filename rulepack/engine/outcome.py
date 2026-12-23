@@ -1,5 +1,3 @@
-from typing import ClassVar
-
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -22,14 +20,6 @@ class Finding(BaseModel):
         default=None, description="The rule author's note, flattened and capped."
     )
 
-    # `--json` leaves these out, so its findings keep their original keys.
-    DETAIL_FIELDS: ClassVar[frozenset[str]] = frozenset({
-        "column",
-        "end_line",
-        "end_column",
-        "note",
-    })
-
 
 class EngineError(BaseModel):
     """ast-grep could not finish the scan, so its findings are not the full set."""
@@ -40,3 +30,16 @@ class EngineError(BaseModel):
 
 
 type ScanOutcome = list[Finding] | EngineError
+
+
+class TextScanResult(BaseModel):
+    """The result of a text-mode ast-grep scan."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ok: bool = Field(description="Whether the scan exited cleanly with no stdout.")
+    stdout: str = Field(description="Raw stdout from ast-grep.")
+    stderr: str = Field(description="Raw stderr from ast-grep.")
+
+
+type InspectionOutcome = dict[str, str] | EngineError

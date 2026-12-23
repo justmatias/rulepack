@@ -1,15 +1,12 @@
-import re
-import tempfile
+import os
 from pathlib import Path
 
 from rulepack.config import ConfigError
-from rulepack.engine import ToolNotFoundError, find_tool, run_tool
-
-RULE_SEVERITY_LINE = re.compile(
-    r"^sg: entity\|rule\|(?P<id>.+): finalSeverity=(?P<severity>\w+)$", re.MULTILINE
-)
-RULE_SUMMARY_LINE = re.compile(
-    r"^sg: summary\|rule: effectiveRuleCount=(?P<count>\d+)\b", re.MULTILINE
+from rulepack.engine import (
+    EngineError,
+    ToolNotFoundError,
+    run_file_inspection,
+    run_inspection,
 )
 
 
@@ -22,35 +19,32 @@ def inspect_rule_severities(
     rules set to off are listed too, each as a warning.
     """
     try:
-        executable = find_tool("ast-grep")
+        outcome = run_inspection(root=root, sgconfig=sgconfig, enable_all=enable_all)
     except ToolNotFoundError as error:
         raise ConfigError(str(error)) from error
-    with tempfile.TemporaryDirectory(prefix="rulepack-inspect-") as empty:
-        result = run_tool(
-            command=[
-                executable,
-                "scan",
-                "-c",
-                str(sgconfig),
-                "--inspect",
-                "entity",
-                *(["--warning"] if enable_all else []),
-                empty,
-            ],
-            root=root,
-            capture_output=True,
+    if isinstance(outcome, EngineError):
+        raise ConfigError("\n".join(outcome.messages))
+    return outcome
+
+
+def keep_scanned_files(
+    *, sgconfig: Path | None, root: Path, files: list[Path]
+) -> list[Path]:
+    """The files at least one rule applies to, or all of them when ast-grep cannot say."""
+    if sgconfig is None or not files:
+        return files
+    # Relative paths keep a long file list under Windows' command-line limit.
+    relative_files = [Path(os.path.relpath(path, root)) for path in files]
+    try:
+        outcome = run_file_inspection(
+            root=root, sgconfig=sgconfig, files=relative_files
         )
-    if result.returncode:
-        raise ConfigError(result.stderr.strip())
-    severities = {
-        match["id"]: match["severity"].lower()
-        for match in RULE_SEVERITY_LINE.finditer(result.stderr)
-    }
-    summary = RULE_SUMMARY_LINE.search(result.stderr)
-    if summary is None or int(summary["count"]) != len(severities):
-        raise ConfigError(
-            "unrecognized ast-grep --inspect output: expected one finalSeverity "
-            "line per rule in its effectiveRuleCount summary; this ast-grep "
-            f"version may be unsupported:\n{result.stderr.strip()}"
-        )
-    return severities
+    except (ToolNotFoundError, OSError):
+        return files
+    if isinstance(outcome, EngineError):
+        return files
+    return [
+        path
+        for path, relative in zip(files, relative_files, strict=True)
+        if relative in outcome
+    ]

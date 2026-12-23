@@ -3,6 +3,31 @@ import string
 from hypothesis import strategies as st
 from pydantic import BaseModel, Field
 
+from rulepack.engine import Finding
+from rulepack.hook import (
+    STOP_CHAR_BUDGET,
+    FindingsFormatter,
+    FindingsReport,
+    ProjectScan,
+)
+from rulepack.lint import StepResult
+
+RETRIEVAL_COMMAND = "rulepack lint --json"
+
+
+def render_findings(
+    *,
+    findings: list[Finding] | None = None,
+    messages: list[str] | None = None,
+    budget: int = STOP_CHAR_BUDGET,
+    command: str = RETRIEVAL_COMMAND,
+) -> FindingsReport:
+    scan = StepResult(ok=False, findings=findings or [], messages=messages or [])
+    return FindingsFormatter(
+        char_budget=budget,
+        retrieval_command=command,
+    ).format([ProjectScan(scan=scan)])
+
 
 class GeneratedPatch(BaseModel):
     text: str = Field(description="An apply_patch command.")
@@ -27,7 +52,6 @@ HEADERS = st.sampled_from([
     "*** Delete File: ",
     "*** Move to: ",
 ])
-# File content that a parser reading it as headers would mistake for an edit.
 CONTENT = st.one_of(
     st.text(st.characters(exclude_characters="\r\n", exclude_categories=["Cs"])),
     st.builds("".join, st.tuples(HEADERS, PATHS)),

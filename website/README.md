@@ -1,13 +1,11 @@
 # Rulepack website
 
-Use Node.js 24 and npm. From the repository root run
+The repository's `mise.toml` pins Node.js 24. From the repository root run
 
 ```sh
+mise run docs   # npm ci, npm run build and npm test in website/
 cd website
-npm ci
-npm run build
-npm test
-npm run dev
+mise exec -- npm run dev
 ```
 
 Open http://localhost:4321. Edit the landing page in `src/pages/index.astro`.

@@ -1,7 +1,8 @@
 import contextlib
 import re
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterator
 from pathlib import Path
+from typing import Self
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -24,8 +25,8 @@ for initial in "tTfF":
     ))
 
 
-class YamlEncodingError(ConfigError):
-    """A YAML file that is not valid UTF-8, so neither rulepack nor ast-grep reads it."""
+class YamlReadError(ConfigError):
+    """A YAML file that cannot be decoded or parsed."""
 
 
 @contextlib.contextmanager
@@ -33,11 +34,13 @@ def open_ast_grep_yaml(path: Path) -> Generator[yaml.SafeLoader, None, None]:
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as error:
-        raise YamlEncodingError(f"{path}: expected UTF-8 encoded YAML") from error
+        raise YamlReadError(f"{path}: expected UTF-8 encoded YAML") from error
     loader = yaml.SafeLoader(text)
     loader.yaml_implicit_resolvers = AST_GREP_RESOLVERS
     try:
         yield loader
+    except yaml.YAMLError as error:
+        raise YamlReadError(f"{path}: {error}") from error
     finally:
         loader.dispose()
 
@@ -94,7 +97,7 @@ class CustomLanguage(BaseModel):
         description="The tree-sitter parser library path or paths by target triple.",
     )
 
-    def resolve_library_path(self, base: Path) -> "CustomLanguage":
+    def resolve_library_path(self, base: Path) -> Self:
         library_path = self.library_path
         resolved = (
             {target: base / path for target, path in library_path.items()}
@@ -134,10 +137,23 @@ class Sgconfig(BaseModel):
         description="Languages loaded from parsers.",
     )
 
+    def iter_rule_documents(
+        self, *, skip_unreadable: bool = False
+    ) -> Iterator[tuple[Path, RuleDocument]]:
+        """Each check in the rule folders, with its file."""
+        for directory in self.rule_directories:
+            for path in list_rule_yaml(directory):
+                try:
+                    for document in read_rule_documents(path):
+                        yield path, document
+                except (OSError, YamlReadError):
+                    if not skip_unreadable:
+                        raise
+
     def list_test_directories(self) -> list[Path]:
         return [entry.test_dir for entry in self.test_configs or []]
 
-    def resolve_paths(self, base: Path) -> "Sgconfig":
+    def resolve_paths(self, base: Path) -> Self:
         """A copy whose relative paths start from `base`."""
         update: dict[str, object] = {
             "rule_directories": [base / path for path in self.rule_directories]
@@ -156,12 +172,12 @@ class Sgconfig(BaseModel):
             }
         return self.model_copy(update=update)
 
-    def add_rule_directory(self, directory: Path) -> "Sgconfig":
+    def add_rule_directory(self, directory: Path) -> Self:
         return self.model_copy(
             update={"rule_directories": [*self.rule_directories, directory]}
         )
 
-    def add_test_directory(self, directory: Path) -> "Sgconfig":
+    def add_test_directory(self, directory: Path) -> Self:
         return self.model_copy(
             update={
                 "test_configs": [
@@ -203,15 +219,11 @@ class ChecksRoot(BaseModel):
 
 
 def load_checks_root(
-    *,
-    checks_dir: Path,
-    configured: bool,
-    resolve_sgconfig: Callable[[Path], Path] | None = None,
+    *, checks_dir: Path, resolve_sgconfig: Callable[[Path], Path] | None = None
 ) -> ChecksRoot:
     """Prefer sgconfig.yml, falling back to rules/ and optional rule-tests/.
 
     Resolve a source's sgconfig path before reading it to enforce containment.
-    A configured directory without either sgconfig.yml or rules/ is an error.
     """
     path = checks_dir / "sgconfig.yml"
     if path.is_file():
@@ -220,12 +232,7 @@ def load_checks_root(
         return ChecksRoot(sgconfig_path=path, sgconfig=read_sgconfig(path))
     rules = checks_dir / "rules"
     if not rules.is_dir():
-        if not configured:
-            return ChecksRoot(sgconfig_path=None, sgconfig=None)
-        raise ConfigError(
-            f"no checks at {rules} (fix checks_dir in .rulepack.toml, or add "
-            "the folder)"
-        )
+        return ChecksRoot(sgconfig_path=None, sgconfig=None)
     sgconfig = Sgconfig(rule_directories=[rules])
     tests = checks_dir / "rule-tests"
     if tests.is_dir():

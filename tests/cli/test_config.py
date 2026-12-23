@@ -5,30 +5,20 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.cli import config as config_cli
-from rulepack.config import ConfigError
 
-
-@pytest.mark.usefixtures("_write_checks_dir_config")
-def test_config_command_reports_sources_when_flags_and_file_are_set(
+@pytest.mark.usefixtures("_write_scan_exclude_config")
+def test_config_command_reports_sources_when_run_from_a_subfolder(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     subfolder = git_repository / "package"
     subfolder.mkdir()
-    completed = run_rulepack(
-        "config",
-        "--checks-dir",
-        "other",
-        "--json",
-        working_directory=subfolder,
-    )
+    completed = run_rulepack("config", "--json", working_directory=subfolder)
 
     description = json.loads(completed.stdout)
     settings = description["settings"]
     assert completed.returncode == 0, completed.stderr
     assert "rules" not in description
-    assert settings["checks_dir"] == {"value": "package/other", "source": "flag"}
-    assert settings["scan.exclude"] == {"value": [], "source": "default"}
+    assert settings["scan.exclude"] == ["generated/**"]
 
 
 def test_command_exits_with_message_when_config_is_invalid(
@@ -37,7 +27,7 @@ def test_command_exits_with_message_when_config_is_invalid(
     write_config: Callable[..., Path],
     git_repository: Path,
 ) -> None:
-    write_config('checks_dir = ["not", "a", "path"]\n')
+    write_config('packs = "not-a-list"\n')
 
     completed = run_rulepack("config", working_directory=git_repository)
 
@@ -53,8 +43,7 @@ def test_config_command_shows_a_path_source_relative_to_the_repo_when_inside_it(
     completed = run_rulepack("config", "--json", working_directory=git_repository)
 
     assert json.loads(completed.stdout)["settings"]["sources"] == {
-        "value": {"team": {"path": "packs/team"}},
-        "source": "file",
+        "team": {"path": "packs/team"},
     }
 
 
@@ -114,14 +103,14 @@ def test_config_reports_ambiguous_origin_when_an_ignored_rule_shares_an_active_i
     }
 
 
-@pytest.mark.usefixtures("_write_checks_dir_config")
-def test_config_prints_each_value_with_its_source_when_json_is_not_set(
+@pytest.mark.usefixtures("_write_scan_exclude_config")
+def test_config_prints_each_value_when_json_is_not_set(
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
 ) -> None:
     completed = run_rulepack("config", working_directory=git_repository)
 
     assert completed.returncode == 0, completed.stderr
-    assert 'checks_dir = "checks"  # file' in completed.stdout.splitlines()
+    assert 'scan.exclude = ["generated/**"]' in completed.stdout.splitlines()
     assert "# Rules" not in completed.stdout
 
 
@@ -213,15 +202,30 @@ def test_config_fails_when_the_sgconfig_is_not_a_mapping(
     assert "the ast-grep config must be a mapping" in completed.stderr
 
 
-@pytest.mark.usefixtures("_patch_tool_directories", "_change_to_git_repository")
+@pytest.mark.usefixtures("_patch_tool_directories")
 def test_config_fails_when_ast_grep_is_not_installed(
-    *, write_rule: Callable[..., None], monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    *,
+    write_rule: Callable[..., None],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
 ) -> None:
-    monkeypatch.setenv("PATH", str(tmp_path))
     write_rule("id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n")
 
-    with pytest.raises(ConfigError, match="'ast-grep' was not found"):
-        config_cli.main(["--rules"])
+    completed = run_rulepack("config", "--rules", working_directory=git_repository)
+
+    assert completed.returncode == 2
+    assert "'ast-grep' was not found" in completed.stderr
+
+
+@pytest.mark.usefixtures("_patch_tool_directories")
+def test_config_runs_without_ast_grep_when_rules_are_not_requested(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
+) -> None:
+    completed = run_rulepack("config", working_directory=git_repository)
+
+    assert completed.returncode == 0, completed.stderr
+    assert "# Rules" not in completed.stdout
 
 
 def test_config_command_shows_packs_as_source_slash_pack_when_packs_are_selected(
@@ -235,22 +239,4 @@ def test_config_command_shows_packs_as_source_slash_pack_when_packs_are_selected
     completed = run_rulepack("config", "--json", working_directory=git_repository)
 
     assert completed.returncode == 0, completed.stderr
-    assert json.loads(completed.stdout)["settings"]["packs"] == {
-        "value": ["team/python-core"],
-        "source": "file",
-    }
-
-
-@pytest.mark.usefixtures("_stub_unrecognized_inspect_output")
-def test_config_fails_when_ast_grep_rule_inspection_output_is_unrecognized(
-    *,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-    git_repository: Path,
-    write_rule: Callable[..., None],
-) -> None:
-    write_rule("id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n")
-
-    completed = run_rulepack("config", "--rules", working_directory=git_repository)
-
-    assert completed.returncode == 2
-    assert "unrecognized ast-grep --inspect output" in completed.stderr
+    assert json.loads(completed.stdout)["settings"]["packs"] == ["team/python-core"]

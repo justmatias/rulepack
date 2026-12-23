@@ -13,10 +13,11 @@ jobs:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.head_ref }}
           token: ${{ secrets.GH_TOKEN }}
+          persist-credentials: true
 
       # Not ./.github/actions/upgrade: a branch older than the action doesn't have it.
-      - uses: justmatias/rulepack/.github/actions/upgrade@v0
+      - uses: justmatias/rulepack/.github/actions/upgrade@26c47f40a2dc1f0416ccb1d1ed9ce536419dddd5 # v0.37.0

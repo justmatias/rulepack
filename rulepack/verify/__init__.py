@@ -1,3 +1,3 @@
-from .steps import TEST_STEPS, verify_project
+from .source_packs import check_source_packs
 
-__all__ = ["TEST_STEPS", "verify_project"]
+__all__ = ["check_source_packs"]

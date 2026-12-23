@@ -2,6 +2,1192 @@
 
 <!-- version list -->
 
+## v0.51.0 (2026-12-22)
+
+### Features
+
+- **hook**: Drop --notes and simplify budget formatting
+  ([#606](https://github.com/justmatias/rulepack/pull/606),
+  [`5e1d115`](https://github.com/justmatias/rulepack/commit/5e1d1152147e9871b6c9fec4774755fa6b81456b))
+
+
+## v0.50.1 (2026-12-22)
+
+### Bug Fixes
+
+- **cli**: Print the upgrade header only on dry-run
+  ([#602](https://github.com/justmatias/rulepack/pull/602),
+  [`762bc4e`](https://github.com/justmatias/rulepack/commit/762bc4ef8d71dd2dd213bbd0338156668d71d369))
+
+### Testing
+
+- **packs**: Reuse read_selection_files for selection snapshots
+  ([#604](https://github.com/justmatias/rulepack/pull/604),
+  [`aa1e5ec`](https://github.com/justmatias/rulepack/commit/aa1e5ecf0d9419a1ca43a8d2fe6ed3f8c7b01aa1))
+
+
+## v0.50.0 (2026-12-22)
+
+### Features
+
+- **cli**: Improve plain-text pack list and upgrade output
+  ([#600](https://github.com/justmatias/rulepack/pull/600),
+  [`8e7c91b`](https://github.com/justmatias/rulepack/commit/8e7c91b50c0a22e3048741a805907a6de49266d5))
+
+
+## v0.49.2 (2026-12-22)
+
+### Bug Fixes
+
+- **hook**: Keep session state and its lock in a per-user directory
+  ([#598](https://github.com/justmatias/rulepack/pull/598),
+  [`a21bc17`](https://github.com/justmatias/rulepack/commit/a21bc1735abfc4601102f168b4083c63d23c50a0))
+
+
+## v0.49.1 (2026-12-22)
+
+### Bug Fixes
+
+- **engine**: Batch large file selections under the argv limit
+  ([#596](https://github.com/justmatias/rulepack/pull/596),
+  [`6f90383`](https://github.com/justmatias/rulepack/commit/6f90383037fe96850172592a3e0aceec73e6ad46))
+
+### Refactoring
+
+- **engine**: Model ast-grep scan as AstGrepScan class
+  ([#596](https://github.com/justmatias/rulepack/pull/596),
+  [`6f90383`](https://github.com/justmatias/rulepack/commit/6f90383037fe96850172592a3e0aceec73e6ad46))
+
+- **engine**: Split run into process, scan, and inspection
+  ([#596](https://github.com/justmatias/rulepack/pull/596),
+  [`6f90383`](https://github.com/justmatias/rulepack/commit/6f90383037fe96850172592a3e0aceec73e6ad46))
+
+### Testing
+
+- **engine**: Move batching test helpers into fixtures
+  ([#596](https://github.com/justmatias/rulepack/pull/596),
+  [`6f90383`](https://github.com/justmatias/rulepack/commit/6f90383037fe96850172592a3e0aceec73e6ad46))
+
+- **hook**: Verify config and pack freshness
+  ([#597](https://github.com/justmatias/rulepack/pull/597),
+  [`786ed47`](https://github.com/justmatias/rulepack/commit/786ed4743842eb676419a4e1a1cc13d1d2d548e5))
+
+
+## v0.49.0 (2026-12-21)
+
+### Bug Fixes
+
+- **hook**: Treat invalid UTF-8 session state as malformed JSON
+  ([#595](https://github.com/justmatias/rulepack/pull/595),
+  [`dd16f02`](https://github.com/justmatias/rulepack/commit/dd16f02c43b840bb8f6414290077982b55533700))
+
+### Features
+
+- **hook**: Diagnose agent hook setup with rulepack hook doctor
+  ([#523](https://github.com/justmatias/rulepack/pull/523),
+  [`fb5b0cb`](https://github.com/justmatias/rulepack/commit/fb5b0cb54a73dce968108c8d9ae069b6df665a71))
+
+
+## v0.48.2 (2026-12-21)
+
+### Bug Fixes
+
+- **engine**: Batch large file selections under the argv limit
+  ([#527](https://github.com/justmatias/rulepack/pull/527),
+  [`c17d4fb`](https://github.com/justmatias/rulepack/commit/c17d4fbef204e0e840b094af34b7ea5e083277e0))
+
+
+## v0.48.1 (2026-12-21)
+
+### Bug Fixes
+
+- **engine**: Retain scan inputs on unreliable inspection traces
+  ([#586](https://github.com/justmatias/rulepack/pull/586),
+  [`6224798`](https://github.com/justmatias/rulepack/commit/622479830b95eb131418e7234adc77d638781472))
+
+- **hook**: Apply the scan deadline to Git discovery
+  ([#588](https://github.com/justmatias/rulepack/pull/588),
+  [`8bd3304`](https://github.com/justmatias/rulepack/commit/8bd330481cb1427697a8d14d299c1f95dd99f73d))
+
+- **lint**: Cover all rule readers with the YAML loader check
+  ([#585](https://github.com/justmatias/rulepack/pull/585),
+  [`53b6aac`](https://github.com/justmatias/rulepack/commit/53b6aac37005d7ecb4c1a757af9810690fca8292))
+
+- **lint**: Preserve selected SARIF inputs during cleanup
+  ([#589](https://github.com/justmatias/rulepack/pull/589),
+  [`02c2dc2`](https://github.com/justmatias/rulepack/commit/02c2dc23f4bf577430d6e74cdfc9f1946d6dc256))
+
+- **packs**: Handle malformed YAML as a configuration error
+  ([#587](https://github.com/justmatias/rulepack/pull/587),
+  [`3824430`](https://github.com/justmatias/rulepack/commit/38244303a4abc64f6b43202e2a1c39a44fa29932))
+
+### Chores
+
+- **config**: Autoupdate pre-commit hooks ([#587](https://github.com/justmatias/rulepack/pull/587),
+  [`3824430`](https://github.com/justmatias/rulepack/commit/38244303a4abc64f6b43202e2a1c39a44fa29932))
+
+- **config**: Autoupdate pre-commit hooks ([#586](https://github.com/justmatias/rulepack/pull/586),
+  [`6224798`](https://github.com/justmatias/rulepack/commit/622479830b95eb131418e7234adc77d638781472))
+
+- **config**: Autoupdate pre-commit hooks ([#585](https://github.com/justmatias/rulepack/pull/585),
+  [`53b6aac`](https://github.com/justmatias/rulepack/commit/53b6aac37005d7ecb4c1a757af9810690fca8292))
+
+- **config**: Autoupdate pre-commit hooks ([#588](https://github.com/justmatias/rulepack/pull/588),
+  [`8bd3304`](https://github.com/justmatias/rulepack/commit/8bd330481cb1427697a8d14d299c1f95dd99f73d))
+
+- **config**: Autoupdate pre-commit hooks ([#589](https://github.com/justmatias/rulepack/pull/589),
+  [`02c2dc2`](https://github.com/justmatias/rulepack/commit/02c2dc23f4bf577430d6e74cdfc9f1946d6dc256))
+
+- **config**: Autoupdate pre-commit hooks ([#593](https://github.com/justmatias/rulepack/pull/593),
+  [`2c8a7ce`](https://github.com/justmatias/rulepack/commit/2c8a7ce24811aa2a2dd23e168e4e2a6c6f4760d0))
+
+- **config**: Autoupdate pre-commit hooks ([#584](https://github.com/justmatias/rulepack/pull/584),
+  [`2e3da9b`](https://github.com/justmatias/rulepack/commit/2e3da9b7fcd1691e2b1d2fc320bf3b0cea199fc0))
+
+- **packs**: Upgrade rule sources ([#580](https://github.com/justmatias/rulepack/pull/580),
+  [`ffd6f08`](https://github.com/justmatias/rulepack/commit/ffd6f08296b6d4899a8cd9bca694f8ae6507c18e))
+
+### Continuous Integration
+
+- Cap every job at 30 minutes ([#581](https://github.com/justmatias/rulepack/pull/581),
+  [`037e596`](https://github.com/justmatias/rulepack/commit/037e596848494849ca1c01c27cc6d94adada12a0))
+
+- Cap job runtime, pin audit and publish tools, skip fork SARIF upload
+  ([#581](https://github.com/justmatias/rulepack/pull/581),
+  [`037e596`](https://github.com/justmatias/rulepack/commit/037e596848494849ca1c01c27cc6d94adada12a0))
+
+- Pin pip-audit and twine in dependency groups
+  ([#581](https://github.com/justmatias/rulepack/pull/581),
+  [`037e596`](https://github.com/justmatias/rulepack/commit/037e596848494849ca1c01c27cc6d94adada12a0))
+
+- Skip the SARIF upload on fork pull requests
+  ([#581](https://github.com/justmatias/rulepack/pull/581),
+  [`037e596`](https://github.com/justmatias/rulepack/commit/037e596848494849ca1c01c27cc6d94adada12a0))
+
+### Documentation
+
+- Correct hook failure and personal-rule coverage
+  ([#529](https://github.com/justmatias/rulepack/pull/529),
+  [`7ead69b`](https://github.com/justmatias/rulepack/commit/7ead69babf155058b3ffe0792e14f2a5def1bed6))
+
+- Divide guidance between instructions and checks
+  ([#529](https://github.com/justmatias/rulepack/pull/529),
+  [`7ead69b`](https://github.com/justmatias/rulepack/commit/7ead69babf155058b3ffe0792e14f2a5def1bed6))
+
+### Refactoring
+
+- Remove unneeded comments and test re-exports
+  ([#579](https://github.com/justmatias/rulepack/pull/579),
+  [`59bff17`](https://github.com/justmatias/rulepack/commit/59bff1788f4d054a077fe25d3679e48cae74216b))
+
+- **cli**: Accept positional lint paths ([#593](https://github.com/justmatias/rulepack/pull/593),
+  [`2c8a7ce`](https://github.com/justmatias/rulepack/commit/2c8a7ce24811aa2a2dd23e168e4e2a6c6f4760d0))
+
+- **cli**: Accept positional lint paths ([#584](https://github.com/justmatias/rulepack/pull/584),
+  [`2e3da9b`](https://github.com/justmatias/rulepack/commit/2e3da9b7fcd1691e2b1d2fc320bf3b0cea199fc0))
+
+- **cli**: Complete the Typer migration ([#593](https://github.com/justmatias/rulepack/pull/593),
+  [`2c8a7ce`](https://github.com/justmatias/rulepack/commit/2c8a7ce24811aa2a2dd23e168e4e2a6c6f4760d0))
+
+- **cli**: Complete the Typer migration ([#584](https://github.com/justmatias/rulepack/pull/584),
+  [`2e3da9b`](https://github.com/justmatias/rulepack/commit/2e3da9b7fcd1691e2b1d2fc320bf3b0cea199fc0))
+
+- **cli**: Parse init and config commands with typer
+  ([#580](https://github.com/justmatias/rulepack/pull/580),
+  [`ffd6f08`](https://github.com/justmatias/rulepack/commit/ffd6f08296b6d4899a8cd9bca694f8ae6507c18e))
+
+- **cli**: Parse packs commands with typer ([#583](https://github.com/justmatias/rulepack/pull/583),
+  [`49265fc`](https://github.com/justmatias/rulepack/commit/49265fc07a85ba2bbf348a8eec8da65a0e1a9f10))
+
+- **cli**: Parse the lint command with typer
+  ([#582](https://github.com/justmatias/rulepack/pull/582),
+  [`ed88428`](https://github.com/justmatias/rulepack/commit/ed8842820c447f6f5bc4afcd6f5d0c33a0c497f5))
+
+- **cli**: Remove unused argparse output helper
+  ([#587](https://github.com/justmatias/rulepack/pull/587),
+  [`3824430`](https://github.com/justmatias/rulepack/commit/38244303a4abc64f6b43202e2a1c39a44fa29932))
+
+- **cli**: Remove unused argparse output helper
+  ([#586](https://github.com/justmatias/rulepack/pull/586),
+  [`6224798`](https://github.com/justmatias/rulepack/commit/622479830b95eb131418e7234adc77d638781472))
+
+- **cli**: Remove unused argparse output helper
+  ([#585](https://github.com/justmatias/rulepack/pull/585),
+  [`53b6aac`](https://github.com/justmatias/rulepack/commit/53b6aac37005d7ecb4c1a757af9810690fca8292))
+
+- **cli**: Remove unused argparse output helper
+  ([#588](https://github.com/justmatias/rulepack/pull/588),
+  [`8bd3304`](https://github.com/justmatias/rulepack/commit/8bd330481cb1427697a8d14d299c1f95dd99f73d))
+
+- **cli**: Remove unused argparse output helper
+  ([#589](https://github.com/justmatias/rulepack/pull/589),
+  [`02c2dc2`](https://github.com/justmatias/rulepack/commit/02c2dc23f4bf577430d6e74cdfc9f1946d6dc256))
+
+- **hook**: Remove the test-only max_delivered limit
+  ([#593](https://github.com/justmatias/rulepack/pull/593),
+  [`2c8a7ce`](https://github.com/justmatias/rulepack/commit/2c8a7ce24811aa2a2dd23e168e4e2a6c6f4760d0))
+
+
+## v0.48.0 (2026-12-20)
+
+### Bug Fixes
+
+- **hook**: Attribute every line a session change touches
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+- **hook**: Honor the deadline during Git attribution
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+- **hook**: Keep session attribution consistent across Git settings
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+### Features
+
+- **hook**: Report only findings the agent's session introduced
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+### Refactoring
+
+- **hook**: Order fallback files with a boolean flag
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+- **hook**: Simplify finding attribution ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+- **hook**: Use a dataclass for Git collection
+  ([#524](https://github.com/justmatias/rulepack/pull/524),
+  [`4a53356`](https://github.com/justmatias/rulepack/commit/4a53356852fa8a0ee6d21b949d3ffc896c130285))
+
+### Testing
+
+- **packs**: Reuse add_team_pack in the add interruption test
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+- **packs**: Scope the rename interruption to one command
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+- **packs**: Verify pack commands converge after an interrupted write
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+- **packs**: Verify selection converges after an interrupted write
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+- **packs**: Verify upgrade converges after an interrupted lock write
+  ([#567](https://github.com/justmatias/rulepack/pull/567),
+  [`23aa412`](https://github.com/justmatias/rulepack/commit/23aa41281d854ad9ba0342bab0cbdff7548881bf))
+
+
+## v0.47.0 (2026-12-19)
+
+### Bug Fixes
+
+- **engine**: End ast-grep options before inspected file paths
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **engine**: Keep every file when --inspect file lines change format
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **lint**: Clear stale SARIF before config open fails
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Keep files ast-grep maps beyond their extension
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Pass ast-grep relative paths when inspecting files
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Build System
+
+- **deps**: Cap ast-grep-cli below 0.52 ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Continuous Integration
+
+- **deps**: Update uv requirements only when a release falls outside
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Features
+
+- **config**: Remove [scan].extensions ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Performance Improvements
+
+- **hook**: Lint in the hook process instead of a worker
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Refactoring
+
+- **config**: Drop [scan].extensions removal tombstone
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **engine**: Parse --inspect lines by key instead of regex
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **engine**: Trust the ast-grep --inspect trace format
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **hook**: Set the hook's log level once instead of per scan
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Ask ast-grep which targeted files a rule applies to
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Let ast-grep decide which targeted files to scan
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+- **rules**: Simplify the rule-language extension filter
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+### Testing
+
+- **hook**: Prove post-edit skips the worker for non-matching files
+  ([#558](https://github.com/justmatias/rulepack/pull/558),
+  [`a7c7e78`](https://github.com/justmatias/rulepack/commit/a7c7e78681a7f1c68506261d76c7c0c6c16b0719))
+
+
+## v0.46.0 (2026-12-19)
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#564](https://github.com/justmatias/rulepack/pull/564),
+  [`ec90e9d`](https://github.com/justmatias/rulepack/commit/ec90e9d0f92292b2f9a66e8f742b625bcbc14fa6))
+
+### Features
+
+- **lint**: Enforce a single pack builder with a local ast-grep rule
+  ([#565](https://github.com/justmatias/rulepack/pull/565),
+  [`35ee558`](https://github.com/justmatias/rulepack/commit/35ee55877a141a0486f4144a0fd3837505891f05))
+
+### Testing
+
+- **hook**: Apply hook target files through action fixtures
+  ([#564](https://github.com/justmatias/rulepack/pull/564),
+  [`ec90e9d`](https://github.com/justmatias/rulepack/commit/ec90e9d0f92292b2f9a66e8f742b625bcbc14fa6))
+
+- **hook**: Write the two-warning target through an action fixture
+  ([#564](https://github.com/justmatias/rulepack/pull/564),
+  [`ec90e9d`](https://github.com/justmatias/rulepack/commit/ec90e9d0f92292b2f9a66e8f742b625bcbc14fa6))
+
+- **hook**: Write the violating target through an action fixture
+  ([#564](https://github.com/justmatias/rulepack/pull/564),
+  [`ec90e9d`](https://github.com/justmatias/rulepack/commit/ec90e9d0f92292b2f9a66e8f742b625bcbc14fa6))
+
+
+## v0.45.0 (2026-12-19)
+
+### Documentation
+
+- **hooks**: Keep agent timeout above the fixed budget
+  ([#557](https://github.com/justmatias/rulepack/pull/557),
+  [`9c233e3`](https://github.com/justmatias/rulepack/commit/9c233e3192d9daabfdfba08585645b34e3bc7ed3))
+
+### Features
+
+- **hooks**: Replace [hooks].timeout with a fixed budget
+  ([#557](https://github.com/justmatias/rulepack/pull/557),
+  [`9c233e3`](https://github.com/justmatias/rulepack/commit/9c233e3192d9daabfdfba08585645b34e3bc7ed3))
+
+
+## v0.44.0 (2026-12-18)
+
+### Documentation
+
+- Align README with hooks and packs validate behavior
+  ([#555](https://github.com/justmatias/rulepack/pull/555),
+  [`2db5619`](https://github.com/justmatias/rulepack/commit/2db5619d571674c0ee098975d4f9a01169f977ed))
+
+### Features
+
+- **packs**: Remove packs update in favor of upgrade
+  ([#556](https://github.com/justmatias/rulepack/pull/556),
+  [`adbe101`](https://github.com/justmatias/rulepack/commit/adbe10124fae8a506fdab48a26a2feccfb446f93))
+
+
+## v0.43.0 (2026-12-18)
+
+### Features
+
+- **cli**: Make init only create the config
+  ([#554](https://github.com/justmatias/rulepack/pull/554),
+  [`beee3f3`](https://github.com/justmatias/rulepack/commit/beee3f3fed4074d9cb29baf6138c06cdfc4e1a78))
+
+- **lint**: Remove --staged ([#553](https://github.com/justmatias/rulepack/pull/553),
+  [`a5340f4`](https://github.com/justmatias/rulepack/commit/a5340f426d4c209326ba4c7bf91304111d2023fd))
+
+
+## v0.42.0 (2026-12-18)
+
+### Features
+
+- **lint**: Remove --json-details and include ranges in --json
+  ([#552](https://github.com/justmatias/rulepack/pull/552),
+  [`4d9ee4a`](https://github.com/justmatias/rulepack/commit/4d9ee4ab33d6201e667f171b02e025cc9141f8eb))
+
+
+## v0.41.0 (2026-12-18)
+
+### Features
+
+- **config**: Always require examples for exported checks
+  ([#551](https://github.com/justmatias/rulepack/pull/551),
+  [`1a28caf`](https://github.com/justmatias/rulepack/commit/1a28cafe0f98693dabb425bb99952e681d2f3d15))
+
+### Breaking Changes
+
+- **config**: `[source_lint]` and `require_examples` are removed. `packs validate` always requires
+  valid and invalid examples for every exported check; list untested checks in `private` instead.
+
+
+## v0.40.0 (2026-12-18)
+
+### Features
+
+- **hook**: Remove the hook severity keys and keep --min-severity
+  ([#547](https://github.com/justmatias/rulepack/pull/547),
+  [`bc16ea6`](https://github.com/justmatias/rulepack/commit/bc16ea6224c0ab1abbd4d3727ddfdad1718b148f))
+
+### Breaking Changes
+
+- **hook**: [hooks].post_edit_severity and [hooks].stop_severity are no longer accepted. Pass
+  --min-severity on the hook command instead.
+
+
+## v0.39.0 (2026-12-18)
+
+### Features
+
+- **lint**: Detect the changed-scan base from origin/HEAD
+  ([#549](https://github.com/justmatias/rulepack/pull/549),
+  [`4c6dfd2`](https://github.com/justmatias/rulepack/commit/4c6dfd29dc187f8ae2ba0c8a36b50492022d6215))
+
+
+## v0.38.0 (2026-12-18)
+
+### Bug Fixes
+
+- **hooks**: Drop [hooks].enabled ([#550](https://github.com/justmatias/rulepack/pull/550),
+  [`61e81fc`](https://github.com/justmatias/rulepack/commit/61e81fc30c9727f2295c63e95b602f7ee71d0476))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#548](https://github.com/justmatias/rulepack/pull/548),
+  [`b7bed9a`](https://github.com/justmatias/rulepack/commit/b7bed9a7ad39cab625af3c55eb1773365144413d))
+
+- **packs**: Upgrade rule sources ([#550](https://github.com/justmatias/rulepack/pull/550),
+  [`61e81fc`](https://github.com/justmatias/rulepack/commit/61e81fc30c9727f2295c63e95b602f7ee71d0476))
+
+- **packs**: Upgrade rule sources ([#546](https://github.com/justmatias/rulepack/pull/546),
+  [`85e3601`](https://github.com/justmatias/rulepack/commit/85e3601748fa88c1bd208d85916342c5b470317c))
+
+### Continuous Integration
+
+- **latency**: Say when no fresh measurement has candidates
+  ([#522](https://github.com/justmatias/rulepack/pull/522),
+  [`e68f40b`](https://github.com/justmatias/rulepack/commit/e68f40b74a18898aa968bed25c6bab095995ab4d))
+
+- **latency**: Show missing measurements instead of a clean verdict
+  ([#522](https://github.com/justmatias/rulepack/pull/522),
+  [`e68f40b`](https://github.com/justmatias/rulepack/commit/e68f40b74a18898aa968bed25c6bab095995ab4d))
+
+### Features
+
+- **cli**: Drop duplicate version subcommand
+  ([#548](https://github.com/justmatias/rulepack/pull/548),
+  [`b7bed9a`](https://github.com/justmatias/rulepack/commit/b7bed9a7ad39cab625af3c55eb1773365144413d))
+
+- **config**: Always read local checks from lint/
+  ([#546](https://github.com/justmatias/rulepack/pull/546),
+  [`85e3601`](https://github.com/justmatias/rulepack/commit/85e3601748fa88c1bd208d85916342c5b470317c))
+
+### Refactoring
+
+- **cli**: Import commands statically so Import Linter sees them
+  ([#528](https://github.com/justmatias/rulepack/pull/528),
+  [`707073d`](https://github.com/justmatias/rulepack/commit/707073d154f0dff415be595ce0d654769e005133))
+
+- **config**: Drop the checks_dir migration guard
+  ([#546](https://github.com/justmatias/rulepack/pull/546),
+  [`85e3601`](https://github.com/justmatias/rulepack/commit/85e3601748fa88c1bd208d85916342c5b470317c))
+
+### Testing
+
+- **latency**: Drop the reporter tests for now
+  ([#522](https://github.com/justmatias/rulepack/pull/522),
+  [`e68f40b`](https://github.com/justmatias/rulepack/commit/e68f40b74a18898aa968bed25c6bab095995ab4d))
+
+- **lint**: Flag dynamic imports that Import Linter cannot see
+  ([#528](https://github.com/justmatias/rulepack/pull/528),
+  [`707073d`](https://github.com/justmatias/rulepack/commit/707073d154f0dff415be595ce0d654769e005133))
+
+
+## v0.37.2 (2026-12-17)
+
+### Bug Fixes
+
+- **deps**: Require ast-grep-cli>=0.51.1 for SARIF 2.1.0 support
+  ([#521](https://github.com/justmatias/rulepack/pull/521),
+  [`e84995b`](https://github.com/justmatias/rulepack/commit/e84995b65ff060b482927ce9e20a6c366534ff5b))
+
+### Build System
+
+- Adopt mise for tool versions and contributor tasks
+  ([#518](https://github.com/justmatias/rulepack/pull/518),
+  [`fa2a237`](https://github.com/justmatias/rulepack/commit/fa2a237d7f03abe30854fc7d280302635e9cf645))
+
+### Continuous Integration
+
+- Run zizmor online audits on main and weekly schedule
+  ([#519](https://github.com/justmatias/rulepack/pull/519),
+  [`3ded279`](https://github.com/justmatias/rulepack/commit/3ded279a4ba8fbd6570113ad43cbf7a0c0d04f8b))
+
+- Upload zizmor SARIF even when findings fail the job
+  ([#520](https://github.com/justmatias/rulepack/pull/520),
+  [`bfa25d6`](https://github.com/justmatias/rulepack/commit/bfa25d6c1fc6f69db71ab8da676f9c282e5da2ad))
+
+
+## v0.37.1 (2026-12-17)
+
+### Bug Fixes
+
+- **bench**: Pass --min-severity warning in hook latency benchmark
+  ([#510](https://github.com/justmatias/rulepack/pull/510),
+  [`19cd970`](https://github.com/justmatias/rulepack/commit/19cd970d51cc4a55bde33a526cdff61d4e2fc6ba))
+
+- **bench**: Restore warning workload in hook latency benchmark (#429)
+  ([#510](https://github.com/justmatias/rulepack/pull/510),
+  [`19cd970`](https://github.com/justmatias/rulepack/commit/19cd970d51cc4a55bde33a526cdff61d4e2fc6ba))
+
+### Chores
+
+- **config**: Autoupdate pre-commit hooks ([#514](https://github.com/justmatias/rulepack/pull/514),
+  [`f54f241`](https://github.com/justmatias/rulepack/commit/f54f24149070a3706c6612b1da4d4b00040c0468))
+
+- **deps**: Bump astral-sh/setup-uv from 7.6.0 to 10.4.2
+  ([#517](https://github.com/justmatias/rulepack/pull/517),
+  [`23b9396`](https://github.com/justmatias/rulepack/commit/23b9396bfd5408dd2a1d4a341f421bb5d26c11eb))
+
+### Continuous Integration
+
+- Block insecure GitHub Actions workflows with zizmor
+  ([#516](https://github.com/justmatias/rulepack/pull/516),
+  [`051376f`](https://github.com/justmatias/rulepack/commit/051376f505965d79f454517440ca25725054c4d7))
+
+- Harden workflows against supply-chain attacks
+  ([#516](https://github.com/justmatias/rulepack/pull/516),
+  [`051376f`](https://github.com/justmatias/rulepack/commit/051376f505965d79f454517440ca25725054c4d7))
+
+- **pre-commit**: Audit workflows with zizmor
+  ([#516](https://github.com/justmatias/rulepack/pull/516),
+  [`051376f`](https://github.com/justmatias/rulepack/commit/051376f505965d79f454517440ca25725054c4d7))
+
+### Refactoring
+
+- **bench**: Flatten omission-line check in read_result
+  ([#510](https://github.com/justmatias/rulepack/pull/510),
+  [`19cd970`](https://github.com/justmatias/rulepack/commit/19cd970d51cc4a55bde33a526cdff61d4e2fc6ba))
+
+- **lint**: Drop staged and extensions from list_changed_files
+  ([#507](https://github.com/justmatias/rulepack/pull/507),
+  [`5a62de0`](https://github.com/justmatias/rulepack/commit/5a62de0c42279719c8ec649ef993ddfbb1560aa9))
+
+- **lint**: Split lint into selection and scan subpackages
+  ([#507](https://github.com/justmatias/rulepack/pull/507),
+  [`5a62de0`](https://github.com/justmatias/rulepack/commit/5a62de0c42279719c8ec649ef993ddfbb1560aa9))
+
+- **packs**: Separate catalog building from source resolution
+  ([#514](https://github.com/justmatias/rulepack/pull/514),
+  [`f54f241`](https://github.com/justmatias/rulepack/commit/f54f24149070a3706c6612b1da4d4b00040c0468))
+
+- **utils**: Move write_to_stream out of the lint steps module
+  ([#507](https://github.com/justmatias/rulepack/pull/507),
+  [`5a62de0`](https://github.com/justmatias/rulepack/commit/5a62de0c42279719c8ec649ef993ddfbb1560aa9))
+
+
+## v0.37.0 (2026-12-17)
+
+### Bug Fixes
+
+- **cli**: Name command registry test with a when clause
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+- **lint**: Satisfy pylint in scan step and rename inspection tests
+  ([#505](https://github.com/justmatias/rulepack/pull/505),
+  [`181d997`](https://github.com/justmatias/rulepack/commit/181d9972810eca4c4f8e48bbd39b1a44285c9507))
+
+### Chores
+
+- Drop redundant EditorConfig file ([#502](https://github.com/justmatias/rulepack/pull/502),
+  [`94033a0`](https://github.com/justmatias/rulepack/commit/94033a0c6e280d2cd2470ee6fe5222566bb6e2cc))
+
+### Code Style
+
+- **init**: Ruff-format InitPlan return in init.py
+  ([#505](https://github.com/justmatias/rulepack/pull/505),
+  [`181d997`](https://github.com/justmatias/rulepack/commit/181d9972810eca4c4f8e48bbd39b1a44285c9507))
+
+### Features
+
+- **cli**: Move pack validation out of consumer workflows
+  ([#503](https://github.com/justmatias/rulepack/pull/503),
+  [`dbc0bc7`](https://github.com/justmatias/rulepack/commit/dbc0bc72296aec50218397a54eb78ee2ee05441b))
+
+- **init**: Limit initialization to Rulepack scaffolding
+  ([#501](https://github.com/justmatias/rulepack/pull/501),
+  [`03a0856`](https://github.com/justmatias/rulepack/commit/03a0856528a82962f12bed8b1b6d4bd7c50c40f8))
+
+### Refactoring
+
+- **cli**: Move commands into a commands subpackage
+  ([#506](https://github.com/justmatias/rulepack/pull/506),
+  [`d525035`](https://github.com/justmatias/rulepack/commit/d5250354c465adebd448d79dd4e19ebfabef1847))
+
+- **cli**: Stop commands importing the dispatcher
+  ([#506](https://github.com/justmatias/rulepack/pull/506),
+  [`d525035`](https://github.com/justmatias/rulepack/commit/d5250354c465adebd448d79dd4e19ebfabef1847))
+
+- **config**: Move personal rule discovery into config
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+- **engine**: Hide subprocess output and parse inspection in engine
+  ([#505](https://github.com/justmatias/rulepack/pull/505),
+  [`181d997`](https://github.com/justmatias/rulepack/commit/181d9972810eca4c4f8e48bbd39b1a44285c9507))
+
+- **init**: Merge init package into a single module
+  ([#504](https://github.com/justmatias/rulepack/pull/504),
+  [`6ecd86c`](https://github.com/justmatias/rulepack/commit/6ecd86cddc831797e8c79cfb6b0407296342788f))
+
+- **rules**: Keep pack overrides on the rule selection
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+- **rules**: Narrow the rules package to combining checks
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+- **rules**: Open the lint sgconfig in one function
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+- **sgconfig**: Read a config's rule folders through Sgconfig
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+- **verify**: Move pack rule test reading out of rules
+  ([#508](https://github.com/justmatias/rulepack/pull/508),
+  [`98ebc5f`](https://github.com/justmatias/rulepack/commit/98ebc5fba814b56d5d4b456979e20741640523e0))
+
+### Testing
+
+- **init**: Simplify the empty configuration assertion
+  ([#501](https://github.com/justmatias/rulepack/pull/501),
+  [`03a0856`](https://github.com/justmatias/rulepack/commit/03a0856528a82962f12bed8b1b6d4bd7c50c40f8))
+
+
+## v0.36.2 (2026-12-17)
+
+### Bug Fixes
+
+- **hook**: Deliver Cursor findings in the hook response
+  ([#480](https://github.com/justmatias/rulepack/pull/480),
+  [`26008a6`](https://github.com/justmatias/rulepack/commit/26008a6da0628f33854c6ece21e5a2d31dc23af4))
+
+- **hook**: Leave Cursor afterFileEdit findings to stop
+  ([#480](https://github.com/justmatias/rulepack/pull/480),
+  [`26008a6`](https://github.com/justmatias/rulepack/commit/26008a6da0628f33854c6ece21e5a2d31dc23af4))
+
+### Build System
+
+- Bound sgconfig imports to config and utils
+  ([#492](https://github.com/justmatias/rulepack/pull/492),
+  [`cb13ba6`](https://github.com/justmatias/rulepack/commit/cb13ba6b63e622b9813c2b9cdbb72fa2218fe0fc))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#485](https://github.com/justmatias/rulepack/pull/485),
+  [`489da82`](https://github.com/justmatias/rulepack/commit/489da82a66db370e18462ac563e4ed6cf2962c5c))
+
+- **typing**: Use typing.Self for upgraded rulepack lint
+  ([#485](https://github.com/justmatias/rulepack/pull/485),
+  [`489da82`](https://github.com/justmatias/rulepack/commit/489da82a66db370e18462ac563e4ed6cf2962c5c))
+
+### Documentation
+
+- **hook**: State that Cursor scan warnings stay on stderr
+  ([#480](https://github.com/justmatias/rulepack/pull/480),
+  [`26008a6`](https://github.com/justmatias/rulepack/commit/26008a6da0628f33854c6ece21e5a2d31dc23af4))
+
+### Refactoring
+
+- Separate planning, rule discovery and scan execution
+  ([#499](https://github.com/justmatias/rulepack/pull/499),
+  [`e8fa231`](https://github.com/justmatias/rulepack/commit/e8fa231e8fe372d5f48c35f4be7d44607692b59d))
+
+- **config**: Move config description out of cli
+  ([#485](https://github.com/justmatias/rulepack/pull/485),
+  [`489da82`](https://github.com/justmatias/rulepack/commit/489da82a66db370e18462ac563e4ed6cf2962c5c))
+
+- **engine**: Centralize ast-grep command construction
+  ([#490](https://github.com/justmatias/rulepack/pull/490),
+  [`f8c9635`](https://github.com/justmatias/rulepack/commit/f8c963544a884a57e0e96035dcb07f08a2a7cf64))
+
+- **hook**: Make the scan worker safe to import
+  ([#499](https://github.com/justmatias/rulepack/pull/499),
+  [`e8fa231`](https://github.com/justmatias/rulepack/commit/e8fa231e8fe372d5f48c35f4be7d44607692b59d))
+
+- **hook**: Move lint scan worker out of cli
+  ([#493](https://github.com/justmatias/rulepack/pull/493),
+  [`23470f9`](https://github.com/justmatias/rulepack/commit/23470f911ddad2908ef546052578b95e603a3586))
+
+- **hook**: Select every harness through one parse seam
+  ([#491](https://github.com/justmatias/rulepack/pull/491),
+  [`4647047`](https://github.com/justmatias/rulepack/commit/464704731e227574037c7c393a1df10fb38f8eee))
+
+- **init**: Isolate pre-commit and Poe file planning
+  ([#499](https://github.com/justmatias/rulepack/pull/499),
+  [`e8fa231`](https://github.com/justmatias/rulepack/commit/e8fa231e8fe372d5f48c35f4be7d44607692b59d))
+
+- **lint**: Separate scans and SARIF handling from shared steps
+  ([#499](https://github.com/justmatias/rulepack/pull/499),
+  [`e8fa231`](https://github.com/justmatias/rulepack/commit/e8fa231e8fe372d5f48c35f4be7d44607692b59d))
+
+- **packs**: Separate lock planning from pack operations
+  ([#499](https://github.com/justmatias/rulepack/pull/499),
+  [`e8fa231`](https://github.com/justmatias/rulepack/commit/e8fa231e8fe372d5f48c35f4be7d44607692b59d))
+
+- **rules**: Share pack case discovery outside config generation
+  ([#499](https://github.com/justmatias/rulepack/pull/499),
+  [`e8fa231`](https://github.com/justmatias/rulepack/commit/e8fa231e8fe372d5f48c35f4be7d44607692b59d))
+
+
+## v0.36.1 (2026-12-16)
+
+### Bug Fixes
+
+- **test**: Reject an empty step selection ([#484](https://github.com/justmatias/rulepack/pull/484),
+  [`a6157ae`](https://github.com/justmatias/rulepack/commit/a6157ae56b8dd2292c0c2374d5871c91f8387173))
+
+
+## v0.36.0 (2026-12-16)
+
+### Features
+
+- **hooks**: Support Antigravity lifecycle hooks
+  ([#476](https://github.com/justmatias/rulepack/pull/476),
+  [`0447ca7`](https://github.com/justmatias/rulepack/commit/0447ca771b7f1b46e9869fb1f74b5c47cc3fc858))
+
+### Refactoring
+
+- **hook**: Isolate harness input and session reporting
+  ([#463](https://github.com/justmatias/rulepack/pull/463),
+  [`d190ce5`](https://github.com/justmatias/rulepack/commit/d190ce546bb6b76617709d0d1f484772727533e1))
+
+- **hook**: Remove unverified Gemini CLI harness support
+  ([#475](https://github.com/justmatias/rulepack/pull/475),
+  [`952222d`](https://github.com/justmatias/rulepack/commit/952222de6a75306d9c7f39295275641781268d17))
+
+- **hooks**: Let Antigravity parse its own payload
+  ([#476](https://github.com/justmatias/rulepack/pull/476),
+  [`0447ca7`](https://github.com/justmatias/rulepack/commit/0447ca771b7f1b46e9869fb1f74b5c47cc3fc858))
+
+- **hooks**: Validate provider payloads with a tagged union
+  ([#476](https://github.com/justmatias/rulepack/pull/476),
+  [`0447ca7`](https://github.com/justmatias/rulepack/commit/0447ca771b7f1b46e9869fb1f74b5c47cc3fc858))
+
+- **init**: Preview and apply the same init plan
+  ([#478](https://github.com/justmatias/rulepack/pull/478),
+  [`5c2254d`](https://github.com/justmatias/rulepack/commit/5c2254d098e5526c634d36070ffc2f815dac4832))
+
+- **lint**: Own scan file selection in select_scan
+  ([#477](https://github.com/justmatias/rulepack/pull/477),
+  [`47e1249`](https://github.com/justmatias/rulepack/commit/47e124957dcf0a8f53c510f8eb53df6ae607e90e))
+
+- **lint**: Own the SARIF report lifecycle in lint
+  ([#481](https://github.com/justmatias/rulepack/pull/481),
+  [`11dbb68`](https://github.com/justmatias/rulepack/commit/11dbb6889051b0aac8bd803a19d89cfba43f936c))
+
+- **lint**: Own the SARIF report lifecycle in run_lint_scan
+  ([#481](https://github.com/justmatias/rulepack/pull/481),
+  [`11dbb68`](https://github.com/justmatias/rulepack/commit/11dbb6889051b0aac8bd803a19d89cfba43f936c))
+
+- **packs**: Share lock planning across pack consumers
+  ([#479](https://github.com/justmatias/rulepack/pull/479),
+  [`ab2b396`](https://github.com/justmatias/rulepack/commit/ab2b3960059e20e976b78ba19af4b869d5d7bd38))
+
+- **rules**: Annotate rule selection with Self
+  ([#482](https://github.com/justmatias/rulepack/pull/482),
+  [`4cf5b84`](https://github.com/justmatias/rulepack/commit/4cf5b84c59c21ba0a597c91a84bba172ab1b832d))
+
+- **rules**: Make rule selection a RuleSelection factory
+  ([#482](https://github.com/justmatias/rulepack/pull/482),
+  [`4cf5b84`](https://github.com/justmatias/rulepack/commit/4cf5b84c59c21ba0a597c91a84bba172ab1b832d))
+
+- **rules**: Select rules apart from the generated config
+  ([#482](https://github.com/justmatias/rulepack/pull/482),
+  [`4cf5b84`](https://github.com/justmatias/rulepack/commit/4cf5b84c59c21ba0a597c91a84bba172ab1b832d))
+
+### Testing
+
+- **cli**: Cover config --rules when ast-grep cannot start
+  ([#462](https://github.com/justmatias/rulepack/pull/462),
+  [`38507c3`](https://github.com/justmatias/rulepack/commit/38507c35113f90a24e3d6f3dd6bcac0231c405fa))
+
+- **cli**: Replace an old SARIF report after clean and failing scans
+  ([#481](https://github.com/justmatias/rulepack/pull/481),
+  [`11dbb68`](https://github.com/justmatias/rulepack/commit/11dbb6889051b0aac8bd803a19d89cfba43f936c))
+
+- **init**: Compare the confirmed run's preview with its effects
+  ([#478](https://github.com/justmatias/rulepack/pull/478),
+  [`5c2254d`](https://github.com/justmatias/rulepack/commit/5c2254d098e5526c634d36070ffc2f815dac4832))
+
+- **lint**: Cover the SARIF report when lint runs without the CLI
+  ([#481](https://github.com/justmatias/rulepack/pull/481),
+  [`11dbb68`](https://github.com/justmatias/rulepack/commit/11dbb6889051b0aac8bd803a19d89cfba43f936c))
+
+- **verify**: Cover step ordering, continuation and unknown steps
+  ([#483](https://github.com/justmatias/rulepack/pull/483),
+  [`de41e22`](https://github.com/justmatias/rulepack/commit/de41e22221ae5a6d5593c5ea77965a6f98806bcc))
+
+
+## v0.35.0 (2026-12-16)
+
+### Bug Fixes
+
+- **hook**: Retain complete diagnostic groups across reports
+  ([#351](https://github.com/justmatias/rulepack/pull/351),
+  [`10162a7`](https://github.com/justmatias/rulepack/commit/10162a7f10420fc1a6b5d816f754e5a7306601ad))
+
+- **lint**: Reject non-array findings instead of splitting them
+  ([#461](https://github.com/justmatias/rulepack/pull/461),
+  [`3dba515`](https://github.com/justmatias/rulepack/commit/3dba5150295fe6dc0337aab73c6481787d316075))
+
+### Chores
+
+- **config**: Autoupdate pre-commit hooks ([#351](https://github.com/justmatias/rulepack/pull/351),
+  [`10162a7`](https://github.com/justmatias/rulepack/commit/10162a7f10420fc1a6b5d816f754e5a7306601ad))
+
+- **config**: Autoupdate pre-commit hooks ([#454](https://github.com/justmatias/rulepack/pull/454),
+  [`5752e4d`](https://github.com/justmatias/rulepack/commit/5752e4d5eebb4b95abde8e45046cb5ceb7f06d5a))
+
+- **lint**: Resolve Polyfactory types in the mypy hook
+  ([#454](https://github.com/justmatias/rulepack/pull/454),
+  [`5752e4d`](https://github.com/justmatias/rulepack/commit/5752e4d5eebb4b95abde8e45046cb5ceb7f06d5a))
+
+- **packs**: Upgrade rule sources ([#351](https://github.com/justmatias/rulepack/pull/351),
+  [`10162a7`](https://github.com/justmatias/rulepack/commit/10162a7f10420fc1a6b5d816f754e5a7306601ad))
+
+- **packs**: Upgrade rule sources ([#456](https://github.com/justmatias/rulepack/pull/456),
+  [`4c196e3`](https://github.com/justmatias/rulepack/commit/4c196e3d07fbd0604b5edf45354f28fdba62eaf4))
+
+### Continuous Integration
+
+- Check dependencies and enable Ruff complexity and Refurb rules
+  ([#456](https://github.com/justmatias/rulepack/pull/456),
+  [`4c196e3`](https://github.com/justmatias/rulepack/commit/4c196e3d07fbd0604b5edf45354f28fdba62eaf4))
+
+### Documentation
+
+- **hooks**: Add deduplication example and history limits
+  ([#459](https://github.com/justmatias/rulepack/pull/459),
+  [`4b8a767`](https://github.com/justmatias/rulepack/commit/4b8a7677e3aaf5b76a849fb324e5f14b01a46bc3))
+
+- **hooks**: Align reference.md with per-finding session deduplication
+  ([#459](https://github.com/justmatias/rulepack/pull/459),
+  [`4b8a767`](https://github.com/justmatias/rulepack/commit/4b8a7677e3aaf5b76a849fb324e5f14b01a46bc3))
+
+- **hooks**: Explain per-finding deduplication with an example
+  ([#459](https://github.com/justmatias/rulepack/pull/459),
+  [`4b8a767`](https://github.com/justmatias/rulepack/commit/4b8a7677e3aaf5b76a849fb324e5f14b01a46bc3))
+
+### Features
+
+- **hook**: Group agent diagnostics and bound hook output
+  ([#351](https://github.com/justmatias/rulepack/pull/351),
+  [`10162a7`](https://github.com/justmatias/rulepack/commit/10162a7f10420fc1a6b5d816f754e5a7306601ad))
+
+- **hook**: Group diagnostics and isolate harness delivery
+  ([#351](https://github.com/justmatias/rulepack/pull/351),
+  [`10162a7`](https://github.com/justmatias/rulepack/commit/10162a7f10420fc1a6b5d816f754e5a7306601ad))
+
+### Refactoring
+
+- **packs**: Carry the update scope in the planned lock
+  ([#460](https://github.com/justmatias/rulepack/pull/460),
+  [`f2ded71`](https://github.com/justmatias/rulepack/commit/f2ded712ffb030f46d17dfffba3aa852d0eb46b0))
+
+- **packs**: Centralize named source selection for update and dry-run
+  ([#460](https://github.com/justmatias/rulepack/pull/460),
+  [`f2ded71`](https://github.com/justmatias/rulepack/commit/f2ded712ffb030f46d17dfffba3aa852d0eb46b0))
+
+- **packs**: Centralize source selection for update and dry-run
+  ([#460](https://github.com/justmatias/rulepack/pull/460),
+  [`f2ded71`](https://github.com/justmatias/rulepack/commit/f2ded712ffb030f46d17dfffba3aa852d0eb46b0))
+
+
+## v0.34.4 (2026-12-16)
+
+### Bug Fixes
+
+- **cli**: Handle tool launch failures consistently across commands
+  ([#450](https://github.com/justmatias/rulepack/pull/450),
+  [`7e6d851`](https://github.com/justmatias/rulepack/commit/7e6d8514ca963b1fe36f35fd17052cb4a3c3387e))
+
+- **hook**: Report the right occurrence across edits and stops
+  ([#452](https://github.com/justmatias/rulepack/pull/452),
+  [`a6ea560`](https://github.com/justmatias/rulepack/commit/a6ea560eaf79cb76e4ab436d6a44bc96b1474f14))
+
+- **packs**: Align rule test path boundary with source root
+  ([#449](https://github.com/justmatias/rulepack/pull/449),
+  [`51fe1c7`](https://github.com/justmatias/rulepack/commit/51fe1c7b51194b327a2f3624fd915db4e5416b25))
+
+### Chores
+
+- **deps**: Bump ast-grep-cli from 0.51.3 to 0.51.4
+  ([#453](https://github.com/justmatias/rulepack/pull/453),
+  [`2b0fa6a`](https://github.com/justmatias/rulepack/commit/2b0fa6ac7decdd4ca18f5455e3286f582463a8c9))
+
+- **packs**: Upgrade rule sources ([#449](https://github.com/justmatias/rulepack/pull/449),
+  [`51fe1c7`](https://github.com/justmatias/rulepack/commit/51fe1c7b51194b327a2f3624fd915db4e5416b25))
+
+- **packs**: Upgrade rule sources ([#453](https://github.com/justmatias/rulepack/pull/453),
+  [`2b0fa6a`](https://github.com/justmatias/rulepack/commit/2b0fa6ac7decdd4ca18f5455e3286f582463a8c9))
+
+- **packs**: Upgrade rule sources ([#448](https://github.com/justmatias/rulepack/pull/448),
+  [`4a0193b`](https://github.com/justmatias/rulepack/commit/4a0193be574d187ee36081625626c37dbe1112fe))
+
+- **packs**: Upgrade rule sources ([#451](https://github.com/justmatias/rulepack/pull/451),
+  [`9e4ad89`](https://github.com/justmatias/rulepack/commit/9e4ad8973d2d408f8eeec8b2dd68d8f63207a7f6))
+
+- **packs**: Upgrade rule sources ([#450](https://github.com/justmatias/rulepack/pull/450),
+  [`7e6d851`](https://github.com/justmatias/rulepack/commit/7e6d8514ca963b1fe36f35fd17052cb4a3c3387e))
+
+- **packs**: Upgrade rule sources ([#443](https://github.com/justmatias/rulepack/pull/443),
+  [`ea4ef51`](https://github.com/justmatias/rulepack/commit/ea4ef51c6051eb5a13e3e091226f17102da9b069))
+
+### Refactoring
+
+- **architecture**: Guard reverse imports from lint and packs
+  ([#448](https://github.com/justmatias/rulepack/pull/448),
+  [`4a0193b`](https://github.com/justmatias/rulepack/commit/4a0193be574d187ee36081625626c37dbe1112fe))
+
+- **hooks**: Derive severity ranks from the configured choices
+  ([#451](https://github.com/justmatias/rulepack/pull/451),
+  [`9e4ad89`](https://github.com/justmatias/rulepack/commit/9e4ad8973d2d408f8eeec8b2dd68d8f63207a7f6))
+
+- **init**: Take the interactive checks dir default from config
+  ([#443](https://github.com/justmatias/rulepack/pull/443),
+  [`ea4ef51`](https://github.com/justmatias/rulepack/commit/ea4ef51c6051eb5a13e3e091226f17102da9b069))
+
+
+## v0.34.3 (2026-12-16)
+
+### Bug Fixes
+
+- **cli**: Align version command argv with dispatcher
+  ([#427](https://github.com/justmatias/rulepack/pull/427),
+  [`7425e0b`](https://github.com/justmatias/rulepack/commit/7425e0b370aad49146b2e7ff7b192cbe52ac1557))
+
+- **test**: Scope coverage gate to rulepack
+  ([#427](https://github.com/justmatias/rulepack/pull/427),
+  [`7425e0b`](https://github.com/justmatias/rulepack/commit/7425e0b370aad49146b2e7ff7b192cbe52ac1557))
+
+### Chores
+
+- **comments**: Remove redundant code comments
+  ([#427](https://github.com/justmatias/rulepack/pull/427),
+  [`7425e0b`](https://github.com/justmatias/rulepack/commit/7425e0b370aad49146b2e7ff7b192cbe52ac1557))
+
+- **comments**: Remove redundant comments ([#427](https://github.com/justmatias/rulepack/pull/427),
+  [`7425e0b`](https://github.com/justmatias/rulepack/commit/7425e0b370aad49146b2e7ff7b192cbe52ac1557))
+
+- **coverage**: Include tests in coverage reports
+  ([#427](https://github.com/justmatias/rulepack/pull/427),
+  [`7425e0b`](https://github.com/justmatias/rulepack/commit/7425e0b370aad49146b2e7ff7b192cbe52ac1557))
+
+### Code Style
+
+- **test**: Format keyword-only CLI calls ([#427](https://github.com/justmatias/rulepack/pull/427),
+  [`7425e0b`](https://github.com/justmatias/rulepack/commit/7425e0b370aad49146b2e7ff7b192cbe52ac1557))
+
+
+## v0.34.2 (2026-12-16)
+
+### Bug Fixes
+
+- **lint**: Refuse SARIF destinations that collide with lint inputs
+  ([#428](https://github.com/justmatias/rulepack/pull/428),
+  [`12ff7f8`](https://github.com/justmatias/rulepack/commit/12ff7f82a49be2b3dac6f31cc8cdf5136ac57dae))
+
+### Testing
+
+- Prune stale tests and build test models with polyfactory
+  ([#426](https://github.com/justmatias/rulepack/pull/426),
+  [`32ea504`](https://github.com/justmatias/rulepack/commit/32ea5048ab1a84b0aacc8bd546c0f996fe782399))
+
+
+## v0.34.1 (2026-12-16)
+
+### Bug Fixes
+
+- **cli**: Reject --staged combined with --base-ref in lint
+  ([#423](https://github.com/justmatias/rulepack/pull/423),
+  [`c13809f`](https://github.com/justmatias/rulepack/commit/c13809f3f228e44e8ffecc3390b194b1a962ed25))
+
+- **hooks**: Preserve completed findings when a later scan fails
+  ([#424](https://github.com/justmatias/rulepack/pull/424),
+  [`85aae49`](https://github.com/justmatias/rulepack/commit/85aae49faca33273fcfacda21d296759b1302893))
+
+### Chores
+
+- **lint**: Enable Pylint checks that no longer need suppressing
+  ([#425](https://github.com/justmatias/rulepack/pull/425),
+  [`c5fbe4f`](https://github.com/justmatias/rulepack/commit/c5fbe4f75c0b5064cd95ee4145a960733fa214f3))
+
+
+## v0.34.0 (2026-12-16)
+
+### Bug Fixes
+
+- **hook**: Normalize backslashes in relative file keys on POSIX
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+### Features
+
+- **hook**: Deduplicate individual findings across edits and stops
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+### Refactoring
+
+- **hook**: Address diff-review and lean-review findings
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+- **hook**: Simplify session state reconciliation
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+### Testing
+
+- **hook**: Extract setup fixtures and use polyfactory
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+- **hook**: Infer FindingFactory model and extract finding fixtures
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+- **hook**: Pass warning severity to post-edit deduplication tests
+  ([#420](https://github.com/justmatias/rulepack/pull/420),
+  [`1b12a68`](https://github.com/justmatias/rulepack/commit/1b12a68d67eeeff27c39337a4d8ff3ed1c3a50be))
+
+
+## v0.33.1 (2026-12-16)
+
+### Bug Fixes
+
+- **cli**: Report operational failures consistently without tracebacks
+  ([#422](https://github.com/justmatias/rulepack/pull/422),
+  [`3aa2f84`](https://github.com/justmatias/rulepack/commit/3aa2f848bd76019e10a9263f7a73e4c70999b420))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#422](https://github.com/justmatias/rulepack/pull/422),
+  [`3aa2f84`](https://github.com/justmatias/rulepack/commit/3aa2f848bd76019e10a9263f7a73e4c70999b420))
+
+### Refactoring
+
+- **cli**: Extract HOOK_ERRORS constant and simplify tests
+  ([#422](https://github.com/justmatias/rulepack/pull/422),
+  [`3aa2f84`](https://github.com/justmatias/rulepack/commit/3aa2f848bd76019e10a9263f7a73e4c70999b420))
+
+### Testing
+
+- Isolate tool lookup and terminal encoding in fixtures
+  ([#421](https://github.com/justmatias/rulepack/pull/421),
+  [`ce4f7b3`](https://github.com/justmatias/rulepack/commit/ce4f7b326a6f520a0268841d6232fc9541e73567))
+
+- **cli**: Make SARIF write failure test deterministic on POSIX
+  ([#422](https://github.com/justmatias/rulepack/pull/422),
+  [`3aa2f84`](https://github.com/justmatias/rulepack/commit/3aa2f848bd76019e10a9263f7a73e4c70999b420))
+
+
+## v0.33.0 (2026-12-15)
+
+### Documentation
+
+- Map Rulepack architecture for contributors
+  ([#418](https://github.com/justmatias/rulepack/pull/418),
+  [`1c7ce77`](https://github.com/justmatias/rulepack/commit/1c7ce773435e21dbd19c5ebaeaed6804c2db9f51))
+
+### Features
+
+- **hooks**: Filter agent feedback by severity and hook event
+  ([#360](https://github.com/justmatias/rulepack/pull/360),
+  [`52ba266`](https://github.com/justmatias/rulepack/commit/52ba266dc32d1e2a41cbb36dfa253c0fbba4983b))
+
+### Refactoring
+
+- **hooks**: Derive severity choices and reuse post-edit fixture
+  ([#360](https://github.com/justmatias/rulepack/pull/360),
+  [`52ba266`](https://github.com/justmatias/rulepack/commit/52ba266dc32d1e2a41cbb36dfa253c0fbba4983b))
+
+- **verify**: Keep scan-only options out of verification
+  ([#419](https://github.com/justmatias/rulepack/pull/419),
+  [`fd2b745`](https://github.com/justmatias/rulepack/commit/fd2b745a934fdce75db9eac6c07e814798acd8aa))
+
+
+## v0.32.2 (2026-12-15)
+
+### Bug Fixes
+
+- **website**: Override css-what to ^8.1.0 for GHSA-9j36-46c5-8qff
+  ([#415](https://github.com/justmatias/rulepack/pull/415),
+  [`f6ae6cf`](https://github.com/justmatias/rulepack/commit/f6ae6cf148ea82fd534b578b4f8a9164b45cf936))
+
+### Refactoring
+
+- **cli**: Extract dispatcher and standardize initializer
+  ([#414](https://github.com/justmatias/rulepack/pull/414),
+  [`9f5061e`](https://github.com/justmatias/rulepack/commit/9f5061e824fc88c1ccb5d4a2ffc2b095fb469646))
+
+
 ## v0.32.1 (2026-12-15)
 
 ### Build System

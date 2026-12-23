@@ -1,0 +1,25 @@
+[tools]
+python = "3.12"
+uv = "0.12.3"
+node = "24"
+
+[settings]
+# Creates .venv on first use and activates it in shells and tasks.
+python.uv_venv_auto = "create|source"
+
+[tasks.lint]
+description = "Run every pre-commit hook on every file"
+run = "uv run pre-commit run --all-files"
+
+[tasks.test]
+description = "Run the checkout tests in parallel with coverage (100% minimum)"
+run = 'uv run pytest -q -n 4 -m "not slow" --cov --cov-report=term-missing:skip-covered'
+
+[tasks.duplication]
+description = "Fail when more than 3% of the Python lines in rulepack/ are duplicated"
+run = "npx --yes jscpd@5.4.3 --format python --threshold 3 --fail-on-empty rulepack"
+
+[tasks.docs]
+description = "Build the website and validate its links"
+dir = "website"
+run = ["npm ci", "npm run build", "npm test"]

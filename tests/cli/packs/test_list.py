@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tests import read_head_commit
+from tests.helpers import read_head_commit
 
 
 def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(
@@ -130,6 +130,38 @@ def test_list_prints_packs_and_checks_when_json_is_not_set(
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout.splitlines() == [
         f"team: {source_work}",
+        "  team/python-core: sample-error",
+    ]
+
+
+def test_list_aligns_packs_and_separates_sources_when_multiple_exist(
+    *,
+    path_consumer: Path,
+    source_work: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    (source_work / "packs.toml").write_text(
+        '[packs.python-core]\nchecks = ["sample-error"]\n\n'
+        "[packs.empty]\nchecks = []\n",
+        encoding="utf-8",
+    )
+    config = path_consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8")
+        + f'\n[sources.extra]\npath = "{source_work.as_posix()}"\n',
+        encoding="utf-8",
+    )
+
+    completed = run_rulepack("packs", "list", working_directory=path_consumer)
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines() == [
+        f"extra: {source_work}",
+        "  extra/empty:       (no checks)",
+        "  extra/python-core: sample-error",
+        "",
+        f"team: {source_work}",
+        "  team/empty:       (no checks)",
         "  team/python-core: sample-error",
     ]
 

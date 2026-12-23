@@ -1,6 +1,3 @@
-# tests/fixtures/ is a sample repo with deliberate violations for the checks to
-# catch, so the Python linters skip it.
-# `pre-commit install` also installs the commit-msg hook that checks commit subjects.
 default_install_hook_types: [pre-commit, commit-msg]
 # Without this, hooks with no stages also run on the commit message.
 default_stages: [pre-commit]
@@ -17,7 +14,6 @@ repos:
       - id: end-of-file-fixer
       - id: check-yaml
       - id: detect-private-key
-      # Branch first. CI skips it on main pushes.
       - id: no-commit-to-branch
         args: [--branch, main]
 
@@ -26,8 +22,6 @@ repos:
     hooks:
       - id: gitleaks
 
-  # Checks the message against .commitlintrc.yaml. The PR title workflow runs
-  # this hook too, so commits and titles follow one rule.
   - repo: https://github.com/alessandrojcm/commitlint-pre-commit-hook
     rev: v9.27.0
     hooks:
@@ -38,7 +32,7 @@ repos:
         additional_dependencies: ['@commitlint/config-conventional@21.3.0']
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: 'v0.17.7'
+    rev: 'v0.17.8'
     hooks:
       - id: ruff-check
         name: ruff
@@ -50,7 +44,7 @@ repos:
   # Reports Python definitions nothing uses. It scans the whole project, not only
   # the staged files, so tests/fixtures/ is excluded in [tool.unref].
   - repo: https://github.com/Apakottur/unref-pre-commit
-    rev: v0.7.3
+    rev: v0.8.0
     hooks:
       - id: unref
 
@@ -68,46 +62,62 @@ repos:
         # actionlint 1.7.12 predates GitHub's concurrency queue setting.
         args: [-ignore, 'unexpected key "queue" for "concurrency" section']
 
+  # Audits the workflows for security problems. The online audits need a token,
+  # so the hook runs offline.
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+        args: [--offline]
+
   - repo: https://github.com/justmatias/hookpin
     rev: v7.0.2
     hooks:
       - id: hookpin
 
   - repo: https://github.com/pylint-dev/pylint
-    rev: v4.2.0
+    rev: v4.2.1
     hooks:
       - id: pylint
         types: [python]
         exclude: ^tests/fixtures/
         additional_dependencies:
           - hypothesis==6.173.2
+          - polyfactory==3.5.0
           - pydantic==2.14.4
           - pydantic-settings==2.16.4
           - pytest==9.2.0
           - pyyaml==6.0.4
           - tomlkit==0.15.3
+          - typer==0.29.5
           - types-pyyaml==6.0.12.20261206
           - wcmatch==13.0
 
   - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v2.4.1
+    rev: v2.5.0
     hooks:
       - id: mypy
         exclude: ^tests/fixtures/
         additional_dependencies:
           - hypothesis==6.173.2
+          - polyfactory==3.5.0
           - pydantic==2.14.4
           - pydantic-settings==2.16.4
           - pytest==9.2.0
           - pyyaml==6.0.4
           - tomlkit==0.15.3
+          - typer==0.29.5
           - types-pyyaml==6.0.12.20261206
           - wcmatch==13.0
 
-  # rulepack lints itself with this checkout's code and the packs in .rulepack.toml.
-  # CI skips rulepack-lint and rulepack-rules here and runs them in the rulepack job.
   - repo: local
     hooks:
+      - id: deptry
+        name: Check Python dependencies
+        entry: uv run --locked deptry .
+        language: system
+        pass_filenames: false
+        files: ^(.*\.pyi?|pyproject\.toml|uv\.lock)$
       - id: import-linter
         name: Check package import boundaries
         entry: uv run --locked lint-imports
@@ -116,13 +126,12 @@ repos:
         always_run: true
       - id: rulepack-lint
         name: rulepack lint (ast-grep scan of the staged files)
-        entry: uv run --frozen rulepack lint --files
+        entry: uv run --frozen rulepack lint --
         language: system
         types: [python]
-      # The pack rules change only with the pin; the fixtures must still trip them.
-      - id: rulepack-rules
-        name: rulepack test (rule tests and invalid fixtures)
-        entry: uv run --frozen rulepack test
+      - id: local-rule-tests
+        name: Test local rules
+        entry: uv run --frozen ast-grep test --config lint/sgconfig.yml --skip-snapshot-tests
         language: system
         pass_filenames: false
-        files: ^(\.rulepack\.toml|rulepack\.lock|tests/fixtures/invalid/.*)$
+        files: ^lint/

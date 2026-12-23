@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from rulepack.lint import StepResult
-from tests import init_git_repository, run_git
+from tests.helpers import init_git_repository, point_origin_head_at, run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
 
@@ -72,19 +72,19 @@ def test_files_skips_scan_when_extension_is_not_scanned(
 ) -> None:
     (lint_sandbox / "notes.md").write_text("# Notes\n", encoding="utf-8")
 
-    _, report = run_lint("--files", "notes.md")
+    _, report = run_lint("notes.md")
 
     assert report["scan"]["skipped"] == "no changed files to scan"
 
 
-def test_scan_reports_javascript_when_extensions_are_unset(
+def test_scan_reports_javascript_when_a_javascript_rule_is_loaded(
     *,
     run_lint: Callable[..., tuple[int, dict[str, Any]]],
     lint_sandbox: Path,
     scan_mode_arguments: tuple[str, ...],
 ) -> None:
     (lint_sandbox / ".rulepack.toml").write_text(
-        '[fixtures]\ninvalid = ["invalid"]\n', encoding="utf-8"
+        '[scan]\nexclude = ["/invalid/**"]\n', encoding="utf-8"
     )
     (lint_sandbox / "lint" / "rules" / "sample-js.yml").write_text(
         "id: sample-js\nlanguage: JavaScript\nseverity: error\nmessage: Sample check\n"
@@ -108,7 +108,7 @@ def test_files_scan_fails_when_file_has_a_warning(
 ) -> None:
     shutil.copy(sample_warning_file, lint_sandbox / "models.py")
 
-    exit_code, report = run_lint("--files", "models.py")
+    exit_code, report = run_lint("models.py")
 
     assert exit_code == 1
     assert {finding["rule"] for finding in report["scan"]["findings"]} == {
@@ -116,7 +116,7 @@ def test_files_scan_fails_when_file_has_a_warning(
     }
 
 
-def test_files_skips_scan_when_file_is_an_invalid_fixture(
+def test_files_skips_scan_when_file_is_in_an_excluded_directory(
     *,
     run_lint: Callable[..., tuple[int, dict[str, Any]]],
     sample_error_file: Path,
@@ -124,7 +124,7 @@ def test_files_skips_scan_when_file_is_an_invalid_fixture(
 ) -> None:
     relative = sample_error_file.relative_to(sample_repository).as_posix()
 
-    _, report = run_lint("--files", relative)
+    _, report = run_lint(relative)
 
     assert report["scan"]["skipped"] == "no changed files to scan"
 
@@ -137,7 +137,7 @@ def test_lint_fails_when_base_ref_is_given_without_changed(
     )
 
     assert completed.returncode == 2
-    assert "need --changed" in completed.stderr
+    assert "--base-ref needs --changed" in completed.stderr
 
 
 def test_nested_project_scans_sibling_only_when_explicit(
@@ -176,7 +176,7 @@ def test_files_scans_a_file_when_it_is_outside_the_repo(
 ) -> None:
     shutil.copy(sample_error_file, tmp_path / "outside.py")
 
-    exit_code, report = run_lint("--files", "../outside.py")
+    exit_code, report = run_lint("../outside.py")
 
     assert exit_code == 1
     assert [finding["rule"] for finding in report["scan"]["findings"]] == [
@@ -195,24 +195,61 @@ def test_changed_fails_when_the_folder_is_not_a_git_repository(
 
 @pytest.mark.usefixtures("_stage_scan_files")
 def test_scan_reports_the_same_paths_when_only_the_mode_changes(
-    scan_paths: list[str], run_lint: Callable[..., tuple[int, dict[str, Any]]]
+    *,
+    scan_mode_argument_sets: list[tuple[str, ...]],
+    scan_finding_paths: set[str],
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
 ) -> None:
-    expected = {
-        "src/sub/bad.py",
-        "sub/root.py",
-        "adjacent.py",
-        "bad1.py",
-        "sub/cases{a,b}/bad.py",
-    }
-    for arguments in (
-        (),
-        ("--files", *scan_paths),
-        ("--changed", "--base-ref", "HEAD"),
-        ("--changed", "--staged"),
-    ):
+    for arguments in scan_mode_argument_sets:
         exit_code, report = run_lint(*arguments)
         assert exit_code == 1
         scan = StepResult.model_validate(report["scan"])
         assert {
             Path(finding.file or "").as_posix() for finding in scan.findings
-        } == expected, arguments
+        } == scan_finding_paths, arguments
+
+
+@pytest.mark.usefixtures("_commit_warning_on_origin_develop")
+def test_changed_compares_against_the_remote_default_branch_when_origin_head_is_set(
+    run_lint: Callable[..., tuple[int, dict[str, Any]]], lint_sandbox: Path
+) -> None:
+    before_exit_code, before = run_lint("--changed")
+    point_origin_head_at(lint_sandbox, "develop")
+
+    exit_code, report = run_lint("--changed")
+
+    assert before_exit_code == 1, before
+    assert [finding["file"] for finding in before["scan"]["findings"]] == ["target.py"]
+    assert exit_code == 0, report
+    assert report["scan"]["skipped"] == "no changed files to scan"
+
+
+def test_lint_fails_when_an_empty_base_ref_is_given_without_changed(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
+) -> None:
+    completed = run_rulepack("lint", "--base-ref", "", working_directory=lint_sandbox)
+
+    assert completed.returncode == 2
+    assert "--base-ref needs --changed" in completed.stderr
+
+
+def test_changed_scans_every_file_when_the_selection_exceeds_the_argv_limit(
+    lint_sandbox: Path,
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
+) -> None:
+    names: list[str] = []
+    for i in range(500):
+        name = f"many_{i:03d}_" + "a" * 70 + ".py"
+        (lint_sandbox / name).write_text("print(1)\n", encoding="utf-8")
+        names.append(name)
+    run_git(lint_sandbox, "add", ".")
+
+    exit_code, report = run_lint("--changed", "--base-ref", "main")
+
+    files = [
+        finding.file or ""
+        for finding in StepResult.model_validate(report["scan"]).findings
+    ]
+    assert exit_code == 1, report
+    assert any(path.endswith(names[0]) for path in files)
+    assert any(path.endswith(names[-1]) for path in files)

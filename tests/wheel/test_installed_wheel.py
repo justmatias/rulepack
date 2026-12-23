@@ -8,8 +8,7 @@ import pytest
 from pydantic import TypeAdapter
 
 from rulepack.lint import StepResult
-from rulepack.verify import TEST_STEPS
-from tests import SAMPLE_CHECKS, run_command
+from tests.helpers import run_command
 
 pytestmark = [
     pytest.mark.slow,
@@ -29,8 +28,8 @@ def test_consumer_project_works_when_cli_is_installed_from_wheel(
     installed_wheel_executable: str, initialized_consumer: Path
 ) -> None:
     assert (initialized_consumer / ".rulepack.toml").is_file()
-    assert (initialized_consumer / ".pre-commit-config.yaml").is_file()
-    assert (initialized_consumer / ".github/workflows/rulepack.yml").is_file()
+    assert not (initialized_consumer / ".pre-commit-config.yaml").is_file()
+    assert not (initialized_consumer / ".github/workflows/rulepack.yml").is_file()
 
     (initialized_consumer / "app.py").write_text("value = 42\n", encoding="utf-8")
     completed = run_command(
@@ -61,39 +60,6 @@ def test_config_lists_sample_rule_when_called_from_installed_wheel(
     ]
 
 
-def test_test_validates_steps_when_called_from_installed_wheel(
-    *,
-    installed_wheel_executable: str,
-    initialized_consumer: Path,
-    sample_repository: Path,
-) -> None:
-    shutil.copy(
-        SAMPLE_CHECKS / "rule-tests/sample-error-test.yml",
-        initialized_consumer / "lint/rule-tests/sample-error-test.yml",
-    )
-    invalid_directory = initialized_consumer / "invalid"
-    invalid_directory.mkdir()
-    shutil.copy(
-        sample_repository / "invalid/sample_error.py",
-        invalid_directory / "sample_error.py",
-    )
-    config = initialized_consumer / ".rulepack.toml"
-    config.write_text(
-        config.read_text(encoding="utf-8") + '\n[fixtures]\ninvalid = ["invalid"]\n',
-        encoding="utf-8",
-    )
-
-    completed = run_command(
-        [installed_wheel_executable, "test", "--json"], initialized_consumer
-    )
-    assert completed.returncode == 0, completed.stderr
-    report = TypeAdapter(dict[str, StepResult]).validate_json(completed.stdout)
-    assert list(report) == list(TEST_STEPS)
-    assert report["rules"] == StepResult(ok=True)
-    assert report["fixtures"] == StepResult(ok=True)
-    assert report["packs"].ok
-
-
 def test_hook_reports_violation_when_called_from_installed_wheel(
     *,
     installed_wheel_executable: str,
@@ -118,7 +84,8 @@ def test_hook_reports_violation_when_called_from_installed_wheel(
     )
     assert (completed.returncode, completed.stdout) == (2, "")
     expected_diagnostic = (
-        "target.py:4:5-5:20: sample-error: "
-        "Sample error check: name the exception instead of a bare `except:`"
+        "target.py sample-error: "
+        "Sample error check: name the exception instead of a bare `except:`. "
+        "Lines 4:5-5:20."
     )
     assert completed.stderr.splitlines() == [expected_diagnostic]

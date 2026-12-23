@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 import tomlkit
-from hypothesis import HealthCheck, given, settings
+from hypothesis import given
 
 from rulepack.config import ConfigError, PathSource, ProjectConfig, resolve_config
 
@@ -16,33 +16,14 @@ def test_config_uses_defaults_when_file_is_missing(git_repository: Path) -> None
 
     assert config.file is None
     assert config.root == git_repository
-    assert config.values.checks_dir == git_repository / "lint"
-    assert set(config.origins.values()) == {"default"}
+    assert config.checks_dir == git_repository / "lint"
 
 
-def test_config_reads_rulepack_toml_when_it_exists(
-    git_repository: Path, write_config: Callable[..., Path]
-) -> None:
-    write_config('checks_dir = "checks"\n[scan]\nexclude = ["generated/**"]\n')
-
+@pytest.mark.usefixtures("_write_scan_exclude_config")
+def test_config_reads_rulepack_toml_when_it_exists(git_repository: Path) -> None:
     config = resolve_config(start=git_repository)
 
-    assert config.values.checks_dir == git_repository / "checks"
     assert config.values.scan.exclude == ["generated/**"]
-    assert config.origins["checks_dir"] == "file"
-    assert config.origins["scan.exclude"] == "file"
-    assert config.origins["scan.extensions"] == "default"
-
-
-def test_invalid_fixtures_resolve_against_config_file_when_they_are_relative(
-    git_repository: Path, write_config: Callable[..., Path]
-) -> None:
-    (git_repository / "sub").mkdir()
-    write_config('[fixtures]\ninvalid = ["fixtures/invalid"]\n', "sub/.rulepack.toml")
-
-    config = resolve_config(start=git_repository / "sub")
-
-    assert config.values.fixtures.invalid == [git_repository / "sub/fixtures/invalid"]
 
 
 def test_pyproject_table_is_ignored_when_no_rulepack_toml(
@@ -64,23 +45,22 @@ def test_config_fails_when_key_is_unknown(
         resolve_config(start=git_repository)
 
 
-@pytest.mark.usefixtures("_write_checks_dir_config", "_change_to_git_repository")
-def test_checks_dir_comes_from_flag_when_file_also_sets_it(
-    git_repository: Path,
+def test_config_fails_when_source_lint_require_examples_is_set(
+    git_repository: Path, write_config: Callable[..., Path]
 ) -> None:
-    config = resolve_config(checks_dir=Path("other"))
+    write_config("[source_lint]\nrequire_examples = true\n")
 
-    assert config.values.checks_dir == git_repository / "other"
-    assert config.origins["checks_dir"] == "flag"
+    with pytest.raises(
+        ConfigError,
+        match=(
+            r"`\[source_lint\]\.require_examples` was removed; "
+            r"`packs validate` always requires examples\."
+        ),
+    ):
+        resolve_config(start=git_repository)
 
 
-def test_checks_dir_uses_home_when_flag_starts_with_tilde(git_repository: Path) -> None:
-    config = resolve_config(checks_dir=Path("~/checks"), start=git_repository)
-
-    assert config.values.checks_dir == Path.home() / "checks"
-
-
-@pytest.mark.usefixtures("_write_checks_dir_config")
+@pytest.mark.usefixtures("_write_scan_exclude_config")
 def test_config_is_found_when_started_from_a_subfolder(git_repository: Path) -> None:
     subfolder = git_repository / "package" / "module"
     subfolder.mkdir(parents=True)
@@ -88,18 +68,20 @@ def test_config_is_found_when_started_from_a_subfolder(git_repository: Path) -> 
     config = resolve_config(start=subfolder)
 
     assert config.file == git_repository / ".rulepack.toml"
-    assert config.values.checks_dir == git_repository / "checks"
+    assert config.checks_dir == git_repository / "lint"
 
 
 def test_config_is_not_found_when_it_is_above_the_git_root(
     git_repository: Path,
 ) -> None:
-    (git_repository.parent / ".rulepack.toml").write_text('checks_dir = "outside"\n')
+    (git_repository.parent / ".rulepack.toml").write_text(
+        '[scan]\nexclude = ["outside/**"]\n'
+    )
 
     config = resolve_config(start=git_repository)
 
     assert config.file is None
-    assert config.values.checks_dir == git_repository / "lint"
+    assert config.values.scan.exclude == []
 
 
 @pytest.mark.usefixtures("_write_path_source_config")
@@ -135,23 +117,21 @@ def test_config_fails_when_a_pack_table_names_more_than_one_pack(
 def test_config_fails_when_the_file_is_not_valid_toml(
     git_repository: Path, write_config: Callable[..., Path]
 ) -> None:
-    write_config("checks_dir = \n")
+    write_config("packs = \n")
 
     with pytest.raises(ConfigError, match="invalid TOML"):
         resolve_config(start=git_repository)
 
 
-# Each example rewrites the same config file, so sharing the repository is safe.
-@settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(file_values=PROJECT_CONFIGS)
 def test_config_values_equal_the_validated_file_when_its_paths_are_absolute(
     *,
-    git_repository: Path,
-    write_config: Callable[..., Path],
+    property_git_repository: Path,
+    property_write_config: Callable[[str], Path],
     file_values: dict[str, Any],
 ) -> None:
-    write_config(tomlkit.dumps(file_values))
+    property_write_config(tomlkit.dumps(file_values))
 
-    config = resolve_config(start=git_repository)
+    config = resolve_config(start=property_git_repository)
 
     assert config.values == ProjectConfig.model_validate(file_values)

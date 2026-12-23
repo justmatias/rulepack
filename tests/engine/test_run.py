@@ -1,10 +1,18 @@
+import subprocess
 import sys
 import sysconfig
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from rulepack.engine import find_tool
+from rulepack.engine import (
+    AstGrepScan,
+    EngineError,
+    find_tool,
+    parse_file_inspection,
+    parse_inspection,
+)
 
 
 def test_find_tool_returns_bundled_ast_grep_when_it_is_installed() -> None:
@@ -18,12 +26,170 @@ def test_find_tool_returns_bundled_ast_grep_when_it_is_installed() -> None:
 
 @pytest.mark.usefixtures("_patch_tool_directories")
 def test_find_tool_returns_the_tool_on_path_when_none_is_bundled(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tool_directory: Path,
 ) -> None:
-    on_path = tmp_path / "bin"
-    on_path.mkdir()
-    tool = on_path / "ast-grep.exe"
+    tool = tool_directory / "ast-grep.exe"
     tool.touch(mode=0o755)
-    monkeypatch.setenv("PATH", str(on_path))
 
     assert Path(find_tool("ast-grep.exe")) == tool
+
+
+def test_parse_inspection_returns_severities_by_rule_id_when_stderr_lists_entity_rules() -> (
+    None
+):
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=0,
+        stdout="",
+        stderr=(
+            "sg: entity|rule|no-print: finalSeverity=Warning\n"
+            "sg: entity|rule|no-eval: finalSeverity=Error\n"
+            "sg: summary|rule: effectiveRuleCount=2\n"
+        ),
+    )
+
+    assert parse_inspection(completed) == {"no-print": "warning", "no-eval": "error"}
+
+
+def test_parse_inspection_returns_engine_error_when_exit_is_nonzero() -> None:
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=1,
+        stdout="",
+        stderr="bad sgconfig\n",
+    )
+
+    assert parse_inspection(completed) == EngineError(messages=["bad sgconfig"])
+
+
+def test_parse_file_inspection_returns_files_with_rules_when_stderr_lists_entity_files() -> (
+    None
+):
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=1,
+        stdout="",
+        stderr=(
+            "sg: entity|rule|no-print: finalSeverity=Error\n"
+            "sg: entity|file|app.py: language=Python,appliedRuleCount=2\n"
+            "sg: entity|file|notes.md: language=Markdown,appliedRuleCount=0\n"
+            "sg: entity|file|page.html: language=Html,appliedRuleCount=0\n"
+            "sg: entity|file|page.html: language=JavaScript,appliedRuleCount=1\n"
+            "sg: summary|file: scannedFileCount=3,skippedFileCount=0\n"
+        ),
+    )
+
+    assert parse_file_inspection(completed) == {Path("app.py"), Path("page.html")}
+
+
+def test_parse_file_inspection_returns_engine_error_when_file_summary_is_missing() -> (
+    None
+):
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=6,
+        stdout="",
+        stderr="Error: Cannot read configuration.\n",
+    )
+
+    assert parse_file_inspection(completed) == EngineError(
+        messages=["Error: Cannot read configuration."]
+    )
+
+
+def test_parse_file_inspection_reads_file_lines_when_ast_grep_adds_a_field() -> None:
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=0,
+        stdout="",
+        stderr=(
+            "sg: entity|file|app.py: language=Python,appliedRuleCount=1,parseTime=3ms\n"
+            "sg: summary|file: scannedFileCount=1,skippedFileCount=0\n"
+        ),
+    )
+
+    assert parse_file_inspection(completed) == {Path("app.py")}
+
+
+def test_parse_file_inspection_returns_engine_error_when_rule_count_is_missing() -> (
+    None
+):
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=0,
+        stdout="",
+        stderr=(
+            "sg: entity|file|app.py: language=Python,ruleCount=1\n"
+            "sg: summary|file: scannedFileCount=1,skippedFileCount=0\n"
+        ),
+    )
+
+    assert parse_file_inspection(completed) == EngineError(
+        messages=["ast-grep --inspect file line lacks 'appliedRuleCount'"]
+    )
+
+
+def test_parse_inspection_returns_engine_error_when_final_severity_is_missing() -> None:
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=0,
+        stdout="",
+        stderr="sg: entity|rule|no-print: severity=Warning\n",
+    )
+
+    assert parse_inspection(completed) == EngineError(
+        messages=["ast-grep --inspect rule line lacks 'finalSeverity'"]
+    )
+
+
+def test_inspection_returns_engine_error_when_trace_is_incomplete(
+    incomplete_trace: str,
+) -> None:
+    completed = subprocess.CompletedProcess(
+        args=["ast-grep"],
+        returncode=0,
+        stdout='{"file":"app.py"}',
+        stderr=f"{incomplete_trace}\nsg: summary|file: scannedFileCount=1,skippedFileCount=0\n",
+    )
+
+    assert isinstance(parse_file_inspection(completed), EngineError)
+
+
+def test_run_json_scan_merges_findings_when_selection_exceeds_argv_budget(
+    *,
+    patch_batched_run: Callable[..., list[list[str]]],
+    long_file_selection: list[str],
+    stream_match_json: Callable[[str], str],
+    tmp_path: Path,
+) -> None:
+    batches = patch_batched_run(
+        subprocess.CompletedProcess(["ast-grep"], 0, stream_match_json("a"), ""),
+        subprocess.CompletedProcess(["ast-grep"], 1, stream_match_json("b"), ""),
+    )
+
+    outcome = AstGrepScan(
+        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
+    ).run_json()
+
+    assert batches == [long_file_selection[:2], long_file_selection[2:]]
+    assert not isinstance(outcome, EngineError)
+    assert [finding.rule for finding in outcome] == ["a", "b"]
+
+
+def test_run_json_scan_returns_engine_error_when_a_batch_fails(
+    *,
+    patch_batched_run: Callable[..., list[list[str]]],
+    long_file_selection: list[str],
+    stream_match_json: Callable[[str], str],
+    tmp_path: Path,
+) -> None:
+    patch_batched_run(
+        subprocess.CompletedProcess(["ast-grep"], 0, stream_match_json("a"), ""),
+        subprocess.CompletedProcess(["ast-grep"], 2, "", "broken rule\n"),
+    )
+
+    outcome = AstGrepScan(
+        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
+    ).run_json()
+
+    assert outcome == EngineError(messages=["broken rule"])

@@ -1,5 +1,4 @@
 from enum import StrEnum
-from pathlib import Path
 
 from pydantic import (
     Field,
@@ -8,17 +7,17 @@ from pydantic import (
     model_validator,
 )
 
-from rulepack.config import ResolvedConfig, StrictModel
+from rulepack.config import StrictModel
 from rulepack.engine import Finding
+from rulepack.errors import OperationalError
 
 
 class OutputFormat(StrEnum):
     TEXT = "text"
     JSON = "json"
-    JSON_DETAILS = "json-details"
 
 
-class LintError(Exception):
+class LintError(OperationalError):
     pass
 
 
@@ -34,12 +33,17 @@ class StepResult(StrictModel):
         default_factory=list, description="Check matches in the scanned code."
     )
 
+    def has_engine_error(self) -> bool:
+        return bool(self.messages) or (not self.ok and not self.findings)
+
     @model_validator(mode="before")
     @classmethod
     def split_messages_from_findings(cls, data: object) -> object:
         if not isinstance(data, dict) or "messages" in data:
             return data
         entries = data.get("findings", [])
+        if not isinstance(entries, list):
+            return data
         return {
             **data,
             "messages": [entry for entry in entries if isinstance(entry, str)],
@@ -53,25 +57,3 @@ class StepResult(StrictModel):
         data = handler(self)
         messages = data.pop("messages")
         return {**data, "findings": [*messages, *data["findings"]]}
-
-
-class LintRun(StrictModel):
-    """What one `rulepack lint` or `rulepack test` run checks and how it reports."""
-
-    config: ResolvedConfig
-    files: list[Path] | None = Field(
-        default=None, description="Selected paths, or None for a full scan."
-    )
-    staged_blobs: dict[Path, str] = Field(default_factory=dict)
-    output: OutputFormat = OutputFormat.TEXT
-    sarif_path: Path | None = Field(
-        default=None, description="Where the scan writes its native SARIF report."
-    )
-    sgconfig: Path | None = Field(
-        default=None,
-        description="The ast-grep config to run; None when there are no checks.",
-    )
-
-    @property
-    def json_output(self) -> bool:
-        return self.output != OutputFormat.TEXT

@@ -1,19 +1,31 @@
+import io
 import json
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import pytest
 
+from rulepack.hook.state import SESSION_LOCK_NAME, locate_state_directory
 from tests.cli.helpers import write_user_rule
+from tests.helpers import run_git
 
-
-@pytest.fixture(autouse=True)
-def _isolate_temp_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Isolate the stop hook's temp-directory marker from other tests."""
-    for name in ("TMPDIR", "TEMP", "TMP"):
-        monkeypatch.setenv(name, str(tmp_path))
+from .helpers import (
+    BROKEN_CLAUDE_HOOKS,
+    CURSOR_EDIT,
+    CURSOR_STOP,
+    DOCUMENTED_HOOK_FILES,
+    BrokenHookCase,
+    HarnessCase,
+    HookFileCase,
+    make_claude_hooks,
+    read_cursor_context,
+    read_cursor_followup,
+    read_stderr_report,
+)
 
 
 @pytest.fixture
@@ -50,9 +62,15 @@ def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> No
 @pytest.fixture
 def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
     def run(
-        *, repository: Path, event: str, notes: bool = False, **payload: object
+        *,
+        repository: Path,
+        event: str,
+        min_severity: str | None = None,
+        **payload: object,
     ) -> subprocess.CompletedProcess[str]:
-        arguments = ["--notes"] if notes else []
+        arguments: list[str] = []
+        if min_severity is not None:
+            arguments.extend(["--min-severity", min_severity])
         return subprocess.run(
             [sys.executable, "-m", "rulepack", "hook", event, *arguments],
             cwd=tmp_path,
@@ -66,16 +84,40 @@ def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
 
 
 @pytest.fixture
+def run_hook_with_short_budget(
+    monkeypatch: pytest.MonkeyPatch,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    """Run a hook in-process with HOOK_TIMEOUT short enough to expire immediately."""
+
+    def run(
+        *,
+        repository: Path,
+        min_severity: str | None = None,
+        **payload: object,
+    ) -> subprocess.CompletedProcess[str]:
+        monkeypatch.setattr("rulepack.hook.runner.HOOK_TIMEOUT", 0.000001)
+        monkeypatch.setattr(
+            sys,
+            "stdin",
+            io.StringIO(json.dumps({"cwd": str(repository), **payload})),
+        )
+        arguments = ["post-edit"]
+        if min_severity is not None:
+            arguments.extend(["--min-severity", min_severity])
+        return run_rulepack("hook", *arguments)
+
+    return run
+
+
+@pytest.fixture
 def run_post_edit(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> Callable[..., subprocess.CompletedProcess[str]]:
-    def run(
-        file_path: str = "target.py", *, notes: bool = False
-    ) -> subprocess.CompletedProcess[str]:
+    def run(file_path: str = "target.py") -> subprocess.CompletedProcess[str]:
         return run_hook(
             repository=lint_sandbox,
             event="post-edit",
-            notes=notes,
             tool_input={"file_path": file_path},
         )
 
@@ -98,10 +140,13 @@ def bare_except_source() -> str:
 
 
 @pytest.fixture
-def violating_target(lint_sandbox: Path, bare_except_source: str) -> Path:
-    target = lint_sandbox / "target.py"
-    target.write_text(bare_except_source, encoding="utf-8")
-    return target
+def violating_target(lint_sandbox: Path) -> Path:
+    return lint_sandbox / "target.py"
+
+
+@pytest.fixture
+def _write_violating_target(violating_target: Path, bare_except_source: str) -> None:
+    violating_target.write_text(bare_except_source, encoding="utf-8")
 
 
 @pytest.fixture
@@ -109,6 +154,19 @@ def two_finding_target(lint_sandbox: Path, bare_except_source: str) -> Path:
     target = lint_sandbox / "target.py"
     target.write_text(bare_except_source + "print(1)\n", encoding="utf-8")
     return target
+
+
+@pytest.fixture
+def many_violating_files_patch(lint_sandbox: Path, bare_except_source: str) -> str:
+    """A patch whose findings exceed the report budget."""
+    names = [f"mod_{index:02d}.py" for index in range(12)]
+    for name in names:
+        (lint_sandbox / name).write_text(bare_except_source, encoding="utf-8")
+    return "\n".join([
+        "*** Begin Patch",
+        *[f"*** Add File: {name}\n+pass" for name in names],
+        "*** End Patch",
+    ])
 
 
 @pytest.fixture(params=["invalid/target.py", "target.txt"])
@@ -138,3 +196,336 @@ def padded_add_header(request: pytest.FixtureRequest) -> str:
 @pytest.fixture(params=[{"stop_hook_active": False}, {}])
 def inactive_stop_flag(request: pytest.FixtureRequest) -> dict[str, object]:
     return request.param
+
+
+@pytest.fixture
+def _write_info_and_hint_rules(lint_sandbox: Path) -> None:
+    rules_dir = lint_sandbox / "lint" / "rules"
+    (rules_dir / "sample-info.yml").write_text(
+        "id: sample-info\n"
+        "language: Python\n"
+        "severity: info\n"
+        "message: Sample info check\n"
+        "note: Info note\n"
+        "rule:\n"
+        "  pattern: info_call($ARG)\n",
+        encoding="utf-8",
+    )
+    (rules_dir / "sample-hint.yml").write_text(
+        "id: sample-hint\n"
+        "language: Python\n"
+        "severity: hint\n"
+        "message: Sample hint check\n"
+        "note: Hint note\n"
+        "rule:\n"
+        "  pattern: hint_call($ARG)\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _write_all_severity_target(
+    *,
+    lint_sandbox: Path,
+    bare_except_source: str,
+    _write_info_and_hint_rules: None,  # pylint: disable=unused-argument  # rules exist first
+) -> None:
+    (lint_sandbox / "target.py").write_text(
+        bare_except_source + "print(1)\ninfo_call(1)\nhint_call(1)\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _write_low_severity_target(
+    lint_sandbox: Path,
+    _write_info_and_hint_rules: None,  # pylint: disable=unused-argument  # rules exist first
+) -> None:
+    (lint_sandbox / "target.py").write_text(
+        "info_call(1)\nhint_call(1)\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def _write_sample_eval_rule(lint_sandbox: Path) -> None:
+    (lint_sandbox / "lint" / "rules" / "sample-eval.yml").write_text(
+        "id: sample-eval\n"
+        "language: Python\n"
+        "severity: warning\n"
+        "message: Avoid eval\n"
+        "rule:\n"
+        "  pattern: eval($$$)\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def two_warning_target(lint_sandbox: Path) -> Path:
+    return lint_sandbox / "target.py"
+
+
+@pytest.fixture
+def _write_two_warning_target(two_warning_target: Path) -> None:
+    two_warning_target.write_text("print(1)\nprint(2)\n", encoding="utf-8")
+
+
+@pytest.fixture
+def _write_two_warning_files(lint_sandbox: Path) -> None:
+    (lint_sandbox / "a.py").write_text("print(1)\n", encoding="utf-8")
+    (lint_sandbox / "b.py").write_text("print(2)\n", encoding="utf-8")
+
+
+@pytest.fixture
+def run_session_post_edit(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    def run(
+        *, session_id: str, file_path: str = "target.py"
+    ) -> subprocess.CompletedProcess[str]:
+        return run_hook(
+            repository=lint_sandbox,
+            event="post-edit",
+            min_severity="warning",
+            session_id=session_id,
+            tool_input={"file_path": file_path},
+        )
+
+    return run
+
+
+@pytest.fixture
+def run_two_project_patch(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    nested = lint_sandbox / "nested"
+    nested.mkdir()
+    (nested / "clean.py").write_text("value = 1\n", encoding="utf-8")
+
+    def run_patch(*, failing: bool = False) -> subprocess.CompletedProcess[str]:
+        content = "[scan]\nnot_a_setting = true\n" if failing else ""
+        (nested / ".rulepack.toml").write_text(content, encoding="utf-8")
+
+        return run_hook(
+            repository=lint_sandbox,
+            event="post-edit",
+            min_severity="warning",
+            session_id="partial",
+            tool_name="apply_patch",
+            tool_input={
+                "command": "*** Update File: target.py\n*** Update File: nested/clean.py\n"
+            },
+        )
+
+    return run_patch
+
+
+@pytest.fixture
+def _block_session_lock() -> None:
+    (locate_state_directory() / SESSION_LOCK_NAME).mkdir(parents=True)
+
+
+@pytest.fixture
+def _block_shared_temp_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Put an unopenable lock in the temp directory, as another account's lock is."""
+    for name in ("TMPDIR", "TEMP", "TMP"):
+        monkeypatch.setenv(name, str(tmp_path))
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    (tmp_path / SESSION_LOCK_NAME).mkdir()
+
+
+@pytest.fixture(
+    params=[
+        HarnessCase(
+            edit={
+                "hook_event_name": "PostToolUse",
+                "tool_name": "Edit",
+                "tool_input": {"file_path": "target.py"},
+                "session_id": "claude",
+            },
+            stop={"hook_event_name": "Stop", "session_id": "claude"},
+            retry={"stop_hook_active": True},
+            read_edit_report=read_stderr_report,
+            read_stop_report=read_stderr_report,
+        ),
+        HarnessCase(
+            edit={
+                "hook_event_name": "PostToolUse",
+                "tool_name": "apply_patch",
+                "tool_input": {
+                    "command": "*** Begin Patch\n*** Update File: target.py\n*** End Patch"
+                },
+                "session_id": "codex",
+            },
+            stop={"hook_event_name": "Stop", "session_id": "codex"},
+            retry={"stop_hook_active": True},
+            read_edit_report=read_stderr_report,
+            read_stop_report=read_stderr_report,
+        ),
+        HarnessCase(
+            edit=CURSOR_EDIT,
+            stop=CURSOR_STOP,
+            retry={"loop_count": 1},
+            read_edit_report=read_cursor_context,
+            read_stop_report=read_cursor_followup,
+        ),
+    ],
+    ids=["claude", "codex", "cursor"],
+)
+def harness_case(request: pytest.FixtureRequest) -> HarnessCase:
+    return request.param
+
+
+@pytest.fixture(params=["write_file", "edit_file"])
+def antigravity_tool(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture
+def antigravity_edit(
+    *,
+    violating_target: Path,
+    _write_violating_target: None,  # pylint: disable=unused-argument  # file exists first
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    antigravity_tool: str,
+) -> subprocess.CompletedProcess[str]:
+    root = violating_target.parent
+    return run_hook(
+        repository=root,
+        event="post-edit",
+        hookEventName="PostToolUse",
+        conversationId="first",
+        toolCall={"name": antigravity_tool, "args": {"Path": violating_target.name}},
+        result="Saved",
+    )
+
+
+@pytest.fixture
+def _commit_preexisting_violation(
+    *,
+    violating_target: Path,
+    _write_violating_target: None,  # pylint: disable=unused-argument  # file exists first
+    commit: Callable[..., None],
+) -> None:
+    """Commit target.py with a bare `except:` on lines 3-4."""
+    commit(violating_target.parent, "preexisting violation")
+
+
+@pytest.fixture
+def _append_new_violation(
+    *,
+    _commit_preexisting_violation: None,
+    violating_target: Path,
+    bare_except_source: str,
+) -> None:
+    """Add an uncommitted bare `except:` on lines 8-9, after the commit."""
+    with violating_target.open("a", encoding="utf-8") as stream:
+        stream.write("\n" + bare_except_source)
+
+
+@pytest.fixture(params=["Edit", "replace"], ids=["claude-edit", "gemini-replace"])
+def edit_payload(
+    request: pytest.FixtureRequest, violating_target: Path
+) -> dict[str, object]:
+    return {
+        "tool_name": request.param,
+        "tool_input": {"file_path": str(violating_target)},
+    }
+
+
+@pytest.fixture
+def _commit_on_earlier_branch(lint_sandbox: Path, commit: Callable[..., None]) -> None:
+    """Commit earlier.py with a print call on a feature branch."""
+    run_git(lint_sandbox, "checkout", "-b", "feature/earlier-work")
+    (lint_sandbox / "earlier.py").write_text("print('old')\n", encoding="utf-8")
+    commit(lint_sandbox, "earlier branch commit")
+
+
+@pytest.fixture
+def _write_uncommitted_print(lint_sandbox: Path) -> None:
+    """Write current.py with a print call, as a shell edit would."""
+    (lint_sandbox / "current.py").write_text("print('new')\n", encoding="utf-8")
+
+
+@pytest.fixture
+def _write_dirty_violation(lint_sandbox: Path, bare_except_source: str) -> None:
+    """Leave an uncommitted bare `except:` in dirty.py from before the session."""
+    (lint_sandbox / "dirty.py").write_text(bare_except_source, encoding="utf-8")
+
+
+@pytest.fixture
+def _install_fake_rulepack(tool_directory: Path, _patch_tool_directories: None) -> None:
+    """Put an empty `rulepack` on PATH; doctor must resolve it without running it."""
+    for name in ("rulepack", "rulepack.exe"):
+        (tool_directory / name).touch(mode=0o755)
+
+
+@pytest.fixture
+def _write_empty_config(write_config: Callable[..., Path]) -> None:
+    write_config("")
+
+
+@pytest.fixture
+def write_hook_file() -> Callable[[Path, object], None]:
+    """Write a document as JSON, or a string as-is, creating parent folders."""
+
+    def write(path: Path, document: object) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = document if isinstance(document, str) else json.dumps(document)
+        path.write_text(text, encoding="utf-8")
+
+    return write
+
+
+@pytest.fixture
+def run_doctor(
+    *,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
+) -> Callable[[], subprocess.CompletedProcess[str]]:
+    return partial(run_rulepack, "hook", "doctor", working_directory=git_repository)
+
+
+@pytest.fixture(
+    params=list(DOCUMENTED_HOOK_FILES.values()), ids=list(DOCUMENTED_HOOK_FILES)
+)
+def documented_hook_file(request: pytest.FixtureRequest) -> HookFileCase:
+    return request.param
+
+
+@pytest.fixture
+def _write_documented_hook_file(
+    *,
+    documented_hook_file: HookFileCase,
+    git_repository: Path,
+    user_home: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> None:
+    base = user_home if documented_hook_file.in_home else git_repository
+    write_hook_file(base / documented_hook_file.path, documented_hook_file.document)
+
+
+@pytest.fixture
+def claude_settings_path(git_repository: Path) -> Path:
+    return git_repository / ".claude" / "settings.json"
+
+
+@pytest.fixture
+def _write_claude_hooks(
+    claude_settings_path: Path, write_hook_file: Callable[[Path, object], None]
+) -> None:
+    write_hook_file(claude_settings_path, make_claude_hooks())
+
+
+@pytest.fixture(
+    params=list(BROKEN_CLAUDE_HOOKS.values()), ids=list(BROKEN_CLAUDE_HOOKS)
+)
+def broken_hooks_failure(
+    *,
+    request: pytest.FixtureRequest,
+    claude_settings_path: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> str:
+    """Write one broken Claude Code setup; return the FAIL line doctor prints."""
+    case: BrokenHookCase = request.param
+    write_hook_file(claude_settings_path, case.document)
+    return f"FAIL  Claude Code .claude/settings.json{case.failure}"

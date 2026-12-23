@@ -5,7 +5,7 @@ import sys
 from operator import itemgetter
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 PLATFORMS = ("ubuntu-latest", "macos-latest", "windows-latest")
 HISTORY_LIMIT = 10
@@ -29,6 +29,12 @@ class Measurement(TypedDict):
     run: BenchmarkRun
     environment: str
     results: dict[str, WorkloadTiming]
+
+
+class Comparison(TypedDict):
+    status: Literal["unavailable", "insufficient", "evaluated"]
+    detail: str
+    rows: list[str]
 
 
 def run_github(*arguments: str) -> str:
@@ -78,7 +84,7 @@ def download_measurements(
     measurements: dict[str, list[Measurement]] = {
         platform: [] for platform in PLATFORMS
     }
-    for run in sorted(runs, key=lambda run: run["number"]):
+    for run in sorted(runs, key=itemgetter("number")):
         run_id = str(run["databaseId"])
         directory = root / run_id
         try:
@@ -103,16 +109,44 @@ def download_measurements(
     return measurements
 
 
-def find_regressions(platform: str, series: list[Measurement]) -> list[str]:
-    """Table rows for regressions confirmed in the two latest retained runs."""
+def compare_platform(
+    *, platform: str, series: list[Measurement], current_run: int
+) -> Comparison:
+    """Regressions confirmed in the two latest retained runs, when they are fresh."""
+    if not series or series[-1]["run"]["number"] < current_run:
+        return Comparison(
+            status="unavailable",
+            detail=f"no measurement from run #{current_run} or later",
+            rows=[],
+        )
     if len(series) < 2:
-        return []
+        return Comparison(
+            status="insufficient", detail="no earlier measurement", rows=[]
+        )
     *earlier, previous, current = series
     if previous["environment"] != current["environment"]:
-        return []
+        return Comparison(
+            status="insufficient",
+            detail=f"environment changed since run #{previous['run']['number']}",
+            rows=[],
+        )
+    return compare_workloads(
+        platform=platform, earlier=earlier, previous=previous, current=current
+    )
+
+
+def compare_workloads(
+    *,
+    platform: str,
+    earlier: list[Measurement],
+    previous: Measurement,
+    current: Measurement,
+) -> Comparison:
+    """Regressions in workloads that have a full baseline from the same environment."""
     comparable = [
         item for item in earlier if item["environment"] == current["environment"]
     ]
+    compared = 0
     rows = []
     for workload, timing in current["results"].items():
         baseline = [
@@ -123,6 +157,7 @@ def find_regressions(platform: str, series: list[Measurement]) -> list[str]:
         previous_timing = previous["results"].get(workload)
         if len(baseline) < BASELINE_RUNS or previous_timing is None:
             continue
+        compared += 1
         slowest_baseline, baseline_url = max(baseline, key=itemgetter(0))
         previous_p95 = previous_timing["p95"]
         current_p95 = timing["p95"]
@@ -138,7 +173,17 @@ def find_regressions(platform: str, series: list[Measurement]) -> list[str]:
             f"| [{current_p95:.2f} ms]({current['run']['url']}) "
             f"`{current['run']['headSha']}` |"
         )
-    return rows
+    if not compared:
+        return Comparison(
+            status="insufficient",
+            detail=f"no workload has {BASELINE_RUNS} comparable baseline runs",
+            rows=[],
+        )
+    return Comparison(
+        status="evaluated",
+        detail=f"compared {compared} of {len(current['results'])} workloads",
+        rows=rows,
+    )
 
 
 def publish_regressions(rows: list[str]) -> None:
@@ -175,12 +220,33 @@ def publish_regressions(rows: list[str]) -> None:
         run_github("issue", "edit", str(existing["number"]), "--body", body)
 
 
-def summarize_candidates(measurements: dict[str, list[Measurement]]) -> str:
+def summarize_comparisons(
+    *,
+    measurements: dict[str, list[Measurement]],
+    comparisons: dict[str, Comparison],
+    current_run: int,
+) -> str:
     rows = []
-    for platform, series in measurements.items():
-        if not series:
-            continue
-        latest = series[-1]
+    for platform, comparison in comparisons.items():
+        latest = "none"
+        if series := measurements[platform]:
+            run = series[-1]["run"]
+            latest = f"[#{run['number']}]({run['url']}) `{run['headSha']}`"
+        rows.append(
+            f"| {platform} | {latest} | {comparison['status']} "
+            f"| {comparison['detail']} |"
+        )
+    return (
+        "## Latency comparison\n\n"
+        f"Fresh measurements come from run #{current_run} or later.\n\n"
+        "| Platform | Latest measurement | Status | Detail |\n"
+        "| --- | --- | --- | --- |\n" + "\n".join(rows) + "\n\n"
+    )
+
+
+def summarize_candidates(latest_measurements: dict[str, Measurement]) -> str:
+    rows = []
+    for platform, latest in latest_measurements.items():
         for workload, timing in latest["results"].items():
             phases = timing["tail_phases"]
             wall = phases.get("wall", 0)
@@ -194,6 +260,8 @@ def summarize_candidates(measurements: dict[str, list[Measurement]]) -> str:
                     f"| {phase} | {duration:.2f} ms | {duration / wall:.1%} |"
                 )
     heading = "## Optimization candidates\n\n"
+    if not latest_measurements:
+        return heading + "No fresh measurement to inspect.\n"
     if not rows:
         return (
             heading
@@ -208,23 +276,53 @@ def summarize_candidates(measurements: dict[str, list[Measurement]]) -> str:
 
 
 def main() -> None:
+    runs = list_main_runs()
+    current_run = int(
+        os.environ.get("GITHUB_RUN_NUMBER")
+        or max((run["number"] for run in runs), default=0)
+    )
     with TemporaryDirectory() as directory:
-        measurements = download_measurements(list_main_runs(), Path(directory))
-    summary = summarize_candidates(measurements)
+        measurements = download_measurements(runs, Path(directory))
+    comparisons = {
+        platform: compare_platform(
+            platform=platform, series=series, current_run=current_run
+        )
+        for platform, series in measurements.items()
+    }
+    fresh_measurements = {
+        platform: measurements[platform][-1]
+        for platform, comparison in comparisons.items()
+        if comparison["status"] != "unavailable"
+    }
+    summary = summarize_comparisons(
+        measurements=measurements, comparisons=comparisons, current_run=current_run
+    ) + summarize_candidates(fresh_measurements)
     if summary_path := os.environ.get("GITHUB_STEP_SUMMARY"):
         with Path(summary_path).open("a", encoding="utf-8") as output:
             output.write(summary)
     else:
         sys.stdout.write(summary)
-    rows = [
-        row
-        for platform, series in measurements.items()
-        for row in find_regressions(platform, series)
+    rows = [row for comparison in comparisons.values() for row in comparison["rows"]]
+    evaluated = [
+        platform
+        for platform, comparison in comparisons.items()
+        if comparison["status"] == "evaluated"
+    ]
+    not_compared = [
+        f"{platform} ({comparison['status']})"
+        for platform, comparison in comparisons.items()
+        if comparison["status"] != "evaluated"
     ]
     if rows:
         publish_regressions(rows)
-    else:
-        sys.stdout.write("No sustained latency regression.\n")
+    elif evaluated:
+        sys.stdout.write(
+            f"No sustained latency regression on {', '.join(evaluated)}.\n"
+        )
+    if not_compared:
+        sys.stdout.write(
+            f"::warning::Latency not compared: {', '.join(not_compared)}\n"
+        )
 
 
 if __name__ == "__main__":

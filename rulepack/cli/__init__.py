@@ -1,3 +1,3 @@
-from .dispatcher import COMMANDS, main
+from .application import main
 
-__all__ = ["COMMANDS", "main"]
+__all__ = ["main"]

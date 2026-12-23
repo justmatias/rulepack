@@ -5,33 +5,8 @@ from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
-from tests import publish_source, read_head_commit, run_git
+from tests.helpers import publish_source, read_head_commit, run_git
 from tests.packs.helpers import UnbuildablePack, append_git_sources
-
-
-@pytest.fixture(
-    params=[([], {"other"}), ([], {"team", "other"}), (["team"], set())],
-    ids=["remove-one", "remove-all", "named-update"],
-)
-def update_case(request: pytest.FixtureRequest) -> tuple[list[str], set[str]]:
-    return request.param
-
-
-@pytest.fixture
-def _lock_two_sources(
-    *,
-    consumer: Path,
-    source_url: str,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    config = consumer / ".rulepack.toml"
-    original = config.read_text()
-    config.write_text(
-        original + f'\n[sources.other]\ngit = "{source_url}"\nref = "main"\n'
-    )
-    pinned = run_rulepack("packs", "lock", working_directory=consumer)
-    assert pinned.returncode == 0, pinned.stderr
-    config.write_text(original)
 
 
 @pytest.fixture
@@ -82,16 +57,8 @@ def _write_tag_object_to_lock(
     )
 
 
-@pytest.fixture(
-    params=[["update"], ["update", "--dry-run"], ["upgrade"], ["upgrade", "--dry-run"]],
-    ids=" ".join,
-)
+@pytest.fixture(params=[["upgrade"], ["upgrade", "--dry-run"]], ids=" ".join)
 def pin_moving_arguments(request: pytest.FixtureRequest) -> list[str]:
-    return request.param
-
-
-@pytest.fixture(params=[["team"], ["--dry-run", "team"]], ids=" ".join)
-def named_update_arguments(request: pytest.FixtureRequest) -> list[str]:
     return request.param
 
 
@@ -140,16 +107,14 @@ def unbuildable_pin(
     return pin_manifest(unbuildable_pack.manifest)
 
 
-@pytest.fixture(params=["update", "upgrade"])
-def pack_change_command(request: pytest.FixtureRequest) -> str:
-    return request.param
+@pytest.fixture
+def pack_change_command() -> str:
+    return "upgrade"
 
 
-@pytest.fixture(
-    params=[["add", "team/python-core"], ["lock"], ["update"]], ids=" ".join
-)
-def lock_command(request: pytest.FixtureRequest) -> list[str]:
-    return request.param
+@pytest.fixture
+def lock_command() -> list[str]:
+    return ["lock"]
 
 
 @pytest.fixture
@@ -169,14 +134,6 @@ def _install_read_text_spy(
     monkeypatch.setattr(Path, "read_text", read_text_spy)
 
 
-@pytest.fixture(
-    params=[["other/python-core"], ["team/python-core", "other/python-core"]],
-    ids=["existing", "together"],
-)
-def colliding_references(request: pytest.FixtureRequest) -> list[str]:
-    return request.param
-
-
 @pytest.fixture(params=[".rulepack.toml", "rulepack.lock", "packs.toml"])
 def toml_input(
     *, request: pytest.FixtureRequest, path_consumer: Path, source_work: Path
@@ -189,7 +146,7 @@ def toml_input(
 def toml_field(toml_input: Path) -> str:
     """A top-level field of `toml_input` that must not be an integer."""
     return {
-        ".rulepack.toml": "checks_dir",
+        ".rulepack.toml": "packs",
         "rulepack.lock": "sources",
         "packs.toml": "private",
     }[toml_input.name]

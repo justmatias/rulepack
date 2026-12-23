@@ -4,12 +4,13 @@ from pathlib import Path
 
 import pytest
 
-from tests import run_git
+from rulepack.hook.state import MAX_TRACKED_FILES
+from tests.helpers import point_origin_head_at, run_git
 
 from .helpers import QUIET
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_stop_reports_finding_when_changed_file_violates_rule(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -19,7 +20,7 @@ def test_stop_reports_finding_when_changed_file_violates_rule(
     assert "sample-error" in result.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_stop_is_silent_when_session_already_reported_findings(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -30,7 +31,7 @@ def test_stop_is_silent_when_session_already_reported_findings(
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
 
-@pytest.mark.usefixtures("violating_target")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_stop_is_silent_when_repository_has_no_config(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -61,6 +62,30 @@ def test_stop_scans_tracked_edit_when_default_base_is_missing(
     assert "sample-error" in result.stderr
 
 
+@pytest.mark.usefixtures("_commit_warning_on_origin_develop")
+def test_stop_compares_against_the_remote_default_branch_when_origin_head_is_set(
+    *,
+    lint_sandbox: Path,
+    violating_target: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    commit: Callable[..., None],
+) -> None:
+    warning_source = violating_target.read_text(encoding="utf-8")
+    violating_target.write_text("value = 1\n", encoding="utf-8")
+    commit(lint_sandbox, "fix warning on feature")
+    violating_target.write_text(warning_source, encoding="utf-8")
+    before = run_hook(repository=lint_sandbox, event="stop", session_id="before")
+    assert before.returncode == 2
+    assert "sample-warning" in before.stderr
+
+    point_origin_head_at(lint_sandbox, "develop")
+
+    result = run_hook(repository=lint_sandbox, event="stop", session_id="after")
+
+    assert (result.returncode, result.stdout, result.stderr) == QUIET
+
+
+@pytest.mark.usefixtures("_write_violating_target")
 def test_stop_reports_a_finding_again_when_it_returns_after_a_fix(
     *,
     lint_sandbox: Path,
@@ -107,7 +132,7 @@ def test_stop_is_silent_when_stop_hook_active_after_partial_fix(
     assert (continued.returncode, continued.stdout, continued.stderr) == QUIET
 
 
-def test_stop_reports_remaining_findings_when_a_fresh_turn_starts(
+def test_stop_reports_new_findings_when_a_fresh_turn_starts(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
@@ -119,7 +144,7 @@ def test_stop_reports_remaining_findings_when_a_fresh_turn_starts(
         session_id="one",
         stop_hook_active=False,
     )
-    two_finding_target.write_text("print(1)\n", encoding="utf-8")
+    two_finding_target.write_text("print(1)\nprint(2)\n", encoding="utf-8")
     continued = run_hook(
         repository=lint_sandbox,
         event="stop",
@@ -137,42 +162,53 @@ def test_stop_reports_remaining_findings_when_a_fresh_turn_starts(
     assert first.returncode == 2
     assert (continued.returncode, continued.stdout, continued.stderr) == QUIET
     assert fresh_turn.returncode == 2
-    assert "sample-warning" in fresh_turn.stderr
+    assert "target.py sample-warning:" in fresh_turn.stderr
+    assert "Line 2." in fresh_turn.stderr
+    assert "Line 1" not in fresh_turn.stderr
     assert "sample-error" not in fresh_turn.stderr
 
 
-def test_stop_is_silent_when_cursor_loop_count_is_positive_after_partial_fix(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    two_finding_target: Path,
+def test_stop_reports_omitted_and_new_findings_when_previous_report_was_bounded(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    first = run_hook(repository=lint_sandbox, event="stop", loop_count=0)
-    two_finding_target.write_text("print(1)\n", encoding="utf-8")
+    for index in range(25):
+        (lint_sandbox / f"file_{index:02}.py").write_text(
+            "print(1)\n", encoding="utf-8"
+        )
+    first = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+    assert "file_00.py" in first.stderr
+    assert "file_24.py" not in first.stderr
+    assert "omitted." in first.stderr
+    assert "`rulepack lint --json --changed`" in first.stderr
 
-    continued = run_hook(repository=lint_sandbox, event="stop", loop_count=1)
+    (lint_sandbox / "file_99.py").write_text("print(2)\n", encoding="utf-8")
+    second = run_hook(repository=lint_sandbox, event="stop", session_id="one")
 
-    assert first.returncode == 2
-    assert "sample-error" in first.stderr
-    assert (continued.returncode, continued.stdout, continued.stderr) == QUIET
+    assert second.returncode == 2
+    assert "file_00.py" not in second.stderr
+    assert "file_24.py" in second.stderr
+    assert "file_99.py" in second.stderr
 
 
-@pytest.mark.usefixtures("violating_target")
-def test_stop_reports_gemini_after_agent_findings_when_not_a_continuation(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    inactive_stop_flag: dict[str, object],
+def test_stop_advances_when_changed_files_exceed_session_capacity(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    result = run_hook(
-        repository=lint_sandbox,
-        event="stop",
-        hook_event_name="AfterAgent",
-        session_id="gemini-session",
-        prompt="Fix the lint issues.",
-        prompt_response="Done.",
-        **inactive_stop_flag,
-    )
+    for index in range(MAX_TRACKED_FILES + 1):
+        (lint_sandbox / f"file{index:03}.py").write_text("print(1)\n", encoding="utf-8")
+    first = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+    assert "file000.py" in first.stderr
+    assert "omitted." in first.stderr
 
-    assert result.returncode == 2
-    assert "sample-error" in result.stderr
+    second = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+    assert "file000.py" not in second.stderr
+    assert "sample-warning" in second.stderr
+
+
+def test_stop_stays_quiet_when_a_long_consecutive_run_was_reported(
+    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    (lint_sandbox / "target.py").write_text("print(1)\n" * 600, encoding="utf-8")
+    first = run_hook(repository=lint_sandbox, event="stop", session_id="long")
+    assert "Lines 1-600." in first.stderr
+    second = run_hook(repository=lint_sandbox, event="stop", session_id="long")
+    assert (second.returncode, second.stdout, second.stderr) == QUIET

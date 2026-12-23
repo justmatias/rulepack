@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 from pydantic import (
     BaseModel,
@@ -14,7 +14,10 @@ from pydantic import (
     model_validator,
 )
 
-Origin = Literal["default", "file", "flag"]
+from .project_paths import CHECKS_DIR_NAME
+
+Severity = Literal["error", "warning", "info", "hint"]
+SEVERITY_ORDER: tuple[Severity, ...] = get_args(Severity)
 
 
 class StrictModel(BaseModel):
@@ -23,33 +26,6 @@ class StrictModel(BaseModel):
 
 class ScanSettings(StrictModel):
     exclude: list[str] = []
-    extensions: list[str] | None = None
-
-
-class FixtureSettings(StrictModel):
-    invalid: list[Path] = Field(
-        default=[],
-        description=(
-            "Folders or files of code that must break the checks: every scan skips"
-            " them, and the `fixtures` lint step fails if they produce no findings."
-        ),
-    )
-
-
-class ChangedSettings(StrictModel):
-    base_ref: str = "origin/main"
-
-
-class SourceLintSettings(StrictModel):
-    require_examples: bool = Field(
-        default=False,
-        description="Require a valid and an invalid example for each packed check.",
-    )
-
-
-class HookSettings(StrictModel):
-    enabled: bool = True
-    timeout: float = Field(default=10.0, gt=0, allow_inf_nan=False)
 
 
 class GitSource(StrictModel):
@@ -123,7 +99,7 @@ class PackReference(StrictModel, frozen=True):
 
 class PackOverrides(StrictModel):
     disable: list[str] = []
-    severity: dict[str, Literal["error", "warning", "info", "hint"]] = {}
+    severity: dict[str, Severity] = {}
 
 
 class ProjectConfig(StrictModel):
@@ -133,18 +109,17 @@ class ProjectConfig(StrictModel):
     )
     sources: dict[str, PackSource] = {}
     pack_overrides: PackOverrides = PackOverrides()
-    checks_dir: Path = Field(
-        default=Path("lint"),
-        description=(
-            "The repo's own checks: `rules/`, `rule-tests/` and an optional"
-            " `sgconfig.yml`."
-        ),
-    )
     scan: ScanSettings = ScanSettings()
-    fixtures: FixtureSettings = FixtureSettings()
-    source_lint: SourceLintSettings = SourceLintSettings()
-    hooks: HookSettings = HookSettings()
-    changed: ChangedSettings = ChangedSettings()
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_removed_source_lint(cls, data: object) -> object:
+        if isinstance(data, dict) and "source_lint" in data:
+            raise ValueError(
+                "`[source_lint].require_examples` was removed; "
+                "`packs validate` always requires examples."
+            )
+        return data
 
 
 class ResolvedConfig(StrictModel):
@@ -155,6 +130,7 @@ class ResolvedConfig(StrictModel):
     file: Path | None
     lock_file: Path = Field(description="rulepack.lock, next to the config file.")
     values: ProjectConfig
-    origins: dict[str, Origin] = Field(
-        description="Where each setting came from, keyed by dotted setting name."
-    )
+
+    @property
+    def checks_dir(self) -> Path:
+        return self.root / CHECKS_DIR_NAME

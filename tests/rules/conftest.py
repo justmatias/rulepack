@@ -1,11 +1,17 @@
 from collections.abc import Callable
 from pathlib import Path
+from typing import NoReturn
 
 import pytest
 
-from rulepack.packs import sources
-from rulepack.rules import iter_local_checks, merged_sgconfig
+from rulepack.engine import ToolNotFoundError
+from rulepack.packs import PackCheck
+from rulepack.packs.catalog import discovery
+from rulepack.rules import merged_sgconfig
 from rulepack.sgconfig import Sgconfig
+from rulepack.verify import source_packs
+
+from .helpers import build_rule_document
 
 
 @pytest.fixture(params=["consumer", "source"])
@@ -25,11 +31,6 @@ def _write_sgconfig_without_test_directory(
     sgconfig_without_test_directory.write_text(
         "ruleDirs: []\ntestConfigs: [{}]\n", encoding="utf-8"
     )
-
-
-@pytest.fixture(params=["added.py", "before\u2028after.py"])
-def staged_filename(request: pytest.FixtureRequest) -> str:
-    return request.param
 
 
 @pytest.fixture(
@@ -52,12 +53,6 @@ def _break_pack_rule_tests(source_work: Path) -> None:
     test.write_text("id: [unclosed\n", encoding="utf-8")
 
 
-@pytest.fixture
-def _write_pack_rule_test_as_a_list(source_work: Path) -> None:
-    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
-    test.write_text("- id: sample-error\n", encoding="utf-8")
-
-
 @pytest.fixture(params=[("on", "on"), ('"0123"', "0123"), ('"false"', "false")])
 def scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
     yaml_id, check_id = request.param
@@ -74,22 +69,12 @@ def scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
     return check_id
 
 
-@pytest.fixture
-def _move_source_checks_to_custom_folder(source_work: Path) -> None:
-    (source_work / "lint").rename(source_work / "custom")
-    (source_work / ".rulepack.toml").write_text(
-        'checks_dir = "custom"\n', encoding="utf-8"
-    )
-
-
 @pytest.fixture(
     params=[
         ("packs.toml", "[packs\n", "packs.toml"),
-        (".rulepack.toml", "checks_dir = 1\n", "invalid checks_dir path"),
-        (".rulepack.toml", 'checks_dir = "missing"\n', "no checks at"),
         ("lint/sgconfig.yml", "ruleDirs: 1\n", "sgconfig.yml"),
     ],
-    ids=["manifest", "checks-dir", "missing-checks-dir", "sgconfig"],
+    ids=["manifest", "sgconfig"],
 )
 def broken_source_message(request: pytest.FixtureRequest, source_work: Path) -> str:
     """Break one source file; return the text its error must contain."""
@@ -140,10 +125,16 @@ def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
 
 
 @pytest.fixture
-def _write_user_rules(tmp_path: Path, source_work: Path) -> None:
+def user_home(tmp_path: Path) -> Path:
+    """An isolated home directory, so `find_user_rules` finds only fixture rules."""
+    return tmp_path / "home"
+
+
+@pytest.fixture
+def _write_user_rules(user_home: Path, source_work: Path) -> None:
     """A personal rule and one that reuses the pack's sample-error id."""
-    directory = tmp_path / "user-rules"
-    directory.mkdir()
+    directory = user_home / ".config" / "rulepack" / "lint" / "rules"
+    directory.mkdir(parents=True)
     pack_check = (source_work / "lint" / "rules" / "sample-error.yml").read_text(
         encoding="utf-8"
     )
@@ -159,10 +150,22 @@ def _write_user_rules(tmp_path: Path, source_work: Path) -> None:
 
 @pytest.fixture
 def user_rules(
-    tmp_path: Path,
+    user_home: Path,
     _write_user_rules: None,  # pylint: disable=unused-argument  # the rules exist first
 ) -> Path:
-    return tmp_path / "user-rules"
+    return user_home / ".config" / "rulepack" / "lint" / "rules"
+
+
+@pytest.fixture
+def _point_home_at_user_rules(
+    *,
+    user_rules: Path,  # pylint: disable=unused-argument  # the rules exist first
+    user_home: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Make `find_user_rules` discover the fixture rules from `--personal-rules`."""
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, str(user_home))
 
 
 @pytest.fixture
@@ -235,11 +238,111 @@ def read_rules(
     """Reads the rule folder the way one of rulepack's rule readers does."""
     rules = invalid_rule_path.parent
     readers = {
-        "project": lambda: list(iter_local_checks(Sgconfig(rule_directories=[rules]))),
-        "pack": lambda: sources.discover_source_checks(tmp_path),
-        "pack-test": lambda: merged_sgconfig.read_pack_test_cases(
-            invalid_rule_path, {"example"}
+        "project": lambda: list(
+            Sgconfig(rule_directories=[rules]).iter_rule_documents()
+        ),
+        "pack": lambda: discovery.discover_source_checks(tmp_path),
+        "pack-test": lambda: list(
+            source_packs.iter_pack_test_documents_by_file(
+                {rules: {"example"}}, source_root=tmp_path
+            )
         ),
         "user": lambda: merged_sgconfig.read_user_checks(rules),
     }
     return readers[request.param]
+
+
+@pytest.fixture
+def pack_checks() -> Callable[..., dict[str, PackCheck]]:
+    """Builds pack checks with the given IDs, all from one source."""
+
+    def build(*check_ids: str) -> dict[str, PackCheck]:
+        return {
+            check_id: PackCheck(
+                pack="team/core",
+                document=build_rule_document(check_id),
+                commit=None,
+            )
+            for check_id in check_ids
+        }
+
+    return build
+
+
+@pytest.fixture(
+    params=[
+        (set(), [], [["personal"]]),
+        ({"personal"}, [], []),
+        (set(), ["pack-check"], [["pack-check", "personal"]]),
+        ({"pack-check"}, ["pack-check"], [["personal"]]),
+    ],
+    ids=["pack-wins", "project-wins", "disabled-pack-yields", "project-beats-all"],
+)
+def personal_rule_precedence(
+    request: pytest.FixtureRequest,
+) -> tuple[set[str], list[str], list[list[str]]]:
+    """Loaded project IDs, disabled pack IDs, and the personal rule IDs that run."""
+    return request.param
+
+
+@pytest.fixture
+def standalone_sgconfig(path_consumer: Path) -> Path:
+    """The consumer's own sgconfig, with no packs selected."""
+    config = path_consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace('["team/python-core"]', "[]"),
+        encoding="utf-8",
+    )
+    checks = path_consumer / "lint"
+    (checks / "rules").mkdir(parents=True)
+    path = checks / "sgconfig.yml"
+    path.write_text("ruleDirs: [rules]\n", encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def inspection_root(tmp_path: Path) -> Path:
+    """A project whose JavaScript rule also reaches HTML and globbed .mdc files."""
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "no-debugger.yml").write_text(
+        "id: no-debugger\nlanguage: JavaScript\nseverity: error\n"
+        "rule: {pattern: debugger}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "sgconfig.yml").write_text(
+        'ruleDirs: [rules]\nlanguageGlobs: {javascript: ["*.mdc"]}\n',
+        encoding="utf-8",
+    )
+    for name, text in {
+        "app.js": "debugger\n",
+        "notes.md": "# notes\n",
+        "page.html": "<script>debugger</script>\n",
+        "rule.mdc": "debugger\n",
+    }.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+@pytest.fixture
+def inspection_files(inspection_root: Path) -> list[Path]:
+    return [
+        inspection_root / name
+        for name in ("app.js", "notes.md", "page.html", "rule.mdc")
+    ]
+
+
+@pytest.fixture
+def _remove_ast_grep(monkeypatch: pytest.MonkeyPatch) -> None:
+    def raise_not_found(name: str) -> str:
+        raise ToolNotFoundError(f"{name} not found")
+
+    monkeypatch.setattr("rulepack.engine.inspection.find_tool", raise_not_found)
+
+
+@pytest.fixture
+def _fail_ast_grep_launch(monkeypatch: pytest.MonkeyPatch) -> None:
+    def raise_launch_error(*, command: list[str], root: Path) -> NoReturn:
+        raise OSError("[WinError 206] The filename or extension is too long")
+
+    monkeypatch.setattr("rulepack.engine.inspection.run_tool", raise_launch_error)

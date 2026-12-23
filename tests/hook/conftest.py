@@ -1,6 +1,222 @@
+import math
+import os
+import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
+from polyfactory.factories.pydantic_factory import ModelFactory
+from polyfactory.fields import PostGenerated
+from polyfactory.pytest_plugin import register_fixture
+
+from rulepack.config import Severity
+from rulepack.engine import Finding
+from rulepack.hook import HookRunner, ReconciledFindings, SessionState
+from rulepack.hook.attribution import ChangedLines
+from rulepack.hook.state import (
+    MAX_DISPLAY_GROUPS_PER_FILE,
+    MAX_TRACKED_FILES,
+    STATE_FILE_PREFIX,
+)
+from tests.conftest import FindingFactory
+
+
+@pytest.fixture(params=["src/edited.py", r"src\edited.py"])
+def observed_path(request: pytest.FixtureRequest) -> str:
+    return str(request.param)
+
+
+@register_fixture
+class PrintFindingFactory(FindingFactory):
+    """A single-line no-print warning on line 1, columns 1 to 9."""
+
+    line = 1
+    column = 1
+    end_line = PostGenerated(lambda _name, values: values["line"])
+    end_column = 9
+    rule = "no-print"
+    message = "Use logging instead of print."
+    note = None
+
+
+@register_fixture
+class SessionStateFactory(ModelFactory[SessionState]):
+    pass
+
+
+@pytest.fixture
+def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
+    state = SessionState()
+
+    def run(
+        *,
+        findings: list[Finding],
+        files: set[str] | None = None,
+    ) -> ReconciledFindings:
+        nonlocal state
+        result = state.reconcile(
+            root=tmp_path,
+            findings=findings,
+            scanned_files=files,
+        )
+        state = result.state
+        return result
+
+    return run
+
+
+@pytest.fixture
+def three_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
+    return [
+        finding_factory.build(line=1, rule="rule-a", message="A"),
+        finding_factory.build(line=2, rule="rule-b", message="B"),
+        finding_factory.build(line=3, rule="rule-c", message="C"),
+    ]
+
+
+@pytest.fixture
+def base_finding(finding_factory: type[FindingFactory]) -> Finding:
+    return finding_factory.build(line=1)
+
+
+@pytest.fixture
+def two_file_findings(
+    finding_factory: type[FindingFactory],
+) -> tuple[Finding, Finding]:
+    return (
+        finding_factory.build(file="a.py", rule="rule-a", message="A"),
+        finding_factory.build(file="b.py", rule="rule-b", message="B"),
+    )
+
+
+@pytest.fixture
+def excess_file_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
+    return [
+        finding_factory.build(file="big.py", line=index, rule=f"r-{index:04d}")
+        for index in range(MAX_DISPLAY_GROUPS_PER_FILE + 10)
+    ]
+
+
+@pytest.fixture
+def excess_session_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
+    return [
+        finding_factory.build(file=f"f-{index:04d}.py", line=1)
+        for index in range(MAX_TRACKED_FILES + 5)
+    ]
+
+
+@pytest.fixture
+def repo_root(tmp_path: Path) -> Path:
+    root = tmp_path / "repo"
+    root.mkdir()
+    return root
+
+
+@pytest.fixture
+def tracked_file(fresh_repository: Path, commit: Callable[..., None]) -> Path:
+    """Commit tracked.py with three single-line assignments."""
+    tracked = fresh_repository / "tracked.py"
+    tracked.write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
+    commit(fresh_repository, "tracked")
+    return tracked
+
+
+@pytest.fixture
+def ignored_file(fresh_repository: Path, commit: Callable[..., None]) -> Path:
+    """Write scratch/notes.py under a committed `.gitignore` entry for scratch/."""
+    (fresh_repository / ".gitignore").write_text("scratch/\n", encoding="utf-8")
+    commit(fresh_repository, "ignore scratch")
+    ignored = fresh_repository / "scratch" / "notes.py"
+    ignored.parent.mkdir()
+    ignored.write_text("x = 1\n", encoding="utf-8")
+    return ignored
+
+
+@pytest.fixture
+def changed_lines() -> ChangedLines:
+    return ChangedLines(
+        available=True,
+        untracked={"new.py"},
+        ranges={"edited.py": [(10, 12)]},
+    )
+
+
+@pytest.fixture(
+    params=[
+        {"file": "new.py", "line": 5},
+        {"file": "edited.py", "line": 9, "end_line": 10},
+    ],
+    ids=["untracked", "overlapping"],
+)
+def attributable_finding(
+    request: pytest.FixtureRequest, finding_factory: type[FindingFactory]
+) -> Finding:
+    return finding_factory.build(**request.param)
+
+
+@pytest.fixture(
+    params=[
+        {"file": "edited.py", "line": 1, "end_line": 5},
+        {"file": "other.py", "line": 1},
+    ],
+    ids=["untouched-lines", "unchanged-file"],
+)
+def unattributable_finding(
+    request: pytest.FixtureRequest, finding_factory: type[FindingFactory]
+) -> Finding:
+    return finding_factory.build(**request.param)
+
+
+@pytest.fixture(params=[0, 1], ids=["diff", "ls-files"])
+def _fail_git_command(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Make the n-th git call, counted from zero, exit with status 1."""
+    succeeded = [subprocess.CompletedProcess(["git"], 0, b"", b"")] * request.param
+    calls = iter([*succeeded, subprocess.CompletedProcess(["git"], 1, b"", b"err")])
+
+    def return_next_result(
+        *_args: object, **_kwargs: object
+    ) -> subprocess.CompletedProcess[bytes]:
+        return next(calls)
+
+    monkeypatch.setattr(subprocess, "run", return_next_result)
+
+
+@pytest.fixture
+def git_process() -> Mock:
+    return Mock(return_value=subprocess.CompletedProcess(["git"], 0, b"", b""))
+
+
+@pytest.fixture
+def _expire_attribution_deadline(
+    monkeypatch: pytest.MonkeyPatch, git_process: Mock
+) -> None:
+    clock = iter((100.0, 101.0))
+    monkeypatch.setattr("rulepack.hook.attribution.monotonic", lambda: next(clock))
+    monkeypatch.setattr(subprocess, "run", git_process)
+
+
+@pytest.fixture
+def _time_out_git(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every git call exceed its timeout."""
+
+    def raise_timeout(*_args: object, **_kwargs: object) -> object:
+        raise subprocess.TimeoutExpired(["git"], 0.1)
+
+    monkeypatch.setattr(subprocess, "run", raise_timeout)
+
+
+@pytest.fixture
+def stale_state_files(tmp_path: Path) -> list[Path]:
+    created: list[Path] = []
+    for index in range(5):
+        candidate = tmp_path / f"{STATE_FILE_PREFIX}{index}.json"
+        candidate.write_text("{}", encoding="utf-8")
+        os.utime(candidate, (1000 + index, 1000 + index))
+        created.append(candidate)
+    return created
 
 
 @pytest.fixture
@@ -32,3 +248,36 @@ def non_continuation_payload(request: pytest.FixtureRequest) -> dict[str, object
 )
 def continuation_payload(request: pytest.FixtureRequest) -> dict[str, object]:
     return request.param
+
+
+@pytest.fixture(params=[("error", 1), ("warning", 2), ("info", 3), ("hint", 4)])
+def severity_threshold_case(request: pytest.FixtureRequest) -> tuple[Severity, int]:
+    return request.param
+
+
+@pytest.fixture(
+    params=[
+        {"error": "write failed"},
+        {"result": None},
+        {"toolCall": {"name": "read_file", "args": {"Path": "sample.py"}}},
+        {"toolCall": None},
+        {"toolCall": {"name": "write_file", "args": {"Path": 42}}},
+    ]
+)
+def ignored_edit(request: pytest.FixtureRequest) -> dict[str, object]:
+    return request.param
+
+
+@pytest.fixture(params=[{"hookEventName": "Stop"}, {"hookEventName": "PostInvocation"}])
+def invalid_stop(request: pytest.FixtureRequest) -> dict[str, object]:
+    return request.param
+
+
+@pytest.fixture
+def _remove_hook_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("rulepack.hook.runner.HOOK_TIMEOUT", math.inf)
+
+
+@pytest.fixture
+def post_edit_runner() -> HookRunner:
+    return HookRunner(event="post-edit", started=0.0)

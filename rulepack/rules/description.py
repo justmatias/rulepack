@@ -5,7 +5,7 @@ import yaml
 from rulepack.config import ConfigError, ResolvedConfig, StrictModel
 
 from .inspection import inspect_rule_severities
-from .merged_sgconfig import apply_pack_severity, open_lint_sgconfig
+from .merged_sgconfig import open_lint_sgconfig
 
 SKIPPED_DURING_DISCOVERY = "skipped during ast-grep rule discovery"
 
@@ -20,7 +20,7 @@ class RuleDescription(StrictModel):
 
 def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
     try:
-        with open_lint_sgconfig(config=config, include_tests=False) as opened:
+        with open_lint_sgconfig(config=config) as opened:
             severities = (
                 inspect_rule_severities(sgconfig=opened.path, root=config.root)
                 if opened.path
@@ -28,8 +28,7 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
             )
     except (OSError, yaml.YAMLError) as error:
         raise ConfigError(str(error)) from error
-    selection = opened.pack_selection
-    overrides = config.values.pack_overrides
+    selection = opened.selection
     rules = [
         describe_rule(
             check_id=document.id,
@@ -46,7 +45,7 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
     rules.extend(
         describe_rule(
             check_id=check_id,
-            severity=apply_pack_severity(check.document, overrides).get("severity"),
+            severity=selection.build_pack_check_body(check_id).get("severity"),
             origin=check.pack,
             commit=check.commit,
             reason=selection.exclusions.get(check_id),

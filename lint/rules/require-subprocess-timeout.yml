@@ -1,0 +1,21 @@
+id: require-subprocess-timeout
+language: python
+severity: error
+message: Pass an explicit timeout to subprocess.run so external commands cannot hang indefinitely.
+note: |
+  A subprocess call without a timeout can block indefinitely and ignores any
+  active operation deadline. Pass timeout= explicitly on every subprocess.run
+  call.
+ignores:
+  - "**/tests/**"
+  - "**/test_*.py"
+rule:
+  pattern: subprocess.run($$$ARGS)
+  not:
+    has:
+      kind: argument_list
+      has:
+        kind: keyword_argument
+        has:
+          field: name
+          regex: ^timeout$

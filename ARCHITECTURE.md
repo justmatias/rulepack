@@ -1,0 +1,160 @@
+# Rulepack architecture
+
+## Where does a change belong?
+
+| If you want to change… | Start here |
+| --- | --- |
+| A command, flag or how results print | [cli](rulepack/cli/) |
+| Project discovery, TOML settings or path resolution | [config](rulepack/config/) |
+| Which packs a project selects and which commits supply them | [packs](rulepack/packs/) |
+| Which checks ast-grep sees after combining sources | [rules](rulepack/rules/) |
+| How ast-grep YAML, rule documents and `sgconfig.yml` are read | [sgconfig](rulepack/sgconfig.py) |
+| Which files to scan and whether findings fail lint | [lint](rulepack/lint/) |
+| How to run ast-grep or decode its output | [engine](rulepack/engine/) |
+| How to validate a pack source | [verify](rulepack/verify/) |
+| Project setup or agent feedback | [init](rulepack/init/) or [hook](rulepack/hook/) |
+
+For a new command, add a module to [cli/commands](rulepack/cli/commands/) and
+register its typed handler or subapp in the [root app](rulepack/cli/application.py).
+Typer owns command registration, input parsing, help and usage errors.
+Flags and output shared by several commands live in [cli](rulepack/cli/).
+The console entry point calls `rulepack.cli:main`.
+
+The CLI is a boundary, not a feature. CLI handlers translate typed arguments
+into domain values — reusing the feature packages' Pydantic validation, such
+as `PackReference.parse` and `SourceArgument.parse` — and render results.
+Typer contexts, Typer exit exceptions, Rich renderables and console writes
+belong to the CLI layer. Feature APIs accept ordinary Python or Pydantic
+values and return domain results or raise domain errors. The
+[import-linter contracts](pyproject.toml#L57) keep it that way: features and
+the shared modules (`rulepack.errors`, `rulepack.sgconfig`) cannot import
+`rulepack.cli`, `typer` or `rich`, directly or indirectly.
+
+Import another package through its `__init__.py` exports. Dependencies run
+from CLI to features. For example, lint asks rules for a configuration, and the rules package loads packs. Each dependency
+points one way. Config stays independent of features and the engine. The
+engine can depend only on [utils](rulepack/utils/) within Rulepack.
+[sgconfig](rulepack/sgconfig.py) is a single module at the package root because
+packs, rules and verify all read ast-grep files through it. It can depend only
+on config and utils, so any feature package can import it without a cycle.
+See the [import-linter contracts](pyproject.toml#L49) for the exact boundaries.
+
+## Follow one lint run
+
+From this checkout, after [setup](.github/CONTRIBUTING.md#set-up), run
+
+```bash
+uv run rulepack lint --json rulepack/cli/application.py
+```
+
+1. [The lint command](rulepack/cli/commands/lint.py) parses the flags, calls
+   [resolve_config](rulepack/config/resolve.py) and builds a `LintRun` with
+   [select_scan](rulepack/lint/selection/files.py), which keeps requested paths
+   that exist and are not excluded. An empty selection skips the scan. Omitting
+   file selection entirely requests a full scan.
+2. [run_lint_scan](rulepack/lint/scan/run.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
+   The rules package loads the selected packs and reads the local and personal checks.
+   [RuleSelection.select](rulepack/rules/selection.py) decides which of them run: a project
+   check that ast-grep loads replaces a pack check with its ID, and a personal rule
+   runs only when no running check has its ID. Targeted scans then keep only files
+   that ast-grep's `--inspect entity` output says a rule applies to. The rule files are rendered
+   from that one selection. The configuration can reuse a standalone project
+   configuration or keep a generated one alive in a temporary directory for the
+   duration of the scan.
+   With a [SARIF destination](rulepack/lint/scan/sarif.py), it first refuses one that would replace or add
+   to a lint input and removes the previous report, so a failed or
+   interrupted scan leaves none to upload.
+3. `run_scan_step` asks the engine to run ast-grep with streaming JSON.
+   The [parser](rulepack/engine/findings.py) returns findings or an engine
+   error. [judge_scan](rulepack/lint/scan/verdict.py) returns a failed
+   step if there is an error or even one finding, regardless of severity.
+4. [report_results](rulepack/cli/report.py) writes the step under `scan` on
+   stdout. A clean scan has `ok: true`, `skipped: null` and `findings: []`.
+   The command returns 0 for success, 1 for a failed step and 2 for errors
+   such as invalid configuration.
+
+Lint's [selection](rulepack/lint/selection/) subpackage owns Git and the
+files a scan reads. Its [scan](rulepack/lint/scan/) subpackage runs ast-grep
+on that selection, and an import contract keeps the dependency one-way.
+[Lint's models](rulepack/lint/models.py) hold the step result and output
+formats that the CLI and hooks read.
+
+[Pack validation](rulepack/verify/source_packs.py) reads the local manifest directly.
+It reads local test documents only when example coverage is required.
+
+## How packs reach the scan
+
+[load_packs](rulepack/packs/loading.py) groups selections by source. Local
+sources use their directories directly. For Git sources, the
+[lock](rulepack/packs/sources/lock.py) records the pinned commit for a configured
+source. [Fetch](rulepack/packs/sources/fetch.py) supplies that commit from the cache
+or fetches it on a miss. A cold cache never means choosing a newer revision.
+Lock, update, preview, pack addition and [upgrade](rulepack/packs/upgrade.py)
+all resolve and validate proposed locks through
+[plan_source_lock](rulepack/packs/planning.py) before writing. Update previews compare all refreshed
+sources and report removals. Upgrades compare only the plan's changed pins.
+
+Once a source is available, the packs package reads its catalog and builds the selected
+packs. Keep validation in [`SourceCatalog.build_packs`](rulepack/packs/catalog/building.py) so normal loading, proposed-lock
+validation, previous-pin diffs and
+[source checks](rulepack/verify/source_packs.py) enforce the same rules.
+
+## Follow an init run
+
+1. [The init command](rulepack/cli/commands/init.py) builds an
+   [InitPlan](rulepack/init.py). A new layout includes a config and,
+   with `--local-checks`, a placeholder in `lint/rules/`.
+2. The CLI shows the plan and stops on a dry run, no changes or a declined prompt.
+3. `InitPlan.apply` writes the planned files atomically. Selecting packs and
+   locking sources is `rulepack packs add`. Lint is a separate command.
+
+## Follow an agent hook
+
+1. The [CLI](rulepack/cli/commands/hook.py) starts the clock, parses arguments and passes
+   stdin to [select_harness](rulepack/hook/harnesses/). The adapter normalizes
+   the working directory, edited paths, session identity and continuation flag
+   into a `HookInput`. Each [provider](rulepack/hook/harnesses/providers/) has its own
+   module. Claude Code and Codex inherit the same
+   response from `Harness` because their stop payloads can be indistinguishable.
+   Cursor reports through `additional_context` after a tool and
+   `followup_message` on stop, and uses `conversation_id` when `session_id`
+   is absent. It skips the scan on `afterFileEdit`, whose response the agent
+   never reads, and leaves the findings to stop.
+2. [HookRunner.scan](rulepack/hook/runner.py) yields one scan per edited project
+   or scans changed files on a fresh stop. Each timeout counts from the same
+   start. The CLI keeps completed scans if a later one fails.
+3. `HookRunner.report` chooses the budget and recovery command.
+   [HookSession.report](rulepack/hook/session.py) takes one lock across tracked
+   projects using the earliest deadline. Each session prepares new occurrences
+   using [history matching](rulepack/hook/state.py) and [severity policy](rulepack/hook/policy.py).
+   The lock and histories live in the user's cache folder, never in the shared
+   temp directory, where one account's lock would block another's.
+4. [FindingsFormatter.format](rulepack/hook/format.py) fits errors, grouped
+   locations and optional notes into one report. Each prepared delivery uses
+   the omitted occurrences to exclude unseen findings before saving history
+   atomically under the lock. The CLI hands the lines to the adapter's `write`.
+
+`rulepack hook doctor` runs no hook. [Discovery](rulepack/hook/discovery.py)
+reads each harness's project and user hook files into registrations, and
+[diagnose_hooks](rulepack/hook/doctor.py) checks them statically.
+
+### Verification boundary
+
+[Sanitized CLI cases](tests/cli/hook/test_harnesses.py) replay representative
+payloads and check process output, history and continuation suppression.
+They are synthetic examples. Cursor cases use the post-tool and stop fields
+Cursor 3.34.23 reads.
+
+## Tests and compatibility
+
+Mirror the owning package under [tests](tests/). Test a verdict in
+[tests/lint](tests/lint/), argument handling in [tests/cli](tests/cli/) and
+installed behavior in [tests/wheel](tests/wheel/). Check the package fixtures
+and [shared fixtures](tests/conftest.py) before adding setup.
+
+Consumers depend on command names, flags, exit codes, output formats and
+the files they commit, including project TOML, pack manifests and locks.
+For example, the [hook runner](rulepack/hook/runner.py) reads lint JSON back
+into step results. When changing serialization, test what that reader receives.
+Update the [user guides](website/src/content/docs/) alongside command, flag
+or configuration changes.

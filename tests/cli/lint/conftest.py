@@ -6,29 +6,28 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pydantic import TypeAdapter
 
-from rulepack.engine import INVALID_STREAM_MESSAGE, Finding
-from rulepack.lint import StepResult
-from tests import run_git
+from rulepack.engine import INVALID_STREAM_MESSAGE
+from tests.helpers import run_git
+
+
+@pytest.fixture
+def _set_ascii_terminal_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PYTHONIOENCODING", "ascii")
 
 
 @pytest.fixture(
     params=[
         ((), True, ["local.py"]),
         (("--changed",), True, ["local.py"]),
-        (("--changed", "--staged"), True, ["local.py"]),
-        (("--files", "../b/other.py"), True, [str(Path("../b/other.py"))]),
+        (("../b/other.py",), True, [str(Path("../b/other.py"))]),
         (("--changed",), False, []),
-        (("--changed", "--staged"), False, []),
     ],
     ids=[
         "full",
         "changed",
-        "staged",
         "explicit-sibling",
         "changed-sibling-only",
-        "staged-sibling-only",
     ],
 )
 def nested_scan_case(
@@ -43,8 +42,8 @@ def sample_warning_file(sample_repository: Path) -> Path:
 
 
 @pytest.fixture(
-    params=[(), ("--staged",), ("--base-ref", "HEAD~1")],
-    ids=["changed", "staged", "committed"],
+    params=[(), ("--base-ref", "HEAD~1")],
+    ids=["changed", "committed"],
 )
 def scan_type_change(
     *,
@@ -66,29 +65,6 @@ def scan_type_change(
 @pytest.fixture(params=[(), ("--changed",)], ids=["full", "changed"])
 def scan_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
     return request.param
-
-
-@pytest.fixture
-def scan_print_target(
-    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> Callable[[str], Finding]:
-    """Scan a file whose one print() call matches sample-warning, with a JSON flag."""
-    (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
-
-    def scan(json_flag: str) -> Finding:
-        completed = run_rulepack(
-            "lint",
-            json_flag,
-            "--files",
-            "target.py",
-            working_directory=lint_sandbox,
-        )
-        assert completed.returncode == 1
-        report = TypeAdapter(dict[str, StepResult]).validate_json(completed.stdout)
-        [finding] = report["scan"].findings
-        return finding
-
-    return scan
 
 
 @pytest.fixture
@@ -150,24 +126,11 @@ def _stub_failed_json_scan(
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: completed)
 
 
-@pytest.fixture
-def run_detailed_lint(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
-) -> Callable[..., tuple[int, dict[str, Any]]]:
-    def run(*arguments: str) -> tuple[int, dict[str, Any]]:
-        completed = run_rulepack(
-            "lint", "--json-details", *arguments, working_directory=lint_sandbox
-        )
-        return completed.returncode, json.loads(completed.stdout)
-
-    return run
-
-
 @pytest.fixture(
     params=[
         (),
         ("--changed", "--base-ref", "main"),
-        ("--files", "example.js", "./--help"),
+        ("example.js", "./--help"),
     ],
     ids=["full", "changed", "files"],
 )
@@ -177,15 +140,16 @@ def scan_mode_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
 
 
 @pytest.fixture
-def _declare_root_fixture(
+def _exclude_root_file(
     *,
     lint_sandbox: Path,
     sample_error_file: Path,
-    declare_invalid_fixture: Callable[[str], None],
 ) -> None:
     """A fixture at the root that shares its name with a file under invalid/."""
     shutil.copy(sample_error_file, lint_sandbox / sample_error_file.name)
-    declare_invalid_fixture(sample_error_file.name)
+    (lint_sandbox / ".rulepack.toml").write_text(
+        f'scan.exclude = ["/{sample_error_file.name}"]\n', encoding="utf-8"
+    )
 
 
 @pytest.fixture(
@@ -212,48 +176,6 @@ def _write_malformed_checks_dir_sgconfig(
     (lint_sandbox / "lint" / "sgconfig.yml").write_text(
         f"{request.param}\n", encoding="utf-8"
     )
-
-
-@pytest.fixture(
-    params=[("test", "--only", "rules"), ("lint",), ("test", "--only", "fixtures")],
-    ids=["rules", "scan", "fixtures"],
-)
-def ast_grep_command(request: pytest.FixtureRequest) -> tuple[str, ...]:
-    """A rulepack command that runs ast-grep with the merged sgconfig."""
-    command: tuple[str, ...] = request.param
-    return command
-
-
-@pytest.fixture
-def sarif_path(lint_sandbox: Path) -> Path:
-    return lint_sandbox / "reports" / "lint.sarif"
-
-
-@pytest.fixture
-def run_sarif_lint(
-    *,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-    lint_sandbox: Path,
-    sarif_path: Path,
-) -> Callable[..., subprocess.CompletedProcess[str]]:
-    """Run the scan step, writing its SARIF report to sarif_path."""
-
-    def run(*arguments: str) -> subprocess.CompletedProcess[str]:
-        return run_rulepack(
-            "lint",
-            "--sarif",
-            str(sarif_path),
-            *arguments,
-            working_directory=lint_sandbox,
-        )
-
-    return run
-
-
-@pytest.fixture(params=["--json", "--json-details"])
-def json_flag(request: pytest.FixtureRequest) -> str:
-    flag: str = request.param
-    return flag
 
 
 @pytest.fixture(params=["hint", "info", "warning", "error"])
@@ -287,20 +209,3 @@ def non_ascii_finding_locations(
         ("sample-warning", "valid/módulo/wärning.py", 2),
         ("sample-warning", "valid/módulo/ünïcode.py", 1),
     ]
-
-
-@pytest.fixture
-def _write_stale_sarif_report(sarif_path: Path) -> None:
-    sarif_path.parent.mkdir()
-    sarif_path.write_text("stale", encoding="utf-8")
-
-
-@pytest.fixture
-def _stage_warning_then_clean_working_copy(
-    lint_sandbox: Path, sample_warning_file: Path
-) -> None:
-    """Stage a file with a warning, then remove the warning from the working copy."""
-    target = lint_sandbox / "valid" / "staged.py"
-    shutil.copy(sample_warning_file, target)
-    run_git(lint_sandbox, "add", "valid/staged.py")
-    target.write_text("x = 1\n", encoding="utf-8")

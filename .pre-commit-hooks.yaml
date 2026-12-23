@@ -4,13 +4,6 @@
 - id: rulepack-lint
   name: rulepack lint (ast-grep scan of the staged files)
   description: Scan the staged files with the repo's ast-grep rules; warnings fail too.
-  entry: rulepack lint --files
+  entry: rulepack lint
+  args: ["--"]
   language: python
-
-- id: rulepack-rules
-  name: rulepack rules (rulepack test)
-  description: Test the checks when a rule, its test, the config or the lock changes.
-  entry: rulepack test
-  language: python
-  pass_filenames: false
-  files: (\.ya?ml|\.toml|(^|/)rulepack\.lock)$
