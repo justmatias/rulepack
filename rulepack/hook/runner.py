@@ -116,12 +116,14 @@ class HookRunner(BaseModel):
             raise subprocess.TimeoutExpired("rulepack lint", HOOK_TIMEOUT)
         with apply_deadline(deadline):
             selection = select_scan(
-                config=config, files=files, changed=files is None, base_ref=None
+                config=config, files=files, changed=files is None, uncommitted=True
             )
             run = LintRun(config=config, selection=selection, output=OutputFormat.JSON)
-            scan = run_lint_scan(run, user_rules=find_user_rules())
+            result = run_lint_scan(run, user_rules=find_user_rules())
+        scan = result.step
         scanned_files = {
-            normalize_file_key(path, root=config.root) for path in selection.files or []
+            normalize_file_key(path, root=config.root)
+            for path in result.selection.files or []
         }
         can_process_scan = not scan.skipped and not scan.has_engine_error()
         if can_process_scan and scan.findings:

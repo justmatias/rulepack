@@ -36,6 +36,27 @@ def incomplete_trace(request: pytest.FixtureRequest) -> str:
     return request.param
 
 
+@pytest.fixture(
+    params=[
+        (
+            (
+                "sg: entity|file|a.py: language=Python,appliedRuleCount=1\n"
+                "sg: entity|file|b.js: language=JavaScript,appliedRuleCount=0\n"
+                "sg: summary|file: scannedFileCount=2,skippedFileCount=0\n"
+            ),
+            {Path("a.py")},
+        ),
+        ("", None),
+    ],
+    ids=["traced", "no-trace"],
+)
+def inspection_trace_case(
+    request: pytest.FixtureRequest,
+) -> tuple[str, set[Path] | None]:
+    """A scan's trace and the applicable files it names, None when it names none."""
+    return request.param
+
+
 @pytest.fixture
 def long_file_selection() -> list[str]:
     return ["a" * 10_000, "b" * 10_000, "c" * 10_000]

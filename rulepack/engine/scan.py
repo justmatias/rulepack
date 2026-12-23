@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from .findings import accepts_scan_exit, parse_json_stream
 from .inspection import parse_file_inspection, strip_inspect_lines
-from .outcome import ScanOutcome, TextScanResult
+from .outcome import EngineError, InspectedScan, ScanOutcome, TextScanResult
 from .process import find_tool, run_tool
 
 # Windows fails a process launch past ~32k command-line characters (WinError 206).
@@ -98,8 +98,8 @@ class AstGrepScan(BaseModel):
     def run_json(self) -> ScanOutcome:
         return parse_json_stream(self._run(output="json"))
 
-    def run_json_inspected(self) -> ScanOutcome | None:
-        """The findings, or None when no rule applies to any of the files."""
+    def run_json_inspected(self) -> InspectedScan:
+        """The findings, and the files that at least one rule applies to."""
         completed = self._run(output="json", inspect=True)
         outcome = parse_json_stream(
             subprocess.CompletedProcess(
@@ -109,6 +109,9 @@ class AstGrepScan(BaseModel):
                 stderr=strip_inspect_lines(completed.stderr),
             )
         )
-        if outcome == [] and parse_file_inspection(completed) == set():
-            return None
-        return outcome
+        if isinstance(outcome, EngineError):
+            return InspectedScan(outcome=outcome, files=None)
+        files = parse_file_inspection(completed)
+        return InspectedScan(
+            outcome=outcome, files=None if isinstance(files, EngineError) else files
+        )

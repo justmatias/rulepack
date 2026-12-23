@@ -12,7 +12,7 @@ Waiting for CI or human review to catch a violated [check](/learn/checks-and-tes
 An **agent hook** runs rulepack inside a coding agent's lifecycle so the agent fixes violations before you see the diff:
 
 - [`rulepack hook post-edit`](/reference/#agent-hooks) scans the files the agent just edited. By default it reports `error` findings and defers `warning` findings to `stop`.
-- [`rulepack hook stop`](/reference/#agent-hooks) scans changed files when the agent finishes its turn. By default it reports `error` and `warning` findings.
+- [`rulepack hook stop`](/reference/#agent-hooks) scans the files with uncommitted changes, including untracked ones, when the agent finishes its turn. By default it reports `error` and `warning` findings.
 
 Engine errors and findings with unrecognized severities are always reported. Pass `--min-severity hint` to include `info` and `hint` findings.
 
