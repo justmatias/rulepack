@@ -11,8 +11,10 @@ from .lock import Lock
 
 
 class ResolvedSource(StrictModel):
-    root: Path
-    commit: str | None = None
+    root: Path = Field(description="Folder holding the source's files.")
+    commit: str | None = Field(
+        default=None, description="The locked commit, or None for a path source."
+    )
 
 
 def resolve_source(*, name: str, source: PackSource, lock: Lock) -> ResolvedSource:
@@ -25,10 +27,18 @@ def resolve_source(*, name: str, source: PackSource, lock: Lock) -> ResolvedSour
 
 
 class SourceDescription(StrictModel):
-    git: str | None = None
-    ref: str | None = None
-    path: str | None = None
-    commit: str | None
+    git: str | None = Field(
+        default=None, description="Git URL or path; None for a path source."
+    )
+    ref: str | None = Field(
+        default=None, description="Branch, tag or commit; None for a path source."
+    )
+    path: str | None = Field(
+        default=None, description="Source folder; None for a git source."
+    )
+    commit: str | None = Field(
+        description="The locked commit, or None for a path source."
+    )
     packs: dict[str, list[str]] = Field(
         description="Each pack's check ids, by pack name."
     )

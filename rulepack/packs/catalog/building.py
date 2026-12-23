@@ -19,8 +19,12 @@ ALL_PACKS = "*"
 
 class Pack(StrictModel):
     reference: PackReference
-    checks: dict[str, RuleDocument]
-    commit: str | None = None
+    checks: dict[str, RuleDocument] = Field(
+        description="The pack's check documents, by check ID."
+    )
+    commit: str | None = Field(
+        default=None, description="The pinned commit, or None for a path source."
+    )
 
 
 class BuiltPacks(StrictModel):
@@ -37,8 +41,10 @@ class BuiltPacks(StrictModel):
 
 class SourceCatalog(StrictModel):
     root: Path = Field(description="The folder the source is checked out at.")
-    manifest: Manifest
-    discovered: SourceChecks
+    manifest: Manifest = Field(description="The source's parsed packs.toml.")
+    discovered: SourceChecks = Field(
+        description="The source's checks, rule test folders and ast-grep config."
+    )
 
     def expand_references(self, references: list[PackReference]) -> list[PackReference]:
         """The references, with `<source>/*` standing for every pack in the manifest."""

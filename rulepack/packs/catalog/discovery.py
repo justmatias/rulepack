@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from pydantic import Field
+
 from rulepack.config import CHECKS_DIR_NAME, ConfigError
 from rulepack.sgconfig import (
     ChecksRoot,
@@ -15,9 +17,15 @@ from .manifest import resolve_inside
 
 
 class SourceChecks(StrictModel):
-    checks: dict[str, RuleDocument]
-    test_directories: tuple[Path, ...]
-    checks_root: ChecksRoot
+    checks: dict[str, RuleDocument] = Field(
+        description="Every check in the source's rule folders, by ID."
+    )
+    test_directories: tuple[Path, ...] = Field(
+        description="The source's rule test folders, resolved."
+    )
+    checks_root: ChecksRoot = Field(
+        description="The source's ast-grep config and where it was read from."
+    )
 
 
 def read_source_checks_root(root: Path) -> ChecksRoot:

@@ -15,7 +15,10 @@ LOCK_COMMAND = "run `rulepack packs lock`"
 
 
 class LockEntry(GitSource):
-    commit: str = Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+    commit: str = Field(
+        pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$",
+        description="Full ID of the commit the ref is pinned to.",
+    )
 
     def matches(self, source: GitSource) -> bool:
         """Whether this pin was made for the source's current git URL and ref."""
@@ -23,7 +26,9 @@ class LockEntry(GitSource):
 
 
 class Lock(StrictModel):
-    sources: dict[str, LockEntry] = Field(default_factory=dict)
+    sources: dict[str, LockEntry] = Field(
+        default_factory=dict, description="Pinned git sources, by source name."
+    )
 
     def pin_for(self, name: str, source: GitSource) -> LockEntry:
         """The pin for `name`, valid only for the source's current git URL and ref."""
