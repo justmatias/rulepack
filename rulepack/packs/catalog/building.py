@@ -68,11 +68,11 @@ class SourceCatalog(StrictModel):
         for check_id in self.manifest.packs[reference.name].checks:
             if check_id in checks:
                 raise ConfigError(
-                    f"pack '{reference.qualified}' lists check {check_id!r} twice"
+                    f"pack {reference.qualified!r} lists check {check_id!r} twice"
                 )
             if check_id not in self.discovered.checks:
                 raise ConfigError(
-                    f"pack '{reference.qualified}' is missing check {check_id!r}"
+                    f"pack {reference.qualified!r} is missing check {check_id!r}"
                 )
             checks[check_id] = self.discovered.checks[check_id]
         return Pack(
