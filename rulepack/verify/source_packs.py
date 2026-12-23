@@ -1,8 +1,9 @@
+from collections.abc import Iterable
 from pathlib import Path
 
 from rulepack.config import PackReference
-from rulepack.packs import ALL_PACKS, load_source_catalog, resolve_inside
-from rulepack.sgconfig import list_rule_yaml, read_rule_documents
+from rulepack.packs import ALL_PACKS, load_source_catalog
+from rulepack.sgconfig import RuleDocument
 
 from .rule_tests import run_checks_rule_tests
 
@@ -26,9 +27,7 @@ def check_source_packs(root: Path) -> list[str]:
     exported = listed & catalog.discovered.checks.keys()
     errors.extend(
         find_missing_examples(
-            root=root,
-            test_directories=catalog.discovered.test_directories,
-            exported=exported,
+            cases=catalog.read_rule_test_documents(), exported=exported
         )
     )
     if not errors:
@@ -41,24 +40,17 @@ def check_source_packs(root: Path) -> list[str]:
 
 
 def find_missing_examples(
-    *, root: Path, test_directories: tuple[Path, ...], exported: set[str]
+    *, cases: Iterable[RuleDocument], exported: set[str]
 ) -> list[str]:
     """Each exported check and side that no document in the rule tests covers."""
     covered: dict[str, set[str]] = {check: set() for check in exported}
-    # A file under several test folders is read once.
-    paths = dict.fromkeys(
-        resolve_inside(root=root, relative=path, field_label="rule test")
-        for directory in sorted(test_directories)
-        for path in list_rule_yaml(directory)
-    )
-    for path in paths:
-        for case in read_rule_documents(path):
-            if case.id in covered:
-                covered[case.id].update(
-                    side
-                    for side in EXAMPLE_SIDES
-                    if isinstance(case.body.get(side), list) and case.body[side]
-                )
+    for case in cases:
+        if case.id in covered:
+            covered[case.id].update(
+                side
+                for side in EXAMPLE_SIDES
+                if isinstance(case.body.get(side), list) and case.body[side]
+            )
     return [
         f"check {check!r} has no {side} example in the rule tests"
         for check in sorted(exported)

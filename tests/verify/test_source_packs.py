@@ -5,7 +5,8 @@ from unittest.mock import patch
 
 import pytest
 
-from rulepack.verify import source_packs
+from rulepack.packs.catalog import building
+from rulepack.verify import check_source_packs
 from tests.helpers import INVERTED_SAMPLE_ERROR_TEST
 
 
@@ -141,9 +142,9 @@ def test_source_lint_reads_a_rule_test_once_when_two_test_folders_reach_it(
     nested = source_work / "lint" / "rule-tests" / "nested" / "sample-error-test.yml"
 
     with patch.object(
-        source_packs, "read_rule_documents", wraps=source_packs.read_rule_documents
+        building, "read_rule_documents", wraps=building.read_rule_documents
     ) as read:
-        errors = source_packs.check_source_packs(source_work)
+        errors = check_source_packs(source_work)
 
     assert errors == []
     assert [call.args[0] for call in read.call_args_list].count(nested.resolve()) == 1

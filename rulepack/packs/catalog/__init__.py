@@ -1,5 +1,5 @@
 from .building import ALL_PACKS, Pack, load_source_catalog
-from .manifest import MANIFEST_FILE_NAME, load_manifest, resolve_inside
+from .manifest import MANIFEST_FILE_NAME, load_manifest
 
 __all__ = [
     "ALL_PACKS",
@@ -7,5 +7,4 @@ __all__ = [
     "Pack",
     "load_manifest",
     "load_source_catalog",
-    "resolve_inside",
 ]
