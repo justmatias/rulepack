@@ -1,13 +1,14 @@
 from .harness import Harness, HookInput
 from .payload import HookPayload
-from .providers import Claude, Codex, Cursor
+from .providers import Cursor
 from .selection import select_harness
+from .setup import HARNESS_SETUPS, HarnessSetup
 
 __all__ = [
-    "Claude",
-    "Codex",
+    "HARNESS_SETUPS",
     "Cursor",
     "Harness",
+    "HarnessSetup",
     "HookInput",
     "HookPayload",
     "select_harness",

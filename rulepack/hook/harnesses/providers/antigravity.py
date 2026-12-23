@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, StrictBool
 
 from rulepack.hook.harnesses.harness import Harness
 from rulepack.hook.harnesses.payload import HookPayload
+from rulepack.hook.harnesses.setup import ANTIGRAVITY_SETUP
 
 EVENT_NAME_KEY = "hookEventName"
 
@@ -30,7 +31,7 @@ class AntigravityEvent(BaseModel):
     def edited_path(self) -> Path | None:
         if self.error or self.result is None or self.tool is None:
             return None
-        if self.tool.name not in {"write_file", "edit_file"}:
+        if self.tool.name not in ANTIGRAVITY_SETUP.edit_tools:
             return None
         path = self.tool.args.get("Path")
         return Path(path) if isinstance(path, str) and path.strip() else None
@@ -46,7 +47,8 @@ class Antigravity(Harness):
             return None
         request = AntigravityEvent.model_validate(data)
         editing = event == "post-edit"
-        if request.name != ("PostToolUse" if editing else "Stop"):
+        hook_event = "post-edit" if editing else "stop"
+        if request.name != ANTIGRAVITY_SETUP.events[hook_event]:
             raise ValueError("Unexpected Antigravity hook event")
         directory = request.cwd
         path = request.edited_path if editing else None
