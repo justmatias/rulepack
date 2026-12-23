@@ -1,3 +1,4 @@
+from collections.abc import Generator
 from pathlib import Path
 
 from pydantic import Field
@@ -9,10 +10,12 @@ from rulepack.config import (
 )
 from rulepack.sgconfig import (
     RuleDocument,
+    list_rule_yaml,
+    read_rule_documents,
 )
 
 from .discovery import SourceChecks, discover_source_checks
-from .manifest import Manifest, load_manifest
+from .manifest import Manifest, load_manifest, resolve_inside
 
 ALL_PACKS = "*"
 
@@ -36,6 +39,7 @@ class BuiltPacks(StrictModel):
 
 
 class SourceCatalog(StrictModel):
+    root: Path = Field(description="The folder the source is checked out at.")
     manifest: Manifest
     discovered: SourceChecks
 
@@ -96,9 +100,22 @@ class SourceCatalog(StrictModel):
                 errors.append(str(error))
         return BuiltPacks(packs=packs, errors=errors)
 
+    def read_rule_test_documents(self) -> Generator[RuleDocument, None, None]:
+        """Each document of the source's rule tests, read from inside the source."""
+        # A file under several test folders is read once.
+        paths = dict.fromkeys(
+            resolve_inside(root=self.root, relative=path, field_label="rule test")
+            for directory in sorted(self.discovered.test_directories)
+            for path in list_rule_yaml(directory)
+        )
+        for path in paths:
+            yield from read_rule_documents(path)
+
 
 def load_source_catalog(root: Path) -> SourceCatalog:
     """The packs.toml and discovered checks of the source checked out at `root`."""
     return SourceCatalog(
-        manifest=load_manifest(root), discovered=discover_source_checks(root)
+        root=root,
+        manifest=load_manifest(root),
+        discovered=discover_source_checks(root),
     )
