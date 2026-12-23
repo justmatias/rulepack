@@ -37,27 +37,11 @@ from .format import (
 )
 from .harnesses import HookInput
 from .policy import filter_scan_result
-from .session import HookScan, HookSession
+from .session import HookSession
 
 DEFAULT_MIN_SEVERITY: dict[str, Severity] = {"post-edit": "error", "stop": "warning"}
 # Below Antigravity and Cursor defaults (~30s); Claude Code and Codex default to 600s.
 HOOK_TIMEOUT = 10.0
-
-
-def scan_project(
-    *, config: ResolvedConfig, files: list[Path] | None, deadline: float
-) -> HookScan:
-    """Lint the edited files, or the changed ones, with subprocesses capped at `deadline`."""
-    with apply_deadline(deadline):
-        selection = select_scan(
-            config=config, files=files, changed=files is None, base_ref=None
-        )
-        run = LintRun(config=config, selection=selection, output=OutputFormat.JSON)
-        scan = run_lint_scan(run, user_rules=find_user_rules())
-    scanned_files = {
-        normalize_file_key(path, root=config.root) for path in selection.files or []
-    }
-    return HookScan(files=scanned_files, **scan.model_dump())
 
 
 def resolve_hook_config(start: Path) -> ResolvedConfig | None:
@@ -130,16 +114,25 @@ class HookRunner(BaseModel):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise subprocess.TimeoutExpired("rulepack lint", HOOK_TIMEOUT)
-        scan = scan_project(config=config, files=files, deadline=deadline)
+        with apply_deadline(deadline):
+            selection = select_scan(
+                config=config, files=files, changed=files is None, base_ref=None
+            )
+            run = LintRun(config=config, selection=selection, output=OutputFormat.JSON)
+            scan = run_lint_scan(run, user_rules=find_user_rules())
+        scanned_files = {
+            normalize_file_key(path, root=config.root) for path in selection.files or []
+        }
         can_process_scan = not scan.skipped and not scan.has_engine_error()
         if can_process_scan and scan.findings:
             collector = GitChangeCollector(root=config.root, deadline=deadline)
-            changed = collector.collect_changed_lines(scan.files)
+            changed = collector.collect_changed_lines(scanned_files)
             scan = changed.keep_attributable(scan, root=config.root)
         if not can_process_scan or not session.strip():
             return ProjectScan(scan=filter_scan_result(scan, min_severity=min_severity))
         return HookSession(
             scan=scan,
+            scanned_files=scanned_files,
             session=session,
             root=config.root,
             threshold=min_severity,

@@ -1,11 +1,6 @@
 from enum import StrEnum
 
-from pydantic import (
-    Field,
-    SerializerFunctionWrapHandler,
-    model_serializer,
-    model_validator,
-)
+from pydantic import Field, SerializerFunctionWrapHandler, model_serializer
 
 from rulepack.config import StrictModel
 from rulepack.engine import Finding
@@ -35,20 +30,6 @@ class StepResult(StrictModel):
 
     def has_engine_error(self) -> bool:
         return bool(self.messages) or (not self.ok and not self.findings)
-
-    @model_validator(mode="before")
-    @classmethod
-    def split_messages_from_findings(cls, data: object) -> object:
-        if not isinstance(data, dict) or "messages" in data:
-            return data
-        entries = data.get("findings", [])
-        if not isinstance(entries, list):
-            return data
-        return {
-            **data,
-            "messages": [entry for entry in entries if isinstance(entry, str)],
-            "findings": [entry for entry in entries if not isinstance(entry, str)],
-        }
 
     @model_serializer(mode="wrap")
     def merge_messages_into_findings(
