@@ -1,5 +1,7 @@
 from collections import Counter
 
+from pydantic import Field
+
 from rulepack.config import ResolvedConfig
 from rulepack.utils import StrictModel, format_relative_posix
 
@@ -7,6 +9,16 @@ from .inspection import inspect_rule_severities
 from .merged_sgconfig import open_lint_sgconfig
 
 SKIPPED_DURING_DISCOVERY = "skipped during ast-grep rule discovery"
+
+
+class RuleCandidate(StrictModel):
+    id: str
+    origin: str
+    commit: str | None = None
+    reason: str | None = Field(
+        default=None,
+        description="Why the rule is inactive, if known before severities apply.",
+    )
 
 
 class RuleDescription(StrictModel):
@@ -25,8 +37,8 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
             else {}
         )
     selection = opened.selection
-    rules = [
-        describe_rule(
+    candidates = [
+        build_rule_candidate(
             check_id=document.id,
             severity=document.body.get("severity"),
             origin=format_relative_posix(
@@ -38,8 +50,8 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
         )
         for path, document in selection.project_checks
     ]
-    rules.extend(
-        describe_rule(
+    candidates.extend(
+        build_rule_candidate(
             check_id=check_id,
             severity=selection.build_pack_check_body(check_id).get("severity"),
             origin=check.pack,
@@ -48,34 +60,49 @@ def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
         )
         for check_id, check in selection.checks.items()
     )
-    candidates = Counter(rule.id for rule in rules if rule.reason is None)
-    for rule in rules:
-        if rule.reason is None:
-            severity = severities.get(rule.id)
-            if severity is None:
-                rule.reason = SKIPPED_DURING_DISCOVERY
-            elif candidates[rule.id] > 1:
-                rule.reason = f"ambiguous origin for the active {severity} rule"
-            else:
-                rule.severity = severity
+    active_ids = Counter(
+        candidate.id for candidate in candidates if candidate.reason is None
+    )
+    rules = [
+        describe_rule(
+            candidate=candidate,
+            severity=severities.get(candidate.id),
+            ambiguous=active_ids[candidate.id] > 1,
+        )
+        for candidate in candidates
+    ]
     return sorted(
         rules, key=lambda rule: (rule.id, rule.reason is not None, rule.origin)
     )
 
 
-def describe_rule(
+def build_rule_candidate(
     *,
     check_id: str,
     severity: object,
     origin: str,
     commit: str | None = None,
     reason: str | None = None,
-) -> RuleDescription:
+) -> RuleCandidate:
     if reason is None and severity == "off":
         reason = "disabled by severity: off"
+    return RuleCandidate(id=check_id, origin=origin, commit=commit, reason=reason)
+
+
+def describe_rule(
+    *, candidate: RuleCandidate, severity: str | None, ambiguous: bool
+) -> RuleDescription:
+    """Settle a rule from the severity ast-grep reported for its ID."""
+    reason = candidate.reason
+    if reason is None:
+        if severity is None:
+            reason = SKIPPED_DURING_DISCOVERY
+        elif ambiguous:
+            reason = f"ambiguous origin for the active {severity} rule"
     return RuleDescription(
-        id=check_id,
-        origin=origin,
-        commit=commit,
+        id=candidate.id,
+        origin=candidate.origin,
+        commit=candidate.commit,
+        severity=severity if reason is None else None,
         reason=reason,
     )
