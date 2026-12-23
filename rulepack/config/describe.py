@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from rulepack.utils import format_relative_posix
+
 from .settings import ResolvedConfig, StrictModel
 
 
@@ -15,11 +17,7 @@ def display_value(value: object, root: Path) -> object:
     if isinstance(value, dict):
         return {key: display_value(item, root) for key, item in value.items()}
     if isinstance(value, Path):
-        return (
-            value.relative_to(root).as_posix()
-            if value.is_relative_to(root)
-            else str(value)
-        )
+        return format_relative_posix(path=value, root=root, native_outside=True)
     return value
 
 

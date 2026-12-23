@@ -12,7 +12,8 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack --version` | Prints the installed version and exits. |
 | `rulepack init` | Scaffolds the layout (below). |
 | `rulepack lint` | Scans the repo with the checks (below). |
-| `rulepack packs validate [--json]` | Checks the local pack manifest and optional example coverage. |
+| `rulepack test [--json]` | Runs the project's local ast-grep rule tests (below). |
+| `rulepack packs validate [--json]` | Checks the local pack manifest, example coverage and rule tests. |
 | `rulepack packs lock` | Pins every git source in `rulepack.lock` and fetches it. Pins whose `git` and `ref` still match the config are kept; a changed `ref` is re-resolved. |
 | `rulepack packs upgrade [--dry-run] [SOURCE ...]` | Re-resolves the named git sources (default: all) in `rulepack.lock` and prints `old_commit -> new_commit` ([details](#upgrading-sources)). With `--dry-run`, writes nothing. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
@@ -64,13 +65,23 @@ Lint runs one step, `scan`: `ast-grep scan` with the repo's checks and the selec
 - `--personal-rules` also loads personal ast-grep rules from `~/.config/rulepack/lint/rules/`, matching what agent hooks scan. Project rules with the same ID take precedence. Default `rulepack lint`, pre-commit and CI do not load personal rules.
 - **Tools.** ast-grep comes from the environment rulepack runs in.
 
+### `rulepack test`
+
+```text
+rulepack test [--json]
+```
+
+Runs `ast-grep test --skip-snapshot-tests` on the project's own local rule tests (`lint/rule-tests/` or `testConfigs` in `lint/sgconfig.yml`), including nested test files. It uses the bundled `ast-grep` executable without requiring `ast-grep` on `PATH`, and never loads or falls back to pack dependencies.
+
+When no local rule tests are found, the command reports that none were found and exits 0. It exits 0 when tests pass, 1 when a test fails (printing native ast-grep diagnostics), and 2 for a config or operational error. `--json` returns a `rule-tests` object with `ok`, `skipped` and `findings`.
+
 ### `rulepack packs validate`
 
 ```text
 rulepack packs validate [--json]
 ```
 
-Run this in a pack source. Validation fails if `packs.toml` is missing, a listed check is missing, or a check belongs to neither a pack nor `private`. Each exported check needs both valid and invalid examples. Validation reads the examples without executing them.
+Run this in a pack source. Validation fails if `packs.toml` is missing, a listed check is missing, or a check belongs to neither a pack nor `private`. Each exported check needs both valid and invalid examples (checks listed only in `private` need none). After manifest, coverage and example-presence checks pass, validation runs the source's configured rule tests with `ast-grep test --skip-snapshot-tests` using the bundled `ast-grep` executable, including nested test files.
 
 The command exits 0 on success and 1 on validation failure. `--json` returns a `packs` object with `ok`, `skipped` and `findings`.
 

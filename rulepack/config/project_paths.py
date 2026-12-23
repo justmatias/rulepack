@@ -5,17 +5,6 @@ CONFIG_FILE_NAME = ".rulepack.toml"
 CHECKS_DIR_NAME = "lint"
 
 
-def find_git_root(start: Path) -> Path | None:
-    return next(
-        (
-            directory
-            for directory in (start, *start.parents)
-            if (directory / ".git").exists()
-        ),
-        None,
-    )
-
-
 def find_config_path(start: Path, git_root: Path | None) -> Path | None:
     """Find the nearest config without looking above the git root."""
     boundary = git_root or start

@@ -9,10 +9,12 @@ from .outcome import (
     EngineError,
     Finding,
     InspectionOutcome,
+    RuleTestResult,
     ScanOutcome,
     TextScanResult,
 )
 from .process import ToolNotFoundError, find_tool
+from .rule_tests import run_rule_tests
 from .scan import AstGrepScan
 
 __all__ = [
@@ -21,6 +23,7 @@ __all__ = [
     "EngineError",
     "Finding",
     "InspectionOutcome",
+    "RuleTestResult",
     "ScanOutcome",
     "TextScanResult",
     "ToolNotFoundError",
@@ -30,4 +33,5 @@ __all__ = [
     "parse_json_stream",
     "run_file_inspection",
     "run_inspection",
+    "run_rule_tests",
 ]

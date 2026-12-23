@@ -22,14 +22,13 @@ Place checks in `lint/rules/` and [rule tests](/learn/checks-and-tests/#rule-tes
 
 ## 2. Validate before publishing
 
-Run `ast-grep test` and [`rulepack packs validate`](/reference/#rulepack-packs-validate):
+Run [`rulepack packs validate`](/reference/#rulepack-packs-validate):
 
 ```bash
-ast-grep test --config lint/sgconfig.yml --skip-snapshot-tests
 rulepack packs validate
 ```
 
-Validation fails if any exported check lacks a `valid` or `invalid` example, or if a check belongs to neither a pack nor `private`.
+Validation fails if any exported check lacks a `valid` or `invalid` example, or if a check belongs to neither a pack nor `private`. When those checks pass, it runs the source's rule tests and fails if any of them fails.
 
 ## 3. Test from a consumer repo
 

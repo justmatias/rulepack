@@ -6,7 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from rulepack.config import ConfigError, find_git_root, find_user_rules, resolve_config
+from rulepack.config import ConfigError, find_user_rules, resolve_config
+from rulepack.utils import find_git_root
 
 from .discovery import HarnessSetup, HookFile, HookRegistration, discover_hook_files
 

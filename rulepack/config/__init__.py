@@ -5,7 +5,6 @@ from .project_paths import (
     CHECKS_DIR_NAME,
     CONFIG_FILE_NAME,
     find_config_path,
-    find_git_root,
     find_user_rules,
 )
 from .resolve import LOCK_FILE_NAME, read_toml, resolve_config
@@ -42,7 +41,6 @@ __all__ = [
     "StrictModel",
     "describe_config",
     "find_config_path",
-    "find_git_root",
     "find_user_rules",
     "read_toml",
     "resolve_config",

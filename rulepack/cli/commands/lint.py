@@ -5,7 +5,7 @@ from typing import Annotated
 import typer
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
-from rulepack.cli.report import report_results
+from rulepack.cli.report import JsonOutput, report_results
 from rulepack.config import find_user_rules, resolve_config
 from rulepack.lint import (
     DEFAULT_BASE_REFS,
@@ -42,10 +42,6 @@ PersonalRules = Annotated[
         "--personal-rules",
         help="Also load personal rules from ~/.config/rulepack/lint/rules/.",
     ),
-]
-JsonOutput = Annotated[
-    bool,
-    typer.Option("--json", help="Print {step: {ok, skipped, findings}} as JSON."),
 ]
 
 

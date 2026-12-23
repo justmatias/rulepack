@@ -6,7 +6,6 @@ from rulepack.hook import (
     ReconciledFindings,
     SessionState,
     find_session_state_path,
-    normalize_file_key,
     prune_session_states,
 )
 from rulepack.hook.state import (
@@ -190,17 +189,6 @@ def test_finalize_applies_capacity_limits_when_omitted_findings_are_excluded(
     stored = reconciled.finalize(omitted).files["big.py"]
     assert len(stored) == MAX_DISPLAY_GROUPS_PER_FILE
     assert scan_session(findings=excess_file_findings).new_findings == omitted
-
-
-def test_normalize_file_key_resolves_paths_when_relative_or_absolute(
-    tmp_path: Path, repo_root: Path
-) -> None:
-    inside = repo_root / "src" / "app.py"
-    outside = tmp_path / "other" / "file.py"
-
-    assert normalize_file_key("src\\app.py", root=repo_root) == "src/app.py"
-    assert normalize_file_key(inside, root=repo_root) == "src/app.py"
-    assert normalize_file_key(outside, root=repo_root) == outside.resolve().as_posix()
 
 
 def test_load_session_state_returns_empty_when_file_is_missing_or_invalid(

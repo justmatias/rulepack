@@ -14,7 +14,6 @@ from .state import (
     ReconciledFindings,
     SessionState,
     find_session_state_path,
-    normalize_file_key,
     prune_session_states,
 )
 
@@ -34,7 +33,6 @@ __all__ = [
     "diagnose_hooks",
     "filter_scan_result",
     "find_session_state_path",
-    "normalize_file_key",
     "prune_session_states",
     "select_harness",
 ]

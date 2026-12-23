@@ -4,8 +4,9 @@ from typing import Annotated
 
 import typer
 
-from rulepack.config import CHECKS_DIR_NAME, find_git_root
+from rulepack.config import CHECKS_DIR_NAME
 from rulepack.init import init_project
+from rulepack.utils import find_git_root
 
 logger = logging.getLogger(__name__)
 

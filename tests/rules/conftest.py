@@ -187,6 +187,28 @@ def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
 
 
 @pytest.fixture
+def outside_rule(locked_consumer: Path) -> Path:
+    return locked_consumer.parent / "shared-rules" / "shared.yml"
+
+
+@pytest.fixture
+def _write_local_check_outside_repository(
+    locked_consumer: Path, outside_rule: Path
+) -> None:
+    checks = locked_consumer / "lint"
+    checks.mkdir()
+    (checks / "sgconfig.yml").write_text(
+        f"ruleDirs: ['{outside_rule.parent.as_posix()}']\n", encoding="utf-8"
+    )
+    outside_rule.parent.mkdir()
+    outside_rule.write_text(
+        "id: shared-rule\nlanguage: Python\nseverity: error\n"
+        "message: Shared rule\nrule: {pattern: never_called()}\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
 def local_ignore_file(locked_consumer: Path) -> Path:
     return locked_consumer / "lint" / "rules" / ".ignore"
 

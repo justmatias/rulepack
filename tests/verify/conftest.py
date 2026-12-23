@@ -1,5 +1,4 @@
 import json
-import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -7,7 +6,9 @@ from typing import Any
 
 import pytest
 
-from tests.helpers import SAMPLE_CHECKS, write_source
+from tests.helpers import write_source
+
+from .helpers import add_unlisted_check, mark_unlisted_check_private
 
 
 @pytest.fixture
@@ -44,21 +45,12 @@ def _rename_check_file(source_work: Path) -> None:
 
 @pytest.fixture
 def _add_unlisted_check(source_work: Path) -> None:
-    shutil.copy(
-        SAMPLE_CHECKS / "rules" / "sample-warning.yml", source_work / "lint" / "rules"
-    )
+    add_unlisted_check(source_work)
 
 
 @pytest.fixture
-def _mark_unlisted_check_private(
-    _add_unlisted_check: None,  # pylint: disable=unused-argument  # the check exists first
-    source_work: Path,
-) -> None:
-    write_source(
-        root=source_work,
-        packs={"python-core": ["sample-error"]},
-        manifest='private = ["sample-warning"]\n',
-    )
+def _mark_unlisted_check_private(source_work: Path) -> None:
+    mark_unlisted_check_private(source_work)
 
 
 @pytest.fixture
@@ -81,14 +73,16 @@ def _remove_invalid_examples(request: pytest.FixtureRequest, source_work: Path) 
 @pytest.fixture
 def _split_examples_across_nested_files(source_work: Path) -> None:
     """sample-error's valid case in one file, its invalid case in another's second document."""
+    mark_unlisted_check_private(source_work)
     tests = source_work / "lint" / "rule-tests"
     (tests / "sample-error-test.yml").unlink()
     (tests / "nested").mkdir()
     (tests / "nested" / "valid.yml").write_text(
-        "id: sample-error\nvalid: ['x = 1']\n", encoding="utf-8"
+        "id: sample-error\nvalid:\n  - 'x = 1'\n", encoding="utf-8"
     )
     (tests / "nested" / "invalid.yml").write_text(
-        "id: private-check\nvalid: ['x = 1']\n---\n"
-        "id: sample-error\ninvalid: ['try: run()\nexcept: pass']\n",
+        "id: sample-warning\nvalid:\n  - 'x = 1'\n---\n"
+        "id: sample-error\ninvalid:\n"
+        "  - |\n    try:\n        run()\n    except:\n        pass\n",
         encoding="utf-8",
     )

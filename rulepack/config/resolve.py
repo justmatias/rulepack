@@ -4,8 +4,9 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from rulepack.errors import ConfigError
+from rulepack.utils import find_git_root
 
-from .project_paths import find_config_path, find_git_root
+from .project_paths import find_config_path
 from .settings import PathSource, ProjectConfig, ResolvedConfig
 
 LOCK_FILE_NAME = "rulepack.lock"

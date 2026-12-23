@@ -9,7 +9,6 @@ from rulepack.config import (
     ResolvedConfig,
     Severity,
     find_config_path,
-    find_git_root,
     find_user_rules,
     resolve_config,
 )
@@ -21,7 +20,13 @@ from rulepack.lint import (
     select_files,
     select_scan,
 )
-from rulepack.utils import apply_deadline, measure_phase
+from rulepack.utils import (
+    apply_deadline,
+    find_git_root,
+    format_relative_posix,
+    measure_phase,
+    normalize_file_key,
+)
 
 from .attribution import GitChangeCollector
 from .format import (
@@ -29,12 +34,10 @@ from .format import (
     STOP_CHAR_BUDGET,
     FindingsFormatter,
     ProjectScan,
-    format_project_label,
 )
 from .harnesses import HookInput
 from .policy import filter_scan_result
 from .session import HookScan, HookSession
-from .state import normalize_file_key
 
 DEFAULT_MIN_SEVERITY: dict[str, Severity] = {"post-edit": "error", "stop": "warning"}
 # Below Antigravity and Cursor defaults (~30s); Claude Code and Codex default to 600s.
@@ -178,7 +181,7 @@ class HookRunner(BaseModel):
                 session=payload.session_id,
             )
             if len(projects) > 1:
-                delivery.project = format_project_label(
-                    root=root, workspace=find_git_root(directory) or directory
+                delivery.project = format_relative_posix(
+                    path=root, root=find_git_root(directory) or directory
                 )
             yield delivery
