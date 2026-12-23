@@ -5,6 +5,7 @@ from typing import Self
 
 from pydantic import BaseModel, Field, StrictBool
 
+from rulepack.hook.events import HookEvent
 from rulepack.hook.harnesses.harness import Harness
 from rulepack.hook.harnesses.payload import HookPayload
 from rulepack.hook.harnesses.setup import ANTIGRAVITY_SETUP
@@ -42,13 +43,12 @@ class Antigravity(Harness):
     result: str | None = Field(description="Original tool output, absent for Stop.")
 
     @classmethod
-    def parse(cls, data: object, event: str) -> Self | None:
+    def parse(cls, data: object, event: HookEvent) -> Self | None:
         if not isinstance(data, dict) or EVENT_NAME_KEY not in data:
             return None
         request = AntigravityEvent.model_validate(data)
         editing = event == "post-edit"
-        hook_event = "post-edit" if editing else "stop"
-        if request.name != ANTIGRAVITY_SETUP.events[hook_event]:
+        if request.name != ANTIGRAVITY_SETUP.events[event]:
             raise ValueError("Unexpected Antigravity hook event")
         directory = request.cwd
         path = request.edited_path if editing else None

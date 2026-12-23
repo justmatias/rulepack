@@ -30,6 +30,7 @@ from rulepack.utils import (
 )
 
 from .attribution import GitChangeCollector
+from .events import HookEvent
 from .format import (
     POST_EDIT_CHAR_BUDGET,
     STOP_CHAR_BUDGET,
@@ -40,7 +41,10 @@ from .format import (
 from .harnesses import HookInput
 from .report import FindingsReporter
 
-DEFAULT_MIN_SEVERITY: dict[str, Severity] = {"post-edit": "error", "stop": "warning"}
+DEFAULT_MIN_SEVERITY: dict[HookEvent, Severity] = {
+    "post-edit": "error",
+    "stop": "warning",
+}
 # Below Antigravity and Cursor defaults (~30s); Claude Code and Codex default to 600s.
 HOOK_TIMEOUT = 10.0
 
@@ -77,7 +81,7 @@ class HookRunner(BaseModel):
         default=None,
         description="The --min-severity flag; unset uses the event's default.",
     )
-    event: str = Field(description="Hook operation requested by the CLI.")
+    event: HookEvent = Field(description="Hook operation requested by the CLI.")
 
     def scan(self, payload: HookInput) -> Iterator[ProjectScan]:
         if self.event == "post-edit":
