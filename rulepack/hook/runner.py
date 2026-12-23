@@ -8,13 +8,14 @@ from pydantic import BaseModel, Field
 from rulepack.config import (
     ResolvedConfig,
     Severity,
-    find_config_path,
     find_user_rules,
+    locate_project,
     resolve_config,
 )
 from rulepack.lint import (
     LintRun,
     OutputFormat,
+    ScanSelection,
     StepResult,
     run_lint_scan,
     select_files,
@@ -55,20 +56,18 @@ def resolve_hook_config(start: Path) -> ResolvedConfig | None:
 def group_paths_by_project(
     directory: Path, paths: list[Path]
 ) -> dict[Path, list[Path]]:
-    """The edited paths inside the workspace, keyed by the project config's folder."""
+    """The edited paths inside the workspace, keyed by their project root."""
     workspace = find_git_root(directory) or directory
     projects: dict[Path, list[Path]] = {}
     user_rules = find_user_rules()
     for path in paths:
         if not path.is_relative_to(workspace):
             continue
-        git_root = find_git_root(path.parent)
-        start = path.parent if git_root else directory
-        config = find_config_path(start, git_root)
-        if config and path.is_relative_to(config.parent):
-            projects.setdefault(config.parent, []).append(path)
-        elif config is None and user_rules:
-            projects.setdefault(git_root or directory, []).append(path)
+        project = locate_project(path.parent)
+        if project.git_root is None:
+            project = locate_project(directory)
+        if project.config_file or user_rules:
+            projects.setdefault(project.root, []).append(path)
     return projects
 
 
@@ -115,8 +114,10 @@ class HookRunner(BaseModel):
         if remaining <= 0:
             raise subprocess.TimeoutExpired("rulepack lint", HOOK_TIMEOUT)
         with apply_deadline(deadline):
-            selection = select_scan(
-                config=config, files=files, changed=files is None, uncommitted=True
+            selection = (
+                select_scan(config=config, changed=True, uncommitted=True)
+                if files is None
+                else ScanSelection(files=files)
             )
             run = LintRun(config=config, selection=selection, output=OutputFormat.JSON)
             result = run_lint_scan(run, user_rules=find_user_rules())
@@ -165,10 +166,8 @@ class HookRunner(BaseModel):
         projects = group_paths_by_project(directory, payload.paths)
         for root, paths in sorted(projects.items()):
             config = resolve_hook_config(root)
-            files = select_files(config, paths) if config else []
-            if not files:
+            if not config or not (files := select_files(config, paths)):
                 continue
-            assert config is not None
             delivery = self._scan_files(
                 config=config,
                 files=files,

@@ -4,9 +4,8 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from rulepack.errors import ConfigError
-from rulepack.utils import find_git_root
 
-from .project_paths import find_config_path
+from .project_paths import locate_project
 from .settings import PathSource, ProjectConfig, ResolvedConfig
 
 LOCK_FILE_NAME = "rulepack.lock"
@@ -34,10 +33,8 @@ def validate(data: dict[str, object], origin: str) -> ProjectConfig:
 
 def resolve_config(*, start: Path | None = None) -> ResolvedConfig:
     """Resolve the project config. Its paths are relative to the config root."""
-    start = (start or Path.cwd()).resolve()
-    git_root = find_git_root(start)
-    config_file = find_config_path(start, git_root)
-    root = config_file.parent if config_file else (git_root or start)
+    project = locate_project((start or Path.cwd()).resolve())
+    root, config_file = project.root, project.config_file
 
     project_config = validate(
         read_toml(config_file) if config_file else {}, str(config_file)
@@ -50,7 +47,7 @@ def resolve_config(*, start: Path | None = None) -> ResolvedConfig:
 
     return ResolvedConfig(
         root=root,
-        git_root=git_root,
+        git_root=project.git_root,
         file=config_file,
         lock_file=root / LOCK_FILE_NAME,
         values=project_config,
