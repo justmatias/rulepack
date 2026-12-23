@@ -1,0 +1,48 @@
+{
+  "entities": {
+    "invariant.locked_commit_supplies_packs": {
+      "verifier_symbols": {
+        "tests::cli::lint::test_packs::test_lint_fetches_the_locked_commits_when_the_cache_is_cold": {
+          "file": "tests/cli/lint/test_packs.py",
+          "signature_hash": "bbbf88bf637b0b7c0b2cc0b46450f0821b18e5d324b7f9530c4da61d56bb2e3b",
+          "body_hash": "b6d8e330cc94a0242d8ed2b74492de170d0fe8d557c6beced7f4f465c716e012"
+        }
+      }
+    },
+    "invariant.packs_build_through_one_path": {
+      "verifier_symbols": {
+        "tests::cli::packs::test_upgrade::test_upgrade_saves_nothing_when_the_new_commit_cannot_build_a_selected_pack": {
+          "file": "tests/cli/packs/test_upgrade.py",
+          "signature_hash": "b3e5ebbafe3d269ddf1e2e23f1bddc096ebea01ea70efbbeec36ac95d6bfe19a",
+          "body_hash": "3ed675fa52d460d484d791d0b7e2472a7eb12e3caea862583d09d1a55a908656"
+        }
+      }
+    },
+    "invariant.scan_modes_agree": {
+      "verifier_symbols": {
+        "tests::cli::lint::test_changed_files::test_scan_reports_the_same_paths_when_only_the_mode_changes": {
+          "file": "tests/cli/lint/test_changed_files.py",
+          "signature_hash": "b9e148c5b9a42a2e175ac0f975c610591929df19cd9d79ea194f09d2f0a3c94a",
+          "body_hash": "0b5df6e0d25d503b2fc814d8e5989bdc6921c9158215776160c754adc6d3d04f"
+        }
+      }
+    },
+    "invariant.source_git_leaves_caller_repository": {
+      "verifier_symbols": {
+        "tests::packs::sources::test_fetch::test_fetch_clone_leaves_the_hook_repository_alone_when_git_dir_is_set": {
+          "file": "tests/packs/sources/test_fetch.py",
+          "signature_hash": "ed7631da1092a7108022ca23b290f9ab8ed55e1b26d5ecceaf63886d8e80f0e5",
+          "body_hash": "474d6356869391c80b06e65d1d6ff5fb830b211309731ba52031c0ae35a22ad5"
+        }
+      }
+    },
+    "operation.packs::build_packs": {
+      "signatures": {
+        "rulepack::packs::catalog::building::SourceCatalog::build_packs": {
+          "file": "rulepack/packs/catalog/building.py",
+          "signature_hash": "a70c8059a07cfb51ccba478f78d82148989979673a6eda59c4366ed0879acea2"
+        }
+      }
+    }
+  }
+}

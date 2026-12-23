@@ -289,6 +289,9 @@ jobs:
   versioning:
     name: Versioning
     runs-on: ubuntu-latest
+    env:
+      # This job holds a write token and does not run AEL.
+      MISE_DISABLE_TOOLS: github:0xff-ai/ael
     timeout-minutes: 30
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [lint, rulepack, tests, ast-grep, docs, portability, security]
@@ -340,6 +343,9 @@ jobs:
     timeout-minutes: 30
     needs: versioning
     if: needs.versioning.outputs.released == 'true'
+    env:
+      # This job holds a publish token and does not run AEL.
+      MISE_DISABLE_TOOLS: github:0xff-ai/ael
     permissions:
       contents: read
       id-token: write
