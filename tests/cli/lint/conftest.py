@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from rulepack.engine import INVALID_STREAM_MESSAGE
+from rulepack.engine.findings import INVALID_STREAM_MESSAGE
 from tests.helpers import run_git
 
 

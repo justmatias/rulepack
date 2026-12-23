@@ -2,7 +2,8 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from rulepack.engine import INVALID_STREAM_MESSAGE, AstGrepScan, EngineError
+from rulepack.engine import AstGrepScan, EngineError
+from rulepack.engine.findings import INVALID_STREAM_MESSAGE
 
 
 def test_json_stream_names_the_field_when_a_match_is_missing_one(

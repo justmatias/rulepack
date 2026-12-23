@@ -7,7 +7,7 @@ from .project_paths import (
     find_user_rules,
     locate_project,
 )
-from .resolve import LOCK_FILE_NAME, read_toml_model, resolve_config
+from .resolve import read_toml_model, resolve_config
 from .settings import (
     SEVERITY_ORDER,
     GitSource,
@@ -24,7 +24,6 @@ from .settings import (
 __all__ = [
     "CHECKS_DIR_NAME",
     "CONFIG_FILE_NAME",
-    "LOCK_FILE_NAME",
     "SEVERITY_ORDER",
     "ConfigDescription",
     "ConfigError",
