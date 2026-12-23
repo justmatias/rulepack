@@ -29,8 +29,10 @@ def stream_match_missing_a_field(
     params=[
         "sg: malformed",
         "sg: entity|file|app.py: appliedRuleCount=unknown",
+        "sg: entity|file|app.py: language=Python,ruleCount=1",
         "",
-    ]
+    ],
+    ids=["malformed", "unreadable-count", "no-count", "matches-without-files"],
 )
 def incomplete_trace(request: pytest.FixtureRequest) -> str:
     return request.param
@@ -40,20 +42,24 @@ def incomplete_trace(request: pytest.FixtureRequest) -> str:
     params=[
         (
             (
-                "sg: entity|file|a.py: language=Python,appliedRuleCount=1\n"
+                "sg: entity|rule|no-print: finalSeverity=Error\n"
+                "sg: entity|file|a.py: language=Python,appliedRuleCount=1,parseTime=3ms\n"
                 "sg: entity|file|b.js: language=JavaScript,appliedRuleCount=0\n"
-                "sg: summary|file: scannedFileCount=2,skippedFileCount=0\n"
+                "sg: entity|file|c.html: language=Html,appliedRuleCount=0\n"
+                "sg: entity|file|c.html: language=JavaScript,appliedRuleCount=1\n"
+                "sg: summary|file: scannedFileCount=3,skippedFileCount=0\n"
             ),
-            {Path("a.py")},
+            {Path("a.py"), Path("c.html")},
         ),
+        ("sg: entity|file|a.py: language=Python,appliedRuleCount=1\n", None),
         ("", None),
     ],
-    ids=["traced", "no-trace"],
+    ids=["traced", "no-summary", "no-trace"],
 )
 def inspection_trace_case(
     request: pytest.FixtureRequest,
 ) -> tuple[str, set[Path] | None]:
-    """A scan's trace and the applicable files it names, None when it names none."""
+    """A scan's trace and the applicable files it names, None when it cannot say."""
     return request.param
 
 
@@ -93,6 +99,16 @@ def patch_batched_run(
 
         monkeypatch.setattr("rulepack.engine.scan.run_tool", fake_run_tool)
         return seen_batches
+
+    return patch
+
+
+@pytest.fixture
+def patch_inspection_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[[subprocess.CompletedProcess[str]], None]:
+    def patch(response: subprocess.CompletedProcess[str]) -> None:
+        monkeypatch.setattr("rulepack.engine.inspection.run_tool", lambda **_: response)
 
     return patch
 

@@ -62,30 +62,27 @@ def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionO
 
 def parse_file_inspection(
     completed: subprocess.CompletedProcess[str],
-) -> set[Path] | EngineError:
+) -> set[Path] | None:
     """Parse `ast-grep scan --inspect entity` stderr into the files a rule applies to.
 
-    A scan with findings exits nonzero, so success is the file summary line.
+    None when the trace cannot say. A scan with findings exits nonzero, so success
+    is the file summary line.
     """
     try:
         lines = parse_inspect_lines(completed.stderr)
         if not any(
             line.granularity == "summary" and line.entity == "file" for line in lines
         ):
-            return EngineError(messages=[completed.stderr.strip()])
+            return None
         selected = {
             Path(line.identifier)
             for line in select_entities(lines, "file")
             if int(line.fields["appliedRuleCount"])
         }
-    except ValueError:
-        return EngineError(messages=[completed.stderr.strip()])
-    except KeyError as error:
-        return EngineError(messages=[f"ast-grep --inspect file line lacks {error}"])
+    except (KeyError, ValueError):
+        return None
     if completed.stdout.strip() and not selected:
-        return EngineError(
-            messages=["ast-grep reported matches without applicable files"]
-        )
+        return None
     return selected
 
 
