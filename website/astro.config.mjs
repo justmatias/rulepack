@@ -9,6 +9,20 @@ writeFileSync('src/content/docs/changelog.md', changelog.replace(/^# CHANGELOG/,
 
 export default defineConfig({
   site: 'https://rulepack.vercel.app',
+  redirects: {
+    '/overview/': '/learn/why-rulepack/',
+    '/getting-started/': '/quick-starts/cli/',
+    '/configuration/': '/learn/scanning-and-overrides/',
+    '/packs/': '/learn/packs-and-sources/',
+    '/lint/': '/learn/scanning-and-overrides/',
+    '/agent-hooks/': '/learn/agent-hooks/',
+    '/init/': '/guides/scaffold-repository/',
+    '/own-checks/': '/guides/write-local-checks/',
+    '/writing-a-pack/': '/guides/publish-a-pack/',
+    '/pre-commit/': '/guides/run-in-pre-commit/',
+    '/github-action/': '/guides/run-in-github-actions/',
+    '/latency-experiment/': '/guides/profile-latency/',
+  },
   vite: { plugins: [tailwindcss()] },
   integrations: [
     starlight({
@@ -30,13 +44,33 @@ export default defineConfig({
       plugins: [linksValidator()],
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/justmatias/rulepack' }],
       sidebar: [
-        'overview', 'getting-started',
-        { label: 'Guides', items: [
-          'configuration', 'packs', 'lint', 'latency-experiment',
-          'own-checks', 'init', 'writing-a-pack',
-        ] },
-        { label: 'Automation', items: ['pre-commit', 'github-action', 'agent-hooks'] },
-        'reference', 'changelog',
+        {
+          label: 'Quick starts',
+          items: ['quick-starts/cli', 'quick-starts/agent-hooks', 'quick-starts/ci'],
+        },
+        {
+          label: 'Learn',
+          items: [
+            'learn/why-rulepack',
+            'learn/checks-and-tests',
+            'learn/packs-and-sources',
+            'learn/scanning-and-overrides',
+            'learn/agent-hooks',
+          ],
+        },
+        {
+          label: 'Guides',
+          items: [
+            'guides/scaffold-repository',
+            'guides/write-local-checks',
+            'guides/publish-a-pack',
+            'guides/run-in-pre-commit',
+            'guides/run-in-github-actions',
+            'guides/profile-latency',
+          ],
+        },
+        'reference',
+        'changelog',
       ],
     }),
   ],

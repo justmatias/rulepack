@@ -2,7 +2,7 @@
 title: "Reference"
 ---
 
-Every command, flag and configuration key. To add rulepack to a repo, start with [Getting started](/getting-started/).
+Every command, flag and configuration key. To add rulepack to a repo, start with the [CLI quick start](/quick-starts/cli/) or [Why rulepack](/learn/why-rulepack/).
 
 ## Commands
 
@@ -14,11 +14,11 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack lint` | Scans the repo with the checks (below). |
 | `rulepack packs validate [--json]` | Checks the local pack manifest and optional example coverage. |
 | `rulepack packs lock` | Pins every git source in `rulepack.lock` and fetches it. Pins whose `git` and `ref` still match the config are kept; a changed `ref` is re-resolved. |
-| `rulepack packs upgrade [--dry-run] [SOURCE ...]` | Moves the named git sources (default: all) to their newest commits and prints the commit changes as a Markdown list ([details](#upgrading-sources)). With `--dry-run`, writes nothing and starts the output with `Dry run, nothing written:`. |
+| `rulepack packs upgrade [--dry-run] [SOURCE ...]` | Re-resolves the named git sources (default: all) in `rulepack.lock` and prints `old_commit -> new_commit` ([details](#upgrading-sources)). With `--dry-run`, writes nothing. |
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
 | `rulepack config [--rules] [--json]` | Prints the resolved config. If `--rules` cannot launch ast-grep, the command exits with code 2 and writes the error to stderr. Stdout stays empty. |
 | `rulepack hook post-edit [--min-severity LEVEL]`, `rulepack hook stop [--min-severity LEVEL]` | Agent hooks (below). |
-| `rulepack hook doctor` | Checks the agent hook setup without running any hook. Exits 0 when no check fails, 1 when one does and 2 for a usage error ([troubleshooting](/agent-hooks/#troubleshooting)). |
+| `rulepack hook doctor` | Checks the agent hook setup without running any hook. Exits 0 when no check fails, 1 when one does and 2 for a usage error ([troubleshooting](/learn/agent-hooks/#troubleshooting)). |
 
 Add `--rules` to see the rules resolved for project lint. Each entry shows the
 rule ID, its project file or `source/pack` origin, the locked commit for a git
@@ -59,7 +59,7 @@ Lint runs one step, `scan`: `ast-grep scan` with the repo's checks and the selec
 - **Modes.** The scan fails on findings at every enabled severity. By default it scans the project directory, including hidden directories, subject to ast-grep's ignore files and Rulepack's exclusions. `--changed` scans only the files changed against the default branch: the first of `origin/HEAD`, `origin/main` and `main` that exists (`--base-ref` picks another ref). When `.rulepack.toml` is in a subdirectory of a Git repository, `--changed` and the stop hook only scan files under that directory. Explicit paths can select files outside that directory. Use `--` before paths that start with a dash. Explicit paths and `--changed` are mutually exclusive. Both targeted modes keep existing files that match no `[scan].exclude` glob and that at least one loaded rule applies to, as ast-grep decides. A selection too long for a single process launch — Windows stops one past about 32k command-line characters — is scanned in batches: the batches' findings and exit codes are merged into one scan's.
 - **Exclusions.** All scan modes and edit hooks match `[scan].exclude` against case-sensitive paths relative to the configuration root. Use `/` as the separator. A bare name like `vendor` matches files or directories at any depth. A leading or interior slash anchors the pattern to the root. A trailing slash limits matches to directories, so `cache/` skips directories named `cache` at any depth. Matching directories exclude their contents. In `src/*.py`, `*` stays within one path component, so `src/sub/bad.py` is still scanned. In `**/generated.py`, `**/` matches zero or more directories, so both `generated.py` and `src/generated.py` are skipped.
 - **Packs.** The selected packs' checks run next to the repo's own. A local check replaces a pack check with the same ID unless ast-grep skips its file through an ignore file, and two selected packs that define the same ID are an error. A locked commit that is not cached yet is fetched first.
-- **Exit codes.** 1 when the scan fails, 2 for a usage, config, lock, git, filesystem or process-launch error (reported to stderr without a Python traceback and without writing to stdout). `--json` prints `{"scan": {ok, skipped, findings}}` with [match ranges and bounded notes](/lint/) on each finding.
+- **Exit codes.** 1 when the scan fails, 2 for a usage, config, lock, git, filesystem or process-launch error (reported to stderr without a Python traceback and without writing to stdout). `--json` prints `{"scan": {ok, skipped, findings}}` with match ranges and bounded notes on each finding ([Scanning and overrides](/learn/scanning-and-overrides/#scan)).
 - **ast-grep scan exits.** JSON-stream scans accept valid output from ast-grep exit 0, or exit 1 with findings. Any other exit or malformed output fails the scan as an engine error. Findings emitted before an engine failure are discarded.
 - `--personal-rules` also loads personal ast-grep rules from `~/.config/rulepack/lint/rules/`, matching what agent hooks scan. Project rules with the same ID take precedence. Default `rulepack lint`, pre-commit and CI do not load personal rules.
 - **Tools.** ast-grep comes from the environment rulepack runs in.
@@ -74,7 +74,7 @@ Run this in a pack source. Validation fails if `packs.toml` is missing, a listed
 
 The command exits 0 on success and 1 on validation failure. `--json` returns a `packs` object with `ok`, `skipped` and `findings`.
 
-For the rule test format and where to save tests, see [Write checks for your repo](/own-checks/#test-it).
+For the rule test format and where to save tests, see [Checks and rule tests](/learn/checks-and-tests/#rule-test).
 
 ## Configuration
 
@@ -134,9 +134,9 @@ What `rulepack packs upgrade` does depends on the source's `ref`:
 
 A version tag is three numbers with an optional lowercase `v`, such as `v7.4.0`, and a `-` suffix makes it a prerelease, such as `v8.0.0-rc.1`. Tags with build metadata (`v7.4.0+build.5`) or fewer numbers (`v7`) count as other tags. A branch named like a version counts as a branch unless a tag has the same name. When two tags name the same version, the one that sorts first as text wins: between `v8.0.0` and `8.0.0`, the ref becomes `8.0.0`.
 
-It updates `.rulepack.toml`, keeping its comments, and `rulepack.lock`. If any new version can't build a selected pack, it saves nothing. `--dry-run` fails the same way. An old pin that can't build a selected pack doesn't block the upgrade: the output reports its rule diff as unavailable and lists the new checks.
+It updates `rulepack.lock` and prints `old_commit -> new_commit` for each changed source without editing `.rulepack.toml`. If any new version can't build a selected pack, it saves nothing. `--dry-run` fails the same way.
 
-The exit code is 0 on success, whether or not anything changed, and 2 for a usage, config, lock or git error. To detect changes in a script, check `git diff` on the two files.
+The exit code is 0 on success, whether or not anything changed, and 2 for a usage, config, lock or git error. To detect changes in a script, check `git diff` on `rulepack.lock`.
 
 ## pre-commit hooks
 
@@ -148,7 +148,7 @@ Neither declares a stage, so both run at every stage the repo installs. Set `def
 
 ## Upgrade action
 
-`justmatias/rulepack/.github/actions/upgrade` upgrades the sources on a pull request's branch ([workflow](/github-action/#automate-upgrades)). Every release moves the `v<major>` tag.
+`justmatias/rulepack/.github/actions/upgrade` upgrades the sources on a pull request's branch ([workflow](/guides/run-in-github-actions/#automate-upgrades)). Every release moves the `v<major>` tag.
 
 | Input | Default |
 | --- | --- |
@@ -160,13 +160,13 @@ It commits and pushes with the checkout's branch and token. It pushes nothing wh
 
 `rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex, Cursor or Antigravity hook payload on stdin. Post-edit scans the edited files. Stop scans changed files in Git.
 
-For [Antigravity](/agent-hooks/#antigravity), configure `.agents/hooks.json` with a grouped `PostToolUse` matcher for `write_file` and `edit_file` and a flat `Stop` handler. Both exit 0. Post-edit returns the original `result` plus findings in `overwriteResult` on stdout, skipping failed edits and payloads without a result. Stop returns `decision` set to `continue` and a bounded `reason` only for new findings outside a continuation. Scan failures never request a retry.
+For [Antigravity](/quick-starts/agent-hooks/#antigravity-agentshooksjson), configure `.agents/hooks.json` with a grouped `PostToolUse` matcher for `write_file` and `edit_file` and a flat `Stop` handler. Both exit 0. Post-edit returns the original `result` plus findings in `overwriteResult` on stdout, skipping failed edits and payloads without a result. Stop returns `decision` set to `continue` and a bounded `reason` only for new findings outside a continuation. Scan failures never request a retry.
 
-For Claude Code and Codex, when a completed scan returns findings meeting the event's minimum severity (`--min-severity`, default `error` for `post-edit` and `warning` for `stop`), findings with a missing or unrecognized severity, or an engine error such as a broken rule, the hook writes the findings it has not yet reported in this session, or the diagnostics, to stderr and exits 2 so the agent can show them to the model. Filtered-only scans exit 0 silently without interrupting the agent; pass `--min-severity hint` to retain full feedback. When the payload signals a continuation (`stop_hook_active: true` or `loop_count > 0`), `stop` exits 0 silently without scanning so automatic corrections run at most once per turn. With a session ID, `post-edit` and `stop` report each finding once per session and project. Findings left out of a bounded report stay unreported, so a later report includes them. [Agent hooks](/agent-hooks/#when-hooks-run) explains when a finding is reported again.
+For Claude Code and Codex, when a completed scan returns findings meeting the event's minimum severity (`--min-severity`, default `error` for `post-edit` and `warning` for `stop`), findings with a missing or unrecognized severity, or an engine error such as a broken rule, the hook writes the findings it has not yet reported in this session, or the diagnostics, to stderr and exits 2 so the agent can show them to the model. Filtered-only scans exit 0 silently without interrupting the agent; pass `--min-severity hint` to retain full feedback. When the payload signals a continuation (`stop_hook_active: true` or `loop_count > 0`), `stop` exits 0 silently without scanning so automatic corrections run at most once per turn. With a session ID, `post-edit` and `stop` report each finding once per session and project. Findings left out of a bounded report stay unreported, so a later report includes them. [Agent hooks](/learn/agent-hooks/#session-attribution) explains when a finding is reported again.
 
 For a Cursor payload, `post-edit` exits 0 and returns `additional_context` JSON on stdout. `stop` exits 0 and returns `followup_message` JSON on stdout, which Cursor submits as the next user message. `conversation_id` is the session key when `session_id` is absent. Wire `post-edit` to `postToolUse` with a matcher for file edits. `afterFileEdit` has no response the agent reads, so `post-edit` skips the scan there and `stop` reports the findings.
 
-Findings are [grouped by project, file, rule and message](/agent-hooks/), prioritized by engine errors and severity, and bounded to 600 characters for `post-edit` and 1600 characters for `stop`. When output is omitted or truncated, the report names the `rulepack lint` command (with `--personal-rules` when personal rules exist) to retrieve full details.
+Findings are [grouped by project, file, rule and message](/learn/agent-hooks/#agent-hook), prioritized by engine errors and severity, and bounded to 600 characters for `post-edit` and 1600 characters for `stop`. When output is omitted or truncated, the report names the `rulepack lint` command (with `--personal-rules` when personal rules exist) to retrieve full details.
 
 If either hook times out or cannot run lint (for example, because of an invalid payload or missing pack), it warns on stderr and exits 0 when it has nothing to report. All projects in a `post-edit` run share the same start time. If a later project fails, the hook stops scanning, warns on stderr that the scan is incomplete, and prints any new findings or diagnostics from completed projects. When it prints those results, Claude Code and Codex exit 2. Cursor exits 0 and does not show that stderr warning to the agent. A locked commit missing from the cache is fetched within the fixed 10-second hook budget. Keep the agent's hook timeout above 10 seconds.
 
