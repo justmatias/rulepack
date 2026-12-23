@@ -215,7 +215,7 @@ def test_collect_changed_lines_matches_path_literally_when_it_has_glob_character
     assert changed == ChangedLines(available=True)
 
 
-@pytest.mark.usefixtures("_fail_git_launch")
+@pytest.mark.usefixtures("_fail_process_launch")
 def test_collect_changed_lines_is_unavailable_when_git_cannot_start(
     tmp_path: Path,
 ) -> None:
