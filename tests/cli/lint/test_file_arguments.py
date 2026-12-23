@@ -1,4 +1,5 @@
 import json
+import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -61,3 +62,54 @@ def test_scan_launches_ast_grep_once_for_a_file_when_the_scan_is_targeted_json(
     run_lint(path)
 
     assert len([command for command in launched_commands if path in command]) == 1
+
+
+def test_files_skips_scan_when_extension_is_not_scanned(
+    run_lint: Callable[..., tuple[int, dict[str, Any]]], lint_sandbox: Path
+) -> None:
+    (lint_sandbox / "notes.md").write_text("# Notes\n", encoding="utf-8")
+
+    _, report = run_lint("notes.md")
+
+    assert report["scan"]["skipped"] == "no files to scan"
+
+
+def test_files_skips_the_text_scan_when_no_rule_applies_to_them(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
+) -> None:
+    (lint_sandbox / "notes.md").write_text("# Notes\n", encoding="utf-8")
+
+    completed = run_rulepack("lint", "notes.md", working_directory=lint_sandbox)
+
+    assert completed.returncode == 0
+    assert "scan skipped (no files to scan)" in completed.stderr
+    assert completed.stdout == ""
+
+
+def test_files_skips_scan_when_file_is_in_an_excluded_directory(
+    *,
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
+    sample_error_file: Path,
+    sample_repository: Path,
+) -> None:
+    relative = sample_error_file.relative_to(sample_repository).as_posix()
+
+    _, report = run_lint(relative)
+
+    assert report["scan"]["skipped"] == "no files to scan"
+
+
+def test_files_scans_a_file_when_it_is_outside_the_repo(
+    *,
+    run_lint: Callable[..., tuple[int, dict[str, Any]]],
+    tmp_path: Path,
+    sample_error_file: Path,
+) -> None:
+    shutil.copy(sample_error_file, tmp_path / "outside.py")
+
+    exit_code, report = run_lint("../outside.py")
+
+    assert exit_code == 1
+    assert [finding["rule"] for finding in report["scan"]["findings"]] == [
+        "sample-error"
+    ]

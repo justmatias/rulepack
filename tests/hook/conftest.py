@@ -246,57 +246,8 @@ def _keep_two_state_files(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("rulepack.hook.state.MAX_STATE_FILES", 2)
 
 
-@pytest.fixture
-def current_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    directory = tmp_path / "current"
-    directory.mkdir()
-    monkeypatch.chdir(directory)
-    return Path.cwd()
-
-
-@pytest.fixture(
-    params=[
-        {},
-        {"stop_hook_active": False},
-        {"loop_count": 0},
-        {"stop_hook_active": False, "loop_count": 0},
-    ]
-)
-def non_continuation_payload(request: pytest.FixtureRequest) -> dict[str, object]:
-    return request.param
-
-
-@pytest.fixture(
-    params=[
-        {"stop_hook_active": True},
-        {"loop_count": 1},
-        {"stop_hook_active": False, "loop_count": 2},
-    ]
-)
-def continuation_payload(request: pytest.FixtureRequest) -> dict[str, object]:
-    return request.param
-
-
 @pytest.fixture(params=[("error", 1), ("warning", 2), ("info", 3), ("hint", 4)])
 def severity_threshold_case(request: pytest.FixtureRequest) -> tuple[Severity, int]:
-    return request.param
-
-
-@pytest.fixture(
-    params=[
-        {"error": "write failed"},
-        {"result": None},
-        {"toolCall": {"name": "read_file", "args": {"Path": "sample.py"}}},
-        {"toolCall": None},
-        {"toolCall": {"name": "write_file", "args": {"Path": 42}}},
-    ]
-)
-def ignored_edit(request: pytest.FixtureRequest) -> dict[str, object]:
-    return request.param
-
-
-@pytest.fixture(params=[{"hookEventName": "Stop"}, {"hookEventName": "PostInvocation"}])
-def invalid_stop(request: pytest.FixtureRequest) -> dict[str, object]:
     return request.param
 
 

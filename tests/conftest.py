@@ -13,7 +13,11 @@ from polyfactory.pytest_plugin import register_fixture
 from rulepack.config import resolve_config
 from rulepack.engine import Finding, ToolNotFoundError
 from rulepack.packs import lock_project_sources
+from rulepack.packs.catalog import discovery
+from rulepack.rules import merged_sgconfig
+from rulepack.sgconfig import Sgconfig
 from rulepack.utils import Settings
+from rulepack.verify import source_packs
 from tests.packs import UnbuildablePack
 
 from .helpers import (
@@ -402,3 +406,66 @@ def install_stalled_git(
         return timeouts
 
     return install
+
+
+@pytest.fixture
+def invalid_rule_path(tmp_path: Path) -> Path:
+    return tmp_path / "lint" / "rules" / "invalid.yml"
+
+
+@pytest.fixture(
+    params=[
+        "language: Python\n",
+        "- id: example\n",
+        "id: 123\n",
+        "id: ''\n",
+        "id: false\n",
+        "id: [example]\n",
+        "id: sample\n---\n{}\n",
+    ],
+    ids=[
+        "missing-id",
+        "non-mapping",
+        "numeric-id",
+        "empty-id",
+        "boolean-id",
+        "list-id",
+        "empty-second-document",
+    ],
+)
+def _write_invalid_rule(
+    invalid_rule_path: Path, request: pytest.FixtureRequest
+) -> None:
+    invalid_rule_path.parent.mkdir(parents=True)
+    invalid_rule_path.write_text(request.param, encoding="utf-8")
+
+
+@pytest.fixture
+def _write_non_utf8_rule(invalid_rule_path: Path) -> None:
+    invalid_rule_path.parent.mkdir(parents=True)
+    invalid_rule_path.write_bytes(b"id: caf\xe9\n")
+
+
+@pytest.fixture(params=["project", "pack", "pack-test", "user"])
+def read_rules(
+    *, request: pytest.FixtureRequest, tmp_path: Path, invalid_rule_path: Path
+) -> Callable[[], object]:
+    """Reads the rule folder the way one of rulepack's rule readers does."""
+    rules = invalid_rule_path.parent
+
+    def check_pack_tests() -> list[str]:
+        (tmp_path / "packs.toml").touch()
+        (rules.parent / "sgconfig.yml").write_text(
+            "ruleDirs: []\ntestConfigs: [{testDir: rules}]\n", encoding="utf-8"
+        )
+        return source_packs.check_source_packs(tmp_path).messages
+
+    readers = {
+        "project": lambda: list(
+            Sgconfig(rule_directories=[rules]).iter_rule_documents()
+        ),
+        "pack": lambda: discovery.discover_source_checks(tmp_path),
+        "pack-test": check_pack_tests,
+        "user": lambda: merged_sgconfig.load_user_checks(rules),
+    }
+    return readers[request.param]
