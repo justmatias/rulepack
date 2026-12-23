@@ -54,7 +54,9 @@ Ruff checks cyclomatic complexity (maximum 10) and suggests simplifications
 with its Refurb rules. Pylint also checks complexity. When Python files,
 `pyproject.toml` or `uv.lock` change, pre-commit runs deptry across the project
 to check imports against declared dependencies. When tests or dependencies
-change, it also fails on pytest fixtures that nothing uses.
+change, it also fails on pytest fixtures that nothing uses. It also checks
+that test files outside `tests/cli/` and `tests/wheel/` mirror a module in
+`rulepack/`.
 
 ## Documentation
 

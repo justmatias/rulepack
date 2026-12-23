@@ -1,87 +1,12 @@
 from collections import Counter
-from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
-import yaml
 
 from rulepack import sgconfig
-from rulepack.config import ConfigError, resolve_config
+from rulepack.config import resolve_config
 from rulepack.rules import merged_sgconfig, open_lint_sgconfig
-from rulepack.sgconfig import read_sgconfig
-
-
-@pytest.mark.usefixtures("_write_invalid_rule")
-def test_rule_readers_report_the_path_when_a_document_is_invalid(
-    *, invalid_rule_path: Path, read_rules: Callable[[], object]
-) -> None:
-    with pytest.raises(ConfigError) as error:
-        read_rules()
-
-    assert str(error.value) == (
-        f"{invalid_rule_path}: every rule document needs a non-empty string id"
-    )
-
-
-@pytest.mark.usefixtures("_write_non_utf8_rule")
-def test_rule_readers_report_the_path_when_a_rule_file_is_not_utf8(
-    *, invalid_rule_path: Path, read_rules: Callable[[], object]
-) -> None:
-    with pytest.raises(ConfigError) as error:
-        read_rules()
-
-    assert str(error.value) == f"{invalid_rule_path}: expected UTF-8 encoded YAML"
-
-
-def test_sgconfig_paths_are_absolute_when_the_file_has_relative_ones(
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "sgconfig.yml"
-    path.write_text(
-        "ruleDirs: [rules]\n"
-        "utilDirs: [utils]\n"
-        "testConfigs: [{testDir: rule-tests}]\n"
-        "customLanguages: {sample: {libraryPath: sample.so, extensions: [smp]}}\n",
-        encoding="utf-8",
-    )
-
-    assert yaml.safe_load(read_sgconfig(path).dump_yaml()) == {
-        "ruleDirs": [str(tmp_path / "rules")],
-        "utilDirs": [str(tmp_path / "utils")],
-        "testConfigs": [{"testDir": str(tmp_path / "rule-tests")}],
-        "customLanguages": {
-            "sample": {
-                "libraryPath": str(tmp_path / "sample.so"),
-                "extensions": ["smp"],
-            }
-        },
-    }
-
-
-def test_sgconfig_resolves_library_paths_when_they_are_keyed_by_platform(
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "sgconfig.yml"
-    path.write_text(
-        "customLanguages:\n"
-        "  sample:\n"
-        "    libraryPath:\n"
-        "      x86_64-unknown-linux-gnu: parsers/sample.so\n"
-        "      aarch64-apple-darwin: parsers/sample.dylib\n"
-        "    extensions: [smp]\n",
-        encoding="utf-8",
-    )
-
-    config = yaml.safe_load(read_sgconfig(path).dump_yaml())
-
-    assert config["customLanguages"]["sample"] == {
-        "libraryPath": {
-            "x86_64-unknown-linux-gnu": str(tmp_path / "parsers/sample.so"),
-            "aarch64-apple-darwin": str(tmp_path / "parsers/sample.dylib"),
-        },
-        "extensions": ["smp"],
-    }
 
 
 @pytest.mark.usefixtures("_write_local_check_with_pack_id")

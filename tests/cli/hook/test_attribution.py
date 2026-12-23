@@ -32,16 +32,6 @@ def test_post_edit_reports_every_finding_when_file_is_new(
     assert "target.py:3 " in result.stderr
 
 
-@pytest.mark.usefixtures("_append_new_violation")
-def test_lint_reports_preexisting_finding_when_hooks_omit_it(
-    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    result = run_rulepack("lint", working_directory=lint_sandbox)
-
-    assert result.returncode == 1
-    assert result.stdout.count("sample-error") == 2
-
-
 @pytest.mark.usefixtures("_commit_on_earlier_branch", "_write_uncommitted_print")
 def test_stop_omits_earlier_branch_commit_when_reporting_uncommitted_edit(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
@@ -51,17 +41,6 @@ def test_stop_omits_earlier_branch_commit_when_reporting_uncommitted_edit(
     assert result.returncode == 2
     assert "current.py" in result.stderr
     assert "earlier.py" not in result.stderr
-
-
-@pytest.mark.usefixtures("_commit_on_earlier_branch", "_write_uncommitted_print")
-def test_lint_changed_reports_earlier_branch_commit_when_hooks_omit_it(
-    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    result = run_rulepack("lint", "--changed", working_directory=lint_sandbox)
-
-    assert result.returncode == 1
-    assert "earlier.py" in result.stdout
-    assert "current.py" in result.stdout
 
 
 @pytest.mark.usefixtures("_write_uncommitted_print")

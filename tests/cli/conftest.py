@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 from rulepack import cli
-from tests.helpers import run_git, write_user_rule
+from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git, write_user_rule
 
 
 @pytest.fixture
@@ -280,4 +280,63 @@ def _select_non_ascii_pack(source_work: Path, path_consumer: Path) -> None:
     config.write_text(
         config.read_text(encoding="utf-8").replace("python-core", "日本"),
         encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def bare_except_source() -> str:
+    return "try:\n    value = 1\nexcept:\n    raise\n"
+
+
+@pytest.fixture
+def violating_target(lint_sandbox: Path) -> Path:
+    return lint_sandbox / "target.py"
+
+
+@pytest.fixture
+def _write_violating_target(violating_target: Path, bare_except_source: str) -> None:
+    violating_target.write_text(bare_except_source, encoding="utf-8")
+
+
+@pytest.fixture
+def _commit_preexisting_violation(
+    *,
+    violating_target: Path,
+    _write_violating_target: None,  # pylint: disable=unused-argument  # file exists first
+    commit: Callable[..., None],
+) -> None:
+    """Commit target.py with a bare `except:` on lines 3-4."""
+    commit(violating_target.parent, "preexisting violation")
+
+
+@pytest.fixture
+def _append_new_violation(
+    *,
+    _commit_preexisting_violation: None,
+    violating_target: Path,
+    bare_except_source: str,
+) -> None:
+    """Add an uncommitted bare `except:` on lines 8-9, after the commit."""
+    with violating_target.open("a", encoding="utf-8") as stream:
+        stream.write("\n" + bare_except_source)
+
+
+@pytest.fixture
+def _commit_on_earlier_branch(lint_sandbox: Path, commit: Callable[..., None]) -> None:
+    """Commit earlier.py with a print call on a feature branch."""
+    run_git(lint_sandbox, "checkout", "-b", "feature/earlier-work")
+    (lint_sandbox / "earlier.py").write_text("print('old')\n", encoding="utf-8")
+    commit(lint_sandbox, "earlier branch commit")
+
+
+@pytest.fixture
+def _write_uncommitted_print(lint_sandbox: Path) -> None:
+    """Write current.py with a print call, as a shell edit would."""
+    (lint_sandbox / "current.py").write_text("print('new')\n", encoding="utf-8")
+
+
+@pytest.fixture
+def _invert_source_examples(source_work: Path) -> None:
+    (source_work / "lint" / "rule-tests" / "sample-error-test.yml").write_text(
+        INVERTED_SAMPLE_ERROR_TEST, encoding="utf-8"
     )

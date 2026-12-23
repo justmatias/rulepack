@@ -10,7 +10,6 @@ import pytest
 from rulepack.config import ConfigError
 from rulepack.packs.sources import fetch
 from rulepack.utils import apply_deadline
-from rulepack.utils.settings import RuntimeSettings
 from tests.helpers import read_head_commit, run_git
 
 from .helpers import StalledGitScripts
@@ -175,9 +174,10 @@ def test_fetch_commit_times_out_when_archive_stalls(
     assert not commit_directory.exists()
 
 
-@pytest.mark.usefixtures("_set_git_timeout")
-def test_runtime_settings_reads_git_timeout_when_env_is_set() -> None:
-    assert pytest.approx(12.5) == RuntimeSettings().RULEPACK_GIT_TIMEOUT
+@pytest.mark.usefixtures("_fail_process_launch")
+def test_packs_fetch_names_source_when_git_launch_fails() -> None:
+    with pytest.raises(ConfigError, match=r"failed to run git ls-remote .* for demo"):
+        fetch.run_git("ls-remote", "https://example.invalid/repo.git", source="demo")
 
 
 @pytest.mark.usefixtures("_run_git_through_stalled_stub")

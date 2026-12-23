@@ -162,3 +162,13 @@ def test_scan_reports_the_ast_grep_error_when_a_rule_is_broken(
 
     assert (exit_code, report["scan"]["ok"]) == (1, False)
     assert any("broken.yml" in line for line in report["scan"]["findings"])
+
+
+@pytest.mark.usefixtures("_append_new_violation")
+def test_lint_reports_preexisting_finding_when_hooks_omit_it(
+    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    result = run_rulepack("lint", working_directory=lint_sandbox)
+
+    assert result.returncode == 1
+    assert result.stdout.count("sample-error") == 2

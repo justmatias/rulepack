@@ -162,37 +162,3 @@ def test_personal_rules_follow_hook_thresholds_when_project_has_no_config(
     assert full_stop.returncode == 2
     assert "personal-hint" in full_stop.stderr
     assert "personal-warning" not in full_stop.stderr
-
-
-@pytest.mark.usefixtures("_write_violating_target", "_write_broken_rule")
-def test_stop_reports_the_ast_grep_error_when_a_rule_is_broken(
-    *,
-    lint_sandbox: Path,
-    violating_target: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    assert violating_target.is_file()
-    result = run_hook(repository=lint_sandbox, event="stop", session_id="broken")
-
-    assert result.returncode == 2
-    assert "broken.yml" in result.stderr
-
-
-@pytest.mark.usefixtures("_write_violating_target", "_write_info_and_hint_rules")
-def test_stop_clears_marker_when_only_filtered_findings_remain(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    violating_target: Path,
-    bare_except_source: str,
-) -> None:
-    first = run_hook(repository=lint_sandbox, event="stop", session_id="marker")
-    violating_target.write_text("hint_call(1)\n", encoding="utf-8")
-    filtered = run_hook(repository=lint_sandbox, event="stop", session_id="marker")
-    violating_target.write_text(bare_except_source, encoding="utf-8")
-    returned = run_hook(repository=lint_sandbox, event="stop", session_id="marker")
-
-    assert first.returncode == 2
-    assert (filtered.returncode, filtered.stdout, filtered.stderr) == QUIET
-    assert returned.returncode == 2
-    assert "sample-error" in returned.stderr

@@ -30,3 +30,8 @@ def _hide_git_directories(monkeypatch: pytest.MonkeyPatch) -> None:
         return path.name != ".git" and exists(path)
 
     monkeypatch.setattr(Path, "exists", exists_unless_git)
+
+
+@pytest.fixture
+def _set_git_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RULEPACK_GIT_TIMEOUT", "12.5")
