@@ -10,14 +10,21 @@ from .harnesses import HARNESS_SETUPS, HarnessSetup
 
 class HookHandler(BaseModel):
     type: str = Field(default="command", description="Only command hooks run.")
-    command: str | None = None
+    command: str | None = Field(
+        default=None, description="Shell command; None when the handler has none."
+    )
 
 
 class HookEntry(HookHandler):
     """A matcher group with nested handlers, or a handler with its own command."""
 
-    matcher: str | None = None
-    hooks: list[HookHandler] | None = None
+    matcher: str | None = Field(
+        default=None, description="Tool matcher, None to match every tool."
+    )
+    hooks: list[HookHandler] | None = Field(
+        default=None,
+        description="Nested handlers; None when the entry is itself a handler.",
+    )
 
     def list_commands(self) -> list[str]:
         handlers = self.hooks if self.hooks is not None else [self]

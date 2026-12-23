@@ -23,10 +23,18 @@ class RuleCandidate(StrictModel):
 
 class RuleDescription(StrictModel):
     id: str
-    origin: str
-    commit: str | None = None
-    severity: str | None = None
-    reason: str | None = None
+    origin: str = Field(
+        description="Rule file of a project check, else `<source>/<pack>`."
+    )
+    commit: str | None = Field(
+        default=None, description="The pack's pinned commit; None without one."
+    )
+    severity: str | None = Field(
+        default=None, description="The severity it runs at; None when inactive."
+    )
+    reason: str | None = Field(
+        default=None, description="Why the rule is inactive; None when it runs."
+    )
 
 
 def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:

@@ -9,12 +9,16 @@ MANIFEST_FILE_NAME = "packs.toml"
 
 
 class ManifestPack(StrictModel):
-    checks: list[str]
+    checks: list[str] = Field(description="IDs of the checks the pack ships.")
 
 
 class Manifest(StrictModel):
-    packs: dict[PackName, ManifestPack] = Field(default_factory=dict)
-    private: list[str] = Field(default_factory=list)
+    packs: dict[PackName, ManifestPack] = Field(
+        default_factory=dict, description="The packs the source offers, by name."
+    )
+    private: list[str] = Field(
+        default_factory=list, description="IDs of checks that no pack ships on purpose."
+    )
 
 
 def resolve_inside(*, root: Path, relative: Path, field_label: str) -> Path:

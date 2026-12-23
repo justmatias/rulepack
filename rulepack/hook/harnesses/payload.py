@@ -4,9 +4,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ToolInput(BaseModel):
-    file_path: Path | None = None
-    path: Path | None = None
-    command: str | None = None
+    file_path: Path | None = Field(default=None, description="The edited file.")
+    path: Path | None = Field(
+        default=None, description="The edited file, read when `file_path` is unset."
+    )
+    command: str | None = Field(
+        default=None, description="The patch text when the tool is `apply_patch`."
+    )
 
     def parse_patch_paths(self) -> list[str]:
         """The files an apply_patch command adds or updates, after any move."""
@@ -40,12 +44,22 @@ class HookPayload(BaseModel):
 
     hook_event_name: str | None = Field(default=None, description="Harness event name.")
     cwd: Path | None = None
-    workspace_roots: list[Path] = Field(default_factory=list)
-    file_path: Path | None = None
+    workspace_roots: list[Path] = Field(
+        default_factory=list,
+        description="Open folders; without `cwd`, the one holding `file_path` is used.",
+    )
+    file_path: Path | None = Field(
+        default=None,
+        description="Edited file, used when `tool_input` names none or `cwd` is unset.",
+    )
     tool_name: str | None = None
     tool_input: ToolInput = Field(default_factory=ToolInput)
-    session_id: str = ""
-    conversation_id: str = ""
+    session_id: str = Field(
+        default="", description="Key for the findings already reported."
+    )
+    conversation_id: str = Field(
+        default="", description="Cursor's session key, used when `session_id` is empty."
+    )
     stop_hook_active: bool = Field(
         default=False,
         description="True when a stop hook already continued the agent in this turn.",

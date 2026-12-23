@@ -15,18 +15,40 @@ EVENT_NAME_KEY = "hookEventName"
 
 class ToolCall(BaseModel):
     name: str
-    args: dict[str, object]
+    args: dict[str, object] = Field(
+        description="Tool arguments; `Path` names the edited file."
+    )
 
 
 class AntigravityEvent(BaseModel):
     name: str = Field(alias=EVENT_NAME_KEY)
-    conversation: str = Field(default="", alias="conversationId")
+    conversation: str = Field(
+        default="",
+        alias="conversationId",
+        description="Key for the findings already reported.",
+    )
     cwd: Path | None = None
-    workspaces: list[Path] = Field(default_factory=list, alias="workspacePaths")
-    tool: ToolCall | None = Field(default=None, alias="toolCall")
-    continuation: StrictBool = Field(default=False, alias="continuationActive")
-    error: str = ""
-    result: str | None = None
+    workspaces: list[Path] = Field(
+        default_factory=list,
+        alias="workspacePaths",
+        description="Without `cwd`, the folder holding the edit, else the first one.",
+    )
+    tool: ToolCall | None = Field(
+        default=None,
+        alias="toolCall",
+        description="The tool call; None when the event has none.",
+    )
+    continuation: StrictBool = Field(
+        default=False,
+        alias="continuationActive",
+        description="Whether a stop hook already continued the agent.",
+    )
+    error: str = Field(
+        default="", description="The tool's error, empty when it succeeded."
+    )
+    result: str | None = Field(
+        default=None, description="The tool's output, if the event carries one."
+    )
 
     @property
     def edited_path(self) -> Path | None:
