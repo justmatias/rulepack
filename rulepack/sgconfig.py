@@ -8,6 +8,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from rulepack.config import ConfigError
+from rulepack.utils import describe_validation_error
 
 YamlLoader = yaml.CSafeLoader if yaml.__with_libyaml__ else yaml.SafeLoader
 YamlDumper = yaml.CSafeDumper if yaml.__with_libyaml__ else yaml.SafeDumper
@@ -218,7 +219,7 @@ def read_sgconfig(path: Path) -> Sgconfig:
         # The file spells keys as ast-grep does, never as Python field names.
         sgconfig = Sgconfig.model_validate(data, by_name=False)
     except ValidationError as error:
-        raise ConfigError(f"{path}: {error}") from error
+        raise ConfigError(f"{path}: {describe_validation_error(error)}") from error
     return sgconfig.resolve_paths(path.parent)
 
 
