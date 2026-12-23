@@ -82,7 +82,7 @@ repos:
         types: [python]
         exclude: ^tests/fixtures/
         additional_dependencies:
-          - hypothesis==6.173.2
+          - hypothesis==6.177.0
           - polyfactory==3.5.0
           - pydantic==2.14.4
           - pydantic-settings==2.16.4
@@ -99,7 +99,7 @@ repos:
       - id: mypy
         exclude: ^tests/fixtures/
         additional_dependencies:
-          - hypothesis==6.173.2
+          - hypothesis==6.177.0
           - polyfactory==3.5.0
           - pydantic==2.14.4
           - pydantic-settings==2.16.4
@@ -131,7 +131,8 @@ repos:
         types: [python]
       - id: local-rule-tests
         name: Test local rules
-        entry: uv run --frozen ast-grep test --config lint/sgconfig.yml --skip-snapshot-tests
+        entry: uv run --frozen ast-grep test --config lint/sgconfig.yml 
+          --skip-snapshot-tests
         language: system
         pass_filenames: false
         files: ^lint/
