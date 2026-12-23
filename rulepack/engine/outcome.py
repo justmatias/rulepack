@@ -53,6 +53,10 @@ class TextScanResult(BaseModel):
     ok: bool = Field(description="Whether the scan exited cleanly with no stdout.")
     stdout: str = Field(description="Raw stdout from ast-grep.")
     stderr: str = Field(description="Raw stderr from ast-grep.")
+    files: set[Path] | None = Field(
+        default=None,
+        description="Files at least one rule applies to; None when ast-grep cannot say.",
+    )
 
 
 class RuleTestResult(BaseModel):
