@@ -32,15 +32,21 @@ class GeneratedSgconfig(StrictModel):
 
 
 class SgconfigPlan(StrictModel):
-    selection: RuleSelection
+    selection: RuleSelection = Field(
+        description="Which checks run, and why the others do not."
+    )
     source: GeneratedSgconfig | Path | None = Field(
         description="The temporary config to write, else the repo's sgconfig as is."
     )
 
 
 class OpenedSgconfig(StrictModel):
-    path: Path | None
-    selection: RuleSelection
+    path: Path | None = Field(
+        description="The sgconfig to scan with; None when there are no checks."
+    )
+    selection: RuleSelection = Field(
+        description="Which checks run, and why the others do not."
+    )
 
 
 def render_pack_checks(selection: RuleSelection) -> list[str]:
