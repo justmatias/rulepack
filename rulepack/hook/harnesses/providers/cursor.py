@@ -3,16 +3,15 @@ import sys
 
 from rulepack.hook.harnesses.harness import Harness, HookInput
 from rulepack.hook.harnesses.payload import HookPayload
+from rulepack.hook.harnesses.setup import CURSOR_SETUP
 
 
 class Cursor(Harness):
     @staticmethod
     def matches(payload: HookPayload) -> bool:
-        return payload.hook_event_name in {
-            "afterFileEdit",
-            "postToolUse",
-            "stop",
-        } or bool(payload.conversation_id)
+        # rulepack recognizes afterFileEdit but does not register for it.
+        events = {"afterFileEdit", *CURSOR_SETUP.events.values()}
+        return payload.hook_event_name in events or bool(payload.conversation_id)
 
     def normalize(self) -> HookInput:
         request = super().normalize()
