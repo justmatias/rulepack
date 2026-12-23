@@ -134,29 +134,19 @@ def test_source_lint_fails_naming_manifest_when_pack_name_is_invalid(
     assert repr(bad_pack_name) in result["findings"][0]
 
 
-def test_pack_tests_combine_only_matching_ids_when_directories_overlap(
-    tmp_path: Path,
+@pytest.mark.usefixtures("_nest_rule_test_folders")
+def test_source_lint_reads_a_rule_test_once_when_two_test_folders_reach_it(
+    source_work: Path,
 ) -> None:
-    parent = tmp_path / "tests"
-    nested = parent / "sub"
-    other = tmp_path / "other"
-    nested.mkdir(parents=True)
-    other.mkdir()
-    (nested / "cases.yml").write_text(
-        "id: outer\n---\nid: inner\n---\nid: unrelated\n", encoding="utf-8"
-    )
+    nested = source_work / "lint" / "rule-tests" / "nested" / "sample-error-test.yml"
 
     with patch.object(
         source_packs, "read_rule_documents", wraps=source_packs.read_rule_documents
     ) as read:
-        files = source_packs.iter_pack_test_documents_by_file(
-            {parent: {"outer"}, nested: {"inner"}, other: {"unrelated"}},
-            source_root=tmp_path,
-        )
-        ids = [[case.id for case in cases] for cases in files]
+        errors = source_packs.check_source_packs(source_work)
 
-    assert ids == [["outer", "inner"]]
-    read.assert_called_once_with((nested / "cases.yml").resolve())
+    assert errors == []
+    assert [call.args[0] for call in read.call_args_list].count(nested.resolve()) == 1
 
 
 def test_validate_reports_json_when_yaml_is_malformed(

@@ -259,16 +259,20 @@ def read_rules(
 ) -> Callable[[], object]:
     """Reads the rule folder the way one of rulepack's rule readers does."""
     rules = invalid_rule_path.parent
+
+    def check_pack_tests() -> list[str]:
+        (tmp_path / "packs.toml").touch()
+        (rules.parent / "sgconfig.yml").write_text(
+            "ruleDirs: []\ntestConfigs: [{testDir: rules}]\n", encoding="utf-8"
+        )
+        return source_packs.check_source_packs(tmp_path)
+
     readers = {
         "project": lambda: list(
             Sgconfig(rule_directories=[rules]).iter_rule_documents()
         ),
         "pack": lambda: discovery.discover_source_checks(tmp_path),
-        "pack-test": lambda: list(
-            source_packs.iter_pack_test_documents_by_file(
-                {rules: {"example"}}, source_root=tmp_path
-            )
-        ),
+        "pack-test": check_pack_tests,
         "user": lambda: merged_sgconfig.read_user_checks(rules),
     }
     return readers[request.param]

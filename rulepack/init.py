@@ -1,9 +1,7 @@
 import logging
-import os
 from pathlib import Path
 
 from rulepack.config import CHECKS_DIR_NAME, CONFIG_FILE_NAME, resolve_config
-from rulepack.utils import write_text_atomically
 
 logger = logging.getLogger(__name__)
 
@@ -26,10 +24,6 @@ def init_project(*, root: Path, local_checks: bool) -> list[Path]:
         if path.exists():
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
-        write_text_atomically(
-            path=path.resolve(),
-            text=content.replace("\n", os.linesep),
-            creation_mode=0o666,
-        )
+        path.write_text(content, encoding="utf-8")
         created.append(path)
     return created

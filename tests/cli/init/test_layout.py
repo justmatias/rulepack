@@ -1,3 +1,4 @@
+import os
 import shutil
 import stat
 import subprocess
@@ -116,6 +117,19 @@ def test_init_uses_normal_file_mode_when_creating_config(
     assert stat.S_IMODE(config.stat().st_mode) == stat.S_IMODE(
         ordinary_file.stat().st_mode
     )
+
+
+def test_init_uses_platform_line_endings_when_creating_config(
+    git_repository: Path, run_init: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    config = git_repository / ".rulepack.toml"
+    assert not config.exists()
+
+    completed = run_init()
+
+    assert completed.returncode == 0, completed.stderr
+    comment = "# Run rulepack config to see the resolved settings."
+    assert config.read_bytes() == f"{comment}{os.linesep}".encode()
 
 
 def test_init_leaves_layout_as_it_is_when_config_exists(

@@ -7,10 +7,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pydantic import TypeAdapter
 
 from rulepack.cli import main
-from rulepack.lint import StepResult
 from tests.helpers import run_command, run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
@@ -44,9 +42,9 @@ def test_json_scan_reports_diagnostic_when_engine_output_is_unusable(
     _, diagnostic = failed_json_scan_diagnostic
     exit_code = main(["lint", "--json"])
 
-    report = TypeAdapter(dict[str, StepResult]).validate_json(capsys.readouterr().out)
+    report = json.loads(capsys.readouterr().out)
     assert exit_code == 1
-    assert report["scan"] == StepResult(ok=False, messages=[diagnostic])
+    assert report["scan"] == {"ok": False, "skipped": None, "findings": [diagnostic]}
 
 
 def test_json_includes_the_range_and_note_when_the_scan_finds_a_match(

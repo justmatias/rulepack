@@ -17,10 +17,6 @@ from .state import (
 )
 
 
-class HookScan(StepResult):
-    files: set[str] = Field(description="Project-relative files selected by lint.")
-
-
 class PreparedDelivery(ProjectScan):
     state_path: Path = Field(description="File storing the session's history.")
     reconciled: ReconciledFindings = Field(
@@ -32,7 +28,9 @@ class PreparedDelivery(ProjectScan):
 
 
 class HookSession(ProjectScan):
-    scan: HookScan = Field(description="Scan with the files covered by lint.")
+    scanned_files: set[str] = Field(
+        description="Project-relative files selected by lint."
+    )
     session: str = Field(description="Harness session identity.")
 
     root: Path = Field(description="Project root.")
@@ -49,7 +47,7 @@ class HookSession(ProjectScan):
         result = SessionState.load(self.path).reconcile(
             findings=self.scan.findings,
             root=self.root,
-            scanned_files=self.scan.files,
+            scanned_files=self.scanned_files,
             min_severity=self.threshold,
         )
         return PreparedDelivery(
