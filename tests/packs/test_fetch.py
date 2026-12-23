@@ -60,6 +60,30 @@ def test_read_commit_id_resolves_the_commit_when_the_ref_starts_with_a_dash(
     )
 
 
+@pytest.mark.usefixtures("_export_git_dir")
+def test_fetch_clone_leaves_the_hook_repository_alone_when_git_dir_is_set(
+    source_url: str, hook_repository: Path
+) -> None:
+    refs = run_git(hook_repository, "for-each-ref")
+    config = run_git(hook_repository, "config", "--local", "--list")
+    assert "refs/heads/local-only" in refs
+
+    fetch.fetch_clone(source_url)
+    fetch.fetch_clone(source_url)
+
+    assert run_git(hook_repository, "for-each-ref") == refs
+    assert run_git(hook_repository, "config", "--local", "--list") == config
+
+
+@pytest.mark.usefixtures("_rewrite_alias_to_source")
+def test_fetch_clone_keeps_git_config_variables_when_cloning(
+    aliased_source_url: str, source_work: Path
+) -> None:
+    clone = fetch.fetch_clone(aliased_source_url)
+
+    assert read_head_commit(clone) == read_head_commit(source_work)
+
+
 def test_fetch_clone_times_out_when_clone_stalls(
     *,
     source_url: str,
