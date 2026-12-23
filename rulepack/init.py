@@ -1,15 +1,14 @@
-import logging
 from pathlib import Path
 
 from rulepack.config import CHECKS_DIR_NAME, CONFIG_FILE_NAME, resolve_config
 
-logger = logging.getLogger(__name__)
-
 
 def init_project(*, root: Path, local_checks: bool) -> list[Path]:
-    """Create missing starter files under `root` without overwriting existing ones."""
+    """Create missing starter files under `root` without overwriting existing ones.
+
+    Returns the files created, which is none when a config already applies.
+    """
     if resolve_config(start=root).file is not None:
-        logger.info("init: %s already exists", CONFIG_FILE_NAME)
         return []
     targets: list[tuple[Path, str]] = [
         (

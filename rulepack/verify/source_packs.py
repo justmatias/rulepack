@@ -2,6 +2,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from rulepack.config import PackReference
+from rulepack.lint import StepResult
 from rulepack.packs import ALL_PACKS, load_source_catalog
 from rulepack.sgconfig import RuleDocument
 
@@ -10,7 +11,7 @@ from .rule_tests import run_checks_rule_tests
 EXAMPLE_SIDES = ("valid", "invalid")
 
 
-def check_source_packs(root: Path) -> list[str]:
+def check_source_packs(root: Path) -> StepResult:
     """Load the repo's own packs.toml the way a consumer would, and report problems."""
     catalog = load_source_catalog(root)
     errors = catalog.build_packs(
@@ -36,7 +37,7 @@ def check_source_packs(root: Path) -> list[str]:
                 checks_root=catalog.discovered.checks_root, root=root
             ).messages
         )
-    return errors
+    return StepResult(ok=not errors, messages=errors)
 
 
 def find_missing_examples(
