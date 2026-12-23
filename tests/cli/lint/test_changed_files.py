@@ -18,7 +18,7 @@ def test_changed_skips_scan_when_nothing_changed(
 ) -> None:
     _, report = run_lint("--changed", "--base-ref", "main")
 
-    assert report["scan"]["skipped"] == "no changed files to scan"
+    assert report["scan"]["skipped"] == "no files to scan"
 
 
 def test_changed_reports_a_warning_when_a_regular_file_replaces_a_symlink(
@@ -64,7 +64,7 @@ def test_changed_skips_scan_when_a_symlink_replaces_a_regular_file(
     exit_code, report = scan_type_change()
 
     assert exit_code == 0, report
-    assert report["scan"]["skipped"] == "no changed files to scan"
+    assert report["scan"]["skipped"] == "no files to scan"
 
 
 def test_files_skips_scan_when_extension_is_not_scanned(
@@ -74,7 +74,7 @@ def test_files_skips_scan_when_extension_is_not_scanned(
 
     _, report = run_lint("notes.md")
 
-    assert report["scan"]["skipped"] == "no changed files to scan"
+    assert report["scan"]["skipped"] == "no files to scan"
 
 
 def test_files_skips_the_text_scan_when_no_rule_applies_to_them(
@@ -85,7 +85,7 @@ def test_files_skips_the_text_scan_when_no_rule_applies_to_them(
     completed = run_rulepack("lint", "notes.md", working_directory=lint_sandbox)
 
     assert completed.returncode == 0
-    assert "scan skipped (no changed files to scan)" in completed.stderr
+    assert "scan skipped (no files to scan)" in completed.stderr
     assert completed.stdout == ""
 
 
@@ -138,7 +138,7 @@ def test_files_skips_scan_when_file_is_in_an_excluded_directory(
 
     _, report = run_lint(relative)
 
-    assert report["scan"]["skipped"] == "no changed files to scan"
+    assert report["scan"]["skipped"] == "no files to scan"
 
 
 def test_lint_fails_when_base_ref_is_given_without_changed(
@@ -177,7 +177,7 @@ def test_nested_project_scans_sibling_only_when_explicit(
     scan = StepResult.model_validate(json.loads(completed.stdout)["scan"])
     assert [finding.file for finding in scan.findings] == expected
     if not expected:
-        assert scan.skipped == "no changed files to scan"
+        assert scan.skipped == "no files to scan"
 
 
 def test_files_scans_a_file_when_it_is_outside_the_repo(
@@ -233,7 +233,7 @@ def test_changed_compares_against_the_remote_default_branch_when_origin_head_is_
     assert before_exit_code == 1, before
     assert [finding["file"] for finding in before["scan"]["findings"]] == ["target.py"]
     assert exit_code == 0, report
-    assert report["scan"]["skipped"] == "no changed files to scan"
+    assert report["scan"]["skipped"] == "no files to scan"
 
 
 def test_lint_fails_when_an_empty_base_ref_is_given_without_changed(

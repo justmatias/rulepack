@@ -14,6 +14,8 @@ from .verdict import judge_scan
 
 logger = logging.getLogger(__name__)
 
+NO_FILES_TO_SCAN = "no files to scan"
+
 
 def narrow_selection(run: LintRun, files: set[Path] | None) -> ScanSelection:
     """The selected files that a rule applies to, or the selection as it is."""
@@ -31,7 +33,7 @@ def narrow_selection(run: LintRun, files: set[Path] | None) -> ScanSelection:
 def run_json_step(run: LintRun, *, scan: AstGrepScan) -> LintScanResult:
     result = scan.run_json()
     if result.outcome == [] and result.files == set():
-        step = StepResult(ok=True, skipped="no changed files to scan")
+        step = StepResult(ok=True, skipped=NO_FILES_TO_SCAN)
     else:
         step = judge_scan(result.outcome)
     selection = narrow_selection(run, result.files)
@@ -42,7 +44,7 @@ def run_text_step(run: LintRun, *, scan: AstGrepScan) -> LintScanResult:
     report = scan.run_text()
     selection = narrow_selection(run, report.files)
     if report.ok and report.files == set():
-        step = StepResult(ok=True, skipped="no changed files to scan")
+        step = StepResult(ok=True, skipped=NO_FILES_TO_SCAN)
         return LintScanResult(step=step, selection=selection)
     step = StepResult(ok=report.ok)
     return LintScanResult(step=step, selection=selection, report=report)
@@ -51,7 +53,7 @@ def run_text_step(run: LintRun, *, scan: AstGrepScan) -> LintScanResult:
 def run_scan_step(run: LintRun, *, sgconfig: Path | None) -> LintScanResult:
     """Scan the run's selection with `sgconfig`; None means there are no checks."""
     if run.selection.files is not None and not run.selection.files:
-        step = StepResult(ok=True, skipped="no changed files to scan")
+        step = StepResult(ok=True, skipped=NO_FILES_TO_SCAN)
         return LintScanResult(step=step, selection=run.selection)
     if sgconfig is None:
         step = StepResult(ok=True, skipped=f"no local checks in {CHECKS_DIR_NAME}/")
