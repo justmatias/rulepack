@@ -1,27 +1,49 @@
 import logging
 from importlib import metadata
-from typing import Annotated
+from typing import Annotated, cast
 
 import typer
+from typer.core import TyperCommand, TyperGroup
 
-from .commands import config, hook, init, lint, packs, test
+from .commands import COMMAND_ADDERS
 from .errors import OPERATIONAL_ERRORS
 
 logger = logging.getLogger(__name__)
 
+
+def load_command(name: str) -> TyperCommand | TyperGroup:
+    """Import one command's module and build its command."""
+    registry = typer.Typer(rich_markup_mode=None)
+    COMMAND_ADDERS[name](registry, name)
+    command = typer.main.get_group(registry).commands[name]
+    return cast("TyperCommand | TyperGroup", command)
+
+
+class LazyCommandGroup(TyperGroup):
+    """A group that imports a command's module only when that command is needed."""
+
+    def list_commands(self, _ctx: object) -> list[str]:
+        return list(COMMAND_ADDERS)
+
+    def get_command(
+        self, _ctx: object, cmd_name: str
+    ) -> TyperCommand | TyperGroup | None:
+        if cmd_name in COMMAND_ADDERS:
+            return load_command(cmd_name)
+        # Typer suggests a mistyped name from the registered commands only.
+        for name in COMMAND_ADDERS:
+            self.add_command(load_command(name), name)
+        return None
+
+
 app = typer.Typer(
+    cls=LazyCommandGroup,
     help="Run ast-grep checks from shared, versioned rule packs.",
     add_completion=False,
     context_settings={"help_option_names": ["-h", "--help"]},
     rich_markup_mode=None,
     pretty_exceptions_enable=False,
 )
-app.command("config")(config.describe)
-app.add_typer(hook.app, name="hook")
-app.command("init")(init.scaffold)
-app.command("lint")(lint.scan)
-app.add_typer(packs.app, name="packs")
-app.command("test")(test.run)
 
 
 def print_version(value: bool) -> None:

@@ -154,3 +154,13 @@ def inspection_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
 )
 def invalid_root_command(request: pytest.FixtureRequest) -> tuple[tuple[str, ...], str]:
     return request.param
+
+
+@pytest.fixture(
+    params=[(("--version",), []), (("test", "--help"), ["rulepack.cli.commands.test"])],
+    ids=["version", "one-command"],
+)
+def command_imports(
+    request: pytest.FixtureRequest,
+) -> tuple[tuple[str, ...], list[str]]:
+    return request.param
