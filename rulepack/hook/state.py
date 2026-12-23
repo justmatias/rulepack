@@ -68,7 +68,7 @@ class SessionState(BaseModel):
         scanned_files: set[str] | None,
         min_severity: Severity | None = None,
     ) -> "ReconciledFindings":
-        """Emit undelivered findings and reconcile counts only for scanned files."""
+        """Match findings against this session's history, keeping unscanned files."""
         grouped: dict[str, list[Finding]] = defaultdict(list)
         for finding in sorted(
             findings,
@@ -132,7 +132,7 @@ class ReconciledFindings(BaseModel):
         ]
 
     def finalize(self, omitted: list[Finding]) -> SessionState:
-        """Build the next session state without re-reading source files."""
+        """Build the next session state, leaving out new findings in `omitted`."""
         locate = attrgetter(
             "file", "rule", "message", "line", "column", "end_line", "end_column"
         )

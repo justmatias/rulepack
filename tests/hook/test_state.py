@@ -148,6 +148,7 @@ def test_finalize_preserves_original_key_when_source_changes_before_saving(
     reconciled = SessionState().reconcile(
         findings=[finding], root=tmp_path, scanned_files={"a.py"}
     )
+    assert reconciled.new_findings == [finding]
     source.write_text("changed()\n", encoding="utf-8")
     state = reconciled.finalize([])
 
@@ -180,20 +181,15 @@ def test_finalize_preserves_shifted_line_when_new_finding_is_omitted(
 
 
 def test_finalize_applies_capacity_limits_when_omitted_findings_are_excluded(
-    tmp_path: Path, excess_file_findings: list[Finding]
+    scan_session: Callable[..., ReconciledFindings],
+    excess_file_findings: list[Finding],
 ) -> None:
-    reconciled = SessionState().reconcile(
-        findings=excess_file_findings, root=tmp_path, scanned_files=None
-    )
     omitted = excess_file_findings[MAX_DISPLAY_GROUPS_PER_FILE:]
-    state = reconciled.finalize(omitted)
-    assert len(state.files["big.py"]) == MAX_DISPLAY_GROUPS_PER_FILE
-    assert (
-        state.reconcile(
-            findings=excess_file_findings, root=tmp_path, scanned_files=None
-        ).new_findings
-        == omitted
-    )
+    reconciled = scan_session(findings=excess_file_findings, omitted=omitted)
+    assert reconciled.new_findings == excess_file_findings
+    stored = reconciled.finalize(omitted).files["big.py"]
+    assert len(stored) == MAX_DISPLAY_GROUPS_PER_FILE
+    assert scan_session(findings=excess_file_findings).new_findings == omitted
 
 
 def test_normalize_file_key_resolves_paths_when_relative_or_absolute(
