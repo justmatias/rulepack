@@ -9,7 +9,8 @@ from pydantic import BaseModel, Field
 from rulepack.config import ConfigError, find_user_rules, resolve_config
 from rulepack.utils import find_git_root
 
-from .discovery import HarnessSetup, HookFile, HookRegistration, discover_hook_files
+from .discovery import HookFile, HookRegistration, discover_hook_files
+from .harnesses import HarnessSetup
 
 HOOKS_GUIDE = "https://rulepack.vercel.app/agent-hooks/"
 MATCH_ALL = {"", "*"}
