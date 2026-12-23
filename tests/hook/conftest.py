@@ -2,6 +2,7 @@ import math
 import os
 import subprocess
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -19,6 +20,7 @@ from rulepack.hook.state import (
     MAX_TRACKED_FILES,
     STATE_FILE_PREFIX,
 )
+from rulepack.utils import apply_deadline
 from tests.conftest import FindingFactory
 
 
@@ -187,16 +189,34 @@ def _fail_git_command(
 
 @pytest.fixture
 def git_process() -> Mock:
-    return Mock(return_value=subprocess.CompletedProcess(["git"], 0, b"", b""))
+    """A git whose first call succeeds and whose second one times out."""
+    return Mock(
+        side_effect=[
+            subprocess.CompletedProcess(["git"], 0, b"", b""),
+            subprocess.TimeoutExpired(["git"], 0),
+        ]
+    )
 
 
 @pytest.fixture
-def _expire_attribution_deadline(
-    monkeypatch: pytest.MonkeyPatch, git_process: Mock
-) -> None:
-    clock = iter((100.0, 101.0))
-    monkeypatch.setattr("rulepack.hook.attribution.monotonic", lambda: next(clock))
+def _stub_git_process(monkeypatch: pytest.MonkeyPatch, git_process: Mock) -> None:
     monkeypatch.setattr(subprocess, "run", git_process)
+
+
+@pytest.fixture
+def ticking_clock() -> Callable[[], float]:
+    """A monotonic clock that reads 100 seconds, then 101."""
+    return iter((100.0, 101.0)).__next__
+
+
+@pytest.fixture
+def subprocess_spy() -> Mock:
+    return Mock(wraps=subprocess.run)
+
+
+@pytest.fixture
+def _spy_on_subprocess(monkeypatch: pytest.MonkeyPatch, subprocess_spy: Mock) -> None:
+    monkeypatch.setattr(subprocess, "run", subprocess_spy)
 
 
 @pytest.fixture
@@ -282,3 +302,20 @@ def _remove_hook_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def post_edit_runner() -> HookRunner:
     return HookRunner(event="post-edit", started=0.0)
+
+
+@pytest.fixture
+def frozen_hook_runner() -> HookRunner:
+    """A post-edit runner that starts later than any real monotonic reading."""
+    return HookRunner(event="post-edit", started=1e9)
+
+
+@pytest.fixture
+def _freeze_deadline_clock(
+    monkeypatch: pytest.MonkeyPatch, frozen_hook_runner: HookRunner
+) -> None:
+    """Stop the deadline clock at the moment the runner starts."""
+    monkeypatch.setattr(
+        "rulepack.hook.runner.apply_deadline",
+        partial(apply_deadline, clock=lambda: frozen_hook_runner.started),
+    )

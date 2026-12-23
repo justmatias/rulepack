@@ -1,12 +1,10 @@
 import codecs
-import math
 import os
 import re
 import subprocess
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from time import monotonic
 from typing import ClassVar
 
 from pydantic import BaseModel, Field
@@ -57,19 +55,18 @@ class ChangedLines(BaseModel):
 
 @dataclass(kw_only=True, eq=False)
 class GitChangeCollector:
-    """Read the uncommitted changes in a project within the hook deadline."""
+    """Read the uncommitted changes in a project."""
 
     HUNK_HEADER_PATTERN: ClassVar[re.Pattern[str]] = re.compile(
         r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@"
     )
     root: Path
-    deadline: float
 
     def collect_changed_lines(self, files: set[str]) -> ChangedLines:
         """Collect uncommitted changed line ranges relative to HEAD and untracked files.
 
-        All Git calls share the monotonic deadline. Attribution is unavailable when Git
-        fails or times out, including outside a repository and before the first commit.
+        Attribution is unavailable when Git fails or times out, including
+        outside a repository and before the first commit.
         """
         if not files:
             return ChangedLines(available=True)
@@ -146,18 +143,12 @@ class GitChangeCollector:
         return unescaped.decode("utf-8", errors="replace")
 
     def _read_git_output(self, *arguments: str) -> bytes | None:
-        """Run git and return its stdout, or None when it fails or passes `deadline`."""
-        timeout = None
-        if self.deadline != math.inf:
-            timeout = self.deadline - monotonic()
-            if timeout <= 0:
-                return None
+        """Run git and return its stdout, or None when it fails or times out."""
         try:
             completed = run_git_process(
                 "--literal-pathspecs",
                 *arguments,
                 cwd=self.root,
-                timeout=timeout,
             )
         except (OSError, subprocess.TimeoutExpired):
             return None
