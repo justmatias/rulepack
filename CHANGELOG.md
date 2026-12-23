@@ -2,6 +2,39 @@
 
 <!-- version list -->
 
+## v0.54.3 (2026-12-23)
+
+### Chores
+
+- **deps**: Bump astro from 7.5.1 to 7.5.2 in /website
+  ([#637](https://github.com/justmatias/rulepack/pull/637),
+  [`4f6c0b5`](https://github.com/justmatias/rulepack/commit/4f6c0b56608345a332290edc7c05d4eca2e113f3))
+
+- **deps**: Bump hypothesis, pyyaml, types-pyyaml and wcmatch
+  ([#637](https://github.com/justmatias/rulepack/pull/637),
+  [`4f6c0b5`](https://github.com/justmatias/rulepack/commit/4f6c0b56608345a332290edc7c05d4eca2e113f3))
+
+- **deps**: Bump Python and website dependencies
+  ([#637](https://github.com/justmatias/rulepack/pull/637),
+  [`4f6c0b5`](https://github.com/justmatias/rulepack/commit/4f6c0b56608345a332290edc7c05d4eca2e113f3))
+
+### Continuous Integration
+
+- Bump the rulepack upgrade action to v0.54.2
+  ([#639](https://github.com/justmatias/rulepack/pull/639),
+  [`5190422`](https://github.com/justmatias/rulepack/commit/51904227343b9250e275188e1ed6cd8f145c8ab2))
+
+- Keep the rule test hook line short enough for hookpin
+  ([#637](https://github.com/justmatias/rulepack/pull/637),
+  [`4f6c0b5`](https://github.com/justmatias/rulepack/commit/4f6c0b56608345a332290edc7c05d4eca2e113f3))
+
+### Performance Improvements
+
+- **settings**: Read environment settings without pydantic-settings
+  ([#638](https://github.com/justmatias/rulepack/pull/638),
+  [`3f44830`](https://github.com/justmatias/rulepack/commit/3f448306459c3be690a017a9491ae501ac4593b7))
+
+
 ## v0.54.2 (2026-12-23)
 
 ### Performance Improvements
