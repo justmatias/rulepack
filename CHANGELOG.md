@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v0.53.2 (2026-12-23)
+
+### Bug Fixes
+
+- **packs**: Restore version-tag upgrades and collapse lock planning
+  ([#624](https://github.com/justmatias/rulepack/pull/624),
+  [`3cb2344`](https://github.com/justmatias/rulepack/commit/3cb234448d149fc9d9024ba9f4968be930585908))
+
+### Continuous Integration
+
+- Remove automated latency regression reporter
+  ([#623](https://github.com/justmatias/rulepack/pull/623),
+  [`b747afb`](https://github.com/justmatias/rulepack/commit/b747afb7e3949bb371a9f3ff9edf46774084bbfc))
+
+
 ## v0.53.1 (2026-12-23)
 
 ### Bug Fixes
