@@ -9,7 +9,7 @@ from rulepack.utils import StrictModel
 from .findings import accepts_scan_exit, parse_json_stream
 from .inspection import parse_file_inspection, strip_inspect_lines
 from .outcome import EngineError, JsonScanResult, TextScanResult
-from .process import find_tool, run_tool
+from .process import locate_tool, run_tool
 
 # Windows fails a process launch past ~32k command-line characters (WinError 206).
 ARGV_CHAR_BUDGET = 24_000
@@ -69,7 +69,7 @@ class AstGrepScan(StrictModel):
         output: Literal["text", "json"] = "text",
         inspect: bool = False,
     ) -> subprocess.CompletedProcess[str]:
-        command = [find_tool("ast-grep"), "scan", "-c", str(self.sgconfig)]
+        command = [locate_tool("ast-grep"), "scan", "-c", str(self.sgconfig)]
         if inspect:
             command.extend(["--inspect", "entity"])
         if output == "json":

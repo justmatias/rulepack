@@ -29,7 +29,7 @@ def resolve_inside(*, root: Path, relative: Path, field_label: str) -> Path:
     return path
 
 
-def load_manifest(root: Path) -> Manifest:
+def read_manifest(root: Path) -> Manifest:
     """Read and validate a source's packs.toml."""
     path = root / MANIFEST_FILE_NAME
     if not path.is_file():

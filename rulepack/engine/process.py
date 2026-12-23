@@ -14,7 +14,7 @@ class ToolNotFoundError(OSError):
     pass
 
 
-def find_tool(name: str) -> str:
+def locate_tool(name: str) -> str:
     """The tool installed with rulepack wins over whatever is on PATH."""
     directories = [Path(sysconfig.get_path("scripts")), Path(sys.executable).parent]
     for directory in directories:

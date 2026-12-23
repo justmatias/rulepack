@@ -116,7 +116,7 @@ def _hide_ast_grep(monkeypatch: pytest.MonkeyPatch) -> None:
     def raise_not_found(name: str) -> str:
         raise ToolNotFoundError(f"'{name}' was not found")
 
-    monkeypatch.setattr("rulepack.engine.rule_tests.find_tool", raise_not_found)
+    monkeypatch.setattr("rulepack.engine.rule_tests.locate_tool", raise_not_found)
 
 
 @pytest.fixture

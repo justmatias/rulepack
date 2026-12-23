@@ -38,7 +38,7 @@ MinSeverityOption = Annotated[
 ]
 
 
-def _deliver(
+def deliver(
     *,
     event: HookEvent,
     min_severity: Severity | None,
@@ -84,7 +84,7 @@ def post_edit(
     min_severity: MinSeverityOption = None,
 ) -> None:
     """Scan the files the agent just edited."""
-    _deliver(event="post-edit", min_severity=min_severity)
+    deliver(event="post-edit", min_severity=min_severity)
 
 
 @app.command("stop")
@@ -93,7 +93,7 @@ def stop(
     min_severity: MinSeverityOption = None,
 ) -> None:
     """Scan the changed files when the agent finishes its turn."""
-    _deliver(event="stop", min_severity=min_severity)
+    deliver(event="stop", min_severity=min_severity)
 
 
 @app.command("doctor")

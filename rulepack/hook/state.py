@@ -178,7 +178,7 @@ def locate_state_directory() -> Path:
     return locate_cache_root() / "hook"
 
 
-def find_session_state_path(*, root: Path, session: str) -> Path:
+def locate_session_state_path(*, root: Path, session: str) -> Path:
     """File storing reported findings for one project and session."""
     key = hashlib.sha256(
         json.dumps([str(root.resolve()), session]).encode("utf-8")

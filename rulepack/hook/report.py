@@ -13,7 +13,7 @@ from .policy import filter_scan_result
 from .state import (
     ReconciledFindings,
     SessionState,
-    find_session_state_path,
+    locate_session_state_path,
     locate_state_directory,
     lock_session_states,
 )
@@ -68,7 +68,7 @@ class FindingsReporter(StrictModel):
     def _reconcile_history(
         self, item: ProjectScan, *, scope: SessionScope
     ) -> PendingHistory:
-        path = find_session_state_path(root=scope.root, session=scope.session)
+        path = locate_session_state_path(root=scope.root, session=scope.session)
         reconciled = SessionState.load(path).reconcile(
             findings=item.scan.findings,
             root=scope.root,

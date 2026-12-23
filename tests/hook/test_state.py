@@ -10,7 +10,7 @@ from rulepack.hook.state import (
     STATE_FILE_PREFIX,
     ReconciledFindings,
     SessionState,
-    find_session_state_path,
+    locate_session_state_path,
     prune_session_states,
 )
 
@@ -255,14 +255,14 @@ def test_prune_session_states_keeps_newest_when_limit_exceeded(
     assert remaining == stale_state_files[-2:]
 
 
-def test_find_session_state_path_differs_when_project_or_session_differs(
+def test_locate_session_state_path_differs_when_project_or_session_differs(
     tmp_path: Path,
 ) -> None:
     project_a = tmp_path / "a"
     project_b = tmp_path / "b"
-    assert find_session_state_path(
+    assert locate_session_state_path(
         root=project_a, session="s1"
-    ) != find_session_state_path(root=project_a, session="s2")
-    assert find_session_state_path(
+    ) != locate_session_state_path(root=project_a, session="s2")
+    assert locate_session_state_path(
         root=project_a, session="s1"
-    ) != find_session_state_path(root=project_b, session="s1")
+    ) != locate_session_state_path(root=project_b, session="s1")

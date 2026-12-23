@@ -3,7 +3,7 @@ from pathlib import Path
 from pydantic import Field
 
 from rulepack.config import GitSource, PackSource, ResolvedConfig
-from rulepack.packs.catalog import load_manifest
+from rulepack.packs.catalog import read_manifest
 from rulepack.utils import StrictModel
 
 from .fetch import fetch_commit
@@ -50,7 +50,7 @@ def describe_sources(
     described: dict[str, SourceDescription] = {}
     for name, source in sorted(config.values.sources.items()):
         resolved = resolve_source(name=name, source=source, lock=lock)
-        manifest = load_manifest(resolved.root)
+        manifest = read_manifest(resolved.root)
         described[name] = SourceDescription(
             **source.model_dump(mode="json"),
             commit=resolved.commit,

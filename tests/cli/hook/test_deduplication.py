@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.hook.state import SessionState, find_session_state_path
+from rulepack.hook.state import SessionState, locate_session_state_path
 
 from .helpers import QUIET
 
@@ -224,7 +224,7 @@ def test_post_edit_recovers_findings_when_session_state_holds_invalid_utf8(
     run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     """An unreadable state file is replaced, not repeated forever."""
-    state_path = find_session_state_path(root=lint_sandbox, session="corrupt")
+    state_path = locate_session_state_path(root=lint_sandbox, session="corrupt")
     state_path.parent.mkdir(parents=True)
     state_path.write_bytes(b"\xff")
 
