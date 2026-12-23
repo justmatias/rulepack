@@ -2,6 +2,34 @@
 
 <!-- version list -->
 
+## v0.53.1 (2026-12-23)
+
+### Bug Fixes
+
+- **packs**: Format configured git timeout on expiration
+  ([#610](https://github.com/justmatias/rulepack/pull/610),
+  [`2417845`](https://github.com/justmatias/rulepack/commit/2417845ae2ab8b773981ce2160074fe40d353b6c))
+
+- **utils**: Capture git output in files only for pack fetching
+  ([#610](https://github.com/justmatias/rulepack/pull/610),
+  [`2417845`](https://github.com/justmatias/rulepack/commit/2417845ae2ab8b773981ce2160074fe40d353b6c))
+
+### Documentation
+
+- Point shared low-level helpers at utils ([#610](https://github.com/justmatias/rulepack/pull/610),
+  [`2417845`](https://github.com/justmatias/rulepack/commit/2417845ae2ab8b773981ce2160074fe40d353b6c))
+
+### Refactoring
+
+- **rules**: Reuse format_relative_posix for rule origins
+  ([#610](https://github.com/justmatias/rulepack/pull/610),
+  [`2417845`](https://github.com/justmatias/rulepack/commit/2417845ae2ab8b773981ce2160074fe40d353b6c))
+
+- **utils**: Consolidate git, text, path, and io helpers
+  ([#610](https://github.com/justmatias/rulepack/pull/610),
+  [`2417845`](https://github.com/justmatias/rulepack/commit/2417845ae2ab8b773981ce2160074fe40d353b6c))
+
+
 ## v0.53.0 (2026-12-23)
 
 ### Bug Fixes
