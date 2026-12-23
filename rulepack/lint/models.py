@@ -1,15 +1,8 @@
-from enum import StrEnum
-
 from pydantic import Field, SerializerFunctionWrapHandler, model_serializer
 
 from rulepack.config import StrictModel
 from rulepack.engine import Finding
 from rulepack.errors import OperationalError
-
-
-class OutputFormat(StrEnum):
-    TEXT = "text"
-    JSON = "json"
 
 
 class LintError(OperationalError):

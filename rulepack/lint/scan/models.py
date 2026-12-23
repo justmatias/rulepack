@@ -2,7 +2,7 @@ from pydantic import Field
 
 from rulepack.config import ResolvedConfig, StrictModel
 from rulepack.engine import TextScanResult
-from rulepack.lint.models import OutputFormat, StepResult
+from rulepack.lint.models import StepResult
 from rulepack.lint.selection import ScanSelection
 
 
@@ -10,12 +10,8 @@ class LintRun(StrictModel):
     """Inputs for one lint scan."""
 
     config: ResolvedConfig
-    output: OutputFormat = OutputFormat.TEXT
+    json_output: bool = False
     selection: ScanSelection = Field(default_factory=ScanSelection)
-
-    @property
-    def json_output(self) -> bool:
-        return self.output != OutputFormat.TEXT
 
 
 class LintScanResult(StrictModel):

@@ -10,7 +10,6 @@ from rulepack.config import find_user_rules, resolve_config
 from rulepack.lint import (
     DEFAULT_BASE_REFS,
     LintRun,
-    OutputFormat,
     run_lint_scan,
     select_scan,
 )
@@ -48,7 +47,7 @@ def build_run(
     changed: bool,
     files: list[Path] | None,
     base_ref: str | None,
-    output: OutputFormat,
+    json_output: bool,
 ) -> LintRun:
     """Resolve the config and select the files the arguments ask to scan."""
     with measure_phase("config"):
@@ -58,7 +57,7 @@ def build_run(
         selection=select_scan(
             config=config, files=files, changed=changed, base_ref=base_ref
         ),
-        output=output,
+        json_output=json_output,
     )
 
 
@@ -74,7 +73,6 @@ def scan(
 
     Findings fail lint at every severity.
     """
-    output = OutputFormat.JSON if json_output else OutputFormat.TEXT
     if changed and files is not None:
         raise typer.BadParameter(
             "--changed can't be combined with file paths", param_hint="--changed"
@@ -85,13 +83,15 @@ def scan(
         changed=changed,
         files=files,
         base_ref=base_ref,
-        output=output,
+        json_output=json_output,
     )
     user_rules = find_user_rules() if personal_rules else None
     result = run_lint_scan(run, user_rules=user_rules)
     if result.report:
         write_output(result.report.stdout)
         write_to_stream(sys.stderr, result.report.stderr)
-    report_results(command="lint", results={"scan": result.step}, output=output)
+    report_results(
+        command="lint", results={"scan": result.step}, json_output=json_output
+    )
     if not result.step.ok:
         raise typer.Exit(1)

@@ -14,7 +14,6 @@ from rulepack.config import (
 )
 from rulepack.lint import (
     LintRun,
-    OutputFormat,
     ScanSelection,
     StepResult,
     run_lint_scan,
@@ -128,7 +127,7 @@ class HookRunner(BaseModel):
                 if files is None
                 else ScanSelection(files=files)
             )
-            run = LintRun(config=config, selection=selection, output=OutputFormat.JSON)
+            run = LintRun(config=config, selection=selection, json_output=True)
             result = run_lint_scan(run, user_rules=find_user_rules())
             scan = result.step
             scanned_files = {
