@@ -3,15 +3,15 @@ import os
 import re
 import subprocess
 from collections import defaultdict
-from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar
 
 from pydantic import Field
 
 from rulepack.engine import Finding
 from rulepack.lint import StepResult
 from rulepack.utils import StrictModel, normalize_file_key, run_git_process
+
+HUNK_HEADER_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 
 class ChangedLines(StrictModel):
@@ -53,103 +53,99 @@ class ChangedLines(StrictModel):
         return scan.model_copy(update={"ok": not findings, "findings": findings})
 
 
-@dataclass(kw_only=True, eq=False)
-class GitChangeCollector:
-    """Read the uncommitted changes in a project."""
+def collect_changed_lines(files: set[str], *, root: Path) -> ChangedLines:
+    """Collect uncommitted changed line ranges relative to HEAD and untracked files.
 
-    HUNK_HEADER_PATTERN: ClassVar[re.Pattern[str]] = re.compile(
-        r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@"
+    Attribution is unavailable when Git fails or times out, including
+    outside a repository and before the first commit.
+    """
+    if not files:
+        return ChangedLines(available=True)
+    pathspec = ["--", *sorted(files)]
+    diff = _read_git_output(
+        "-c",
+        "core.quotepath=false",
+        "diff",
+        "-U0",
+        "--inter-hunk-context=0",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-renames",
+        "--no-textconv",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+        "--relative",
+        "HEAD",
+        *pathspec,
+        root=root,
     )
-    root: Path
+    if diff is None:
+        return ChangedLines(available=False)
+    untracked = _read_git_output("ls-files", "--others", "-z", *pathspec, root=root)
+    if untracked is None:
+        return ChangedLines(available=False)
+    return ChangedLines(
+        available=True,
+        untracked={
+            normalize_file_key(os.fsdecode(name), root=root)
+            for name in untracked.split(b"\0")
+            if name
+        },
+        ranges=parse_diff_ranges(diff.decode("utf-8", errors="replace"), root=root),
+    )
 
-    def collect_changed_lines(self, files: set[str]) -> ChangedLines:
-        """Collect uncommitted changed line ranges relative to HEAD and untracked files.
 
-        Attribution is unavailable when Git fails or times out, including
-        outside a repository and before the first commit.
-        """
-        if not files:
-            return ChangedLines(available=True)
-        pathspec = ["--", *sorted(files)]
-        diff = self._read_git_output(
-            "-c",
-            "core.quotepath=false",
-            "diff",
-            "-U0",
-            "--inter-hunk-context=0",
-            "--no-color",
-            "--no-ext-diff",
-            "--no-renames",
-            "--no-textconv",
-            "--src-prefix=a/",
-            "--dst-prefix=b/",
-            "--relative",
-            "HEAD",
-            *pathspec,
-        )
-        if diff is None:
-            return ChangedLines(available=False)
-        untracked = self._read_git_output("ls-files", "--others", "-z", *pathspec)
-        if untracked is None:
-            return ChangedLines(available=False)
-        return ChangedLines(
-            available=True,
-            untracked={
-                normalize_file_key(os.fsdecode(name), root=self.root)
-                for name in untracked.split(b"\0")
-                if name
-            },
-            ranges=self.parse_diff_ranges(diff.decode("utf-8", errors="replace")),
-        )
+def parse_diff_ranges(
+    diff_text: str, *, root: Path
+) -> dict[str, list[tuple[int, int]]]:
+    """Parse unified diff (`-U0`) output into inclusive `(start, end)` line ranges per file.
 
-    def parse_diff_ranges(self, diff_text: str) -> dict[str, list[tuple[int, int]]]:
-        """Parse unified diff (`-U0`) output into inclusive `(start, end)` line ranges per file.
-
-        A hunk that only deletes lines (`+start,0`) marks lines `start` and `start + 1`,
-        the two lines the deletion joined.
-        """
-        ranges: dict[str, list[tuple[int, int]]] = defaultdict(list)
-        current_file: str | None = None
-        for line in diff_text.split("\n"):
-            if line.startswith("diff --git "):
-                current_file = None
-                continue
-            if current_file is None and line.startswith("+++ "):
-                path = self._decode_diff_path(line[4:])
-                current_file = (
-                    normalize_file_key(path[2:], root=self.root)
-                    if path.startswith("b/")
-                    else None
-                )
-                continue
-            if current_file is None or not line.startswith("@@ "):
-                continue
-            match = self.HUNK_HEADER_PATTERN.match(line)
-            if not match:
-                continue
-            start = int(match.group(1))
-            count = int(match.group(2)) if match.group(2) is not None else 1
-            end = start + count - 1 if count > 0 else start + 1
-            ranges[current_file].append((start, end))
-        return dict(ranges)
-
-    @staticmethod
-    def _decode_diff_path(header_path: str) -> str:
-        """Undo Git's quoting of a `+++` path and drop the tab it adds after spaces."""
-        path = header_path.removesuffix("\t")
-        if not (len(path) > 1 and path.startswith('"') and path.endswith('"')):
-            return path
-        unescaped, _ = codecs.escape_decode(path[1:-1].encode())
-        return unescaped.decode("utf-8", errors="replace")
-
-    def _read_git_output(self, *arguments: str) -> bytes | None:
-        """Run git and return its stdout, or None when it fails or times out."""
-        try:
-            completed = run_git_process(
-                "--literal-pathspecs",
-                *arguments,
-                cwd=self.root,
+    A hunk that only deletes lines (`+start,0`) marks lines `start` and `start + 1`,
+    the two lines the deletion joined.
+    """
+    ranges: dict[str, list[tuple[int, int]]] = defaultdict(list)
+    current_file: str | None = None
+    for line in diff_text.split("\n"):
+        if line.startswith("diff --git "):
+            current_file = None
+            continue
+        if current_file is None and line.startswith("+++ "):
+            path = _decode_diff_path(line[4:])
+            current_file = (
+                normalize_file_key(path[2:], root=root)
+                if path.startswith("b/")
+                else None
             )
-        except (OSError, subprocess.TimeoutExpired):
-            return None
-        return completed.stdout if completed.returncode == 0 else None
+            continue
+        if current_file is None or not line.startswith("@@ "):
+            continue
+        match = HUNK_HEADER_PATTERN.match(line)
+        if not match:
+            continue
+        start = int(match.group(1))
+        count = int(match.group(2)) if match.group(2) is not None else 1
+        end = start + count - 1 if count > 0 else start + 1
+        ranges[current_file].append((start, end))
+    return dict(ranges)
+
+
+def _decode_diff_path(header_path: str) -> str:
+    """Undo Git's quoting of a `+++` path and drop the tab it adds after spaces."""
+    path = header_path.removesuffix("\t")
+    if not (len(path) > 1 and path.startswith('"') and path.endswith('"')):
+        return path
+    unescaped, _ = codecs.escape_decode(path[1:-1].encode())
+    return unescaped.decode("utf-8", errors="replace")
+
+
+def _read_git_output(*arguments: str, root: Path) -> bytes | None:
+    """Run git and return its stdout, or None when it fails or times out."""
+    try:
+        completed = run_git_process(
+            "--literal-pathspecs",
+            *arguments,
+            cwd=root,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return completed.stdout if completed.returncode == 0 else None

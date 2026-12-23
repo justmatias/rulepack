@@ -22,7 +22,6 @@ class Harness(StrictModel):
 
     payload: HookPayload = Field(description="Validated input from the agent.")
     report_errors: ClassVar[bool] = True
-    exit_code: ClassVar[int] = 2
     event: HookEvent = Field(description="Hook operation requested by the CLI.")
 
     @classmethod
@@ -46,6 +45,6 @@ class Harness(StrictModel):
             continuation=self.payload.is_stop_continuation(),
         )
 
-    def write(self, text: str) -> int:
+    def write(self, text: str) -> int:  # pylint: disable=no-self-use
         sys.stderr.write(text + "\n")
-        return self.exit_code
+        return 2

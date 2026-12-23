@@ -6,7 +6,13 @@ from pathlib import Path
 from rulepack.config import ResolvedConfig
 from rulepack.engine import RuleTestResult, run_rule_tests
 from rulepack.lint import LintError, StepResult
-from rulepack.sgconfig import ChecksRoot, Sgconfig, list_rule_yaml, load_checks_root
+from rulepack.sgconfig import (
+    SGCONFIG_FILE_NAME,
+    ChecksRoot,
+    Sgconfig,
+    list_rule_yaml,
+    load_checks_root,
+)
 
 AST_GREP_TEST_FAILURE_EXIT = 4
 
@@ -40,7 +46,7 @@ def open_checks_sgconfig(
         yield sgconfig_path
         return
     with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
-        path = Path(directory) / "sgconfig.yml"
+        path = Path(directory) / SGCONFIG_FILE_NAME
         path.write_text(sgconfig.dump_yaml(), encoding="utf-8")
         yield path
 

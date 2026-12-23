@@ -1,22 +1,22 @@
+import contextlib
 import sys
+import time
 from collections.abc import Generator
-from contextlib import contextmanager
-from time import perf_counter
 
 from .settings import Settings
 
 TIMING_PREFIX = "rulepack timing "
 
 
-@contextmanager
+@contextlib.contextmanager
 def measure_phase(name: str) -> Generator[None, None, None]:
     if not Settings.RULEPACK_TIMING_ENABLED:
         yield
         return
-    started = perf_counter()
+    started = time.perf_counter()
     try:
         yield
     finally:
         sys.stderr.write(
-            f"{TIMING_PREFIX}{name} {(perf_counter() - started) * 1000:.3f}\n"
+            f"{TIMING_PREFIX}{name} {(time.perf_counter() - started) * 1000:.3f}\n"
         )

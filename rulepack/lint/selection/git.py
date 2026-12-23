@@ -65,7 +65,7 @@ def resolve_base_ref(*, root: Path, explicit: str | None) -> str | None:
         return find_default_base_ref(root)
     if not ref_exists(root, explicit):
         raise LintError(
-            f"base ref '{explicit}' does not exist. Fetch it first "
+            f"base ref {explicit!r} does not exist. Fetch it first "
             "(CI: actions/checkout with fetch-depth: 0)."
         )
     return explicit
@@ -78,7 +78,7 @@ def resolve_diff_base(*, root: Path, base_ref: str | None, explicit: bool) -> st
             return merge_base.stdout.decode("ascii").strip()
         if explicit:
             raise LintError(
-                f"no merge base between '{base_ref}' and HEAD (shallow clone?)."
+                f"no merge base between {base_ref!r} and HEAD (shallow clone?)."
             )
     return "HEAD" if ref_exists(root, "HEAD") else "--cached"
 

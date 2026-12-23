@@ -26,6 +26,7 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 
+SourceNames = Annotated[list[str] | None, typer.Argument(metavar="SOURCE")]
 DryRun = Annotated[
     bool, typer.Option("--dry-run", help="Show commit changes and write nothing.")
 ]
@@ -99,7 +100,7 @@ def validate(*, json_output: StepJsonOutput = False) -> None:
 @app.command()
 def upgrade(
     *,
-    sources: Annotated[list[str] | None, typer.Argument(metavar="SOURCE")] = None,
+    sources: SourceNames = None,
     dry_run: DryRun = False,
 ) -> None:
     """Move sources to their newest commits (default: all)."""
