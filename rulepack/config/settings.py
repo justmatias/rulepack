@@ -21,14 +21,17 @@ SEVERITY_ORDER: tuple[Severity, ...] = get_args(Severity)
 
 
 class ScanSettings(StrictModel):
-    exclude: list[str] = Field(default_factory=list)
+    exclude: list[str] = Field(
+        default_factory=list,
+        description="Globs every scan skips, matched from the config root.",
+    )
 
 
 class GitSource(StrictModel):
     """Packs from a git repo at a branch, tag or commit."""
 
-    git: str
-    ref: str
+    git: str = Field(description="The repo's URL or path, as `git clone` takes it.")
+    ref: str = Field(description="Branch, tag or commit.")
 
     @field_validator("git", "ref")
     @classmethod
@@ -41,7 +44,9 @@ class GitSource(StrictModel):
 class PathSource(StrictModel):
     """Packs from a local folder."""
 
-    path: Path
+    path: Path = Field(
+        description="Source folder; relative paths start at the config root."
+    )
 
 
 def classify_source(value: object) -> str:
@@ -64,8 +69,12 @@ PackName = Annotated[str, Field(pattern=PACK_NAME_PATTERN)]
 class PackReference(StrictModel, frozen=True):
     """A pack selected as `<source>/<pack>`."""
 
-    source: str = Field(pattern=r"^[^/]*$")
-    name: PackName
+    source: str = Field(
+        pattern=r"^[^/]*$", description="The source's name in `sources`."
+    )
+    name: PackName = Field(
+        description="Pack name in the source's packs.toml, or `*` for all."
+    )
 
     @classmethod
     def parse(cls, value: str) -> Self:
@@ -94,18 +103,30 @@ class PackReference(StrictModel, frozen=True):
 
 
 class PackOverrides(StrictModel):
-    disable: list[str] = Field(default_factory=list)
-    severity: dict[str, Severity] = Field(default_factory=dict)
+    disable: list[str] = Field(
+        default_factory=list, description="IDs of pack checks to skip."
+    )
+    severity: dict[str, Severity] = Field(
+        default_factory=dict,
+        description="Severity to use instead of the pack's, by check ID.",
+    )
 
 
 class ProjectConfig(StrictModel):
     packs: list[PackReference] = Field(
-        default=[],
+        default_factory=list,
         description="The selected packs, from `sources`; `<source>/*` selects all.",
     )
-    sources: dict[str, PackSource] = Field(default_factory=dict)
-    pack_overrides: PackOverrides = PackOverrides()
-    scan: ScanSettings = ScanSettings()
+    sources: dict[str, PackSource] = Field(
+        default_factory=dict, description="Where packs come from, by source name."
+    )
+    pack_overrides: PackOverrides = Field(
+        default_factory=PackOverrides,
+        description="Changes to the selected packs' checks.",
+    )
+    scan: ScanSettings = Field(
+        default_factory=ScanSettings, description="Which files scans leave out."
+    )
 
     @model_validator(mode="before")
     @classmethod
@@ -121,11 +142,17 @@ class ProjectConfig(StrictModel):
 class ResolvedConfig(StrictModel):
     """The merged config. Every path value is absolute."""
 
-    root: Path
-    git_root: Path | None
-    file: Path | None
+    root: Path = Field(description="Folder of the config, else Git root or start.")
+    git_root: Path | None = Field(
+        description="Git root at or above the start folder; None outside a repo."
+    )
+    file: Path | None = Field(
+        description="Config file that was read; None when there is none."
+    )
     lock_file: Path = Field(description="rulepack.lock, next to the config file.")
-    values: ProjectConfig
+    values: ProjectConfig = Field(
+        description="Resolved settings, or the defaults without a config file."
+    )
 
     @property
     def checks_dir(self) -> Path:

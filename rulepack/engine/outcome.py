@@ -7,8 +7,8 @@ from rulepack.utils import StrictModel
 
 class Finding(StrictModel):
     file: str | None
-    line: int
-    rule: str | None
+    line: int = Field(description="One-based start line.")
+    rule: str | None = Field(description="The ast-grep rule ID.")
     severity: str | None
     message: str | None
     column: int | None = Field(

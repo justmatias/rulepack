@@ -1,14 +1,18 @@
 from pathlib import Path
 
+from pydantic import Field
+
 from rulepack.utils import StrictModel, format_relative_posix
 
 from .settings import ResolvedConfig
 
 
 class ConfigDescription(StrictModel):
-    file: str | None
-    root: str
-    settings: dict[str, object]
+    file: str | None = Field(description="Config file in use; None when there is none.")
+    root: str = Field(description="Project root folder.")
+    settings: dict[str, object] = Field(
+        description="Each setting's value, by dotted name."
+    )
 
 
 def display_value(value: object, root: Path) -> object:

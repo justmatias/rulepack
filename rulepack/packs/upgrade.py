@@ -23,10 +23,14 @@ VERSION_PATTERN = re.compile(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?"
 
 
 class Version(NamedTuple):
+    """A version tag, in comparison order.
+
+    `is_stable` is last, so a prerelease sorts below its stable version.
+    """
+
     major: int
     minor: int
     patch: int
-    # Last, so a prerelease sorts below its stable version.
     is_stable: bool
 
 
