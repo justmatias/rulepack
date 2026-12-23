@@ -17,7 +17,6 @@ def run_rule_tests(*, sgconfig: Path, root: Path) -> RuleTestResult:
     ]
     completed = run_tool(command=command, root=root)
     return RuleTestResult(
-        ok=completed.returncode == 0,
         returncode=completed.returncode,
         stdout=completed.stdout,
         stderr=completed.stderr,

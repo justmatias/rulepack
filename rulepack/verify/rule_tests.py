@@ -17,11 +17,9 @@ def has_configured_test_cases(sgconfig: Sgconfig) -> bool:
     A missing configured `testDir` returns True so ast-grep reports the error
     instead of silently skipping the suite.
     """
-    directories = sgconfig.list_test_directories()
-    if not directories:
-        return False
     return any(
-        not directory.is_dir() or list_rule_yaml(directory) for directory in directories
+        not directory.is_dir() or list_rule_yaml(directory)
+        for directory in sgconfig.list_test_directories()
     )
 
 
@@ -34,27 +32,27 @@ def collect_rule_test_diagnostics(result: RuleTestResult) -> list[str]:
 
 
 @contextlib.contextmanager
-def open_checks_sgconfig(checks_root: ChecksRoot) -> Generator[Path, None, None]:
+def open_checks_sgconfig(
+    sgconfig_path: Path | None, sgconfig: Sgconfig
+) -> Generator[Path, None, None]:
     """Yield the explicit sgconfig path, or a temporary one for conventional layouts."""
-    if checks_root.sgconfig_path is not None:
-        yield checks_root.sgconfig_path
+    if sgconfig_path is not None:
+        yield sgconfig_path
         return
-    assert checks_root.sgconfig is not None
     with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
         path = Path(directory) / "sgconfig.yml"
-        path.write_text(checks_root.sgconfig.dump_yaml(), encoding="utf-8")
+        path.write_text(sgconfig.dump_yaml(), encoding="utf-8")
         yield path
 
 
 def run_checks_rule_tests(*, checks_root: ChecksRoot, root: Path) -> StepResult:
     """Run ast-grep rule tests for `checks_root`, raising LintError on engine errors."""
-    if checks_root.sgconfig is None or not has_configured_test_cases(
-        checks_root.sgconfig
-    ):
+    sgconfig = checks_root.sgconfig
+    if sgconfig is None or not has_configured_test_cases(sgconfig):
         return StepResult(ok=True, skipped="no local rule tests found")
-    with open_checks_sgconfig(checks_root) as sgconfig_path:
+    with open_checks_sgconfig(checks_root.sgconfig_path, sgconfig) as sgconfig_path:
         result = run_rule_tests(sgconfig=sgconfig_path, root=root)
-    if result.ok:
+    if result.returncode == 0:
         return StepResult(ok=True)
     diagnostics = collect_rule_test_diagnostics(result)
     if result.returncode != AST_GREP_TEST_FAILURE_EXIT:
