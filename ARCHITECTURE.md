@@ -112,8 +112,9 @@ validation, previous-pin diffs and
 2. When a `.rulepack.toml` already applies there, `init_project` writes
    nothing. Otherwise it writes the config and, with `--local-checks`, a
    placeholder in `lint/rules/`, skipping files that exist.
-3. The command logs each file it created. Selecting packs, locking them with
-   `rulepack packs lock` and linting are separate steps.
+3. The command logs each file it created, or that the config already exists.
+   Selecting packs, locking them with `rulepack packs lock` and linting are
+   separate steps.
 
 ## Follow an agent hook
 

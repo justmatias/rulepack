@@ -14,6 +14,11 @@ StepJsonOutput = Annotated[
 ]
 
 
+def log_step_messages(result: StepResult) -> None:
+    for message in result.messages:
+        logger.error("%s", message)
+
+
 def report_results(
     *, command: str, results: dict[str, StepResult], output: OutputFormat
 ) -> None:

@@ -141,7 +141,10 @@ def test_init_leaves_layout_as_it_is_when_config_exists(
 
     assert (git_repository / ".rulepack.toml").read_text() == "packs = []\n"
     assert not (git_repository / "lint").exists()
-    assert "already exists" in completed.stderr
+    assert completed.stderr.splitlines() == [
+        "init: .rulepack.toml already exists",
+        "init: nothing to write",
+    ]
 
 
 def test_init_preserves_placeholder_when_rules_folder_already_exists(

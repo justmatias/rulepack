@@ -263,7 +263,7 @@ def read_rules(
         (rules.parent / "sgconfig.yml").write_text(
             "ruleDirs: []\ntestConfigs: [{testDir: rules}]\n", encoding="utf-8"
         )
-        return source_packs.check_source_packs(tmp_path)
+        return source_packs.check_source_packs(tmp_path).messages
 
     readers = {
         "project": lambda: list(
