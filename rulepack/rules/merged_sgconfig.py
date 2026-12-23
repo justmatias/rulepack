@@ -1,5 +1,4 @@
 import contextlib
-import logging
 import tempfile
 from collections.abc import Generator
 from pathlib import Path
@@ -21,8 +20,6 @@ from rulepack.utils import measure_phase
 
 from .inspection import inspect_rule_severities
 from .selection import RuleSelection
-
-logger = logging.getLogger(__name__)
 
 
 class GeneratedSgconfig(StrictModel):
@@ -162,7 +159,4 @@ def open_lint_sgconfig(
                     tempfile.TemporaryDirectory(prefix="rulepack-")
                 )
                 source = write_generated_sgconfig(Path(directory), source)
-        selection = plan.selection
-        for check_id in sorted(selection.local_ids & selection.checks.keys()):
-            logger.info("lint: the repo's check %s replaces the pack check", check_id)
-        yield OpenedSgconfig(path=source, selection=selection)
+        yield OpenedSgconfig(path=source, selection=plan.selection)

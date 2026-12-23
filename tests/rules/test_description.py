@@ -124,14 +124,7 @@ def test_config_resolves_pack_selection_once_when_project_replaces_pack_rule(
     read_paths = [Path(call.args[0]).resolve() for call in read.call_args_list]
     assert read_paths.count(local_rule) == 1
     assert read_paths.count(lock_file) == 1
-    replacement_logs = [
-        record.getMessage()
-        for record in caplog.records
-        if "replaces the pack check" in record.getMessage()
-    ]
-    assert replacement_logs == [
-        "lint: the repo's check sample-error replaces the pack check"
-    ]
+    assert "replaces the pack check" not in caplog.text
 
 
 @pytest.mark.usefixtures("_write_local_check_outside_repository")
