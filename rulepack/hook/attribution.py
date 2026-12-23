@@ -7,14 +7,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from rulepack.engine import Finding
 from rulepack.lint import StepResult
-from rulepack.utils import normalize_file_key, run_git_process
+from rulepack.utils import StrictModel, normalize_file_key, run_git_process
 
 
-class ChangedLines(BaseModel):
+class ChangedLines(StrictModel):
     """Uncommitted changed line ranges relative to HEAD for a project."""
 
     available: bool = Field(

@@ -1,9 +1,10 @@
 from pydantic import Field
 
-from rulepack.config import ResolvedConfig, StrictModel
+from rulepack.config import ResolvedConfig
 from rulepack.engine import TextScanResult
 from rulepack.lint.models import OutputFormat, StepResult
 from rulepack.lint.selection import ScanSelection
+from rulepack.utils import StrictModel
 
 
 class LintRun(StrictModel):

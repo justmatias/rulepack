@@ -3,9 +3,10 @@ from typing import Self
 
 from pydantic import Field
 
-from rulepack.config import PackOverrides, StrictModel
+from rulepack.config import PackOverrides
 from rulepack.packs import PackCheck
 from rulepack.sgconfig import RuleDocument
+from rulepack.utils import StrictModel
 
 
 class RuleSelection(StrictModel):

@@ -2,7 +2,9 @@ import subprocess
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from rulepack.utils import StrictModel
 
 from .findings import accepts_scan_exit, parse_json_stream
 from .inspection import parse_file_inspection, strip_inspect_lines
@@ -13,7 +15,7 @@ from .process import find_tool, run_tool
 ARGV_CHAR_BUDGET = 24_000
 
 
-class AstGrepScan(BaseModel):
+class AstGrepScan(StrictModel):
     """One ast-grep scan invocation, batched when the file list exceeds OS limits."""
 
     root: Path = Field(description="Working directory for the ast-grep process.")

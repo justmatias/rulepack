@@ -2,8 +2,13 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rulepack.config import ConfigError, GitSource, StrictModel, read_toml_model
-from rulepack.utils import format_toml_key, format_toml_string, write_text_atomically
+from rulepack.config import ConfigError, GitSource, read_toml_model
+from rulepack.utils import (
+    StrictModel,
+    format_toml_key,
+    format_toml_string,
+    write_text_atomically,
+)
 
 LOCK_HEADER = "# Written by `rulepack packs lock`. Commit this file.\n\n"
 LOCK_COMMAND = "run `rulepack packs lock`"

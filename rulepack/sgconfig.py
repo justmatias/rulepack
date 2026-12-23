@@ -8,7 +8,7 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from rulepack.config import ConfigError
-from rulepack.utils import describe_validation_error
+from rulepack.utils import StrictModel, describe_validation_error
 
 YamlLoader = yaml.CSafeLoader if yaml.__with_libyaml__ else yaml.SafeLoader
 YamlDumper = yaml.CSafeDumper if yaml.__with_libyaml__ else yaml.SafeDumper
@@ -59,7 +59,7 @@ def dump_yaml_all(documents: Iterable[object]) -> str:
     return yaml.dump_all(documents, Dumper=YamlDumper)
 
 
-class RuleDocument(BaseModel):
+class RuleDocument(StrictModel):
     id: str = Field(strict=True, min_length=1, description="The ast-grep rule ID.")
     body: dict[object, object] = Field(description="The original YAML mapping.")
 
@@ -223,7 +223,7 @@ def read_sgconfig(path: Path) -> Sgconfig:
     return sgconfig.resolve_paths(path.parent)
 
 
-class ChecksRoot(BaseModel):
+class ChecksRoot(StrictModel):
     sgconfig_path: Path | None = Field(
         description="The file the sgconfig was read from, if any."
     )
