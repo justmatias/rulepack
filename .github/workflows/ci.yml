@@ -179,14 +179,36 @@ jobs:
   # The CLI must behave the same on every OS.
   portability:
     name: Portability (${{ matrix.os }})
-    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         # Pull requests run Windows only: the tests job already covers Ubuntu.
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-python-env
+
+      - name: Tests
+        run: mise run test --no-cov
+
+      - name: rulepack --version
+        run: uv run rulepack --version
+
+  # Apart from the matrix so that releases do not wait for it: a macOS job that
+  # gets no hosted runner ends as cancelled, which continue-on-error ignores.
+  portability-macos:
+    name: Portability (macos-latest)
+    if: github.event_name == 'push'
+    continue-on-error: true
+    runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -206,7 +228,7 @@ jobs:
     name: Report portability failure
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: portability
+    needs: [portability, portability-macos]
     if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     permissions:
       actions: read
