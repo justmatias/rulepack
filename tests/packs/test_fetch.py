@@ -1,5 +1,6 @@
 import contextlib
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -133,12 +134,11 @@ def test_fetch_clone_names_the_source_when_fetch_exits_with_an_error(
     bare = source_work.with_suffix(".git")
     bare.rename(bare.with_name("moved.git"))
 
-    with pytest.raises(ConfigError, match="does not") as error_info:
+    with pytest.raises(
+        ConfigError, match=rf"^git fetch .+ failed for {re.escape(source_url)}: "
+    ):
         fetch.fetch_clone(source_url)
 
-    message = str(error_info.value)
-    assert message.startswith("git fetch ")
-    assert f"failed for {source_url}:" in message
     assert clone.is_dir()
 
 
