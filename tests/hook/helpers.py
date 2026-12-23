@@ -4,12 +4,8 @@ from hypothesis import strategies as st
 from pydantic import BaseModel, Field
 
 from rulepack.engine import Finding
-from rulepack.hook import (
-    STOP_CHAR_BUDGET,
-    FindingsFormatter,
-    FindingsReport,
-    ProjectScan,
-)
+from rulepack.hook import ProjectScan
+from rulepack.hook.format import STOP_CHAR_BUDGET, FindingsFormatter, FindingsReport
 from rulepack.lint import StepResult
 
 RETRIEVAL_COMMAND = "rulepack lint --json"

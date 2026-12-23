@@ -13,14 +13,16 @@ from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.config import Severity
 from rulepack.engine import Finding
-from rulepack.hook import HookRunner, ReconciledFindings, SessionState
+from rulepack.hook import HookRunner
 from rulepack.hook.attribution import ChangedLines
 from rulepack.hook.state import (
     MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
     STATE_FILE_PREFIX,
+    ReconciledFindings,
+    SessionState,
 )
-from rulepack.utils import apply_deadline
+from rulepack.utils import apply_deadline, normalize_file_key
 from tests.conftest import FindingFactory
 
 
@@ -61,7 +63,13 @@ def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
         result = state.reconcile(
             root=tmp_path,
             findings=findings,
-            scanned_files=files,
+            scanned_files=files
+            if files is not None
+            else {
+                normalize_file_key(finding.file or "", root=tmp_path)
+                for finding in findings
+            },
+            min_severity="hint",
         )
         state = result.finalize(omitted or [])
         return result
@@ -238,6 +246,11 @@ def stale_state_files(tmp_path: Path) -> list[Path]:
         os.utime(candidate, (1000 + index, 1000 + index))
         created.append(candidate)
     return created
+
+
+@pytest.fixture
+def _keep_two_state_files(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("rulepack.hook.state.MAX_STATE_FILES", 2)
 
 
 @pytest.fixture

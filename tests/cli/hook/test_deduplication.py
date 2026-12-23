@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.hook import SessionState, find_session_state_path
+from rulepack.hook.state import SessionState, find_session_state_path
 
 from .helpers import QUIET
 

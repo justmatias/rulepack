@@ -1,5 +1,5 @@
 from rulepack.config import Severity
-from rulepack.hook import filter_scan_result
+from rulepack.hook.policy import filter_scan_result
 from rulepack.lint import StepResult
 from tests.conftest import FindingFactory
 
