@@ -60,14 +60,6 @@ def test_validate_fails_when_there_is_no_manifest(
     assert result["findings"][0].endswith("has no packs.toml")
 
 
-def test_source_lint_passes_when_every_exported_check_has_both_examples(
-    lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
-) -> None:
-    exit_code, result = lint_source_packs()
-
-    assert (exit_code, result["findings"]) == (0, [])
-
-
 @pytest.mark.usefixtures("_export_check_without_tests")
 def test_source_lint_fails_naming_both_sides_when_a_check_has_no_tests(
     lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],

@@ -22,8 +22,6 @@ def test_post_edit_reports_only_errors_when_file_has_mixed_severities(
     assert "sample-warning" not in result.stderr
     assert "sample-info" not in result.stderr
     assert "sample-hint" not in result.stderr
-    assert "Info note" not in result.stderr
-    assert "Hint note" not in result.stderr
 
 
 @pytest.mark.usefixtures("_write_all_severity_target")

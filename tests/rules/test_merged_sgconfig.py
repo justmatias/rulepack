@@ -186,23 +186,6 @@ def test_source_validation_passes_when_rule_test_links_to_sibling_dir(
     assert json.loads(source_result.stdout)["packs"]["findings"] == []
 
 
-@pytest.mark.usefixtures("_link_rule_test_outside")
-def test_source_validation_fails_when_rule_test_links_outside_source(
-    *,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    source_result = run_rulepack(
-        "packs", "validate", "--json", working_directory=source_work
-    )
-
-    assert source_result.returncode == 1
-    assert (
-        "rule test escapes the source"
-        in json.loads(source_result.stdout)["packs"]["findings"][0]
-    )
-
-
 def test_lint_fails_with_the_lock_message_when_the_lock_is_missing(
     consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:

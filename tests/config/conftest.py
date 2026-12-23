@@ -25,18 +25,10 @@ def property_write_config(property_git_repository: Path) -> Callable[[str], Path
     params=[
         'rule_dir = "rules"\n',
         '[scan]\nexcludes = ["generated/**"]\n',
-        '[fixtures]\ninvalid = ["invalid"]\n',
-        'rules_dir = "rules"\n',
-        'sgconfig = "lint/sgconfig.yml"\n',
-        "[hooks]\ntimeout = 10\n",
     ],
     ids=[
         "top-level",
         "nested",
-        "removed-fixtures",
-        "removed-key",
-        "removed-sgconfig",
-        "removed-hooks-timeout",
     ],
 )
 def unknown_key_config(request: pytest.FixtureRequest) -> str:

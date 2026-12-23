@@ -178,39 +178,6 @@ def _write_malformed_checks_dir_sgconfig(
     )
 
 
-@pytest.fixture(params=["hint", "info", "warning", "error"])
-def _write_function_rule(request: pytest.FixtureRequest, lint_sandbox: Path) -> None:
-    """A rule that fires once on valid/greeting.py, at each enabled severity."""
-    (lint_sandbox / "lint" / "rules" / "function-definition.yml").write_text(
-        f"id: function-definition\nlanguage: Python\nseverity: {request.param}\n"
-        "message: Function found\nrule:\n  kind: function_definition\n",
-        encoding="utf-8",
-    )
-
-
-@pytest.fixture
-def _copy_findings_to_non_ascii_path(
-    *, lint_sandbox: Path, sample_error_file: Path, sample_warning_file: Path
-) -> None:
-    folder = lint_sandbox / "valid" / "módulo"
-    folder.mkdir()
-    shutil.copy(sample_error_file, folder / "errör.py")
-    shutil.copy(sample_warning_file, folder / "wärning.py")
-    (folder / "ünïcode.py").write_text('x = "ñé"; print("ñ")\n', encoding="utf-8")
-
-
-@pytest.fixture
-def non_ascii_finding_locations(
-    _copy_findings_to_non_ascii_path: None,  # pylint: disable=unused-argument  # files exist first
-) -> list[tuple[str, str, int]]:
-    """The rule, path and line of each finding in the non-ASCII files."""
-    return [
-        ("sample-error", "valid/módulo/errör.py", 4),
-        ("sample-warning", "valid/módulo/wärning.py", 2),
-        ("sample-warning", "valid/módulo/ünïcode.py", 1),
-    ]
-
-
 @pytest.fixture
 def launched_commands(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     """Every command launched through `subprocess.run`, which still runs."""
@@ -223,3 +190,8 @@ def launched_commands(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 
     monkeypatch.setattr(subprocess, "run", record)
     return commands
+
+
+@pytest.fixture(params=["main", ""])
+def unused_base_ref(request: pytest.FixtureRequest) -> str:
+    return request.param

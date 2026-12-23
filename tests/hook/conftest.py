@@ -118,13 +118,6 @@ def excess_session_findings(finding_factory: type[FindingFactory]) -> list[Findi
 
 
 @pytest.fixture
-def repo_root(tmp_path: Path) -> Path:
-    root = tmp_path / "repo"
-    root.mkdir()
-    return root
-
-
-@pytest.fixture
 def tracked_file(fresh_repository: Path, commit: Callable[..., None]) -> Path:
     """Commit tracked.py with three single-line assignments."""
     tracked = fresh_repository / "tracked.py"

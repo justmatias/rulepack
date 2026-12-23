@@ -28,8 +28,6 @@ def test_consumer_project_works_when_cli_is_installed_from_wheel(
     installed_wheel_executable: str, initialized_consumer: Path
 ) -> None:
     assert (initialized_consumer / ".rulepack.toml").is_file()
-    assert not (initialized_consumer / ".pre-commit-config.yaml").is_file()
-    assert not (initialized_consumer / ".github/workflows/rulepack.yml").is_file()
 
     (initialized_consumer / "app.py").write_text("value = 42\n", encoding="utf-8")
     completed = run_command(

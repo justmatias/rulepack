@@ -11,20 +11,12 @@ from .helpers import QUIET
 
 
 @pytest.mark.usefixtures("_write_violating_target")
-def test_stop_reports_finding_when_changed_file_violates_rule(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    result = run_hook(repository=lint_sandbox, event="stop", session_id="one")
-
-    assert result.returncode == 2
-    assert "sample-error" in result.stderr
-
-
-@pytest.mark.usefixtures("_write_violating_target")
 def test_stop_is_silent_when_session_already_reported_findings(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    run_hook(repository=lint_sandbox, event="stop", session_id="one")
+    first = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+    assert first.returncode == 2
+    assert "sample-error" in first.stderr
 
     result = run_hook(repository=lint_sandbox, event="stop", session_id="one")
 

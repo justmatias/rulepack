@@ -225,16 +225,6 @@ def append_sandbox_config(lint_sandbox: Path) -> Callable[[str], None]:
     return append
 
 
-@pytest.fixture(params=["  *** Add File: target.py", "*** Add File: target.py  "])
-def padded_add_header(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
-@pytest.fixture(params=[{"stop_hook_active": False}, {}])
-def inactive_stop_flag(request: pytest.FixtureRequest) -> dict[str, object]:
-    return request.param
-
-
 @pytest.fixture
 def _write_info_and_hint_rules(lint_sandbox: Path) -> None:
     rules_dir = lint_sandbox / "lint" / "rules"

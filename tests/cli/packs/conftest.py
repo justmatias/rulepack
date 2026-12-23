@@ -108,16 +108,6 @@ def unbuildable_pin(
 
 
 @pytest.fixture
-def pack_change_command() -> str:
-    return "upgrade"
-
-
-@pytest.fixture
-def lock_command() -> list[str]:
-    return ["lock"]
-
-
-@pytest.fixture
 def _write_empty_lock(lock_file: Path) -> None:
     lock_file.write_text("[sources]\n", encoding="utf-8")
 

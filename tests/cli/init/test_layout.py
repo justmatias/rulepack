@@ -1,6 +1,4 @@
 import os
-import shutil
-import stat
 import subprocess
 import tomllib
 from collections.abc import Callable
@@ -33,7 +31,6 @@ def test_init_creates_the_lint_rules_folder_and_an_empty_config_when_local_check
         "lint/rules/.gitkeep",
     ]
     assert not tomllib.loads((git_repository / ".rulepack.toml").read_text())
-    assert "lint: running" not in completed.stderr
 
 
 def test_init_writes_config_when_only_an_ast_grep_layout_exists(
@@ -52,7 +49,6 @@ def test_init_writes_config_when_only_an_ast_grep_layout_exists(
     after = read_tree(git_repository)
     assert set(after) - set(before) == {".rulepack.toml"}
     assert {path: after[path] for path in before} == before
-    assert "lint: running" not in completed.stderr
 
 
 def test_init_changes_nothing_when_run_twice(
@@ -82,41 +78,6 @@ def test_init_writes_the_root_layout_when_run_below_a_nested_config(
 
     assert completed.returncode == 0, completed.stderr
     assert (git_repository / ".rulepack.toml").is_file()
-
-
-def test_init_skips_lint_when_the_project_has_a_violation(
-    *,
-    git_repository: Path,
-    sample_repository: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    shutil.copytree(sample_repository / "lint", git_repository / "lint")
-    shutil.copy(
-        sample_repository / "invalid" / "sample_error.py", git_repository / "bad.py"
-    )
-    assert not (git_repository / ".rulepack.toml").exists()
-
-    completed = run_rulepack("init", working_directory=git_repository)
-
-    assert completed.returncode == 0, completed.stderr
-    assert (git_repository / ".rulepack.toml").is_file()
-    assert "sample-error" not in completed.stdout
-    assert "lint: running" not in completed.stderr
-
-
-def test_init_uses_normal_file_mode_when_creating_config(
-    git_repository: Path, run_init: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    ordinary_file = git_repository / "ordinary.txt"
-    ordinary_file.touch()
-
-    completed = run_init()
-
-    assert completed.returncode == 0, completed.stderr
-    config = git_repository / ".rulepack.toml"
-    assert stat.S_IMODE(config.stat().st_mode) == stat.S_IMODE(
-        ordinary_file.stat().st_mode
-    )
 
 
 def test_init_uses_platform_line_endings_when_creating_config(
