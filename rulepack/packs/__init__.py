@@ -15,7 +15,7 @@ from .sources import (
     read_lock,
     write_lock,
 )
-from .upgrade import upgrade_sources
+from .upgrade import SourceUpgrade, upgrade_sources
 
 __all__ = [
     "ALL_PACKS",
@@ -25,6 +25,7 @@ __all__ = [
     "Pack",
     "PackCheck",
     "SourceDescription",
+    "SourceUpgrade",
     "describe_sources",
     "group_selected_packs",
     "load_pack_checks",
