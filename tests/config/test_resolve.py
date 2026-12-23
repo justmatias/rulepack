@@ -127,6 +127,20 @@ def test_config_fails_when_a_pack_table_names_more_than_one_pack(
         resolve_config(start=git_repository)
 
 
+def test_config_fails_when_a_pack_name_has_no_source(
+    git_repository: Path, write_config: Callable[..., Path]
+) -> None:
+    config_file = write_config('packs = ["python-core"]\n')
+
+    with pytest.raises(ConfigError) as error:
+        resolve_config(start=git_repository)
+
+    assert str(error.value) == (
+        f"{config_file}: packs.0: Value error, pack 'python-core': "
+        "select packs as '<source>/<pack>'"
+    )
+
+
 def test_config_fails_when_the_file_is_not_valid_toml(
     git_repository: Path, write_config: Callable[..., Path]
 ) -> None:

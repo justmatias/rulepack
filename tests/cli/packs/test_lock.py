@@ -140,3 +140,24 @@ def test_lock_skips_the_refresh_when_every_pin_matches_its_ref(
     assert completed.returncode == 0, completed.stderr
     assert read_project_files() == before
     assert "git fetch --quiet --prune" not in git_trace.read_text(encoding="utf-8")
+
+
+def test_packs_lock_fails_with_timeout_error_when_git_stalls(
+    *,
+    consumer: Path,
+    lock_file: Path,
+    source_url: str,
+    install_stalled_git: Callable[[], list[float]],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    assert not lock_file.exists()
+    timeouts = install_stalled_git()
+
+    completed = run_rulepack("packs", "lock", working_directory=consumer)
+
+    assert completed.returncode == 2
+    assert "git clone" in completed.stderr
+    assert source_url in completed.stderr
+    assert "timed out" in completed.stderr
+    assert timeouts[0] == pytest.approx(0.05)
+    assert not lock_file.exists()

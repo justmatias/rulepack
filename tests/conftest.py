@@ -1,5 +1,3 @@
-import json
-import logging
 import shutil
 import subprocess
 import sys
@@ -12,8 +10,10 @@ import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.pytest_plugin import register_fixture
 
-from rulepack import cli
+from rulepack.config import resolve_config
 from rulepack.engine import Finding, ToolNotFoundError
+from rulepack.packs import lock_project_sources
+from rulepack.utils import Settings
 from tests.packs import UnbuildablePack
 
 from .helpers import (
@@ -27,6 +27,7 @@ from .helpers import (
     write_config_file,
     write_consumer,
     write_source,
+    write_user_rule,
 )
 
 SAMPLE_PACKS = {"python-core": ["sample-error"]}
@@ -46,38 +47,6 @@ def sample_repository() -> Path:
 @pytest.fixture
 def repository_root() -> Path:
     return Path(__file__).resolve().parents[1]
-
-
-@pytest.fixture
-def run_rulepack(
-    *,
-    repository_root: Path,
-    capsys: pytest.CaptureFixture[str],
-    monkeypatch: pytest.MonkeyPatch,
-) -> Callable[..., subprocess.CompletedProcess[str]]:
-    def run(
-        command: str, *arguments: str, working_directory: Path = repository_root
-    ) -> subprocess.CompletedProcess[str]:
-        cli_arguments = [command, *arguments]
-        capsys.readouterr()
-        root_logger = logging.getLogger()
-        package_logger = logging.getLogger("rulepack")
-        previous_level = root_logger.level
-        previous_package_level = package_logger.level
-        try:
-            with monkeypatch.context() as invocation:
-                invocation.chdir(working_directory)
-                invocation.setattr(root_logger, "handlers", [])
-                return_code = cli.main(cli_arguments)
-        finally:
-            root_logger.setLevel(previous_level)
-            package_logger.setLevel(previous_package_level)
-        captured = capsys.readouterr()
-        return subprocess.CompletedProcess(
-            cli_arguments, return_code, captured.out, captured.err
-        )
-
-    return run
 
 
 @pytest.fixture
@@ -257,11 +226,8 @@ def consumer(tmp_path: Path, source_url: str) -> Path:
 
 
 @pytest.fixture
-def locked_consumer(
-    consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> Path:
-    completed = run_rulepack("packs", "lock", working_directory=consumer)
-    assert completed.returncode == 0, completed.stderr
+def locked_consumer(consumer: Path) -> Path:
+    lock_project_sources(config=resolve_config(start=consumer))
     return consumer
 
 
@@ -276,19 +242,6 @@ def path_consumer(tmp_path: Path, source_work: Path) -> Path:
     repository = tmp_path / "local"
     write_consumer(repository, f'path = "{source_work.as_posix()}"\n')
     return repository
-
-
-@pytest.fixture
-def scan(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> Callable[..., tuple[int, dict[str, Any]]]:
-    def run(repository: Path, *arguments: str) -> tuple[int, dict[str, Any]]:
-        completed = run_rulepack(
-            "lint", "--json", *arguments, working_directory=repository
-        )
-        return completed.returncode, json.loads(completed.stdout or "{}")
-
-    return run
 
 
 @pytest.fixture
@@ -403,3 +356,49 @@ def _link_rule_test_outside(tmp_path: Path, source_work: Path) -> None:
 def frozen_clock() -> Callable[[], float]:
     """A monotonic clock fixed at 100 seconds."""
     return lambda: 100.0
+
+
+@pytest.fixture
+def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
+    """The repo's own sample-error, which never matches."""
+    checks = locked_consumer / "lint"
+    (checks / "rules").mkdir(parents=True)
+    (checks / "sgconfig.yml").write_text("ruleDirs: [rules]\n", encoding="utf-8")
+    (checks / "rules" / "local.yml").write_text(
+        "id: sample-error\nlanguage: Python\nseverity: error\n"
+        "message: Local rule\nrule: {pattern: never_called()}\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _write_user_rules(user_home: Path) -> None:
+    """A personal rule and one that reuses the pack's sample-error id."""
+    for rule_id in ("personal-error", "sample-error"):
+        write_user_rule(user_home=user_home, rule_id=rule_id)
+
+
+@pytest.fixture
+def install_stalled_git(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[[], list[float]]:
+    """Replace timed `git` calls with a synchronous fake that raises TimeoutExpired."""
+
+    def install() -> list[float]:
+        timeouts: list[float] = []
+        real_run = subprocess.run
+
+        def run_with_fake(
+            command: list[str], *args: Any, check: bool = False, **kwargs: Any
+        ) -> subprocess.CompletedProcess[bytes]:
+            timeout = kwargs.get("timeout")
+            if command[:1] == ["git"] and isinstance(timeout, float):
+                timeouts.append(timeout)
+                raise subprocess.TimeoutExpired(command, timeout)
+            return real_run(command, *args, check=check, **kwargs)
+
+        monkeypatch.setattr(subprocess, "run", run_with_fake)
+        monkeypatch.setattr(Settings, "RULEPACK_GIT_TIMEOUT", 0.05)
+        return timeouts
+
+    return install

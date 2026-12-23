@@ -8,140 +8,8 @@ from rulepack.packs.catalog import discovery
 from rulepack.rules import merged_sgconfig
 from rulepack.sgconfig import Sgconfig
 from rulepack.verify import source_packs
-from tests.helpers import INVERTED_SAMPLE_ERROR_TEST
 
 from .helpers import build_rule_document
-
-
-@pytest.fixture(params=["consumer", "source"])
-def sgconfig_without_test_directory(
-    *, request: pytest.FixtureRequest, path_consumer: Path, source_work: Path
-) -> Path:
-    """The consumer's or the pack source's sgconfig path."""
-    root = path_consumer if request.param == "consumer" else source_work
-    return root / "lint" / "sgconfig.yml"
-
-
-@pytest.fixture
-def _write_sgconfig_without_test_directory(
-    sgconfig_without_test_directory: Path,
-) -> None:
-    sgconfig_without_test_directory.parent.mkdir(exist_ok=True)
-    sgconfig_without_test_directory.write_text(
-        "ruleDirs: []\ntestConfigs: [{}]\n", encoding="utf-8"
-    )
-
-
-@pytest.fixture(
-    params=[
-        lambda text: text.replace("id: sample-error\n", ""),
-        lambda text: text + "---\n{}\n",
-    ],
-    ids=["missing-id", "empty-rule"],
-)
-def _write_pack_rule_without_id(
-    request: pytest.FixtureRequest, source_work: Path
-) -> None:
-    check = source_work / "lint" / "rules" / "sample-error.yml"
-    check.write_text(request.param(check.read_text()), encoding="utf-8")
-
-
-@pytest.fixture(
-    params=["id: [unclosed\n", INVERTED_SAMPLE_ERROR_TEST],
-    ids=["malformed", "failing"],
-)
-def _break_pack_rule_tests(request: pytest.FixtureRequest, source_work: Path) -> None:
-    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
-    test.write_text(request.param, encoding="utf-8")
-
-
-@pytest.fixture(params=[("on", "on"), ('"0123"', "0123"), ('"false"', "false")])
-def scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
-    yaml_id, check_id = request.param
-    check = source_work / "lint" / "rules" / "sample-error.yml"
-    check.write_text(
-        check.read_text(encoding="utf-8").replace("id: sample-error", f"id: {yaml_id}"),
-        encoding="utf-8",
-    )
-    manifest = source_work / "packs.toml"
-    manifest.write_text(
-        manifest.read_text(encoding="utf-8").replace("sample-error", check_id),
-        encoding="utf-8",
-    )
-    return check_id
-
-
-@pytest.fixture(
-    params=[
-        ("packs.toml", "[packs\n", "packs.toml"),
-        ("lint/sgconfig.yml", "ruleDirs: 1\n", "sgconfig.yml"),
-    ],
-    ids=["manifest", "sgconfig"],
-)
-def broken_source_message(request: pytest.FixtureRequest, source_work: Path) -> str:
-    """Break one source file; return the text its error must contain."""
-    name, content, message = request.param
-    (source_work / name).write_text(content, encoding="utf-8")
-    return message
-
-
-@pytest.fixture(
-    params=[
-        ("python-core", "select packs as '<source>/<pack>'"),
-        ("missing/python-core", "no source named 'missing'"),
-    ],
-    ids=["no-source", "unknown-source"],
-)
-def invalid_pack_message(request: pytest.FixtureRequest, path_consumer: Path) -> str:
-    """Select a pack that cannot exist; return the text its error must contain."""
-    name, message = request.param
-    config = path_consumer / ".rulepack.toml"
-    config.write_text(
-        config.read_text(encoding="utf-8").replace("team/python-core", name),
-        encoding="utf-8",
-    )
-    return message
-
-
-@pytest.fixture(params=["[]", '["team/*"]'], ids=["empty", "wildcard"])
-def empty_pack_selection(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
-@pytest.fixture(
-    params=['disable = ["missing"]', 'severity = { missing = "warning" }'],
-    ids=["disable", "severity"],
-)
-def unknown_check_override(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
-@pytest.fixture
-def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
-    outside = tmp_path / "outside.yml"
-    outside.write_text("ruleDirs: [rules]", encoding="utf-8")
-    try:
-        (source_work / "lint" / "sgconfig.yml").symlink_to(outside)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
-
-
-@pytest.fixture
-def _write_user_rules(user_home: Path, source_work: Path) -> None:
-    """A personal rule and one that reuses the pack's sample-error id."""
-    directory = user_home / ".config" / "rulepack" / "lint" / "rules"
-    directory.mkdir(parents=True)
-    pack_check = (source_work / "lint" / "rules" / "sample-error.yml").read_text(
-        encoding="utf-8"
-    )
-    for rule_id in ("personal-error", "sample-error"):
-        rule = "\n".join(
-            "message: Personal rule finding" if line.startswith("message:") else line
-            for line in pack_check.splitlines()
-        )
-        (directory / f"{rule_id}.yml").write_text(
-            rule.replace("id: sample-error", f"id: {rule_id}"), encoding="utf-8"
-        )
 
 
 @pytest.fixture
@@ -155,19 +23,6 @@ def user_rules(
 @pytest.fixture
 def invalid_rule_path(tmp_path: Path) -> Path:
     return tmp_path / "lint" / "rules" / "invalid.yml"
-
-
-@pytest.fixture
-def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
-    """The repo's own sample-error, which never matches."""
-    checks = locked_consumer / "lint"
-    (checks / "rules").mkdir(parents=True)
-    (checks / "sgconfig.yml").write_text("ruleDirs: [rules]\n", encoding="utf-8")
-    (checks / "rules" / "local.yml").write_text(
-        "id: sample-error\nlanguage: Python\nseverity: error\n"
-        "message: Local rule\nrule: {pattern: never_called()}\n",
-        encoding="utf-8",
-    )
 
 
 @pytest.fixture
@@ -192,20 +47,6 @@ def _write_local_check_outside_repository(
     )
 
 
-@pytest.fixture
-def local_ignore_file(locked_consumer: Path) -> Path:
-    return locked_consumer / "lint" / "rules" / ".ignore"
-
-
-@pytest.fixture
-def _ignore_local_check_with_pack_id(
-    local_ignore_file: Path,
-    _write_local_check_with_pack_id: None,  # pylint: disable=unused-argument  # the rule folder exists first
-) -> None:
-    """An ignore file that makes ast-grep skip the repo's sample-error."""
-    local_ignore_file.write_text("local.yml\n", encoding="utf-8")
-
-
 @pytest.fixture(
     params=[
         "language: Python\n",
@@ -214,6 +55,7 @@ def _ignore_local_check_with_pack_id(
         "id: ''\n",
         "id: false\n",
         "id: [example]\n",
+        "id: sample\n---\n{}\n",
     ],
     ids=[
         "missing-id",
@@ -222,6 +64,7 @@ def _ignore_local_check_with_pack_id(
         "empty-id",
         "boolean-id",
         "list-id",
+        "empty-second-document",
     ],
 )
 def _write_invalid_rule(

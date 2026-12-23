@@ -2,7 +2,6 @@ import contextlib
 import os
 import re
 import signal
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
@@ -150,27 +149,6 @@ def test_fetch_commit_times_out_when_archive_stalls(
     assert f"failed for {source_url}:" in message
     assert timeouts[0] == pytest.approx(0.05)
     assert not commit_directory.exists()
-
-
-def test_packs_lock_fails_with_timeout_error_when_git_stalls(
-    *,
-    consumer: Path,
-    lock_file: Path,
-    source_url: str,
-    install_stalled_git: Callable[[], list[float]],
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    assert not lock_file.exists()
-    timeouts = install_stalled_git()
-
-    completed = run_rulepack("packs", "lock", working_directory=consumer)
-
-    assert completed.returncode == 2
-    assert "git clone" in completed.stderr
-    assert source_url in completed.stderr
-    assert "timed out" in completed.stderr
-    assert timeouts[0] == pytest.approx(0.05)
-    assert not lock_file.exists()
 
 
 @pytest.mark.usefixtures("_set_git_timeout")
