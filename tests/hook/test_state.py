@@ -86,7 +86,9 @@ def test_reconcile_preserves_unscanned_files_when_scan_is_partial(
     a, b = two_file_findings
     assert scan_session(findings=[a], files={"a.py"}).new_findings == [a]
     assert scan_session(findings=[b], files={"b.py"}).new_findings == [b]
-    assert scan_session(findings=[], files={"b.py"}).state.files.keys() == {"a.py"}
+    assert scan_session(findings=[], files={"b.py"}).finalize([]).files.keys() == {
+        "a.py"
+    }
     assert scan_session(findings=[a, b]).new_findings == [b]
 
 
@@ -108,11 +110,85 @@ def test_reconcile_bounds_state_when_limits_are_exceeded(
     excess_session_findings: list[Finding],
 ) -> None:
     per_file = scan_session(findings=excess_file_findings)
-    assert len(per_file.state.files["big.py"]) == MAX_DISPLAY_GROUPS_PER_FILE
+    assert len(per_file.finalize([]).files["big.py"]) == MAX_DISPLAY_GROUPS_PER_FILE
     assert (
-        len(scan_session(findings=excess_session_findings).state.files)
+        len(scan_session(findings=excess_session_findings).finalize([]).files)
         == MAX_TRACKED_FILES
     )
+
+
+def test_finalize_retains_reported_copy_when_identical_new_copy_is_omitted(
+    scan_session: Callable[..., ReconciledFindings], base_finding: Finding
+) -> None:
+    path = base_finding.file or ""
+    copies = [base_finding, base_finding]
+    initial = scan_session(findings=[base_finding])
+    assert list(initial.finalize([]).files[path].values()) == [1]
+
+    with_duplicate = scan_session(findings=copies, omitted=[base_finding])
+    assert with_duplicate.new_findings == [base_finding]
+    after_omission = with_duplicate.finalize([base_finding])
+    assert list(after_omission.files[path].values()) == [1]
+
+    shown = scan_session(findings=copies)
+    assert shown.new_findings == [base_finding]
+    assert list(shown.finalize([]).files[path].values()) == [2]
+
+
+def test_finalize_preserves_original_key_when_source_changes_before_saving(
+    tmp_path: Path, base_finding: Finding
+) -> None:
+    source = tmp_path / "a.py"
+    source.write_text("first()\n", encoding="utf-8")
+    finding = base_finding.model_copy(
+        update={"file": "a.py", "line": 1, "column": 1, "end_line": 1, "end_column": 8}
+    )
+
+    reconciled = SessionState().reconcile(
+        findings=[finding], root=tmp_path, scanned_files={"a.py"}
+    )
+    assert reconciled.new_findings == [finding]
+    source.write_text("changed()\n", encoding="utf-8")
+    state = reconciled.finalize([])
+
+    assert state.reconcile(
+        findings=[finding], root=tmp_path, scanned_files={"a.py"}
+    ).new_findings == [finding]
+    source.write_text("first()\n", encoding="utf-8")
+    assert (
+        state.reconcile(
+            findings=[finding], root=tmp_path, scanned_files={"a.py"}
+        ).new_findings
+        == []
+    )
+
+
+def test_finalize_preserves_shifted_line_when_new_finding_is_omitted(
+    scan_session: Callable[..., ReconciledFindings], base_finding: Finding
+) -> None:
+    shifted = base_finding.model_copy(update={"line": 15})
+    extra = base_finding.model_copy(update={"line": 20, "rule": "rule-extra"})
+    initial = scan_session(findings=[base_finding])
+    assert initial.new_findings == [base_finding]
+
+    reconciled = scan_session(findings=[shifted, extra], omitted=[extra])
+    assert reconciled.new_findings == [extra]
+    stored_keys = list(reconciled.finalize([extra]).files[base_finding.file or ""])
+    assert len(stored_keys) == 1
+    assert stored_keys[0].endswith(":15")
+    assert scan_session(findings=[shifted, extra]).new_findings == [extra]
+
+
+def test_finalize_applies_capacity_limits_when_omitted_findings_are_excluded(
+    scan_session: Callable[..., ReconciledFindings],
+    excess_file_findings: list[Finding],
+) -> None:
+    omitted = excess_file_findings[MAX_DISPLAY_GROUPS_PER_FILE:]
+    reconciled = scan_session(findings=excess_file_findings, omitted=omitted)
+    assert reconciled.new_findings == excess_file_findings
+    stored = reconciled.finalize(omitted).files["big.py"]
+    assert len(stored) == MAX_DISPLAY_GROUPS_PER_FILE
+    assert scan_session(findings=excess_file_findings).new_findings == omitted
 
 
 def test_load_session_state_returns_empty_when_file_is_missing_or_invalid(

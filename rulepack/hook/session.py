@@ -1,6 +1,5 @@
 import time
 from contextlib import nullcontext
-from operator import attrgetter
 from pathlib import Path
 
 from pydantic import Field
@@ -22,6 +21,16 @@ class HookScan(StepResult):
     files: set[str] = Field(description="Project-relative files selected by lint.")
 
 
+class PreparedDelivery(ProjectScan):
+    state_path: Path = Field(description="File storing the session's history.")
+    reconciled: ReconciledFindings = Field(
+        description="Reconciled occurrences awaiting formatting."
+    )
+
+    def record(self, omitted: list[Finding]) -> None:
+        self.reconciled.finalize(omitted).save(self.state_path)
+
+
 class HookSession(ProjectScan):
     scan: HookScan = Field(description="Scan with the files covered by lint.")
     session: str = Field(description="Harness session identity.")
@@ -40,27 +49,22 @@ class HookSession(ProjectScan):
     def path(self) -> Path:
         return find_session_state_path(root=self.root, session=self.session)
 
-    def reconcile(
-        self, state: SessionState, findings: list[Finding]
-    ) -> ReconciledFindings:
-        base = state.with_edited_files(self.scan.files) if self.record_edited else state
-        return base.reconcile(
-            findings=findings,
+    def prepare(self) -> PreparedDelivery:
+        state = SessionState.load(self.path)
+        if self.record_edited:
+            state = state.with_edited_files(self.scan.files)
+        result = state.reconcile(
+            findings=self.scan.findings,
             root=self.root,
             scanned_files=self.scan.files,
             min_severity=self.threshold,
         )
-
-    def prepare(self) -> "PreparedDelivery":
-        state = SessionState.load(self.path)
-        result = self.reconcile(state, self.scan.findings)
         return PreparedDelivery(
             project=self.project,
             scan=StepResult(ok=not result.new_findings, findings=result.new_findings),
-            priority_files=set(result.state.edited_files),
-            session=self,
-            previous=state,
-            delivered=result.state,
+            priority_files=set(result.edited_files),
+            state_path=self.path,
+            reconciled=result,
         )
 
     @classmethod
@@ -86,24 +90,3 @@ class HookSession(ProjectScan):
             for item in prepared.values():
                 item.record(report.omitted.get(item.project, []))
             return report.lines
-
-
-class PreparedDelivery(ProjectScan):
-    session: HookSession = Field(description="Session holding the complete scan.")
-    previous: SessionState = Field(description="History before this report.")
-    delivered: SessionState = Field(description="History if all new findings fit.")
-
-    def record(self, omitted: list[Finding]) -> None:
-        state = self.delivered
-        if omitted:
-            location = attrgetter(
-                "file", "rule", "message", "line", "column", "end_line", "end_column"
-            )
-            hidden = {location(item) for item in omitted}
-            shown = [
-                item
-                for item in self.session.scan.findings
-                if location(item) not in hidden
-            ]
-            state = self.session.reconcile(self.previous, shown).state
-        state.save(self.session.path)

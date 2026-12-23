@@ -274,6 +274,6 @@ def test_session_state_keeps_observed_files_when_saved_without_findings(
     result = state.reconcile(findings=[], root=tmp_path, scanned_files={"edited.py"})
     assert not path.exists()
 
-    result.state.save(path)
+    result.finalize([]).save(path)
 
     assert SessionState.load(path).edited_files == ["edited.py"]
