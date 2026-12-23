@@ -160,7 +160,7 @@ def test_command_fails_with_config_error_when_checks_dir_sgconfig_is_malformed(
 
     assert completed.returncode == 2, completed.stderr
     sgconfig = lint_sandbox / "lint" / "sgconfig.yml"
-    assert f"rulepack lint: {sgconfig}: " in completed.stderr
+    assert f"rulepack: {sgconfig}: " in completed.stderr
 
 
 @pytest.mark.usefixtures("_write_broken_rule")

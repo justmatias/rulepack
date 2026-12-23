@@ -1,25 +1,16 @@
-import logging
-
 import typer
 
-from rulepack.cli.errors import OPERATIONAL_ERRORS
 from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
 from rulepack.config import resolve_config
 from rulepack.lint import OutputFormat
 from rulepack.verify import run_local_rule_tests
 
-logger = logging.getLogger(__name__)
-
 
 def run(*, json_output: StepJsonOutput = False) -> None:
     """Run the project's local ast-grep rule tests."""
     output = OutputFormat.JSON if json_output else OutputFormat.TEXT
-    try:
-        config = resolve_config()
-        result = run_local_rule_tests(config)
-    except OPERATIONAL_ERRORS as error:
-        logger.error("rulepack test: %s", error)
-        raise typer.Exit(2) from error
+    config = resolve_config()
+    result = run_local_rule_tests(config)
     log_step_messages(result)
     report_results(command="test", results={"rule-tests": result}, output=output)
     if not result.ok:
