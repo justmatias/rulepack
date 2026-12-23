@@ -127,12 +127,6 @@ def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
 
 
 @pytest.fixture
-def user_home(tmp_path: Path) -> Path:
-    """An isolated home directory, so `find_user_rules` finds only fixture rules."""
-    return tmp_path / "home"
-
-
-@pytest.fixture
 def _write_user_rules(user_home: Path, source_work: Path) -> None:
     """A personal rule and one that reuses the pack's sample-error id."""
     directory = user_home / ".config" / "rulepack" / "lint" / "rules"
@@ -156,18 +150,6 @@ def user_rules(
     _write_user_rules: None,  # pylint: disable=unused-argument  # the rules exist first
 ) -> Path:
     return user_home / ".config" / "rulepack" / "lint" / "rules"
-
-
-@pytest.fixture
-def _point_home_at_user_rules(
-    *,
-    user_rules: Path,  # pylint: disable=unused-argument  # the rules exist first
-    user_home: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Make `find_user_rules` discover the fixture rules from `--personal-rules`."""
-    for name in ("HOME", "USERPROFILE"):
-        monkeypatch.setenv(name, str(user_home))
 
 
 @pytest.fixture
