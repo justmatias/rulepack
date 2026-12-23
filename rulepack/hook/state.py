@@ -67,7 +67,7 @@ class SessionState(BaseModel):
         scanned_files: set[str] | None,
         min_severity: Severity | None = None,
     ) -> "ReconciledFindings":
-        """Emit undelivered findings and reconcile counts only for scanned files."""
+        """Match findings against this session's history, keeping unscanned files."""
         grouped: dict[str, list[Finding]] = defaultdict(list)
         for finding in sorted(
             findings,
@@ -75,49 +75,83 @@ class SessionState(BaseModel):
         ):
             grouped[normalize_file_key(finding.file or "", root=root)].append(finding)
 
-        next_files = {
+        unscanned_files = {
             path: counts
             for path, counts in self.files.items()
             if scanned_files is not None and path not in scanned_files
         }
-        new_findings: list[Finding] = []
+        occurrences: dict[str, list[Occurrence]] = defaultdict(list)
         for path, matches in sorted(grouped.items()):
-            updated: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
-            for key, finding, reported in match_occurrences(
+            for occurrence in match_occurrences(
                 path=root / path, findings=matches, previous=self.files.get(path, {})
             ):
-                if not reported:
-                    if min_severity and not meets_severity(
-                        finding, min_severity=min_severity
-                    ):
-                        continue
-                    new_findings.append(finding)
-                updated[build_group_key(finding)][key] += 1
+                if (
+                    occurrence.reported
+                    or min_severity is None
+                    or meets_severity(occurrence.finding, min_severity=min_severity)
+                ):
+                    occurrences[path].append(occurrence)
+
+        return ReconciledFindings(
+            unscanned_files=unscanned_files,
+            occurrences=occurrences,
+            edited_files=self.edited_files,
+        )
+
+
+class Occurrence(BaseModel):
+    """A matched finding with its source key and prior delivery status."""
+
+    finding: Finding = Field(description="The matched finding.")
+    key: str = Field(description="Source-content key with line number.")
+    reported: bool = Field(description="Whether a matching copy was already reported.")
+
+
+class ReconciledFindings(BaseModel):
+    """Matched occurrences and undelivered findings awaiting formatting."""
+
+    unscanned_files: dict[str, dict[str, int]] = Field(
+        description="Reported finding counts for files outside this scan.",
+    )
+    occurrences: dict[str, list[Occurrence]] = Field(
+        description="Ordered occurrences per scanned file path.",
+    )
+    edited_files: list[str] = Field(
+        description="Normalized relative paths observed in post-edit during this session.",
+    )
+
+    @property
+    def new_findings(self) -> list[Finding]:
+        """Findings not yet delivered in this session."""
+        return [
+            occurrence.finding
+            for path_occurrences in self.occurrences.values()
+            for occurrence in path_occurrences
+            if not occurrence.reported
+        ]
+
+    def finalize(self, omitted: list[Finding]) -> SessionState:
+        """Build the next session state, leaving out new findings in `omitted`."""
+        omitted_groups = {(item.file, *build_group_key(item)) for item in omitted}
+        next_files = dict(self.unscanned_files)
+        for path, path_occurrences in self.occurrences.items():
+            updated: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
+            for occurrence in path_occurrences:
+                group = build_group_key(occurrence.finding)
+                omitted_group = (occurrence.finding.file, *group)
+                if not occurrence.reported and omitted_group in omitted_groups:
+                    continue
+                updated[group][occurrence.key] += 1
             if updated:
                 next_files[path] = {
                     key: count
                     for group in list(updated.values())[-MAX_DISPLAY_GROUPS_PER_FILE:]
                     for key, count in group.items()
                 }
-
-        return ReconciledFindings(
-            state=SessionState(
-                files=dict(list(next_files.items())[-MAX_TRACKED_FILES:]),
-                edited_files=self.edited_files,
-            ),
-            new_findings=new_findings,
+        return SessionState(
+            files=dict(list(next_files.items())[-MAX_TRACKED_FILES:]),
+            edited_files=self.edited_files,
         )
-
-
-class ReconciledFindings(BaseModel):
-    """Updated session state and the findings not yet delivered in this session."""
-
-    state: SessionState = Field(
-        description="Updated session state after reconciliation."
-    )
-    new_findings: list[Finding] = Field(
-        description="Findings not yet delivered in this session."
-    )
 
 
 def normalize_file_key(path: str | Path, *, root: Path) -> str:
@@ -143,7 +177,7 @@ def compute_finding_key(finding: Finding, lines: list[str]) -> str:
 
 def match_occurrences(
     *, path: Path, findings: list[Finding], previous: dict[str, int]
-) -> Iterator[tuple[str, Finding, bool]]:
+) -> Iterator[Occurrence]:
     """Match unchanged locations first, then allow remaining copies to shift."""
     lines: list[str] = []
     with contextlib.suppress(OSError):
@@ -157,7 +191,7 @@ def match_occurrences(
     ]
     for key, finding in sorted(matches, key=lambda item: item[0] not in previous):
         identity = key.partition(":")[0]
-        yield key, finding, remaining[identity] > 0
+        yield Occurrence(finding=finding, key=key, reported=remaining[identity] > 0)
         remaining[identity] -= 1
 
 
