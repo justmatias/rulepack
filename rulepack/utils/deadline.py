@@ -5,7 +5,7 @@ from collections.abc import Callable, Generator
 from contextvars import ContextVar
 from dataclasses import dataclass
 
-MonotonicClock = Callable[[], float]
+type MonotonicClock = Callable[[], float]
 
 
 @dataclass(frozen=True, slots=True)
