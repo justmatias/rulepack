@@ -8,7 +8,7 @@ from .sources import (
     LockEntry,
     fetch_clone,
     fetch_commit,
-    read_commit_id,
+    pin_source,
     read_lock,
     write_lock,
 )
@@ -43,16 +43,10 @@ def resolve_lock(
     if updates is None:
         lock = Lock()
         refresh = cache(fetch_clone)
-        for name, source in sorted(config.values.sources.items()):
-            if not isinstance(source, GitSource):
-                continue
+        for name, source in sorted(select_git_sources(config, []).items()):
             entry = previous.sources.get(name)
             if entry is None or not entry.matches(source):
-                entry = LockEntry(
-                    git=source.git,
-                    ref=source.ref,
-                    commit=read_commit_id(refresh(source.git), source.ref),
-                )
+                entry = pin_source(refresh(source.git), source)
             fetch_commit(entry.git, entry.commit)
             lock.sources[name] = entry
     else:
