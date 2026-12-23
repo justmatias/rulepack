@@ -8,7 +8,7 @@ from rulepack.lint import OutputFormat, StepResult
 
 logger = logging.getLogger(__name__)
 
-JsonOutput = Annotated[
+StepJsonOutput = Annotated[
     bool,
     typer.Option("--json", help="Print {step: {ok, skipped, findings}} as JSON."),
 ]

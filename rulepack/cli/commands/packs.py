@@ -5,7 +5,7 @@ import typer
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
 from rulepack.cli.output import write_json_output, write_output
-from rulepack.cli.report import JsonOutput, report_results
+from rulepack.cli.report import StepJsonOutput, report_results
 from rulepack.config import resolve_config
 from rulepack.lint import OutputFormat, StepResult
 from rulepack.packs import (
@@ -27,6 +27,12 @@ app = typer.Typer(
 
 DryRun = Annotated[
     bool, typer.Option("--dry-run", help="Show commit changes and write nothing.")
+]
+SourcesJsonOutput = Annotated[
+    bool,
+    typer.Option(
+        "--json", help="Print each source's location, commit and packs as JSON."
+    ),
 ]
 
 
@@ -58,7 +64,7 @@ def lock() -> None:
 
 
 @app.command()
-def validate(*, json_output: JsonOutput = False) -> None:
+def validate(*, json_output: StepJsonOutput = False) -> None:
     """Validate this repository's packs.toml."""
     config = resolve_config()
     try:
@@ -92,7 +98,7 @@ def upgrade(
 
 
 @app.command(name="list")
-def listing(*, json_output: JsonOutput = False) -> None:
+def listing(*, json_output: SourcesJsonOutput = False) -> None:
     """List every source's packs and checks."""
     config = resolve_config()
     described = describe_sources(config, read_lock(config.lock_file))
