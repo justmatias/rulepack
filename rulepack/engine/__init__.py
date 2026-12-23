@@ -8,6 +8,7 @@ from .inspection import (
 from .outcome import (
     EngineError,
     Finding,
+    InspectedScan,
     InspectionOutcome,
     RuleTestResult,
     ScanOutcome,
@@ -22,6 +23,7 @@ __all__ = [
     "AstGrepScan",
     "EngineError",
     "Finding",
+    "InspectedScan",
     "InspectionOutcome",
     "RuleTestResult",
     "ScanOutcome",

@@ -47,10 +47,12 @@ def select_scan(
     files: list[Path] | None = None,
     changed: bool = False,
     base_ref: str | None = None,
+    uncommitted: bool = False,
 ) -> ScanSelection:
     """The files to scan: `files`, the changed files, or every file.
 
-    `base_ref` applies only to changed files.
+    `base_ref` and `uncommitted` apply only to changed files; `uncommitted`
+    leaves out committed changes.
     """
     if files is not None:
         return ScanSelection(files=select_files(config, files))
@@ -58,5 +60,7 @@ def select_scan(
         return ScanSelection()
     if config.git_root is None:
         raise LintError("--changed needs a git repository")
-    changed_files = list_changed_files(root=config.root, base_ref=base_ref)
+    changed_files = list_changed_files(
+        root=config.root, base_ref=base_ref, uncommitted=uncommitted
+    )
     return ScanSelection(files=select_files(config, changed_files))

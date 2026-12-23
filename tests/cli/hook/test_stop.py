@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.hook.state import MAX_TRACKED_FILES
-from tests.helpers import point_origin_head_at, run_git
+from tests.helpers import point_origin_head_at
 
 from .helpers import QUIET
 
@@ -42,7 +42,7 @@ def test_stop_is_silent_when_repository_has_no_config(
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
 
-def test_stop_scans_tracked_edit_when_default_base_is_missing(
+def test_stop_scans_tracked_edit_when_a_file_is_named_head(
     *,
     lint_sandbox: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
@@ -52,7 +52,6 @@ def test_stop_scans_tracked_edit_when_default_base_is_missing(
     target = lint_sandbox / "target.py"
     target.write_text("value = 1\n", encoding="utf-8")
     commit(lint_sandbox)
-    run_git(lint_sandbox, "branch", "-m", "other")
     (lint_sandbox / "HEAD").touch()
     target.write_text(bare_except_source, encoding="utf-8")
 
@@ -63,25 +62,45 @@ def test_stop_scans_tracked_edit_when_default_base_is_missing(
 
 
 @pytest.mark.usefixtures("_commit_warning_on_origin_develop")
-def test_stop_compares_against_the_remote_default_branch_when_origin_head_is_set(
+def test_stop_reports_an_uncommitted_edit_when_it_restores_the_base_branch(
     *,
     lint_sandbox: Path,
     violating_target: Path,
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
     commit: Callable[..., None],
 ) -> None:
+    point_origin_head_at(lint_sandbox, "develop")
     warning_source = violating_target.read_text(encoding="utf-8")
     violating_target.write_text("value = 1\n", encoding="utf-8")
     commit(lint_sandbox, "fix warning on feature")
+    before = run_hook(repository=lint_sandbox, event="stop", session_id="one")
     violating_target.write_text(warning_source, encoding="utf-8")
-    before = run_hook(repository=lint_sandbox, event="stop", session_id="before")
-    assert before.returncode == 2
-    assert "sample-warning" in before.stderr
 
-    point_origin_head_at(lint_sandbox, "develop")
+    result = run_hook(repository=lint_sandbox, event="stop", session_id="one")
 
-    result = run_hook(repository=lint_sandbox, event="stop", session_id="after")
+    assert (before.returncode, before.stdout, before.stderr) == QUIET
+    assert result.returncode == 2
+    assert "sample-warning" in result.stderr
 
+
+@pytest.mark.usefixtures("_write_javascript_violation")
+def test_stop_keeps_the_history_of_a_file_when_no_rule_applies_to_it(
+    *,
+    lint_sandbox: Path,
+    javascript_rule: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    first = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+    rule = javascript_rule.read_text(encoding="utf-8")
+    javascript_rule.unlink()
+    without_rule = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+    javascript_rule.write_text(rule, encoding="utf-8")
+
+    result = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+
+    assert first.returncode == 2
+    assert "no-console-log" in first.stderr
+    assert (without_rule.returncode, without_rule.stderr) == (0, "")
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
 

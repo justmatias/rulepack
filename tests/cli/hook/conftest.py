@@ -150,6 +150,23 @@ def _write_violating_target(violating_target: Path, bare_except_source: str) -> 
 
 
 @pytest.fixture
+def javascript_rule(lint_sandbox: Path) -> Path:
+    return lint_sandbox / "lint" / "rules" / "no_console_log.yml"
+
+
+@pytest.fixture
+def _write_javascript_violation(lint_sandbox: Path, javascript_rule: Path) -> None:
+    """A JavaScript finding next to a Python file that only Python rules apply to."""
+    javascript_rule.write_text(
+        "id: no-console-log\nlanguage: javascript\nseverity: error\n"
+        "message: No console.log\nrule:\n  pattern: console.log($A)\n",
+        encoding="utf-8",
+    )
+    (lint_sandbox / "app.js").write_text("console.log(1)\n", encoding="utf-8")
+    (lint_sandbox / "main.py").write_text("value = 1\n", encoding="utf-8")
+
+
+@pytest.fixture
 def two_finding_target(lint_sandbox: Path, bare_except_source: str) -> Path:
     target = lint_sandbox / "target.py"
     target.write_text(bare_except_source + "print(1)\n", encoding="utf-8")
