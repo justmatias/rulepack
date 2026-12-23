@@ -193,3 +193,26 @@ def test_run_json_scan_returns_engine_error_when_a_batch_fails(
     ).run_json()
 
     assert outcome == EngineError(messages=["broken rule"])
+
+
+def test_run_json_inspected_returns_engine_error_when_a_batch_crashes_before_listing_files(
+    *,
+    patch_batched_run: Callable[..., list[list[str]]],
+    long_file_selection: list[str],
+    tmp_path: Path,
+) -> None:
+    patch_batched_run(
+        subprocess.CompletedProcess(
+            ["ast-grep"],
+            0,
+            "",
+            "sg: summary|file: scannedFileCount=0,skippedFileCount=2\n",
+        ),
+        subprocess.CompletedProcess(["ast-grep"], 101, "", "thread main panicked\n"),
+    )
+
+    outcome = AstGrepScan(
+        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
+    ).run_json_inspected()
+
+    assert outcome == EngineError(messages=["thread main panicked"])

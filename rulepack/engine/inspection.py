@@ -36,6 +36,13 @@ def parse_inspect_lines(stderr: str) -> list[InspectLine]:
     return lines
 
 
+def strip_inspect_lines(stderr: str) -> str:
+    """The stderr diagnostics without the `--inspect` trace lines."""
+    return "\n".join(
+        line for line in stderr.splitlines() if not line.startswith("sg: ")
+    )
+
+
 def select_entities(lines: list[InspectLine], entity: str) -> list[InspectLine]:
     return [
         line for line in lines if line.granularity == "entity" and line.entity == entity
