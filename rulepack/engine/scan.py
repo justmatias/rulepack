@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from .findings import accepts_scan_exit, parse_json_stream
 from .inspection import parse_file_inspection, strip_inspect_lines
-from .outcome import EngineError, InspectedScan, ScanOutcome, TextScanResult
+from .outcome import EngineError, JsonScanResult, TextScanResult
 from .process import find_tool, run_tool
 
 # Windows fails a process launch past ~32k command-line characters (WinError 206).
@@ -87,13 +87,6 @@ class AstGrepScan(BaseModel):
         ]
         return self._merge_batches(command=command, completed=completed)
 
-    @staticmethod
-    def _read_applicable_files(
-        completed: subprocess.CompletedProcess[str],
-    ) -> set[Path] | None:
-        files = parse_file_inspection(completed)
-        return None if isinstance(files, EngineError) else files
-
     def run_text(self) -> TextScanResult:
         """ast-grep's own report, with the applicable files of a targeted scan."""
         inspect = self.files is not None
@@ -102,15 +95,13 @@ class AstGrepScan(BaseModel):
             ok=completed.returncode == 0 and not completed.stdout.strip(),
             stdout=completed.stdout,
             stderr=strip_inspect_lines(completed.stderr),
-            files=self._read_applicable_files(completed) if inspect else None,
+            files=parse_file_inspection(completed) if inspect else None,
         )
 
-    def run_json(self) -> ScanOutcome:
-        return parse_json_stream(self._run(output="json"))
-
-    def run_json_inspected(self) -> InspectedScan:
-        """The findings, and the files that at least one rule applies to."""
-        completed = self._run(output="json", inspect=True)
+    def run_json(self) -> JsonScanResult:
+        """The parsed findings, with the applicable files of a targeted scan."""
+        inspect = self.files is not None
+        completed = self._run(output="json", inspect=inspect)
         outcome = parse_json_stream(
             subprocess.CompletedProcess(
                 args=completed.args,
@@ -119,8 +110,6 @@ class AstGrepScan(BaseModel):
                 stderr=strip_inspect_lines(completed.stderr),
             )
         )
-        if isinstance(outcome, EngineError):
-            return InspectedScan(outcome=outcome, files=None)
-        return InspectedScan(
-            outcome=outcome, files=self._read_applicable_files(completed)
-        )
+        if not inspect or isinstance(outcome, EngineError):
+            return JsonScanResult(outcome=outcome)
+        return JsonScanResult(outcome=outcome, files=parse_file_inspection(completed))

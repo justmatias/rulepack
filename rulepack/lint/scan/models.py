@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from pydantic import Field
 
 from rulepack.config import ResolvedConfig, StrictModel
@@ -13,11 +11,6 @@ class LintRun(StrictModel):
 
     config: ResolvedConfig
     output: OutputFormat = OutputFormat.TEXT
-    sgconfig: Path | None = Field(
-        default=None,
-        description="The ast-grep config to run; None when there are no checks.",
-    )
-
     selection: ScanSelection = Field(default_factory=ScanSelection)
 
     @property
