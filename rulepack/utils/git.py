@@ -21,6 +21,7 @@ def run_git_process(
     *arguments: str,
     cwd: Path | None = None,
     timeout: float | None = None,
+    stdin: bytes | None = None,
     output_to_files: bool = False,
 ) -> subprocess.CompletedProcess[bytes]:
     """Run git and capture its output, within the active deadline.
@@ -32,7 +33,12 @@ def run_git_process(
     timeout = limit_timeout(timeout)
     if not output_to_files:
         return subprocess.run(
-            command, cwd=cwd, capture_output=True, timeout=timeout, check=False
+            command,
+            cwd=cwd,
+            input=stdin,
+            capture_output=True,
+            timeout=timeout,
+            check=False,
         )
     with (
         tempfile.TemporaryFile() as stdout_file,
@@ -41,6 +47,7 @@ def run_git_process(
         completed = subprocess.run(
             command,
             cwd=cwd,
+            input=stdin,
             stdout=stdout_file,
             stderr=stderr_file,
             timeout=timeout,

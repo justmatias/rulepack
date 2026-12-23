@@ -45,20 +45,22 @@ def run_scan_step(run: LintRun) -> StepResult:
         excludes=excludes,
     )
     with measure_phase("engine"):
-        if run.json_output:
-            step = judge_scan(scan.run_json())
-        else:
+        if not run.json_output:
             text_result = scan.run_text()
             write_scan_diagnostics(text_result)
-            step = StepResult(ok=text_result.ok)
-    return step
+            return StepResult(ok=text_result.ok)
+        outcome = scan.run_json() if files is None else scan.run_json_inspected()
+        if outcome is None:
+            return StepResult(ok=True, skipped="no changed files to scan")
+        return judge_scan(outcome)
 
 
 def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> StepResult:
     """Open the merged ast-grep config for `run` and execute its scan step."""
     with open_lint_sgconfig(config=run.config, user_rules=user_rules) as opened:
         selection = run.selection
-        if selection.files is not None:
+        # A targeted JSON scan inspects its files in the same ast-grep run.
+        if selection.files is not None and not run.json_output:
             selection = ScanSelection(
                 files=keep_scanned_files(
                     sgconfig=opened.path, root=run.config.root, files=selection.files

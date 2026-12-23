@@ -1,6 +1,6 @@
 import contextlib
 import re
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from pathlib import Path
 from typing import Self
 
@@ -8,6 +8,9 @@ import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from rulepack.config import ConfigError
+
+YamlLoader = yaml.CSafeLoader if yaml.__with_libyaml__ else yaml.SafeLoader
+YamlDumper = yaml.CSafeDumper if yaml.__with_libyaml__ else yaml.SafeDumper
 
 # ast-grep reads YAML 1.2, where plain `on` and dates are strings.
 AST_GREP_RESOLVERS = {
@@ -30,12 +33,14 @@ class YamlReadError(ConfigError):
 
 
 @contextlib.contextmanager
-def open_ast_grep_yaml(path: Path) -> Generator[yaml.SafeLoader, None, None]:
+def open_ast_grep_yaml(
+    path: Path,
+) -> Generator["yaml.SafeLoader | yaml.CSafeLoader", None, None]:
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as error:
         raise YamlReadError(f"{path}: expected UTF-8 encoded YAML") from error
-    loader = yaml.SafeLoader(text)
+    loader = YamlLoader(text)
     loader.yaml_implicit_resolvers = AST_GREP_RESOLVERS
     try:
         yield loader
@@ -43,6 +48,14 @@ def open_ast_grep_yaml(path: Path) -> Generator[yaml.SafeLoader, None, None]:
         raise YamlReadError(f"{path}: {error}") from error
     finally:
         loader.dispose()
+
+
+def dump_yaml(data: object) -> str:
+    return yaml.dump(data, Dumper=YamlDumper)
+
+
+def dump_yaml_all(documents: Iterable[object]) -> str:
+    return yaml.dump_all(documents, Dumper=YamlDumper)
 
 
 class RuleDocument(BaseModel):
@@ -188,7 +201,7 @@ class Sgconfig(BaseModel):
         )
 
     def dump_yaml(self) -> str:
-        return yaml.safe_dump(
+        return dump_yaml(
             self.model_dump(mode="json", by_alias=True, exclude_unset=True)
         )
 

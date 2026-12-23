@@ -57,8 +57,8 @@ uv run rulepack lint --json rulepack/cli/application.py
    The rules package loads the selected packs and reads the local and personal checks.
    [RuleSelection.select](rulepack/rules/selection.py) decides which of them run: a project
    check that ast-grep loads replaces a pack check with its ID, and a personal rule
-   runs only when no running check has its ID. Targeted scans then keep only files
-   that ast-grep's `--inspect entity` output says a rule applies to. The rule files are rendered
+   runs only when no running check has its ID. Targeted text scans then keep only
+   files that ast-grep's `--inspect entity` output says a rule applies to. The rule files are rendered
    from that one selection. The configuration can reuse a standalone project
    configuration or keep a generated one alive in a temporary directory for the
    duration of the scan.
@@ -66,6 +66,8 @@ uv run rulepack lint --json rulepack/cli/application.py
    to a lint input and removes the previous report, so a failed or
    interrupted scan leaves none to upload.
 3. `run_scan_step` asks the engine to run ast-grep with streaming JSON.
+   A targeted scan adds `--inspect entity` to the same run and is skipped when no
+   rule applies to any of its files.
    The [parser](rulepack/engine/findings.py) returns findings or an engine
    error. [judge_scan](rulepack/lint/scan/verdict.py) returns a failed
    step if there is an error or even one finding, regardless of severity.

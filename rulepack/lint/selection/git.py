@@ -10,9 +10,11 @@ class ChangedFilesError(OperationalError):
     pass
 
 
-def run_git(root: Path, *arguments: str) -> subprocess.CompletedProcess[bytes]:
+def run_git(
+    root: Path, *arguments: str, stdin: bytes | None = None
+) -> subprocess.CompletedProcess[bytes]:
     try:
-        return run_git_process(*arguments, cwd=root)
+        return run_git_process(*arguments, cwd=root, stdin=stdin)
     except OSError as error:
         raise ChangedFilesError(
             f"failed to run git {' '.join(arguments)}: {error}"
@@ -48,18 +50,31 @@ def ref_exists(root: Path, ref: str) -> bool:
 DEFAULT_BASE_REFS = ("origin/HEAD", "origin/main", "main")
 
 
-def resolve_base_ref(*, root: Path, explicit: str | None) -> str | None:
-    if explicit is not None:
-        if not ref_exists(root, explicit):
-            raise ChangedFilesError(
-                f"base ref '{explicit}' does not exist. Fetch it first "
-                "(CI: actions/checkout with fetch-depth: 0)."
-            )
-        return explicit
+def find_default_base_ref(root: Path) -> str | None:
+    """The first of `DEFAULT_BASE_REFS` that exists, probed by one git process."""
+    queries = "".join(f"{ref}^{{commit}}\n" for ref in DEFAULT_BASE_REFS)
+    completed = run_git(root, "cat-file", "--batch-check", stdin=queries.encode())
+    # git writes no lines outside a repository, where no ref exists.
+    lines = completed.stdout.splitlines()
     return next(
-        (candidate for candidate in DEFAULT_BASE_REFS if ref_exists(root, candidate)),
+        (
+            ref
+            for ref, line in zip(DEFAULT_BASE_REFS, lines, strict=False)
+            if not line.endswith(b" missing")
+        ),
         None,
     )
+
+
+def resolve_base_ref(*, root: Path, explicit: str | None) -> str | None:
+    if explicit is None:
+        return find_default_base_ref(root)
+    if not ref_exists(root, explicit):
+        raise ChangedFilesError(
+            f"base ref '{explicit}' does not exist. Fetch it first "
+            "(CI: actions/checkout with fetch-depth: 0)."
+        )
+    return explicit
 
 
 def resolve_diff_base(*, root: Path, base_ref: str | None, explicit: bool) -> str:

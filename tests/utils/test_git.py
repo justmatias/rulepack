@@ -33,3 +33,17 @@ def test_run_git_process_captures_stdout_when_command_succeeds(
 
     assert completed.returncode == 0
     assert completed.stdout.startswith(b"git version ")
+
+
+def test_run_git_process_sends_stdin_when_given(
+    git_repository: Path, output_to_files: bool
+) -> None:
+    completed = run_git_process(
+        "hash-object",
+        "--stdin",
+        cwd=git_repository,
+        stdin=b"hello\n",
+        output_to_files=output_to_files,
+    )
+
+    assert completed.stdout.strip() == b"ce013625030ba8dba906f756967f9e9ca394464a"
