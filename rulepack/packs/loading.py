@@ -5,7 +5,6 @@ from rulepack.config import (
 )
 
 from .catalog import Pack, load_source_catalog
-from .checks import collect_pack_checks
 from .sources import Lock, read_lock, resolve_source
 
 
@@ -43,11 +42,3 @@ def load_packs(config: ResolvedConfig, lock: Lock | None = None) -> list[Pack]:
             ).require_valid()
         )
     return packs
-
-
-def load_proposed_packs(
-    config: ResolvedConfig, lock: Lock
-) -> dict[PackReference, Pack]:
-    packs = load_packs(config, lock)
-    collect_pack_checks(packs, config.values.pack_overrides)
-    return {pack.reference: pack for pack in packs}

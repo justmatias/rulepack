@@ -1,4 +1,4 @@
-from .fetch import fetch_clone, fetch_commit, read_commit_id
+from .fetch import fetch_clone, fetch_commit, list_ref_names, read_commit_id
 from .lock import Lock, LockEntry, read_lock, write_lock
 from .resolution import (
     SourceDescription,
@@ -13,6 +13,7 @@ __all__ = [
     "describe_sources",
     "fetch_clone",
     "fetch_commit",
+    "list_ref_names",
     "read_commit_id",
     "read_lock",
     "resolve_source",

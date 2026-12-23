@@ -92,10 +92,10 @@ sources use their directories directly. For Git sources, the
 [lock](rulepack/packs/sources/lock.py) records the pinned commit for a configured
 source. [Fetch](rulepack/packs/sources/fetch.py) supplies that commit from the cache
 or fetches it on a miss. A cold cache never means choosing a newer revision.
-Lock, update, preview, pack addition and [upgrade](rulepack/packs/upgrade.py)
-all resolve and validate proposed locks through
-[plan_source_lock](rulepack/packs/planning.py) before writing. Update previews compare all refreshed
-sources and report removals. Upgrades compare only the plan's changed pins.
+Lock and [upgrade](rulepack/packs/upgrade.py) both resolve and validate pins
+through [resolve_lock](rulepack/packs/planning.py) before writing. Upgrades
+pick newer version tags first, then update `.rulepack.toml` and `rulepack.lock`
+once validation passes.
 
 Once a source is available, the packs package reads its catalog and builds the selected
 packs. Keep validation in [`SourceCatalog.build_packs`](rulepack/packs/catalog/building.py) so normal loading, proposed-lock
