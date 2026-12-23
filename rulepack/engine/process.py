@@ -10,7 +10,7 @@ from rulepack.utils import limit_timeout
 logger = logging.getLogger(__name__)
 
 
-class ToolNotFoundError(Exception):
+class ToolNotFoundError(OSError):
     pass
 
 

@@ -30,7 +30,7 @@ def test_inspection_identifies_tool_when_launch_fails(
     assert str(error) in result.stderr
 
 
-@pytest.mark.usefixtures("_fail_git_launch")
+@pytest.mark.usefixtures("_fail_process_launch")
 def test_lint_identifies_git_when_changed_files_cannot_be_listed(
     lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -39,7 +39,7 @@ def test_lint_identifies_git_when_changed_files_cannot_be_listed(
     assert_operational_error(result, "failed to run git")
 
 
-@pytest.mark.usefixtures("_fail_git_launch")
+@pytest.mark.usefixtures("_fail_process_launch")
 def test_packs_fetch_names_source_when_git_launch_fails() -> None:
     with pytest.raises(ConfigError, match=r"failed to run git ls-remote .* for demo"):
         fetch.run_git("ls-remote", "https://example.invalid/repo.git", source="demo")
