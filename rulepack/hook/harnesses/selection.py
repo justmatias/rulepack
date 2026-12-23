@@ -1,10 +1,12 @@
 import json
 
+from rulepack.hook.events import HookEvent
+
 from .harness import Harness
 from .providers import Antigravity, Cursor
 
 
-def select_harness(raw: str, event: str) -> Harness:
+def select_harness(raw: str, event: HookEvent) -> Harness:
     data = json.loads(raw)
     providers = (Antigravity, Cursor, Harness)
     return next(
