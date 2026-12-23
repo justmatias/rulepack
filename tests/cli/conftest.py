@@ -164,3 +164,20 @@ def command_imports(
     request: pytest.FixtureRequest,
 ) -> tuple[tuple[str, ...], list[str]]:
     return request.param
+
+
+@pytest.fixture
+def _set_cp1252_terminal_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
+
+
+@pytest.fixture
+def _select_non_ascii_pack(source_work: Path, path_consumer: Path) -> None:
+    (source_work / "packs.toml").write_text(
+        '[packs."日本"]\nchecks = ["sample-error"]\n', encoding="utf-8"
+    )
+    config = path_consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace("python-core", "日本"),
+        encoding="utf-8",
+    )

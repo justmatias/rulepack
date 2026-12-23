@@ -1,11 +1,10 @@
-import json
 import logging
-import sys
 from typing import Annotated
 
 import typer
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
+from rulepack.cli.output import write_json_output, write_output
 from rulepack.cli.report import JsonOutput, report_results
 from rulepack.config import resolve_config
 from rulepack.lint import OutputFormat, StepResult
@@ -34,16 +33,16 @@ DryRun = Annotated[
 def print_sources(described: dict[str, SourceDescription]) -> None:
     for index, (name, source) in enumerate(described.items()):
         if index:
-            sys.stdout.write("\n")
+            write_output("\n")
         origin = (
             f"{source.git}@{source.ref} ({source.commit})"
             if source.git
             else source.path
         )
-        sys.stdout.write(f"{name}: {origin}\n")
+        write_output(f"{name}: {origin}\n")
         width = max((len(pack) for pack in source.packs), default=0) + 1
         for pack, checks in source.packs.items():
-            sys.stdout.write(
+            write_output(
                 f"  {name}/{pack + ':':<{width}} {', '.join(checks) or '(no checks)'}\n"
             )
 
@@ -88,8 +87,8 @@ def upgrade(
     config = resolve_config()
     changes = upgrade_sources(config=config, names=sources or [], dry_run=dry_run)
     if dry_run:
-        sys.stdout.write("Dry run, nothing written:\n")
-    sys.stdout.write(changes)
+        write_output("Dry run, nothing written:\n")
+    write_output(changes)
 
 
 @app.command(name="list")
@@ -99,6 +98,6 @@ def listing(*, json_output: JsonOutput = False) -> None:
     described = describe_sources(config, read_lock(config.lock_file))
     if json_output:
         payload = {name: source.model_dump() for name, source in described.items()}
-        sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+        write_json_output(payload, indent=2)
     else:
         print_sources(described)

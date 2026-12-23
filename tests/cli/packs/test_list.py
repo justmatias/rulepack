@@ -1,12 +1,13 @@
 import json
 import subprocess
+import sys
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from tests.helpers import read_head_commit
+from tests.helpers import read_head_commit, run_command
 
 
 def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(
@@ -241,3 +242,15 @@ def test_list_identifies_manifest_when_pack_name_is_invalid(
     assert "packs.toml" in completed.stderr
     assert repr(bad_pack_name) in completed.stderr
     assert "Traceback" not in completed.stderr
+
+
+@pytest.mark.usefixtures("_set_cp1252_terminal_encoding", "_select_non_ascii_pack")
+def test_list_escapes_a_pack_name_when_stdout_cannot_encode_it(
+    path_consumer: Path,
+) -> None:
+    completed = run_command(
+        [sys.executable, "-m", "rulepack", "packs", "list"], path_consumer
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert r"team/\u65e5\u672c" in completed.stdout
