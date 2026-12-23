@@ -1,0 +1,7 @@
+id: sample-error
+language: Python
+severity: error
+message: "Sample error check: name the exception instead of a bare `except:`"
+rule:
+  kind: except_clause
+  regex: '^except\s*:'

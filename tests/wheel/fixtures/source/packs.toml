@@ -1,0 +1,3 @@
+# Frozen pack catalog representing a released rulepack source artifact.
+[packs.python-core]
+checks = ["sample-error"]
