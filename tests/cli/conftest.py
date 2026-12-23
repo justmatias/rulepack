@@ -98,17 +98,6 @@ def _commit_warning_on_origin_develop(
 
 
 @pytest.fixture
-def user_home(tmp_path: Path) -> Path:
-    return tmp_path / "home"
-
-
-@pytest.fixture(autouse=True)
-def _isolate_user_home(user_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    for name in ("HOME", "USERPROFILE"):
-        monkeypatch.setenv(name, str(user_home))
-
-
-@pytest.fixture
 def _write_personal_rule(user_home: Path, sample_repository: Path) -> None:
     write_user_rule(
         user_home=user_home,
