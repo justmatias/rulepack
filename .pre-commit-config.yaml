@@ -87,7 +87,7 @@ repos:
           - pydantic==2.14.4
           - pydantic-settings==2.16.4
           - pytest==9.2.0
-          - pyyaml==6.0.4
+          - pyyaml==6.0.5
           - tomlkit==0.15.3
           - typer==0.29.5
           - types-pyyaml==6.0.12.20261206
@@ -104,7 +104,7 @@ repos:
           - pydantic==2.14.4
           - pydantic-settings==2.16.4
           - pytest==9.2.0
-          - pyyaml==6.0.4
+          - pyyaml==6.0.5
           - tomlkit==0.15.3
           - typer==0.29.5
           - types-pyyaml==6.0.12.20261206
@@ -131,7 +131,8 @@ repos:
         types: [python]
       - id: local-rule-tests
         name: Test local rules
-        entry: uv run --frozen ast-grep test --config lint/sgconfig.yml --skip-snapshot-tests
+        entry: uv run --frozen ast-grep test --config lint/sgconfig.yml 
+          --skip-snapshot-tests
         language: system
         pass_filenames: false
         files: ^lint/
