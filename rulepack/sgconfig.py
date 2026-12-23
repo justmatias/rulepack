@@ -35,7 +35,7 @@ class YamlReadError(ConfigError):
 @contextlib.contextmanager
 def open_ast_grep_yaml(
     path: Path,
-) -> Generator[yaml.SafeLoader | yaml.CSafeLoader, None, None]:
+) -> Generator["yaml.SafeLoader | yaml.CSafeLoader", None, None]:
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as error:
