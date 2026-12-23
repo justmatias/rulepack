@@ -1,4 +1,5 @@
 import subprocess
+import sys
 from collections.abc import Callable
 from importlib import metadata
 
@@ -56,3 +57,35 @@ def test_hook_lists_events_when_short_help_is_requested(
     assert "post-edit" in completed.stdout
     assert "stop" in completed.stdout
     assert completed.stderr == ""
+
+
+def test_root_imports_only_that_command_when_one_is_invoked(
+    command_imports: tuple[tuple[str, ...], list[str]],
+) -> None:
+    arguments, expected = command_imports
+    script = (
+        "import sys;"
+        "from rulepack import cli;"
+        f"cli.main({list(arguments)!r});"
+        "print(sorted(m for m in sys.modules if m.startswith('rulepack.cli.commands.')))"
+    )
+
+    completed = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=60,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == str(expected)
+
+
+def test_root_suggests_the_closest_command_when_a_name_is_mistyped(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    completed = run_rulepack("lnt")
+
+    assert completed.returncode == 2
+    assert "Did you mean 'lint'?" in completed.stderr
