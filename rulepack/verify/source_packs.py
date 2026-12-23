@@ -14,29 +14,28 @@ EXAMPLE_SIDES = ("valid", "invalid")
 def check_source_packs(root: Path) -> StepResult:
     """Load the repo's own packs.toml the way a consumer would, and report problems."""
     catalog = load_source_catalog(root)
-    errors = catalog.build_packs(
+    built = catalog.build_packs(
         references=[PackReference(source=root.name, name=ALL_PACKS)]
-    ).errors
+    )
     listed = {
         check for pack in catalog.manifest.packs.values() for check in pack.checks
     }
     unlisted = catalog.discovered.checks.keys() - listed - set(catalog.manifest.private)
-    errors.extend(
-        f"check {check!r} is in no pack; list it in a pack or in `private`"
-        for check in sorted(unlisted)
-    )
     exported = listed & catalog.discovered.checks.keys()
-    errors.extend(
-        find_missing_examples(
+    errors = [
+        *built.errors,
+        *(
+            f"check {check!r} is in no pack; list it in a pack or in `private`"
+            for check in sorted(unlisted)
+        ),
+        *find_missing_examples(
             cases=catalog.read_rule_test_documents(), exported=exported
-        )
-    )
+        ),
+    ]
     if not errors:
-        errors.extend(
-            run_checks_rule_tests(
-                checks_root=catalog.discovered.checks_root, root=root
-            ).messages
-        )
+        errors = run_checks_rule_tests(
+            checks_root=catalog.discovered.checks_root, root=root
+        ).messages
     return StepResult(ok=not errors, messages=errors)
 
 
