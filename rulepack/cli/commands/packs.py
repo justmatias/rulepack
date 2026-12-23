@@ -5,7 +5,7 @@ import typer
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
 from rulepack.cli.output import write_json_output, write_output
-from rulepack.cli.report import StepJsonOutput, report_results
+from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
 from rulepack.config import resolve_config
 from rulepack.lint import OutputFormat, StepResult
 from rulepack.packs import (
@@ -68,18 +68,16 @@ def validate(*, json_output: StepJsonOutput = False) -> None:
     """Validate this repository's packs.toml."""
     config = resolve_config()
     try:
-        errors = check_source_packs(config.root)
+        result = check_source_packs(config.root)
     except OPERATIONAL_ERRORS as error:
-        errors = [str(error)]
-    for message in errors:
-        logger.error("%s", message)
-    result = StepResult(ok=not errors, messages=errors)
+        result = StepResult(ok=False, messages=[str(error)])
+    log_step_messages(result)
     report_results(
         command="packs validate",
         results={"packs": result},
         output=OutputFormat.JSON if json_output else OutputFormat.TEXT,
     )
-    if errors:
+    if not result.ok:
         raise typer.Exit(1)
 
 

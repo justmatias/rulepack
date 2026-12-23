@@ -144,9 +144,9 @@ def test_source_lint_reads_a_rule_test_once_when_two_test_folders_reach_it(
     with patch.object(
         building, "read_rule_documents", wraps=building.read_rule_documents
     ) as read:
-        errors = check_source_packs(source_work)
+        result = check_source_packs(source_work)
 
-    assert errors == []
+    assert result.messages == []
     assert [call.args[0] for call in read.call_args_list].count(nested.resolve()) == 1
 
 
