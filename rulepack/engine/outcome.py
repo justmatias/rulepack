@@ -34,14 +34,15 @@ class EngineError(BaseModel):
 type ScanOutcome = list[Finding] | EngineError
 
 
-class InspectedScan(BaseModel):
-    """A targeted scan's outcome with the files ast-grep checked."""
+class JsonScanResult(BaseModel):
+    """The result of a JSON-mode ast-grep scan."""
 
     model_config = ConfigDict(extra="forbid")
 
     outcome: ScanOutcome = Field(description="The findings, or why the scan failed.")
     files: set[Path] | None = Field(
-        description="Files at least one rule applies to; None when ast-grep cannot say."
+        default=None,
+        description="Files at least one rule applies to; None when ast-grep cannot say.",
     )
 
 

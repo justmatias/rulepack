@@ -61,7 +61,8 @@ uv run rulepack lint --json rulepack/cli/application.py
    from that one selection. The configuration can reuse a standalone project
    configuration or keep a generated one alive in a temporary directory for the
    duration of the scan.
-3. `run_scan_step` asks the engine to run ast-grep once. A targeted scan adds
+3. `run_scan_step` takes that configuration's path and asks the engine to run
+   ast-grep once. A targeted scan adds
    `--inspect entity` to that run, is skipped when no rule applies to any of its
    files, and returns the files a rule did apply to. Without `--json`, the step
    fails if ast-grep printed findings or exited nonzero, and the CLI writes
