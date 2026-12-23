@@ -1,5 +1,6 @@
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -184,6 +185,25 @@ def many_violating_files_patch(lint_sandbox: Path, bare_except_source: str) -> s
         *[f"*** Add File: {name}\n+pass" for name in names],
         "*** End Patch",
     ])
+
+
+@pytest.fixture
+def two_project_violating_patch(many_violating_files_patch: str) -> str:
+    """The violating files patch, repeated under the nested project."""
+    nested = many_violating_files_patch.replace("Add File: ", "Add File: nested/")
+    return f"{many_violating_files_patch}\n{nested}"
+
+
+@pytest.fixture
+def _copy_violations_to_nested_project(
+    lint_sandbox: Path,
+    many_violating_files_patch: str,  # pylint: disable=unused-argument  # files exist first
+) -> None:
+    nested = lint_sandbox / "nested"
+    shutil.copytree(lint_sandbox / "lint", nested / "lint")
+    shutil.copy(lint_sandbox / ".rulepack.toml", nested)
+    for source in lint_sandbox.glob("mod_*.py"):
+        shutil.copy(source, nested)
 
 
 @pytest.fixture(params=["invalid/target.py", "target.txt"])
