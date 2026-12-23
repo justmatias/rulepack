@@ -71,7 +71,7 @@ repos:
         args: [--offline]
 
   - repo: https://github.com/justmatias/hookpin
-    rev: v7.0.2
+    rev: v8.0.0
     hooks:
       - id: hookpin
 
