@@ -1,10 +1,9 @@
-import json
 import logging
-import sys
 from typing import Annotated
 
 import typer
 
+from rulepack.cli.output import write_json_output
 from rulepack.lint import OutputFormat, StepResult
 
 logger = logging.getLogger(__name__)
@@ -28,4 +27,4 @@ def report_results(
     if output == OutputFormat.TEXT:
         return
     serialized = {name: result.model_dump() for name, result in results.items()}
-    sys.stdout.write(json.dumps(serialized, separators=(",", ":")) + "\n")
+    write_json_output(serialized)

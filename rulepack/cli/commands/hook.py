@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 import typer
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
+from rulepack.cli.output import write_output
 from rulepack.config import Severity
 from rulepack.hook import (
     HookRunner,
@@ -99,11 +100,9 @@ def doctor() -> None:
     """Check the agent hook setup without running any hook."""
     checks = diagnose_hooks(directory=Path.cwd(), home=Path.home())
     for check in checks:
-        sys.stdout.write(
-            f"{CHECK_LABELS[check.status]} {check.subject}: {check.message}\n"
-        )
+        write_output(f"{CHECK_LABELS[check.status]} {check.subject}: {check.message}\n")
     failures = sum(check.status == "fail" for check in checks)
     manual = sum(check.status == "manual" for check in checks)
-    sys.stdout.write(f"{failures} failed, {manual} to check by hand.\n")
+    write_output(f"{failures} failed, {manual} to check by hand.\n")
     if failures:
         raise typer.Exit(1)

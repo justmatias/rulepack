@@ -4,7 +4,6 @@ from .io import (
     locate_cache_root,
     move_into_place,
     write_text_atomically,
-    write_to_stream,
 )
 from .paths import format_relative_posix, normalize_file_key
 from .settings import Settings
@@ -29,5 +28,4 @@ __all__ = [
     "run_git_process",
     "truncate_text",
     "write_text_atomically",
-    "write_to_stream",
 ]
