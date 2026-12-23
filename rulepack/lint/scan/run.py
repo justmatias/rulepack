@@ -77,6 +77,9 @@ def run_scan_step(run: LintRun, *, sgconfig: Path | None) -> LintScanResult:
 def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> LintScanResult:
     """Open the merged ast-grep config for `run` and execute its scan step."""
     with open_lint_sgconfig(config=run.config, user_rules=user_rules) as opened:
+        selection = opened.selection
+        for check_id in sorted(selection.local_ids & selection.checks.keys()):
+            logger.info("lint: the repo's check %s replaces the pack check", check_id)
         logger.info("lint: running scan")
         try:
             return run_scan_step(run, sgconfig=opened.path)
