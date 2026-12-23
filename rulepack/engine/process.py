@@ -24,7 +24,7 @@ def find_tool(name: str) -> str:
     if found := shutil.which(name):
         return found
     raise ToolNotFoundError(
-        f"'{name}' was not found next to {sys.executable} or on PATH; "
+        f"{name!r} was not found next to {sys.executable} or on PATH; "
         "reinstall rulepack (uv tool install --editable <checkout>)"
     )
 
@@ -43,4 +43,4 @@ def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[s
             check=False,
         )
     except OSError as error:
-        raise OSError(f"failed to run '{command[0]}': {error}") from error
+        raise OSError(f"failed to run {command[0]!r}: {error}") from error

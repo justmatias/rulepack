@@ -39,5 +39,5 @@ def find_config_path(start: Path, git_root: Path | None) -> Path | None:
 
 def find_user_rules() -> Path | None:
     """The personal rule folder, if the user has one."""
-    directory = Path.home() / ".config" / "rulepack" / "lint" / "rules"
+    directory = Path.home() / ".config" / "rulepack" / CHECKS_DIR_NAME / "rules"
     return directory if directory.is_dir() else None

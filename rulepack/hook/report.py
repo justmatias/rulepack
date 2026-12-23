@@ -1,5 +1,5 @@
+import contextlib
 import time
-from contextlib import nullcontext
 from pathlib import Path
 
 from pydantic import Field
@@ -45,7 +45,7 @@ class FindingsReporter(StrictModel):
                 timeout=max(0.0, self.deadline - time.monotonic()),
             )
             if tracked
-            else nullcontext()
+            else contextlib.nullcontext()
         )
         with lock:
             visible: list[ProjectScan] = []

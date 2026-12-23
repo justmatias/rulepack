@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import Field
 
 from rulepack.config import ConfigError, find_user_rules, resolve_config
-from rulepack.utils import StrictModel, find_git_root
+from rulepack.utils import StrictModel, find_git_root, format_relative_posix
 
 from .discovery import HookFile, HookRegistration, discover_hook_files
 from .harnesses import HarnessSetup
@@ -98,7 +98,7 @@ def diagnose_hook_file(
 ) -> Iterator[DoctorCheck]:
     harness = hook_file.harness
     location = (
-        hook_file.path.relative_to(project).as_posix()
+        format_relative_posix(path=hook_file.path, root=project)
         if hook_file.path.is_relative_to(project)
         else f"~/{hook_file.path.relative_to(home).as_posix()}"
     )
