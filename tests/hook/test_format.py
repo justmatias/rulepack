@@ -26,124 +26,47 @@ def test_is_silent_when_all_scans_pass() -> None:
     )
 
 
-def test_collapses_lines_when_matches_are_consecutive(
+def test_prints_one_line_per_finding_when_a_rule_repeats(
     print_finding_factory: type[PrintFindingFactory],
 ) -> None:
-    findings = [print_finding_factory.build(line=line) for line in range(1, 11)]
+    findings = [print_finding_factory.build(line=line) for line in (1, 2, 7)]
     report = render_findings(findings=findings, budget=POST_EDIT_CHAR_BUDGET)
     assert report.lines == [
-        "src/service.py no-print: Use logging instead of print. Lines 1-10."
+        "src/service.py:1 no-print: Use logging instead of print.",
+        "src/service.py:2 no-print: Use logging instead of print.",
+        "src/service.py:7 no-print: Use logging instead of print.",
     ]
     assert report.omitted == {}
 
 
-def test_preserves_gaps_when_matches_are_sparse(
+def test_omits_the_message_when_a_finding_has_none(
     print_finding_factory: type[PrintFindingFactory],
 ) -> None:
-    findings = [
-        print_finding_factory.build(line=line) for line in (1, 2, 3, 7, 10, 11, 15)
-    ]
-    report = render_findings(findings=findings)
-    assert report.lines == [
-        "src/service.py no-print: Use logging instead of print. Lines 1-3, 7, 10-11, 15."
-    ]
+    lines = render_findings(findings=[print_finding_factory.build(message="")]).lines
+
+    assert lines == ["src/service.py:1 no-print"]
 
 
-def test_preserves_columns_when_matches_share_a_line(
-    print_finding_factory: type[PrintFindingFactory],
-) -> None:
-    findings = [
-        print_finding_factory.build(),
-        print_finding_factory.build(line=2, column=7, end_column=15),
-        print_finding_factory.build(line=2, column=17, end_column=25),
-        print_finding_factory.build(line=3, column=1, end_line=5, end_column=2),
-        print_finding_factory.build(line=6),
-    ]
-
-    lines = render_findings(findings=findings).lines
-
-    assert lines == [
-        (
-            "src/service.py no-print: Use logging instead of print. "
-            "Lines 1, 2:7-2:15, 2:17-2:25, 3:1-5:2, 6."
-        )
-    ]
-
-
-def test_formats_fallbacks_when_columns_or_message_are_missing(
-    print_finding_factory: type[PrintFindingFactory],
-) -> None:
-    findings = [
-        print_finding_factory.build(
-            line=1, column=4, end_line=1, end_column=None, message=""
-        ),
-        print_finding_factory.build(
-            line=1, column=None, end_line=1, end_column=None, message=""
-        ),
-        print_finding_factory.build(
-            line=2, column=None, end_line=4, end_column=None, message=""
-        ),
-        print_finding_factory.build(
-            line=6,
-            column=None,
-            end_line=6,
-            end_column=None,
-            rule="other",
-            message="No trailing punctuation",
-        ),
-    ]
-
-    lines = render_findings(findings=findings).lines
-
-    assert lines == [
-        "src/service.py no-print: Lines 1, 1:4, 2-4.",
-        "src/service.py other: No trailing punctuation. Line 6.",
-    ]
-
-
-def test_is_deterministic_when_input_order_varies(
+def test_orders_by_path_then_line_when_input_order_varies(
     print_finding_factory: type[PrintFindingFactory],
 ) -> None:
     ordered = [
-        print_finding_factory.build(
-            file="a.py", line=1, rule="r1", severity="error", message="Err"
-        ),
-        print_finding_factory.build(
-            file="b.py", line=3, rule="r2", severity="warning", message="Warn"
-        ),
-        print_finding_factory.build(
-            file="b.py", line=1, rule="r2", severity="warning", message="Warn"
-        ),
-        print_finding_factory.build(
-            file="b.py", line=1, rule="r2", severity="warning", message="Warn"
-        ),
+        print_finding_factory.build(file="a.py", line=9),
+        print_finding_factory.build(file="b.py", line=1, column=1),
+        print_finding_factory.build(file="b.py", line=1, column=9),
+        print_finding_factory.build(file="b.py", line=3),
     ]
-    reversed_order = list(reversed(ordered))
 
     first = render_findings(findings=ordered).lines
-    second = render_findings(findings=reversed_order).lines
+    second = render_findings(findings=list(reversed(ordered))).lines
 
-    assert (
-        first
-        == second
-        == [
-            "a.py r1: Err. Line 1.",
-            "b.py r2: Warn. Lines 1, 3.",
-        ]
-    )
-
-
-def test_orders_by_full_message_when_prefixes_match(
-    print_finding_factory: type[PrintFindingFactory],
-) -> None:
-    prefix = "x" * MAX_MESSAGE_CHARS
-    findings = [
-        print_finding_factory.build(line=2, message=prefix + "b"),
-        print_finding_factory.build(line=1, message=prefix + "a"),
+    assert first == second
+    assert [line.split(" ")[0] for line in first] == [
+        "a.py:9",
+        "b.py:1",
+        "b.py:1",
+        "b.py:3",
     ]
-    lines = render_findings(findings=findings).lines
-    assert lines[0].endswith("Line 1.")
-    assert lines[1].endswith("Line 2.")
 
 
 def test_prioritizes_errors_when_severities_mix(
@@ -172,11 +95,11 @@ def test_prioritizes_errors_when_severities_mix(
 
     assert lines == [
         "broken.yml failed to parse",
-        "d.py r-err: E. Line 1.",
-        "c.py r-warn: W. Line 1.",
-        "b.py r-info: I. Line 1.",
-        "a.py r-hint: H. Line 1.",
-        "e.py r-none: N. Line 1.",
+        "d.py:1 r-err: E",
+        "c.py:1 r-warn: W",
+        "b.py:1 r-info: I",
+        "a.py:1 r-hint: H",
+        "e.py:1 r-none: N",
     ]
 
 
@@ -217,9 +140,9 @@ def test_separates_projects_when_file_paths_collide(
 
     assert lines == [
         "[service-a] engine failed",
-        "root.py no-print: Use logging instead of print. Line 3.",
-        "service-a/app.py no-print: Use logging instead of print. Line 1.",
-        "service-b/app.py no-print: Use logging instead of print. Line 2.",
+        "root.py:3 no-print: Use logging instead of print.",
+        "service-a/app.py:1 no-print: Use logging instead of print.",
+        "service-b/app.py:2 no-print: Use logging instead of print.",
     ]
 
 
@@ -228,7 +151,7 @@ def test_recovery_names_each_project_root_when_a_project_is_omitted(
 ) -> None:
     scan = StepResult(ok=False, findings=[print_finding_factory.build()])
     report = FindingsFormatter(
-        char_budget=180,
+        char_budget=170,
         retrieval_command=RETRIEVAL_COMMAND,
     ).format([
         ProjectScan(project=name, scan=scan) for name in ("api", "web", "worker")
@@ -264,132 +187,6 @@ def test_caps_text_when_messages_and_errors_are_long(
     )
 
 
-def test_counts_omissions_when_output_exceeds_budget(
-    print_finding_factory: type[PrintFindingFactory],
-) -> None:
-    findings = [
-        print_finding_factory.build(
-            file=f"src/mod_{index}.py",
-            line=1,
-            rule="crit-rule",
-            severity="error",
-            message="Critical error in module.",
-        )
-        for index in range(10)
-    ] + [
-        print_finding_factory.build(
-            file=f"src/warn_{index}.py",
-            line=1,
-            rule="warn-rule",
-            severity="warning",
-            message="Warning in module.",
-        )
-        for index in range(10)
-    ]
-    lines = render_findings(
-        messages=["err-1", "err-2"],
-        findings=findings,
-        budget=POST_EDIT_CHAR_BUDGET,
-        command="rulepack lint --personal-rules --changed",
-    ).lines
-
-    rendered = "\n".join(lines)
-    assert len(rendered) <= POST_EDIT_CHAR_BUDGET
-    assert lines[0] == "err-1"
-    assert lines[1] == "err-2"
-    assert "crit-rule" in lines[2]
-    assert "omitted." in lines[-1]
-    assert "`rulepack lint --personal-rules --changed`" in lines[-1]
-
-
-def test_keeps_sparse_locations_when_only_message_is_capped(
-    print_finding_factory: type[PrintFindingFactory],
-) -> None:
-    findings = [
-        print_finding_factory.build(line=line, message="x" * 200, note="Fix this")
-        for line in range(1, 20, 2)
-    ]
-    lines = render_findings(findings=findings).lines
-    assert lines[0].endswith("Lines 1, 3, 5, 7, 9, 11, 13, 15, 17, 19.")
-    assert not any("note:" in line for line in lines)
-
-
-def test_skips_warnings_when_an_error_does_not_fit(
-    print_finding_factory: type[PrintFindingFactory],
-) -> None:
-    lines = render_findings(
-        messages=["engine failed"],
-        findings=[
-            print_finding_factory.build(message="x" * 160, severity="error"),
-            print_finding_factory.build(message="short warning"),
-        ],
-        budget=220,
-    ).lines
-    assert lines[0] == "engine failed"
-    assert "2 more findings (1 error)" in lines[1]
-
-
-def test_skips_findings_when_engine_errors_are_omitted(
-    print_finding_factory: type[PrintFindingFactory],
-) -> None:
-    lines = render_findings(
-        messages=["a", "b" * 220],
-        findings=[print_finding_factory.build(message="short warning")],
-        budget=230,
-    ).lines
-    assert lines[0] == "a"
-    assert "1 more error, 1 more finding" in lines[1]
-
-
-def test_counts_errors_when_only_one_fits() -> None:
-    tight = render_findings(
-        messages=["alpha " + "a" * 80, "beta " + "b" * 80, "gamma " + "c" * 80],
-        budget=180,
-    ).lines
-    assert len("\n".join(tight)) <= 180
-    assert tight[0].startswith("alpha ")
-    assert "2 more errors omitted." in tight[-1]
-
-
-def test_clips_first_error_when_budget_is_tight() -> None:
-    clipped_error = render_findings(messages=["alpha " + "a" * 120], budget=115).lines
-    assert len("\n".join(clipped_error)) <= 115
-    assert clipped_error[0].endswith("...")
-
-
-def test_clips_footer_when_no_entry_fits() -> None:
-    tiny = render_findings(messages=["error" * 10], budget=30).lines
-    assert len("\n".join(tiny)) <= 30
-    assert tiny[0].endswith("...")
-
-
-def test_clips_first_group_and_omits_all_its_findings_when_it_exceeds_budget(
-    print_finding_factory: type[PrintFindingFactory],
-) -> None:
-    findings = [print_finding_factory.build(line=line) for line in range(10, 110, 2)]
-    report = render_findings(findings=findings, budget=153)
-    assert report.lines[0].endswith("...")
-    assert report.omitted[""] == findings
-
-
-def test_counts_hidden_locations_when_first_path_is_clipped(
-    print_finding_factory: type[PrintFindingFactory],
-) -> None:
-    findings = [
-        print_finding_factory.build(
-            file="nested/" * 20 + "service.py",
-            line=line,
-            severity="error",
-        )
-        for line in (1, 5)
-    ]
-    report = render_findings(findings=findings, budget=110)
-    assert len("\n".join(report.lines)) <= 110
-    assert report.lines[0].endswith("...")
-    assert "2 more findings" in report.lines[-1]
-    assert report.omitted[""] == findings
-
-
 def test_preserves_special_characters_when_truncated(
     print_finding_factory: type[PrintFindingFactory],
 ) -> None:
@@ -414,3 +211,59 @@ def test_preserves_special_characters_when_truncated(
     assert len(diagnostic_text) <= POST_EDIT_CHAR_BUDGET
     assert 'Avoid "\u00e9\U0001f600" and \\ backslashes and control chars.' in lines[0]
     assert "omitted." in lines[-1]
+
+
+def test_stops_at_the_first_line_that_does_not_fit_when_over_budget(
+    print_finding_factory: type[PrintFindingFactory],
+) -> None:
+    findings = [
+        print_finding_factory.build(line=1, severity="error"),
+        print_finding_factory.build(line=2, severity="error", message="x" * 160),
+        print_finding_factory.build(line=3, message="short"),
+    ]
+    report = render_findings(findings=findings, budget=200)
+
+    assert report.lines == [
+        "src/service.py:1 no-print: Use logging instead of print.",
+        "... 2 more omitted. Run `rulepack lint --json` at each project root.",
+    ]
+    assert report.omitted == {"": findings[1:]}
+
+
+def test_omits_every_finding_when_an_engine_error_does_not_fit(
+    print_finding_factory: type[PrintFindingFactory],
+) -> None:
+    findings = [print_finding_factory.build(message="short")]
+    report = render_findings(messages=["a", "b" * 220], findings=findings, budget=230)
+
+    assert report.lines[0] == "a"
+    assert "2 more omitted." in report.lines[-1]
+    assert report.omitted == {"": findings}
+
+
+def test_prints_only_the_footer_when_the_first_line_exceeds_the_budget(
+    print_finding_factory: type[PrintFindingFactory],
+) -> None:
+    findings = [print_finding_factory.build(file="nested/" * 30 + "service.py")]
+    report = render_findings(findings=findings, budget=150)
+
+    assert report.lines == [
+        "... 1 more omitted. Run `rulepack lint --json` at each project root."
+    ]
+    assert report.omitted == {"": findings}
+
+
+def test_report_stays_within_budget_when_lines_are_omitted(
+    print_finding_factory: type[PrintFindingFactory], tight_budget: int
+) -> None:
+    findings = [
+        print_finding_factory.build(line=line, message="m" * 200)
+        for line in range(1, 4)
+    ]
+    lines = render_findings(messages=["engine failed"], findings=findings).lines
+    bounded = render_findings(
+        messages=["engine failed"], findings=findings, budget=tight_budget
+    ).lines
+
+    assert lines[-1].startswith("... details truncated.")
+    assert len("\n".join(bounded)) <= tight_budget

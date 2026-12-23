@@ -447,12 +447,6 @@ def _write_uncommitted_print(lint_sandbox: Path) -> None:
 
 
 @pytest.fixture
-def _write_dirty_violation(lint_sandbox: Path, bare_except_source: str) -> None:
-    """Leave an uncommitted bare `except:` in dirty.py from before the session."""
-    (lint_sandbox / "dirty.py").write_text(bare_except_source, encoding="utf-8")
-
-
-@pytest.fixture
 def _install_fake_rulepack(tool_directory: Path, _patch_tool_directories: None) -> None:
     """Put an empty `rulepack` on PATH; doctor must resolve it without running it."""
     for name in ("rulepack", "rulepack.exe"):

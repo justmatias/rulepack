@@ -162,9 +162,8 @@ def test_stop_reports_new_findings_when_a_fresh_turn_starts(
     assert first.returncode == 2
     assert (continued.returncode, continued.stdout, continued.stderr) == QUIET
     assert fresh_turn.returncode == 2
-    assert "target.py sample-warning:" in fresh_turn.stderr
-    assert "Line 2." in fresh_turn.stderr
-    assert "Line 1" not in fresh_turn.stderr
+    assert "target.py:2 sample-warning:" in fresh_turn.stderr
+    assert "target.py:1 " not in fresh_turn.stderr
     assert "sample-error" not in fresh_turn.stderr
 
 
@@ -204,11 +203,15 @@ def test_stop_advances_when_changed_files_exceed_session_capacity(
     assert "sample-warning" in second.stderr
 
 
-def test_stop_stays_quiet_when_a_long_consecutive_run_was_reported(
+def test_stop_resumes_a_repeated_rule_when_previous_report_was_bounded(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
     (lint_sandbox / "target.py").write_text("print(1)\n" * 600, encoding="utf-8")
     first = run_hook(repository=lint_sandbox, event="stop", session_id="long")
-    assert "Lines 1-600." in first.stderr
+    assert "target.py:1 " in first.stderr
+    assert "omitted." in first.stderr
+
     second = run_hook(repository=lint_sandbox, event="stop", session_id="long")
-    assert (second.returncode, second.stdout, second.stderr) == QUIET
+
+    assert second.returncode == 2
+    assert "target.py:1 " not in second.stderr

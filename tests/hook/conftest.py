@@ -22,11 +22,6 @@ from rulepack.hook.state import (
 from tests.conftest import FindingFactory
 
 
-@pytest.fixture(params=["src/edited.py", r"src\edited.py"])
-def observed_path(request: pytest.FixtureRequest) -> str:
-    return str(request.param)
-
-
 @register_fixture
 class PrintFindingFactory(FindingFactory):
     """A single-line no-print warning on line 1, columns 1 to 9."""
@@ -43,6 +38,11 @@ class PrintFindingFactory(FindingFactory):
 @register_fixture
 class SessionStateFactory(ModelFactory[SessionState]):
     pass
+
+
+@pytest.fixture(params=range(90, 420, 7))
+def tight_budget(request: pytest.FixtureRequest) -> int:
+    return int(request.param)
 
 
 @pytest.fixture

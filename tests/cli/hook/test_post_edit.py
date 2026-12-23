@@ -28,10 +28,11 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
 
     assert result.returncode == 2
     lines = result.stderr.splitlines()
-    assert lines[0] == (
-        "target.py sample-warning: Sample warning check: log instead of calling print(). "
-        "Lines 1:7-1:15, 1:17-1:25, 2:1-4:2."
-    )
+    assert [line.partition(" ")[0] for line in lines] == [
+        "target.py:1",
+        "target.py:1",
+        "target.py:2",
+    ]
 
 
 @pytest.mark.usefixtures("_write_violating_target", "_enable_timings")
@@ -43,9 +44,8 @@ def test_post_edit_preserves_findings_when_timings_are_enabled(
 
     assert (result.returncode, result.stdout) == (2, "")
     expected_finding = (
-        "target.py sample-error: "
-        "Sample error check: name the exception instead of a bare `except:`. "
-        "Lines 3:1-4:10."
+        "target.py:3 sample-error: "
+        "Sample error check: name the exception instead of a bare `except:`"
     )
     assert [
         line
@@ -266,8 +266,8 @@ def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
     )
 
     assert result.returncode == 2
-    assert "first.py sample-error:" in result.stderr
-    assert "renamed file.py sample-error:" in result.stderr
+    assert "first.py:3 sample-error:" in result.stderr
+    assert "renamed file.py:3 sample-error:" in result.stderr
     assert "context.py" not in result.stderr
 
 
@@ -306,8 +306,7 @@ def test_post_edit_reports_finding_when_codex_patch_header_has_padding(
     )
 
     assert result.returncode == 2
-    assert "target.py sample-error:" in result.stderr
-    assert "Lines 3:1-4:10." in result.stderr
+    assert "target.py:3 sample-error:" in result.stderr
 
 
 @pytest.mark.usefixtures("_write_violating_target")
@@ -375,8 +374,7 @@ def test_post_edit_reports_nested_file_when_single_star_excludes_direct_children
     )
 
     assert result.returncode == 2
-    assert "bad.py sample-warning:" in result.stderr
-    assert "Line 1." in result.stderr
+    assert "bad.py:1 sample-warning:" in result.stderr
 
 
 @pytest.mark.usefixtures("_write_personal_rule")
@@ -413,7 +411,7 @@ def test_post_edit_reports_omitted_findings_when_the_next_edit_runs(
             tool_name="apply_patch",
             tool_input={"command": many_violating_files_patch},
         )
-        return set(re.findall(r"^(mod_\d+\.py) ", result.stderr, flags=re.MULTILINE))
+        return set(re.findall(r"^(mod_\d+\.py):", result.stderr, flags=re.MULTILINE))
 
     first = report_files()
     second = report_files()
@@ -456,7 +454,7 @@ def test_post_edit_groups_by_project_when_patch_edits_multiple_projects(
     assert result.returncode == 2
     assert [
         line.partition(" sample-error:")[0] for line in result.stderr.splitlines()
-    ] == ["app.py", "sub/app.py"]
+    ] == ["app.py:3", "sub/app.py:3"]
 
 
 @pytest.mark.usefixtures(
@@ -468,8 +466,7 @@ def test_post_edit_reports_findings_when_second_project_is_clean(
     result = run_two_project_patch()
 
     assert result.returncode == 2
-    assert "target.py sample-warning:" in result.stderr
-    assert "Lines 1:1-1:9, 1:11-1:19." in result.stderr
+    assert result.stderr.count("target.py:1 sample-warning:") == 2
     assert "rulepack hook:" not in result.stderr
 
 
@@ -481,8 +478,7 @@ def test_post_edit_reports_completed_project_once_when_second_project_fails(
 ) -> None:
     first = run_two_project_patch(failing=True)
     assert first.returncode == 2
-    assert first.stderr.count("target.py sample-warning:") == 1
-    assert "Lines 1:1-1:9, 1:11-1:19." in first.stderr
+    assert first.stderr.count("target.py:1 sample-warning:") == 2
     assert "scan incomplete" in first.stderr
 
     repeated = run_two_project_patch(failing=True)

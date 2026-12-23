@@ -34,10 +34,6 @@ class SessionState(BaseModel):
         default_factory=dict,
         description="Map of normalized relative file path to reported finding-key counts.",
     )
-    edited_files: list[str] = Field(
-        default_factory=list,
-        description="Normalized relative paths observed in post-edit during this session.",
-    )
 
     @classmethod
     def load(cls, path: Path) -> Self:
@@ -50,18 +46,11 @@ class SessionState(BaseModel):
 
     def save(self, path: Path) -> None:
         """Persist session state atomically, or remove the file when empty."""
-        if not self.files and not self.edited_files:
+        if not self.files:
             path.unlink(missing_ok=True)
             return
         write_text_atomically(path=path, text=self.model_dump_json())
         prune_session_states(path.parent)
-
-    def with_edited_files(self, files: set[str]) -> Self:
-        """Return a copy with `files` appended to observed post-edit files."""
-        edited = list(dict.fromkeys([*self.edited_files, *sorted(files)]))[
-            -MAX_TRACKED_FILES:
-        ]
-        return self.model_copy(update={"edited_files": edited})
 
     def reconcile(
         self,
@@ -99,7 +88,6 @@ class SessionState(BaseModel):
         return ReconciledFindings(
             unscanned_files=unscanned_files,
             occurrences=occurrences,
-            edited_files=self.edited_files,
         )
 
 
@@ -120,9 +108,6 @@ class ReconciledFindings(BaseModel):
     occurrences: dict[str, list[Occurrence]] = Field(
         description="Ordered occurrences per scanned file path.",
     )
-    edited_files: list[str] = Field(
-        description="Normalized relative paths observed in post-edit during this session.",
-    )
 
     @property
     def new_findings(self) -> list[Finding]:
@@ -136,15 +121,17 @@ class ReconciledFindings(BaseModel):
 
     def finalize(self, omitted: list[Finding]) -> SessionState:
         """Build the next session state, leaving out new findings in `omitted`."""
-        omitted_groups = {(item.file, *build_group_key(item)) for item in omitted}
+        unseen = Counter(item.model_dump_json() for item in omitted)
         next_files = dict(self.unscanned_files)
         for path, path_occurrences in self.occurrences.items():
             updated: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
             for occurrence in path_occurrences:
+                if not occurrence.reported:
+                    identity = occurrence.finding.model_dump_json()
+                    if unseen[identity]:
+                        unseen[identity] -= 1
+                        continue
                 group = build_group_key(occurrence.finding)
-                omitted_group = (occurrence.finding.file, *group)
-                if not occurrence.reported and omitted_group in omitted_groups:
-                    continue
                 updated[group][occurrence.key] += 1
             if updated:
                 next_files[path] = {
@@ -152,10 +139,7 @@ class ReconciledFindings(BaseModel):
                     for group in list(updated.values())[-MAX_DISPLAY_GROUPS_PER_FILE:]
                     for key, count in group.items()
                 }
-        return SessionState(
-            files=dict(list(next_files.items())[-MAX_TRACKED_FILES:]),
-            edited_files=self.edited_files,
-        )
+        return SessionState(files=dict(list(next_files.items())[-MAX_TRACKED_FILES:]))
 
 
 def compute_finding_key(finding: Finding, lines: list[str]) -> str:

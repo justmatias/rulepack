@@ -144,7 +144,6 @@ class HookRunner(BaseModel):
             root=config.root,
             threshold=min_severity,
             deadline=deadline,
-            record_edited=self.event == "post-edit",
         )
 
     def _scan_changed_files(

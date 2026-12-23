@@ -84,8 +84,7 @@ def test_hook_reports_violation_when_called_from_installed_wheel(
     )
     assert (completed.returncode, completed.stdout) == (2, "")
     expected_diagnostic = (
-        "target.py sample-error: "
-        "Sample error check: name the exception instead of a bare `except:`. "
-        "Lines 4:5-5:20."
+        "target.py:4 sample-error: "
+        "Sample error check: name the exception instead of a bare `except:`"
     )
     assert completed.stderr.splitlines() == [expected_diagnostic]
