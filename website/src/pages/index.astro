@@ -4,13 +4,15 @@ import '../home.css';
 const repo = 'https://github.com/justmatias/rulepack';
 const pypi = 'https://pypi.org/project/rulepack/';
 const installCommand = 'uv tool install rulepack';
+const agentPrompt =
+  'Set up rulepack in this repo using https://rulepack.vercel.app/quick-starts/agent-hooks/ — install rulepack, run rulepack init, wire post-edit and stop hooks for my agent, and verify with rulepack hook doctor.';
 const githubIconPath =
   'M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.09.68-.22.68-.49 0-.24-.01-1.04-.01-1.88-2.78.62-3.37-1.21-3.37-1.21-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.57 2.34 1.12 2.91.85.09-.66.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05a9.35 9.35 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.38-.01 2.49-.01 2.83 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z';
 
 const navLinks = [
-  { label: 'Docs', href: '/overview/' },
-  { label: 'Guides', href: '/configuration/' },
-  { label: 'Agent hooks', href: '/agent-hooks/' },
+  { label: 'Quick starts', href: '/quick-starts/cli/' },
+  { label: 'Learn', href: '/learn/why-rulepack/' },
+  { label: 'Guides', href: '/guides/write-local-checks/' },
   { label: 'Reference', href: '/reference/' },
   { label: 'Changelog', href: '/changelog/' },
 ];
@@ -18,31 +20,27 @@ const navLinks = [
 const surfaces = [
   {
     title: 'Coding agents',
-    description: 'Run post-edit and stop hooks in Claude Code, Codex, and Cursor to catch violations before review.',
-    href: '/agent-hooks/',
+    description: 'Run post-edit and stop hooks in Claude Code, Codex, Cursor, and Antigravity to catch violations before review.',
+    href: '/quick-starts/agent-hooks/',
     cta: 'Configure hooks',
-    icon: 'agent',
   },
   {
     title: 'CLI & pre-commit',
     description: 'Scan only --changed files in milliseconds with bundled ast-grep and zero LLM calls.',
-    href: '/pre-commit/',
+    href: '/guides/run-in-pre-commit/',
     cta: 'Add pre-commit',
-    icon: 'terminal',
   },
   {
     title: 'GitHub Actions',
-    description: 'Run checks on every pull request and upload validated SARIF 2.1.0 to code scanning.',
-    href: '/github-action/',
+    description: 'Run deterministic ast-grep checks on every pull request and auto-upgrade pinned packs in CI.',
+    href: '/guides/run-in-github-actions/',
     cta: 'Wire up CI',
-    icon: 'ci',
   },
   {
     title: 'Pack validation',
-    description: 'Check pack membership and example coverage before you publish.',
-    href: '/writing-a-pack/',
+    description: 'Verify pack membership and valid/invalid rule test coverage before you publish.',
+    href: '/guides/publish-a-pack/',
     cta: 'Validate packs',
-    icon: 'shield',
   },
 ];
 
@@ -50,46 +48,46 @@ const steps = [
   {
     number: '01',
     title: 'Write a check',
-    description: 'Turn a recurring review comment into an ast-grep rule with a clear fix message.',
-    href: '/own-checks/',
+    description: 'Turn a recurring review comment into an ast-grep rule with a clear fix note and rule tests.',
+    href: '/guides/write-local-checks/',
     cta: 'Write checks',
-    snippet: `id: no-print\nlanguage: python\nrule:\n  pattern: print($$$ARGS)`,
+    snippet: `id: no-bare-except\nlanguage: Python\nrule:\n  kind: except_clause`,
   },
   {
     number: '02',
     title: 'Share & pin a pack',
-    description: 'Group rules in a Git repository and lock every consumer to an exact commit in rulepack.lock.',
-    href: '/writing-a-pack/',
-    cta: 'Build a pack',
-    snippet: `packs = ["team/python-core"]\n\n[sources.team]\ngit = "https://github.com/org/rules"\nref = "v1.0.0"`,
+    description: 'Group checks in a Git source and lock every consumer to an exact commit in rulepack.lock.',
+    href: '/learn/packs-and-sources/',
+    cta: 'Learn packs',
+    snippet: `packs = ["mstack/python-core"]\n\n[sources.mstack]\ngit = "https://github.com/justmatias/mstack"\nref = "v1.0.0"`,
   },
   {
     number: '03',
     title: 'Enforce everywhere',
     description: 'Give humans and coding agents the exact same deterministic feedback before review.',
-    href: '/agent-hooks/',
-    cta: 'Run everywhere',
+    href: '/learn/agent-hooks/',
+    cta: 'Learn hooks',
     snippet: `$ rulepack lint --changed\n# hook: "rulepack hook post-edit"`,
   },
 ];
 
 const footerColumns = [
   {
-    heading: 'Documentation',
+    heading: 'Learn',
     links: [
-      { label: 'Overview', href: '/overview/' },
-      { label: 'Getting started', href: '/getting-started/' },
-      { label: 'Configuration', href: '/configuration/' },
-      { label: 'CLI reference', href: '/reference/' },
+      { label: 'Why rulepack', href: '/learn/why-rulepack/' },
+      { label: 'Checks & rule tests', href: '/learn/checks-and-tests/' },
+      { label: 'Packs & locks', href: '/learn/packs-and-sources/' },
+      { label: 'Agent hooks', href: '/learn/agent-hooks/' },
     ],
   },
   {
-    heading: 'Workflows',
+    heading: 'Guides & Reference',
     links: [
-      { label: 'Pack sources', href: '/packs/' },
-      { label: 'Write checks', href: '/own-checks/' },
-      { label: 'Agent hooks', href: '/agent-hooks/' },
-      { label: 'GitHub Action', href: '/github-action/' },
+      { label: 'CLI quick start', href: '/quick-starts/cli/' },
+      { label: 'Write local checks', href: '/guides/write-local-checks/' },
+      { label: 'GitHub Actions', href: '/guides/run-in-github-actions/' },
+      { label: 'CLI reference', href: '/reference/' },
     ],
   },
   {
@@ -113,10 +111,17 @@ const footerColumns = [
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700;800&display=swap" />
-    <title>rulepack — Shared checks for your codebase</title>
+    <title>rulepack — Shared ast-grep checks for your codebase</title>
+    <script is:inline>
+      (() => {
+        const saved = localStorage.getItem('starlight-theme');
+        const prefersLight = window.matchMedia('(prefers-color-scheme: light)').matches;
+        const theme = saved === 'light' || saved === 'dark' ? saved : (prefersLight ? 'light' : 'dark');
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
   </head>
   <body>
-    <div class="page-backdrop" aria-hidden="true"></div>
     <div class="page-grid" aria-hidden="true"></div>
 
     <header class="site-header">
@@ -132,14 +137,23 @@ const footerColumns = [
           ))}
         </nav>
 
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2">
+          <button id="theme-toggle" type="button" class="nav-ghost" aria-label="Toggle dark or light theme">
+            <svg id="icon-sun" class="hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <svg id="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
           <a class="nav-ghost hidden sm:inline-flex" href={repo} aria-label="GitHub repository">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d={githubIconPath} />
             </svg>
             <span class="hidden lg:inline">GitHub</span>
           </a>
-          <a class="nav-cta" href="/getting-started/">
+          <a class="nav-cta" href="/quick-starts/cli/">
             <span>Get started</span>
             <span aria-hidden="true">→</span>
           </a>
@@ -159,13 +173,13 @@ const footerColumns = [
       </div>
 
       <div id="mobile-nav" class="mobile-drawer hidden lg:hidden">
-        <nav aria-label="Mobile" class="container-shell flex flex-col divide-y divide-white/[0.06] py-2">
+        <nav aria-label="Mobile" class="container-shell flex flex-col py-2">
           {navLinks.map((link) => (
-            <a class="py-3 text-sm font-medium text-[#d8d2ec] hover:text-[#c0aaff]" href={link.href}>
+            <a class="py-3 text-sm font-medium text-[var(--muted)] hover:text-[var(--ink)]" href={link.href}>
               {link.label}
             </a>
           ))}
-          <a class="py-3 text-sm font-medium text-[#d8d2ec] hover:text-[#c0aaff]" href={repo}>
+          <a class="py-3 text-sm font-medium text-[var(--muted)] hover:text-[var(--ink)]" href={repo}>
             GitHub ↗
           </a>
         </nav>
@@ -175,32 +189,32 @@ const footerColumns = [
     <main>
       <section class="container-shell pt-14 pb-16 sm:pt-20 sm:pb-24">
         <div class="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
-          <div class="min-w-0 lg:col-span-6">
+          <div class="min-w-0 lg:col-span-5">
             <p class="eyebrow">
               <span class="eyebrow-mark" aria-hidden="true"></span>
               <span>ast-grep checks · Zero LLM calls</span>
             </p>
             <h1 class="hero-title">
               Review once.<br />
-              <em class="hero-accent">Enforce it everywhere.</em>
+              <em class="hero-accent">Enforce the syntax tree.</em>
             </h1>
             <p class="hero-intro">
               Turn recurring review comments into versioned ast-grep checks. Run them on the CLI, in pre-commit, GitHub Actions, and coding agent hooks.
             </p>
 
             <div class="mt-8 flex flex-wrap items-center gap-3">
-              <a class="btn-primary" href="/getting-started/">
-                <span>Get started</span>
+              <a class="btn-primary" href="/quick-starts/cli/">
+                <span>Quick start</span>
                 <span aria-hidden="true">→</span>
               </a>
-              <a class="btn-secondary" href="/overview/">
-                <span>Read the docs</span>
+              <a class="btn-secondary" href="/learn/why-rulepack/">
+                <span>Learn rulepack</span>
               </a>
             </div>
 
             <div class="mt-7">
               <div class="install-bar">
-                <code class="min-w-0 truncate text-[#e6e1f7]"><span class="mr-2 text-[#c0aaff] select-none">$</span>{installCommand}</code>
+                <code class="min-w-0 truncate"><span class="mr-2 text-[var(--pastel-lavender)] select-none">$</span>{installCommand}</code>
                 <button id="copy-install" type="button" class="copy-btn shrink-0" data-command={installCommand} aria-label="Copy install command">
                   Copy
                 </button>
@@ -208,48 +222,46 @@ const footerColumns = [
             </div>
           </div>
 
-          <div class="terminal-wrap min-w-0 lg:col-span-6">
-            <div class="terminal">
-              <div class="terminal-bar">
-                <span class="traffic-dots" aria-hidden="true">
-                  <i style="background:#ff5f57"></i>
-                  <i style="background:#febc2e"></i>
-                  <i style="background:#28c840"></i>
-                </span>
-                <span class="text-[#f7f5ff]">app.py <span class="text-[#8d85a8]">· Python</span></span>
+          <div class="min-w-0 lg:col-span-7">
+            <div id="blueprint-card" class="blueprint-card" data-fixed="false">
+              <div class="blueprint-header">
+                <div class="rule-tabs" role="tablist" aria-label="Example mstack rules">
+                  <button type="button" class="rule-chip active" data-rule="bare-except">no-bare-except</button>
+                  <button type="button" class="rule-chip" data-rule="sleep-tests">no-sleep-in-tests</button>
+                  <button type="button" class="rule-chip" data-rule="typing-self">use-typing-self</button>
+                  <button type="button" class="rule-chip" data-rule="real-clock">no-real-clock-in-tests</button>
+                </div>
                 <span id="status-badge" class="status-indicator">1 error</span>
               </div>
 
-              <div class="code-pane">
-                <div id="imports" hidden>
-                  <div class="code-line">
-                    <span class="line-num">01</span>
-                    <code><span class="tok-kw">import</span> logging</code>
+              <div class="inspector-split">
+                <div class="code-pane">
+                  <div class="pane-meta">
+                    <span id="file-label">loader.py</span>
                   </div>
-                  <div class="code-line">
-                    <span class="line-num">02</span>
-                    <code>&nbsp;</code>
-                  </div>
+                  <div id="code-lines"></div>
                 </div>
-                <div class="code-line highlight">
-                  <span id="line" class="line-num">01</span>
-                  <code id="snippet"><span class="tok-fn">print</span>(<span class="tok-str">"Ready"</span>)</code>
+
+                <div class="ast-pane">
+                  <div class="pane-meta items-center">
+                    <div class="pane-switch" role="tablist" aria-label="Inspector view">
+                      <button type="button" class="pane-tab active" data-view="ast">AST</button>
+                      <button type="button" class="pane-tab" data-view="yaml">YAML</button>
+                    </div>
+                  </div>
+                  <div id="ast-nodes"></div>
+                  <pre id="rule-yaml" class="yaml-pre hidden"></pre>
                 </div>
               </div>
 
               <div class="output-pane">
-                <code class="text-[#d6cff0]"><span class="mr-2 text-[#c0aaff]">$</span>rulepack lint</code>
-                <div aria-live="polite" id="result" class="diagnostic-block">
-                  <div class="diagnostic-head">
-                    <span>×</span>
-                    <span class="rule-name">no-print</span>
-                    <span class="text-xs font-normal text-[#ff8fa3]/80">app.py:1</span>
-                  </div>
-                  <p class="diagnostic-msg">Use logging instead of print.</p>
-                  <p class="diagnostic-note">note: Replace print() with logging.info() or logging.debug().</p>
+                <div class="flex items-center justify-between gap-2 font-mono text-xs text-[var(--muted)]">
+                  <code><span class="mr-1.5 text-[var(--pastel-lavender)]">$</span>rulepack lint</code>
+                  <span class="text-[var(--subtle)]">14ms · deterministic</span>
                 </div>
+                <div aria-live="polite" id="result" class="diagnostic-block"></div>
                 <button id="toggle-fix" type="button" class="fix-toggle-btn" aria-pressed="false">
-                  Show fix →
+                  Apply fix →
                 </button>
               </div>
             </div>
@@ -257,13 +269,50 @@ const footerColumns = [
         </div>
       </section>
 
-      <section aria-labelledby="where-heading" class="container-shell py-10 sm:py-14">
+      <section aria-labelledby="speed-heading" class="container-shell reveal py-8 sm:py-12">
+        <div class="bench-card">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p class="section-eyebrow">Deterministic speed</p>
+              <h2 id="speed-heading" class="section-title">Milliseconds, not model round-trips</h2>
+            </div>
+            <p class="max-w-md text-sm text-[var(--muted)]">
+              Bundled ast-grep parses syntax trees locally with zero network or LLM calls, so checks run on every edit.
+            </p>
+          </div>
+          <div class="mt-6 space-y-5">
+            <div>
+              <div class="flex items-center justify-between font-mono text-xs">
+                <span class="font-semibold text-[var(--ink)]">rulepack lint --changed</span>
+                <span class="text-[var(--pastel-sage)]">14 ms · 0 tokens</span>
+              </div>
+              <div class="bench-track"><div class="bench-fill w-[4%] bg-[var(--pastel-sage)]"></div></div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between font-mono text-xs">
+                <span class="font-semibold text-[var(--ink)]">rulepack hook post-edit</span>
+                <span class="text-[var(--pastel-lavender)]">18 ms · 0 tokens</span>
+              </div>
+              <div class="bench-track"><div class="bench-fill w-[6%] bg-[var(--pastel-lavender)]"></div></div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between font-mono text-xs">
+                <span class="text-[var(--muted)]">LLM prose review pass</span>
+                <span class="text-[var(--pastel-sand)]">~12,000 ms · variable</span>
+              </div>
+              <div class="bench-track"><div class="bench-fill w-full bg-[var(--pastel-rose)]/70"></div></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="where-heading" class="container-shell reveal py-10 sm:py-14">
         <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p class="section-eyebrow">Runs everywhere</p>
             <h2 id="where-heading" class="section-title">One rule set across every workflow</h2>
           </div>
-          <p class="max-w-md text-sm leading-relaxed text-[#beb7d6]">
+          <p class="max-w-md text-sm leading-relaxed text-[var(--muted)]">
             Keep editors, coding agents, pre-commit, and CI locked to the same checks so violations are caught before review.
           </p>
         </div>
@@ -271,48 +320,19 @@ const footerColumns = [
         <div class="hairline-grid sm:grid-cols-2 lg:grid-cols-4">
           {surfaces.map((item) => (
             <a href={item.href} class="hairline-cell">
-              <div class="feature-icon" aria-hidden="true">
-                {item.icon === 'agent' && (
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1" />
-                    <rect x="4" y="9" width="16" height="11" rx="2" />
-                    <path d="M9 14h.01M15 14h.01M9.5 17.2c1.5.9 3.5.9 5 0" />
-                  </svg>
-                )}
-                {item.icon === 'terminal' && (
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="4" width="18" height="16" rx="2" />
-                    <path d="m7 9 3 3-3 3M13 15h4" />
-                  </svg>
-                )}
-                {item.icon === 'ci' && (
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="6" cy="6" r="2.5" />
-                    <circle cx="18" cy="6" r="2.5" />
-                    <circle cx="12" cy="18" r="2.5" />
-                    <path d="M8.5 6h7M7.2 8.2 10.8 15.8M16.8 8.2l-3.6 7.6" />
-                  </svg>
-                )}
-                {item.icon === 'shield' && (
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Z" />
-                    <path d="m9 12 2 2 4-4" />
-                  </svg>
-                )}
-              </div>
-              <h3 class="mt-4 text-base font-bold tracking-[-0.02em] text-[#f7f5ff]">{item.title}</h3>
-              <p class="mt-2 text-sm leading-relaxed text-[#beb7d6]">{item.description}</p>
+              <h3 class="text-base font-bold tracking-[-0.02em] text-[var(--ink)]">{item.title}</h3>
+              <p class="mt-2 text-sm leading-relaxed text-[var(--muted)]">{item.description}</p>
               <span class="card-arrow">{item.cta} <span aria-hidden="true">→</span></span>
             </a>
           ))}
         </div>
       </section>
 
-      <section aria-labelledby="how-heading" class="container-shell py-12 sm:py-16">
+      <section aria-labelledby="how-heading" class="container-shell reveal py-12 sm:py-16">
         <div class="mb-9 max-w-3xl">
           <p class="section-eyebrow">How it works</p>
           <h2 id="how-heading" class="section-title">From review comment to versioned guard</h2>
-          <p class="mt-3 max-w-2xl text-base leading-relaxed text-[#beb7d6]">
+          <p class="mt-3 max-w-2xl text-base leading-relaxed text-[var(--muted)]">
             Author static checks once, pin a pack commit in each repository, and run the same rules locally and in CI.
           </p>
         </div>
@@ -322,10 +342,10 @@ const footerColumns = [
             <a href={step.href} class="hairline-cell">
               <div class="flex items-center justify-between gap-2">
                 <span class="step-num">{step.number} /</span>
-                <span class="text-xs font-medium text-[#8d85a8]">Guide ↗</span>
+                <span class="text-xs font-medium text-[var(--subtle)]">Docs ↗</span>
               </div>
-              <h3 class="mt-4 text-xl font-bold tracking-[-0.03em] text-[#f7f5ff]">{step.title}</h3>
-              <p class="mt-2 text-sm leading-relaxed text-[#beb7d6]">{step.description}</p>
+              <h3 class="mt-4 text-xl font-bold tracking-[-0.03em] text-[var(--ink)]">{step.title}</h3>
+              <p class="mt-2 text-sm leading-relaxed text-[var(--muted)]">{step.description}</p>
               <pre class="mini-code"><code>{step.snippet}</code></pre>
               <span class="card-arrow">{step.cta} <span aria-hidden="true">→</span></span>
             </a>
@@ -333,25 +353,25 @@ const footerColumns = [
         </div>
       </section>
 
-      <section aria-label="Get started" class="container-shell pt-8 pb-4">
+      <section aria-label="Get started" class="container-shell reveal pt-8 pb-4">
         <div class="cta-band flex flex-col items-start justify-between gap-8 md:flex-row md:items-center">
           <div class="max-w-xl">
             <p class="section-eyebrow">Ready in minutes</p>
-            <h2 class="mt-2 text-2xl font-bold tracking-[-0.035em] text-[#f7f5ff] sm:text-3xl">
+            <h2 class="mt-2 text-2xl font-bold tracking-[-0.035em] text-[var(--ink)] sm:text-3xl">
               Stop repeating the same review comments.
             </h2>
-            <p class="mt-3 text-sm leading-relaxed text-[#beb7d6] sm:text-base">
-              Initialize a repository with <code class="bg-white/10 px-1.5 py-0.5 font-mono text-xs text-[#e7dfff]">rulepack init</code>, lock a shared pack or start with repo-local checks, and keep every diff clean.
+            <p class="mt-3 text-sm leading-relaxed text-[var(--muted)] sm:text-base">
+              Initialize a repository with <code class="rounded bg-[var(--surface-elevated)] px-1.5 py-0.5 font-mono text-xs text-[var(--ink)]">rulepack init</code>, lock a shared pack or start with repo-local checks, and keep every diff clean.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-3">
-            <a class="btn-primary" href="/getting-started/">
-              <span>Get started</span>
+            <a class="btn-primary" href="/quick-starts/cli/">
+              <span>Quick start</span>
               <span aria-hidden="true">→</span>
             </a>
-            <a class="btn-secondary" href={repo}>
-              <span>View on GitHub ↗</span>
-            </a>
+            <button id="copy-prompt" type="button" class="btn-secondary cursor-pointer" data-prompt={agentPrompt}>
+              <span>Copy agent setup prompt</span>
+            </button>
           </div>
         </div>
       </section>
@@ -365,25 +385,10 @@ const footerColumns = [
               <img class="brand-mark" src="/mark.svg" width="30" height="30" alt="" />
               <span>rulepack</span>
             </a>
-            <p class="mt-4 max-w-sm text-sm leading-relaxed text-[#beb7d6]">
+            <p class="mt-4 max-w-sm text-sm leading-relaxed text-[var(--muted)]">
               Shared, versioned ast-grep checks for your CLI, pre-commit hooks, GitHub Actions, and coding agents.
             </p>
-            <p class="footer-meta mt-4">MIT License · Python 3.12+ · Bundled ast-grep</p>
-            <div class="mt-5 flex items-center gap-5">
-              <a class="social-link" href={repo}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d={githubIconPath} />
-                </svg>
-                <span>GitHub</span>
-              </a>
-              <a class="social-link" href={pypi}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" />
-                  <path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" />
-                </svg>
-                <span>PyPI</span>
-              </a>
-            </div>
+            <p class="mt-4 font-mono text-xs text-[var(--subtle)]">MIT License · Python 3.12+ · Bundled ast-grep</p>
           </div>
 
           <div class="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
@@ -405,72 +410,261 @@ const footerColumns = [
           </div>
         </div>
 
-        <div class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-[#8d85a8]">
+        <div class="mt-12 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border)] pt-6 text-xs text-[var(--subtle)]">
           <span>rulepack · Released under the MIT License</span>
           <div class="flex flex-wrap items-center gap-4">
-            <a class="hover:text-[#c0aaff]" href="https://ast-grep.github.io/">Powered by ast-grep ↗</a>
+            <a class="hover:text-[var(--pastel-lavender)]" href="https://ast-grep.github.io/">Powered by ast-grep ↗</a>
             <span aria-hidden="true">·</span>
-            <a class="hover:text-[#c0aaff]" href="/overview/">Documentation</a>
+            <a class="hover:text-[var(--pastel-lavender)]" href="/learn/why-rulepack/">Documentation</a>
           </div>
         </div>
       </div>
     </footer>
 
     <script>
-      const toggleFix = document.querySelector<HTMLButtonElement>('#toggle-fix');
-      const snippet = document.querySelector('#snippet');
-      const result = document.querySelector('#result');
-      const statusBadge = document.querySelector('#status-badge');
-      const importsBlock = document.querySelector('#imports');
-      const lineNum = document.querySelector('#line');
+      const examples = {
+        'bare-except': {
+          id: 'no-bare-except',
+          file: 'loader.py',
+          pack: 'mstack/python-core',
+          line: 3,
+          msg: 'Name the exception type you expect (except ValueError:) instead of a bare except',
+          note: 'A bare except also catches KeyboardInterrupt and SystemExit, and hides bugs that should propagate.',
+          yaml: `id: no-bare-except\nlanguage: Python\nseverity: error\nrule:\n  kind: except_clause\n  not:\n    has:\n      field: value\n      regex: "."`,
+          badLines: ['try:', '    load_config()', 'except:', '    return None'],
+          goodLines: ['try:', '    load_config()', 'except ValueError:', '    return None'],
+          badAst: [
+            { text: 'try_statement', indent: false },
+            { text: 'except_clause (no value)', indent: true, state: 'matched', tag: 'MATCH' },
+            { text: 'return_statement', indent: true },
+          ],
+          goodAst: [
+            { text: 'try_statement', indent: false },
+            { text: 'except_clause (ValueError)', indent: true, state: 'passed', tag: 'PASS' },
+            { text: 'return_statement', indent: true },
+          ],
+        },
+        'sleep-tests': {
+          id: 'no-sleep-in-tests',
+          file: 'tests/test_sync.py',
+          pack: 'mstack/testing',
+          line: 3,
+          msg: "Don't sleep in tests; wait for the condition you need, or inject a fake clock",
+          note: 'A sleep makes the test slow, and still flaky when the machine is slower than the guess.',
+          yaml: `id: no-sleep-in-tests\nlanguage: Python\nfiles: ["**/tests/**/*.py"]\nrule:\n  any:\n    - pattern: time.sleep($$$)\n    - all:\n        - pattern: asyncio.sleep($$$)\n        - not: { pattern: asyncio.sleep(0) }`,
+          badLines: ['def test_worker_finishes(worker):', '    worker.start()', '    time.sleep(0.5)', '    assert worker.done'],
+          goodLines: ['def test_worker_finishes(worker):', '    worker.start()', '    worker.wait_until_done(timeout=2)', '    assert worker.done'],
+          badAst: [
+            { text: 'function_definition (test_...)', indent: false },
+            { text: 'call: time.sleep(0.5)', indent: true, state: 'matched', tag: 'MATCH' },
+            { text: 'assert_statement', indent: true },
+          ],
+          goodAst: [
+            { text: 'function_definition (test_...)', indent: false },
+            { text: 'call: worker.wait_until_done(...)', indent: true, state: 'passed', tag: 'PASS' },
+            { text: 'assert_statement', indent: true },
+          ],
+        },
+        'typing-self': {
+          id: 'use-typing-self',
+          file: 'builder.py',
+          pack: 'mstack/python-core',
+          line: 2,
+          msg: 'Use Self instead of the enclosing class name',
+          note: 'A return annotation that names the enclosing class types a subclass as the base. Self follows the subclass.',
+          yaml: `id: use-typing-self\nlanguage: Python\nrule:\n  kind: function_definition\n  inside:\n    kind: class_definition\n    has: { field: name, pattern: $NAME }\n  has:\n    field: return_type\n    pattern: $NAME`,
+          badLines: ['class QueryBuilder:', '    def limit(self, n: int) -> "QueryBuilder":', '        return self'],
+          goodLines: ['class QueryBuilder:', '    def limit(self, n: int) -> Self:', '        return self'],
+          badAst: [
+            { text: 'class_definition (QueryBuilder)', indent: false },
+            { text: 'return_type: "QueryBuilder"', indent: true, state: 'matched', tag: 'MATCH' },
+            { text: 'return_statement (self)', indent: true },
+          ],
+          goodAst: [
+            { text: 'class_definition (QueryBuilder)', indent: false },
+            { text: 'return_type: Self', indent: true, state: 'passed', tag: 'PASS' },
+            { text: 'return_statement (self)', indent: true },
+          ],
+        },
+        'real-clock': {
+          id: 'no-real-clock-in-tests',
+          file: 'tests/test_token.py',
+          pack: 'mstack/testing',
+          line: 2,
+          msg: "Don't read the real clock in tests; inject the time or a fake clock",
+          note: 'A test that reads the wall or monotonic clock depends on when it runs, so its result changes between runs.',
+          yaml: `id: no-real-clock-in-tests\nlanguage: Python\nfiles: ["**/tests/**/*.py"]\nrule:\n  any:\n    - pattern: time.time()\n    - pattern: datetime.now($$$)`,
+          badLines: ['def test_token_expires():', '    now = datetime.now()', '    assert is_expired(now)'],
+          goodLines: ['def test_token_expires(fake_clock):', '    now = fake_clock.now()', '    assert is_expired(now)'],
+          badAst: [
+            { text: 'function_definition (test_...)', indent: false },
+            { text: 'call: datetime.now()', indent: true, state: 'matched', tag: 'MATCH' },
+            { text: 'assert_statement', indent: true },
+          ],
+          goodAst: [
+            { text: 'function_definition (test_...)', indent: false },
+            { text: 'call: fake_clock.now()', indent: true, state: 'passed', tag: 'PASS' },
+            { text: 'assert_statement', indent: true },
+          ],
+        },
+      };
 
-      if (toggleFix && snippet && result && statusBadge && importsBlock && lineNum) {
-        const violationHtml = result.innerHTML;
-        const violationCode = snippet.innerHTML;
+      let activeKey = 'bare-except';
+      let isFixed = false;
+      let activeView = 'ast';
 
-        toggleFix.addEventListener('click', () => {
-          const fixed = toggleFix.getAttribute('aria-pressed') !== 'true';
-          toggleFix.setAttribute('aria-pressed', String(fixed));
-          toggleFix.textContent = fixed ? 'Show violation ↺' : 'Show fix →';
-          statusBadge.textContent = fixed ? '0 errors' : '1 error';
-          importsBlock.toggleAttribute('hidden', !fixed);
-          lineNum.textContent = fixed ? '03' : '01';
-          snippet.innerHTML = fixed
-            ? 'logging.<span class="tok-fn">info</span>(<span class="tok-str">"Ready"</span>)'
-            : violationCode;
-          result.innerHTML = fixed
-            ? '<div class="diagnostic-head"><span>✓</span><span class="rule-name">no-print</span><span class="text-xs font-normal text-[#6ee7b7]/80">passed</span></div><p class="diagnostic-msg">No violations found across 1 file.</p>'
-            : violationHtml;
-        });
+      const card = document.getElementById('blueprint-card');
+      const codeLines = document.getElementById('code-lines');
+      const astNodes = document.getElementById('ast-nodes');
+      const ruleYaml = document.getElementById('rule-yaml');
+      const resultEl = document.getElementById('result');
+      const statusBadge = document.getElementById('status-badge');
+      const fileLabel = document.getElementById('file-label');
+      const toggleFix = document.getElementById('toggle-fix');
+
+      function escapeHtml(s) {
+        return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
       }
 
-      const copyButton = document.querySelector<HTMLButtonElement>('#copy-install');
-      if (copyButton) {
-        copyButton.addEventListener('click', async () => {
-          const command = copyButton.dataset.command ?? '';
-          if (!command || !navigator.clipboard) return;
-          try {
-            await navigator.clipboard.writeText(command);
-            copyButton.dataset.copied = 'true';
-            copyButton.textContent = 'Copied ✓';
-            window.setTimeout(() => {
-              delete copyButton.dataset.copied;
-              copyButton.textContent = 'Copy';
-            }, 2000);
-          } catch {
+      function renderInspector() {
+        const ex = examples[activeKey];
+        if (!card || !codeLines || !astNodes || !resultEl || !statusBadge || !fileLabel || !toggleFix) return;
+
+        card.dataset.fixed = String(isFixed);
+        statusBadge.textContent = isFixed ? '0 errors' : '1 error';
+        fileLabel.textContent = ex.file;
+        toggleFix.setAttribute('aria-pressed', String(isFixed));
+        toggleFix.textContent = isFixed ? 'Show violation ↺' : 'Apply fix →';
+
+        const lines = isFixed ? ex.goodLines : ex.badLines;
+        codeLines.innerHTML = lines
+          .map((line, i) => {
+            const num = String(i + 1).padStart(2, '0');
+            const cls = i + 1 === ex.line ? 'code-line is-match' : 'code-line';
+            return `<div class="${cls}"><span class="line-num">${num}</span><code>${escapeHtml(line)}</code></div>`;
+          })
+          .join('');
+
+        const nodes = isFixed ? ex.goodAst : ex.badAst;
+        astNodes.innerHTML = nodes
+          .map(
+            (n) =>
+              `<div class="ast-node ${n.indent ? 'indent' : ''} ${n.state || ''}"><span>${escapeHtml(n.text)}</span>${
+                n.tag ? `<span class="ast-tag">${n.tag}</span>` : ''
+              }</div>`
+          )
+          .join('');
+
+        if (ruleYaml) {
+          ruleYaml.textContent = ex.yaml;
+          ruleYaml.classList.toggle('hidden', activeView !== 'yaml');
+          astNodes.classList.toggle('hidden', activeView !== 'ast');
+        }
+
+        resultEl.innerHTML = isFixed
+          ? `<div class="diagnostic-head"><span>✓</span><span>${ex.id}</span><span class="font-normal opacity-80">passed</span></div><p class="diagnostic-msg">No violations found across 1 file.</p>`
+          : `<div class="diagnostic-head"><span>×</span><span>${ex.id}</span><span class="font-normal opacity-80">${ex.file}:${ex.line}</span></div><p class="diagnostic-msg">${escapeHtml(ex.msg)}</p><p class="diagnostic-note">note: ${escapeHtml(ex.note)}</p>`;
+      }
+
+      document.querySelectorAll('.rule-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          activeKey = chip.getAttribute('data-rule') || 'bare-except';
+          isFixed = false;
+          document.querySelectorAll('.rule-chip').forEach((c) => c.classList.toggle('active', c === chip));
+          renderInspector();
+        });
+      });
+
+      document.querySelectorAll('.pane-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          activeView = tab.getAttribute('data-view') || 'ast';
+          document.querySelectorAll('.pane-tab').forEach((t) => t.classList.toggle('active', t === tab));
+          renderInspector();
+        });
+      });
+
+      toggleFix?.addEventListener('click', () => {
+        isFixed = !isFixed;
+        renderInspector();
+      });
+
+      renderInspector();
+
+      // Theme toggle (syncs with Starlight's starlight-theme key)
+      const themeToggle = document.getElementById('theme-toggle');
+      const iconSun = document.getElementById('icon-sun');
+      const iconMoon = document.getElementById('icon-moon');
+      function syncThemeIcons() {
+        const isLight = document.documentElement.dataset.theme === 'light';
+        iconSun?.classList.toggle('hidden', isLight);
+        iconMoon?.classList.toggle('hidden', !isLight);
+      }
+      syncThemeIcons();
+      themeToggle?.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        localStorage.setItem('starlight-theme', next);
+        syncThemeIcons();
+      });
+
+      // Copy install command
+      const copyButton = document.querySelector('#copy-install');
+      copyButton?.addEventListener('click', async () => {
+        const command = copyButton.getAttribute('data-command') ?? '';
+        if (!command || !navigator.clipboard) return;
+        try {
+          await navigator.clipboard.writeText(command);
+          copyButton.setAttribute('data-copied', 'true');
+          copyButton.textContent = 'Copied ✓';
+          window.setTimeout(() => {
+            copyButton.removeAttribute('data-copied');
             copyButton.textContent = 'Copy';
-          }
-        });
-      }
+          }, 2000);
+        } catch {
+          copyButton.textContent = 'Copy';
+        }
+      });
 
-      const menuToggle = document.querySelector<HTMLButtonElement>('#menu-toggle');
+      // Copy agent setup prompt
+      const copyPromptButton = document.querySelector('#copy-prompt');
+      copyPromptButton?.addEventListener('click', async () => {
+        const prompt = copyPromptButton.getAttribute('data-prompt') ?? '';
+        if (!prompt || !navigator.clipboard) return;
+        try {
+          await navigator.clipboard.writeText(prompt);
+          const span = copyPromptButton.querySelector('span');
+          if (span) span.textContent = 'Copied prompt ✓';
+          window.setTimeout(() => {
+            if (span) span.textContent = 'Copy agent setup prompt';
+          }, 2200);
+        } catch {}
+      });
+
+      // Mobile menu
+      const menuToggle = document.querySelector('#menu-toggle');
       const mobileNav = document.querySelector('#mobile-nav');
-      if (menuToggle && mobileNav) {
-        menuToggle.addEventListener('click', () => {
-          const open = menuToggle.getAttribute('aria-expanded') === 'true';
-          menuToggle.setAttribute('aria-expanded', String(!open));
-          mobileNav.classList.toggle('hidden', open);
-        });
+      menuToggle?.addEventListener('click', () => {
+        const open = menuToggle.getAttribute('aria-expanded') === 'true';
+        menuToggle.setAttribute('aria-expanded', String(!open));
+        mobileNav?.classList.toggle('hidden', open);
+      });
+
+      // Scroll reveal
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('is-visible');
+                observer.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.12 }
+        );
+        document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+      } else {
+        document.querySelectorAll('.reveal').forEach((el) => el.classList.add('is-visible'));
       }
     </script>
   </body>

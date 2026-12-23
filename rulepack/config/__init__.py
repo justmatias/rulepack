@@ -1,6 +1,6 @@
 from rulepack.errors import ConfigError
 
-from .describe import ConfigDescription, SettingDescription, describe_config
+from .describe import ConfigDescription, describe_config
 from .project_paths import (
     CHECKS_DIR_NAME,
     CONFIG_FILE_NAME,
@@ -38,7 +38,6 @@ __all__ = [
     "PathSource",
     "ProjectConfig",
     "ResolvedConfig",
-    "SettingDescription",
     "Severity",
     "StrictModel",
     "describe_config",

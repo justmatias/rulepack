@@ -1,10 +1,8 @@
 from pathlib import Path
-from typing import Self
 
-from pydantic import Field, ValidationError
+from pydantic import Field
 
 from rulepack.config import (
-    ConfigError,
     GitSource,
     PackSource,
     ResolvedConfig,
@@ -28,26 +26,6 @@ def resolve_source(*, name: str, source: PackSource, lock: Lock) -> ResolvedSour
     return ResolvedSource(
         root=fetch_commit(entry.git, entry.commit), commit=entry.commit
     )
-
-
-class SourceArgument(GitSource):
-    name: str = Field(pattern=r"^[A-Za-z0-9_-]+$")
-
-    @classmethod
-    def parse(cls, value: str) -> Self:
-        """`NAME=GIT@REF`, where `GIT@REF` is cut at the last `@`."""
-        name, separator, location = value.partition("=")
-        git, ref_separator, ref = location.rpartition("@")
-        shape_error = ValueError(
-            f"'{value}' must look like <name>=<git url>@<ref>, "
-            "with a name of letters, digits, '-' or '_'"
-        )
-        if not (separator and ref_separator and git and ref):
-            raise shape_error
-        try:
-            return cls(name=name, git=git, ref=ref)
-        except ValidationError as error:
-            raise shape_error from error
 
 
 class SourceDescription(StrictModel):
@@ -76,19 +54,3 @@ def describe_sources(
             },
         )
     return described
-
-
-def configure_sources(
-    config: ResolvedConfig, arguments: list[SourceArgument]
-) -> ResolvedConfig:
-    sources = config.values.sources.copy()
-    for argument in arguments:
-        source = GitSource(git=argument.git, ref=argument.ref)
-        existing = sources.setdefault(argument.name, source)
-        if existing != source:
-            raise ConfigError(
-                f"source {argument.name!r} is already configured differently"
-            )
-    return config.model_copy(
-        update={"values": config.values.model_copy(update={"sources": sources})}
-    )

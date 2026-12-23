@@ -134,6 +134,38 @@ def test_list_prints_packs_and_checks_when_json_is_not_set(
     ]
 
 
+def test_list_aligns_packs_and_separates_sources_when_multiple_exist(
+    *,
+    path_consumer: Path,
+    source_work: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    (source_work / "packs.toml").write_text(
+        '[packs.python-core]\nchecks = ["sample-error"]\n\n'
+        "[packs.empty]\nchecks = []\n",
+        encoding="utf-8",
+    )
+    config = path_consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8")
+        + f'\n[sources.extra]\npath = "{source_work.as_posix()}"\n',
+        encoding="utf-8",
+    )
+
+    completed = run_rulepack("packs", "list", working_directory=path_consumer)
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines() == [
+        f"extra: {source_work}",
+        "  extra/empty:       (no checks)",
+        "  extra/python-core: sample-error",
+        "",
+        f"team: {source_work}",
+        "  team/empty:       (no checks)",
+        "  team/python-core: sample-error",
+    ]
+
+
 @pytest.mark.usefixtures("_write_tag_object_to_lock")
 def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
     locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]

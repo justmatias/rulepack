@@ -85,29 +85,7 @@ jobs:
 
       - name: Run rulepack lint
         id: lint
-        run: uv run rulepack lint --sarif "$RUNNER_TEMP/rulepack.sarif"
-
-      # Findings fail the lint step but still write a report. An ast-grep error
-      # writes none, so this step fails too.
-      - name: Validate the SARIF report against the 2.1.0 schema
-        id: validate
-        if: ${{ !cancelled() && steps.lint.outcome != 'skipped' }}
-        run: >-
-          uvx --from check-jsonschema==0.39.0 check-jsonschema
-          --schemafile https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json
-          "$RUNNER_TEMP/rulepack.sarif"
-
-      - name: Publish Rulepack findings to code scanning
-        # A fork pull request runs with a read-only token, so the upload 403s
-        # and fails this required job. A fork skips it; validation still runs.
-        if: >-
-          ${{ !cancelled() && steps.validate.outcome == 'success' &&
-          (github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.full_name == github.repository) }}
-        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          sarif_file: ${{ runner.temp }}/rulepack.sarif
-          category: rulepack
+        run: uv run rulepack lint
 
       - name: Run local rule tests
         if: ${{ !cancelled() }}
