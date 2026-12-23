@@ -2,6 +2,44 @@
 
 <!-- version list -->
 
+## v0.53.0 (2026-12-23)
+
+### Bug Fixes
+
+- **cli**: Report ast-grep errors from packs validate and rulepack test
+  ([#599](https://github.com/justmatias/rulepack/pull/599),
+  [`b2b2500`](https://github.com/justmatias/rulepack/commit/b2b25009b5df7321e36054a094e5a6d191980f22))
+
+- **engine**: Follow validated symlinks in ast-grep test
+  ([#599](https://github.com/justmatias/rulepack/pull/599),
+  [`b2b2500`](https://github.com/justmatias/rulepack/commit/b2b25009b5df7321e36054a094e5a6d191980f22))
+
+- **verify**: Address PR #599 review findings
+  ([#599](https://github.com/justmatias/rulepack/pull/599),
+  [`b2b2500`](https://github.com/justmatias/rulepack/commit/b2b25009b5df7321e36054a094e5a6d191980f22))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#599](https://github.com/justmatias/rulepack/pull/599),
+  [`b2b2500`](https://github.com/justmatias/rulepack/commit/b2b25009b5df7321e36054a094e5a6d191980f22))
+
+### Features
+
+- **cli**: Run pack examples in validate and restore rulepack test
+  ([#599](https://github.com/justmatias/rulepack/pull/599),
+  [`b2b2500`](https://github.com/justmatias/rulepack/commit/b2b25009b5df7321e36054a094e5a6d191980f22))
+
+### Refactoring
+
+- **tests**: Remove fixture suppressions and group test CLI suite
+  ([#599](https://github.com/justmatias/rulepack/pull/599),
+  [`b2b2500`](https://github.com/justmatias/rulepack/commit/b2b25009b5df7321e36054a094e5a6d191980f22))
+
+- **verify**: Simplify the rule test runner
+  ([#599](https://github.com/justmatias/rulepack/pull/599),
+  [`b2b2500`](https://github.com/justmatias/rulepack/commit/b2b25009b5df7321e36054a094e5a6d191980f22))
+
+
 ## v0.52.0 (2026-12-23)
 
 ### Bug Fixes
