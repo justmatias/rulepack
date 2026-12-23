@@ -15,15 +15,24 @@ From the repository root, run [`rulepack init`](/reference/#rulepack-init):
 rulepack init
 ```
 
-Pass `--local-checks` to also create `lint/rules/.gitkeep` for repo-local [checks](/learn/checks-and-tests/#check). Use `--dry-run` to preview or `--yes` to accept without prompting.
+Pass `--local-checks` to also create `lint/rules/.gitkeep` for repo-local [checks](/learn/checks-and-tests/#check). `init` writes missing files directly and skips existing ones.
 
 ## 2. Select packs and lock sources
 
-Add a [source](/learn/packs-and-sources/#source) and select packs with [`rulepack packs add`](/reference/#commands):
+Declare a [source](/learn/packs-and-sources/#source) and select packs in `.rulepack.toml`:
+
+```toml
+packs = ["team/python-core"]
+
+[sources.team]
+git = "https://github.com/your-org/rules"
+ref = "v1.0.0"
+```
+
+Then pin the source in `rulepack.lock` with [`rulepack packs lock`](/reference/#commands):
 
 ```bash
-rulepack packs add --source team=https://github.com/your-org/rules@v1.0.0 \
-  team/python-core
+rulepack packs lock
 ```
 
 ## 3. Run your first scan

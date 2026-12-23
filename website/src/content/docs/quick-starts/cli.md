@@ -18,22 +18,31 @@ rulepack --version
 
 Or run any command without installing via `uvx rulepack <command>`.
 
-## 2. Inspect a source
+## 2. Initialize your repository
 
-List a source's packs and [checks](/learn/checks-and-tests/#check) without writing any files:
-
-```bash
-rulepack packs add --source team=https://github.com/your-org/rules@v1.0.0
-```
-
-## 3. Initialize and select packs
-
-From your repository root, create `.rulepack.toml`, select packs, and write the [lock](/learn/packs-and-sources/#lock):
+From your repository root, create `.rulepack.toml`:
 
 ```bash
 rulepack init
-rulepack packs add --source team=https://github.com/your-org/rules@v1.0.0 \
-  team/python-core team/testing
+```
+
+Add a [source](/learn/packs-and-sources/#source) and select [packs](/learn/packs-and-sources/#pack) in `.rulepack.toml`:
+
+```toml
+packs = ["team/python-core", "team/testing"]
+
+[sources.team]
+git = "https://github.com/your-org/rules"
+ref = "v1.0.0"
+```
+
+## 3. Lock sources and inspect packs
+
+Pin each Git source in the [lock](/learn/packs-and-sources/#lock) and list available packs:
+
+```bash
+rulepack packs lock
+rulepack packs list
 ```
 
 See [`rulepack init`](/reference/#rulepack-init) and [`rulepack packs lock`](/reference/#commands).
