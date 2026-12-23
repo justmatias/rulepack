@@ -79,8 +79,8 @@ uv run rulepack lint --json rulepack/cli/application.py
 Lint's [selection](rulepack/lint/selection/) subpackage owns Git and the
 files a scan reads. Its [scan](rulepack/lint/scan/) subpackage runs ast-grep
 on that selection, and an import contract keeps the dependency one-way.
-[Lint's models](rulepack/lint/models.py) hold the step result and output
-formats that the CLI and hooks read.
+[Lint's models](rulepack/lint/models.py) hold the lint error and step result
+that the CLI and hooks read.
 
 [Pack validation](rulepack/verify/source_packs.py) reads the local manifest directly,
 checks that exported checks have examples in the rule test documents that
