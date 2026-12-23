@@ -1,14 +1,14 @@
-import json
 import shutil
 import subprocess
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from rulepack.engine.findings import INVALID_STREAM_MESSAGE
-from tests.helpers import run_git
+from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git
 
 
 @pytest.fixture
@@ -69,15 +69,9 @@ def scan_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
 
 @pytest.fixture
 def run_lint(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
+    scan: Callable[..., tuple[int, dict[str, Any]]], lint_sandbox: Path
 ) -> Callable[..., tuple[int, dict[str, Any]]]:
-    def run(*arguments: str) -> tuple[int, dict[str, Any]]:
-        completed = run_rulepack(
-            "lint", "--json", *arguments, working_directory=lint_sandbox
-        )
-        return completed.returncode, json.loads(completed.stdout)
-
-    return run
+    return partial(scan, lint_sandbox)
 
 
 @pytest.fixture(
@@ -195,3 +189,47 @@ def launched_commands(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 @pytest.fixture(params=["main", ""])
 def unused_base_ref(request: pytest.FixtureRequest) -> str:
     return request.param
+
+
+@pytest.fixture(params=["consumer", "source"])
+def sgconfig_without_test_directory(
+    *, request: pytest.FixtureRequest, path_consumer: Path, source_work: Path
+) -> Path:
+    """The consumer's or the pack source's sgconfig path."""
+    root = path_consumer if request.param == "consumer" else source_work
+    return root / "lint" / "sgconfig.yml"
+
+
+@pytest.fixture
+def _write_sgconfig_without_test_directory(
+    sgconfig_without_test_directory: Path,
+) -> None:
+    sgconfig_without_test_directory.parent.mkdir(exist_ok=True)
+    sgconfig_without_test_directory.write_text(
+        "ruleDirs: []\ntestConfigs: [{}]\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture(
+    params=["id: [unclosed\n", INVERTED_SAMPLE_ERROR_TEST],
+    ids=["malformed", "failing"],
+)
+def _break_pack_rule_tests(request: pytest.FixtureRequest, source_work: Path) -> None:
+    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
+    test.write_text(request.param, encoding="utf-8")
+
+
+@pytest.fixture(params=[("on", "on"), ('"0123"', "0123"), ('"false"', "false")])
+def scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
+    yaml_id, check_id = request.param
+    check = source_work / "lint" / "rules" / "sample-error.yml"
+    check.write_text(
+        check.read_text(encoding="utf-8").replace("id: sample-error", f"id: {yaml_id}"),
+        encoding="utf-8",
+    )
+    manifest = source_work / "packs.toml"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8").replace("sample-error", check_id),
+        encoding="utf-8",
+    )
+    return check_id

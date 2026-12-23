@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.config import ConfigError
+from rulepack.config import ConfigError, GitSource
 from rulepack.packs import Lock, LockEntry, read_lock
 from rulepack.packs.sources import write_lock
 
@@ -68,3 +68,30 @@ def test_read_lock_fails_when_a_source_value_starts_with_a_dash(
 ) -> None:
     with pytest.raises(ConfigError, match="must not start with"):
         read_lock(invalid_source_lock)
+
+
+def test_pin_for_fails_with_the_lock_message_when_the_lock_is_missing() -> None:
+    source = GitSource(git="https://example.invalid/team.git", ref="main")
+
+    with pytest.raises(ConfigError) as error:
+        Lock().pin_for("team", source)
+
+    assert str(error.value) == (
+        "source 'team' is not in the lock; run `rulepack packs lock`"
+    )
+
+
+def test_pin_for_fails_with_the_lock_message_when_the_ref_changed(
+    lock_entry_factory: type[LockEntryFactory],
+) -> None:
+    entry = lock_entry_factory.build(git="https://example.invalid/team.git", ref="main")
+
+    with pytest.raises(ConfigError) as error:
+        Lock(sources={"team": entry}).pin_for(
+            "team", GitSource(git="https://example.invalid/team.git", ref="other")
+        )
+
+    assert str(error.value) == (
+        "source 'team' changed since it was locked "
+        "(https://example.invalid/team.git@main); run `rulepack packs lock`"
+    )

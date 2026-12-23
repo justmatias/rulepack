@@ -5,8 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.cli.helpers import write_user_rule
-from tests.helpers import init_git_repository
+from tests.helpers import init_git_repository, write_user_rule
 
 from .helpers import QUIET
 
@@ -141,7 +140,6 @@ def test_personal_rules_follow_hook_thresholds_when_project_has_no_config(
     for severity in ("warning", "hint"):
         write_user_rule(
             user_home=user_home,
-            lint_sandbox=lint_sandbox,
             rule_id=f"personal-{severity}",
             severity=severity,
         )

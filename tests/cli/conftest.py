@@ -1,16 +1,77 @@
 import io
+import json
+import logging
 import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from unittest.mock import Mock
 
 import pytest
 import yaml
 
-from tests.helpers import run_git
+from rulepack import cli
+from tests.helpers import run_git, write_user_rule
 
-from .helpers import write_user_rule
+
+@pytest.fixture
+def run_rulepack(
+    *,
+    repository_root: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    def run(
+        command: str, *arguments: str, working_directory: Path = repository_root
+    ) -> subprocess.CompletedProcess[str]:
+        cli_arguments = [command, *arguments]
+        capsys.readouterr()
+        root_logger = logging.getLogger()
+        package_logger = logging.getLogger("rulepack")
+        previous_level = root_logger.level
+        previous_package_level = package_logger.level
+        try:
+            with monkeypatch.context() as invocation:
+                invocation.chdir(working_directory)
+                invocation.setattr(root_logger, "handlers", [])
+                return_code = cli.main(cli_arguments)
+        finally:
+            root_logger.setLevel(previous_level)
+            package_logger.setLevel(previous_package_level)
+        captured = capsys.readouterr()
+        return subprocess.CompletedProcess(
+            cli_arguments, return_code, captured.out, captured.err
+        )
+
+    return run
+
+
+@pytest.fixture
+def scan(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> Callable[..., tuple[int, dict[str, Any]]]:
+    def run(repository: Path, *arguments: str) -> tuple[int, dict[str, Any]]:
+        completed = run_rulepack(
+            "lint", "--json", *arguments, working_directory=repository
+        )
+        return completed.returncode, json.loads(completed.stdout)
+
+    return run
+
+
+@pytest.fixture
+def local_ignore_file(locked_consumer: Path) -> Path:
+    return locked_consumer / "lint" / "rules" / ".ignore"
+
+
+@pytest.fixture
+def _ignore_local_check_with_pack_id(
+    local_ignore_file: Path,
+    _write_local_check_with_pack_id: None,  # pylint: disable=unused-argument  # the rule folder exists first
+) -> None:
+    """An ignore file that makes ast-grep skip the repo's sample-error."""
+    local_ignore_file.write_text("local.yml\n", encoding="utf-8")
 
 
 @pytest.fixture
@@ -98,12 +159,8 @@ def _commit_warning_on_origin_develop(
 
 
 @pytest.fixture
-def _write_personal_rule(user_home: Path, sample_repository: Path) -> None:
-    write_user_rule(
-        user_home=user_home,
-        lint_sandbox=sample_repository,
-        rule_id="personal-error",
-    )
+def _write_personal_rule(user_home: Path) -> None:
+    write_user_rule(user_home=user_home, rule_id="personal-error")
 
 
 @pytest.fixture
