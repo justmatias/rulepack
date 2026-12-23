@@ -15,7 +15,7 @@ From the repository root, run [`rulepack init`](/reference/#rulepack-init):
 rulepack init
 ```
 
-Pass `--local-checks` to also create `lint/rules/.gitkeep` for repo-local [checks](/learn/checks-and-tests/#check). `init` writes missing files directly and skips existing ones.
+Pass `--local-checks` to also create `lint/rules/.gitkeep` for repo-local [checks](/learn/checks-and-tests/#check). `init` writes missing files directly and skips existing ones. When a `.rulepack.toml` already exists, it writes nothing, so `--local-checks` only applies on first setup.
 
 ## 2. Select packs and lock sources
 
