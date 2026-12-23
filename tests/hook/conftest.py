@@ -172,7 +172,10 @@ def unattributable_finding(
     return finding_factory.build(**request.param)
 
 
-@pytest.fixture(params=[0, 1], ids=["diff", "ls-files"])
+@pytest.fixture(
+    params=[0, 1, 2, 3],
+    ids=["diff", "ls-files", "later-diff", "later-ls-files"],
+)
 def _fail_git_command(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -228,6 +231,31 @@ def _time_out_git(monkeypatch: pytest.MonkeyPatch) -> None:
         raise subprocess.TimeoutExpired(["git"], 0.1)
 
     monkeypatch.setattr(subprocess, "run", raise_timeout)
+
+
+@pytest.fixture
+def _shrink_argv_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fit one short path in each git command."""
+    monkeypatch.setattr("rulepack.utils.argv.ARGV_CHAR_BUDGET", 20)
+
+
+@pytest.fixture
+def git_process_past_its_deadline() -> Mock:
+    """A git that succeeds until it is started with no time left."""
+
+    def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
+        if kwargs["timeout"] == 0:
+            raise subprocess.TimeoutExpired(command, 0)
+        return subprocess.CompletedProcess(command, 0, b"", b"")
+
+    return Mock(side_effect=run)
+
+
+@pytest.fixture
+def _stub_git_process_past_its_deadline(
+    monkeypatch: pytest.MonkeyPatch, git_process_past_its_deadline: Mock
+) -> None:
+    monkeypatch.setattr(subprocess, "run", git_process_past_its_deadline)
 
 
 @pytest.fixture

@@ -222,10 +222,57 @@ def test_collect_changed_lines_is_unavailable_when_git_times_out(
     assert not changed.available
 
 
-@pytest.mark.usefixtures("_fail_git_command")
+@pytest.mark.usefixtures("_fail_git_command", "_shrink_argv_budget")
 def test_collect_changed_lines_is_unavailable_when_git_command_fails(
     tmp_path: Path,
 ) -> None:
-    changed = collect_changed_lines({"a.py"}, root=tmp_path)
+    changed = collect_changed_lines(
+        {"first_long_name.py", "second_long_name.py"}, root=tmp_path
+    )
 
     assert not changed.available
+
+
+@pytest.mark.usefixtures("_spy_on_subprocess", "_shrink_argv_budget")
+def test_collect_changed_lines_merges_batches_when_paths_exceed_one_command(
+    *,
+    fresh_repository: Path,
+    tracked_file: Path,
+    commit: Callable[..., None],
+    subprocess_spy: Mock,
+) -> None:
+    second = fresh_repository / "second.py"
+    second.write_text("a = 1\n", encoding="utf-8")
+    commit(fresh_repository, "second")
+    tracked_file.write_text("a = 10\nb = 2\nc = 3\n", encoding="utf-8")
+    second.write_text("a = 1\nb = 2\n", encoding="utf-8")
+    (fresh_repository / "new.py").write_text("x = 1\n", encoding="utf-8")
+    subprocess_spy.reset_mock()
+
+    changed = collect_changed_lines(
+        {"tracked.py", "second.py", "new.py"}, root=fresh_repository
+    )
+
+    assert subprocess_spy.call_count > 2
+    assert changed == ChangedLines(
+        available=True,
+        untracked={"new.py"},
+        ranges={"tracked.py": [(1, 1)], "second.py": [(2, 2)]},
+    )
+
+
+@pytest.mark.usefixtures("_stub_git_process_past_its_deadline", "_shrink_argv_budget")
+def test_collect_changed_lines_is_unavailable_when_the_deadline_passes_between_batches(
+    *, tmp_path: Path, git_process_past_its_deadline: Mock
+) -> None:
+    clock = iter((100.0, 100.25, 101.0)).__next__
+
+    with apply_deadline(100.5, clock=clock):
+        changed = collect_changed_lines(
+            {"first_long_name.py", "second_long_name.py"}, root=tmp_path
+        )
+
+    assert not changed.available
+    assert [
+        call.kwargs["timeout"] for call in git_process_past_its_deadline.call_args_list
+    ] == [0.5, 0.25, 0.0]
