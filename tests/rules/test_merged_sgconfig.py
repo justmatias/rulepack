@@ -289,7 +289,7 @@ def test_open_lint_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_
     assert set(reads.values()) == {1}
 
 
-@pytest.mark.usefixtures("_point_home_at_user_rules")
+@pytest.mark.usefixtures("_write_user_rules")
 def test_lint_uses_the_pack_check_when_a_user_rule_shares_its_id(
     *,
     locked_consumer: Path,
@@ -331,9 +331,7 @@ def test_lint_runs_the_pack_check_when_the_repo_check_with_its_id_is_ignored(
     assert report["scan"]["findings"] == []
 
 
-@pytest.mark.usefixtures(
-    "_ignore_local_check_with_pack_id", "_point_home_at_user_rules"
-)
+@pytest.mark.usefixtures("_ignore_local_check_with_pack_id", "_write_user_rules")
 def test_lint_runs_the_personal_rule_when_the_repo_check_with_its_id_is_ignored(
     *,
     locked_consumer: Path,
