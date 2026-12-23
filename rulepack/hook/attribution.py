@@ -62,7 +62,7 @@ def collect_changed_lines(files: set[str], *, root: Path) -> ChangedLines:
     if not files:
         return ChangedLines(available=True)
     pathspec = ["--", *sorted(files)]
-    diff = _read_git_output(
+    diff = read_git_output(
         "-c",
         "core.quotepath=false",
         "diff",
@@ -81,7 +81,7 @@ def collect_changed_lines(files: set[str], *, root: Path) -> ChangedLines:
     )
     if diff is None:
         return ChangedLines(available=False)
-    untracked = _read_git_output("ls-files", "--others", "-z", *pathspec, root=root)
+    untracked = read_git_output("ls-files", "--others", "-z", *pathspec, root=root)
     if untracked is None:
         return ChangedLines(available=False)
     return ChangedLines(
@@ -110,7 +110,7 @@ def parse_diff_ranges(
             current_file = None
             continue
         if current_file is None and line.startswith("+++ "):
-            path = _decode_diff_path(line[4:])
+            path = decode_diff_path(line[4:])
             current_file = (
                 normalize_file_key(path[2:], root=root)
                 if path.startswith("b/")
@@ -129,7 +129,7 @@ def parse_diff_ranges(
     return dict(ranges)
 
 
-def _decode_diff_path(header_path: str) -> str:
+def decode_diff_path(header_path: str) -> str:
     """Undo Git's quoting of a `+++` path and drop the tab it adds after spaces."""
     path = header_path.removesuffix("\t")
     if not (len(path) > 1 and path.startswith('"') and path.endswith('"')):
@@ -138,7 +138,7 @@ def _decode_diff_path(header_path: str) -> str:
     return unescaped.decode("utf-8", errors="replace")
 
 
-def _read_git_output(*arguments: str, root: Path) -> bytes | None:
+def read_git_output(*arguments: str, root: Path) -> bytes | None:
     """Run git and return its stdout, or None when it fails or times out."""
     try:
         completed = run_git_process(

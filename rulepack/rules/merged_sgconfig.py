@@ -76,7 +76,7 @@ def find_loaded_local_ids(
     return local_ids & loaded.keys()
 
 
-def read_user_checks(user_rules: Path) -> list[list[RuleDocument]]:
+def load_user_checks(user_rules: Path) -> list[list[RuleDocument]]:
     return [list(read_rule_documents(path)) for path in list_rule_yaml(user_rules)]
 
 
@@ -96,7 +96,7 @@ def plan_sgconfig(
         sgconfig.iter_rule_documents(skip_unreadable=not needs_temporary_config)
     )
     overrides = config.values.pack_overrides
-    user_checks = read_user_checks(user_rules) if user_rules is not None else []
+    user_checks = load_user_checks(user_rules) if user_rules is not None else []
     local_ids = find_loaded_local_ids(
         sgconfig=sgconfig,
         root=config.root,

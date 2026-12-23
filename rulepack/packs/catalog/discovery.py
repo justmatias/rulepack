@@ -28,7 +28,7 @@ class SourceChecks(StrictModel):
     )
 
 
-def read_source_checks_root(root: Path) -> ChecksRoot:
+def load_source_checks_root(root: Path) -> ChecksRoot:
     """The source's ast-grep config root, found the way `rulepack lint` finds it."""
     checks_dir = resolve_inside(
         root=root, relative=Path(CHECKS_DIR_NAME), field_label=CHECKS_DIR_NAME
@@ -42,7 +42,7 @@ def read_source_checks_root(root: Path) -> ChecksRoot:
 
 
 def discover_source_checks(root: Path) -> SourceChecks:
-    checks_root = read_source_checks_root(root)
+    checks_root = load_source_checks_root(root)
     sgconfig = checks_root.sgconfig or Sgconfig()
     test_directories = tuple(
         dict.fromkeys(

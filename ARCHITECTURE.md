@@ -40,6 +40,17 @@ packs, rules and verify all read ast-grep files through it. It can depend only
 on config and utils, so any feature package can import it without a cycle.
 See the [import-linter contracts](pyproject.toml#L55) for the exact boundaries.
 
+## Name a function
+
+A module-level function that starts with one of these verbs keeps its meaning:
+
+| Verb | Meaning |
+| --- | --- |
+| `find_` | May find nothing: returns `None` or an empty result |
+| `locate_` | Always returns a location |
+| `read_` | Reads one file or one command's output |
+| `load_` | Combines several files or steps |
+
 ## Follow one lint run
 
 From this checkout, after [setup](.github/CONTRIBUTING.md#set-up), run
