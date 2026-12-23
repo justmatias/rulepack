@@ -1,9 +1,10 @@
 import tomllib
 from pathlib import Path
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from rulepack.errors import ConfigError
+from rulepack.utils import describe_validation_error
 
 from .project_paths import locate_project
 from .settings import PathSource, ProjectConfig, ResolvedConfig
@@ -24,11 +25,11 @@ def resolve_path(path: Path, base: Path) -> Path:
     return base / path.expanduser()
 
 
-def validate(data: dict[str, object], origin: str) -> ProjectConfig:
+def read_toml_model[Model: BaseModel](path: Path, model: type[Model]) -> Model:
     try:
-        return ProjectConfig.model_validate(data)
+        return model.model_validate(read_toml(path))
     except ValidationError as error:
-        raise ConfigError(f"{origin}: {error}") from error
+        raise ConfigError(f"{path}: {describe_validation_error(error)}") from error
 
 
 def resolve_config(*, start: Path | None = None) -> ResolvedConfig:
@@ -36,8 +37,8 @@ def resolve_config(*, start: Path | None = None) -> ResolvedConfig:
     project = locate_project((start or Path.cwd()).resolve())
     root, config_file = project.root, project.config_file
 
-    project_config = validate(
-        read_toml(config_file) if config_file else {}, str(config_file)
+    project_config = (
+        read_toml_model(config_file, ProjectConfig) if config_file else ProjectConfig()
     )
     for name, source in project_config.sources.items():
         if isinstance(source, PathSource):

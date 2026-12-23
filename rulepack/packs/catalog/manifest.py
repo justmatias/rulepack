@@ -1,8 +1,8 @@
 from pathlib import Path
 
-from pydantic import Field, ValidationError
+from pydantic import Field
 
-from rulepack.config import ConfigError, PackName, StrictModel, read_toml
+from rulepack.config import ConfigError, PackName, StrictModel, read_toml_model
 
 MANIFEST_FILE_NAME = "packs.toml"
 
@@ -29,7 +29,4 @@ def load_manifest(root: Path) -> Manifest:
     path = root / MANIFEST_FILE_NAME
     if not path.is_file():
         raise ConfigError(f"{root} has no {MANIFEST_FILE_NAME}")
-    try:
-        return Manifest.model_validate(read_toml(path))
-    except ValidationError as error:
-        raise ConfigError(f"{path}: {error}") from error
+    return read_toml_model(path, Manifest)

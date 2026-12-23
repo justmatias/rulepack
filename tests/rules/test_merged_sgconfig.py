@@ -604,7 +604,7 @@ def test_lint_names_the_sgconfig_when_a_test_config_has_no_test_directory(
 
     assert completed.returncode == 2
     assert f"{sgconfig_without_test_directory.name}: " in completed.stderr
-    assert "testConfigs.0.testDir\n  Field required" in completed.stderr
+    assert "testConfigs.0.testDir: Field required" in completed.stderr
     assert "Traceback" not in completed.stderr
 
 
