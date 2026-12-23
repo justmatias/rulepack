@@ -19,7 +19,6 @@ from .settings import (
     ProjectConfig,
     ResolvedConfig,
     Severity,
-    StrictModel,
 )
 
 __all__ = [
@@ -38,7 +37,6 @@ __all__ = [
     "ProjectConfig",
     "ResolvedConfig",
     "Severity",
-    "StrictModel",
     "describe_config",
     "find_user_rules",
     "locate_project",

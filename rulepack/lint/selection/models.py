@@ -2,7 +2,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rulepack.config import StrictModel
+from rulepack.utils import StrictModel
 
 
 class ScanSelection(StrictModel):

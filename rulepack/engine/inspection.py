@@ -2,13 +2,15 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from rulepack.utils import StrictModel
 
 from .outcome import EngineError, InspectionOutcome
 from .process import find_tool, run_tool
 
 
-class InspectLine(BaseModel):
+class InspectLine(StrictModel):
     """One `sg: <granularity>|<entity>|<identifier>: key=value,...` trace line."""
 
     granularity: str = Field(description="`entity` or `summary`.")

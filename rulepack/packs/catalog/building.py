@@ -3,16 +3,13 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rulepack.config import (
-    ConfigError,
-    PackReference,
-    StrictModel,
-)
+from rulepack.config import ConfigError, PackReference
 from rulepack.sgconfig import (
     RuleDocument,
     list_rule_yaml,
     read_rule_documents,
 )
+from rulepack.utils import StrictModel
 
 from .discovery import SourceChecks, discover_source_checks
 from .manifest import Manifest, load_manifest, resolve_inside

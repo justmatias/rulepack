@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from rulepack.config import CHECKS_DIR_NAME, ConfigError, StrictModel
+from rulepack.config import CHECKS_DIR_NAME, ConfigError
 from rulepack.sgconfig import (
     ChecksRoot,
     RuleDocument,
@@ -9,6 +9,7 @@ from rulepack.sgconfig import (
     load_checks_root,
     read_rule_documents,
 )
+from rulepack.utils import StrictModel
 
 from .manifest import resolve_inside
 

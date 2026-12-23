@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field, ValidationError
 from rulepack.config import Severity
 from rulepack.engine import Finding
 from rulepack.utils import (
+    StrictModel,
     locate_cache_root,
     normalize_file_key,
     write_text_atomically,
@@ -91,7 +92,7 @@ class SessionState(BaseModel):
         )
 
 
-class Occurrence(BaseModel):
+class Occurrence(StrictModel):
     """A matched finding with its source key and prior delivery status."""
 
     finding: Finding = Field(description="The matched finding.")
@@ -99,7 +100,7 @@ class Occurrence(BaseModel):
     reported: bool = Field(description="Whether a matching copy was already reported.")
 
 
-class ReconciledFindings(BaseModel):
+class ReconciledFindings(StrictModel):
     """Matched occurrences and undelivered findings awaiting formatting."""
 
     unscanned_files: dict[str, dict[str, int]] = Field(

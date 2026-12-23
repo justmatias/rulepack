@@ -2,8 +2,6 @@ from pathlib import Path
 from typing import Annotated, Literal, Self, get_args
 
 from pydantic import (
-    BaseModel,
-    ConfigDict,
     Discriminator,
     Field,
     ModelWrapValidatorHandler,
@@ -14,18 +12,16 @@ from pydantic import (
     model_validator,
 )
 
+from rulepack.utils import StrictModel
+
 from .project_paths import CHECKS_DIR_NAME
 
 Severity = Literal["error", "warning", "info", "hint"]
 SEVERITY_ORDER: tuple[Severity, ...] = get_args(Severity)
 
 
-class StrictModel(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
 class ScanSettings(StrictModel):
-    exclude: list[str] = []
+    exclude: list[str] = Field(default_factory=list)
 
 
 class GitSource(StrictModel):
@@ -98,8 +94,8 @@ class PackReference(StrictModel, frozen=True):
 
 
 class PackOverrides(StrictModel):
-    disable: list[str] = []
-    severity: dict[str, Severity] = {}
+    disable: list[str] = Field(default_factory=list)
+    severity: dict[str, Severity] = Field(default_factory=dict)
 
 
 class ProjectConfig(StrictModel):
@@ -107,7 +103,7 @@ class ProjectConfig(StrictModel):
         default=[],
         description="The selected packs, from `sources`; `<source>/*` selects all.",
     )
-    sources: dict[str, PackSource] = {}
+    sources: dict[str, PackSource] = Field(default_factory=dict)
     pack_overrides: PackOverrides = PackOverrides()
     scan: ScanSettings = ScanSettings()
 

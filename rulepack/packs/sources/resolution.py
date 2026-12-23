@@ -2,13 +2,9 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rulepack.config import (
-    GitSource,
-    PackSource,
-    ResolvedConfig,
-    StrictModel,
-)
+from rulepack.config import GitSource, PackSource, ResolvedConfig
 from rulepack.packs.catalog import load_manifest
+from rulepack.utils import StrictModel
 
 from .fetch import fetch_commit
 from .lock import Lock

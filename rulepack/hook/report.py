@@ -4,8 +4,9 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rulepack.config import Severity, StrictModel
+from rulepack.config import Severity
 from rulepack.lint import StepResult
+from rulepack.utils import StrictModel
 
 from .format import FindingsFormatter, ProjectScan, SessionScope
 from .policy import filter_scan_result

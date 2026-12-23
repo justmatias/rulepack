@@ -2,21 +2,22 @@ import sys
 from pathlib import Path
 from typing import ClassVar, Self
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from rulepack.hook.events import HookEvent
+from rulepack.utils import StrictModel
 
 from .payload import HookPayload
 
 
-class HookInput(BaseModel):
+class HookInput(StrictModel):
     directory: Path = Field(description="Resolved working directory.")
     paths: list[Path] = Field(description="Edited paths for this invocation.")
     session_id: str = Field(description="History key, empty for an anonymous scan.")
     continuation: bool = Field(description="Whether a stop already triggered a retry.")
 
 
-class Harness(BaseModel):
+class Harness(StrictModel):
     """Normalize one invocation and deliver its diagnostics."""
 
     payload: HookPayload = Field(description="Validated input from the agent.")

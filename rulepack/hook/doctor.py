@@ -4,10 +4,10 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from rulepack.config import ConfigError, find_user_rules, resolve_config
-from rulepack.utils import find_git_root
+from rulepack.utils import StrictModel, find_git_root
 
 from .discovery import HookFile, HookRegistration, discover_hook_files
 from .harnesses import HarnessSetup
@@ -16,7 +16,7 @@ HOOKS_GUIDE = "https://rulepack.vercel.app/agent-hooks/"
 MATCH_ALL = {"", "*"}
 
 
-class DoctorCheck(BaseModel):
+class DoctorCheck(StrictModel):
     status: Literal["pass", "fail", "manual"] = Field(
         description="pass and fail are verified; manual needs the user to confirm."
     )

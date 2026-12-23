@@ -3,6 +3,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, TypeAdapter
 
+from rulepack.utils import StrictModel
+
 from .harnesses import HARNESS_SETUPS, HarnessSetup
 
 
@@ -30,7 +32,7 @@ HOOK_FILE = TypeAdapter(dict[str, object])
 EVENT_TABLE = TypeAdapter(dict[str, list[HookEntry]])
 
 
-class RulepackCommand(BaseModel):
+class RulepackCommand(StrictModel):
     executable: str = Field(description="First word of the command, never run.")
     event: str = Field(description="Word after `rulepack hook`, empty when missing.")
 
@@ -48,14 +50,14 @@ def parse_rulepack_command(command: str) -> RulepackCommand | None:
     return None
 
 
-class HookRegistration(BaseModel):
+class HookRegistration(StrictModel):
     harness_event: str = Field(description="Harness event that runs the command.")
     matcher: str | None = Field(description="Tool matcher, None to match every tool.")
     command: str = Field(description="Command as written in the hook file.")
     rulepack: RulepackCommand = Field(description="The parsed rulepack command.")
 
 
-class HookFile(BaseModel):
+class HookFile(StrictModel):
     harness: HarnessSetup = Field(description="Harness that reads this file.")
     path: Path = Field(description="Location of the hook file.")
     registrations: list[HookRegistration] = Field(

@@ -1,7 +1,9 @@
-from pydantic import BaseModel, Field
+from pydantic import Field
+
+from rulepack.utils import StrictModel
 
 
-class HarnessSetup(BaseModel):
+class HarnessSetup(StrictModel):
     """Where one agent harness keeps its hooks and how rulepack registers in them."""
 
     name: str = Field(description="Harness name shown to the user.")
