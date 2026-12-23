@@ -26,6 +26,22 @@ def lint_source_packs(
 
 
 @pytest.fixture
+def _nest_rule_test_folders(source_work: Path) -> None:
+    """Move one rule test into a test folder that sits inside another."""
+    checks = source_work / "lint"
+    nested = checks / "rule-tests" / "nested"
+    nested.mkdir()
+    (checks / "rule-tests" / "sample-error-test.yml").rename(
+        nested / "sample-error-test.yml"
+    )
+    (checks / "sgconfig.yml").write_text(
+        "ruleDirs: [rules]\ntestConfigs:\n"
+        "  - testDir: rule-tests\n  - testDir: rule-tests/nested\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
 def _list_missing_check(source_work: Path) -> None:
     write_source(root=source_work, packs={"python-core": ["sample-error"], "core": []})
     manifest = source_work / "packs.toml"
