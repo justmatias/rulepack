@@ -90,7 +90,7 @@ repos:
           - pyyaml==6.0.4
           - tomlkit==0.15.3
           - typer==0.29.5
-          - types-pyyaml==6.0.12.20261206
+          - types-pyyaml==6.0.12.20261215
           - wcmatch==13.0
 
   - repo: https://github.com/pre-commit/mirrors-mypy
@@ -107,7 +107,7 @@ repos:
           - pyyaml==6.0.4
           - tomlkit==0.15.3
           - typer==0.29.5
-          - types-pyyaml==6.0.12.20261206
+          - types-pyyaml==6.0.12.20261215
           - wcmatch==13.0
 
   - repo: local
@@ -131,7 +131,8 @@ repos:
         types: [python]
       - id: local-rule-tests
         name: Test local rules
-        entry: uv run --frozen ast-grep test --config lint/sgconfig.yml --skip-snapshot-tests
+        entry: uv run --frozen ast-grep test --config lint/sgconfig.yml 
+          --skip-snapshot-tests
         language: system
         pass_filenames: false
         files: ^lint/
