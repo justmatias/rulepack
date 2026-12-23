@@ -7,7 +7,7 @@ import typer
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
 from rulepack.cli.output import write_output, write_to_stream
-from rulepack.cli.report import JsonOutput, report_results
+from rulepack.cli.report import StepJsonOutput, report_results
 from rulepack.config import find_user_rules, resolve_config
 from rulepack.lint import (
     DEFAULT_BASE_REFS,
@@ -72,7 +72,7 @@ def scan(
     files: Files = None,
     base_ref: BaseRef = None,
     personal_rules: PersonalRules = False,
-    json_output: JsonOutput = False,
+    json_output: StepJsonOutput = False,
 ) -> None:
     """Scan the repo with its own checks and the selected packs' checks.
 

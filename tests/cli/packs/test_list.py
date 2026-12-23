@@ -253,3 +253,13 @@ def test_list_escapes_a_pack_name_when_stdout_cannot_encode_it(
 
     assert completed.returncode == 0, completed.stderr
     assert r"team/\u65e5\u672c" in completed.stdout
+
+
+def test_help_describes_the_listing_json_when_asked_for_list_help(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    completed = run_rulepack("packs", "list", "--help")
+
+    assert "Print each source's location, commit and packs as JSON." in " ".join(
+        completed.stdout.split()
+    )
