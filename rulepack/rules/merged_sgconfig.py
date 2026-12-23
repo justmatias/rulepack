@@ -8,6 +8,7 @@ from pydantic import Field
 from rulepack.config import ResolvedConfig
 from rulepack.packs import PackCheck, load_pack_checks
 from rulepack.sgconfig import (
+    SGCONFIG_FILE_NAME,
     RuleDocument,
     Sgconfig,
     dump_yaml,
@@ -133,7 +134,7 @@ def write_generated_sgconfig(root: Path, generated: GeneratedSgconfig) -> Path:
     for name, texts in generated.rule_files.items():
         write_yaml_files(root / name, texts)
         sgconfig = sgconfig.add_rule_directory(root / name)
-    path = root / "sgconfig.yml"
+    path = root / SGCONFIG_FILE_NAME
     path.write_text(sgconfig.dump_yaml(), encoding="utf-8")
     return path
 

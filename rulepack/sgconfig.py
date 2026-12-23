@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from rulepack.config import ConfigError
 from rulepack.utils import StrictModel, describe_validation_error
 
+SGCONFIG_FILE_NAME = "sgconfig.yml"
 YamlLoader = yaml.CSafeLoader if yaml.__with_libyaml__ else yaml.SafeLoader
 YamlDumper = yaml.CSafeDumper if yaml.__with_libyaml__ else yaml.SafeDumper
 
@@ -239,7 +240,7 @@ def load_checks_root(
 
     Resolve a source's sgconfig path before reading it to enforce containment.
     """
-    path = checks_dir / "sgconfig.yml"
+    path = checks_dir / SGCONFIG_FILE_NAME
     if path.is_file():
         if resolve_sgconfig is not None:
             path = resolve_sgconfig(path)
