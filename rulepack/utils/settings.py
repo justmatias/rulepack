@@ -1,10 +1,9 @@
-from pydantic import Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+import os
+
+from pydantic import BaseModel, Field, model_validator
 
 
-class RuntimeSettings(BaseSettings):
-    model_config = SettingsConfigDict(case_sensitive=True)
-
+class RuntimeSettings(BaseModel):
     RULEPACK_TIMING_ENABLED: bool = False
     RULEPACK_GIT_TIMEOUT: float = Field(
         default=60.0,
@@ -12,6 +11,11 @@ class RuntimeSettings(BaseSettings):
         allow_inf_nan=False,
         description="Seconds before a network git command times out.",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def read_environment(cls, data: dict[str, object]) -> dict[str, object]:
+        return {**os.environ, **data}
 
 
 Settings = RuntimeSettings()  # pylint: disable=invalid-name
