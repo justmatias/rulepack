@@ -9,7 +9,6 @@ from .format import (
 from .harnesses import HookInput, select_harness
 from .policy import filter_scan_result
 from .runner import HookRunner
-from .session import HookSession
 from .state import (
     ReconciledFindings,
     SessionState,
@@ -25,7 +24,6 @@ __all__ = [
     "FindingsReport",
     "HookInput",
     "HookRunner",
-    "HookSession",
     "ProjectScan",
     "ReconciledFindings",
     "SessionState",

@@ -1,6 +1,7 @@
 import subprocess
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -116,6 +117,30 @@ def test_post_edit_preserves_session_state_when_scan_times_out(
 
     stop = run_hook(repository=lint_sandbox, event="stop", session_id="timeout")
     assert "a.py" not in stop.stderr
+
+
+@pytest.mark.usefixtures("_copy_violations_to_nested_project")
+def test_post_edit_delivers_omitted_findings_later_when_two_projects_overflow(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    two_project_violating_patch: str,
+) -> None:
+    run = partial(
+        run_hook,
+        repository=lint_sandbox,
+        event="post-edit",
+        session_id="overflow",
+        tool_name="apply_patch",
+        tool_input={"command": two_project_violating_patch},
+    )
+
+    *first, first_footer = run().stderr.splitlines()
+    *second, second_footer = run().stderr.splitlines()
+
+    assert not set(first) & set(second)
+    omitted_first = int(first_footer.split()[1])
+    assert len(second) + int(second_footer.split()[1]) == omitted_first
 
 
 @pytest.mark.usefixtures("_write_violating_target")

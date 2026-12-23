@@ -35,10 +35,10 @@ from .format import (
     STOP_CHAR_BUDGET,
     FindingsFormatter,
     ProjectScan,
+    SessionScope,
 )
 from .harnesses import HookInput
-from .policy import filter_scan_result
-from .session import HookSession
+from .report import FindingsReporter
 
 DEFAULT_MIN_SEVERITY: dict[str, Severity] = {"post-edit": "error", "stop": "warning"}
 # Below Antigravity and Cursor defaults (~30s); Claude Code and Codex default to 600s.
@@ -99,7 +99,12 @@ class HookRunner(BaseModel):
             else POST_EDIT_CHAR_BUDGET,
             retrieval_command=command,
         )
-        return HookSession.report(pending, formatter)
+        reporter = FindingsReporter(
+            min_severity=self.min_severity or DEFAULT_MIN_SEVERITY[self.event],
+            deadline=self.started + HOOK_TIMEOUT,
+            formatter=formatter,
+        )
+        return reporter.report(pending)
 
     def _scan_files(
         self,
@@ -107,8 +112,8 @@ class HookRunner(BaseModel):
         config: ResolvedConfig,
         files: list[Path] | None,
         session: str,
+        project: str = "",
     ) -> ProjectScan:
-        min_severity = self.min_severity or DEFAULT_MIN_SEVERITY[self.event]
         deadline = self.started + HOOK_TIMEOUT
         remaining = deadline - time.monotonic()
         if remaining <= 0:
@@ -132,14 +137,13 @@ class HookRunner(BaseModel):
                 changed = collector.collect_changed_lines(scanned_files)
                 scan = changed.keep_attributable(scan, root=config.root)
         if not can_process_scan or not session.strip():
-            return ProjectScan(scan=filter_scan_result(scan, min_severity=min_severity))
-        return HookSession(
+            return ProjectScan(project=project, scan=scan)
+        return ProjectScan(
+            project=project,
             scan=scan,
-            scanned_files=scanned_files,
-            session=session,
-            root=config.root,
-            threshold=min_severity,
-            deadline=deadline,
+            scope=SessionScope(
+                session=session, root=config.root, scanned_files=scanned_files
+            ),
         )
 
     def _scan_changed_files(
@@ -168,13 +172,14 @@ class HookRunner(BaseModel):
             config = resolve_hook_config(root)
             if not config or not (files := select_files(config, paths)):
                 continue
-            delivery = self._scan_files(
+            label = ""
+            if len(projects) > 1:
+                label = format_relative_posix(
+                    path=root, root=find_git_root(directory) or directory
+                )
+            yield self._scan_files(
                 config=config,
                 files=files,
                 session=payload.session_id,
+                project=label,
             )
-            if len(projects) > 1:
-                delivery.project = format_relative_posix(
-                    path=root, root=find_git_root(directory) or directory
-                )
-            yield delivery
