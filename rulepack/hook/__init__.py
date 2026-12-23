@@ -1,4 +1,5 @@
 from .doctor import DoctorCheck, diagnose_hooks
+from .events import HookEvent
 from .format import (
     POST_EDIT_CHAR_BUDGET,
     STOP_CHAR_BUDGET,
@@ -22,6 +23,7 @@ __all__ = [
     "DoctorCheck",
     "FindingsFormatter",
     "FindingsReport",
+    "HookEvent",
     "HookInput",
     "HookRunner",
     "ProjectScan",

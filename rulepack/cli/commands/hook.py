@@ -4,7 +4,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 import typer
 
@@ -12,6 +12,7 @@ from rulepack.cli.errors import OPERATIONAL_ERRORS
 from rulepack.cli.output import write_output
 from rulepack.config import Severity
 from rulepack.hook import (
+    HookEvent,
     HookRunner,
     ProjectScan,
     diagnose_hooks,
@@ -39,7 +40,7 @@ MinSeverityOption = Annotated[
 
 def _deliver(
     *,
-    event: Literal["post-edit", "stop"],
+    event: HookEvent,
     min_severity: Severity | None,
 ) -> None:
     # Harnesses show the hook's stderr to the agent, so keep lint's info logs out.

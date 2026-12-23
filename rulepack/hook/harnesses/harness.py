@@ -4,6 +4,8 @@ from typing import ClassVar, Self
 
 from pydantic import BaseModel, Field
 
+from rulepack.hook.events import HookEvent
+
 from .payload import HookPayload
 
 
@@ -20,10 +22,10 @@ class Harness(BaseModel):
     payload: HookPayload = Field(description="Validated input from the agent.")
     report_errors: ClassVar[bool] = True
     exit_code: ClassVar[int] = 2
-    event: str = Field(description="Hook operation requested by the CLI.")
+    event: HookEvent = Field(description="Hook operation requested by the CLI.")
 
     @classmethod
-    def parse(cls, data: object, event: str) -> Self | None:
+    def parse(cls, data: object, event: HookEvent) -> Self | None:
         """This harness for the decoded payload, or None when it is another's."""
         payload = HookPayload.model_validate(data)
         return cls(payload=payload, event=event) if cls.matches(payload) else None
