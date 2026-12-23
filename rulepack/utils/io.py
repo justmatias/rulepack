@@ -2,7 +2,6 @@ import os
 import shutil
 import stat
 from pathlib import Path
-from typing import TextIO
 from uuid import uuid4
 
 
@@ -10,12 +9,6 @@ def locate_cache_root() -> Path:
     """The user's own rulepack folder for pack sources and hook state."""
     base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
     return base / "rulepack"
-
-
-def write_to_stream(stream: TextIO, output: str) -> None:
-    """Write `output`, escaping characters the stream's encoding cannot hold."""
-    encoding = stream.encoding or "utf-8"
-    stream.write(output.encode(encoding, errors="backslashreplace").decode(encoding))
 
 
 def write_text_atomically(*, path: Path, text: str) -> None:

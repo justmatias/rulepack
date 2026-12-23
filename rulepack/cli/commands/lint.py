@@ -6,7 +6,7 @@ from typing import Annotated
 import typer
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
-from rulepack.cli.output import write_output
+from rulepack.cli.output import write_output, write_to_stream
 from rulepack.cli.report import JsonOutput, report_results
 from rulepack.config import find_user_rules, resolve_config
 from rulepack.lint import (
@@ -16,7 +16,7 @@ from rulepack.lint import (
     run_lint_scan,
     select_scan,
 )
-from rulepack.utils import measure_phase, write_to_stream
+from rulepack.utils import measure_phase
 
 logger = logging.getLogger(__name__)
 

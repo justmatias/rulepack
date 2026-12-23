@@ -1,7 +1,12 @@
 import json
 import sys
+from typing import TextIO
 
-from rulepack.utils import write_to_stream
+
+def write_to_stream(stream: TextIO, output: str) -> None:
+    """Write `output`, escaping characters the stream's encoding cannot hold."""
+    encoding = stream.encoding or "utf-8"
+    stream.write(output.encode(encoding, errors="backslashreplace").decode(encoding))
 
 
 def write_output(text: str) -> None:
