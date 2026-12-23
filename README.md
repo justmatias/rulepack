@@ -188,7 +188,7 @@ The day-to-day workflow is three commands:
 
 1. **Configure and lock:** `.rulepack.toml` declares sources, selected `<source>/<pack>` packs, overrides, and optional local checks; `rulepack packs lock` pins every Git source to its exact commit in `rulepack.lock`.
 2. **Scan everywhere:** `rulepack lint` resolves the active rule set from cached pack commits and local rules, then runs `ast-grep scan`—locally, in pre-commit, in CI, or via agent hooks.
-3. **Upgrade packs.** `rulepack packs upgrade` previews rule changes and aborts without writing if any selected pack fails to build.
+3. **Upgrade packs.** `rulepack packs upgrade` moves branch and version-tag sources forward and prints the pin changes (`--dry-run` writes nothing). If any selected pack fails to build, it saves nothing.
 
 ### Rule layers
 

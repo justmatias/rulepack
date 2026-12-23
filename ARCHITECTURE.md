@@ -12,7 +12,7 @@
 | Which files to scan and whether findings fail lint | [lint](rulepack/lint/) |
 | How to run ast-grep or decode its output | [engine](rulepack/engine/) |
 | How to validate a pack source | [verify](rulepack/verify/) |
-| Project setup or agent feedback | [init](rulepack/init/) or [hook](rulepack/hook/) |
+| Project setup or agent feedback | [init](rulepack/init.py) or [hook](rulepack/hook/) |
 | Low-level Git, path, text and file helpers shared across packages | [utils](rulepack/utils/) |
 
 For a new command, add a module to [cli/commands](rulepack/cli/commands/) and
@@ -38,7 +38,7 @@ engine can depend only on [utils](rulepack/utils/) within Rulepack.
 [sgconfig](rulepack/sgconfig.py) is a single module at the package root because
 packs, rules and verify all read ast-grep files through it. It can depend only
 on config and utils, so any feature package can import it without a cycle.
-See the [import-linter contracts](pyproject.toml#L49) for the exact boundaries.
+See the [import-linter contracts](pyproject.toml#L55) for the exact boundaries.
 
 ## Follow one lint run
 
@@ -62,17 +62,17 @@ uv run rulepack lint --json rulepack/cli/application.py
    from that one selection. The configuration can reuse a standalone project
    configuration or keep a generated one alive in a temporary directory for the
    duration of the scan.
-   With a [SARIF destination](rulepack/lint/scan/sarif.py), it first refuses one that would replace or add
-   to a lint input and removes the previous report, so a failed or
-   interrupted scan leaves none to upload.
-3. `run_scan_step` asks the engine to run ast-grep with streaming JSON.
-   A targeted scan adds `--inspect entity` to the same run and is skipped when no
+3. `run_scan_step` asks the engine to run ast-grep. Without `--json`, it
+   writes ast-grep's own report and fails the step if ast-grep printed
+   findings or exited nonzero. With `--json`, ast-grep streams JSON and a
+   targeted scan adds `--inspect entity` to the same run and is skipped when no
    rule applies to any of its files.
    The [parser](rulepack/engine/findings.py) returns findings or an engine
    error. [judge_scan](rulepack/lint/scan/verdict.py) returns a failed
    step if there is an error or even one finding, regardless of severity.
-4. [report_results](rulepack/cli/report.py) writes the step under `scan` on
-   stdout. A clean scan has `ok: true`, `skipped: null` and `findings: []`.
+4. [report_results](rulepack/cli/report.py) logs the step's status and, with
+   `--json`, writes the step under `scan` on stdout. A clean scan has `ok: true`,
+   `skipped: null` and `findings: []`.
    The command returns 0 for success, 1 for a failed step and 2 for errors
    such as invalid configuration.
 
@@ -104,12 +104,14 @@ validation, previous-pin diffs and
 
 ## Follow an init run
 
-1. [The init command](rulepack/cli/commands/init.py) builds an
-   [InitPlan](rulepack/init.py). A new layout includes a config and,
-   with `--local-checks`, a placeholder in `lint/rules/`.
-2. The CLI shows the plan and stops on a dry run, no changes or a declined prompt.
-3. `InitPlan.apply` writes the planned files atomically. Selecting packs and
-   locking sources is `rulepack packs add`. Lint is a separate command.
+1. [The init command](rulepack/cli/commands/init.py) picks the Git root, or the
+   current directory outside Git, and calls
+   [init_project](rulepack/init.py).
+2. When a `.rulepack.toml` already applies there, `init_project` writes
+   nothing. Otherwise it writes the config and, with `--local-checks`, a
+   placeholder in `lint/rules/`, skipping files that exist.
+3. The command logs each file it created. Selecting packs, locking them with
+   `rulepack packs lock` and linting are separate steps.
 
 ## Follow an agent hook
 
