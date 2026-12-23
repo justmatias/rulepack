@@ -228,6 +228,17 @@ def test_validate_reports_a_finding_when_ast_grep_is_missing(
     assert "'ast-grep' was not found" in result["findings"][0]
 
 
+@pytest.mark.usefixtures("_fail_process_launch")
+def test_validate_reports_a_finding_when_ast_grep_fails_to_start(
+    lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
+) -> None:
+    exit_code, result = lint_source_packs()
+
+    assert (exit_code, result["ok"]) == (1, False)
+    assert "ast-grep" in result["findings"][0]
+    assert "missing executable" in result["findings"][0]
+
+
 def test_validate_fails_when_severity_off_rule_has_inverted_examples(
     source_work: Path,
     lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
