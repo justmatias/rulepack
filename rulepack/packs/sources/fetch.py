@@ -1,6 +1,5 @@
 import hashlib
 import io
-import os
 import subprocess
 import tarfile
 import tempfile
@@ -10,6 +9,7 @@ from typing import cast
 from rulepack.config import ConfigError, GitSource
 from rulepack.utils import (
     Settings,
+    copy_environment_without,
     limit_timeout,
     locate_cache_root,
     move_into_place,
@@ -52,17 +52,12 @@ def run_git(
 ) -> bytes:
     effective_timeout = limit_timeout(timeout)
     target = f" for {source}" if source is not None else ""
-    environment = {
-        name: value
-        for name, value in os.environ.items()
-        if name not in REPOSITORY_VARIABLES
-    }
     try:
         completed = run_git_process(
             *arguments,
             cwd=cwd,
             timeout=effective_timeout,
-            env=environment,
+            env=copy_environment_without(REPOSITORY_VARIABLES),
             output_to_files=True,
         )
     except subprocess.TimeoutExpired as error:
