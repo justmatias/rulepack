@@ -1,9 +1,12 @@
 import json
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+
+from tests.helpers import run_command
 
 
 @pytest.mark.usefixtures("_write_scan_exclude_config")
@@ -240,3 +243,15 @@ def test_config_command_shows_packs_as_source_slash_pack_when_packs_are_selected
 
     assert completed.returncode == 0, completed.stderr
     assert json.loads(completed.stdout)["settings"]["packs"] == ["team/python-core"]
+
+
+@pytest.mark.usefixtures("_set_cp1252_terminal_encoding", "_select_non_ascii_pack")
+def test_config_escapes_a_pack_name_when_stdout_cannot_encode_it(
+    path_consumer: Path,
+) -> None:
+    completed = run_command(
+        [sys.executable, "-m", "rulepack", "config", "--rules"], path_consumer
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert r"team/\u65e5\u672c" in completed.stdout

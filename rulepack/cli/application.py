@@ -7,6 +7,7 @@ from typer.core import TyperCommand, TyperGroup
 
 from .commands import COMMAND_ADDERS
 from .errors import OPERATIONAL_ERRORS
+from .output import write_output
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +49,7 @@ app = typer.Typer(
 
 def print_version(value: bool) -> None:
     if value:
-        typer.echo(f"rulepack {metadata.version('rulepack')}")
+        write_output(f"rulepack {metadata.version('rulepack')}\n")
         raise typer.Exit()
 
 
