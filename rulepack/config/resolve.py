@@ -40,16 +40,17 @@ def resolve_config(*, start: Path | None = None) -> ResolvedConfig:
     project_config = (
         read_toml_model(config_file, ProjectConfig) if config_file else ProjectConfig()
     )
-    for name, source in project_config.sources.items():
-        if isinstance(source, PathSource):
-            project_config.sources[name] = source.model_copy(
-                update={"path": resolve_path(source.path, root)}
-            )
+    sources = {
+        name: source.model_copy(update={"path": resolve_path(source.path, root)})
+        if isinstance(source, PathSource)
+        else source
+        for name, source in project_config.sources.items()
+    }
 
     return ResolvedConfig(
         root=root,
         git_root=project.git_root,
         file=config_file,
         lock_file=root / LOCK_FILE_NAME,
-        values=project_config,
+        values=project_config.model_copy(update={"sources": sources}),
     )
