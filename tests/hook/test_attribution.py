@@ -6,14 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 from rulepack.engine import Finding
-from rulepack.hook import (
-    STOP_CHAR_BUDGET,
-    FindingsFormatter,
-    ProjectScan,
-    SessionState,
-)
 from rulepack.hook.attribution import ChangedLines, GitChangeCollector
-from rulepack.lint import StepResult
 from tests.conftest import FindingFactory
 from tests.helpers import run_git
 
@@ -240,40 +233,3 @@ def test_collect_changed_lines_is_unavailable_when_git_command_fails(
     ).collect_changed_lines({"a.py"})
 
     assert not changed.available
-
-
-def test_formatter_lists_observed_files_first_when_fallback_findings_are_more_severe(
-    finding_factory: type[FindingFactory], observed_path: str
-) -> None:
-    fallback_finding = finding_factory.build(
-        file="dirty.py", line=1, severity="error", rule="r-dirty", message="Dirty."
-    )
-    observed_finding = finding_factory.build(
-        file=observed_path, line=2, severity="warning", rule="r-edit", message="Edited."
-    )
-    report = FindingsFormatter(
-        char_budget=STOP_CHAR_BUDGET,
-        retrieval_command="rulepack lint --json --changed",
-    ).format([
-        ProjectScan(
-            scan=StepResult(ok=False, findings=[fallback_finding, observed_finding]),
-            priority_files={"src/edited.py"},
-        )
-    ])
-
-    assert len(report.lines) == 2
-    assert report.lines[0].startswith(f"{observed_path} ")
-    assert report.lines[1].startswith("dirty.py ")
-
-
-def test_session_state_keeps_observed_files_when_saved_without_findings(
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "state.json"
-    state = SessionState().with_edited_files({"edited.py"})
-    result = state.reconcile(findings=[], root=tmp_path, scanned_files={"edited.py"})
-    assert not path.exists()
-
-    result.finalize([]).save(path)
-
-    assert SessionState.load(path).edited_files == ["edited.py"]

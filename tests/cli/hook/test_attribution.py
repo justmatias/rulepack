@@ -15,8 +15,8 @@ def test_post_edit_omits_preexisting_finding_when_edit_adds_another(
     result = run_hook(repository=lint_sandbox, event="post-edit", **edit_payload)
 
     assert result.returncode == 2
-    assert "8:1-9:10" in result.stderr
-    assert "3:1-4:10" not in result.stderr
+    assert "target.py:8 " in result.stderr
+    assert "target.py:3 " not in result.stderr
 
 
 @pytest.mark.usefixtures("_write_violating_target")
@@ -29,7 +29,7 @@ def test_post_edit_reports_every_finding_when_file_is_new(
     result = run_hook(repository=lint_sandbox, event="post-edit", **edit_payload)
 
     assert result.returncode == 2
-    assert "3:1-4:10" in result.stderr
+    assert "target.py:3 " in result.stderr
 
 
 @pytest.mark.usefixtures("_append_new_violation")
@@ -62,26 +62,6 @@ def test_lint_changed_reports_earlier_branch_commit_when_hooks_omit_it(
     assert result.returncode == 1
     assert "earlier.py" in result.stdout
     assert "current.py" in result.stdout
-
-
-@pytest.mark.usefixtures("_write_dirty_violation")
-def test_stop_lists_observed_edit_first_when_starting_tree_is_dirty(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    (lint_sandbox / "edited.py").write_text("print('session')\n", encoding="utf-8")
-    post_edit = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        session_id="dirty-tree",
-        tool_input={"file_path": "edited.py"},
-    )
-    assert post_edit.stderr == ""
-
-    result = run_hook(repository=lint_sandbox, event="stop", session_id="dirty-tree")
-
-    assert result.returncode == 2
-    lines = result.stderr.strip().splitlines()
-    assert [line.split(" ", 1)[0] for line in lines] == ["edited.py", "dirty.py"]
 
 
 @pytest.mark.usefixtures("_write_uncommitted_print")

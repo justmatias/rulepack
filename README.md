@@ -167,12 +167,11 @@ $ echo $?
 ```
 
 <details>
-<summary>What an agent sees after editing (<code>rulepack hook post-edit --notes</code>)</summary>
+<summary>What an agent sees after editing (<code>rulepack hook post-edit</code>)</summary>
 
 ```console
-$ rulepack hook post-edit --notes
-app.py no-print: Use logging instead of print. Line 2.
-no-print note: Replace print() with logger.info() or logger.debug().
+$ rulepack hook post-edit
+app.py:2 no-print: Use logging instead of print.
 $ echo $?
 2
 ```

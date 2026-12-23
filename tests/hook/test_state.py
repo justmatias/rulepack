@@ -219,6 +219,29 @@ def test_save_session_state_persists_and_unlinks_when_empty(
     assert not state_path.exists()
 
 
+def test_load_session_state_keeps_history_when_file_has_edited_files(
+    tmp_path: Path,
+) -> None:
+    state_path = tmp_path / "state.json"
+    state_path.write_text(
+        '{"files":{"a.py":{"key:1":1}},"edited_files":["a.py"]}', encoding="utf-8"
+    )
+
+    assert SessionState.load(state_path).files == {"a.py": {"key:1": 1}}
+
+
+def test_finalize_keeps_delivered_findings_when_one_of_their_rule_is_omitted(
+    scan_session: Callable[..., ReconciledFindings], base_finding: Finding
+) -> None:
+    second = base_finding.model_copy(update={"line": 2})
+    first = scan_session(findings=[base_finding, second], omitted=[second])
+    assert first.new_findings == [base_finding, second]
+
+    later = scan_session(findings=[base_finding, second])
+
+    assert later.new_findings == [second]
+
+
 def test_prune_session_states_keeps_newest_when_limit_exceeded(
     tmp_path: Path, stale_state_files: list[Path]
 ) -> None:

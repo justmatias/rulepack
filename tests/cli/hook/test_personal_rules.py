@@ -22,10 +22,7 @@ def test_hook_reports_personal_rule_when_user_rules_exist(
     )
 
     assert result.returncode == 2
-    assert (
-        "target.py personal-error: Personal rule finding. Lines 3:1-4:10."
-        in result.stderr
-    )
+    assert "target.py:3 personal-error: Personal rule finding" in result.stderr
 
 
 @pytest.mark.usefixtures("_write_violating_target", "_write_conflicting_personal_rule")
@@ -35,7 +32,7 @@ def test_hook_uses_project_rule_when_personal_rule_shares_id(
     result = run_post_edit()
 
     assert result.returncode == 2
-    assert "target.py sample-error: Sample error check" in result.stderr
+    assert "target.py:3 sample-error: Sample error check" in result.stderr
     assert "Personal rule finding" not in result.stderr
 
 

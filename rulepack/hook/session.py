@@ -40,20 +40,13 @@ class HookSession(ProjectScan):
     deadline: float = Field(
         description="Monotonic deadline for acquiring the session lock."
     )
-    record_edited: bool = Field(
-        default=False,
-        description="Record scanned files as observed post-edit files for this session.",
-    )
 
     @property
     def path(self) -> Path:
         return find_session_state_path(root=self.root, session=self.session)
 
     def prepare(self) -> PreparedDelivery:
-        state = SessionState.load(self.path)
-        if self.record_edited:
-            state = state.with_edited_files(self.scan.files)
-        result = state.reconcile(
+        result = SessionState.load(self.path).reconcile(
             findings=self.scan.findings,
             root=self.root,
             scanned_files=self.scan.files,
@@ -62,7 +55,6 @@ class HookSession(ProjectScan):
         return PreparedDelivery(
             project=self.project,
             scan=StepResult(ok=not result.new_findings, findings=result.new_findings),
-            priority_files=set(result.edited_files),
             state_path=self.path,
             reconciled=result,
         )

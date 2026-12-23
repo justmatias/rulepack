@@ -58,7 +58,8 @@ def test_post_edit_suppresses_repeats_when_lines_shift_or_occurrences_repeat(
 ) -> None:
     first = run_session_post_edit(session_id="lines")
     assert first.returncode == 2
-    assert "Lines 1-2." in first.stderr
+    assert "target.py:1 " in first.stderr
+    assert "target.py:2 " in first.stderr
 
     two_warning_target.write_text("\n\n\nprint(1)\nprint(2)\n", encoding="utf-8")
     shifted = run_session_post_edit(session_id="lines")

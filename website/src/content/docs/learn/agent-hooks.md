@@ -16,7 +16,7 @@ An **agent hook** runs rulepack inside a coding agent's lifecycle so the agent f
 
 Engine errors and findings with unrecognized severities are always reported. Pass `--min-severity hint` to include `info` and `hint` findings.
 
-Output is grouped by project, file, rule, and message, and bounded to 600 characters for `post-edit` and 1600 characters for `stop`. When findings are omitted for space, the report prints the exact `rulepack lint --json` command to retrieve full details.
+Each finding is one line, `path:line rule: message`, after any engine errors and ordered by severity, path and line. The report is bounded to 600 characters for `post-edit` and 1600 characters for `stop`. It stops at the first line that does not fit and ends with how many lines it left out and the exact `rulepack lint --json` command that retrieves full details.
 
 ## Session attribution
 
@@ -32,7 +32,7 @@ Standalone [`rulepack lint`](/reference/#rulepack-lint), pre-commit, and CI do n
 <summary>Aside: Attribution limits and session history details</summary>
 
 - Lines committed during the session count as earlier commits and drop out of hook reports.
-- Attribution compares against `HEAD`, so lines already uncommitted when the session started are included (prioritized after files observed by `post-edit`).
+- Attribution compares against `HEAD`, so lines already uncommitted when the session started are included.
 - A renamed file counts as a new file.
 - An edit that causes a finding on an untouched line (such as an unused import after a deletion) is omitted by hooks, though `rulepack lint` still reports it.
 - Outside Git, before the first commit, or on Git timeout, attribution falls back to all findings in the scanned files.

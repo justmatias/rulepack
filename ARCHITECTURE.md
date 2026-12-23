@@ -132,8 +132,8 @@ validation, previous-pin diffs and
    using [history matching](rulepack/hook/state.py) and [severity policy](rulepack/hook/policy.py).
    The lock and histories live in the user's cache folder, never in the shared
    temp directory, where one account's lock would block another's.
-4. [FindingsFormatter.format](rulepack/hook/format.py) fits errors, grouped
-   locations and optional notes into one report. Each prepared delivery uses
+4. [FindingsFormatter.format](rulepack/hook/format.py) fits one line per error
+   and finding into the report. Each prepared delivery uses
    the omitted occurrences to exclude unseen findings before saving history
    atomically under the lock. The CLI hands the lines to the adapter's `write`.
 
