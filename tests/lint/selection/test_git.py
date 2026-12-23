@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.lint.selection import ChangedFilesError, list_changed_files
+from rulepack.lint import LintError
+from rulepack.lint.selection import list_changed_files
 from rulepack.utils import apply_deadline
 from tests.helpers import list_relative_names, point_origin_head_at, run_git
 
@@ -47,7 +48,7 @@ def test_lists_new_name_when_file_was_renamed(
 
 
 def test_fails_when_explicit_base_ref_is_missing(feature_repository: Path) -> None:
-    with pytest.raises(ChangedFilesError, match="does not exist"):
+    with pytest.raises(LintError, match="does not exist"):
         list_changed_files(root=feature_repository, base_ref="origin/missing")
 
 
@@ -75,7 +76,7 @@ def test_falls_back_to_local_branch_when_default_base_ref_is_missing(
 
 
 def test_fails_when_the_folder_is_not_a_git_repository(tmp_path: Path) -> None:
-    with pytest.raises(ChangedFilesError, match=r"git diff .* failed"):
+    with pytest.raises(LintError, match=r"git diff .* failed"):
         list_changed_files(root=tmp_path)
 
 
@@ -83,7 +84,7 @@ def test_fails_when_the_folder_is_not_a_git_repository(tmp_path: Path) -> None:
 def test_fails_when_explicit_base_ref_has_no_merge_base(
     feature_repository: Path,
 ) -> None:
-    with pytest.raises(ChangedFilesError, match="no merge base between 'main'"):
+    with pytest.raises(LintError, match="no merge base between 'main'"):
         list_changed_files(root=feature_repository, base_ref="main")
 
 
