@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from typing import cast
 
-from rulepack.config import ConfigError
+from rulepack.config import ConfigError, GitSource
 from rulepack.utils import (
     Settings,
     limit_timeout,
@@ -14,6 +14,8 @@ from rulepack.utils import (
     move_into_place,
     run_git_process,
 )
+
+from .lock import LockEntry
 
 
 def locate_cache_directory(url: str) -> Path:
@@ -86,6 +88,13 @@ def read_commit_id(clone: Path, ref: str) -> str:
         )
         .decode()
         .strip()
+    )
+
+
+def pin_source(clone: Path, source: GitSource) -> LockEntry:
+    """The lock entry for the commit `source.ref` names in `clone`."""
+    return LockEntry(
+        git=source.git, ref=source.ref, commit=read_commit_id(clone, source.ref)
     )
 
 

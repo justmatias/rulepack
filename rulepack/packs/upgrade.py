@@ -14,7 +14,7 @@ from .sources import (
     LockEntry,
     fetch_clone,
     list_ref_names,
-    read_commit_id,
+    pin_source,
     read_lock,
     write_lock,
 )
@@ -75,11 +75,7 @@ def plan_upgrade(
         tags = list_refs(clone, "refs/tags")
         # git prefers a tag over a branch of the same name.
         if source.ref in list_refs(clone, "refs/heads") - tags:
-            updates[name] = LockEntry(
-                git=source.git,
-                ref=source.ref,
-                commit=read_commit_id(clone, source.ref),
-            )
+            updates[name] = pin_source(clone, source)
             continue
         current = parse_version(source.ref)
         if current is None:
@@ -90,11 +86,7 @@ def plan_upgrade(
         if newest != source.ref:
             moved_refs[name] = newest
         if name not in previous.sources or not previous.sources[name].matches(upgraded):
-            updates[name] = LockEntry(
-                git=upgraded.git,
-                ref=upgraded.ref,
-                commit=read_commit_id(clone, newest),
-            )
+            updates[name] = pin_source(clone, upgraded)
     return UpgradePlan(
         config=config.model_copy(
             update={"values": config.values.model_copy(update={"sources": sources})}
