@@ -104,6 +104,14 @@ def _fail_process_launch(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
+def _patch_rename_to_fail(monkeypatch: pytest.MonkeyPatch) -> None:
+    def deny(_pending: Path, _destination: Path) -> Path:
+        raise PermissionError("rename denied")
+
+    monkeypatch.setattr(Path, "replace", deny)
+
+
+@pytest.fixture
 def _hide_ast_grep(monkeypatch: pytest.MonkeyPatch) -> None:
     def raise_not_found(name: str) -> str:
         raise ToolNotFoundError(f"'{name}' was not found")

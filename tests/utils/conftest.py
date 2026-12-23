@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -13,3 +14,19 @@ def pending(tmp_path: Path) -> Path:
 @pytest.fixture(params=[False, True], ids=["pipes", "files"])
 def output_to_files(request: pytest.FixtureRequest) -> bool:
     return request.param
+
+
+@pytest.fixture
+def _fail_replace_onto_existing_target(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(Path, "replace", Mock(side_effect=OSError("already exists")))
+
+
+@pytest.fixture
+def _hide_git_directories(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Report every `.git` as missing: the temporary folder may sit in a checkout."""
+    exists = Path.exists
+
+    def exists_unless_git(path: Path) -> bool:
+        return path.name != ".git" and exists(path)
+
+    monkeypatch.setattr(Path, "exists", exists_unless_git)
