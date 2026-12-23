@@ -170,10 +170,14 @@ Cursor 3.34.23 reads.
 
 ## Tests and compatibility
 
-Mirror the owning package under [tests](tests/). Test a verdict in
-[tests/lint](tests/lint/), argument handling in [tests/cli](tests/cli/) and
-installed behavior in [tests/wheel](tests/wheel/). Check the package fixtures
-and [shared fixtures](tests/conftest.py) before adding setup.
+Mirror the owning package under [tests](tests/). Put each rule's edge cases
+in its owning package (for example, verdicts in [tests/lint](tests/lint/) and
+pack catalog or lock checks in [tests/packs](tests/packs/)). Keep CLI tests in
+[tests/cli](tests/cli/) for command arguments, output, exit codes and a few
+end-to-end flows, and put installed behavior in [tests/wheel](tests/wheel/).
+`run_rulepack` and `scan` live in [tests/cli/conftest.py](tests/cli/conftest.py),
+so those CLI helpers are only available to tests under `tests/cli/`. Check the package
+fixtures and [shared fixtures](tests/conftest.py) before adding setup.
 
 Consumers depend on command names, flags, exit codes, output formats and
 the files they commit, including project TOML, pack manifests and locks.

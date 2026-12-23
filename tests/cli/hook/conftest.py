@@ -11,8 +11,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.hook.state import SESSION_LOCK_NAME, locate_state_directory
-from tests.cli.helpers import write_user_rule
-from tests.helpers import run_git
+from tests.helpers import run_git, write_user_rule
 
 from .helpers import (
     BROKEN_CLAUDE_HOOKS,
@@ -30,10 +29,8 @@ from .helpers import (
 
 
 @pytest.fixture
-def _write_conflicting_personal_rule(user_home: Path, lint_sandbox: Path) -> None:
-    write_user_rule(
-        user_home=user_home, lint_sandbox=lint_sandbox, rule_id="sample-error"
-    )
+def _write_conflicting_personal_rule(user_home: Path) -> None:
+    write_user_rule(user_home=user_home, rule_id="sample-error")
 
 
 @pytest.fixture(params=["post-edit", "stop"])

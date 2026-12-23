@@ -11,90 +11,16 @@ import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.pytest_plugin import register_fixture
 
-from rulepack.packs import LockEntry
-from rulepack.utils import Settings
-from tests.helpers import publish_source, read_head_commit, run_git
+from rulepack.config import PackReference
+from rulepack.packs import LockEntry, Pack
+from rulepack.sgconfig import RuleDocument
 
-from .helpers import (
-    StalledGitScripts,
-    append_git_sources,
-    read_pin,
-)
+from .helpers import StalledGitScripts
 
 
 @register_fixture
 class LockEntryFactory(ModelFactory[LockEntry]):
     ref = "main"
-
-
-@pytest.fixture
-def publish_tag(
-    *,
-    tmp_path: Path,
-    source_work: Path,
-    source_url: str,  # pylint: disable=unused-argument  # the remote exists first
-) -> Callable[[str], str]:
-    """Publish a new source commit under a tag; return the commit."""
-
-    def publish(tag: str) -> str:
-        (source_work / "notes.md").write_text(f"{tag}\n", encoding="utf-8")
-        publish_source(source_work, tmp_path / "source.git")
-        run_git(source_work, "tag", tag)
-        run_git(source_work, "push", "--quiet", "origin", tag)
-        return read_head_commit(source_work)
-
-    return publish
-
-
-@pytest.fixture
-def lock_at_ref(
-    consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> Callable[[str], None]:
-    """Point the consumer's source at a ref and lock it."""
-
-    def lock(ref: str) -> None:
-        config = consumer / ".rulepack.toml"
-        config.write_text(
-            config.read_text(encoding="utf-8").replace(
-                'ref = "main"', f'ref = "{ref}"'
-            ),
-            encoding="utf-8",
-        )
-        completed = run_rulepack("packs", "lock", working_directory=consumer)
-        assert completed.returncode == 0, completed.stderr
-
-    return lock
-
-
-@pytest.fixture
-def upgrade(
-    consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> Callable[..., subprocess.CompletedProcess[str]]:
-    def run(*arguments: str) -> subprocess.CompletedProcess[str]:
-        return run_rulepack("packs", "upgrade", *arguments, working_directory=consumer)
-
-    return run
-
-
-@pytest.fixture
-def _lock_shared_sources(
-    *,
-    consumer: Path,
-    source_url: str,
-    source_work: Path,
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-) -> None:
-    old = publish_tag("v1.0.0")
-    append_git_sources(
-        consumer=consumer,
-        url=source_url,
-        refs={"release": "v1.0.0", "untouched": "v1.0.0"},
-    )
-    lock_at_ref("main")
-    assert read_pin(consumer)["commit"] == old
-    assert read_pin(consumer, "release")["commit"] == old
-    run_git(source_work, "push", "origin", f"{old}:refs/heads/v2.0.0")
 
 
 @pytest.fixture
@@ -120,29 +46,39 @@ def _set_git_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def install_stalled_git(
-    monkeypatch: pytest.MonkeyPatch,
-) -> Callable[[], list[float]]:
-    """Replace timed `git` calls with a synchronous fake that raises TimeoutExpired."""
+def team_pack() -> Pack:
+    return Pack(
+        reference=PackReference(source="team", name="python-core"),
+        checks={
+            "sample-error": RuleDocument(id="sample-error", body={"id": "sample-error"})
+        },
+        commit=None,
+    )
 
-    def install() -> list[float]:
-        timeouts: list[float] = []
-        real_run = subprocess.run
 
-        def run_with_fake(
-            command: list[str], *args: Any, check: bool = False, **kwargs: Any
-        ) -> subprocess.CompletedProcess[bytes]:
-            timeout = kwargs.get("timeout")
-            if command[:1] == ["git"] and isinstance(timeout, float):
-                timeouts.append(timeout)
-                raise subprocess.TimeoutExpired(command, timeout)
-            return real_run(command, *args, check=check, **kwargs)
+@pytest.fixture
+def rewrite_path_config(path_consumer: Path) -> Callable[..., None]:
+    def rewrite(*, old: str, new: str, append: str = "") -> None:
+        config = path_consumer / ".rulepack.toml"
+        config.write_text(
+            config.read_text(encoding="utf-8").replace(old, new) + append,
+            encoding="utf-8",
+        )
 
-        monkeypatch.setattr(subprocess, "run", run_with_fake)
-        monkeypatch.setattr(Settings, "RULEPACK_GIT_TIMEOUT", 0.05)
-        return timeouts
+    return rewrite
 
-    return install
+
+@pytest.fixture(params=["[]", '["team/*"]'], ids=["empty", "wildcard"])
+def empty_pack_selection(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture(
+    params=['disable = ["missing"]', 'severity = { missing = "warning" }'],
+    ids=["disable", "severity"],
+)
+def unknown_check_override(request: pytest.FixtureRequest) -> str:
+    return request.param
 
 
 @pytest.fixture
