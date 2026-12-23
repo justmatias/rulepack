@@ -6,6 +6,7 @@ from typing import Annotated
 import typer
 
 from rulepack.cli.errors import OPERATIONAL_ERRORS
+from rulepack.cli.output import write_output
 from rulepack.cli.report import JsonOutput, report_results
 from rulepack.config import find_user_rules, resolve_config
 from rulepack.lint import (
@@ -94,7 +95,7 @@ def scan(
         user_rules = find_user_rules() if personal_rules else None
         result = run_lint_scan(run, user_rules=user_rules)
         if result.report:
-            write_to_stream(sys.stdout, result.report.stdout)
+            write_output(result.report.stdout)
             write_to_stream(sys.stderr, result.report.stderr)
     except OPERATIONAL_ERRORS as error:
         logger.error("rulepack lint: %s", error)

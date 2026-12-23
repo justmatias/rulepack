@@ -1,9 +1,9 @@
 import json
-import sys
 from typing import Annotated
 
 import typer
 
+from rulepack.cli.output import write_json_output, write_output
 from rulepack.config import describe_config, resolve_config
 from rulepack.rules import describe_rules
 
@@ -25,7 +25,7 @@ def describe(*, rules: Rules = False, json_output: JsonOutput = False) -> None:
         payload = description.model_dump()
         if described_rules is not None:
             payload["rules"] = [rule.model_dump() for rule in described_rules]
-        sys.stdout.write(json.dumps(payload, indent=2) + "\n")
+        write_json_output(payload, indent=2)
         return
     lines = [
         f"# file: {description.file or 'none (built-in defaults)'}",
@@ -41,4 +41,4 @@ def describe(*, rules: Rules = False, json_output: JsonOutput = False) -> None:
             lines.append(f"{rule.id} [{origin}]  {rule.reason or rule.severity}")
         if not described_rules:
             lines.append("(none)")
-    sys.stdout.write("\n".join(lines) + "\n")
+    write_output("\n".join(lines) + "\n")

@@ -547,6 +547,16 @@ def _write_claude_hooks(
     write_hook_file(claude_settings_path, make_claude_hooks())
 
 
+@pytest.fixture
+def _write_non_ascii_hook(
+    claude_settings_path: Path, write_hook_file: Callable[[Path, object], None]
+) -> None:
+    write_hook_file(
+        claude_settings_path,
+        make_claude_hooks(post_edit="rulepack hook post-edit 日本"),
+    )
+
+
 @pytest.fixture(
     params=list(BROKEN_CLAUDE_HOOKS.values()), ids=list(BROKEN_CLAUDE_HOOKS)
 )

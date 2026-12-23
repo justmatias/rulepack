@@ -1,8 +1,11 @@
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+
+from tests.helpers import run_command
 
 from .helpers import HookFileCase
 
@@ -111,3 +114,17 @@ def test_doctor_fails_when_project_config_is_invalid(
 
     assert result.returncode == 1
     assert "FAIL  project: " in result.stdout
+
+
+@pytest.mark.usefixtures(
+    "_set_cp1252_terminal_encoding", "_write_empty_config", "_write_non_ascii_hook"
+)
+def test_doctor_escapes_a_hook_command_when_stdout_cannot_encode_it(
+    git_repository: Path,
+) -> None:
+    completed = run_command(
+        [sys.executable, "-m", "rulepack", "hook", "doctor"], git_repository
+    )
+
+    assert "Traceback" not in completed.stderr
+    assert r"rulepack hook post-edit \u65e5\u672c" in completed.stdout
