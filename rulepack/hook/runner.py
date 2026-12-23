@@ -120,16 +120,16 @@ class HookRunner(BaseModel):
             )
             run = LintRun(config=config, selection=selection, output=OutputFormat.JSON)
             result = run_lint_scan(run, user_rules=find_user_rules())
-        scan = result.step
-        scanned_files = {
-            normalize_file_key(path, root=config.root)
-            for path in result.selection.files or []
-        }
-        can_process_scan = not scan.skipped and not scan.has_engine_error()
-        if can_process_scan and scan.findings:
-            collector = GitChangeCollector(root=config.root, deadline=deadline)
-            changed = collector.collect_changed_lines(scanned_files)
-            scan = changed.keep_attributable(scan, root=config.root)
+            scan = result.step
+            scanned_files = {
+                normalize_file_key(path, root=config.root)
+                for path in result.selection.files or []
+            }
+            can_process_scan = not scan.skipped and not scan.has_engine_error()
+            if can_process_scan and scan.findings:
+                collector = GitChangeCollector(root=config.root)
+                changed = collector.collect_changed_lines(scanned_files)
+                scan = changed.keep_attributable(scan, root=config.root)
         if not can_process_scan or not session.strip():
             return ProjectScan(scan=filter_scan_result(scan, min_severity=min_severity))
         return HookSession(

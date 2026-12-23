@@ -1,10 +1,12 @@
 import math
 import subprocess
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
 from rulepack.hook import HookInput, HookRunner
+from rulepack.hook.runner import HOOK_TIMEOUT
 
 
 def test_lint_does_not_start_when_the_time_budget_is_already_spent(
@@ -45,3 +47,23 @@ def test_post_edit_reports_nothing_when_no_rule_applies_to_the_edited_file(
     )
 
     assert not post_edit_runner.report(list(post_edit_runner.scan(request)))
+
+
+@pytest.mark.usefixtures("_spy_on_subprocess", "_freeze_deadline_clock")
+def test_post_edit_caps_attribution_when_an_edited_file_has_a_finding(
+    *, lint_sandbox: Path, frozen_hook_runner: HookRunner, subprocess_spy: Mock
+) -> None:
+    target = lint_sandbox / "target.py"
+    target.write_text("try:\n    pass\nexcept:\n    pass\n", encoding="utf-8")
+    request = HookInput(
+        directory=lint_sandbox, paths=[target], session_id="", continuation=False
+    )
+
+    list(frozen_hook_runner.scan(request))
+
+    [timeout] = [
+        call.kwargs["timeout"]
+        for call in subprocess_spy.call_args_list
+        if "-U0" in call.args[0]
+    ]
+    assert timeout == HOOK_TIMEOUT
