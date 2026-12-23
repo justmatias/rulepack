@@ -644,8 +644,8 @@ const footerColumns = [
       }
       syncThemeIcons();
       themeToggle?.addEventListener('click', () => {
-        const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
         const applyTheme = () => {
+          const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
           document.documentElement.dataset.theme = next;
           localStorage.setItem('starlight-theme', next);
           syncThemeIcons();
@@ -654,20 +654,16 @@ const footerColumns = [
           applyTheme();
           return;
         }
-        // The new theme spreads in a circle from the toggle button.
+        // home.css spreads the new theme from the toggle button to the farthest corner.
         const button = themeToggle.getBoundingClientRect();
         const x = button.left + button.width / 2;
         const y = button.top + button.height / 2;
-        const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-        document.startViewTransition(applyTheme).ready.then(
-          () => {
-            document.documentElement.animate(
-              { clipPath: [`circle(0 at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-              { duration: 480, easing: 'ease-in-out', pseudoElement: '::view-transition-new(root)' }
-            );
-          },
-          () => {} // A second click skips the running transition.
-        );
+        const farthestCorner = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+        const rootStyle = document.documentElement.style;
+        rootStyle.setProperty('--theme-origin', `${x}px ${y}px`);
+        rootStyle.setProperty('--theme-reach', `${farthestCorner}px`);
+        // A second click skips the running transition, which rejects this promise.
+        document.startViewTransition(applyTheme).ready.catch(() => {});
       });
 
       // Copy install command
