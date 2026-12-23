@@ -211,6 +211,32 @@ def test_validate_uses_explicit_sgconfig_when_present(
     assert "sample-error" in result["findings"][0]
 
 
+def test_validate_reports_a_finding_when_ast_grep_cannot_run_the_tests(
+    source_work: Path,
+    lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
+) -> None:
+    (source_work / "lint" / "sgconfig.yml").write_text(
+        "ruleDirs: [rules]\n"
+        "testConfigs:\n  - testDir: rule-tests\n  - testDir: missing-tests\n",
+        encoding="utf-8",
+    )
+
+    exit_code, result = lint_source_packs()
+
+    assert (exit_code, result["ok"]) == (1, False)
+    assert "missing-tests" in result["findings"][0]
+
+
+@pytest.mark.usefixtures("_hide_ast_grep")
+def test_validate_reports_a_finding_when_ast_grep_is_missing(
+    lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
+) -> None:
+    exit_code, result = lint_source_packs()
+
+    assert (exit_code, result["ok"]) == (1, False)
+    assert "'ast-grep' was not found" in result["findings"][0]
+
+
 def test_validate_fails_when_severity_off_rule_has_inverted_examples(
     source_work: Path,
     lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],

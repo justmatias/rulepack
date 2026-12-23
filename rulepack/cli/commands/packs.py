@@ -6,7 +6,8 @@ from typing import Annotated
 import typer
 
 from rulepack.cli.report import JsonOutput, report_results
-from rulepack.config import ConfigError, resolve_config
+from rulepack.config import resolve_config
+from rulepack.errors import OperationalError
 from rulepack.lint import OutputFormat, StepResult
 from rulepack.packs import (
     SourceDescription,
@@ -63,7 +64,7 @@ def validate(*, json_output: JsonOutput = False) -> None:
     config = resolve_config()
     try:
         errors = check_source_packs(config.root)
-    except ConfigError as error:
+    except OperationalError as error:
         errors = [str(error)]
     for message in errors:
         logger.error("%s", message)

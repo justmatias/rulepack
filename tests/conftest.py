@@ -13,7 +13,7 @@ from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.pytest_plugin import register_fixture
 
 from rulepack import cli
-from rulepack.engine import Finding
+from rulepack.engine import Finding, ToolNotFoundError
 from tests.packs import UnbuildablePack
 
 from .helpers import (
@@ -101,6 +101,14 @@ def _fail_git_launch(monkeypatch: pytest.MonkeyPatch) -> None:
         raise FileNotFoundError("missing executable")
 
     monkeypatch.setattr(subprocess, "run", raise_missing_executable)
+
+
+@pytest.fixture
+def _hide_ast_grep(monkeypatch: pytest.MonkeyPatch) -> None:
+    def raise_not_found(name: str) -> str:
+        raise ToolNotFoundError(f"'{name}' was not found")
+
+    monkeypatch.setattr("rulepack.engine.rule_tests.find_tool", raise_not_found)
 
 
 @pytest.fixture

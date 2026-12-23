@@ -4,7 +4,7 @@ from collections.abc import Generator
 from pathlib import Path
 
 from rulepack.config import ResolvedConfig
-from rulepack.engine import RuleTestResult, run_rule_tests
+from rulepack.engine import RuleTestResult, ToolNotFoundError, run_rule_tests
 from rulepack.lint import LintError, StepResult
 from rulepack.sgconfig import ChecksRoot, Sgconfig, list_rule_yaml, load_checks_root
 
@@ -51,7 +51,10 @@ def run_checks_rule_tests(*, checks_root: ChecksRoot, root: Path) -> StepResult:
     if sgconfig is None or not has_configured_test_cases(sgconfig):
         return StepResult(ok=True, skipped="no local rule tests found")
     with open_checks_sgconfig(checks_root.sgconfig_path, sgconfig) as sgconfig_path:
-        result = run_rule_tests(sgconfig=sgconfig_path, root=root)
+        try:
+            result = run_rule_tests(sgconfig=sgconfig_path, root=root)
+        except ToolNotFoundError as error:
+            raise LintError(str(error)) from error
     if result.returncode == 0:
         return StepResult(ok=True)
     diagnostics = collect_rule_test_diagnostics(result)

@@ -90,6 +90,19 @@ def test_rulepack_test_exits_two_when_configured_test_dir_is_missing(
     assert "rulepack test:" in completed.stderr
 
 
+@pytest.mark.usefixtures("_hide_ast_grep")
+def test_rulepack_test_exits_two_when_ast_grep_is_missing(
+    tmp_path: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    write_local_rule_and_nested_test(tmp_path)
+
+    completed = run_rulepack("test", working_directory=tmp_path)
+
+    assert completed.returncode == 2
+    assert "'ast-grep' was not found" in completed.stderr
+
+
 def test_rulepack_test_exits_two_when_test_yaml_is_malformed(
     tmp_path: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -130,3 +143,4 @@ def test_consumer_hook_passes_when_dependency_rule_tests_fail(
     completed = run_rulepack("hook", "post-edit", working_directory=path_consumer)
 
     assert completed.returncode == 0, completed.stderr
+    assert completed.stderr == ""
