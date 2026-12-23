@@ -2,12 +2,8 @@ import os
 import subprocess
 from pathlib import Path
 
-from rulepack.errors import OperationalError
+from rulepack.lint.models import LintError
 from rulepack.utils import run_git_process
-
-
-class ChangedFilesError(OperationalError):
-    pass
 
 
 def run_git(
@@ -16,16 +12,14 @@ def run_git(
     try:
         return run_git_process(*arguments, cwd=root, stdin=stdin)
     except OSError as error:
-        raise ChangedFilesError(
-            f"failed to run git {' '.join(arguments)}: {error}"
-        ) from error
+        raise LintError(f"failed to run git {' '.join(arguments)}: {error}") from error
 
 
 def read_git_output(root: Path, *arguments: str) -> bytes:
     completed = run_git(root, *arguments)
     if completed.returncode != 0:
         message = completed.stderr.decode("utf-8", errors="replace").strip()
-        raise ChangedFilesError(f"git {' '.join(arguments)} failed: {message}")
+        raise LintError(f"git {' '.join(arguments)} failed: {message}")
     return completed.stdout
 
 
@@ -70,7 +64,7 @@ def resolve_base_ref(*, root: Path, explicit: str | None) -> str | None:
     if explicit is None:
         return find_default_base_ref(root)
     if not ref_exists(root, explicit):
-        raise ChangedFilesError(
+        raise LintError(
             f"base ref '{explicit}' does not exist. Fetch it first "
             "(CI: actions/checkout with fetch-depth: 0)."
         )
@@ -83,7 +77,7 @@ def resolve_diff_base(*, root: Path, base_ref: str | None, explicit: bool) -> st
         if merge_base.returncode == 0:
             return merge_base.stdout.decode("ascii").strip()
         if explicit:
-            raise ChangedFilesError(
+            raise LintError(
                 f"no merge base between '{base_ref}' and HEAD (shallow clone?)."
             )
     return "HEAD" if ref_exists(root, "HEAD") else "--cached"
