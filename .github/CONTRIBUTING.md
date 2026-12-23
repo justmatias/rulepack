@@ -53,7 +53,8 @@ lines scanned in `rulepack/` are duplicated. To run it locally, run
 Ruff checks cyclomatic complexity (maximum 10) and suggests simplifications
 with its Refurb rules. Pylint also checks complexity. When Python files,
 `pyproject.toml` or `uv.lock` change, pre-commit runs deptry across the project
-to check imports against declared dependencies.
+to check imports against declared dependencies. When tests or dependencies
+change, it also fails on pytest fixtures that nothing uses.
 
 ## Documentation
 

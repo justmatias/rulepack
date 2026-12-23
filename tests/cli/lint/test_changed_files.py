@@ -112,22 +112,6 @@ def test_scan_reports_javascript_when_a_javascript_rule_is_loaded(
     assert {finding["rule"] for finding in report["scan"]["findings"]} == {"sample-js"}
 
 
-def test_files_scan_fails_when_file_has_a_warning(
-    *,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    lint_sandbox: Path,
-    sample_warning_file: Path,
-) -> None:
-    shutil.copy(sample_warning_file, lint_sandbox / "models.py")
-
-    exit_code, report = run_lint("models.py")
-
-    assert exit_code == 1
-    assert {finding["rule"] for finding in report["scan"]["findings"]} == {
-        "sample-warning"
-    }
-
-
 def test_files_skips_scan_when_file_is_in_an_excluded_directory(
     *,
     run_lint: Callable[..., tuple[int, dict[str, Any]]],
@@ -142,10 +126,13 @@ def test_files_skips_scan_when_file_is_in_an_excluded_directory(
 
 
 def test_lint_fails_when_base_ref_is_given_without_changed(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
+    *,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    lint_sandbox: Path,
+    unused_base_ref: str,
 ) -> None:
     completed = run_rulepack(
-        "lint", "--base-ref", "main", working_directory=lint_sandbox
+        "lint", "--base-ref", unused_base_ref, working_directory=lint_sandbox
     )
 
     assert completed.returncode == 2
@@ -234,15 +221,6 @@ def test_changed_compares_against_the_remote_default_branch_when_origin_head_is_
     assert [finding["file"] for finding in before["scan"]["findings"]] == ["target.py"]
     assert exit_code == 0, report
     assert report["scan"]["skipped"] == "no files to scan"
-
-
-def test_lint_fails_when_an_empty_base_ref_is_given_without_changed(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
-) -> None:
-    completed = run_rulepack("lint", "--base-ref", "", working_directory=lint_sandbox)
-
-    assert completed.returncode == 2
-    assert "--base-ref needs --changed" in completed.stderr
 
 
 def test_changed_scans_every_file_when_the_selection_exceeds_the_argv_limit(

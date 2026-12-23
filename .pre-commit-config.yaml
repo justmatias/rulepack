@@ -116,6 +116,12 @@ repos:
         language: system
         pass_filenames: false
         files: ^(.*\.pyi?|pyproject\.toml|uv\.lock)$
+      - id: dead-fixtures
+        name: Fail on unused pytest fixtures
+        entry: uv run --locked pytest --dead-fixtures
+        language: system
+        pass_filenames: false
+        files: ^(tests/.*\.py|pyproject\.toml|uv\.lock)$
       - id: import-linter
         name: Check package import boundaries
         entry: uv run --locked lint-imports

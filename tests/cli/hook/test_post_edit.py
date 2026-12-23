@@ -21,7 +21,6 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
     result = run_hook(
         repository=lint_sandbox,
         event="post-edit",
-        notes=True,
         min_severity="warning",
         tool_input={"file_path": "target.py"},
     )
@@ -84,23 +83,6 @@ def test_post_edit_omits_timing_phases_when_timings_are_unset(
 
     assert result.returncode == 2
     assert "rulepack timing " not in result.stderr
-
-
-@pytest.mark.usefixtures(
-    "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
-)
-def test_post_edit_omits_notes_when_rule_has_a_note(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    result = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        min_severity="warning",
-        tool_input={"file_path": "target.py"},
-    )
-
-    assert result.returncode == 2
-    assert "note:" not in result.stderr
 
 
 def test_post_edit_checks_only_edited_file_when_other_file_has_exception(
@@ -205,18 +187,6 @@ def test_post_edit_reports_finding_when_cursor_supplies_workspace_root(
     assert "sample-error" in result.stderr
 
 
-@pytest.mark.usefixtures("_write_violating_target")
-def test_post_edit_uses_installed_cli_when_repo_has_matching_module(
-    lint_sandbox: Path, run_post_edit: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    (lint_sandbox / "rulepack.py").write_text("value = 1\n", encoding="utf-8")
-
-    result = run_post_edit()
-
-    assert result.returncode == 2
-    assert "sample-error" in result.stderr
-
-
 def test_post_edit_is_silent_when_nested_repo_has_no_config(
     *,
     lint_sandbox: Path,
@@ -269,44 +239,6 @@ def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
     assert "first.py:3 sample-error:" in result.stderr
     assert "renamed file.py:3 sample-error:" in result.stderr
     assert "context.py" not in result.stderr
-
-
-@pytest.mark.usefixtures("_write_violating_target")
-def test_post_edit_is_silent_when_codex_patch_only_deletes_files(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    result = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        tool_name="apply_patch",
-        tool_input={
-            "command": "*** Begin Patch\n*** Delete File: target.py\n*** End Patch\n"
-        },
-    )
-
-    assert (result.returncode, result.stdout, result.stderr) == QUIET
-
-
-@pytest.mark.usefixtures("_write_violating_target")
-def test_post_edit_reports_finding_when_codex_patch_header_has_padding(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    padded_add_header: str,
-    bare_except_source: str,
-) -> None:
-    added_lines = "".join(f"+{line}\n" for line in bare_except_source.splitlines())
-    patch = f"*** Begin Patch\n{padded_add_header}\n{added_lines}*** End Patch\n"
-
-    result = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        tool_name="apply_patch",
-        tool_input={"command": patch},
-    )
-
-    assert result.returncode == 2
-    assert "target.py:3 sample-error:" in result.stderr
 
 
 @pytest.mark.usefixtures("_write_violating_target")

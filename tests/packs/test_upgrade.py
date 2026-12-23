@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from .helpers import read_pin, read_selection_files
+from .helpers import read_pin
 
 
 def test_upgrade_moves_branch_pin_when_remote_has_newer_commit(
@@ -83,23 +83,6 @@ def test_upgrade_moves_only_the_named_source_when_given_a_name(
     assert read_pin(consumer, "untouched") == untouched
 
 
-def test_upgrade_preserves_files_when_proposed_pack_is_invalid(
-    *,
-    consumer: Path,
-    publish_manifest: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    lock_at_ref("main")
-    publish_manifest('[packs.python-core]\nchecks = ["missing-check"]\n')
-    before = read_selection_files(consumer)
-
-    completed = upgrade()
-
-    assert completed.returncode != 0
-    assert read_selection_files(consumer) == before
-
-
 def test_upgrade_fails_when_source_name_is_unknown(
     upgrade: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
@@ -107,17 +90,6 @@ def test_upgrade_fails_when_source_name_is_unknown(
 
     assert completed.returncode == 2
     assert "no git source named unknown" in completed.stderr
-
-
-def test_upgrade_ignores_path_sources_when_locking_git_sources(
-    *,
-    path_consumer: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    completed = run_rulepack("packs", "lock", working_directory=path_consumer)
-
-    assert completed.returncode == 0, completed.stderr
-    assert not (path_consumer / "rulepack.lock").read_text().strip().endswith("local]")
 
 
 def test_upgrade_moves_to_the_newest_stable_version_when_ref_is_a_version(

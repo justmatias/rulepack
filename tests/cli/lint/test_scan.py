@@ -21,17 +21,8 @@ def test_lint_passes_when_repository_is_clean(
 
     assert exit_code == 0, report
     assert list(report) == ["scan"]
+    assert set(report["scan"]) == {"findings", "ok", "skipped"}
     assert all(step["ok"] for step in report.values())
-
-
-def test_json_reports_ok_skipped_and_findings_when_lint_runs(
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-) -> None:
-    _, report = run_lint()
-
-    assert {tuple(sorted(step)) for step in report.values()} == {
-        ("findings", "ok", "skipped")
-    }
 
 
 @pytest.mark.usefixtures("_stub_failed_json_scan")

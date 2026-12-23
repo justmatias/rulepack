@@ -300,13 +300,6 @@ def _write_scan_exclude_config(write_config: Callable[..., Path]) -> None:
 
 
 @pytest.fixture
-def _change_to_git_repository(
-    git_repository: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.chdir(git_repository)
-
-
-@pytest.fixture
 def _write_path_source_config(write_config: Callable[..., Path]) -> None:
     write_config('[sources.team]\npath = "packs/team"\n')
 
