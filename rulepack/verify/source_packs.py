@@ -5,6 +5,8 @@ from rulepack.config import PackReference
 from rulepack.packs import ALL_PACKS, load_source_catalog, resolve_inside
 from rulepack.sgconfig import RuleDocument, list_rule_yaml, read_rule_documents
 
+from .rule_tests import run_checks_rule_tests
+
 EXAMPLE_SIDES = ("valid", "invalid")
 
 
@@ -30,6 +32,12 @@ def check_source_packs(root: Path) -> list[str]:
             exported=exported,
         )
     )
+    if not errors:
+        errors.extend(
+            run_checks_rule_tests(
+                checks_root=catalog.discovered.checks_root, root=root
+            ).messages
+        )
     return errors
 
 

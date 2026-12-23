@@ -32,22 +32,14 @@ invalid:
   - print("ready")
 ```
 
-## 3. Configure ast-grep for local test runs
-
-Save `lint/sgconfig.yml` so the `ast-grep` CLI can run your rule tests:
-
-```yaml
-ruleDirs: [rules]
-testConfigs:
-  - testDir: rule-tests
-```
-
-## 4. Test and scan
+## 3. Test and scan
 
 ```bash
-ast-grep test --config lint/sgconfig.yml --skip-snapshot-tests
+rulepack test
 rulepack config --rules
 rulepack lint
 ```
+
+[`rulepack test`](/reference/#rulepack-test) runs only your own rule tests, with the `ast-grep` that ships with rulepack.
 
 If you keep intentionally invalid fixture files in your repo, exclude them via `[scan].exclude` ([Scanning and overrides](/learn/scanning-and-overrides/#exclusions)). When another repo needs the same checks, follow [Write and publish a pack](/guides/publish-a-pack/).

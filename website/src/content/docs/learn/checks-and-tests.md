@@ -49,7 +49,7 @@ invalid:
         pass
 ```
 
-Rule tests let you verify a check with `ast-grep test` and let [`rulepack packs validate`](/reference/#rulepack-packs-validate) confirm every exported check has both `valid` and `invalid` examples.
+Run your repository's rule tests with [`rulepack test`](/reference/#rulepack-test). In a pack source, [`rulepack packs validate`](/reference/#rulepack-packs-validate) also confirms every exported check has both `valid` and `invalid` examples.
 
 ## Local layout
 
