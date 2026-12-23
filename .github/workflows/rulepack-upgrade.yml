@@ -20,4 +20,4 @@ jobs:
           persist-credentials: true
 
       # Not ./.github/actions/upgrade: a branch older than the action doesn't have it.
-      - uses: justmatias/rulepack/.github/actions/upgrade@26c47f40a2dc1f0416ccb1d1ed9ce536419dddd5 # v0.37.0
+      - uses: justmatias/rulepack/.github/actions/upgrade@e361d002305dbefaf591cbcb0818db3a559c80ed # v0.54.2
