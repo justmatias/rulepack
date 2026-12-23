@@ -2,6 +2,44 @@
 
 <!-- version list -->
 
+## v0.54.1 (2026-12-23)
+
+### Bug Fixes
+
+- **hook**: Keep history for unchecked files and speed up stop
+  ([#628](https://github.com/justmatias/rulepack/pull/628),
+  [`3bada97`](https://github.com/justmatias/rulepack/commit/3bada978e183b924d8b305030f13f9497d886f86))
+
+### Documentation
+
+- Match init, lint and upgrade docs to current behavior
+  ([#627](https://github.com/justmatias/rulepack/pull/627),
+  [`98587cd`](https://github.com/justmatias/rulepack/commit/98587cd84dafed410ca906971525aa771f0ceda9))
+
+### Performance Improvements
+
+- **lint**: Run ast-grep once for targeted text scans
+  ([#630](https://github.com/justmatias/rulepack/pull/630),
+  [`5660580`](https://github.com/justmatias/rulepack/commit/5660580ca06c6b2b34224245d8c1d0281299bf63))
+
+### Refactoring
+
+- Remove over-general helpers in hook, verify and init
+  ([#626](https://github.com/justmatias/rulepack/pull/626),
+  [`9438677`](https://github.com/justmatias/rulepack/commit/94386773b6ca27aad6f6c34d0635d2225ef2e251))
+
+- **hook**: Pass scanned files beside the scan result
+  ([#626](https://github.com/justmatias/rulepack/pull/626),
+  [`9438677`](https://github.com/justmatias/rulepack/commit/94386773b6ca27aad6f6c34d0635d2225ef2e251))
+
+- **init**: Write starter files directly ([#626](https://github.com/justmatias/rulepack/pull/626),
+  [`9438677`](https://github.com/justmatias/rulepack/commit/94386773b6ca27aad6f6c34d0635d2225ef2e251))
+
+- **verify**: Inline the rule test reader into example coverage
+  ([#626](https://github.com/justmatias/rulepack/pull/626),
+  [`9438677`](https://github.com/justmatias/rulepack/commit/94386773b6ca27aad6f6c34d0635d2225ef2e251))
+
+
 ## v0.54.0 (2026-12-23)
 
 ### Features
