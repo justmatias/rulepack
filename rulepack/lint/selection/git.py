@@ -89,16 +89,19 @@ def resolve_diff_base(*, root: Path, base_ref: str | None, explicit: bool) -> st
     return "HEAD" if ref_exists(root, "HEAD") else "--cached"
 
 
-def list_changed_files(*, root: Path, base_ref: str | None = None) -> list[Path]:
+def list_changed_files(
+    *, root: Path, base_ref: str | None = None, uncommitted: bool = False
+) -> list[Path]:
     """Changed files under `root` as absolute paths, sorted.
 
     Committed changes since the merge base with the base ref, uncommitted
     changes, and untracked files. Without an explicit base, the base is the
     first of `DEFAULT_BASE_REFS` that exists. If it has no merge base,
     compare against HEAD (or include staged files before the first commit).
-    An explicit base must resolve.
+    An explicit base must resolve. With `uncommitted`, no base ref is compared:
+    only uncommitted changes and untracked files are listed.
     """
-    resolved = resolve_base_ref(root=root, explicit=base_ref)
+    resolved = None if uncommitted else resolve_base_ref(root=root, explicit=base_ref)
     base = resolve_diff_base(
         root=root, base_ref=resolved, explicit=base_ref is not None
     )

@@ -91,7 +91,7 @@ def scan(
             output=output,
         )
         user_rules = find_user_rules() if personal_rules else None
-        result = run_lint_scan(run, user_rules=user_rules)
+        result = run_lint_scan(run, user_rules=user_rules).step
     except OPERATIONAL_ERRORS as error:
         logger.error("rulepack lint: %s", error)
         raise typer.Exit(2) from error

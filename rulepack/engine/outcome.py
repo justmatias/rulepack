@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -30,6 +32,17 @@ class EngineError(BaseModel):
 
 
 type ScanOutcome = list[Finding] | EngineError
+
+
+class InspectedScan(BaseModel):
+    """A targeted scan's outcome with the files ast-grep checked."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: ScanOutcome = Field(description="The findings, or why the scan failed.")
+    files: set[Path] | None = Field(
+        description="Files at least one rule applies to; None when ast-grep cannot say."
+    )
 
 
 class TextScanResult(BaseModel):

@@ -3,7 +3,7 @@ from pathlib import Path
 from pydantic import Field
 
 from rulepack.config import ResolvedConfig, StrictModel
-from rulepack.lint.models import OutputFormat
+from rulepack.lint.models import OutputFormat, StepResult
 from rulepack.lint.selection import ScanSelection
 
 
@@ -22,3 +22,12 @@ class LintRun(StrictModel):
     @property
     def json_output(self) -> bool:
         return self.output != OutputFormat.TEXT
+
+
+class LintScanResult(StrictModel):
+    """One lint scan's outcome with the files it covered."""
+
+    step: StepResult
+    selection: ScanSelection = Field(
+        description="The files a rule applied to, or the full-scan marker."
+    )

@@ -215,4 +215,21 @@ def test_run_json_inspected_returns_engine_error_when_a_batch_crashes_before_lis
         root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
     ).run_json_inspected()
 
-    assert outcome == EngineError(messages=["thread main panicked"])
+    assert outcome.outcome == EngineError(messages=["thread main panicked"])
+
+
+def test_run_json_inspected_lists_the_applicable_files_when_ast_grep_traces_them(
+    *,
+    patch_batched_run: Callable[..., list[list[str]]],
+    tmp_path: Path,
+    inspection_trace_case: tuple[str, set[Path] | None],
+) -> None:
+    trace, files = inspection_trace_case
+    patch_batched_run(subprocess.CompletedProcess(["ast-grep"], 0, "", trace))
+
+    result = AstGrepScan(
+        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=["a.py", "b.js"]
+    ).run_json_inspected()
+
+    assert result.outcome == []
+    assert result.files == files
