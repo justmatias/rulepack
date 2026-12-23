@@ -2,6 +2,18 @@
 
 <!-- version list -->
 
+## v0.54.2 (2026-12-23)
+
+### Performance Improvements
+
+- **cli**: Keep one table of commands in the commands package
+  ([#629](https://github.com/justmatias/rulepack/pull/629),
+  [`8fd1913`](https://github.com/justmatias/rulepack/commit/8fd191388b09ed2f849659201e6ec182676abcaa))
+
+- **cli**: Load only the command being run ([#629](https://github.com/justmatias/rulepack/pull/629),
+  [`8fd1913`](https://github.com/justmatias/rulepack/commit/8fd191388b09ed2f849659201e6ec182676abcaa))
+
+
 ## v0.54.1 (2026-12-23)
 
 ### Bug Fixes
