@@ -1,11 +1,11 @@
 ---
 title: "Scanning and overrides"
-description: "How rulepack scans files, excludes paths, and lets repositories override pack checks."
+description: "How rulepack scans files, excludes paths, overrides pack checks, and suppresses individual findings."
 ---
 
 ## The problem
 
-A shared [pack](/learn/packs-and-sources/#pack) covers 95% of your codebase, but one repository has generated migrations that shouldn't be scanned, or one check that should be turned off temporarily.
+A shared [pack](/learn/packs-and-sources/#pack) covers 95% of your codebase, but one repository has generated migrations that shouldn't be scanned, one check that should be turned off temporarily, or a single line that legitimately needs an exception.
 
 ## Scan
 
@@ -39,6 +39,93 @@ severity = { no-sleep-in-tests = "warning" }
 ```
 
 Naming a check that no selected pack defines is an error. Lowering a check to `warning` keeps it visible and defers it from `post-edit` to `stop` in agent hooks, while `rulepack lint` still fails on every enabled severity.
+
+## Inline exceptions
+
+Silence one finding with an ast-grep ignore comment on the line directly above it. Given a `no-print` check on `src/app.py`:
+
+```python
+print("debug")
+```
+
+Running `rulepack lint` fails with `error[no-print]`:
+
+```console
+$ rulepack lint
+lint: running scan
+error[no-print]: Use logging instead of print.
+  ┌─ src/app.py:1:1
+  │
+1 │ print("debug")
+  │ ^^^^^^^^^^^^^^
+
+Error: 1 error(s) found in code.
+Help: Scan succeeded and found error level diagnostics in the codebase.
+
+lint: scan FAILED
+```
+
+Adding `# ast-grep-ignore: no-print` directly above the line silences that finding:
+
+```python
+# ast-grep-ignore: no-print
+print("debug")
+```
+
+```console
+$ rulepack lint
+lint: running scan
+lint: scan OK
+```
+
+Always name the rule ID. A bare `# ast-grep-ignore` hides every rule on the next line, whereas naming `no-print` lets any other rule matching the same line keep reporting:
+
+```python
+# ast-grep-ignore: no-print
+print(eval(raw))
+```
+
+```console
+$ rulepack lint
+lint: running scan
+error[no-eval]: Do not use eval.
+  ┌─ src/app.py:2:7
+  │
+2 │ print(eval(raw))
+  │       ^^^^^^^^^
+
+Error: 1 error(s) found in code.
+Help: Scan succeeded and found error level diagnostics in the codebase.
+
+lint: scan FAILED
+```
+
+Remove the comment once the code is fixed. A directive that no longer suppresses any finding fails `rulepack lint` with `help[unused-suppression]`:
+
+```python
+# ast-grep-ignore: no-print
+logger.debug("debug")
+```
+
+```console
+$ rulepack lint
+lint: running scan
+src/app.py
+help[unused-suppression]: Unused 'ast-grep-ignore' directive.
+@@ -0,2 +0,2 @@
+1  │-# ast-grep-ignore: no-print
+  1│+
+2 2│ logger.debug("debug")
+lint: scan FAILED
+```
+
+See the [ast-grep suppression reference](https://ast-grep.github.io/guide/project/severity.html) for other languages' comment syntax, comma-separated rule IDs, and file-level suppression.
+
+## Choosing an exception
+
+- **Inline `# ast-grep-ignore: <rule-id>`**: one justified occurrence of a check that should stay enforced everywhere else in the repository.
+- **`[pack_overrides]`**: disabling a pack check across the whole repository, or lowering its severity (for example, from `error` to `warning` to defer it from `post-edit` to `stop` in agent hooks).
+- **`[scan].exclude`**: skipping files or directories that no check should scan, such as generated migrations or intentionally invalid test fixtures.
 
 ## Inspecting resolved rules
 
