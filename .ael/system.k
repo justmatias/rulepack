@@ -2,7 +2,7 @@ import ael
 import ael.impl
 import ael.ref
 
-ONE_WAY = [ref.decision("dependencies_pointONE_WAY")]
+ONE_WAY = [ref.decision("dependencies_point_one_way")]
 CLI_BOUNDARY = [ref.decision("cli_is_a_boundary")]
 
 ael.Requirement("same_checks_everywhere") {
@@ -38,7 +38,7 @@ ael.Invariant("scan_modes_agree") {
     scope = [ref.component("lint")]
 }
 
-ael.Decision("dependencies_pointONE_WAY") {
+ael.Decision("dependencies_point_one_way") {
     title = "Dependencies point one way"
     statement = "Dependencies run from the CLI through the features to config, sgconfig, engine and utils, and never point back."
     rationale = "The engine and the settings parser stay usable without the commands that call them."
