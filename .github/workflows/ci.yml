@@ -126,6 +126,8 @@ jobs:
       # which the check does not fail on.
       - name: Summarize the changes for review
         if: ${{ !cancelled() && env.BASE_COMMIT != '' }}
+        # bash sets pipefail, so a crash in ael diff fails the step.
+        shell: bash
         run: ael diff --base "$BASE_COMMIT" HEAD | tee -a "$GITHUB_STEP_SUMMARY"
 
   release-owned-files:
