@@ -7,6 +7,7 @@ class HarnessSetup(StrictModel):
     """Where one agent harness keeps its hooks and how rulepack registers in them."""
 
     name: str = Field(description="Harness name shown to the user.")
+    slug: str = Field(description="Value of `--harness` that selects it.")
     project_files: tuple[str, ...] = Field(
         description="Hook files relative to the project root."
     )
@@ -27,10 +28,19 @@ class HarnessSetup(StrictModel):
     manual_check: str = Field(
         description="A step that static configuration cannot verify."
     )
+    flat_events: dict[str, dict[str, str]] = Field(
+        default_factory=dict,
+        description="Hook events registered as a bare handler instead of a matcher"
+        " group, with the fields it carries beside its command and matcher.",
+    )
+    new_file_fields: dict[str, int] = Field(
+        default_factory=dict, description="Fields only a new hook file starts with."
+    )
 
 
 CLAUDE_SETUP = HarnessSetup(
     name="Claude Code",
+    slug="claude",
     project_files=(".claude/settings.json", ".claude/settings.local.json"),
     user_files=(".claude/settings.json",),
     events={"post-edit": "PostToolUse", "stop": "Stop"},
@@ -43,6 +53,7 @@ CLAUDE_SETUP = HarnessSetup(
 )
 CODEX_SETUP = HarnessSetup(
     name="Codex",
+    slug="codex",
     project_files=(".codex/hooks.json",),
     user_files=(".codex/hooks.json",),
     events={"post-edit": "PostToolUse", "stop": "Stop"},
@@ -55,11 +66,14 @@ CODEX_SETUP = HarnessSetup(
 )
 CURSOR_SETUP = HarnessSetup(
     name="Cursor",
+    slug="cursor",
     project_files=(".cursor/hooks.json",),
     user_files=(".cursor/hooks.json",),
     events={"post-edit": "postToolUse", "stop": "stop"},
     edit_tools=("Write", "StrReplace"),
     matcher="Write|StrReplace|search_replace",
+    flat_events={"post-edit": {}, "stop": {}},
+    new_file_fields={"version": 1},
     manual_check=(
         "Cursor shows findings only through postToolUse additional_context and"
         " the stop followup_message. Confirm that both reach the agent in a"
@@ -68,12 +82,14 @@ CURSOR_SETUP = HarnessSetup(
 )
 ANTIGRAVITY_SETUP = HarnessSetup(
     name="Antigravity",
+    slug="antigravity",
     project_files=(".agents/hooks.json",),
     user_files=(".gemini/config/hooks.json",),
     events={"post-edit": "PostToolUse", "stop": "Stop"},
     edit_tools=("write_file", "edit_file"),
     matcher="^(write_file|edit_file)$",
     named_sets=True,
+    flat_events={"stop": {"type": "command"}},
     manual_check=(
         "Antigravity applies post-edit findings with overwriteResult, which"
         " needs App 2.38.0 or CLI 1.5.22 or later."

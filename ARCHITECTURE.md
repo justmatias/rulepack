@@ -157,6 +157,10 @@ validation, previous-pin diffs and
    the omitted occurrences to exclude unseen findings before saving history
    atomically under the lock. The CLI hands the lines to the adapter's `write`.
 
+`rulepack hook install` plans its change in [install.py](rulepack/hook/install.py)
+from the same setups, and [settings_file.py](rulepack/hook/settings_file.py)
+reads, renders and writes the settings file without dropping what it holds.
+
 `rulepack hook doctor` runs no hook. [Discovery](rulepack/hook/discovery.py)
 reads each harness's project and user hook files into registrations, and
 [diagnose_hooks](rulepack/hook/doctor.py) checks them statically.

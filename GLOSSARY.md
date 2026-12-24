@@ -4,6 +4,7 @@ Every term below has one meaning across the rulepack documentation. Use the exac
 
 - **Agent hook**: A command (`rulepack hook post-edit` or `rulepack hook stop`) wired into a coding agent so it receives deterministic check findings during a session.
 - **Check**: An ast-grep rule stored as a YAML file with a unique `id` that matches a syntax pattern and reports a message.
+- **Harness**: A coding agent that runs hooks (Claude Code, Codex, Cursor or Antigravity), chosen with `--harness`.
 - **Lock**: `rulepack.lock`, the file that pins each git source to the exact commit its `ref` resolved to.
 - **Override**: A `[pack_overrides]` entry in `.rulepack.toml` that disables a pack check or changes its severity without leaving the pack.
 - **Pack**: A named list of checks, such as `python-core`, declared in a source's `packs.toml`.

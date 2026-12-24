@@ -33,6 +33,14 @@ from .helpers import (
     reload_timing_setting,
     remove_hook_event,
 )
+from .install_helpers import (
+    INSTALL_CASES,
+    SCOPE_CASES,
+    FileState,
+    InstallCase,
+    ScopeCase,
+    make_file_state,
+)
 
 
 @pytest.fixture
@@ -614,3 +622,162 @@ def broken_hooks_failure(
     case: BrokenHookCase = request.param
     write_hook_file(claude_settings_path, case.document)
     return f"FAIL  Claude Code .claude/settings.json{case.failure}"
+
+
+@pytest.fixture(params=list(INSTALL_CASES))
+def install_harness(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture(params=["project", "user"])
+def install_scope(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture
+def settings_path(
+    *,
+    install_harness: str,
+    install_scope: str,
+    git_repository: Path,
+    user_home: Path,
+) -> Path:
+    case = INSTALL_CASES[install_harness]
+    if install_scope == "user":
+        return user_home / case.user_path
+    return git_repository / case.project_path
+
+
+@pytest.fixture(params=["missing", "blank", "empty object", "populated", "installed"])
+def file_state(
+    *,
+    request: pytest.FixtureRequest,
+    install_harness: str,
+    settings_path: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> FileState:
+    state = make_file_state(case=INSTALL_CASES[install_harness], state=request.param)
+    if state.before is not None:
+        write_hook_file(settings_path, "")
+        settings_path.write_bytes(state.before.encode())
+    return state
+
+
+@pytest.fixture
+def run_install(
+    *,
+    install_harness: str,
+    install_scope: str,
+    git_repository: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> Callable[[], subprocess.CompletedProcess[str]]:
+    scope = ["--global"] if install_scope == "user" else []
+    return partial(
+        run_rulepack,
+        "hook",
+        "install",
+        "--harness",
+        install_harness,
+        *scope,
+        working_directory=git_repository,
+    )
+
+
+@pytest.fixture
+def run_install_claude(
+    *,
+    git_repository: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    return partial(
+        run_rulepack,
+        "hook",
+        "install",
+        "--harness",
+        "claude",
+        working_directory=git_repository,
+    )
+
+
+@pytest.fixture
+def claude_case() -> InstallCase:
+    return INSTALL_CASES["claude"]
+
+
+@pytest.fixture(
+    params=[
+        "{not json",
+        "[]",
+        '{"hooks": []}',
+        '{"hooks": {"Stop": {}}}',
+        '// comment\n{"hooks": {}}',
+    ],
+    ids=["syntax", "not an object", "hooks list", "event object", "comment"],
+)
+def broken_text(
+    *,
+    request: pytest.FixtureRequest,
+    claude_settings_path: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> str:
+    write_hook_file(claude_settings_path, "")
+    claude_settings_path.write_bytes(request.param.encode())
+    return request.param
+
+
+@pytest.fixture
+def _write_blank_local_settings(git_repository: Path) -> None:
+    path = git_repository / ".claude" / "settings.local.json"
+    path.parent.mkdir()
+    path.write_bytes(b"")
+
+
+@pytest.fixture
+def _write_broken_local_settings(
+    git_repository: Path, write_hook_file: Callable[[Path, object], None]
+) -> None:
+    write_hook_file(git_repository / ".claude" / "settings.local.json", "{not json")
+
+
+@pytest.fixture
+def _write_local_post_edit_under_stop(
+    git_repository: Path, write_hook_file: Callable[[Path, object], None]
+) -> None:
+    handler = {"type": "command", "command": "rulepack hook post-edit"}
+    write_hook_file(
+        git_repository / ".claude" / "settings.local.json",
+        {"hooks": {"Stop": [{"hooks": [handler]}]}},
+    )
+
+
+@pytest.fixture
+def _write_empty_settings(
+    claude_settings_path: Path, write_hook_file: Callable[[Path, object], None]
+) -> None:
+    write_hook_file(claude_settings_path, {})
+
+
+@pytest.fixture(params=list(SCOPE_CASES.values()), ids=list(SCOPE_CASES))
+def scope_case(request: pytest.FixtureRequest) -> ScopeCase:
+    return request.param
+
+
+@pytest.fixture(
+    params=[
+        [],
+        ["--harness", "vim"],
+        ["--harness", "claude", "--harness", "codex"],
+    ],
+    ids=["missing", "unknown", "repeated"],
+)
+def harness_arguments(request: pytest.FixtureRequest) -> list[str]:
+    return request.param
+
+
+@pytest.fixture
+def _write_unknown_hook_event(
+    claude_settings_path: Path, write_hook_file: Callable[[Path, object], None]
+) -> None:
+    write_hook_file(
+        claude_settings_path, make_claude_hooks(post_edit="rulepack hook postedit")
+    )

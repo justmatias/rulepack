@@ -19,6 +19,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack packs list [--json]` | Lists every source's packs and checks, with each git source's locked commit. |
 | `rulepack config [--rules] [--json]` | Prints the resolved config. If `--rules` cannot launch ast-grep, the command exits with code 2 and writes the error to stderr. Stdout stays empty. |
 | `rulepack hook post-edit [--min-severity LEVEL]`, `rulepack hook stop [--min-severity LEVEL]` | Agent hooks (below). |
+| `rulepack hook install --harness NAME [--global] [--dry-run]` | Registers the agent hooks in an agent's settings file ([details](#rulepack-hook-install)). |
 | `rulepack hook doctor` | Checks the agent hook setup without running any hook. Exits 0 when no check fails, 1 when one does and 2 for a usage error ([troubleshooting](/learn/agent-hooks/#troubleshooting)). |
 
 Add `--rules` to see the rules resolved for project lint. Each entry shows the
@@ -169,6 +170,31 @@ Neither declares a stage, so both run at every stage the repo installs. Set `def
 It commits and pushes with the checkout's branch and token. It pushes nothing when nothing changed, and fails if someone pushed during the run or if it runs outside a pull request.
 
 ## Agent hooks
+
+### `rulepack hook install`
+
+```text
+rulepack hook install --harness NAME [--global] [--dry-run]
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--harness NAME` | Required, once: `claude`, `codex`, `cursor` or `antigravity`. |
+| `--global` | Writes the user's settings instead of the project's. |
+| `--dry-run` | Prints the file path and the change as a diff, and writes nothing. |
+
+| `NAME` | Project file (at the Git root, else the current folder) | User file (`--global`) |
+| --- | --- | --- |
+| `claude` | `.claude/settings.json` | `~/.claude/settings.json` |
+| `codex` | `.codex/hooks.json` | `~/.codex/hooks.json` |
+| `cursor` | `.cursor/hooks.json` | `~/.cursor/hooks.json` |
+| `antigravity` | `.agents/hooks.json` | `~/.gemini/config/hooks.json` |
+
+It creates a missing file, or adds only the missing hooks. Other settings, hooks, matchers and the order of keys stay, as do the file's indentation and line endings, though each value of a rewritten file goes on its own line. A symlinked file keeps its link and its target is updated. A `rulepack hook` command already registered for an event, including in `.claude/settings.local.json` or under another event, is left as it is and reported; check it with `rulepack hook doctor`. When the other scope registers the same event, it warns and still installs, so the agent may run that hook more than once.
+
+The exit code is 0 on success, whether or not anything changed. It is 1 when a file cannot be read, is not valid JSON, has an unexpected shape or cannot be written: the file stays unchanged and the command prints any missing hooks to add by hand. It is 2 for a usage error.
+
+### `rulepack hook post-edit` and `rulepack hook stop`
 
 `rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex, Cursor or Antigravity hook payload on stdin. Post-edit scans the edited files. Stop scans the files that differ from `HEAD`, including untracked ones; before the first commit it scans the staged and untracked files.
 
