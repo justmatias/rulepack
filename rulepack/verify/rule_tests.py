@@ -1,13 +1,9 @@
-import contextlib
-import tempfile
-from collections.abc import Generator
 from pathlib import Path
 
 from rulepack.config import ResolvedConfig
 from rulepack.engine import RuleTestResult, run_rule_tests
 from rulepack.lint import LintError, StepResult
 from rulepack.sgconfig import (
-    SGCONFIG_FILE_NAME,
     ChecksRoot,
     Sgconfig,
     list_rule_yaml,
@@ -37,26 +33,11 @@ def collect_rule_test_diagnostics(result: RuleTestResult) -> list[str]:
     return diagnostics or ["ast-grep test failed"]
 
 
-@contextlib.contextmanager
-def open_checks_sgconfig(
-    sgconfig_path: Path | None, sgconfig: Sgconfig
-) -> Generator[Path, None, None]:
-    """Yield the explicit sgconfig path, or a temporary one for conventional layouts."""
-    if sgconfig_path is not None:
-        yield sgconfig_path
-        return
-    with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
-        path = Path(directory) / SGCONFIG_FILE_NAME
-        path.write_text(sgconfig.dump_yaml(), encoding="utf-8")
-        yield path
-
-
-def run_checks_rule_tests(*, checks_root: ChecksRoot, root: Path) -> StepResult:
+def run_checks_rule_tests(*, checks_root: ChecksRoot | None, root: Path) -> StepResult:
     """Run ast-grep rule tests for `checks_root`."""
-    sgconfig = checks_root.sgconfig
-    if sgconfig is None or not has_configured_test_cases(sgconfig):
+    if checks_root is None or not has_configured_test_cases(checks_root.sgconfig):
         return StepResult(ok=True, skipped="no local rule tests found")
-    with open_checks_sgconfig(checks_root.sgconfig_path, sgconfig) as sgconfig_path:
+    with checks_root.open_config() as sgconfig_path:
         result = run_rule_tests(sgconfig=sgconfig_path, root=root)
     if result.returncode == 0:
         return StepResult(ok=True)

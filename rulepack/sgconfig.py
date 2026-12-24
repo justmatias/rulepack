@@ -1,5 +1,6 @@
 import contextlib
 import re
+import tempfile
 from collections.abc import Callable, Generator, Iterable, Iterator
 from pathlib import Path
 from typing import Self
@@ -228,14 +229,25 @@ class ChecksRoot(StrictModel):
     sgconfig_path: Path | None = Field(
         description="The file the sgconfig was read from, if any."
     )
-    sgconfig: Sgconfig | None = Field(
-        description="Explicit or conventional checks, if any."
+    sgconfig: Sgconfig = Field(
+        description="The ast-grep config for the explicit or conventional checks."
     )
+
+    @contextlib.contextmanager
+    def open_config(self) -> Generator[Path, None, None]:
+        """Yield the explicit sgconfig file, or a temporary one for a rules/ layout."""
+        if self.sgconfig_path is not None:
+            yield self.sgconfig_path
+            return
+        with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
+            path = Path(directory) / SGCONFIG_FILE_NAME
+            path.write_text(self.sgconfig.dump_yaml(), encoding="utf-8")
+            yield path
 
 
 def load_checks_root(
     *, checks_dir: Path, resolve_sgconfig: Callable[[Path], Path] | None = None
-) -> ChecksRoot:
+) -> ChecksRoot | None:
     """Prefer sgconfig.yml, falling back to rules/ and optional rule-tests/.
 
     Resolve a source's sgconfig path before reading it to enforce containment.
@@ -247,7 +259,7 @@ def load_checks_root(
         return ChecksRoot(sgconfig_path=path, sgconfig=read_sgconfig(path))
     rules = checks_dir / "rules"
     if not rules.is_dir():
-        return ChecksRoot(sgconfig_path=None, sgconfig=None)
+        return None
     sgconfig = Sgconfig(rule_directories=[rules])
     tests = checks_dir / "rule-tests"
     if tests.is_dir():

@@ -9,6 +9,7 @@ from rulepack.config import ResolvedConfig
 from rulepack.packs import PackCheck, load_pack_checks
 from rulepack.sgconfig import (
     SGCONFIG_FILE_NAME,
+    ChecksRoot,
     RuleDocument,
     Sgconfig,
     dump_yaml,
@@ -36,8 +37,8 @@ class SgconfigPlan(StrictModel):
     selection: RuleSelection = Field(
         description="Which checks run, and why the others do not."
     )
-    source: GeneratedSgconfig | Path | None = Field(
-        description="The temporary config to write, else the repo's sgconfig as is."
+    source: GeneratedSgconfig | ChecksRoot | None = Field(
+        description="The temporary config to write, or the local checks root to open."
     )
 
 
@@ -58,20 +59,20 @@ def render_pack_checks(selection: RuleSelection) -> list[str]:
 
 
 def find_loaded_local_ids(
-    *, sgconfig: Sgconfig, root: Path, local_ids: set[str], rival_ids: set[str]
+    *,
+    checks_root: ChecksRoot | None,
+    root: Path,
+    local_ids: set[str],
+    rival_ids: set[str],
 ) -> set[str]:
     """The local IDs whose rule files ast-grep loads, not the ones it ignores.
 
     Only an ID that a pack or personal rule shares changes which rule runs,
     so ast-grep is asked only when there is one.
     """
-    if not local_ids & rival_ids:
+    if checks_root is None or not local_ids & rival_ids:
         return local_ids
-    with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
-        path = write_generated_sgconfig(
-            Path(directory),
-            GeneratedSgconfig(sgconfig=sgconfig, rule_files={}),
-        )
+    with checks_root.open_config() as path:
         loaded = inspect_rule_severities(sgconfig=path, root=root, enable_all=True)
     return local_ids & loaded.keys()
 
@@ -89,7 +90,7 @@ def plan_sgconfig(
     """Select the rules, and the files a temporary config needs, without writing it."""
     needs_temporary_config = bool(config.values.packs) or user_rules is not None
     local = load_checks_root(checks_dir=config.checks_dir)
-    sgconfig = local.sgconfig or Sgconfig()
+    sgconfig = local.sgconfig if local is not None else Sgconfig()
     # With no packs or user rules, ast-grep reads the rule files itself and skips
     # any its `.ignore` lists, so a file only it can skip must not fail here.
     project_checks = list(
@@ -98,7 +99,7 @@ def plan_sgconfig(
     overrides = config.values.pack_overrides
     user_checks = load_user_checks(user_rules) if user_rules is not None else []
     local_ids = find_loaded_local_ids(
-        sgconfig=sgconfig,
+        checks_root=local,
         root=config.root,
         local_ids={document.id for _, document in project_checks},
         rival_ids=checks.keys()
@@ -111,10 +112,8 @@ def plan_sgconfig(
         user_checks=user_checks,
         overrides=overrides,
     )
-    if not needs_temporary_config and (
-        local.sgconfig_path is not None or local.sgconfig is None
-    ):
-        return SgconfigPlan(selection=selection, source=local.sgconfig_path)
+    if not needs_temporary_config:
+        return SgconfigPlan(selection=selection, source=local)
     rule_files: dict[str, list[str]] = {}
     if config.values.packs:
         rule_files["rules"] = render_pack_checks(selection)
@@ -151,9 +150,9 @@ def open_lint_sgconfig(
 ) -> Generator[OpenedSgconfig, None, None]:
     """Open the ast-grep config alongside the rule selection used to build it.
 
-    Use the repo's sgconfig directly when it is the only source. Otherwise
-    write a temporary config with the pack checks and any user rules, and
-    remove it when the caller is done.
+    Open the repo's checks when they are the only source. Otherwise write a
+    temporary config with the pack checks and any user rules, and remove it
+    when the caller is done.
     """
     with measure_phase("packs"):
         checks = load_pack_checks(config)
@@ -165,5 +164,9 @@ def open_lint_sgconfig(
                 directory = stack.enter_context(
                     tempfile.TemporaryDirectory(prefix="rulepack-")
                 )
-                source = write_generated_sgconfig(Path(directory), source)
-        yield OpenedSgconfig(path=source, selection=plan.selection)
+                path: Path | None = write_generated_sgconfig(Path(directory), source)
+            elif isinstance(source, ChecksRoot):
+                path = stack.enter_context(source.open_config())
+            else:
+                path = None
+        yield OpenedSgconfig(path=path, selection=plan.selection)
