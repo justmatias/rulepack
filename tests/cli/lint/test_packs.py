@@ -252,3 +252,19 @@ def test_lint_exits_with_code_2_and_no_traceback_when_a_pack_error_occurs(
     assert completed.returncode == 2
     assert "has no packs.toml" in completed.stderr
     assert "Traceback" not in completed.stderr
+
+
+@pytest.mark.usefixtures("_write_new_file_and_local_print_check")
+def test_scan_modes_report_the_same_rules_when_the_config_overrides_a_pack_rule(
+    *,
+    append_config: Callable[[str], None],
+    report_rules_per_mode: Callable[[], list[set[tuple[str, str]]]],
+    rule_selection_case: tuple[str, set[tuple[str, str]]],
+) -> None:
+    config, expected = rule_selection_case
+    before = report_rules_per_mode()
+
+    append_config(config)
+
+    assert before == [{("local-print", "warning"), ("sample-error", "error")}] * 3
+    assert report_rules_per_mode() == [expected] * 3

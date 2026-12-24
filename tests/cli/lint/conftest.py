@@ -314,3 +314,123 @@ def unborn_file(lint_sandbox: Path) -> Path:
     target.write_text("x = 1\n", encoding="utf-8")
     run_git(lint_sandbox, "add", target.name)
     return target
+
+
+@pytest.fixture
+def exclusion_files() -> list[str]:
+    return [
+        "root.py",
+        "vendor.py",
+        "vendor/a.py",
+        "sub/vendor/a.py",
+        ".hidden/a.py",
+        "src/a.py",
+        "src/deep/b.py",
+    ]
+
+
+@pytest.fixture
+def _write_exclusion_repository(
+    *,
+    git_repository: Path,
+    write_rule: Callable[..., None],
+    exclusion_files: list[str],
+) -> None:
+    """A repo whose one check matches every file in exclusion_files."""
+    write_rule(
+        "id: sample\nlanguage: Python\nseverity: error\nmessage: Sample\n"
+        "rule: {pattern: print($A)}\n"
+    )
+    (git_repository / "lint" / "sgconfig.yml").write_text(
+        "ruleDirs: [rules]\n", encoding="utf-8"
+    )
+    for name in exclusion_files:
+        path = git_repository / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("print(1)\n", encoding="utf-8")
+
+
+ANY_VENDOR = {"vendor/a.py", "sub/vendor/a.py"}
+ALL_IN_DIRECTORIES = ANY_VENDOR | {".hidden/a.py", "src/a.py", "src/deep/b.py"}
+# Each scan.exclude pattern and the files it hides.
+EXCLUSIONS: list[tuple[str, set[str]]] = [
+    ("vendor", ANY_VENDOR),
+    ("/vendor", {"vendor/a.py"}),
+    ("src/", {"src/a.py", "src/deep/b.py"}),
+    ("src/*.py", {"src/a.py"}),
+    ("**/a.py", ALL_IN_DIRECTORIES - {"src/deep/b.py"}),
+    ("{vendor,src}/", ALL_IN_DIRECTORIES - {".hidden/a.py"}),
+    ("Vendor", set()),
+    (".hidden", {".hidden/a.py"}),
+    ("src/**/", {"src/deep/b.py"}),
+    ("**//", ALL_IN_DIRECTORIES),
+    ("vendor//", set()),
+    ("vendor\\/", ANY_VENDOR),
+    ("vendor ", ANY_VENDOR),
+    ("vendor\t", set()),
+    ("vendor\\ ", set()),
+    ("", set()),
+    ("/", set()),
+]
+
+
+@pytest.fixture(params=EXCLUSIONS, ids=[repr(pattern) for pattern, _ in EXCLUSIONS])
+def exclusion_case(request: pytest.FixtureRequest) -> tuple[str, set[str]]:
+    case: tuple[str, set[str]] = request.param
+    return case
+
+
+@pytest.fixture
+def _write_new_file_and_local_print_check(locked_consumer: Path) -> None:
+    """An untracked new.py that the pack check and a local warning both match."""
+    checks = locked_consumer / "lint"
+    (checks / "rules").mkdir(parents=True)
+    (checks / "sgconfig.yml").write_text("ruleDirs: [rules]\n", encoding="utf-8")
+    (checks / "rules" / "local-print.yml").write_text(
+        "id: local-print\nlanguage: Python\nseverity: warning\nmessage: Print\n"
+        "rule: {pattern: print($A)}\n",
+        encoding="utf-8",
+    )
+    (locked_consumer / "new.py").write_text(
+        "try:\n    print(1)\nexcept:\n    raise\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture(
+    params=[
+        (
+            '\n[pack_overrides]\ndisable = ["sample-error"]\n',
+            {("local-print", "warning")},
+        ),
+        (
+            '\n[pack_overrides.severity]\nsample-error = "info"\n',
+            {("local-print", "warning"), ("sample-error", "info")},
+        ),
+    ],
+    ids=["disabled", "severity-override"],
+)
+def rule_selection_case(
+    request: pytest.FixtureRequest,
+) -> tuple[str, set[tuple[str, str]]]:
+    """Config to append and the rules and severities it leaves on new.py."""
+    case: tuple[str, set[tuple[str, str]]] = request.param
+    return case
+
+
+@pytest.fixture
+def report_rules_per_mode(
+    locked_consumer: Path, scan: Callable[..., tuple[int, dict[str, Any]]]
+) -> Callable[[], list[set[tuple[str, str]]]]:
+    """new.py's rules and severities in a full, explicit and changed scan."""
+
+    def report() -> list[set[tuple[str, str]]]:
+        return [
+            {
+                (finding["rule"], finding["severity"])
+                for finding in scan(locked_consumer, *arguments)[1]["scan"]["findings"]
+                if Path(finding["file"]).name == "new.py"
+            }
+            for arguments in ((), ("new.py",), ("--changed", "--base-ref", "HEAD"))
+        ]
+
+    return report

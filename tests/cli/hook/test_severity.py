@@ -2,6 +2,7 @@ import shutil
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -162,3 +163,28 @@ def test_personal_rules_follow_hook_thresholds_when_project_has_no_config(
     assert full_stop.returncode == 2
     assert "personal-hint" in full_stop.stderr
     assert "personal-warning" not in full_stop.stderr
+
+
+@pytest.mark.usefixtures("_write_all_severity_target", "_write_personal_rule")
+def test_hook_reports_the_lint_json_findings_when_the_file_is_new(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    scan: Callable[..., tuple[int, dict[str, Any]]],
+    threshold_case: tuple[str, str | None, set[str]],
+) -> None:
+    event, min_severity, severities = threshold_case
+
+    hook = run_hook(
+        repository=lint_sandbox,
+        event=event,
+        min_severity=min_severity,
+        tool_input={"file_path": "target.py"},
+    )
+    _, report = scan(lint_sandbox, "--personal-rules", "target.py")
+
+    assert sorted(hook.stderr.splitlines()) == sorted(
+        f"{finding['file']}:{finding['line']} {finding['rule']}: {finding['message']}"
+        for finding in report["scan"]["findings"]
+        if finding["severity"] in severities
+    )

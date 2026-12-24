@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from wcmatch import glob
@@ -11,26 +12,40 @@ from .models import ScanSelection
 GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.CASE
 
 
+def is_hidden_by_exclusion(relative: Path, exclusion: str) -> bool:
+    """Whether a full scan hides `relative`: ast-grep reads globs as gitignore lines."""
+    if not exclusion.endswith("\\ "):
+        exclusion = exclusion.rstrip(" ")
+    pattern = exclusion.removeprefix("/")
+    matches_directories_only = pattern.endswith("/")
+    if matches_directories_only:
+        pattern = pattern.removesuffix("/")
+    if re.fullmatch(r"(\*\*/)+", pattern):
+        pattern = "**"
+    is_anchored = exclusion.startswith("/") or "/" in pattern
+    if not is_anchored and pattern != "**":
+        pattern = f"**/{pattern}"
+    if pattern.endswith("/**"):
+        pattern += "/*"
+    # A full scan prunes matching directories before visiting their files.
+    candidates = list(relative.parents[:-1])
+    if not matches_directories_only:
+        candidates.append(relative)
+    return any(
+        glob.globmatch(candidate.as_posix(), pattern, flags=GLOB_FLAGS)
+        for candidate in candidates
+    )
+
+
 def matches_scan_config(path: Path, config: ResolvedConfig) -> bool:
     root = config.root.resolve()
     if not path.is_relative_to(root):
         return True
     relative = path.relative_to(root)
-    for exclusion in config.values.scan.exclude:
-        pattern = (
-            exclusion.removeprefix("/")
-            if "/" in exclusion.rstrip("/")
-            else f"**/{exclusion}"
-        )
-        if glob.globmatch(relative.as_posix(), pattern, flags=GLOB_FLAGS):
-            return False
-        # A full scan prunes matching directories before visiting their files.
-        if any(
-            glob.globmatch(f"{parent.as_posix()}/", pattern, flags=GLOB_FLAGS)
-            for parent in relative.parents[:-1]
-        ):
-            return False
-    return True
+    return not any(
+        is_hidden_by_exclusion(relative, exclusion)
+        for exclusion in config.values.scan.exclude
+    )
 
 
 def select_files(config: ResolvedConfig, paths: list[Path]) -> list[Path]:

@@ -781,3 +781,19 @@ def _write_unknown_hook_event(
     write_hook_file(
         claude_settings_path, make_claude_hooks(post_edit="rulepack hook postedit")
     )
+
+
+@pytest.fixture(
+    params=[
+        ("post-edit", None, {"error"}),
+        ("stop", None, {"error", "warning"}),
+        ("post-edit", "hint", {"error", "warning", "info", "hint"}),
+    ],
+    ids=["post-edit", "stop", "min-severity-hint"],
+)
+def threshold_case(
+    request: pytest.FixtureRequest,
+) -> tuple[str, str | None, set[str]]:
+    """A hook event, its --min-severity and the severities it reports."""
+    case: tuple[str, str | None, set[str]] = request.param
+    return case
