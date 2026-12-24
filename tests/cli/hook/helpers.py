@@ -183,6 +183,7 @@ class CoverageCase(BaseModel):
     document: dict[str, object] = Field(description="Registers both events once.")
     post_edit_event: str = Field(description="Harness event that runs post-edit.")
     stop_event: str = Field(description="Harness event that runs stop.")
+    hook_set: str = Field(default="", description="Set doctor names before events.")
 
 
 COVERAGE_CASES = {
@@ -217,6 +218,7 @@ COVERAGE_CASES = {
         document=ANTIGRAVITY_HOOKS,
         post_edit_event="PostToolUse",
         stop_event="Stop",
+        hook_set="set 'rulepack' ",
     ),
 }
 

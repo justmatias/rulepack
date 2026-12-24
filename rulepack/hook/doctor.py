@@ -99,11 +99,18 @@ def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
     return f"~/{path.relative_to(home).as_posix()}"
 
 
+def format_duplicate_places(places: list[tuple[str, str]]) -> str:
+    """Join (location, command) pairs, showing commands only when they differ."""
+    if len({command for _, command in places}) == 1:
+        return ", ".join(location for location, _ in places)
+    return ", ".join(f"{location} (`{command}`)" for location, command in places)
+
+
 def find_coverage_problems(
     *, harness: HarnessSetup, hook_files: list[HookFile], project: Path, home: Path
 ) -> Iterator[str]:
     """Rulepack events the harness's files register twice, or leave out."""
-    locations: dict[str, list[str]] = {event: [] for event in harness.events}
+    places: dict[str, list[tuple[str, str]]] = {event: [] for event in harness.events}
     unreadable = False
     for hook_file in hook_files:
         if hook_file.harness.name != harness.name:
@@ -111,13 +118,20 @@ def find_coverage_problems(
         unreadable = unreadable or hook_file.error is not None
         location = format_hook_location(path=hook_file.path, project=project, home=home)
         for registration in hook_file.registrations:
-            if registration.rulepack.event in locations:
-                locations[registration.rulepack.event].append(
-                    f"{location} {registration.harness_event}"
+            if registration.rulepack.event in places:
+                hook_set = registration.hook_set
+                words = (
+                    location,
+                    None if hook_set is None else f"set {hook_set!r}",
+                    registration.harness_event,
                 )
-    if not any(locations.values()):
+                places[registration.rulepack.event].append((
+                    " ".join(word for word in words if word),
+                    registration.command,
+                ))
+    if not any(places.values()):
         return
-    for event, found in locations.items():
+    for event, found in places.items():
         # A file that cannot be read may be the one that registers the event.
         if not found and not unreadable:
             yield (
@@ -127,8 +141,8 @@ def find_coverage_problems(
         elif len(found) > 1:
             yield (
                 f"`rulepack hook {event}` is registered more than once:"
-                f" {', '.join(found)}. It may run more than once, so keep one"
-                " unless you meant to add the others."
+                f" {format_duplicate_places(found)}. It may run more than once, so"
+                " keep one unless you meant to add the others."
             )
 
 

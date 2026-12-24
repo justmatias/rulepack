@@ -50,8 +50,9 @@ def test_doctor_asks_to_check_events_when_project_and_user_files_register_them(
     ):
         assert (
             f"CHECK {coverage_case.harness}: `rulepack hook {event}` is registered"
-            f" more than once: {coverage_case.project_path} {harness_event},"
-            f" ~/{coverage_case.user_path} {harness_event}."
+            f" more than once: {coverage_case.project_path}"
+            f" {coverage_case.hook_set}{harness_event}, ~/{coverage_case.user_path}"
+            f" {coverage_case.hook_set}{harness_event}."
         ) in result.stdout
     assert result.stdout.endswith("0 failed, 4 to check by hand.\n")
 
@@ -68,21 +69,23 @@ def test_doctor_asks_to_check_when_only_one_event_is_registered(
 
 
 @pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
-def test_doctor_names_both_places_when_one_file_registers_an_event_twice(
+def test_doctor_shows_commands_when_duplicates_in_one_file_differ(
     *,
     run_doctor: RunDoctor,
     claude_settings_path: Path,
     write_hook_file: Callable[..., None],
 ) -> None:
     write_hook_file(
-        claude_settings_path, make_claude_hooks(post_edit="rulepack hook stop")
+        claude_settings_path,
+        make_claude_hooks(post_edit="rulepack hook stop --min-severity hint"),
     )
 
     result = run_doctor()
 
     assert (
         "CHECK Claude Code: `rulepack hook stop` is registered more than once:"
-        " .claude/settings.json PostToolUse, .claude/settings.json Stop."
+        " .claude/settings.json PostToolUse (`rulepack hook stop --min-severity hint`),"
+        " .claude/settings.json Stop (`rulepack hook stop`)."
     ) in result.stdout
 
 
