@@ -370,6 +370,7 @@ EXCLUSIONS: list[tuple[str, set[str]]] = [
     ("vendor ", ANY_VENDOR),
     ("vendor\t", set()),
     ("vendor\\ ", set()),
+    ("vendor\\  ", set()),
     ("", set()),
     ("/", set()),
 ]

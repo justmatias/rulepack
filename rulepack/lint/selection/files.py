@@ -18,32 +18,26 @@ def is_hidden_by_exclusion(relative: Path, exclusion: str) -> bool:
     A full scan hands each exclusion to ast-grep, which reads it as a gitignore
     line. These steps apply the same reading before matching with wcmatch.
     """
-    # Trailing spaces do not count, unless the last one is escaped: `name\ `.
-    if not exclusion.endswith("\\ "):
-        exclusion = exclusion.rstrip(" ")
+    # Trailing spaces do not count, unless escaped: `name\ `.
+    exclusion = re.sub(r"(?<!\\) +\Z", "", exclusion)
 
-    # A leading slash starts at the root; a trailing one means directories only.
-    starts_at_root = exclusion.startswith("/")
+    # A trailing slash means directories only.
     directories_only = exclusion.endswith("/")
-    pattern = exclusion.removeprefix("/").removesuffix("/")
+    pattern = exclusion.removesuffix("/")
 
     # `**//` hides every directory.
-    if re.fullmatch(r"(\*\*/)+", pattern):
+    if re.fullmatch(r"/?(\*\*/)+", pattern):
         pattern = "**"
+
+    # Without a slash, a pattern matches at any depth; with one, from the root.
+    if "/" not in pattern:
+        pattern = f"**/{pattern}"
+    pattern = pattern.removeprefix("/")
 
     # ast-grep matches any other `//` literally, so no path matches it, while
     # wcmatch would read it as one slash.
     if "//" in pattern:
         return False
-
-    # Without a slash, a pattern matches a name at any depth.
-    matches_at_any_depth = not starts_at_root and "/" not in pattern
-    if matches_at_any_depth and pattern != "**":
-        pattern = f"**/{pattern}"
-
-    # `dir/**` hides what is inside `dir`, not `dir` itself.
-    if pattern.endswith("/**"):
-        pattern += "/*"
 
     # A full scan skips a matching directory with everything in it, so each
     # parent of the file is tried too. The last parent is `.`, the root.
