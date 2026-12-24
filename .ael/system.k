@@ -2,8 +2,8 @@ import ael
 import ael.impl
 import ael.ref
 
-_one_way = [ref.decision("dependencies_point_one_way")]
-_cli_only = [ref.decision("cli_is_a_boundary")]
+ONE_WAY = [ref.decision("dependencies_pointONE_WAY")]
+CLI_BOUNDARY = [ref.decision("cli_is_a_boundary")]
 
 ael.Requirement("same_checks_everywhere") {
     title = "Same checks everywhere"
@@ -38,7 +38,7 @@ ael.Invariant("scan_modes_agree") {
     scope = [ref.component("lint")]
 }
 
-ael.Decision("dependencies_point_one_way") {
+ael.Decision("dependencies_pointONE_WAY") {
     title = "Dependencies point one way"
     statement = "Dependencies run from the CLI through the features to config, sgconfig, engine and utils, and never point back."
     rationale = "The engine and the settings parser stay usable without the commands that call them."
@@ -76,20 +76,20 @@ ael.Component("config") {
     title = "Config"
     statement = "Finds and validates the project settings."
     uses = [ael.Use(ref.component(n)) { purpose = "Shared helpers" } for n in ["errors", "utils"]]
-    forbids = [ael.Forbid(ref.component(n)) { per = _one_way } for n in ["engine", "hook", "init", "lint", "packs", "rules", "verify"]] + [ael.Forbid(ref.component(n)) { per = _cli_only } for n in ["cli", "typer", "rich"]]
+    forbids = [ael.Forbid(ref.component(n)) { per = ONE_WAY } for n in ["engine", "hook", "init", "lint", "packs", "rules", "verify"]] + [ael.Forbid(ref.component(n)) { per = CLI_BOUNDARY } for n in ["cli", "typer", "rich"]]
 }
 
 ael.Component("engine") {
     title = "Engine"
     statement = "Runs ast-grep and decodes its output."
     uses = [ael.Use(ref.component("utils")) { purpose = "Process deadlines and text helpers" }]
-    forbids = [ael.Forbid(ref.component(n)) { per = _one_way } for n in ["config", "errors", "hook", "init", "lint", "packs", "rules", "sgconfig", "verify"]] + [ael.Forbid(ref.component(n)) { per = _cli_only } for n in ["cli", "typer", "rich"]]
+    forbids = [ael.Forbid(ref.component(n)) { per = ONE_WAY } for n in ["config", "errors", "hook", "init", "lint", "packs", "rules", "sgconfig", "verify"]] + [ael.Forbid(ref.component(n)) { per = CLI_BOUNDARY } for n in ["cli", "typer", "rich"]]
 }
 
 ael.Component("errors") {
     title = "Errors"
     statement = "Defines the errors a command reports without a traceback."
-    forbids = [ael.Forbid(ref.component(n)) { per = _cli_only } for n in ["cli", "typer", "rich"]]
+    forbids = [ael.Forbid(ref.component(n)) { per = CLI_BOUNDARY } for n in ["cli", "typer", "rich"]]
 }
 
 ael.Component("hook") {
@@ -99,14 +99,14 @@ ael.Component("hook") {
     title = "Hook"
     statement = "Scans the files an agent edited and reports new findings to that agent."
     uses = [ael.Use(ref.component(n)) { purpose = "Scans edited files" } for n in ["config", "engine", "errors", "lint", "utils"]]
-    forbids = [ael.Forbid(ref.component(n)) { per = _cli_only } for n in ["cli", "typer", "rich"]]
+    forbids = [ael.Forbid(ref.component(n)) { per = CLI_BOUNDARY } for n in ["cli", "typer", "rich"]]
 }
 
 ael.Component("init") {
     title = "Init"
     statement = "Writes the starter configuration when none applies."
     uses = [ael.Use(ref.component("config")) { purpose = "Finds an existing configuration" }]
-    forbids = [ael.Forbid(ref.component(n)) { per = _cli_only } for n in ["cli", "typer", "rich"]]
+    forbids = [ael.Forbid(ref.component(n)) { per = CLI_BOUNDARY } for n in ["cli", "typer", "rich"]]
 }
 
 ael.Component("lint") {
@@ -115,7 +115,7 @@ ael.Component("lint") {
     satisfies = [ref.requirement("same_checks_everywhere")]
     preserves = [ref.invariant("scan_modes_agree")]
     uses = [ael.Use(ref.component(n)) { purpose = "Runs the selected checks" } for n in ["config", "engine", "errors", "rules", "utils"]]
-    forbids = [ael.Forbid(ref.component(n)) { per = _one_way } for n in ["hook", "verify"]] + [ael.Forbid(ref.component(n)) { per = _cli_only } for n in ["cli", "typer", "rich"]]
+    forbids = [ael.Forbid(ref.component(n)) { per = ONE_WAY } for n in ["hook", "verify"]] + [ael.Forbid(ref.component(n)) { per = CLI_BOUNDARY } for n in ["cli", "typer", "rich"]]
 }
 
 ael.Component("packs") {
@@ -125,7 +125,7 @@ ael.Component("packs") {
     satisfies = [ref.requirement("same_checks_everywhere")]
     preserves = [ref.invariant("locked_commit_supplies_packs"), ref.invariant("source_git_leaves_caller_repository")]
     uses = [ael.Use(ref.component(n)) { purpose = "Reads settings and rule files" } for n in ["config", "errors", "sgconfig", "utils"]]
-    forbids = [ael.Forbid(ref.component(n)) { per = _one_way } for n in ["init", "lint", "rules", "verify"]] + [ael.Forbid(ref.component(n)) { per = _cli_only } for n in ["cli", "typer", "rich"]]
+    forbids = [ael.Forbid(ref.component(n)) { per = ONE_WAY } for n in ["init", "lint", "rules", "verify"]] + [ael.Forbid(ref.component(n)) { per = CLI_BOUNDARY } for n in ["cli", "typer", "rich"]]
 }
 
 ael.Operation(ref.component("packs"), "build_packs") {
@@ -138,7 +138,7 @@ ael.Component("rules") {
     title = "Rules"
     statement = "Combines pack, project and personal checks into one ast-grep configuration."
     uses = [ael.Use(ref.component(n)) { purpose = "Loads and inspects the checks" } for n in ["config", "engine", "errors", "packs", "sgconfig", "utils"]]
-    forbids = [ael.Forbid(ref.component(n)) { per = _one_way } for n in ["lint", "verify"]] + [ael.Forbid(ref.component(n)) { per = _cli_only } for n in ["cli", "typer", "rich"]]
+    forbids = [ael.Forbid(ref.component(n)) { per = ONE_WAY } for n in ["lint", "verify"]] + [ael.Forbid(ref.component(n)) { per = CLI_BOUNDARY } for n in ["cli", "typer", "rich"]]
 }
 
 ael.Component("scripts") {
@@ -152,13 +152,13 @@ ael.Component("sgconfig") {
     statement = "Reads ast-grep rule files and sgconfig.yml for every feature that needs them."
     rationale = "It is a single module at the package root because packs, rules and verify all read ast-grep files through it. Depending only on config and utils lets any feature import it without a cycle."
     uses = [ael.Use(ref.component(n)) { purpose = "Config errors and shared models" } for n in ["config", "errors", "utils"]]
-    forbids = [ael.Forbid(ref.component(n)) { per = _one_way } for n in ["engine", "hook", "init", "lint", "packs", "rules", "verify"]] + [ael.Forbid(ref.component(n)) { per = _cli_only } for n in ["cli", "typer", "rich"]]
+    forbids = [ael.Forbid(ref.component(n)) { per = ONE_WAY } for n in ["engine", "hook", "init", "lint", "packs", "rules", "verify"]] + [ael.Forbid(ref.component(n)) { per = CLI_BOUNDARY } for n in ["cli", "typer", "rich"]]
 }
 
 ael.Component("utils") {
     title = "Utilities"
     statement = "Holds the Git, path, text and file helpers the other packages share."
-    forbids = [ael.Forbid(ref.component(n)) { per = _one_way } for n in ["config", "engine", "errors", "hook", "init", "lint", "packs", "rules", "sgconfig", "verify"]] + [ael.Forbid(ref.component(n)) { per = _cli_only } for n in ["cli", "typer", "rich"]]
+    forbids = [ael.Forbid(ref.component(n)) { per = ONE_WAY } for n in ["config", "engine", "errors", "hook", "init", "lint", "packs", "rules", "sgconfig", "verify"]] + [ael.Forbid(ref.component(n)) { per = CLI_BOUNDARY } for n in ["cli", "typer", "rich"]]
 }
 
 ael.Component("verify") {
@@ -167,7 +167,7 @@ ael.Component("verify") {
     statement = "Validates a pack source with the same build the loader uses."
     preserves = [ref.invariant("packs_build_through_one_path")]
     uses = [ael.Use(ref.component(n)) { purpose = "Builds and tests the source" } for n in ["config", "engine", "lint", "packs", "sgconfig"]]
-    forbids = [ael.Forbid(ref.component(n)) { per = _cli_only } for n in ["cli", "typer", "rich"]]
+    forbids = [ael.Forbid(ref.component(n)) { per = CLI_BOUNDARY } for n in ["cli", "typer", "rich"]]
 }
 
 impl.Bind(ref.component("typer")) { packages = ["typer"] }
