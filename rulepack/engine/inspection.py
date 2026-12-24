@@ -54,7 +54,9 @@ def select_entities(lines: list[InspectLine], entity: str) -> list[InspectLine]:
 def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionOutcome:
     """Parse `ast-grep scan --inspect entity` stderr into rule severities by ID."""
     if completed.returncode:
-        return EngineError(messages=[completed.stderr.strip()])
+        stderr = completed.stderr.strip()
+        message = stderr or f"ast-grep scan exited with code {completed.returncode}"
+        return EngineError(messages=[message])
     try:
         rules = select_entities(parse_inspect_lines(completed.stderr), "rule")
         return {line.identifier: line.fields["finalSeverity"].lower() for line in rules}

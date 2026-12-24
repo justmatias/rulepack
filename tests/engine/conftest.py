@@ -1,4 +1,5 @@
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -101,6 +102,23 @@ def patch_batched_run(
         return seen_batches
 
     return patch
+
+
+@pytest.fixture
+def _patch_windows_tool_environment(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "base_prefix", str(tmp_path / "python"))
+    monkeypatch.setenv("PATH", "existing")
+
+
+@pytest.fixture
+def _patch_windows_tool_environment_without_path(
+    monkeypatch: pytest.MonkeyPatch,
+    _patch_windows_tool_environment: None,
+) -> None:
+    monkeypatch.delenv("PATH", raising=False)
 
 
 @pytest.fixture

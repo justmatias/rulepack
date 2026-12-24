@@ -1,4 +1,5 @@
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -29,12 +30,27 @@ def locate_tool(name: str) -> str:
     )
 
 
+def tool_environment() -> dict[str, str] | None:
+    """The child environment for a tool.
+
+    On Windows, `ast-grep.exe` needs the runtime DLLs installed beside the base
+    Python interpreter, which the loader only finds on PATH.
+    """
+    if sys.platform != "win32":
+        return None
+    environment = dict(os.environ)
+    parts = [sys.base_prefix, environment.get("PATH", "")]
+    environment["PATH"] = os.pathsep.join(part for part in parts if part)
+    return environment
+
+
 def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[str]:
     logger.debug("run: %s", " ".join(command))
     try:
         return subprocess.run(
             command,
             cwd=root,
+            env=tool_environment(),
             capture_output=True,
             text=True,
             encoding="utf-8",
