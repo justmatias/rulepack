@@ -32,11 +32,12 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 
 1. Branch from `main` as `type/short-description`, for example `fix/changed-scan-base-ref`. The hooks refuse commits to `main`.
 2. Keep each pull request to one logical change, with tests for the behavior it adds or fixes.
-3. Before you push, run both and fix everything they report:
+3. Before you push, run all three and fix everything they report:
 
    ```bash
    mise run lint   # every pre-commit hook on every file
    mise run test   # pytest with coverage (100% minimum)
+   mise exec -- ael check --strict   # see Architecture spec below
    ```
 
 4. Open the pull request and fill in the template.

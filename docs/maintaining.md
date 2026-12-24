@@ -27,7 +27,7 @@ The GitHub settings that the release workflows, the branch rules and the [commun
   EOF
   ```
 
-- **Required status checks** on the `main` ruleset, with branches kept up to date before merging: `Lint (Python 3.12)`, `Lint (Python 3.13)`, `Lint (Python 3.14)`, `Rulepack lint`, `Tests (Python 3.12)`, `Tests (Python 3.13)`, `Tests (Python 3.14)`, `Documentation`, `Portability (windows-latest)`, `Dependency vulnerability scan`, `Conventional PR title`, `Upgrade rule sources` and `Autoupdate pre-commit hooks`. A job that CI adds or renames must be added here and in Settings → Rules → main, or it stops blocking merges.
+- **Required status checks** on the `main` ruleset, with branches kept up to date before merging: `Lint (Python 3.12)`, `Lint (Python 3.13)`, `Lint (Python 3.14)`, `Rulepack lint`, `AEL check`, `Tests (Python 3.12)`, `Tests (Python 3.13)`, `Tests (Python 3.14)`, `Documentation`, `Portability (windows-latest)`, `Dependency vulnerability scan`, `Conventional PR title`, `Upgrade rule sources` and `Autoupdate pre-commit hooks`. A job that CI adds or renames must be added here and in Settings → Rules → main, or it stops blocking merges.
 - **Private vulnerability reporting**, where [SECURITY.md](../.github/SECURITY.md) sends reporters:
 
   ```bash
