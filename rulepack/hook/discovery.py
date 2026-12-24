@@ -102,15 +102,23 @@ def read_hook_file(*, harness: HarnessSetup, path: Path) -> HookFile:
     return HookFile(harness=harness, path=path, registrations=registrations)
 
 
+def list_hook_paths(*, harness: HarnessSetup, project: Path, home: Path) -> list[Path]:
+    """The harness's hook paths, each file once under its first spelling."""
+    paths: dict[Path, Path] = {}
+    for path in (
+        *(project / name for name in harness.project_files),
+        *(home / name for name in harness.user_files),
+    ):
+        # A project that is the home directory reaches some files twice.
+        paths.setdefault(path.resolve(), path)
+    return list(paths.values())
+
+
 def discover_hook_files(*, project: Path, home: Path) -> list[HookFile]:
     """Every existing project and user hook file of each supported harness."""
     return [
         read_hook_file(harness=harness, path=path)
         for harness in HARNESS_SETUPS
-        # A project that is the home directory lists some files twice.
-        for path in dict.fromkeys((
-            *(project / name for name in harness.project_files),
-            *(home / name for name in harness.user_files),
-        ))
+        for path in list_hook_paths(harness=harness, project=project, home=home)
         if path.is_file()
     ]

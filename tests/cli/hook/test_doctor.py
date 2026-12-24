@@ -12,6 +12,7 @@ from .helpers import (
     HookFileCase,
     PostEditUnderStopCase,
     make_claude_hooks,
+    remove_hook_event,
 )
 
 type RunDoctor = Callable[[], subprocess.CompletedProcess[str]]
@@ -94,6 +95,46 @@ def test_doctor_counts_by_rulepack_event_when_stop_event_holds_both_commands(
     assert result.returncode == 1
     missing = "CHECK Claude Code: `rulepack hook post-edit` is not registered."
     assert (missing in result.stdout) is post_edit_under_stop.reported_missing
+
+
+@pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
+def test_doctor_reports_no_missing_event_when_a_hook_file_is_unreadable(
+    *,
+    run_doctor: RunDoctor,
+    claude_settings_path: Path,
+    user_home: Path,
+    write_hook_file: Callable[..., None],
+) -> None:
+    write_hook_file(claude_settings_path, "{not json")
+    write_hook_file(
+        user_home / ".claude" / "settings.json",
+        remove_hook_event(make_claude_hooks(), "PostToolUse"),
+    )
+
+    result = run_doctor()
+
+    assert result.returncode == 1
+    assert "is not registered" not in result.stdout
+
+
+@pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
+def test_doctor_reports_no_missing_event_when_only_unknown_events_are_registered(
+    *,
+    run_doctor: RunDoctor,
+    claude_settings_path: Path,
+    write_hook_file: Callable[..., None],
+) -> None:
+    write_hook_file(
+        claude_settings_path,
+        remove_hook_event(
+            make_claude_hooks(post_edit="rulepack hook postedit"), "Stop"
+        ),
+    )
+
+    result = run_doctor()
+
+    assert result.returncode == 1
+    assert "is not registered" not in result.stdout
 
 
 @pytest.mark.usefixtures(

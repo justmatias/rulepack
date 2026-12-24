@@ -567,12 +567,16 @@ def post_edit_under_stop(
     return case
 
 
-@pytest.fixture
+@pytest.fixture(params=[".", "sub/.."], ids=["same spelling", "other spelling"])
 def _use_repository_as_home(
-    git_repository: Path, monkeypatch: pytest.MonkeyPatch
+    *,
+    request: pytest.FixtureRequest,
+    git_repository: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    (git_repository / "sub").mkdir()
     for name in ("HOME", "USERPROFILE"):
-        monkeypatch.setenv(name, str(git_repository))
+        monkeypatch.setenv(name, f"{git_repository}/{request.param}")
 
 
 @pytest.fixture

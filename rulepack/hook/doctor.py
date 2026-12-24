@@ -104,9 +104,11 @@ def find_coverage_problems(
 ) -> Iterator[str]:
     """Rulepack events the harness's files register twice, or leave out."""
     locations: dict[str, list[str]] = {event: [] for event in harness.events}
+    unreadable = False
     for hook_file in hook_files:
         if hook_file.harness.name != harness.name:
             continue
+        unreadable = unreadable or hook_file.error is not None
         location = format_hook_location(path=hook_file.path, project=project, home=home)
         for registration in hook_file.registrations:
             if registration.rulepack.event in locations:
@@ -116,7 +118,8 @@ def find_coverage_problems(
     if not any(locations.values()):
         return
     for event, found in locations.items():
-        if not found:
+        # A file that cannot be read may be the one that registers the event.
+        if not found and not unreadable:
             yield (
                 f"`rulepack hook {event}` is not registered. Add it under"
                 f" {harness.events[event]} unless you left it out on purpose."
