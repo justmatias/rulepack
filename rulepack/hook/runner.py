@@ -137,12 +137,10 @@ class HookRunner(StrictModel):
             }
             can_process_scan = not scan.skipped and not scan.has_engine_error()
             if can_process_scan and scan.findings:
-                finding_files = {
-                    normalize_file_key(finding.file or "", root=config.root)
-                    for finding in scan.findings
-                }
                 scan = omit_preexisting_findings(
-                    scan=scan, root=config.root, files=finding_files
+                    scan=scan,
+                    root=config.root,
+                    files=scan.list_finding_files(root=config.root),
                 )
         if not can_process_scan or not session.strip():
             return ProjectScan(project=project, scan=scan)

@@ -130,6 +130,17 @@ def test_read_changed_lines_keeps_hunks_when_added_lines_resemble_headers(
     assert changed.ranges == {"tracked.py": [(2, 3), (6, 6)]}
 
 
+def test_read_changed_lines_reports_ranges_when_git_treats_the_file_as_binary(
+    fresh_repository: Path, tracked_file: Path
+) -> None:
+    (fresh_repository / ".gitattributes").write_text("*.py -diff\n", encoding="utf-8")
+    tracked_file.write_text("a = 10\nb = 2\nc = 3\n", encoding="utf-8")
+
+    changed = read_changed_lines(root=fresh_repository, files={"tracked.py"})
+
+    assert changed.ranges == {"tracked.py": [(1, 1)]}
+
+
 def test_read_changed_lines_reports_ranges_when_git_disables_prefixes(
     fresh_repository: Path, tracked_file: Path
 ) -> None:

@@ -68,6 +68,7 @@ def read_changed_lines(
             "core.quotepath=false",
             "diff",
             "-U0",
+            "--text",
             "--inter-hunk-context=0",
             "--no-color",
             "--no-ext-diff",

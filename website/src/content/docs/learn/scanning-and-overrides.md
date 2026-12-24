@@ -15,6 +15,17 @@ A **scan** runs `ast-grep scan` with your local [checks](/learn/checks-and-tests
 - **Changed files**: `rulepack lint --changed` scans only files changed against the default branch (`origin/HEAD`, falling back to `origin/main`, then `main`, or `--base-ref REF`).
 - **Explicit files**: `rulepack lint src/app.py tests/test_app.py` scans specific paths (put `--` before paths starting with `-`).
 
+### Changed lines
+
+In a codebase with old violations, `rulepack lint --changed --changed-lines` reports only the findings on lines you changed since the merge base. For example, with a local `no-print` check, a branch that appends a second `print` call to a committed `app.py`:
+
+```console
+$ rulepack lint --changed --changed-lines
+app.py:3:1: error[no-print]: Use logging instead of print()
+```
+
+The `print` call already on line 1 is not reported, and the command exits 1 only because of the new one. An edit can also cause a finding on a line it did not touch, such as an import that is now unused. `--changed-lines` omits it, so run `rulepack lint` without the flag to see every finding. See [Changed lines in `rulepack lint`](/reference/#rulepack-lint) for renamed files, deletions and output.
+
 Targeted scans (`--changed`, explicit files, and [agent hooks](/learn/agent-hooks/#agent-hook)) keep only files that at least one loaded rule applies to, so editing Markdown does not trigger a Python-only scan.
 
 ## Exclusions

@@ -1,8 +1,10 @@
+from pathlib import Path
+
 from pydantic import Field, SerializerFunctionWrapHandler, model_serializer
 
 from rulepack.engine import Finding
 from rulepack.errors import OperationalError
-from rulepack.utils import StrictModel
+from rulepack.utils import StrictModel, normalize_file_key
 
 
 class LintError(OperationalError):
@@ -24,6 +26,13 @@ class StepResult(StrictModel):
     findings: list[Finding] = Field(
         default_factory=list, description="Check matches in the scanned code."
     )
+
+    def list_finding_files(self, *, root: Path) -> set[str]:
+        """The files with findings, as normalized paths relative to `root`."""
+        return {
+            normalize_file_key(finding.file or "", root=root)
+            for finding in self.findings
+        }
 
     def has_engine_error(self) -> bool:
         return bool(self.messages)

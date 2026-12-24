@@ -5,15 +5,16 @@ from typing import Annotated
 import typer
 
 from rulepack.cli.output import write_output, write_to_stream
-from rulepack.cli.report import StepJsonOutput, report_results
+from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
 from rulepack.config import find_user_rules, resolve_config
+from rulepack.engine import Finding
 from rulepack.lint import (
     DEFAULT_BASE_REFS,
     LintRun,
     run_lint_scan,
     select_scan,
 )
-from rulepack.utils import measure_phase
+from rulepack.utils import collapse_text, measure_phase
 
 Changed = Annotated[
     bool,
@@ -33,6 +34,13 @@ BaseRef = Annotated[
         ),
     ),
 ]
+ChangedLinesOnly = Annotated[
+    bool,
+    typer.Option(
+        "--changed-lines",
+        help="With --changed: report only findings on changed lines.",
+    ),
+]
 PersonalRules = Annotated[
     bool,
     typer.Option(
@@ -47,6 +55,7 @@ def build_run(
     changed: bool,
     files: list[Path] | None,
     base_ref: str | None,
+    changed_lines_only: bool,
     json_output: bool,
 ) -> LintRun:
     """Resolve the config and select the files the arguments ask to scan."""
@@ -58,14 +67,34 @@ def build_run(
             config=config, files=files, changed=changed, base_ref=base_ref
         ),
         json_output=json_output,
+        changed_lines_only=changed_lines_only,
     )
 
 
-def scan(
+def format_finding(finding: Finding) -> str:
+    """One line in the shape of ast-grep's `--report-style short`."""
+    message = collapse_text(finding.message or "")
+    return (
+        f"{finding.file}:{finding.line}:{finding.column}: "
+        f"{finding.severity}[{finding.rule}]: {message}\n"
+    )
+
+
+def write_findings(findings: list[Finding]) -> None:
+    """Print one line per finding, ordered by path, line and column."""
+    ordered = sorted(
+        findings,
+        key=lambda finding: (finding.file or "", finding.line, finding.column or 0),
+    )
+    write_output("".join(format_finding(finding) for finding in ordered))
+
+
+def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
     *,
     changed: Changed = False,
     files: Files = None,
     base_ref: BaseRef = None,
+    changed_lines_only: ChangedLinesOnly = False,
     personal_rules: PersonalRules = False,
     json_output: StepJsonOutput = False,
 ) -> None:
@@ -79,10 +108,15 @@ def scan(
         )
     if base_ref is not None and not changed:
         raise typer.BadParameter("--base-ref needs --changed", param_hint="--base-ref")
+    if changed_lines_only and not changed:
+        raise typer.BadParameter(
+            "--changed-lines needs --changed", param_hint="--changed-lines"
+        )
     run = build_run(
         changed=changed,
         files=files,
         base_ref=base_ref,
+        changed_lines_only=changed_lines_only,
         json_output=json_output,
     )
     user_rules = find_user_rules() if personal_rules else None
@@ -90,6 +124,9 @@ def scan(
     if result.report:
         write_output(result.report.stdout)
         write_to_stream(sys.stderr, result.report.stderr)
+    if changed_lines_only and not json_output:
+        log_step_messages(result.step)
+        write_findings(result.step.findings)
     report_results(
         command="lint", results={"scan": result.step}, json_output=json_output
     )
