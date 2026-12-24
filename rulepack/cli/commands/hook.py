@@ -163,6 +163,22 @@ def write_diff(plan: InstallPlan) -> None:
     write_output("".join(f"{line}\n" for line in lines))
 
 
+def apply_install_plan(*, plan: InstallPlan, dry_run: bool) -> None:
+    if plan.error is not None:
+        fail_install(plan, plan.error)
+    if not plan.added:
+        write_output(f"Nothing to add to {plan.location}.\n")
+        return
+    if dry_run:
+        write_diff(plan)
+        return
+    try:
+        write_settings_file(path=plan.path, text=plan.after)
+    except OSError as error:
+        fail_install(plan, f"Cannot write {plan.location}: {error}")
+    write_output(f"Added {', '.join(plan.added)} to {plan.location}.\n")
+
+
 @app.command("install")
 def install(
     *,
@@ -179,17 +195,6 @@ def install(
         logger.warning("rulepack: %s", warning)
     for line in plan.present:
         write_output(f"{line}\n")
-    if plan.error is not None:
-        fail_install(plan, plan.error)
-    if not plan.added:
-        write_output(f"Nothing to add to {plan.location}.\n")
-    elif dry_run:
-        write_diff(plan)
-    else:
-        try:
-            write_settings_file(path=plan.path, text=plan.after)
-        except OSError as error:
-            fail_install(plan, f"Cannot write {plan.location}: {error}")
-        write_output(f"Added {', '.join(plan.added)} to {plan.location}.\n")
+    apply_install_plan(plan=plan, dry_run=dry_run)
     write_output(f"Still to do for {setup.name}: {setup.manual_check}\n")
     write_output("Check the setup with `rulepack hook doctor`.\n")
