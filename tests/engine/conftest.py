@@ -143,3 +143,8 @@ def inspection_files(inspection_root: Path) -> list[Path]:
         inspection_root / name
         for name in ("app.js", "notes.md", "page.html", "rule.mdc")
     ]
+
+
+@pytest.fixture
+def _unset_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PATH", raising=False)

@@ -1,4 +1,5 @@
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -31,10 +32,14 @@ def locate_tool(name: str) -> str:
 
 def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[str]:
     logger.debug("run: %s", " ".join(command))
+    # Windows ast-grep needs the VC runtime DLL shipped in the Python base prefix.
+    entries = [sys.base_prefix, os.environ.get("PATH")]
+    search_path = os.pathsep.join([entry for entry in entries if entry])
     try:
         return subprocess.run(
             command,
             cwd=root,
+            env={**os.environ, "PATH": search_path},
             capture_output=True,
             text=True,
             encoding="utf-8",
