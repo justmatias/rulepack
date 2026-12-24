@@ -1,8 +1,11 @@
 import os
 import subprocess
+import sys
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
+
+from tests.helpers import run_command
 
 from .helpers import read_tree
 
@@ -81,12 +84,13 @@ def test_init_writes_the_root_layout_when_run_below_a_nested_config(
 
 
 def test_init_uses_platform_line_endings_when_creating_config(
-    git_repository: Path, run_init: Callable[..., subprocess.CompletedProcess[str]]
+    git_repository: Path,
 ) -> None:
+    """Uses a process to check the bytes that the installed command writes."""
     config = git_repository / ".rulepack.toml"
     assert not config.exists()
 
-    completed = run_init()
+    completed = run_command([sys.executable, "-m", "rulepack", "init"], git_repository)
 
     assert completed.returncode == 0, completed.stderr
     comment = "# Run rulepack config to see the resolved settings."

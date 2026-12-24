@@ -12,20 +12,22 @@ from .helpers import QUIET
 
 
 def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path,
+    run_hook_process: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
+    """Uses a process to prove the hook's real stdin, stderr and exit code."""
     (lint_sandbox / "target.py").write_bytes(
         '"é😀"; print(1); print(2)\r\nprint(\r\n    "é😀"\r\n)\r\n'.encode()
     )
 
-    result = run_hook(
+    result = run_hook_process(
         repository=lint_sandbox,
         event="post-edit",
         min_severity="warning",
         tool_input={"file_path": "target.py"},
     )
 
-    assert result.returncode == 2
+    assert (result.returncode, result.stdout) == (2, "")
     lines = result.stderr.splitlines()
     assert [line.partition(" ")[0] for line in lines] == [
         "target.py:1",

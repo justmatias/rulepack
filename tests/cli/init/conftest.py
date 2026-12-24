@@ -1,23 +1,18 @@
 import subprocess
-import sys
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 
 import pytest
 
 
 @pytest.fixture
-def run_init(git_repository: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
-    def run(*arguments: str) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            [sys.executable, "-m", "rulepack", "init", *arguments],
-            cwd=git_repository,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-
-    return run
+def run_init(
+    *,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    return partial(run_rulepack, "init", working_directory=git_repository)
 
 
 @pytest.fixture(params=[(), ("--local-checks",)], ids=["fresh", "local"])

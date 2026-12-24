@@ -21,10 +21,12 @@ from .helpers import (
     BrokenHookCase,
     HarnessCase,
     HookFileCase,
+    build_hook_arguments,
     make_claude_hooks,
     read_cursor_context,
     read_cursor_followup,
     read_stderr_report,
+    reload_timing_setting,
 )
 
 
@@ -58,7 +60,14 @@ def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> No
 
 
 @pytest.fixture
-def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
+def run_hook(
+    *,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    """Run a hook in-process, from a folder outside the repository."""
+
     def run(
         *,
         repository: Path,
@@ -66,11 +75,29 @@ def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
         min_severity: str | None = None,
         **payload: object,
     ) -> subprocess.CompletedProcess[str]:
-        arguments: list[str] = []
-        if min_severity is not None:
-            arguments.extend(["--min-severity", min_severity])
+        stdin = io.StringIO(json.dumps({"cwd": str(repository), **payload}))
+        arguments = build_hook_arguments(event=event, min_severity=min_severity)
+        with monkeypatch.context() as invocation:
+            invocation.setattr(sys, "stdin", stdin)
+            return run_rulepack("hook", *arguments, working_directory=tmp_path)
+
+    return run
+
+
+@pytest.fixture
+def run_hook_process(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
+    """Run a hook in its own process, for behavior that needs one."""
+
+    def run(
+        *,
+        repository: Path,
+        event: str,
+        min_severity: str | None = None,
+        **payload: object,
+    ) -> subprocess.CompletedProcess[str]:
+        arguments = build_hook_arguments(event=event, min_severity=min_severity)
         return subprocess.run(
-            [sys.executable, "-m", "rulepack", "hook", event, *arguments],
+            [sys.executable, "-m", "rulepack", "hook", *arguments],
             cwd=tmp_path,
             input=json.dumps({"cwd": str(repository), **payload}),
             capture_output=True,
@@ -84,9 +111,9 @@ def run_hook(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
 @pytest.fixture
 def run_hook_with_short_budget(
     monkeypatch: pytest.MonkeyPatch,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
 ) -> Callable[..., subprocess.CompletedProcess[str]]:
-    """Run a hook in-process with HOOK_TIMEOUT short enough to expire immediately."""
+    """Run a post-edit hook with HOOK_TIMEOUT short enough to expire immediately."""
 
     def run(
         *,
@@ -94,16 +121,14 @@ def run_hook_with_short_budget(
         min_severity: str | None = None,
         **payload: object,
     ) -> subprocess.CompletedProcess[str]:
-        monkeypatch.setattr("rulepack.hook.runner.HOOK_TIMEOUT", 0.000001)
-        monkeypatch.setattr(
-            sys,
-            "stdin",
-            io.StringIO(json.dumps({"cwd": str(repository), **payload})),
-        )
-        arguments = ["post-edit"]
-        if min_severity is not None:
-            arguments.extend(["--min-severity", min_severity])
-        return run_rulepack("hook", *arguments)
+        with monkeypatch.context() as budget:
+            budget.setattr("rulepack.hook.runner.HOOK_TIMEOUT", 0.000001)
+            return run_hook(
+                repository=repository,
+                event="post-edit",
+                min_severity=min_severity,
+                **payload,
+            )
 
     return run
 
@@ -125,11 +150,13 @@ def run_post_edit(
 @pytest.fixture
 def _enable_timings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RULEPACK_TIMING_ENABLED", "true")
+    reload_timing_setting(monkeypatch)
 
 
 @pytest.fixture
 def _unset_timings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("RULEPACK_TIMING_ENABLED", raising=False)
+    reload_timing_setting(monkeypatch)
 
 
 @pytest.fixture

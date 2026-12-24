@@ -339,7 +339,7 @@ init_typed = true
 [tool.coverage.run]
 source_pkgs = ["rulepack"]
 branch = true
-# Most tests run the CLI in a subprocess.
+# Some tests run the CLI in a subprocess.
 patch = ["subprocess"]
 
 [tool.coverage.report]
