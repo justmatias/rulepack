@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.54.5 (2026-12-24)
+
+### Bug Fixes
+
+- **hook**: Hide old findings when a scan covers many files
+  ([#728](https://github.com/justmatias/rulepack/pull/728),
+  [`b4fa79b`](https://github.com/justmatias/rulepack/commit/b4fa79b4d3af94566a9a09576f4ff867d62afa2b))
+
+
 ## v0.54.4 (2026-12-23)
 
 ### Bug Fixes
