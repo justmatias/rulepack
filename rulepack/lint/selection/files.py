@@ -13,26 +13,42 @@ GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.
 
 
 def is_hidden_by_exclusion(relative: Path, exclusion: str) -> bool:
-    """Whether a full scan hides `relative`: ast-grep reads globs as gitignore lines."""
+    """Whether a full scan hides `relative`, a path from the config root.
+
+    A full scan hands each exclusion to ast-grep, which reads it as a gitignore
+    line. These steps apply the same reading before matching with wcmatch.
+    """
+    # Trailing spaces do not count, unless the last one is escaped: `name\ `.
     if not exclusion.endswith("\\ "):
         exclusion = exclusion.rstrip(" ")
-    pattern = exclusion.removeprefix("/")
-    matches_directories_only = pattern.endswith("/")
-    if matches_directories_only:
-        pattern = pattern.removesuffix("/")
+
+    # A leading slash starts at the root; a trailing one means directories only.
+    starts_at_root = exclusion.startswith("/")
+    directories_only = exclusion.endswith("/")
+    pattern = exclusion.removeprefix("/").removesuffix("/")
+
+    # `**//` hides every directory.
     if re.fullmatch(r"(\*\*/)+", pattern):
         pattern = "**"
-    # ast-grep matches `//` literally, so no path matches it.
+
+    # ast-grep matches any other `//` literally, so no path matches it, while
+    # wcmatch would read it as one slash.
     if "//" in pattern:
         return False
-    is_anchored = exclusion.startswith("/") or "/" in pattern
-    if not is_anchored and pattern != "**":
+
+    # Without a slash, a pattern matches a name at any depth.
+    matches_at_any_depth = not starts_at_root and "/" not in pattern
+    if matches_at_any_depth and pattern != "**":
         pattern = f"**/{pattern}"
+
+    # `dir/**` hides what is inside `dir`, not `dir` itself.
     if pattern.endswith("/**"):
         pattern += "/*"
-    # A full scan prunes matching directories before visiting their files.
+
+    # A full scan skips a matching directory with everything in it, so each
+    # parent of the file is tried too. The last parent is `.`, the root.
     candidates = list(relative.parents[:-1])
-    if not matches_directories_only:
+    if not directories_only:
         candidates.append(relative)
     return any(
         glob.globmatch(candidate.as_posix(), pattern, flags=GLOB_FLAGS)
