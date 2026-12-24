@@ -1,0 +1,24 @@
+id: no-direct-environ-access
+language: python
+severity: error
+message: Read the environment through rulepack.utils; only utils/environment.py touches os.environ.
+note: |
+  Use read_environment() or one of the copy_environment helpers, and add a new
+  helper to rulepack/utils/environment.py when none fits.
+files:
+  - 'rulepack/**/*.py'
+ignores:
+  - 'rulepack/utils/environment.py'
+rule:
+  any:
+    - pattern: os.environ
+    - pattern: os.getenv
+    - kind: import_from_statement
+      all:
+        - has:
+            field: module_name
+            regex: ^os$
+        - has:
+            stopBy: end
+            kind: identifier
+            regex: ^(environ|getenv)$

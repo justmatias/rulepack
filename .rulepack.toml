@@ -4,7 +4,7 @@ packs = ["mstack/*"]
 
 [sources.mstack]
 git = "https://github.com/justmatias/mstack"
-ref = "v9.22.1"
+ref = "v10.0.0"
 
 [scan]
 exclude = ["tests/fixtures/invalid/**"]
