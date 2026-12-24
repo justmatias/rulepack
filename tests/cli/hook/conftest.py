@@ -726,6 +726,13 @@ def broken_text(
 
 
 @pytest.fixture
+def _write_blank_local_settings(git_repository: Path) -> None:
+    path = git_repository / ".claude" / "settings.local.json"
+    path.parent.mkdir()
+    path.write_bytes(b"")
+
+
+@pytest.fixture
 def _write_broken_local_settings(
     git_repository: Path, write_hook_file: Callable[[Path, object], None]
 ) -> None:

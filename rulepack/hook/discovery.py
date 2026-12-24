@@ -78,6 +78,11 @@ class HookFile(StrictModel):
     )
 
 
+def parse_hook_document(content: bytes) -> dict[str, object]:
+    """The parsed hook file, empty when it holds only whitespace."""
+    return HOOK_FILE.validate_json(content) if content.strip() else {}
+
+
 def list_registrations(
     *, harness: HarnessSetup, document: dict[str, object]
 ) -> list[HookRegistration]:
@@ -102,7 +107,7 @@ def list_registrations(
 def read_hook_file(*, harness: HarnessSetup, path: Path) -> HookFile:
     """The rulepack registrations in one hook file, ignoring other commands."""
     try:
-        document = HOOK_FILE.validate_json(path.read_bytes())
+        document = parse_hook_document(path.read_bytes())
         registrations = list_registrations(harness=harness, document=document)
     except (OSError, ValueError) as error:
         return HookFile(harness=harness, path=path, error=str(error))

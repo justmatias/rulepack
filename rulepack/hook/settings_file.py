@@ -6,7 +6,7 @@ from pydantic import Field
 
 from rulepack.utils import StrictModel, write_text_atomically
 
-from .discovery import HOOK_FILE, HookRegistration, list_registrations
+from .discovery import HookRegistration, list_registrations, parse_hook_document
 from .harnesses import HarnessSetup
 
 
@@ -21,12 +21,12 @@ class SettingsFile(StrictModel):
 def read_settings_file(*, harness: HarnessSetup, path: Path) -> SettingsFile:
     """Raises OSError or ValueError for a file that is not safe to rewrite."""
     try:
-        text = path.read_bytes().decode("utf-8")
+        content = path.read_bytes()
     except FileNotFoundError:
-        text = ""
-    document = HOOK_FILE.validate_json(text) if text.strip() else {}
+        content = b""
+    document = parse_hook_document(content)
     return SettingsFile(
-        text=text,
+        text=content.decode("utf-8"),
         document=document,
         registrations=list_registrations(harness=harness, document=document),
     )

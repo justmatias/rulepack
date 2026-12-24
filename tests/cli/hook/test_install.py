@@ -45,6 +45,25 @@ def test_doctor_has_no_failures_when_hooks_are_installed(
     assert "FAIL" not in result.stdout
 
 
+@pytest.mark.usefixtures(
+    "_install_fake_rulepack", "_write_empty_config", "_write_blank_local_settings"
+)
+def test_doctor_has_no_failures_when_another_file_in_scope_is_blank(
+    *,
+    run_install_claude: RunInstall,
+    run_doctor: Callable[[], subprocess.CompletedProcess[str]],
+    claude_settings_path: Path,
+) -> None:
+    assert not claude_settings_path.exists()
+
+    run_install_claude()
+    result = run_doctor()
+
+    assert claude_settings_path.exists()
+    assert result.returncode == 0, result.stdout
+    assert "FAIL" not in result.stdout
+
+
 def test_install_exits_with_usage_error_when_harness_is_not_exactly_one(
     *,
     run_rulepack: RunInstall,

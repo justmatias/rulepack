@@ -191,7 +191,7 @@ rulepack hook install --harness NAME [--global] [--dry-run]
 
 It creates a missing file, or adds only the missing hooks. Other settings, hooks, matchers and the order of keys stay, as do the file's indentation and line endings, though each value of a rewritten file goes on its own line. A symlinked file keeps its link and its target is updated. A `rulepack hook` command already registered for an event, including in `.claude/settings.local.json` or under another event, is left as it is and reported; check it with `rulepack hook doctor`. When the other scope registers the same event, it warns and still installs, so the agent may run that hook more than once.
 
-The exit code is 0 on success, whether or not anything changed. It is 1 when a file cannot be read, is not valid JSON, has an unexpected shape or cannot be written: the file stays unchanged and the command prints what to add by hand. It is 2 for a usage error.
+The exit code is 0 on success, whether or not anything changed. It is 1 when a file cannot be read, is not valid JSON, has an unexpected shape or cannot be written: the file stays unchanged and the command prints any missing hooks to add by hand. It is 2 for a usage error.
 
 ### `rulepack hook post-edit` and `rulepack hook stop`
 
