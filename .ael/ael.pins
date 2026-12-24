@@ -1,5 +1,33 @@
 {
   "entities": {
+    "invariant.each_finding_reported_once": {
+      "verifier_symbols": {
+        "tests::cli::hook::test_stop::test_stop_is_silent_when_session_already_reported_findings": {
+          "file": "tests/cli/hook/test_stop.py",
+          "signature_hash": "0bb2d38e37ca4f7ff0b81c8e93d3da37531ed88ee364510c18e4697be5def094",
+          "body_hash": "e5248a6c6d65bb5f19d76988f97f9e779210791c2f4637ecb190a49e48003d2c"
+        },
+        "tests::cli::hook::test_stop::test_stop_reports_omitted_and_new_findings_when_previous_report_was_bounded": {
+          "file": "tests/cli/hook/test_stop.py",
+          "signature_hash": "afba474e847c83c87bad18a3b660b7147e32b7481443fa252b22d032908890a5",
+          "body_hash": "10b91ac9b7558f08cfbc2555b09b1c302a338999490a2afaba3dc58ebcaf6315"
+        }
+      }
+    },
+    "invariant.hook_failure_does_not_block": {
+      "verifier_symbols": {
+        "tests::cli::hook::test_post_edit::test_post_edit_warns_when_lint_cannot_run": {
+          "file": "tests/cli/hook/test_post_edit.py",
+          "signature_hash": "fca3aad125d7acb76404da22c125f2099a191af45df20fbf99696616b591464a",
+          "body_hash": "7c81c55e2e4b344c9d08438d35fce4f954090049951b7e37f18316d54c582321"
+        },
+        "tests::cli::hook::test_post_edit::test_post_edit_warns_when_time_budget_expires": {
+          "file": "tests/cli/hook/test_post_edit.py",
+          "signature_hash": "a126cfd9e7303a71eb8ec4a9683375cfc6308e1b71474c66846eb8134c89700a",
+          "body_hash": "e997e6c7dac0a5150459b641f5294f0666e58757a09b95cf3b1e8139e665415e"
+        }
+      }
+    },
     "invariant.locked_commit_supplies_packs": {
       "verifier_symbols": {
         "tests::cli::lint::test_packs::test_lint_fetches_the_locked_commits_when_the_cache_is_cold": {
@@ -41,11 +69,90 @@
         }
       }
     },
+    "interface.agent_hook_protocol": {
+      "verifier_symbols": {
+        "tests::cli::hook::test_antigravity::test_preserves_result_when_edit_has_findings": {
+          "file": "tests/cli/hook/test_antigravity.py",
+          "signature_hash": "b724d118fe59d7031f5473111cb3c1b8591f5998413504e7fdf4c31788eaf5b3",
+          "body_hash": "c23e223dc2e501a03604275d6096e4d368f640bfc796a7870152564f06fe6419"
+        },
+        "tests::cli::hook::test_harnesses::test_stop_returns_followup_when_cursor_event_name_is_absent": {
+          "file": "tests/cli/hook/test_harnesses.py",
+          "signature_hash": "8620729439c415a8d8823b8ac1a91cac1a3df303d5f991c9171afc794f250364",
+          "body_hash": "715a9fdd53cc7a6b669f83ce4b688a96649f3048efbdfdf5c003edb0372cc0a3"
+        }
+      }
+    },
+    "interface.cli_commands": {
+      "verifier_symbols": {
+        "tests::cli::lint::test_packs::test_lint_exits_with_code_2_and_no_traceback_when_a_pack_error_occurs": {
+          "file": "tests/cli/lint/test_packs.py",
+          "signature_hash": "27a7668d75f5c5dd0eb326630ad814b2d7cdbf3550099c3165f4ef83fbe6c3dd",
+          "body_hash": "135091b9b052a24c361501ba6fe9e838e9ee20b078c37d697e8d53d5345ec207"
+        }
+      }
+    },
+    "interface.lint_json": {
+      "verifier_symbols": {
+        "tests::cli::lint::test_scan::test_json_includes_the_range_and_note_when_the_scan_finds_a_match": {
+          "file": "tests/cli/lint/test_scan.py",
+          "signature_hash": "323fd804739bf5be5c2a5cc0e9dc6e6817b2f2b3f6cbde268d3e003f0ead3610",
+          "body_hash": "65aae0f2a2281f1a59e5059c847e8f067f2a0cbfb26db05aeb0cff3451fc22f8"
+        }
+      }
+    },
+    "interface.project_files": {
+      "verifier_symbols": {
+        "tests::packs::sources::test_lock::test_lock_keeps_its_committed_format_when_names_need_quoting": {
+          "file": "tests/packs/sources/test_lock.py",
+          "signature_hash": "56cf62bfd2a19fa9cb1ad5582226993458d303150bc5ad33b2cb53dd8b61c266",
+          "body_hash": "04956f63126fde5dd1a7856641ea39a5d8d944d91a6f352634dfa328b6dd76e6"
+        }
+      }
+    },
+    "operation.hook::report": {
+      "signatures": {
+        "rulepack::hook::report::FindingsReporter::report": {
+          "file": "rulepack/hook/report.py",
+          "signature_hash": "a8aebfb944c6c43f5fa82f043eecbfed7fff0be6fbd7075d01e5ae4c7f2bc4c1"
+        }
+      }
+    },
     "operation.packs::build_packs": {
       "signatures": {
         "rulepack::packs::catalog::building::SourceCatalog::build_packs": {
           "file": "rulepack/packs/catalog/building.py",
           "signature_hash": "a70c8059a07cfb51ccba478f78d82148989979673a6eda59c4366ed0879acea2"
+        }
+      }
+    },
+    "operation.packs::lock_project_sources": {
+      "signatures": {
+        "rulepack::packs::planning::lock_project_sources": {
+          "file": "rulepack/packs/planning.py",
+          "signature_hash": "285ae9d5ec5e7212de250e52eb0d5f44f864973534653955c4e9e28cd99f54c1"
+        }
+      },
+      "verifier_symbols": {
+        "tests::cli::packs::test_lock::test_lock_preserves_files_when_a_new_source_duplicates_a_check": {
+          "file": "tests/cli/packs/test_lock.py",
+          "signature_hash": "14b418befdfe15e13918e4ab7273b50349a99460a75805eed4a6e27186ca1f5c",
+          "body_hash": "ebb10eed7a7f42ff945f674e56cf923dbda4ca3af306ea424596bae36f7b4c82"
+        }
+      }
+    },
+    "operation.packs::upgrade_sources": {
+      "signatures": {
+        "rulepack::packs::upgrade::upgrade_sources": {
+          "file": "rulepack/packs/upgrade.py",
+          "signature_hash": "aba20b672edfc13350772c1c77e52e1fdbd39f2c692cb7bf4c5c2ee1735d3319"
+        }
+      },
+      "verifier_symbols": {
+        "tests::cli::packs::test_upgrade::test_upgrade_prints_commit_changes_and_writes_nothing_when_dry_run": {
+          "file": "tests/cli/packs/test_upgrade.py",
+          "signature_hash": "6765217d5720c2fd1517e1e8f98cccc064afaa3452f6e80ca981feca54c3e5e1",
+          "body_hash": "86b6215724007f8d75afc301ab6300b82cf04ea4a9a53a985f36390129ee4427"
         }
       }
     }

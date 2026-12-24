@@ -65,12 +65,14 @@ ael.Component("typer") { title = "Typer", statement = "Parses command-line argum
 ael.Component("rich") { title = "Rich", statement = "Renders styled console output.", external = True }
 
 ael.Component("cli") {
+    implements = [ref.interface("cli_commands"), ref.interface("lint_json")]
     title = "CLI"
     statement = "Parses arguments, calls one feature and renders its result."
     uses = [ael.Use(ref.component(n)) { purpose = "Runs and renders the feature" } for n in ["config", "errors", "hook", "init", "lint", "packs", "rules", "utils", "verify", "typer"]]
 }
 
 ael.Component("config") {
+    implements = [ref.interface("project_files")]
     title = "Config"
     statement = "Finds and validates the project settings."
     uses = [ael.Use(ref.component(n)) { purpose = "Shared helpers" } for n in ["errors", "utils"]]
@@ -91,6 +93,9 @@ ael.Component("errors") {
 }
 
 ael.Component("hook") {
+    implements = [ref.interface("agent_hook_protocol")]
+    satisfies = [ref.requirement("report_new_findings_to_agents")]
+    preserves = [ref.invariant("hook_failure_does_not_block")]
     title = "Hook"
     statement = "Scans the files an agent edited and reports new findings to that agent."
     uses = [ael.Use(ref.component(n)) { purpose = "Scans edited files" } for n in ["config", "engine", "errors", "lint", "utils"]]
@@ -114,6 +119,7 @@ ael.Component("lint") {
 }
 
 ael.Component("packs") {
+    implements = [ref.interface("pack_manifest")]
     title = "Packs"
     statement = "Resolves, locks, fetches and builds the packs a project selects."
     satisfies = [ref.requirement("same_checks_everywhere")]
@@ -156,6 +162,7 @@ ael.Component("utils") {
 }
 
 ael.Component("verify") {
+    satisfies = [ref.requirement("validate_packs_before_publishing")]
     title = "Verify"
     statement = "Validates a pack source with the same build the loader uses."
     preserves = [ref.invariant("packs_build_through_one_path")]
