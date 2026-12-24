@@ -1,3 +1,4 @@
+from .argv import batch_paths_for_argv
 from .deadline import apply_deadline, limit_timeout
 from .git import find_git_root, run_git_process
 from .io import (
@@ -18,6 +19,7 @@ __all__ = [
     "Settings",
     "StrictModel",
     "apply_deadline",
+    "batch_paths_for_argv",
     "collapse_text",
     "copy_environment_without",
     "describe_validation_error",

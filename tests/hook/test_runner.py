@@ -67,3 +67,23 @@ def test_post_edit_caps_attribution_when_an_edited_file_has_a_finding(
         if "-U0" in call.args[0]
     ]
     assert timeout == HOOK_TIMEOUT
+
+
+@pytest.mark.usefixtures("_spy_on_subprocess", "_remove_hook_timeout")
+def test_post_edit_asks_git_only_about_files_when_they_have_findings(
+    *, lint_sandbox: Path, post_edit_runner: HookRunner, subprocess_spy: Mock
+) -> None:
+    broken = lint_sandbox / "broken.py"
+    broken.write_text("try:\n    pass\nexcept:\n    pass\n", encoding="utf-8")
+    clean = lint_sandbox / "clean.py"
+    clean.write_text("x = 1\n", encoding="utf-8")
+    request = HookInput(
+        directory=lint_sandbox, paths=[broken, clean], session_id="", continuation=False
+    )
+
+    list(post_edit_runner.scan(request))
+
+    [command] = [
+        call.args[0] for call in subprocess_spy.call_args_list if "-U0" in call.args[0]
+    ]
+    assert command[command.index("--") + 1 :] == ["broken.py"]

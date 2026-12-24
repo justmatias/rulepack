@@ -9,7 +9,12 @@ from pydantic import Field
 
 from rulepack.engine import Finding
 from rulepack.lint import StepResult
-from rulepack.utils import StrictModel, normalize_file_key, run_git_process
+from rulepack.utils import (
+    StrictModel,
+    batch_paths_for_argv,
+    normalize_file_key,
+    run_git_process,
+)
 
 HUNK_HEADER_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
@@ -61,38 +66,41 @@ def collect_changed_lines(files: set[str], *, root: Path) -> ChangedLines:
     """
     if not files:
         return ChangedLines(available=True)
-    pathspec = ["--", *sorted(files)]
-    diff = read_git_output(
-        "-c",
-        "core.quotepath=false",
-        "diff",
-        "-U0",
-        "--inter-hunk-context=0",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-renames",
-        "--no-textconv",
-        "--src-prefix=a/",
-        "--dst-prefix=b/",
-        "--relative",
-        "HEAD",
-        *pathspec,
-        root=root,
-    )
-    if diff is None:
-        return ChangedLines(available=False)
-    untracked = read_git_output("ls-files", "--others", "-z", *pathspec, root=root)
-    if untracked is None:
-        return ChangedLines(available=False)
-    return ChangedLines(
-        available=True,
-        untracked={
+    untracked: set[str] = set()
+    ranges: dict[str, list[tuple[int, int]]] = {}
+    for batch in batch_paths_for_argv(sorted(files)):
+        pathspec = ["--", *batch]
+        diff = read_git_output(
+            "-c",
+            "core.quotepath=false",
+            "diff",
+            "-U0",
+            "--inter-hunk-context=0",
+            "--no-color",
+            "--no-ext-diff",
+            "--no-renames",
+            "--no-textconv",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
+            "--relative",
+            "HEAD",
+            *pathspec,
+            root=root,
+        )
+        if diff is None:
+            return ChangedLines(available=False)
+        names = read_git_output("ls-files", "--others", "-z", *pathspec, root=root)
+        if names is None:
+            return ChangedLines(available=False)
+        untracked.update(
             normalize_file_key(os.fsdecode(name), root=root)
-            for name in untracked.split(b"\0")
+            for name in names.split(b"\0")
             if name
-        },
-        ranges=parse_diff_ranges(diff.decode("utf-8", errors="replace"), root=root),
-    )
+        )
+        ranges.update(
+            parse_diff_ranges(diff.decode("utf-8", errors="replace"), root=root)
+        )
+    return ChangedLines(available=True, untracked=untracked, ranges=ranges)
 
 
 def parse_diff_ranges(
