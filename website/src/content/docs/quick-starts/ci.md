@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - run: uvx --from git+https://github.com/justmatias/rulepack@v0.55.2 rulepack lint
+      - run: uvx --from git+https://github.com/justmatias/rulepack@v0.56.0 rulepack lint
 ```
 
 ## pre-commit
@@ -31,7 +31,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.55.2
+    rev: v0.56.0
     hooks:
       - id: rulepack-lint
 ```

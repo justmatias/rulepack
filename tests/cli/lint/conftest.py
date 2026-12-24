@@ -233,3 +233,84 @@ def scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
         encoding="utf-8",
     )
     return check_id
+
+
+LEGACY_SOURCE = "x = 1\nprint(1)\ny = 2\nz = 3\n"
+
+
+@pytest.fixture
+def legacy_file(lint_sandbox: Path, commit: Callable[..., None]) -> Path:
+    """legacy.py with a print call on line 2, committed on main before a branch."""
+    legacy = lint_sandbox / "legacy.py"
+    legacy.write_text(LEGACY_SOURCE, encoding="utf-8")
+    commit(lint_sandbox, "legacy")
+    run_git(lint_sandbox, "checkout", "--quiet", "-b", "feature")
+    return legacy
+
+
+@pytest.fixture(
+    params=[
+        (LEGACY_SOURCE.replace("z = 3", "z = 4"), []),
+        ("a = 0\nb = 0\n" + LEGACY_SOURCE, []),
+        (LEGACY_SOURCE + "print(1)\n", [5]),
+        (LEGACY_SOURCE.replace("y = 2\n", ""), [2]),
+        (LEGACY_SOURCE.replace("z = 3\n", ""), []),
+    ],
+    ids=[
+        "other-line-edited",
+        "lines-inserted-above",
+        "violation-copied",
+        "next-line-deleted",
+        "distant-line-deleted",
+    ],
+)
+def legacy_edit(request: pytest.FixtureRequest) -> tuple[str, list[int]]:
+    """New content for legacy.py and the lines `--changed-lines` reports."""
+    return request.param
+
+
+@pytest.fixture
+def _change_across_the_branch(
+    *, lint_sandbox: Path, legacy_file: Path, commit: Callable[..., None]
+) -> None:
+    """Commit a print call, leave another uncommitted and write an untracked one."""
+    legacy_file.write_text(LEGACY_SOURCE + "print(2)\n", encoding="utf-8")
+    commit(lint_sandbox)
+    legacy_file.write_text(LEGACY_SOURCE + "print(2)\nprint(3)\n", encoding="utf-8")
+    (lint_sandbox / "added.py").write_text("print(4)\n", encoding="utf-8")
+
+
+@pytest.fixture
+def _fail_line_diff(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make Git fail only when asked for changed lines."""
+    real_run = subprocess.run
+
+    def run(command: list[str], **options: Any) -> subprocess.CompletedProcess[Any]:
+        if "-U0" in command:
+            return subprocess.CompletedProcess(command, 128, b"", b"fatal: broken")
+        return real_run(command, **options)  # pylint: disable=subprocess-run-check
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+
+@pytest.fixture
+def _interrupt_ast_grep(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make ast-grep fail while Git still runs."""
+    real_run = subprocess.run
+
+    def run(command: list[str], **options: Any) -> subprocess.CompletedProcess[Any]:
+        if command[0] != "git":
+            return subprocess.CompletedProcess(command, 2, "", "scan interrupted\n")
+        return real_run(command, **options)  # pylint: disable=subprocess-run-check
+
+    monkeypatch.setattr(subprocess, "run", run)
+
+
+@pytest.fixture
+def unborn_file(lint_sandbox: Path) -> Path:
+    """A staged, clean target.py in a repository with no commits."""
+    run_git(lint_sandbox, "update-ref", "-d", "HEAD")
+    target = lint_sandbox / "target.py"
+    target.write_text("x = 1\n", encoding="utf-8")
+    run_git(lint_sandbox, "add", target.name)
+    return target
