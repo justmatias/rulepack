@@ -1,6 +1,6 @@
-import os
-
 from pydantic import BaseModel, Field, model_validator
+
+from .environment import read_environment
 
 
 class RuntimeSettings(BaseModel):
@@ -15,12 +15,7 @@ class RuntimeSettings(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def read_environment(cls, data: dict[str, object]) -> dict[str, object]:
-        return {**os.environ, **data}
+        return {**read_environment(), **data}
 
 
 Settings = RuntimeSettings()  # pylint: disable=invalid-name
-
-
-def copy_environment_without(names: frozenset[str]) -> dict[str, str]:
-    """The current environment for a child process, without the variables `names`."""
-    return {name: value for name, value in os.environ.items() if name not in names}

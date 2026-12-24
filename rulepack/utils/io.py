@@ -4,10 +4,12 @@ import stat
 from pathlib import Path
 from uuid import uuid4
 
+from .environment import read_environment
+
 
 def locate_cache_root() -> Path:
     """The user's own rulepack folder for pack sources and hook state."""
-    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    base = Path(read_environment().get("XDG_CACHE_HOME") or Path.home() / ".cache")
     return base / "rulepack"
 
 
