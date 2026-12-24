@@ -4,8 +4,8 @@
       "verifier_symbols": {
         "tests::cli::hook::test_stop::test_stop_is_silent_when_session_already_reported_findings": {
           "file": "tests/cli/hook/test_stop.py",
-          "signature_hash": "0bb2d38e37ca4f7ff0b81c8e93d3da37531ed88ee364510c18e4697be5def094",
-          "body_hash": "e5248a6c6d65bb5f19d76988f97f9e779210791c2f4637ecb190a49e48003d2c"
+          "signature_hash": "60049d8d10580a85df589167230008ed511d464c8508444140fe2cd5e820e189",
+          "body_hash": "7e4c9f6801ae8c7f2c08ceb7cdc5d542089165d36e45fa3b624665adfdf8bead"
         },
         "tests::cli::hook::test_stop::test_stop_reports_omitted_and_new_findings_when_previous_report_was_bounded": {
           "file": "tests/cli/hook/test_stop.py",
@@ -70,6 +70,20 @@
       }
     },
     "interface.agent_hook_protocol": {
+      "signatures": {
+        "rulepack::hook::harnesses::harness::Harness::write": {
+          "file": "rulepack/hook/harnesses/harness.py",
+          "signature_hash": "cdb6cfbf18be1a14dae5cc8bdddda5675d90827acae9547b538e9542dfb79951"
+        },
+        "rulepack::hook::harnesses::providers::antigravity::Antigravity::write": {
+          "file": "rulepack/hook/harnesses/providers/antigravity.py",
+          "signature_hash": "5074db8ff13ed890792dece14d310dfb20f40c65f864e6fd6ba65ce90d6729bc"
+        },
+        "rulepack::hook::harnesses::providers::cursor::Cursor::write": {
+          "file": "rulepack/hook/harnesses/providers/cursor.py",
+          "signature_hash": "5074db8ff13ed890792dece14d310dfb20f40c65f864e6fd6ba65ce90d6729bc"
+        }
+      },
       "verifier_symbols": {
         "tests::cli::hook::test_antigravity::test_preserves_result_when_edit_has_findings": {
           "file": "tests/cli/hook/test_antigravity.py",
@@ -80,10 +94,21 @@
           "file": "tests/cli/hook/test_harnesses.py",
           "signature_hash": "8620729439c415a8d8823b8ac1a91cac1a3df303d5f991c9171afc794f250364",
           "body_hash": "715a9fdd53cc7a6b669f83ce4b688a96649f3048efbdfdf5c003edb0372cc0a3"
+        },
+        "tests::cli::hook::test_post_edit::test_post_edit_reports_all_findings_when_codex_applies_a_patch": {
+          "file": "tests/cli/hook/test_post_edit.py",
+          "signature_hash": "76096b9d1d695056f0b1230bfb2e581a2aa763f36bd995ee8054c1a8662aaaa2",
+          "body_hash": "3d215efe5fbc61a4910225d394ee0790e9a71f478403ce4a94801cedb8792e59"
         }
       }
     },
     "interface.cli_commands": {
+      "signatures": {
+        "rulepack::cli::report::report_results": {
+          "file": "rulepack/cli/report.py",
+          "signature_hash": "8bad0c5e4fa777bdc19c214b5bea391436748ad4526197be724265eb9d99dc98"
+        }
+      },
       "verifier_symbols": {
         "tests::cli::lint::test_packs::test_lint_exits_with_code_2_and_no_traceback_when_a_pack_error_occurs": {
           "file": "tests/cli/lint/test_packs.py",
@@ -93,16 +118,54 @@
       }
     },
     "interface.lint_json": {
+      "signatures": {
+        "rulepack::cli::report::report_results": {
+          "file": "rulepack/cli/report.py",
+          "signature_hash": "8bad0c5e4fa777bdc19c214b5bea391436748ad4526197be724265eb9d99dc98"
+        },
+        "rulepack::lint::models::StepResult": {
+          "file": "rulepack/lint/models.py",
+          "signature_hash": "7ad4eea6be41585898caa6ac6f20a5639036b3c27c3e4b3b27d27b54d65f6644"
+        }
+      },
       "verifier_symbols": {
         "tests::cli::lint::test_scan::test_json_includes_the_range_and_note_when_the_scan_finds_a_match": {
           "file": "tests/cli/lint/test_scan.py",
           "signature_hash": "323fd804739bf5be5c2a5cc0e9dc6e6817b2f2b3f6cbde268d3e003f0ead3610",
           "body_hash": "65aae0f2a2281f1a59e5059c847e8f067f2a0cbfb26db05aeb0cff3451fc22f8"
+        },
+        "tests::cli::lint::test_scan::test_json_scan_reports_diagnostic_when_engine_output_is_unusable": {
+          "file": "tests/cli/lint/test_scan.py",
+          "signature_hash": "2d465d21dd01e733e629250c58b624745b4b128248e4fbf9bfe0aab037cce763",
+          "body_hash": "521db3201fa5c7248e6b7a1d0854cc2ba66a33ccf0eccd9cc5aebe1409b19370"
+        }
+      }
+    },
+    "interface.pack_manifest": {
+      "signatures": {
+        "rulepack::packs::catalog::manifest::Manifest": {
+          "file": "rulepack/packs/catalog/manifest.py",
+          "signature_hash": "05d21146b5f93ccba0d23f4e8d367fa299b9cbfe5b1d60248207fe5a23f5df64"
         }
       }
     },
     "interface.project_files": {
+      "signatures": {
+        "rulepack::config::settings::ProjectConfig": {
+          "file": "rulepack/config/settings.py",
+          "signature_hash": "d6914e019152be4d1e7af550c65b97308116b6e28433166fbe50988e0bbe9c18"
+        },
+        "rulepack::packs::sources::lock::render_lock": {
+          "file": "rulepack/packs/sources/lock.py",
+          "signature_hash": "a6061bec8246ea443047e56a01d159366db1e9ea8a501fbf20824041b25d7cf9"
+        }
+      },
       "verifier_symbols": {
+        "tests::config::test_resolve::test_config_fails_when_key_is_unknown": {
+          "file": "tests/config/test_resolve.py",
+          "signature_hash": "59dad6e8a53c0d0b0129c3e87d8be4ff94af02ee17133b8cd5459a37d748335e",
+          "body_hash": "58e3078d99ac5dd371e455127e289a69b33265c99d6a4910b7e94c8d3e7547df"
+        },
         "tests::packs::sources::test_lock::test_lock_keeps_its_committed_format_when_names_need_quoting": {
           "file": "tests/packs/sources/test_lock.py",
           "signature_hash": "56cf62bfd2a19fa9cb1ad5582226993458d303150bc5ad33b2cb53dd8b61c266",

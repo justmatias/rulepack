@@ -7,7 +7,7 @@ import ael.ref
 ael.Interface("cli_commands") {
     title = "Commands and exit codes"
     statement = "Scripts and CI depend on the command names, flags and exit codes of rulepack."
-    description = "website/src/content/docs/reference.md lists them. Lint exits 1 when the scan fails and 2 for a usage, config, lock, git or process error."
+    description = "website/src/content/docs/reference.md lists them. Lint exits 1 when the scan fails and 2 for a usage, config, lock, git, filesystem or process-launch error. The bound test guards only exit 2 for a pack error."
     mechanism = "api"
     compatibility = "While on 0.x, a breaking change needs ! in the pull request title and bumps the minor version."
 }
@@ -36,6 +36,7 @@ ael.Interface("project_files") {
 ael.Interface("pack_manifest") {
     title = "The pack source manifest"
     statement = "Pack authors publish packs through packs.toml and the lint folder at the source root."
+    description = "No bound test pins the format that published sources rely on."
     mechanism = "format"
 }
 
@@ -71,7 +72,7 @@ ael.Constraint("capped_ast_grep") {
 ael.Assumption("ast_grep_trace_keeps_its_keys") {
     title = "The trace keeps its keys"
     statement = "Patch releases of ast-grep keep the keys of the inspect trace that the engine reads."
-    if_broken = "A targeted scan fails with an engine error, or reads the wrong set of files that a rule applies to."
+    if_broken = "A targeted scan silently keeps every requested file, or a command that reads rule severities fails with a config error."
 }
 
 # What happens, in what order.
@@ -120,12 +121,12 @@ ael.Operation(ref.component("hook"), "report") {
     writes = [ref.component("hook").state("session_history")]
     satisfies = [ref.requirement("report_new_findings_to_agents")]
     preserves = [ref.invariant("each_finding_reported_once")]
-    pre = ["The session lock is taken before any history is read."]
+    description = "Takes the session lock before it reads any history."
 }
 
 ael.Invariant("each_finding_reported_once") {
     title = "Each finding reported once"
-    statement = "A session sees each finding once, and a finding left out of a bounded report comes back later."
+    statement = "A session with an ID sees each finding once while its history is kept, and a finding left out of a bounded report comes back later."
     category = "consistency"
     scope = [ref.component("hook")]
 }
@@ -152,19 +153,33 @@ ael.Decision("upgrade_writes_config_first") {
 }
 
 impl.Bind(ref.interface("cli_commands")) {
+    code = [impl.symbol("report_results")]
     verified_by = [impl.symbol("test_lint_exits_with_code_2_and_no_traceback_when_a_pack_error_occurs", purpose = "Removes the manifest and asserts lint exits 2 with the reason and no traceback.")]
 }
 impl.Bind(ref.interface("lint_json")) {
-    verified_by = [impl.symbol("test_json_includes_the_range_and_note_when_the_scan_finds_a_match", purpose = "Asserts every field of a finding in the JSON report.")]
+    code = [impl.symbol("report_results"), impl.symbol("StepResult")]
+    verified_by = [
+        impl.symbol("test_json_includes_the_range_and_note_when_the_scan_finds_a_match", purpose = "Asserts every field of a finding in the JSON report."),
+        impl.symbol("test_json_scan_reports_diagnostic_when_engine_output_is_unusable", purpose = "Asserts the scan object's ok, skipped and findings keys."),
+    ]
 }
 impl.Bind(ref.interface("agent_hook_protocol")) {
+    code = [impl.symbol("Harness::write"), impl.symbol("Cursor::write"), impl.symbol("Antigravity::write")]
     verified_by = [
+        impl.symbol("test_post_edit_reports_all_findings_when_codex_applies_a_patch", purpose = "Sends a Codex patch and reads the findings on stderr with exit 2."),
         impl.symbol("test_stop_returns_followup_when_cursor_event_name_is_absent", purpose = "Sends a Cursor payload and reads the followup response."),
         impl.symbol("test_preserves_result_when_edit_has_findings", purpose = "Sends an Antigravity edit and asserts the original result survives next to the findings."),
     ]
 }
 impl.Bind(ref.interface("project_files")) {
-    verified_by = [impl.symbol("test_lock_keeps_its_committed_format_when_names_need_quoting", purpose = "Compares the written lock byte for byte.")]
+    code = [impl.symbol("ProjectConfig"), impl.symbol("render_lock")]
+    verified_by = [
+        impl.symbol("test_lock_keeps_its_committed_format_when_names_need_quoting", purpose = "Compares the written lock byte for byte."),
+        impl.symbol("test_config_fails_when_key_is_unknown", purpose = "Loads a config with an unknown key and asserts the error."),
+    ]
+}
+impl.Bind(ref.interface("pack_manifest")) {
+    code = [impl.symbol("Manifest")]
 }
 impl.Bind(ref.component("packs").operation("lock_project_sources")) {
     code = [impl.symbol("lock_project_sources")]

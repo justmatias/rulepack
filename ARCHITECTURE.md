@@ -26,7 +26,8 @@ asks rules for a configuration, and the rules package loads packs. Import anothe
 package through its `__init__.py` exports.
 
 The boundaries are in [.ael/system.k](.ael/system.k), and the decisions behind
-the code are there and in [.ael/decisions.k](.ael/decisions.k).
+the code are there, in [.ael/decisions.k](.ael/decisions.k) and in
+[.ael/contracts.k](.ael/contracts.k).
 `ael contract <file>` prints the ones that apply to a file. The
 [import-linter contracts](pyproject.toml#L55) also enforce the package boundaries.
 
