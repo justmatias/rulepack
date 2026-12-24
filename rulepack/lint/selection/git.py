@@ -5,6 +5,8 @@ from pathlib import Path
 from rulepack.lint.models import LintError
 from rulepack.utils import run_git_process
 
+from .models import ChangedFiles
+
 
 def run_git(
     root: Path, *arguments: str, stdin: bytes | None = None
@@ -71,7 +73,10 @@ def resolve_base_ref(*, root: Path, explicit: str | None) -> str | None:
     return explicit
 
 
-def resolve_diff_base(*, root: Path, base_ref: str | None, explicit: bool) -> str:
+def resolve_diff_base(
+    *, root: Path, base_ref: str | None, explicit: bool
+) -> str | None:
+    """The commit to compare with, or None before the first commit."""
     if base_ref is not None:
         merge_base = run_git(root, "merge-base", "--", base_ref, "HEAD")
         if merge_base.returncode == 0:
@@ -80,13 +85,13 @@ def resolve_diff_base(*, root: Path, base_ref: str | None, explicit: bool) -> st
             raise LintError(
                 f"no merge base between {base_ref!r} and HEAD (shallow clone?)."
             )
-    return "HEAD" if ref_exists(root, "HEAD") else "--cached"
+    return "HEAD" if ref_exists(root, "HEAD") else None
 
 
 def list_changed_files(
     *, root: Path, base_ref: str | None = None, uncommitted: bool = False
-) -> list[Path]:
-    """Changed files under `root` as absolute paths, sorted.
+) -> ChangedFiles:
+    """Changed files under `root`, and the commit they were compared with.
 
     Committed changes since the merge base with the base ref, uncommitted
     changes, and untracked files. Without an explicit base, the base is the
@@ -96,15 +101,22 @@ def list_changed_files(
     only uncommitted changes and untracked files are listed.
     """
     resolved = None if uncommitted else resolve_base_ref(root=root, explicit=base_ref)
-    base = resolve_diff_base(
+    diff_base = resolve_diff_base(
         root=root, base_ref=resolved, explicit=base_ref is not None
     )
     names = read_git_paths(
-        root, "diff", "--relative", "--name-only", "--diff-filter=ACMRT", base, "--"
+        root,
+        "diff",
+        "--relative",
+        "--name-only",
+        "--diff-filter=ACMRT",
+        diff_base or "--cached",
+        "--",
     )
     names += read_git_paths(root, "ls-files", "--others", "--exclude-standard")
-    return sorted(
+    paths = sorted(
         path
         for name in names
         if not (path := root / name).is_symlink() and path.is_file()
     )
+    return ChangedFiles(diff_base=diff_base, paths=paths)

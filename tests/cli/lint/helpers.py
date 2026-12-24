@@ -1,4 +1,7 @@
 from pathlib import Path
+from typing import Any
+
+from rulepack.lint import StepResult
 
 SAMPLE_WARNING_FIELDS = {
     "file": "target.py",
@@ -20,3 +23,8 @@ def write_target_files(sandbox: Path, *names: str) -> list[str]:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("print(1)\n", encoding="utf-8")
     return list(names)
+
+
+def list_locations(report: dict[str, Any]) -> list[tuple[str, int]]:
+    scan = StepResult.model_validate(report["scan"])
+    return sorted((finding.file or "", finding.line) for finding in scan.findings)

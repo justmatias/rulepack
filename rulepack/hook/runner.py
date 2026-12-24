@@ -29,7 +29,7 @@ from rulepack.utils import (
     normalize_file_key,
 )
 
-from .attribution import collect_changed_lines
+from .attribution import omit_preexisting_findings
 from .events import HookEvent
 from .format import (
     POST_EDIT_CHAR_BUDGET,
@@ -137,12 +137,11 @@ class HookRunner(StrictModel):
             }
             can_process_scan = not scan.skipped and not scan.has_engine_error()
             if can_process_scan and scan.findings:
-                finding_files = {
-                    normalize_file_key(finding.file or "", root=config.root)
-                    for finding in scan.findings
-                }
-                changed = collect_changed_lines(finding_files, root=config.root)
-                scan = changed.keep_attributable(scan, root=config.root)
+                scan = omit_preexisting_findings(
+                    scan=scan,
+                    root=config.root,
+                    files=scan.list_finding_files(root=config.root),
+                )
         if not can_process_scan or not session.strip():
             return ProjectScan(project=project, scan=scan)
         return ProjectScan(

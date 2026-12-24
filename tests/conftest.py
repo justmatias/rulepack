@@ -5,6 +5,7 @@ from collections.abc import Callable
 from os import devnull
 from pathlib import Path
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
@@ -64,6 +65,16 @@ def write_config(git_repository: Path) -> Callable[..., Path]:
         return write_config_file(repository=git_repository, content=content, name=name)
 
     return write
+
+
+@pytest.fixture
+def subprocess_spy() -> Mock:
+    return Mock(wraps=subprocess.run)
+
+
+@pytest.fixture
+def _spy_on_subprocess(monkeypatch: pytest.MonkeyPatch, subprocess_spy: Mock) -> None:
+    monkeypatch.setattr(subprocess, "run", subprocess_spy)
 
 
 @pytest.fixture

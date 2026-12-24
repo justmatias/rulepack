@@ -12,6 +12,13 @@ class LintRun(StrictModel):
 
     config: ResolvedConfig
     json_output: bool = False
+    changed_lines_only: bool = Field(
+        default=False,
+        description=(
+            "Keep only findings on lines changed since the selection's diff base; "
+            "scans in JSON mode."
+        ),
+    )
     selection: ScanSelection = Field(
         default_factory=ScanSelection,
         description="The files to scan; by default, all of them.",

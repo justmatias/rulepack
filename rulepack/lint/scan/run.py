@@ -5,7 +5,7 @@ from pathlib import Path
 from rulepack.config import CHECKS_DIR_NAME
 from rulepack.engine import AstGrepScan, ToolNotFoundError
 from rulepack.lint.models import StepResult
-from rulepack.lint.selection import ScanSelection
+from rulepack.lint.selection import ScanSelection, read_changed_lines
 from rulepack.rules import open_lint_sgconfig
 from rulepack.utils import measure_phase
 
@@ -21,13 +21,25 @@ def narrow_selection(run: LintRun, files: set[Path] | None) -> ScanSelection:
     """The selected files that a rule applies to, or the selection as it is."""
     if files is None or run.selection.files is None:
         return run.selection
-    return ScanSelection(
-        files=[
-            path
-            for path in run.selection.files
-            if Path(os.path.relpath(path, run.config.root)) in files
-        ]
+    applicable = [
+        path
+        for path in run.selection.files
+        if Path(os.path.relpath(path, run.config.root)) in files
+    ]
+    return run.selection.model_copy(update={"files": applicable})
+
+
+def keep_changed_lines(run: LintRun, *, step: StepResult) -> StepResult:
+    """Drop the findings on unchanged lines, when the run asks and Git can say."""
+    diff_base = run.selection.diff_base
+    # An engine error has no findings; filtering would turn its `ok` back on.
+    if not run.changed_lines_only or diff_base is None or not step.findings:
+        return step
+    root = run.config.root
+    changed = read_changed_lines(
+        root=root, files=step.list_finding_files(root=root), base=diff_base
     )
+    return changed.keep_touched(step, root=root)
 
 
 def run_json_step(run: LintRun, *, scan: AstGrepScan) -> LintScanResult:
@@ -35,7 +47,7 @@ def run_json_step(run: LintRun, *, scan: AstGrepScan) -> LintScanResult:
     if result.outcome == [] and result.files == set():
         step = StepResult(ok=True, skipped=NO_FILES_TO_SCAN)
     else:
-        step = judge_scan(result.outcome)
+        step = keep_changed_lines(run, step=judge_scan(result.outcome))
     selection = narrow_selection(run, result.files)
     return LintScanResult(step=step, selection=selection)
 
@@ -71,7 +83,8 @@ def run_scan_step(run: LintRun, *, sgconfig: Path | None) -> LintScanResult:
         files=relative_files,
         excludes=excludes,
     )
-    run_step = run_json_step if run.json_output else run_text_step
+    needs_findings = run.json_output or run.changed_lines_only
+    run_step = run_json_step if needs_findings else run_text_step
     with measure_phase("engine"):
         return run_step(run, scan=scan)
 

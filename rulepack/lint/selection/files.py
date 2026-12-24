@@ -60,7 +60,9 @@ def select_scan(
         return ScanSelection()
     if config.git_root is None:
         raise LintError("--changed needs a git repository")
-    changed_files = list_changed_files(
+    changes = list_changed_files(
         root=config.root, base_ref=base_ref, uncommitted=uncommitted
     )
-    return ScanSelection(files=select_files(config, changed_files))
+    return ScanSelection(
+        files=select_files(config, changes.paths), diff_base=changes.diff_base
+    )

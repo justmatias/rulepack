@@ -26,7 +26,7 @@ In a Git repository with a `HEAD` commit, **session attribution** intersects sca
 - **Included**: findings overlapping uncommitted added or modified lines, lines adjacent to uncommitted deletions, and all findings in untracked files.
 - **Deduplication**: with a session ID, `post-edit` and `stop` share a finding history per project so each finding is reported once per session until it is fixed and reintroduced.
 
-Standalone [`rulepack lint`](/reference/#rulepack-lint), pre-commit, and CI do not apply session attribution and always report every violation in scope.
+Standalone [`rulepack lint`](/reference/#rulepack-lint), pre-commit, and CI do not apply session attribution. They report every violation in scope, unless you pass [`--changed --changed-lines`](/learn/scanning-and-overrides/#changed-lines), which compares against the merge base instead of `HEAD`.
 
 <details>
 <summary>Aside: Attribution limits and session history details</summary>
