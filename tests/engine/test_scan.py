@@ -2,6 +2,8 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from rulepack.engine import AstGrepScan, EngineError
 
 
@@ -188,3 +190,22 @@ def test_run_text_reports_the_exit_code_when_ast_grep_writes_nothing(
     ).run_text()
 
     assert result.stderr == "ast-grep scan exited with code 3221225781\n"
+
+
+@pytest.mark.usefixtures("_patch_run_with_killed_batch")
+def test_run_text_reports_the_exit_code_when_a_batch_is_killed(
+    batched_scan: AstGrepScan,
+) -> None:
+    report = batched_scan.run_text()
+
+    assert not report.ok
+    assert report.stderr == "ast-grep scan exited with code -9\n"
+
+
+@pytest.mark.usefixtures("_patch_run_with_killed_batch")
+def test_run_json_returns_the_exit_code_when_a_batch_is_killed(
+    batched_scan: AstGrepScan,
+) -> None:
+    outcome = batched_scan.run_json().outcome
+
+    assert outcome == EngineError(messages=["ast-grep scan exited with code -9"])

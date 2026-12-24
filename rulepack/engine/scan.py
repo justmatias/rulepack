@@ -32,19 +32,15 @@ class AstGrepScan(StrictModel):
         command: list[str],
         completed: list[subprocess.CompletedProcess[str]],
     ) -> subprocess.CompletedProcess[str]:
-        if any(
-            not accepts_scan_exit(
+        for item in completed:
+            if not accepts_scan_exit(
                 item.returncode, has_findings=bool(item.stdout.strip())
-            )
-            for item in completed
-        ):
-            stdout = ""
-        else:
-            stdout = "".join(item.stdout for item in completed)
+            ):
+                return item
         return subprocess.CompletedProcess(
             args=command,
             returncode=max(item.returncode for item in completed),
-            stdout=stdout,
+            stdout="".join(item.stdout for item in completed),
             stderr="".join(item.stderr for item in completed),
         )
 
