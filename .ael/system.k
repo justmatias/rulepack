@@ -2,6 +2,8 @@ import ael
 import ael.impl
 import ael.ref
 
+# Components, their boundaries, and what spans several areas.
+
 ONE_WAY = [ref.decision("dependencies_point_one_way")]
 CLI_BOUNDARY = [ref.decision("cli_is_a_boundary")]
 
@@ -17,27 +19,6 @@ ael.Invariant("packs_build_through_one_path") {
     scope = [ref.component("packs"), ref.component("verify")]
 }
 
-ael.Invariant("locked_commit_supplies_packs") {
-    title = "The locked commit supplies packs"
-    statement = "Loading a git source uses the commit in rulepack.lock, including when the cache is cold."
-    category = "consistency"
-    scope = [ref.component("packs")]
-}
-
-ael.Invariant("source_git_leaves_caller_repository") {
-    title = "Source Git spares the caller's repository"
-    statement = "Fetching a pack source never changes the refs or config of the repository that rulepack runs in."
-    category = "safety"
-    scope = [ref.component("packs")]
-}
-
-ael.Invariant("scan_modes_agree") {
-    title = "Scan modes agree"
-    statement = "Full, explicit-file and changed-file scans report the same paths for the same files."
-    category = "consistency"
-    scope = [ref.component("lint")]
-}
-
 ael.Decision("dependencies_point_one_way") {
     title = "Dependencies point one way"
     statement = "Dependencies run from the CLI through the features to config, sgconfig, engine and utils, and never point back."
@@ -51,14 +32,6 @@ ael.Decision("cli_is_a_boundary") {
     rationale = "Hooks and tests call the features without a terminal."
     description = "CLI handlers turn typed arguments into domain values with the feature packages' own Pydantic validation, and render the results. Feature APIs accept Python or Pydantic values, return results, and raise domain errors. The handler at the CLI entry point reports them, except where lint, packs validate and hook report their own. Hook adapters and timing output write to the terminal themselves."
     governs = [ref.component("cli")]
-}
-
-ael.Decision("build_packs_in_one_place") {
-    title = "Build packs in one place"
-    statement = "SourceCatalog.build_packs is the only caller of build_pack."
-    rationale = "A second build loop drifted from the first and skipped checks that lint enforces (#247)."
-    governs = [ref.component("packs").operation("build_packs")]
-    rejected_alternatives = {per_command_loop = "Each command's own loop accepted selections that lint then refused (#247)."}
 }
 
 ael.Component("typer") { title = "Typer", statement = "Parses command-line arguments and renders help.", external = True }
@@ -128,12 +101,6 @@ ael.Component("packs") {
     forbids = [ael.Forbid(ref.component(n)) { per = ONE_WAY } for n in ["init", "lint", "rules", "verify"]] + [ael.Forbid(ref.component(n)) { per = CLI_BOUNDARY } for n in ["cli", "typer", "rich"]]
 }
 
-ael.Operation(ref.component("packs"), "build_packs") {
-    title = "Build packs"
-    statement = "Builds each referenced pack and collects one error per pack that cannot build."
-    preserves = [ref.invariant("packs_build_through_one_path")]
-}
-
 ael.Component("rules") {
     title = "Rules"
     statement = "Combines pack, project and personal checks into one ast-grep configuration."
@@ -170,6 +137,54 @@ ael.Component("verify") {
     forbids = [ael.Forbid(ref.component(n)) { per = CLI_BOUNDARY } for n in ["cli", "typer", "rich"]]
 }
 
+ael.Decision("one_way_per_setting") {
+    title = "One way per setting"
+    statement = "Each setting has exactly one place, and a removed setting is an error that is never migrated."
+    rationale = "Every alternative configuration path has to be documented, tested and kept consistent (#535 to #545)."
+    governs = [ref.component("config"), ref.component("cli")]
+}
+
+ael.Decision("ast_grep_yaml_through_sgconfig") {
+    title = "Read ast-grep YAML in sgconfig"
+    statement = "Every package reads ast-grep YAML through rulepack.sgconfig, which follows YAML 1.2 like ast-grep."
+    rationale = "PyYAML's default YAML 1.1 loader turned an unquoted on into a boolean and crashed lint (#156)."
+    governs = [ref.component(name) for name in ["sgconfig", "packs", "rules", "verify"]]
+}
+
+ael.Decision("commands_load_on_demand") {
+    title = "Commands load on demand"
+    statement = "The CLI imports only the command being run."
+    rationale = "Importing every command made even --version pay for all features (#611)."
+    governs = [ref.component("cli")]
+}
+
+ael.Decision("settings_without_pydantic_settings") {
+    title = "Settings without pydantic-settings"
+    statement = "rulepack.utils.settings reads the environment into a Pydantic BaseModel."
+    rationale = "Importing pydantic-settings for two variables was the largest startup cost of every command and agent hook (#638)."
+    governs = [ref.component("utils")]
+    rejected_alternatives = {pydantic_settings = "Every command and hook paid for its import."}
+}
+
+ael.Decision("strict_internal_models") {
+    title = "Strict models inside rulepack"
+    statement = "Models of rulepack's own values and files reject unknown fields, while models of the environment, agent payloads, hook files, ast-grep files and output, and saved session state tolerate them."
+    rationale = "A misspelled argument was silently ignored in packages that could not import rulepack.config (#711)."
+    governs = [ref.component(name) for name in ["utils", "engine", "hook"]]
+}
+
+ael.Requirement("validate_packs_before_publishing") {
+    title = "Pack authors validate sources"
+    statement = "A pack author can check a source for missing checks, examples and failing rule tests before publishing."
+}
+
+ael.Constraint("supported_python") {
+    title = "Supported Python versions"
+    statement = "The package runs on Python 3.12 or newer."
+    category = "platform"
+    scope = [ref.component("cli")]
+}
+
 impl.Bind(ref.component("typer")) { packages = ["typer"] }
 impl.Bind(ref.component("rich")) { packages = ["rich"] }
 impl.Bind(ref.component("cli")) { owns = [impl.glob("rulepack/__init__.py"), impl.glob("rulepack/__main__.py"), impl.glob("rulepack/cli/**")] }
@@ -186,22 +201,6 @@ impl.Bind(ref.component("rules")) { owns = [impl.glob("rulepack/rules/**")] }
 impl.Bind(ref.component("utils")) { owns = [impl.glob("rulepack/utils/**")] }
 impl.Bind(ref.component("verify")) { owns = [impl.glob("rulepack/verify/**")] }
 
-impl.Bind(ref.component("packs").operation("build_packs")) {
-    code = [impl.symbol("SourceCatalog::build_packs")]
-}
 impl.Bind(ref.invariant("packs_build_through_one_path")) {
     verified_by = [impl.symbol("test_upgrade_saves_nothing_when_the_new_commit_cannot_build_a_selected_pack", purpose = "Publishes an unbuildable pack and asserts upgrade, with and without --dry-run, exits 2 with that error and writes nothing.")]
-}
-impl.Bind(ref.invariant("locked_commit_supplies_packs")) {
-    verified_by = [
-        impl.symbol("test_lint_fetches_the_locked_commits_when_the_cache_is_cold", purpose = "Evicts the cache and asserts lint still reads the locked packs."),
-        impl.symbol("test_list_fetches_the_locked_commit_when_no_ref_points_at_it", purpose = "Rewrites the source history, evicts the cache and asserts list reports the locked commit."),
-    ]
-}
-impl.Bind(ref.invariant("source_git_leaves_caller_repository")) {
-    verified_by = [impl.symbol("test_fetch_clone_leaves_the_hook_repository_alone_when_git_dir_is_set", purpose = "Sets GIT_DIR to a repository with a local-only branch, fetches twice and compares its refs and config.")]
-}
-impl.Bind(ref.invariant("scan_modes_agree")) {
-    verified_by = [impl.symbol("test_scan_reports_the_same_paths_when_only_the_mode_changes", purpose = "Runs each scan mode on the same files and compares the reported paths.")]
-    unverified = [impl.Gap { reason = "Exclusion patterns, severity overrides and hooks are not compared across modes (#398)." }]
 }
