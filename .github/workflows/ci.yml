@@ -69,6 +69,9 @@ jobs:
       security-events: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # This job holds a write token and does not run AEL.
+      MISE_DISABLE_TOOLS: github:0xff-ai/ael
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -289,6 +292,9 @@ jobs:
   versioning:
     name: Versioning
     runs-on: ubuntu-latest
+    env:
+      # This job holds a write token and does not run AEL.
+      MISE_DISABLE_TOOLS: github:0xff-ai/ael
     timeout-minutes: 30
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [lint, rulepack, tests, ast-grep, docs, portability, security]
@@ -340,6 +346,9 @@ jobs:
     timeout-minutes: 30
     needs: versioning
     if: needs.versioning.outputs.released == 'true'
+    env:
+      # This job holds a publish token and does not run AEL.
+      MISE_DISABLE_TOOLS: github:0xff-ai/ael
     permissions:
       contents: read
       id-token: write

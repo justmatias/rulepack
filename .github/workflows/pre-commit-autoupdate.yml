@@ -12,6 +12,9 @@ jobs:
     # The push can't reach a fork.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    env:
+      # This job holds a write token and does not run AEL.
+      MISE_DISABLE_TOOLS: github:0xff-ai/ael
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -9,14 +9,14 @@ Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 ## Set up
 
 You need Git and [mise](https://mise.jdx.dev/getting-started.html). `mise.toml`
-pins the Python, `uv` and Node.js versions that CI uses, and defines the tasks
+pins the Python, `uv`, Node.js and AEL versions that CI uses, and defines the tasks
 below.
 
 ```bash
 git clone https://github.com/justmatias/rulepack
 cd rulepack
 mise trust                  # lets mise read the repository's mise.toml
-mise install                # Python, uv and Node.js
+mise install                # Python, uv, Node.js and ael
 mise exec -- uv sync        # creates .venv with the dev dependencies
 mise exec -- uv run pre-commit install   # installs the pre-commit and commit-msg hooks
 ```
@@ -44,6 +44,22 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 Run `uv run pytest -m slow` to build the wheel and test the installed CLI in a
 clean consumer project. CI runs this check on Python 3.12 on pull requests and
 pushes to `main`. The `versioning` job waits for it before creating a release tag.
+
+## Architecture spec
+
+[`.ael/`](../.ael) describes the components, their boundaries, the decisions
+behind them and the tests that guard them, for [AEL](https://github.com/0xff-ai/ael).
+
+```bash
+ael contract rulepack/lint/scan/run.py   # what applies to one file
+ael check --strict                       # compare the code with the spec
+mise run ael-ui                          # browse the spec; open the printed address
+```
+
+The check fails when a test bound in the spec, or a pinned signature, changes.
+If the change is intended, run `ael pin`, commit `.ael/ael.pins` and say in the
+pull request why it is safe. While a change under `.ael/` is uncommitted, add
+`--allow-spec-edit` to the check.
 
 ## Static analysis in CI
 

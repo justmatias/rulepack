@@ -14,6 +14,31 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup, the checks 
 - When setup or contributor workflows change, update the affected instructions in the same pull request.
 - Run new or changed examples as written and check that the results match the docs. Update or remove references to renamed or deleted commands, scripts and files.
 
+## Architecture spec (AEL)
+
+`.ael/` records the components, their boundaries, the decisions behind them and
+the tests that guard them. `mise install` provides `ael`.
+
+- Before you edit a file, run `ael contract <file>`.
+- After you edit, run `ael check --strict` and the tests the contract names.
+- Add a decision to `.ael/` in the pull request that implements it.
+
+You may do these without asking:
+
+- Add components, decisions and test bindings.
+- Re-pin a changed test or signature with `ael pin`, or update a binding for a renamed or moved test. List each one in the pull request description, with why the test is not weaker or the signature change is safe.
+
+Ask first before you remove or loosen a boundary, invariant or decision, or drop
+a test binding. If nobody can answer, leave that part out and raise it in the
+pull request.
+
+An uncommitted change under `.ael/` makes `ael check` exit 3. For a change you
+are allowed to make, run `ael check --allow-spec-edit --strict`. Do not merge
+your own pull request.
+
+The `ael-*` skills tell you to stop before any change to a committed spec. The
+rules above take precedence. AEL generates those skills, so do not edit them.
+
 ## Review rules
 
 A reviewer checks these in every pull request. The local check `no-direct-build-pack` enforces the pack-builder rule; no linter enforces the rest yet.

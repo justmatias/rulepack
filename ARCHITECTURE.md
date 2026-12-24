@@ -21,24 +21,14 @@ Typer owns command registration, input parsing, help and usage errors.
 Flags and output shared by several commands live in [cli](rulepack/cli/).
 The console entry point calls `rulepack.cli:main`.
 
-The CLI is a boundary, not a feature. CLI handlers translate typed arguments
-into domain values — reusing the feature packages' Pydantic validation, such
-as `PackReference.parse` and `SourceArgument.parse` — and render results.
-Typer contexts, Typer exit exceptions, Rich renderables and console writes
-belong to the CLI layer. Feature APIs accept ordinary Python or Pydantic
-values and return domain results or raise domain errors. The
-[import-linter contracts](pyproject.toml#L57) keep it that way: features and
-the shared modules (`rulepack.errors`, `rulepack.sgconfig`) cannot import
-`rulepack.cli`, `typer` or `rich`, directly or indirectly.
+The CLI is a boundary, not a feature, and each dependency points one way: lint
+asks rules for a configuration, and the rules package loads packs. Import another
+package through its `__init__.py` exports.
 
-Import another package through its `__init__.py` exports. Dependencies run
-from CLI to features. For example, lint asks rules for a configuration, and the rules package loads packs. Each dependency
-points one way. Config stays independent of features and the engine. The
-engine can depend only on [utils](rulepack/utils/) within Rulepack.
-[sgconfig](rulepack/sgconfig.py) is a single module at the package root because
-packs, rules and verify all read ast-grep files through it. It can depend only
-on config and utils, so any feature package can import it without a cycle.
-See the [import-linter contracts](pyproject.toml#L55) for the exact boundaries.
+The boundaries are in [.ael/system.k](.ael/system.k), and the decisions behind
+the code are there and in [.ael/decisions.k](.ael/decisions.k).
+`ael contract <file>` prints the ones that apply to a file. The
+[import-linter contracts](pyproject.toml#L55) also enforce the package boundaries.
 
 ## Name a function
 
