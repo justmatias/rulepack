@@ -62,7 +62,7 @@ ael.Decision("build_packs_in_one_place") {
 }
 
 ael.Component("typer") { title = "Typer", statement = "Parses command-line arguments and renders help.", external = True }
-ael.Component("rich") { title = "Rich", statement = "Renders styled console output.", external = True }
+ael.Component("rich") { title = "Rich", statement = "Comes with Typer to style terminal output, which rulepack turns off and never imports.", external = True }
 
 ael.Component("cli") {
     implements = [ref.interface("cli_commands"), ref.interface("lint_json")]
