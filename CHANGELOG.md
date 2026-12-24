@@ -2,6 +2,32 @@
 
 <!-- version list -->
 
+## v0.57.0 (2026-12-24)
+
+### Bug Fixes
+
+- **hook**: Read a blank settings file as empty in hook doctor
+  ([#744](https://github.com/justmatias/rulepack/pull/744),
+  [`51534b3`](https://github.com/justmatias/rulepack/commit/51534b35b0006c16e72b0c1768d2ed4ec52b4b14))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#744](https://github.com/justmatias/rulepack/pull/744),
+  [`51534b3`](https://github.com/justmatias/rulepack/commit/51534b35b0006c16e72b0c1768d2ed4ec52b4b14))
+
+### Features
+
+- **hook**: Install agent hooks with rulepack hook install
+  ([#744](https://github.com/justmatias/rulepack/pull/744),
+  [`51534b3`](https://github.com/justmatias/rulepack/commit/51534b35b0006c16e72b0c1768d2ed4ec52b4b14))
+
+### Refactoring
+
+- **hook**: Flatten the install command's branches
+  ([#744](https://github.com/justmatias/rulepack/pull/744),
+  [`51534b3`](https://github.com/justmatias/rulepack/commit/51534b35b0006c16e72b0c1768d2ed4ec52b4b14))
+
+
 ## v0.56.0 (2026-12-24)
 
 ### Chores
