@@ -69,6 +69,9 @@ jobs:
       security-events: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # This job holds a write token and does not run AEL.
+      MISE_DISABLE_TOOLS: github:0xff-ai/ael
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,6 +93,42 @@ jobs:
       - name: Run local rule tests
         if: ${{ !cancelled() }}
         run: uv run ast-grep test --config lint/sgconfig.yml --skip-snapshot-tests
+
+  ael:
+    name: AEL check
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AEL_NO_DAEMON: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A cache of its own: the other jobs' cache holds every mise tool.
+      - name: Install AEL
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: github:0xff-ai/ael
+          cache_key_prefix: mise-ael
+
+      - name: Check the code against .ael/
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          base=$(git merge-base "origin/$BASE_REF" HEAD)
+          echo "BASE_COMMIT=$base" >> "$GITHUB_ENV"
+          ael check --allow-spec-edit --strict --base "$base"
+
+      # Lists removed rules, re-pins, undeclared dependencies and tests to rerun,
+      # which the check does not fail on.
+      - name: Summarize the changes for review
+        if: ${{ !cancelled() && env.BASE_COMMIT != '' }}
+        # bash sets pipefail, so a crash in ael diff fails the step.
+        shell: bash
+        run: ael diff --base "$BASE_COMMIT" HEAD | tee -a "$GITHUB_STEP_SUMMARY"
 
   release-owned-files:
     name: Release-owned files
@@ -289,6 +328,9 @@ jobs:
   versioning:
     name: Versioning
     runs-on: ubuntu-latest
+    env:
+      # This job holds a write token and does not run AEL.
+      MISE_DISABLE_TOOLS: github:0xff-ai/ael
     timeout-minutes: 30
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [lint, rulepack, tests, ast-grep, docs, portability, security]
@@ -340,6 +382,9 @@ jobs:
     timeout-minutes: 30
     needs: versioning
     if: needs.versioning.outputs.released == 'true'
+    env:
+      # This job holds a publish token and does not run AEL.
+      MISE_DISABLE_TOOLS: github:0xff-ai/ael
     permissions:
       contents: read
       id-token: write
