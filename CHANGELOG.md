@@ -2,6 +2,44 @@
 
 <!-- version list -->
 
+## v0.55.1 (2026-12-24)
+
+### Bug Fixes
+
+- **engine**: Report the exit code when ast-grep fails silently
+  ([#509](https://github.com/justmatias/rulepack/pull/509),
+  [`d4ef0e1`](https://github.com/justmatias/rulepack/commit/d4ef0e121c2d6762cbfe0612aeefc56b36ef6217))
+
+- **engine**: Run bundled ast-grep on Windows and name silent failures
+  ([#509](https://github.com/justmatias/rulepack/pull/509),
+  [`d4ef0e1`](https://github.com/justmatias/rulepack/commit/d4ef0e121c2d6762cbfe0612aeefc56b36ef6217))
+
+- **engine**: Start bundled ast-grep without a Windows PATH change
+  ([#509](https://github.com/justmatias/rulepack/pull/509),
+  [`d4ef0e1`](https://github.com/justmatias/rulepack/commit/d4ef0e121c2d6762cbfe0612aeefc56b36ef6217))
+
+### Chores
+
+- **lint**: Block direct os.environ reads outside utils/environment.py
+  ([#509](https://github.com/justmatias/rulepack/pull/509),
+  [`d4ef0e1`](https://github.com/justmatias/rulepack/commit/d4ef0e121c2d6762cbfe0612aeefc56b36ef6217))
+
+- **packs**: Upgrade rule sources ([#509](https://github.com/justmatias/rulepack/pull/509),
+  [`d4ef0e1`](https://github.com/justmatias/rulepack/commit/d4ef0e121c2d6762cbfe0612aeefc56b36ef6217))
+
+### Refactoring
+
+- **utils**: Keep environment access in one module
+  ([#509](https://github.com/justmatias/rulepack/pull/509),
+  [`d4ef0e1`](https://github.com/justmatias/rulepack/commit/d4ef0e121c2d6762cbfe0612aeefc56b36ef6217))
+
+### Testing
+
+- **engine**: Share the child process that prints PATH
+  ([#509](https://github.com/justmatias/rulepack/pull/509),
+  [`d4ef0e1`](https://github.com/justmatias/rulepack/commit/d4ef0e121c2d6762cbfe0612aeefc56b36ef6217))
+
+
 ## v0.55.0 (2026-12-24)
 
 ### Bug Fixes

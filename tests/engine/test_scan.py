@@ -170,3 +170,21 @@ def test_run_text_lists_a_file_when_its_name_starts_with_a_dash(
     ).run_text()
 
     assert result.files == {Path("-dashed.js")}
+
+
+def test_run_text_reports_the_exit_code_when_ast_grep_writes_nothing(
+    *,
+    patch_batched_run: Callable[..., list[list[str]]],
+    tmp_path: Path,
+) -> None:
+    patch_batched_run(
+        subprocess.CompletedProcess(
+            ["ast-grep"], 3221225781, "", "sg: summary|project: isProject=true\n"
+        )
+    )
+
+    result = AstGrepScan(
+        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=["a.py"]
+    ).run_text()
+
+    assert result.stderr == "ast-grep scan exited with code 3221225781\n"

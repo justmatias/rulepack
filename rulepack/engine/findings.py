@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field, ValidationError
 from rulepack.utils import collapse_text, describe_validation_error
 
 from .outcome import EngineError, Finding, ScanOutcome
+from .process import describe_exit
 
 NOTE_LIMIT = 240
 INVALID_STREAM_MESSAGE = "ast-grep wrote invalid JSON stream output"
@@ -68,7 +69,7 @@ def parse_json_stream(completed: subprocess.CompletedProcess[str]) -> ScanOutcom
     if not accepts_scan_exit(completed.returncode, has_findings=bool(lines)):
         return EngineError(
             messages=diagnostics
-            or [f"ast-grep scan exited with code {completed.returncode}"]
+            or [describe_exit(subcommand="scan", returncode=completed.returncode)]
         )
     try:
         return [parse_stream_finding(line) for line in lines]

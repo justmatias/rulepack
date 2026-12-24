@@ -8,7 +8,7 @@ from .outcome import (
     ScanOutcome,
     TextScanResult,
 )
-from .process import ToolNotFoundError, locate_tool
+from .process import ToolNotFoundError, describe_exit, locate_tool
 from .rule_tests import run_rule_tests
 from .scan import AstGrepScan
 
@@ -22,6 +22,7 @@ __all__ = [
     "ScanOutcome",
     "TextScanResult",
     "ToolNotFoundError",
+    "describe_exit",
     "locate_tool",
     "run_inspection",
     "run_rule_tests",

@@ -1,0 +1,14 @@
+id: no-direct-environ-access
+valid:
+  - environment = read_environment()
+  - environment = copy_environment_without(names)
+  - from os import pathsep
+  - descriptor = os.open(path, os.O_WRONLY)
+invalid:
+  - value = os.environ["PATH"]
+  - value = os.environ.get("PATH")
+  - 'environment = {**os.environ, "PATH": path}'
+  - value = os.getenv("PATH")
+  - from os import environ
+  - from os import getenv as read
+  - from os import pathsep, environ
