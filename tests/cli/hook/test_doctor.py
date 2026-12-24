@@ -122,6 +122,7 @@ def test_doctor_fails_when_project_config_is_invalid(
 def test_doctor_escapes_a_hook_command_when_stdout_cannot_encode_it(
     git_repository: Path,
 ) -> None:
+    """Uses a process to cover the real `PYTHONIOENCODING` handling."""
     completed = run_command(
         [sys.executable, "-m", "rulepack", "hook", "doctor"], git_repository
     )

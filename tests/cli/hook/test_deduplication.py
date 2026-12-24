@@ -117,6 +117,7 @@ def test_post_edit_preserves_session_state_when_scan_times_out(
 
     stop = run_hook(repository=lint_sandbox, event="stop", session_id="timeout")
     assert "a.py" not in stop.stderr
+    assert "b.py" in stop.stderr
 
 
 @pytest.mark.usefixtures("_copy_violations_to_nested_project")
@@ -167,16 +168,23 @@ def test_post_edit_repeats_findings_when_session_id_is_missing(
 def test_stop_stays_quiet_when_concurrent_edits_report_both_files(
     *,
     lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook_process: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
+    """Uses processes to test the session lock between two running hooks."""
+    post_edit = partial(
+        run_hook_process,
+        repository=lint_sandbox,
+        event="post-edit",
+        min_severity="warning",
+        session_id="shared",
+    )
     with ThreadPoolExecutor(max_workers=2) as pool:
         edits = [
-            pool.submit(run_session_post_edit, session_id="shared", file_path=path)
+            pool.submit(post_edit, tool_input={"file_path": path})
             for path in ("a.py", "b.py")
         ]
         assert [edit.result().returncode for edit in edits] == [2, 2]
-    stop = run_hook(repository=lint_sandbox, event="stop", session_id="shared")
+    stop = run_hook_process(repository=lint_sandbox, event="stop", session_id="shared")
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
 
 

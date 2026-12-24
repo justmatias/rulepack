@@ -12,13 +12,15 @@ from .helpers import QUIET
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_stop_is_silent_when_session_already_reported_findings(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path,
+    run_hook_process: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    first = run_hook(repository=lint_sandbox, event="stop", session_id="one")
-    assert first.returncode == 2
+    """Uses processes to prove that the report history survives between them."""
+    first = run_hook_process(repository=lint_sandbox, event="stop", session_id="one")
+    assert (first.returncode, first.stdout) == (2, "")
     assert "sample-error" in first.stderr
 
-    result = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+    result = run_hook_process(repository=lint_sandbox, event="stop", session_id="one")
 
     assert (result.returncode, result.stdout, result.stderr) == QUIET
 
