@@ -25,9 +25,10 @@ The CLI is a boundary, not a feature, and each dependency points one way: lint
 asks rules for a configuration, and the rules package loads packs. Import another
 package through its `__init__.py` exports.
 
-The boundaries are in [.ael/system.k](.ael/system.k), and the decisions behind
-the code are there, in [.ael/decisions.k](.ael/decisions.k) and in
-[.ael/contracts.k](.ael/contracts.k).
+The boundaries are in [.ael/system.k](.ael/system.k) with what spans several
+areas, and what consumers depend on is in [.ael/interfaces.k](.ael/interfaces.k).
+Each area's own guarantees and decisions are in a folder such as
+[.ael/hook](.ael/hook/hook.k).
 `ael contract <file>` prints the ones that apply to a file. The
 [import-linter contracts](pyproject.toml#L55) also enforce the package boundaries.
 

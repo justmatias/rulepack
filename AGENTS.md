@@ -22,6 +22,7 @@ the tests that guard them. `mise install` provides `ael`.
 - Before you edit a file, run `ael contract <file>`.
 - After you edit, run `ael check --strict` and the tests the contract names.
 - Add a decision to `.ael/` in the pull request that implements it.
+- Put an entry about one area in `.ael/<area>/<area>.k`, a consumer contract in `.ael/interfaces.k`, and components and anything spanning areas in `.ael/system.k`.
 
 You may do these without asking:
 
