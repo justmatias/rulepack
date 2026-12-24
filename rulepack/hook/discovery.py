@@ -107,9 +107,10 @@ def discover_hook_files(*, project: Path, home: Path) -> list[HookFile]:
     return [
         read_hook_file(harness=harness, path=path)
         for harness in HARNESS_SETUPS
-        for path in (
+        # A project that is the home directory lists some files twice.
+        for path in dict.fromkeys((
             *(project / name for name in harness.project_files),
             *(home / name for name in harness.user_files),
-        )
+        ))
         if path.is_file()
     ]

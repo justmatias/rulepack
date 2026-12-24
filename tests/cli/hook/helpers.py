@@ -164,6 +164,78 @@ DOCUMENTED_HOOK_FILES = {
 }
 
 
+def remove_hook_event(
+    document: dict[str, object], harness_event: str
+) -> dict[str, object]:
+    """A copy of a hook file without one harness event."""
+    return {
+        key: {name: value for name, value in table.items() if name != harness_event}
+        if isinstance(table, dict)
+        else table
+        for key, table in document.items()
+    }
+
+
+class CoverageCase(BaseModel):
+    harness: str = Field(description="Harness name doctor prints.")
+    project_path: str = Field(description="Hook file relative to the project.")
+    user_path: str = Field(description="Hook file relative to the home directory.")
+    document: dict[str, object] = Field(description="Registers both events once.")
+    post_edit_event: str = Field(description="Harness event that runs post-edit.")
+    stop_event: str = Field(description="Harness event that runs stop.")
+
+
+COVERAGE_CASES = {
+    "claude": CoverageCase(
+        harness="Claude Code",
+        project_path=".claude/settings.json",
+        user_path=".claude/settings.json",
+        document=DOCUMENTED_HOOK_FILES["claude"].document,
+        post_edit_event="PostToolUse",
+        stop_event="Stop",
+    ),
+    "codex": CoverageCase(
+        harness="Codex",
+        project_path=".codex/hooks.json",
+        user_path=".codex/hooks.json",
+        document=DOCUMENTED_HOOK_FILES["codex"].document,
+        post_edit_event="PostToolUse",
+        stop_event="Stop",
+    ),
+    "cursor": CoverageCase(
+        harness="Cursor",
+        project_path=".cursor/hooks.json",
+        user_path=".cursor/hooks.json",
+        document=DOCUMENTED_HOOK_FILES["cursor"].document,
+        post_edit_event="postToolUse",
+        stop_event="stop",
+    ),
+    "antigravity": CoverageCase(
+        harness="Antigravity",
+        project_path=".agents/hooks.json",
+        user_path=".gemini/config/hooks.json",
+        document=ANTIGRAVITY_HOOKS,
+        post_edit_event="PostToolUse",
+        stop_event="Stop",
+    ),
+}
+
+
+class PostEditUnderStopCase(BaseModel):
+    command: str = Field(description="Command registered beside stop, under Stop.")
+    reported_missing: bool = Field(description="Whether post-edit counts as missing.")
+
+
+POST_EDIT_UNDER_STOP = {
+    "wrong harness event counts": PostEditUnderStopCase(
+        command="rulepack hook post-edit", reported_missing=False
+    ),
+    "unknown event does not count": PostEditUnderStopCase(
+        command="rulepack hook postedit", reported_missing=True
+    ),
+}
+
+
 class BrokenHookCase(BaseModel):
     document: dict[str, object] = Field(description="A broken Claude Code setup.")
     failure: str = Field(description="End of the FAIL line, after the file path.")

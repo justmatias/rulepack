@@ -93,15 +93,47 @@ def find_registration_problems(
         yield problem
 
 
+def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
+    if path.is_relative_to(project):
+        return format_relative_posix(path=path, root=project)
+    return f"~/{path.relative_to(home).as_posix()}"
+
+
+def find_coverage_problems(
+    *, harness: HarnessSetup, hook_files: list[HookFile], project: Path, home: Path
+) -> Iterator[str]:
+    """Rulepack events the harness's files register twice, or leave out."""
+    locations: dict[str, list[str]] = {event: [] for event in harness.events}
+    for hook_file in hook_files:
+        if hook_file.harness.name != harness.name:
+            continue
+        location = format_hook_location(path=hook_file.path, project=project, home=home)
+        for registration in hook_file.registrations:
+            if registration.rulepack.event in locations:
+                locations[registration.rulepack.event].append(
+                    f"{location} {registration.harness_event}"
+                )
+    if not any(locations.values()):
+        return
+    for event, found in locations.items():
+        if not found:
+            yield (
+                f"`rulepack hook {event}` is not registered. Add it under"
+                f" {harness.events[event]} unless you left it out on purpose."
+            )
+        elif len(found) > 1:
+            yield (
+                f"`rulepack hook {event}` is registered more than once:"
+                f" {', '.join(found)}. It may run more than once, so keep one"
+                " unless you meant to add the others."
+            )
+
+
 def diagnose_hook_file(
     *, hook_file: HookFile, project: Path, home: Path
 ) -> Iterator[DoctorCheck]:
     harness = hook_file.harness
-    location = (
-        format_relative_posix(path=hook_file.path, root=project)
-        if hook_file.path.is_relative_to(project)
-        else f"~/{hook_file.path.relative_to(home).as_posix()}"
-    )
+    location = format_hook_location(path=hook_file.path, project=project, home=home)
     if hook_file.error is not None:
         yield DoctorCheck(
             status="fail",
@@ -148,6 +180,13 @@ def diagnose_hooks(*, directory: Path, home: Path) -> list[DoctorCheck]:
             )
         )
         return checks
+    checks.extend(
+        DoctorCheck(status="manual", subject=harness.name, message=problem)
+        for harness in harnesses.values()
+        for problem in find_coverage_problems(
+            harness=harness, hook_files=hook_files, project=project, home=home
+        )
+    )
     checks.extend(
         DoctorCheck(status="manual", subject=harness.name, message=harness.manual_check)
         for harness in harnesses.values()

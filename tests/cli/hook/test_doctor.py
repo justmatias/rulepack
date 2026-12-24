@@ -7,7 +7,12 @@ import pytest
 
 from tests.helpers import run_command
 
-from .helpers import HookFileCase
+from .helpers import (
+    CoverageCase,
+    HookFileCase,
+    PostEditUnderStopCase,
+    make_claude_hooks,
+)
 
 type RunDoctor = Callable[[], subprocess.CompletedProcess[str]]
 
@@ -26,6 +31,84 @@ def test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs(
     assert "rulepack hook stop`" in result.stdout
     assert documented_hook_file.manual_check in result.stdout
     assert "CHECK delivery: Static checks cannot prove" in result.stdout
+    assert result.stdout.endswith("0 failed, 2 to check by hand.\n")
+
+
+@pytest.mark.usefixtures(
+    "_install_fake_rulepack", "_write_empty_config", "_write_project_and_user_hooks"
+)
+def test_doctor_asks_to_check_events_when_project_and_user_files_register_them(
+    *, run_doctor: RunDoctor, coverage_case: CoverageCase
+) -> None:
+    result = run_doctor()
+
+    assert result.returncode == 0, result.stdout
+    for event, harness_event in (
+        ("post-edit", coverage_case.post_edit_event),
+        ("stop", coverage_case.stop_event),
+    ):
+        assert (
+            f"CHECK {coverage_case.harness}: `rulepack hook {event}` is registered"
+            f" more than once: {coverage_case.project_path} {harness_event},"
+            f" ~/{coverage_case.user_path} {harness_event}."
+        ) in result.stdout
+    assert result.stdout.endswith("0 failed, 4 to check by hand.\n")
+
+
+@pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
+def test_doctor_asks_to_check_when_only_one_event_is_registered(
+    *, run_doctor: RunDoctor, missing_event_line: str
+) -> None:
+    result = run_doctor()
+
+    assert result.returncode == 0, result.stdout
+    assert missing_event_line in result.stdout
+    assert result.stdout.endswith("0 failed, 3 to check by hand.\n")
+
+
+@pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
+def test_doctor_names_both_places_when_one_file_registers_an_event_twice(
+    *,
+    run_doctor: RunDoctor,
+    claude_settings_path: Path,
+    write_hook_file: Callable[..., None],
+) -> None:
+    write_hook_file(
+        claude_settings_path, make_claude_hooks(post_edit="rulepack hook stop")
+    )
+
+    result = run_doctor()
+
+    assert (
+        "CHECK Claude Code: `rulepack hook stop` is registered more than once:"
+        " .claude/settings.json PostToolUse, .claude/settings.json Stop."
+    ) in result.stdout
+
+
+@pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
+def test_doctor_counts_by_rulepack_event_when_stop_event_holds_both_commands(
+    *, run_doctor: RunDoctor, post_edit_under_stop: PostEditUnderStopCase
+) -> None:
+    result = run_doctor()
+
+    assert result.returncode == 1
+    missing = "CHECK Claude Code: `rulepack hook post-edit` is not registered."
+    assert (missing in result.stdout) is post_edit_under_stop.reported_missing
+
+
+@pytest.mark.usefixtures(
+    "_install_fake_rulepack",
+    "_write_empty_config",
+    "_write_claude_hooks",
+    "_use_repository_as_home",
+)
+def test_doctor_reads_each_hook_file_once_when_project_is_home(
+    run_doctor: RunDoctor,
+) -> None:
+    result = run_doctor()
+
+    assert result.returncode == 0, result.stdout
+    assert result.stdout.count("rulepack hook post-edit`") == 1
     assert result.stdout.endswith("0 failed, 2 to check by hand.\n")
 
 
