@@ -2,6 +2,61 @@
 
 <!-- version list -->
 
+## v0.55.0 (2026-12-24)
+
+### Bug Fixes
+
+- **hook**: Avoid false duplicate and missing hook checks
+  ([#733](https://github.com/justmatias/rulepack/pull/733),
+  [`07eafc3`](https://github.com/justmatias/rulepack/commit/07eafc3fd00e5c76640fbe05d8dbcc9398c50b54))
+
+- **hook**: Count duplicate hooks that read the same in doctor
+  ([#733](https://github.com/justmatias/rulepack/pull/733),
+  [`07eafc3`](https://github.com/justmatias/rulepack/commit/07eafc3fd00e5c76640fbe05d8dbcc9398c50b54))
+
+- **hook**: Tell apart duplicate hooks listed by doctor
+  ([#733](https://github.com/justmatias/rulepack/pull/733),
+  [`07eafc3`](https://github.com/justmatias/rulepack/commit/07eafc3fd00e5c76640fbe05d8dbcc9398c50b54))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#733](https://github.com/justmatias/rulepack/pull/733),
+  [`07eafc3`](https://github.com/justmatias/rulepack/commit/07eafc3fd00e5c76640fbe05d8dbcc9398c50b54))
+
+- **packs**: Upgrade rule sources ([#731](https://github.com/justmatias/rulepack/pull/731),
+  [`7ada29c`](https://github.com/justmatias/rulepack/commit/7ada29cd92b1ccf05274145f6529b61e140e1483))
+
+- **website**: Patch domutils for six Dependabot alerts
+  ([#734](https://github.com/justmatias/rulepack/pull/734),
+  [`d9b4bd9`](https://github.com/justmatias/rulepack/commit/d9b4bd98f9af183faedd1d7ae439ed804eb27fe9))
+
+### Features
+
+- **hook**: Flag duplicate and missing hooks in hook doctor
+  ([#733](https://github.com/justmatias/rulepack/pull/733),
+  [`07eafc3`](https://github.com/justmatias/rulepack/commit/07eafc3fd00e5c76640fbe05d8dbcc9398c50b54))
+
+### Refactoring
+
+- **sgconfig**: Open both checks layouts in one place
+  ([#731](https://github.com/justmatias/rulepack/pull/731),
+  [`7ada29c`](https://github.com/justmatias/rulepack/commit/7ada29cd92b1ccf05274145f6529b61e140e1483))
+
+### Testing
+
+- Run most hook and init CLI tests in-process
+  ([#732](https://github.com/justmatias/rulepack/pull/732),
+  [`812178e`](https://github.com/justmatias/rulepack/commit/812178e6586a5bb6bb5b7f226c70ecc9208343f6))
+
+- Run most hook CLI tests in-process, cutting suite time 30%
+  ([#732](https://github.com/justmatias/rulepack/pull/732),
+  [`812178e`](https://github.com/justmatias/rulepack/commit/812178e6586a5bb6bb5b7f226c70ecc9208343f6))
+
+- Tighten the hook timeout check and drop an unneeded process
+  ([#732](https://github.com/justmatias/rulepack/pull/732),
+  [`812178e`](https://github.com/justmatias/rulepack/commit/812178e6586a5bb6bb5b7f226c70ecc9208343f6))
+
+
 ## v0.54.5 (2026-12-24)
 
 ### Bug Fixes
