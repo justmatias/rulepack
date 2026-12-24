@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.engine import AstGrepScan
+
 
 @pytest.fixture(
     params=[
@@ -102,6 +104,37 @@ def patch_batched_run(
         return seen_batches
 
     return patch
+
+
+@pytest.fixture
+def batched_scan(tmp_path: Path, long_file_selection: list[str]) -> AstGrepScan:
+    return AstGrepScan(
+        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
+    )
+
+
+@pytest.fixture(params=["warnings", "findings"])
+def surviving_batch(
+    request: pytest.FixtureRequest, stream_match_json: Callable[[str], str]
+) -> subprocess.CompletedProcess[str]:
+    """A batch that succeeds, with warnings on stderr or findings on stdout."""
+    if request.param == "warnings":
+        return subprocess.CompletedProcess(["ast-grep"], 0, "", "warning: slow\n")
+    return subprocess.CompletedProcess(["ast-grep"], 1, stream_match_json("a"), "")
+
+
+@pytest.fixture(params=[True, False], ids=["killed-first", "killed-last"])
+def _patch_run_with_killed_batch(
+    *,
+    request: pytest.FixtureRequest,
+    patch_batched_run: Callable[..., list[list[str]]],
+    surviving_batch: subprocess.CompletedProcess[str],
+) -> None:
+    killed = subprocess.CompletedProcess(["ast-grep"], -9, "", "")
+    batches = [killed, surviving_batch]
+    if not request.param:
+        batches.reverse()
+    patch_batched_run(*batches)
 
 
 @pytest.fixture
