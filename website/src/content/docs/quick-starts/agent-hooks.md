@@ -15,13 +15,24 @@ https://rulepack.vercel.app/quick-starts/agent-hooks/
 
 1. Install rulepack if needed (`uv tool install rulepack`).
 2. Run `rulepack init` and configure `.rulepack.toml`.
-3. Wire `rulepack hook post-edit` and `rulepack hook stop`
-   for my agent, then verify with `rulepack hook doctor`.
+3. Run `rulepack hook install --harness <your own name>`
+   (claude, codex, cursor or antigravity), then verify with
+   `rulepack hook doctor`.
 ```
 
-## 1. Configure your agent manually
+## 1. Install the hooks
 
-Pick your agent and add the hook configuration:
+Run the command for your agent from the project root. To set up a second agent, run it again with that name.
+
+```bash
+rulepack hook install --harness claude   # or codex, cursor, antigravity
+```
+
+It adds the missing `post-edit` and `stop` hooks to the project's settings file and keeps everything else in it. Add `--global` to write your user settings, which apply to every project, or `--dry-run` to see the change first. Then do the step it prints, such as trusting the hooks in Codex. See [`rulepack hook install`](/reference/#rulepack-hook-install).
+
+## Configure manually
+
+To add the hooks by hand instead, pick your agent:
 
 ### Claude Code (`.claude/settings.json`)
 

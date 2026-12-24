@@ -1,10 +1,11 @@
+import difflib
 import logging
 import sqlite3
 import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, NoReturn
 
 import typer
 
@@ -12,17 +13,23 @@ from rulepack.cli.errors import OPERATIONAL_ERRORS
 from rulepack.cli.output import write_output
 from rulepack.config import Severity
 from rulepack.hook import (
+    HARNESS_SETUPS,
+    HarnessSetup,
     HookEvent,
     HookRunner,
+    InstallPlan,
     ProjectScan,
     diagnose_hooks,
+    plan_install,
     select_harness,
+    write_settings_file,
 )
 
 logger = logging.getLogger(__name__)
 
 HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, sqlite3.OperationalError, ValueError)
 CHECK_LABELS = {"pass": "PASS ", "fail": "FAIL ", "manual": "CHECK"}
+HARNESS_SLUGS = ", ".join(setup.slug for setup in HARNESS_SETUPS)
 
 app = typer.Typer(
     help="Run checks for agent edits and stops.",
@@ -35,6 +42,24 @@ MinSeverityOption = Annotated[
     typer.Option(
         help="Minimum severity (default: error for post-edit, warning for stop).",
     ),
+]
+
+
+# A list, so that a repeated --harness is refused instead of dropping all but one.
+HarnessOption = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--harness",
+        metavar="NAME",
+        help=f"Agent to set up, one per run: {HARNESS_SLUGS}.",
+    ),
+]
+GlobalOption = Annotated[
+    bool,
+    typer.Option("--global", help="Write this user's settings, for every project."),
+]
+DryRunOption = Annotated[
+    bool, typer.Option("--dry-run", help="Show the change and write nothing.")
 ]
 
 
@@ -107,3 +132,64 @@ def doctor() -> None:
     write_output(f"{failures} failed, {manual} to check by hand.\n")
     if failures:
         raise typer.Exit(1)
+
+
+def select_setup(names: list[str] | None) -> HarnessSetup:
+    setups = {setup.slug: setup for setup in HARNESS_SETUPS}
+    if names is None or len(names) != 1 or names[0] not in setups:
+        raise typer.BadParameter(
+            f"pass exactly one of {HARNESS_SLUGS}", param_hint="--harness"
+        )
+    return setups[names[0]]
+
+
+def fail_install(plan: InstallPlan, reason: str) -> NoReturn:
+    logger.error("rulepack: %s", reason)
+    logger.error("rulepack: %s was not changed.", plan.location)
+    if plan.manual_entry:
+        write_output(f"Add this to {plan.location} by hand:\n{plan.manual_entry}")
+    raise typer.Exit(1)
+
+
+def write_diff(plan: InstallPlan) -> None:
+    write_output(f"Would write {plan.path}:\n")
+    lines = difflib.unified_diff(
+        plan.before.splitlines(),
+        plan.after.splitlines(),
+        fromfile=plan.location,
+        tofile=plan.location,
+        lineterm="",
+    )
+    write_output("".join(f"{line}\n" for line in lines))
+
+
+@app.command("install")
+def install(
+    *,
+    harness: HarnessOption = None,
+    user_scope: GlobalOption = False,
+    dry_run: DryRunOption = False,
+) -> None:
+    """Register the post-edit and stop hooks in an agent's settings file."""
+    setup = select_setup(harness)
+    plan = plan_install(
+        harness=setup, user_scope=user_scope, directory=Path.cwd(), home=Path.home()
+    )
+    for warning in plan.warnings:
+        logger.warning("rulepack: %s", warning)
+    for line in plan.present:
+        write_output(f"{line}\n")
+    if plan.error is not None:
+        fail_install(plan, plan.error)
+    if not plan.added:
+        write_output(f"Nothing to add to {plan.location}.\n")
+    elif dry_run:
+        write_diff(plan)
+    else:
+        try:
+            write_settings_file(path=plan.path, text=plan.after)
+        except OSError as error:
+            fail_install(plan, f"Cannot write {plan.location}: {error}")
+        write_output(f"Added {', '.join(plan.added)} to {plan.location}.\n")
+    write_output(f"Still to do for {setup.name}: {setup.manual_check}\n")
+    write_output("Check the setup with `rulepack hook doctor`.\n")

@@ -78,25 +78,32 @@ class HookFile(StrictModel):
     )
 
 
+def list_registrations(
+    *, harness: HarnessSetup, document: dict[str, object]
+) -> list[HookRegistration]:
+    """The rulepack hooks in a parsed hook file; raises ValueError on a bad shape."""
+    tables = document if harness.named_sets else {None: document.get("hooks", {})}
+    return [
+        HookRegistration(
+            harness_event=event,
+            matcher=entry.matcher,
+            command=command,
+            hook_set=hook_set,
+            rulepack=rulepack,
+        )
+        for hook_set, table in tables.items()
+        for event, entries in EVENT_TABLE.validate_python(table).items()
+        for entry in entries
+        for command in entry.list_commands()
+        if (rulepack := parse_rulepack_command(command))
+    ]
+
+
 def read_hook_file(*, harness: HarnessSetup, path: Path) -> HookFile:
     """The rulepack registrations in one hook file, ignoring other commands."""
     try:
         document = HOOK_FILE.validate_json(path.read_bytes())
-        tables = document if harness.named_sets else {None: document.get("hooks", {})}
-        registrations = [
-            HookRegistration(
-                harness_event=event,
-                matcher=entry.matcher,
-                command=command,
-                hook_set=hook_set,
-                rulepack=rulepack,
-            )
-            for hook_set, table in tables.items()
-            for event, entries in EVENT_TABLE.validate_python(table).items()
-            for entry in entries
-            for command in entry.list_commands()
-            if (rulepack := parse_rulepack_command(command))
-        ]
+        registrations = list_registrations(harness=harness, document=document)
     except (OSError, ValueError) as error:
         return HookFile(harness=harness, path=path, error=str(error))
     return HookFile(harness=harness, path=path, registrations=registrations)

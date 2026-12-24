@@ -25,6 +25,8 @@ from rulepack.hook.state import (
 from rulepack.utils import apply_deadline, normalize_file_key
 from tests.conftest import FindingFactory
 
+from .helpers import LAYOUT_CASES, LayoutCase
+
 
 @register_fixture
 class PrintFindingFactory(FindingFactory):
@@ -304,3 +306,27 @@ def _freeze_deadline_clock(
         "rulepack.hook.runner.apply_deadline",
         partial(apply_deadline, clock=lambda: frozen_hook_runner.started),
     )
+
+
+@pytest.fixture
+def linked_settings(tmp_path: Path) -> Path:
+    return tmp_path / "settings.json"
+
+
+@pytest.fixture
+def settings_target(tmp_path: Path) -> Path:
+    return tmp_path / "dotfiles.json"
+
+
+@pytest.fixture
+def _link_settings_file(linked_settings: Path, settings_target: Path) -> None:
+    settings_target.write_text("{}", encoding="utf-8")
+    try:
+        linked_settings.symlink_to(settings_target)
+    except OSError:
+        pytest.skip(reason="this system cannot create symlinks")
+
+
+@pytest.fixture(params=list(LAYOUT_CASES.values()), ids=list(LAYOUT_CASES))
+def layout_case(request: pytest.FixtureRequest) -> LayoutCase:
+    return request.param
