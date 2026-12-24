@@ -90,6 +90,24 @@ def test_doctor_shows_commands_when_duplicates_in_one_file_differ(
 
 
 @pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
+def test_doctor_counts_entries_when_their_places_read_the_same(
+    *,
+    run_doctor: RunDoctor,
+    claude_settings_path: Path,
+    write_hook_file: Callable[..., None],
+) -> None:
+    stop = {"hooks": [{"type": "command", "command": "rulepack hook stop"}]}
+    write_hook_file(claude_settings_path, {"hooks": {"Stop": [stop, stop]}})
+
+    result = run_doctor()
+
+    assert (
+        "`rulepack hook stop` is registered more than once:"
+        " .claude/settings.json Stop 2 times."
+    ) in result.stdout
+
+
+@pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
 def test_doctor_counts_by_rulepack_event_when_stop_event_holds_both_commands(
     *, run_doctor: RunDoctor, post_edit_under_stop: PostEditUnderStopCase
 ) -> None:

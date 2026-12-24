@@ -1,5 +1,6 @@
 import re
 import shutil
+from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal
@@ -100,10 +101,16 @@ def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
 
 
 def format_duplicate_places(places: list[tuple[str, str]]) -> str:
-    """Join (location, command) pairs, showing commands only when they differ."""
-    if len({command for _, command in places}) == 1:
-        return ", ".join(location for location, _ in places)
-    return ", ".join(f"{location} (`{command}`)" for location, command in places)
+    """Join (location, command) pairs, counting the ones that read the same."""
+    commands_differ = len({command for _, command in places}) > 1
+    labels = Counter(
+        f"{location} (`{command}`)" if commands_differ else location
+        for location, command in places
+    )
+    return ", ".join(
+        label if count == 1 else f"{label} {count} times"
+        for label, count in labels.items()
+    )
 
 
 def find_coverage_problems(
