@@ -13,7 +13,7 @@ requires-python = ">=3.12"
 # bound holds back ast-grep minor releases until the tests pass on them, since
 # rulepack parses its `--inspect` trace text.
 dependencies = [
-    "ast-grep-cli>=0.51.1,<0.52",
+    "ast-grep-cli>=0.51.4,<0.52",
     "pydantic>=2",
     "pyyaml>=6",
     "tomlkit>=0.13",
