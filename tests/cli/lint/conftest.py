@@ -365,6 +365,7 @@ EXCLUSIONS: list[tuple[str, set[str]]] = [
     ("src/**/", {"src/deep/b.py"}),
     ("**//", ALL_IN_DIRECTORIES),
     ("vendor//", set()),
+    ("*//a.py ", set()),
     ("vendor\\/", ANY_VENDOR),
     ("vendor ", ANY_VENDOR),
     ("vendor\t", set()),

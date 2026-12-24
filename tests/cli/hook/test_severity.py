@@ -183,8 +183,10 @@ def test_hook_reports_the_lint_json_findings_when_the_file_is_new(
     )
     _, report = scan(lint_sandbox, "--personal-rules", "target.py")
 
-    assert sorted(hook.stderr.splitlines()) == sorted(
+    expected = sorted(
         f"{finding['file']}:{finding['line']} {finding['rule']}: {finding['message']}"
         for finding in report["scan"]["findings"]
         if finding["severity"] in severities
     )
+    assert expected
+    assert sorted(hook.stderr.splitlines()) == expected

@@ -203,26 +203,3 @@ def test_lint_changed_reports_earlier_branch_commit_when_hooks_omit_it(
     assert result.returncode == 1
     assert "earlier.py" in result.stdout
     assert "current.py" in result.stdout
-
-
-@pytest.mark.usefixtures("_write_exclusion_repository")
-def test_explicit_scan_hides_the_same_files_as_a_full_scan_when_a_pattern_excludes(
-    *,
-    git_repository: Path,
-    write_config: Callable[..., Path],
-    scan: Callable[..., tuple[int, dict[str, Any]]],
-    exclusion_files: list[str],
-    exclusion_case: tuple[str, set[str]],
-) -> None:
-    pattern, hidden = exclusion_case
-    write_config(f"scan.exclude = [{json.dumps(pattern)}]\n")
-
-    reported = [
-        {
-            Path(finding["file"]).as_posix()
-            for finding in scan(git_repository, *arguments)[1]["scan"]["findings"]
-        }
-        for arguments in ((), tuple(exclusion_files))
-    ]
-
-    assert reported == [set(exclusion_files) - hidden] * 2

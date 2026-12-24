@@ -22,6 +22,9 @@ def is_hidden_by_exclusion(relative: Path, exclusion: str) -> bool:
         pattern = pattern.removesuffix("/")
     if re.fullmatch(r"(\*\*/)+", pattern):
         pattern = "**"
+    # ast-grep matches `//` literally, so no path matches it.
+    if "//" in pattern:
+        return False
     is_anchored = exclusion.startswith("/") or "/" in pattern
     if not is_anchored and pattern != "**":
         pattern = f"**/{pattern}"
