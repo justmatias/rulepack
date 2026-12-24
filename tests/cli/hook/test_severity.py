@@ -190,3 +190,29 @@ def test_hook_reports_the_lint_json_findings_when_the_file_is_new(
     )
     assert expected
     assert sorted(hook.stderr.splitlines()) == expected
+
+
+@pytest.mark.usefixtures("_append_new_violation")
+def test_hook_reports_the_changed_lines_findings_when_the_file_already_had_one(
+    *,
+    lint_sandbox: Path,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    scan: Callable[..., tuple[int, dict[str, Any]]],
+    hook_event: str,
+) -> None:
+    changed = ("--changed", "--base-ref", "HEAD")
+    _, whole_file = scan(lint_sandbox, *changed)
+
+    hook = run_hook(
+        repository=lint_sandbox,
+        event=hook_event,
+        tool_input={"file_path": "target.py"},
+    )
+    _, report = scan(lint_sandbox, *changed, "--changed-lines")
+
+    assert [finding["line"] for finding in whole_file["scan"]["findings"]] == [3, 8]
+    assert [finding["line"] for finding in report["scan"]["findings"]] == [8]
+    assert hook.stderr.splitlines() == [
+        f"{finding['file']}:{finding['line']} {finding['rule']}: {finding['message']}"
+        for finding in report["scan"]["findings"]
+    ]
