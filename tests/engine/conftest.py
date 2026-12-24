@@ -1,4 +1,5 @@
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -148,3 +149,9 @@ def inspection_files(inspection_root: Path) -> list[Path]:
 @pytest.fixture
 def _unset_path(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PATH", raising=False)
+
+
+@pytest.fixture
+def print_path_command() -> list[str]:
+    """A child process that prints the PATH it was started with."""
+    return [sys.executable, "-c", "import os; print(os.environ['PATH'])"]

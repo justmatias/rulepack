@@ -29,21 +29,17 @@ def test_locate_tool_returns_the_tool_on_path_when_none_is_bundled(
 
 
 def test_run_tool_puts_the_base_prefix_first_when_it_starts_a_child(
-    tmp_path: Path,
+    print_path_command: list[str], tmp_path: Path
 ) -> None:
-    command = [sys.executable, "-c", "import os; print(os.environ['PATH'])"]
-
-    completed = run_tool(command=command, root=tmp_path)
+    completed = run_tool(command=print_path_command, root=tmp_path)
 
     assert completed.stdout.strip().split(os.pathsep)[0] == sys.base_prefix
 
 
 @pytest.mark.usefixtures("_unset_path")
 def test_run_tool_passes_only_the_base_prefix_when_path_is_unset(
-    tmp_path: Path,
+    print_path_command: list[str], tmp_path: Path
 ) -> None:
-    command = [sys.executable, "-c", "import os; print(os.environ['PATH'])"]
-
-    completed = run_tool(command=command, root=tmp_path)
+    completed = run_tool(command=print_path_command, root=tmp_path)
 
     assert completed.stdout.strip() == sys.base_prefix
