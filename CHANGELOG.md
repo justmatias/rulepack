@@ -2,6 +2,35 @@
 
 <!-- version list -->
 
+## v0.56.0 (2026-12-24)
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#742](https://github.com/justmatias/rulepack/pull/742),
+  [`6709fbe`](https://github.com/justmatias/rulepack/commit/6709fbec9ad60ad3d27500ee190852a34ccc03fe))
+
+- **packs**: Upgrade rule sources ([#741](https://github.com/justmatias/rulepack/pull/741),
+  [`a281f43`](https://github.com/justmatias/rulepack/commit/a281f433f129bfb6b69aac429cb918fb1cb4959b))
+
+### Documentation
+
+- **scan**: Document inline ast-grep-ignore exceptions
+  ([#741](https://github.com/justmatias/rulepack/pull/741),
+  [`a281f43`](https://github.com/justmatias/rulepack/commit/a281f433f129bfb6b69aac429cb918fb1cb4959b))
+
+### Features
+
+- **lint**: Let --changed report only findings on changed lines
+  ([#742](https://github.com/justmatias/rulepack/pull/742),
+  [`6709fbe`](https://github.com/justmatias/rulepack/commit/6709fbec9ad60ad3d27500ee190852a34ccc03fe))
+
+### Refactoring
+
+- **lint**: Move changed-line reading out of the hook
+  ([#742](https://github.com/justmatias/rulepack/pull/742),
+  [`6709fbe`](https://github.com/justmatias/rulepack/commit/6709fbec9ad60ad3d27500ee190852a34ccc03fe))
+
+
 ## v0.55.2 (2026-12-24)
 
 ### Bug Fixes
