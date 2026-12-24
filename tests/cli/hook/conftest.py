@@ -15,18 +15,23 @@ from tests.helpers import write_user_rule
 
 from .helpers import (
     BROKEN_CLAUDE_HOOKS,
+    COVERAGE_CASES,
     CURSOR_EDIT,
     CURSOR_STOP,
     DOCUMENTED_HOOK_FILES,
+    POST_EDIT_UNDER_STOP,
     BrokenHookCase,
+    CoverageCase,
     HarnessCase,
     HookFileCase,
+    PostEditUnderStopCase,
     build_hook_arguments,
     make_claude_hooks,
     read_cursor_context,
     read_cursor_followup,
     read_stderr_report,
     reload_timing_setting,
+    remove_hook_event,
 )
 
 
@@ -501,6 +506,77 @@ def _write_documented_hook_file(
 ) -> None:
     base = user_home if documented_hook_file.in_home else git_repository
     write_hook_file(base / documented_hook_file.path, documented_hook_file.document)
+
+
+@pytest.fixture(params=list(COVERAGE_CASES.values()), ids=list(COVERAGE_CASES))
+def coverage_case(request: pytest.FixtureRequest) -> CoverageCase:
+    return request.param
+
+
+@pytest.fixture
+def _write_project_and_user_hooks(
+    *,
+    coverage_case: CoverageCase,
+    git_repository: Path,
+    user_home: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> None:
+    write_hook_file(git_repository / coverage_case.project_path, coverage_case.document)
+    write_hook_file(user_home / coverage_case.user_path, coverage_case.document)
+
+
+@pytest.fixture(params=["post-edit", "stop"])
+def missing_event_line(
+    *,
+    request: pytest.FixtureRequest,
+    coverage_case: CoverageCase,
+    git_repository: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> str:
+    """Register only one rulepack event; return the CHECK line doctor prints."""
+    harness_event = (
+        coverage_case.stop_event
+        if request.param == "stop"
+        else coverage_case.post_edit_event
+    )
+    write_hook_file(
+        git_repository / coverage_case.project_path,
+        remove_hook_event(coverage_case.document, harness_event),
+    )
+    return (
+        f"CHECK {coverage_case.harness}: `rulepack hook {request.param}` is not"
+        f" registered. Add it under {harness_event}"
+    )
+
+
+@pytest.fixture(
+    params=list(POST_EDIT_UNDER_STOP.values()), ids=list(POST_EDIT_UNDER_STOP)
+)
+def post_edit_under_stop(
+    *,
+    request: pytest.FixtureRequest,
+    claude_settings_path: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> PostEditUnderStopCase:
+    case: PostEditUnderStopCase = request.param
+    handlers = [
+        {"type": "command", "command": command}
+        for command in (case.command, "rulepack hook stop")
+    ]
+    write_hook_file(claude_settings_path, {"hooks": {"Stop": [{"hooks": handlers}]}})
+    return case
+
+
+@pytest.fixture(params=[".", "sub/.."], ids=["same spelling", "other spelling"])
+def _use_repository_as_home(
+    *,
+    request: pytest.FixtureRequest,
+    git_repository: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (git_repository / "sub").mkdir()
+    for name in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(name, f"{git_repository}/{request.param}")
 
 
 @pytest.fixture

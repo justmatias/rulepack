@@ -61,6 +61,9 @@ class HookRegistration(StrictModel):
     harness_event: str = Field(description="Harness event that runs the command.")
     matcher: str | None = Field(description="Tool matcher, None to match every tool.")
     command: str = Field(description="Command as written in the hook file.")
+    hook_set: str | None = Field(
+        description="Named hook set holding it, None when the file has no sets."
+    )
     rulepack: RulepackCommand = Field(description="The parsed rulepack command.")
 
 
@@ -79,19 +82,16 @@ def read_hook_file(*, harness: HarnessSetup, path: Path) -> HookFile:
     """The rulepack registrations in one hook file, ignoring other commands."""
     try:
         document = HOOK_FILE.validate_json(path.read_bytes())
-        tables = (
-            list(document.values())
-            if harness.named_sets
-            else [document.get("hooks", {})]
-        )
+        tables = document if harness.named_sets else {None: document.get("hooks", {})}
         registrations = [
             HookRegistration(
                 harness_event=event,
                 matcher=entry.matcher,
                 command=command,
+                hook_set=hook_set,
                 rulepack=rulepack,
             )
-            for table in tables
+            for hook_set, table in tables.items()
             for event, entries in EVENT_TABLE.validate_python(table).items()
             for entry in entries
             for command in entry.list_commands()
@@ -102,14 +102,23 @@ def read_hook_file(*, harness: HarnessSetup, path: Path) -> HookFile:
     return HookFile(harness=harness, path=path, registrations=registrations)
 
 
+def list_hook_paths(*, harness: HarnessSetup, project: Path, home: Path) -> list[Path]:
+    """The harness's hook paths, each file once under its first spelling."""
+    paths: dict[Path, Path] = {}
+    for path in (
+        *(project / name for name in harness.project_files),
+        *(home / name for name in harness.user_files),
+    ):
+        # A project that is the home directory reaches some files twice.
+        paths.setdefault(path.resolve(), path)
+    return list(paths.values())
+
+
 def discover_hook_files(*, project: Path, home: Path) -> list[HookFile]:
     """Every existing project and user hook file of each supported harness."""
     return [
         read_hook_file(harness=harness, path=path)
         for harness in HARNESS_SETUPS
-        for path in (
-            *(project / name for name in harness.project_files),
-            *(home / name for name in harness.user_files),
-        )
+        for path in list_hook_paths(harness=harness, project=project, home=home)
         if path.is_file()
     ]

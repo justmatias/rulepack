@@ -50,6 +50,13 @@ Personal rules are excluded from `rulepack lint`, pre-commit, and CI by default;
 
 Run [`rulepack hook doctor`](/reference/#commands) from your project root to verify `.rulepack.toml` / personal rules, hook JSON syntax, `PATH` resolution, event names, and tool matchers across Claude Code, Codex, Cursor, and Antigravity.
 
+It also reads each harness's project and user hook files together, and prints `CHECK` in two cases:
+
+- `post-edit` or `stop` is registered more than once. The message names each place.
+- Only one of `post-edit` and `stop` is registered. The message names the missing one.
+
+These are not failures and do not change the exit code. Keep the setup if you meant it.
+
 ## What this unlocks
 
 Ready to wire hooks up? Follow the [Agent hooks quick start](/quick-starts/agent-hooks/) or read the full [Agent hooks reference](/reference/#agent-hooks) for exact exit codes and harness JSON formats.

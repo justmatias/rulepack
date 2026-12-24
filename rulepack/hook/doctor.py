@@ -1,5 +1,6 @@
 import re
 import shutil
+from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal
@@ -93,15 +94,70 @@ def find_registration_problems(
         yield problem
 
 
+def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
+    if path.is_relative_to(project):
+        return format_relative_posix(path=path, root=project)
+    return f"~/{path.relative_to(home).as_posix()}"
+
+
+def format_duplicate_places(places: list[tuple[str, str]]) -> str:
+    """Join (location, command) pairs, counting the ones that read the same."""
+    commands_differ = len({command for _, command in places}) > 1
+    labels = Counter(
+        f"{location} (`{command}`)" if commands_differ else location
+        for location, command in places
+    )
+    return ", ".join(
+        label if count == 1 else f"{label} {count} times"
+        for label, count in labels.items()
+    )
+
+
+def find_coverage_problems(
+    *, harness: HarnessSetup, hook_files: list[HookFile], project: Path, home: Path
+) -> Iterator[str]:
+    """Rulepack events the harness's files register twice, or leave out."""
+    places: dict[str, list[tuple[str, str]]] = {event: [] for event in harness.events}
+    unreadable = False
+    for hook_file in hook_files:
+        if hook_file.harness.name != harness.name:
+            continue
+        unreadable = unreadable or hook_file.error is not None
+        location = format_hook_location(path=hook_file.path, project=project, home=home)
+        for registration in hook_file.registrations:
+            if registration.rulepack.event in places:
+                hook_set = registration.hook_set
+                words = (
+                    location,
+                    None if hook_set is None else f"set {hook_set!r}",
+                    registration.harness_event,
+                )
+                places[registration.rulepack.event].append((
+                    " ".join(word for word in words if word),
+                    registration.command,
+                ))
+    if not any(places.values()):
+        return
+    for event, found in places.items():
+        # A file that cannot be read may be the one that registers the event.
+        if not found and not unreadable:
+            yield (
+                f"`rulepack hook {event}` is not registered. Add it under"
+                f" {harness.events[event]} unless you left it out on purpose."
+            )
+        elif len(found) > 1:
+            yield (
+                f"`rulepack hook {event}` is registered more than once:"
+                f" {format_duplicate_places(found)}. It may run more than once, so"
+                " keep one unless you meant to add the others."
+            )
+
+
 def diagnose_hook_file(
     *, hook_file: HookFile, project: Path, home: Path
 ) -> Iterator[DoctorCheck]:
     harness = hook_file.harness
-    location = (
-        format_relative_posix(path=hook_file.path, root=project)
-        if hook_file.path.is_relative_to(project)
-        else f"~/{hook_file.path.relative_to(home).as_posix()}"
-    )
+    location = format_hook_location(path=hook_file.path, project=project, home=home)
     if hook_file.error is not None:
         yield DoctorCheck(
             status="fail",
@@ -148,6 +204,13 @@ def diagnose_hooks(*, directory: Path, home: Path) -> list[DoctorCheck]:
             )
         )
         return checks
+    checks.extend(
+        DoctorCheck(status="manual", subject=harness.name, message=problem)
+        for harness in harnesses.values()
+        for problem in find_coverage_problems(
+            harness=harness, hook_files=hook_files, project=project, home=home
+        )
+    )
     checks.extend(
         DoctorCheck(status="manual", subject=harness.name, message=harness.manual_check)
         for harness in harnesses.values()
