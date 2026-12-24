@@ -117,6 +117,7 @@ def test_post_edit_preserves_session_state_when_scan_times_out(
 
     stop = run_hook(repository=lint_sandbox, event="stop", session_id="timeout")
     assert "a.py" not in stop.stderr
+    assert "b.py" in stop.stderr
 
 
 @pytest.mark.usefixtures("_copy_violations_to_nested_project")

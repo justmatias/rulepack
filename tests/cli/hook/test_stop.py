@@ -17,7 +17,7 @@ def test_stop_is_silent_when_session_already_reported_findings(
 ) -> None:
     """Uses processes to prove that the report history survives between them."""
     first = run_hook_process(repository=lint_sandbox, event="stop", session_id="one")
-    assert first.returncode == 2
+    assert (first.returncode, first.stdout) == (2, "")
     assert "sample-error" in first.stderr
 
     result = run_hook_process(repository=lint_sandbox, event="stop", session_id="one")
