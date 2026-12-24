@@ -23,12 +23,12 @@ class SourceChecks(StrictModel):
     test_directories: tuple[Path, ...] = Field(
         description="The source's rule test folders, resolved."
     )
-    checks_root: ChecksRoot = Field(
-        description="The source's ast-grep config and where it was read from."
+    checks_root: ChecksRoot | None = Field(
+        description="The source's ast-grep config and where it was read from, if any."
     )
 
 
-def load_source_checks_root(root: Path) -> ChecksRoot:
+def load_source_checks_root(root: Path) -> ChecksRoot | None:
     """The source's ast-grep config root, found the way `rulepack lint` finds it."""
     checks_dir = resolve_inside(
         root=root, relative=Path(CHECKS_DIR_NAME), field_label=CHECKS_DIR_NAME
@@ -43,7 +43,7 @@ def load_source_checks_root(root: Path) -> ChecksRoot:
 
 def discover_source_checks(root: Path) -> SourceChecks:
     checks_root = load_source_checks_root(root)
-    sgconfig = checks_root.sgconfig or Sgconfig()
+    sgconfig = checks_root.sgconfig if checks_root is not None else Sgconfig()
     test_directories = tuple(
         dict.fromkeys(
             resolve_inside(root=root, relative=directory, field_label="testDir")

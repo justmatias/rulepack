@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from rulepack.config import ConfigError
-from rulepack.sgconfig import read_sgconfig
+from rulepack.sgconfig import load_checks_root, read_sgconfig
 
 
 def test_sgconfig_imports_when_pyyaml_has_no_libyaml() -> None:
@@ -94,3 +94,25 @@ def test_sgconfig_resolves_library_paths_when_they_are_keyed_by_platform(
         },
         "extensions": ["smp"],
     }
+
+
+def test_load_checks_root_returns_none_when_no_checks_exist(tmp_path: Path) -> None:
+    assert load_checks_root(checks_dir=tmp_path) is None
+
+
+def test_checks_root_open_config_removes_temporary_config_when_using_rules_layout(
+    tmp_path: Path,
+) -> None:
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    checks_root = load_checks_root(checks_dir=tmp_path)
+    assert checks_root is not None
+
+    with checks_root.open_config() as opened:
+        assert opened.is_file()
+        assert yaml.safe_load(opened.read_text(encoding="utf-8")) == {
+            "ruleDirs": [str(rules)]
+        }
+        temporary_dir = opened.parent
+
+    assert not temporary_dir.exists()

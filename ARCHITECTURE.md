@@ -8,7 +8,7 @@
 | Project discovery, TOML settings or path resolution | [config](rulepack/config/) |
 | Which packs a project selects and which commits supply them | [packs](rulepack/packs/) |
 | Which checks ast-grep sees after combining sources | [rules](rulepack/rules/) |
-| How ast-grep YAML, rule documents and `sgconfig.yml` are read | [sgconfig](rulepack/sgconfig.py) |
+| How ast-grep YAML and rule documents are read, and how `sgconfig.yml` is read and opened for ast-grep | [sgconfig](rulepack/sgconfig.py) |
 | Which files to scan and whether findings fail lint | [lint](rulepack/lint/) |
 | How to run ast-grep or decode its output | [engine](rulepack/engine/) |
 | How to validate a pack source | [verify](rulepack/verify/) |
