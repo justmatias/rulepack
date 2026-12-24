@@ -30,6 +30,11 @@ def locate_tool(name: str) -> str:
     )
 
 
+def describe_exit(*, subcommand: str, returncode: int) -> str:
+    """The message for an ast-grep failure that wrote no diagnostics."""
+    return f"ast-grep {subcommand} exited with code {returncode}"
+
+
 def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[str]:
     logger.debug("run: %s", " ".join(command))
     # Windows ast-grep needs the VC runtime DLL shipped in the Python base prefix.

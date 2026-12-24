@@ -9,7 +9,7 @@ from rulepack.utils import StrictModel, batch_paths_for_argv
 from .findings import accepts_scan_exit, parse_json_stream
 from .inspection import parse_file_inspection, strip_inspect_lines
 from .outcome import EngineError, JsonScanResult, TextScanResult
-from .process import locate_tool, run_tool
+from .process import describe_exit, locate_tool, run_tool
 
 
 class AstGrepScan(StrictModel):
@@ -78,10 +78,17 @@ class AstGrepScan(StrictModel):
         """ast-grep's own report, with the applicable files of a targeted scan."""
         inspect = self.files is not None
         completed = self._run(output="text", inspect=inspect)
+        stderr = strip_inspect_lines(completed.stderr)
+        has_output = bool(completed.stdout.strip())
+        if not stderr.strip() and not accepts_scan_exit(
+            completed.returncode, has_findings=has_output
+        ):
+            message = describe_exit(subcommand="scan", returncode=completed.returncode)
+            stderr = f"{message}\n"
         return TextScanResult(
-            ok=completed.returncode == 0 and not completed.stdout.strip(),
+            ok=completed.returncode == 0 and not has_output,
             stdout=completed.stdout,
-            stderr=strip_inspect_lines(completed.stderr),
+            stderr=stderr,
             files=parse_file_inspection(completed) if inspect else None,
         )
 

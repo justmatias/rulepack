@@ -7,7 +7,7 @@ from pydantic import Field
 from rulepack.utils import StrictModel
 
 from .outcome import EngineError, InspectionOutcome
-from .process import locate_tool, run_tool
+from .process import describe_exit, locate_tool, run_tool
 
 
 class InspectLine(StrictModel):
@@ -54,7 +54,10 @@ def select_entities(lines: list[InspectLine], entity: str) -> list[InspectLine]:
 def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionOutcome:
     """Parse `ast-grep scan --inspect entity` stderr into rule severities by ID."""
     if completed.returncode:
-        return EngineError(messages=[completed.stderr.strip()])
+        message = strip_inspect_lines(completed.stderr).strip() or describe_exit(
+            subcommand="scan", returncode=completed.returncode
+        )
+        return EngineError(messages=[message])
     try:
         rules = select_entities(parse_inspect_lines(completed.stderr), "rule")
         return {line.identifier: line.fields["finalSeverity"].lower() for line in rules}

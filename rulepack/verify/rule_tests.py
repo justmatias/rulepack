@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from rulepack.config import ResolvedConfig
-from rulepack.engine import RuleTestResult, run_rule_tests
+from rulepack.engine import RuleTestResult, describe_exit, run_rule_tests
 from rulepack.lint import LintError, StepResult
 from rulepack.sgconfig import (
     ChecksRoot,
@@ -30,7 +30,9 @@ def collect_rule_test_diagnostics(result: RuleTestResult) -> list[str]:
     diagnostics = [
         output.strip() for output in (result.stdout, result.stderr) if output.strip()
     ]
-    return diagnostics or ["ast-grep test failed"]
+    return diagnostics or [
+        describe_exit(subcommand="test", returncode=result.returncode)
+    ]
 
 
 def run_checks_rule_tests(*, checks_root: ChecksRoot | None, root: Path) -> StepResult:
