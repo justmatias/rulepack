@@ -47,9 +47,9 @@ ael.Decision("dependencies_point_one_way") {
 
 ael.Decision("cli_is_a_boundary") {
     title = "The CLI is a boundary"
-    statement = "Typer, Rich and console output stay in the CLI, and feature packages take and return domain values."
+    statement = "Typer and command output stay in the CLI, and feature packages take and return domain values."
     rationale = "Hooks and tests call the features without a terminal."
-    description = "CLI handlers turn typed arguments into domain values with the feature packages' own Pydantic validation, and render the results. Feature APIs accept Python or Pydantic values, return results without printing them, and raise domain errors that one handler at the CLI entry point reports."
+    description = "CLI handlers turn typed arguments into domain values with the feature packages' own Pydantic validation, and render the results. Feature APIs accept Python or Pydantic values, return results, and raise domain errors. The handler at the CLI entry point reports them, except where lint, packs validate and hook report their own. Hook adapters and timing output write to the terminal themselves."
     governs = [ref.component("cli")]
 }
 
@@ -186,7 +186,10 @@ impl.Bind(ref.invariant("packs_build_through_one_path")) {
     verified_by = [impl.symbol("test_upgrade_saves_nothing_when_the_new_commit_cannot_build_a_selected_pack", purpose = "Publishes an unbuildable pack and asserts upgrade, with and without --dry-run, exits 2 with that error and writes nothing.")]
 }
 impl.Bind(ref.invariant("locked_commit_supplies_packs")) {
-    verified_by = [impl.symbol("test_lint_fetches_the_locked_commits_when_the_cache_is_cold", purpose = "Evicts the cache and asserts lint still reads the locked packs.")]
+    verified_by = [
+        impl.symbol("test_lint_fetches_the_locked_commits_when_the_cache_is_cold", purpose = "Evicts the cache and asserts lint still reads the locked packs."),
+        impl.symbol("test_list_fetches_the_locked_commit_when_no_ref_points_at_it", purpose = "Rewrites the source history, evicts the cache and asserts list reports the locked commit."),
+    ]
 }
 impl.Bind(ref.invariant("source_git_leaves_caller_repository")) {
     verified_by = [impl.symbol("test_fetch_clone_leaves_the_hook_repository_alone_when_git_dir_is_set", purpose = "Sets GIT_DIR to a repository with a local-only branch, fetches twice and compares its refs and config.")]

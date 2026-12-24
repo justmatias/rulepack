@@ -3,7 +3,7 @@ import ael.ref
 
 ael.Decision("one_way_per_setting") {
     title = "One way per setting"
-    statement = "Each setting has exactly one place, and a removed setting fails as an unknown key with no migration code."
+    statement = "Each setting has exactly one place, and a removed setting is an error that is never migrated."
     rationale = "Every alternative configuration path has to be documented, tested and kept consistent (#535 to #545)."
     governs = [ref.component("config"), ref.component("cli")]
 }
@@ -64,7 +64,7 @@ ael.Decision("settings_without_pydantic_settings") {
 
 ael.Decision("strict_internal_models") {
     title = "Strict models inside rulepack"
-    statement = "Models that rulepack builds itself reject unknown fields, and models that parse outside input tolerate them."
+    statement = "Models of rulepack's own values and files reject unknown fields, while models of the environment, agent payloads, hook files, ast-grep files and output, and saved session state tolerate them."
     rationale = "A misspelled argument was silently ignored in packages that could not import rulepack.config (#711)."
     governs = [ref.component(name) for name in ["utils", "engine", "hook"]]
 }
@@ -85,7 +85,7 @@ ael.Decision("agent_facts_in_one_place") {
 
 ael.Decision("one_hook_deadline") {
     title = "One hook deadline"
-    statement = "The hook enforces its time budget only through apply_deadline, which caps every Git call inside it."
+    statement = "A hook scan runs inside apply_deadline, which caps every Git and ast-grep call, and the session lock waits only for the time left."
     rationale = "A collector outside that block carried its own deadline and repeated the remaining-time arithmetic (#685)."
     governs = [ref.component("hook"), ref.component("utils")]
 }

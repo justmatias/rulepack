@@ -6,6 +6,11 @@
           "file": "tests/cli/lint/test_packs.py",
           "signature_hash": "bbbf88bf637b0b7c0b2cc0b46450f0821b18e5d324b7f9530c4da61d56bb2e3b",
           "body_hash": "b6d8e330cc94a0242d8ed2b74492de170d0fe8d557c6beced7f4f465c716e012"
+        },
+        "tests::cli::packs::test_list::test_list_fetches_the_locked_commit_when_no_ref_points_at_it": {
+          "file": "tests/cli/packs/test_list.py",
+          "signature_hash": "bf725fcd237f06266823557a2d84db2a44b67e58eaf45f08f30544d1be7b68fb",
+          "body_hash": "f13f9ac7854772b5ae7a21cb500c90c01cf4165a169409af39408f19655b7d55"
         }
       }
     },
