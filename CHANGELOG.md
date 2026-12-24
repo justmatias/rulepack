@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v0.55.2 (2026-12-24)
+
+### Bug Fixes
+
+- **engine**: Fail lint when a signal kills an ast-grep batch
+  ([#740](https://github.com/justmatias/rulepack/pull/740),
+  [`9fc9a7f`](https://github.com/justmatias/rulepack/commit/9fc9a7f0047594ba2766c953b92bf938a2532fe0))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#740](https://github.com/justmatias/rulepack/pull/740),
+  [`9fc9a7f`](https://github.com/justmatias/rulepack/commit/9fc9a7f0047594ba2766c953b92bf938a2532fe0))
+
+
 ## v0.55.1 (2026-12-24)
 
 ### Bug Fixes
