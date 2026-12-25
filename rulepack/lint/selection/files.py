@@ -1,5 +1,5 @@
 import re
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from wcmatch import glob
 
@@ -12,14 +12,14 @@ from .models import ScanSelection
 GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.CASE
 
 
-def is_hidden_by_exclusion(relative: Path, exclusion: str) -> bool:
+def is_hidden_by_exclusion(relative: PurePath, exclusion: str) -> bool:
     """Whether a full scan hides `relative`, a path from the config root.
 
     A full scan hands each exclusion to ast-grep, which reads it as a gitignore
     line. These steps apply the same reading before matching with wcmatch.
     """
-    # Trailing spaces do not count, unless escaped: `name\ `.
-    exclusion = re.sub(r"(?<!\\) +\Z", "", exclusion)
+    # Trailing spaces do not count, unless escaped by an odd run of backslashes.
+    exclusion = re.sub(r"((?:^|[^\\])(?:\\\\)*) +\Z", r"\1", exclusion)
 
     # A trailing slash means directories only.
     directories_only = exclusion.endswith("/")
