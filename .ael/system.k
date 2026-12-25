@@ -166,6 +166,14 @@ ael.Decision("settings_without_pydantic_settings") {
     rejected_alternatives = {pydantic_settings = "Every command and hook paid for its import."}
 }
 
+ael.Decision("environment_read_in_one_place") {
+    title = "Read the environment in one place"
+    statement = "All reads of the process environment go through rulepack/utils/environment.py, never directly through os.environ or os.getenv."
+    description = "The local check no-direct-environ-access enforces it by failing os.environ, os.getenv and from-os imports under rulepack/ outside rulepack/utils/environment.py; AEL does not. Use the helpers in rulepack.utils.environment, or add one there."
+    rationale = "Scattered reads hide what the environment changes."
+    governs = [ref.component(name) for name in ["cli", "config", "engine", "errors", "hook", "init", "lint", "packs", "rules", "sgconfig", "utils", "verify"]]
+}
+
 ael.Decision("strict_internal_models") {
     title = "Strict models inside rulepack"
     statement = "Models of rulepack's own values and files reject unknown fields, while models of the environment, agent payloads, hook files, ast-grep files and output, and saved session state tolerate them."
