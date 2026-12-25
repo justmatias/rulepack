@@ -8,7 +8,10 @@ from typing import Any
 import pytest
 
 from rulepack.engine.findings import INVALID_STREAM_MESSAGE
+from rulepack.lint import StepResult
 from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git
+
+from .helpers import write_target_files
 
 
 @pytest.fixture
@@ -344,10 +347,7 @@ def _write_exclusion_repository(
     (git_repository / "lint" / "sgconfig.yml").write_text(
         "ruleDirs: [rules]\n", encoding="utf-8"
     )
-    for name in exclusion_files:
-        path = git_repository / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("print(1)\n", encoding="utf-8")
+    write_target_files(git_repository, *exclusion_files)
 
 
 ANY_VENDOR = {"vendor/a.py", "sub/vendor/a.py"}
@@ -428,9 +428,11 @@ def report_rules_per_mode(
     def report() -> list[set[tuple[str, str]]]:
         return [
             {
-                (finding["rule"], finding["severity"])
-                for finding in scan(locked_consumer, *arguments)[1]["scan"]["findings"]
-                if Path(finding["file"]).name == "new.py"
+                (finding.rule or "", finding.severity or "")
+                for finding in StepResult.model_validate(
+                    scan(locked_consumer, *arguments)[1]["scan"]
+                ).findings
+                if Path(finding.file or "").name == "new.py"
             }
             for arguments in ((), ("new.py",), ("--changed", "--base-ref", "HEAD"))
         ]

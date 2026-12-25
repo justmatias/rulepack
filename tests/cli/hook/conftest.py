@@ -25,6 +25,7 @@ from .helpers import (
     HarnessCase,
     HookFileCase,
     PostEditUnderStopCase,
+    ThresholdCase,
     build_hook_arguments,
     make_claude_hooks,
     read_cursor_context,
@@ -785,15 +786,17 @@ def _write_unknown_hook_event(
 
 @pytest.fixture(
     params=[
-        ("post-edit", None, {"error"}),
-        ("stop", None, {"error", "warning"}),
-        ("post-edit", "hint", {"error", "warning", "info", "hint"}),
+        ThresholdCase(event="post-edit", severities={"error"}),
+        ThresholdCase(event="stop", severities={"error", "warning"}),
+        ThresholdCase(
+            event="post-edit",
+            min_severity="hint",
+            severities={"error", "warning", "info", "hint"},
+        ),
     ],
     ids=["post-edit", "stop", "min-severity-hint"],
 )
-def threshold_case(
-    request: pytest.FixtureRequest,
-) -> tuple[str, str | None, set[str]]:
+def threshold_case(request: pytest.FixtureRequest) -> ThresholdCase:
     """A hook event, its --min-severity and the severities it reports."""
-    case: tuple[str, str | None, set[str]] = request.param
+    case: ThresholdCase = request.param
     return case
