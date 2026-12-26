@@ -73,7 +73,7 @@ def personal_rule_precedence(
 
 
 @pytest.fixture
-def _list_two_pack_checks_unsorted(source_work: Path) -> None:
+def _write_two_unsorted_pack_checks(source_work: Path) -> None:
     write_source(
         root=source_work, packs={"python-core": ["sample-warning", "sample-error"]}
     )

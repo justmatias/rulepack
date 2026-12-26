@@ -29,7 +29,7 @@ def test_open_lint_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_
     assert set(reads.values()) == {1}
 
 
-@pytest.mark.usefixtures("_list_two_pack_checks_unsorted", "_append_severity_override")
+@pytest.mark.usefixtures("_write_two_unsorted_pack_checks", "_append_severity_override")
 def test_open_lint_sgconfig_writes_one_sorted_rule_file_when_two_checks_are_selected(
     path_consumer: Path,
 ) -> None:
