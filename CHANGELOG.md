@@ -2,6 +2,56 @@
 
 <!-- version list -->
 
+## v0.57.1 (2026-12-26)
+
+### Bug Fixes
+
+- **deps**: Require ast-grep 0.51.4 or newer
+  ([#745](https://github.com/justmatias/rulepack/pull/745),
+  [`49696fa`](https://github.com/justmatias/rulepack/commit/49696fa4784469c5fd3e085e52eb27e2ace722f2))
+
+- **lint**: Ignore exclusions that keep a doubled slash
+  ([#745](https://github.com/justmatias/rulepack/pull/745),
+  [`49696fa`](https://github.com/justmatias/rulepack/commit/49696fa4784469c5fd3e085e52eb27e2ace722f2))
+
+- **lint**: Keep an escaped trailing space in exclusions
+  ([#745](https://github.com/justmatias/rulepack/pull/745),
+  [`49696fa`](https://github.com/justmatias/rulepack/commit/49696fa4784469c5fd3e085e52eb27e2ace722f2))
+
+- **lint**: Match full-scan exclusions in targeted scans
+  ([#745](https://github.com/justmatias/rulepack/pull/745),
+  [`49696fa`](https://github.com/justmatias/rulepack/commit/49696fa4784469c5fd3e085e52eb27e2ace722f2))
+
+- **lint**: Strip trailing spaces after even backslash runs
+  ([#745](https://github.com/justmatias/rulepack/pull/745),
+  [`49696fa`](https://github.com/justmatias/rulepack/commit/49696fa4784469c5fd3e085e52eb27e2ace722f2))
+
+### Chores
+
+- **packs**: Upgrade rule sources ([#745](https://github.com/justmatias/rulepack/pull/745),
+  [`49696fa`](https://github.com/justmatias/rulepack/commit/49696fa4784469c5fd3e085e52eb27e2ace722f2))
+
+### Refactoring
+
+- **lint**: Make the exclusion matching steps readable
+  ([#745](https://github.com/justmatias/rulepack/pull/745),
+  [`49696fa`](https://github.com/justmatias/rulepack/commit/49696fa4784469c5fd3e085e52eb27e2ace722f2))
+
+- **lint**: Separate exclusion parsing from matching
+  ([#745](https://github.com/justmatias/rulepack/pull/745),
+  [`49696fa`](https://github.com/justmatias/rulepack/commit/49696fa4784469c5fd3e085e52eb27e2ace722f2))
+
+### Testing
+
+- **hook**: Compare hook output with lint --changed-lines
+  ([#745](https://github.com/justmatias/rulepack/pull/745),
+  [`49696fa`](https://github.com/justmatias/rulepack/commit/49696fa4784469c5fd3e085e52eb27e2ace722f2))
+
+- **lint**: Tighten scan consistency tests and reuse helpers
+  ([#745](https://github.com/justmatias/rulepack/pull/745),
+  [`49696fa`](https://github.com/justmatias/rulepack/commit/49696fa4784469c5fd3e085e52eb27e2ace722f2))
+
+
 ## v0.57.0 (2026-12-24)
 
 ### Bug Fixes
