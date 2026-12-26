@@ -103,3 +103,11 @@ rulepack hook doctor
 ```
 
 See [`rulepack hook doctor`](/reference/#commands) and [Agent hooks](/learn/agent-hooks/) for severity thresholds, [session attribution](/learn/agent-hooks/#session-attribution), and [personal rules](/learn/agent-hooks/#personal-rule).
+
+## Remove the hooks
+
+```bash
+rulepack hook uninstall --harness claude   # or codex, cursor, antigravity
+```
+
+It removes the `rulepack hook` commands from the project's settings and keeps everything else. Add `--global` to remove them from your user settings, or `--dry-run` to see the change first. See [`rulepack hook uninstall`](/reference/#rulepack-hook-uninstall).

@@ -40,8 +40,11 @@ from .install_helpers import (
     FileState,
     InstallCase,
     ScopeCase,
+    ScopePaths,
     make_file_state,
+    render,
 )
+from .uninstall_helpers import REMOVAL_CASES, RemovalCase
 
 
 @pytest.fixture
@@ -763,6 +766,17 @@ def scope_case(request: pytest.FixtureRequest) -> ScopeCase:
     return request.param
 
 
+@pytest.fixture
+def scope_settings_paths(
+    *, scope_case: ScopeCase, claude_settings_path: Path, user_home: Path
+) -> ScopePaths:
+    """The Claude Code settings the case changes and the other scope's."""
+    user_path = user_home / ".claude" / "settings.json"
+    if "--global" in scope_case.arguments:
+        return ScopePaths(chosen=user_path, other=claude_settings_path)
+    return ScopePaths(chosen=claude_settings_path, other=user_path)
+
+
 @pytest.fixture(
     params=[
         [],
@@ -800,3 +814,111 @@ def threshold_case(request: pytest.FixtureRequest) -> ThresholdCase:
     """A hook event, its --min-severity and the severities it reports."""
     case: ThresholdCase = request.param
     return case
+
+
+@pytest.fixture
+def run_uninstall(
+    *,
+    install_harness: str,
+    install_scope: str,
+    git_repository: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> Callable[[], subprocess.CompletedProcess[str]]:
+    scope = ["--global"] if install_scope == "user" else []
+    return partial(
+        run_rulepack,
+        "hook",
+        "uninstall",
+        "--harness",
+        install_harness,
+        *scope,
+        working_directory=git_repository,
+    )
+
+
+@pytest.fixture
+def run_uninstall_claude(
+    *,
+    git_repository: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    return partial(
+        run_rulepack,
+        "hook",
+        "uninstall",
+        "--harness",
+        "claude",
+        working_directory=git_repository,
+    )
+
+
+@pytest.fixture
+def claude_local_settings_path(git_repository: Path) -> Path:
+    return git_repository / ".claude" / "settings.local.json"
+
+
+@pytest.fixture
+def populated_text(install_harness: str) -> str:
+    return render(INSTALL_CASES[install_harness].populated, indent=4)
+
+
+@pytest.fixture
+def _write_populated_settings(
+    *,
+    populated_text: str,
+    settings_path: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> None:
+    write_hook_file(settings_path, "")
+    settings_path.write_bytes(populated_text.encode())
+
+
+@pytest.fixture(params=list(REMOVAL_CASES.values()), ids=list(REMOVAL_CASES))
+def removal_case(request: pytest.FixtureRequest) -> RemovalCase:
+    return request.param
+
+
+@pytest.fixture
+def _write_removal_settings(
+    *,
+    removal_case: RemovalCase,
+    claude_settings_path: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> None:
+    write_hook_file(claude_settings_path, render(removal_case.before))
+
+
+@pytest.fixture
+def _write_chained_hook(
+    claude_settings_path: Path, write_hook_file: Callable[[Path, object], None]
+) -> None:
+    write_hook_file(
+        claude_settings_path,
+        make_claude_hooks(post_edit="format && rulepack hook post-edit"),
+    )
+
+
+@pytest.fixture
+def _write_local_hooks(
+    claude_local_settings_path: Path,
+    write_hook_file: Callable[[Path, object], None],
+) -> None:
+    write_hook_file(claude_local_settings_path, make_claude_hooks())
+
+
+@pytest.fixture
+def claude_settings_target(tmp_path: Path) -> Path:
+    """A dotfiles copy of the hooks, outside the project."""
+    return tmp_path / "dotfiles.json"
+
+
+@pytest.fixture
+def _link_claude_settings(
+    claude_settings_path: Path, claude_settings_target: Path
+) -> None:
+    claude_settings_target.write_text(json.dumps(make_claude_hooks()), encoding="utf-8")
+    claude_settings_path.parent.mkdir()
+    try:
+        claude_settings_path.symlink_to(claude_settings_target)
+    except OSError:
+        pytest.skip(reason="this system cannot create symlinks")

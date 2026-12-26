@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 from pydantic import BaseModel, Field
 
@@ -106,6 +107,11 @@ class ScopeCase(BaseModel):
     arguments: list[str] = Field(description="Flags of the install under test.")
     other_arguments: list[str] = Field(description="Flags that fill the other scope.")
     other_path: str = Field(description="The other scope's file, as shown.")
+
+
+class ScopePaths(BaseModel):
+    chosen: Path = Field(description="Settings file the case changes.")
+    other: Path = Field(description="Settings file of the other scope.")
 
 
 SCOPE_CASES = {
