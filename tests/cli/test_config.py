@@ -346,3 +346,18 @@ def test_config_reports_the_pack_rule_active_when_the_project_rule_is_ignored(
         "lint/rules/local.yml",
         "skipped during ast-grep rule discovery",
     )
+
+
+@pytest.mark.usefixtures("_cause_ast_grep_error")
+def test_config_fails_on_the_ast_grep_error_when_a_local_rule_shares_its_id(
+    *,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    shared_id_repository: Path,
+    ast_grep_error: str,
+) -> None:
+    completed = run_rulepack(
+        "config", "--rules", working_directory=shared_id_repository
+    )
+
+    assert (completed.returncode, completed.stdout) == (2, "")
+    assert ast_grep_error in completed.stderr

@@ -432,3 +432,21 @@ def test_consumer_hook_passes_when_dependency_rule_tests_fail(
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stderr == ""
+
+
+@pytest.mark.usefixtures("_write_uncommitted_file", "_cause_ast_grep_error")
+def test_hook_reports_the_ast_grep_error_when_a_local_rule_shares_its_id(
+    *,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    hook_event: str,
+    shared_id_repository: Path,
+    ast_grep_error: str,
+) -> None:
+    result = run_hook(
+        repository=shared_id_repository,
+        event=hook_event,
+        tool_input={"file_path": "edited.py"},
+    )
+
+    assert (result.returncode, result.stdout) == (2, "")
+    assert ast_grep_error in result.stderr

@@ -172,3 +172,16 @@ def test_lint_reports_preexisting_finding_when_hooks_omit_it(
 
     assert result.returncode == 1
     assert result.stdout.count("sample-error") == 2
+
+
+@pytest.mark.usefixtures("_write_uncommitted_file", "_cause_ast_grep_error")
+def test_scan_reports_the_ast_grep_error_when_a_local_rule_shares_its_id(
+    *,
+    scan: Callable[..., tuple[int, dict[str, Any]]],
+    shared_id_repository: Path,
+    ast_grep_error: str,
+) -> None:
+    exit_code, report = scan(shared_id_repository, "--personal-rules")
+
+    assert (exit_code, report["scan"]["ok"]) == (1, False)
+    assert any(ast_grep_error in line for line in report["scan"]["findings"])
