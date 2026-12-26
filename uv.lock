@@ -1763,7 +1763,7 @@ release = [
 
 [package.metadata]
 requires-dist = [
-    { name = "ast-grep-cli", specifier = ">=0.51.1,<0.52" },
+    { name = "ast-grep-cli", specifier = ">=0.51.4,<0.52" },
     { name = "pydantic", specifier = ">=2" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "tomlkit", specifier = ">=0.13" },

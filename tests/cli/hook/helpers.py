@@ -5,6 +5,7 @@ from functools import partial
 import pytest
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from rulepack.engine import Finding
 from rulepack.utils import Settings
 from rulepack.utils.settings import RuntimeSettings
 
@@ -48,6 +49,19 @@ def reload_timing_setting(monkeypatch: pytest.MonkeyPatch) -> None:
 def read_stderr_report(result: subprocess.CompletedProcess[str]) -> str:
     assert (result.returncode, result.stdout) == (2, "")
     return result.stderr
+
+
+def format_hook_finding(finding: Finding) -> str:
+    """The line a hook prints for a single lint finding."""
+    return f"{finding.file}:{finding.line} {finding.rule}: {finding.message}"
+
+
+class ThresholdCase(BaseModel):
+    event: str = Field(description="Hook event name.")
+    min_severity: str | None = Field(
+        default=None, description="Optional --min-severity flag."
+    )
+    severities: set[str] = Field(description="Severities the hook reports.")
 
 
 def read_cursor_message(result: subprocess.CompletedProcess[str], field: str) -> str:

@@ -5,6 +5,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from rulepack.lint import StepResult
+
 from .helpers import write_target_files
 
 
@@ -113,3 +117,28 @@ def test_files_scans_a_file_when_it_is_outside_the_repo(
     assert [finding["rule"] for finding in report["scan"]["findings"]] == [
         "sample-error"
     ]
+
+
+@pytest.mark.usefixtures("_write_exclusion_repository")
+def test_explicit_scan_hides_the_same_files_as_a_full_scan_when_a_pattern_excludes(
+    *,
+    git_repository: Path,
+    write_config: Callable[..., Path],
+    scan: Callable[..., tuple[int, dict[str, Any]]],
+    exclusion_files: list[str],
+    exclusion_case: tuple[str, set[str]],
+) -> None:
+    pattern, hidden = exclusion_case
+    write_config(f"scan.exclude = [{json.dumps(pattern)}]\n")
+
+    reported = [
+        {
+            Path(finding.file or "").as_posix()
+            for finding in StepResult.model_validate(
+                scan(git_repository, *arguments)[1]["scan"]
+            ).findings
+        }
+        for arguments in ((), tuple(exclusion_files))
+    ]
+
+    assert reported == [set(exclusion_files) - hidden] * 2

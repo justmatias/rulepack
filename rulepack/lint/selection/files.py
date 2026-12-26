@@ -1,9 +1,12 @@
-from pathlib import Path
+import re
+from pathlib import Path, PurePath
 
+from pydantic import Field
 from wcmatch import glob
 
 from rulepack.config import ResolvedConfig
 from rulepack.lint.models import LintError
+from rulepack.utils import StrictModel
 
 from .git import list_changed_files
 from .models import ScanSelection
@@ -11,33 +14,79 @@ from .models import ScanSelection
 GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.CASE
 
 
-def matches_scan_config(path: Path, config: ResolvedConfig) -> bool:
-    root = config.root.resolve()
-    if not path.is_relative_to(root):
-        return True
-    relative = path.relative_to(root)
-    for exclusion in config.values.scan.exclude:
-        pattern = (
-            exclusion.removeprefix("/")
-            if "/" in exclusion.rstrip("/")
-            else f"**/{exclusion}"
+class ExclusionPattern(StrictModel):
+    """One `scan.exclude` entry translated into a wcmatch pattern."""
+
+    pattern: str = Field(
+        description="wcmatch glob pattern relative to the config root."
+    )
+    directories_only: bool = Field(
+        description="Whether only ancestor directories of a file can match."
+    )
+
+    def hides(self, relative: PurePath) -> bool:
+        """Whether this pattern hides `relative`, a path from the config root."""
+        # A full scan skips a matching directory with everything in it, so each
+        # parent of the file is tried too. The last parent is `.`, the root.
+        candidates = list(relative.parents[:-1])
+        if not self.directories_only:
+            candidates.append(relative)
+        return any(
+            glob.globmatch(candidate.as_posix(), self.pattern, flags=GLOB_FLAGS)
+            for candidate in candidates
         )
-        if glob.globmatch(relative.as_posix(), pattern, flags=GLOB_FLAGS):
-            return False
-        # A full scan prunes matching directories before visiting their files.
-        if any(
-            glob.globmatch(f"{parent.as_posix()}/", pattern, flags=GLOB_FLAGS)
-            for parent in relative.parents[:-1]
-        ):
-            return False
-    return True
+
+
+def parse_exclusion(exclusion: str) -> ExclusionPattern | None:
+    """Translate one gitignore-style exclusion to a wcmatch pattern.
+
+    Returns None when ast-grep can never match the pattern.
+    """
+    # Trailing spaces do not count, unless escaped by an odd run of backslashes.
+    exclusion = re.sub(r"((?:^|[^\\])(?:\\\\)*) +\Z", r"\1", exclusion)
+
+    # A trailing slash means directories only.
+    directories_only = exclusion.endswith("/")
+    pattern = exclusion.removesuffix("/")
+
+    # `**//` hides every directory.
+    if re.fullmatch(r"/?(\*\*/)+", pattern):
+        pattern = "**"
+
+    # Without a slash, a pattern matches at any depth; with one, from the root.
+    if "/" not in pattern:
+        pattern = f"**/{pattern}"
+    pattern = pattern.removeprefix("/")
+
+    # ast-grep matches any other `//` literally, so no path matches it, while
+    # wcmatch would read it as one slash.
+    if "//" in pattern:
+        return None
+
+    return ExclusionPattern(pattern=pattern, directories_only=directories_only)
+
+
+def is_excluded(*, path: Path, root: Path, exclusions: list[ExclusionPattern]) -> bool:
+    if not path.is_relative_to(root):
+        return False
+    relative = path.relative_to(root)
+    return any(exclusion.hides(relative) for exclusion in exclusions)
 
 
 def select_files(config: ResolvedConfig, paths: list[Path]) -> list[Path]:
     """The given files that exist and are not excluded."""
+    root = config.root.resolve()
+    exclusions = [
+        parsed
+        for raw in config.values.scan.exclude
+        if (parsed := parse_exclusion(raw)) is not None
+    ]
     files = {path.resolve() for path in paths}
     return sorted(
-        path for path in files if path.is_file() and matches_scan_config(path, config)
+        path
+        for path in files
+        if path.is_file()
+        and not is_excluded(path=path, root=root, exclusions=exclusions)
     )
 
 
