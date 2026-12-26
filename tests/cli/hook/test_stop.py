@@ -183,13 +183,13 @@ def test_stop_reports_new_findings_when_a_fresh_turn_starts(
 def test_stop_reports_omitted_and_new_findings_when_previous_report_was_bounded(
     lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
-    for index in range(25):
+    for index in range(70):
         (lint_sandbox / f"file_{index:02}.py").write_text(
             "print(1)\n", encoding="utf-8"
         )
     first = run_hook(repository=lint_sandbox, event="stop", session_id="one")
     assert "file_00.py" in first.stderr
-    assert "file_24.py" not in first.stderr
+    assert "file_69.py" not in first.stderr
     assert "omitted." in first.stderr
     assert "`rulepack lint --json --changed`" in first.stderr
 
@@ -198,7 +198,7 @@ def test_stop_reports_omitted_and_new_findings_when_previous_report_was_bounded(
 
     assert second.returncode == 2
     assert "file_00.py" not in second.stderr
-    assert "file_24.py" in second.stderr
+    assert "file_69.py" in second.stderr
     assert "file_99.py" in second.stderr
 
 

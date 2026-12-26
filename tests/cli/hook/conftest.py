@@ -209,7 +209,7 @@ def two_finding_target(lint_sandbox: Path, bare_except_source: str) -> Path:
 @pytest.fixture
 def many_violating_files_patch(lint_sandbox: Path, bare_except_source: str) -> str:
     """A patch whose findings exceed the report budget."""
-    names = [f"mod_{index:02d}.py" for index in range(12)]
+    names = [f"mod_{index:02d}.py" for index in range(40)]
     for name in names:
         (lint_sandbox / name).write_text(bare_except_source, encoding="utf-8")
     return "\n".join([
