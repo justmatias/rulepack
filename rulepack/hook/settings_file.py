@@ -11,8 +11,12 @@ from rulepack.utils import (
     write_text_atomically,
 )
 
-from .discovery import HookRegistration, list_registrations, parse_hook_document
-from .doctor import format_hook_location
+from .discovery import (
+    HookRegistration,
+    format_hook_location,
+    list_registrations,
+    parse_hook_document,
+)
 from .harnesses import HarnessSetup
 
 

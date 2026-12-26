@@ -2,8 +2,7 @@ from pathlib import Path
 
 from pydantic import Field, TypeAdapter
 
-from .discovery import HOOK_FILE
-from .doctor import format_hook_location
+from .discovery import HOOK_FILE, format_hook_location
 from .harnesses import HarnessSetup
 from .settings_file import (
     ScopeHooks,

@@ -4,8 +4,13 @@ from pydantic import Field, TypeAdapter
 
 from rulepack.utils import StrictModel
 
-from .discovery import HOOK_FILE, HookEntry, chains_commands, parse_rulepack_command
-from .doctor import format_hook_location
+from .discovery import (
+    HOOK_FILE,
+    HookEntry,
+    chains_commands,
+    format_hook_location,
+    parse_rulepack_command,
+)
 from .harnesses import HarnessSetup
 from .settings_file import (
     ScopeHooks,

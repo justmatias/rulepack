@@ -4,7 +4,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, TypeAdapter
 
-from rulepack.utils import StrictModel
+from rulepack.utils import StrictModel, format_relative_posix
 
 from .harnesses import HARNESS_SETUPS, HarnessSetup
 
@@ -135,6 +135,12 @@ def list_hook_paths(*, harness: HarnessSetup, project: Path, home: Path) -> list
         # A project that is the home directory reaches some files twice.
         paths.setdefault(path.resolve(), path)
     return list(paths.values())
+
+
+def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
+    if path.is_relative_to(project):
+        return format_relative_posix(path=path, root=project)
+    return f"~/{path.relative_to(home).as_posix()}"
 
 
 def discover_hook_files(*, project: Path, home: Path) -> list[HookFile]:

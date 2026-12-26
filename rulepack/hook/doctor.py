@@ -8,9 +8,14 @@ from typing import Literal
 from pydantic import Field
 
 from rulepack.config import ConfigError, find_user_rules, resolve_config
-from rulepack.utils import StrictModel, find_git_root, format_relative_posix
+from rulepack.utils import StrictModel, find_git_root
 
-from .discovery import HookFile, HookRegistration, discover_hook_files
+from .discovery import (
+    HookFile,
+    HookRegistration,
+    discover_hook_files,
+    format_hook_location,
+)
 from .harnesses import HarnessSetup
 
 HOOKS_GUIDE = "https://rulepack.vercel.app/agent-hooks/"
@@ -92,12 +97,6 @@ def find_registration_problems(
         problem := find_matcher_problem(harness=harness, registration=registration)
     ):
         yield problem
-
-
-def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
-    if path.is_relative_to(project):
-        return format_relative_posix(path=path, root=project)
-    return f"~/{path.relative_to(home).as_posix()}"
 
 
 def format_duplicate_places(places: list[tuple[str, str]]) -> str:
