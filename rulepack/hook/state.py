@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from rulepack.config import Severity
 from rulepack.engine import Finding
+from rulepack.errors import OperationalError
 from rulepack.utils import (
     StrictModel,
     locate_cache_root,
@@ -26,6 +27,10 @@ MAX_TRACKED_FILES = 256
 SESSION_LOCK_NAME = "rulepack-hook.lock"
 MAX_DISPLAY_GROUPS_PER_FILE = 256
 MAX_STATE_FILES = 128
+
+
+class SessionLockError(OperationalError):
+    """The session lock file cannot be opened or locked."""
 
 
 class SessionState(BaseModel):
@@ -192,11 +197,14 @@ def lock_session_states(
 ) -> Generator[None, None, None]:
     """Use SQLite's cross-process writer lock for updates and pruning."""
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with contextlib.closing(
-        sqlite3.connect(directory / SESSION_LOCK_NAME, timeout=timeout)
-    ) as lock:
-        lock.execute("BEGIN IMMEDIATE")
-        yield
+    try:
+        with contextlib.closing(
+            sqlite3.connect(directory / SESSION_LOCK_NAME, timeout=timeout)
+        ) as lock:
+            lock.execute("BEGIN IMMEDIATE")
+            yield
+    except sqlite3.Error as error:
+        raise SessionLockError(str(error)) from error
 
 
 def prune_session_states(directory: Path) -> None:

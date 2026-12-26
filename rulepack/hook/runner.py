@@ -12,6 +12,7 @@ from rulepack.config import (
     locate_project,
     resolve_config,
 )
+from rulepack.errors import OPERATIONAL_ERRORS
 from rulepack.lint import (
     LintRun,
     ScanSelection,
@@ -30,7 +31,7 @@ from rulepack.utils import (
 )
 
 from .attribution import omit_preexisting_findings
-from .events import HookEvent
+from .events import HookEvent, HookResult
 from .format import (
     POST_EDIT_CHAR_BUDGET,
     STOP_CHAR_BUDGET,
@@ -38,7 +39,7 @@ from .format import (
     ProjectScan,
     SessionScope,
 )
-from .harnesses import HookInput
+from .harnesses import HookInput, select_harness
 from .report import FindingsReporter
 
 DEFAULT_MIN_SEVERITY: dict[HookEvent, Severity] = {
@@ -47,6 +48,7 @@ DEFAULT_MIN_SEVERITY: dict[HookEvent, Severity] = {
 }
 # Below Antigravity and Cursor defaults (~30s); Claude Code and Codex default to 600s.
 HOOK_TIMEOUT = 10.0
+HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, ValueError)
 
 
 def resolve_hook_config(start: Path) -> ResolvedConfig | None:
@@ -189,3 +191,41 @@ class HookRunner(StrictModel):
                 session=payload.session_id,
                 project=label,
             )
+
+
+def run_hook_event(
+    *,
+    payload_text: str,
+    event: HookEvent,
+    min_severity: Severity | None,
+    started: float,
+) -> HookResult:
+    """Scan for one hook call, keeping finished scans when a later one fails."""
+    runner = HookRunner(started=started, min_severity=min_severity, event=event)
+    warnings: list[str] = []
+    scans: list[ProjectScan] = []
+    try:
+        harness = select_harness(payload_text, event)
+        payload = harness.normalize()
+        scans.extend(
+            item
+            for item in runner.scan(payload)
+            if harness.report_errors or not item.scan.has_engine_error()
+        )
+    except subprocess.TimeoutExpired:
+        warnings.append(
+            "rulepack hook: scan incomplete: timed out (time budget exhausted)"
+        )
+    except HOOK_ERRORS as error:
+        warnings.append(f"rulepack hook: scan incomplete: {error}")
+    if not scans:
+        return HookResult(warnings=warnings)
+    try:
+        findings = runner.report(scans)
+    except HOOK_ERRORS as error:
+        warnings.append(f"rulepack hook: report unavailable: {error}")
+        return HookResult(warnings=warnings)
+    if not findings:
+        return HookResult(warnings=warnings)
+    result = harness.write("\n".join(findings))
+    return result.model_copy(update={"warnings": warnings})

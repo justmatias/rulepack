@@ -1,3 +1,4 @@
+import json
 import math
 import os
 from collections.abc import Callable
@@ -11,7 +12,7 @@ from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.config import Severity
 from rulepack.engine import Finding
-from rulepack.hook import HookRunner
+from rulepack.hook.runner import HookRunner
 from rulepack.hook.state import (
     MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
@@ -213,3 +214,25 @@ def layout_case(request: pytest.FixtureRequest) -> LayoutCase:
 def chain_case(request: pytest.FixtureRequest) -> tuple[str, bool]:
     """A command and whether it runs more than one."""
     return request.param
+
+
+@pytest.fixture
+def _write_broken_nested_config(lint_sandbox: Path) -> None:
+    """A project nested in the sandbox, with a config that fails to load."""
+    nested = lint_sandbox / "nested"
+    nested.mkdir()
+    (nested / "clean.py").write_text("value = 1\n", encoding="utf-8")
+    (nested / ".rulepack.toml").write_text(
+        "[scan]\nnot_a_setting = true\n", encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def two_project_payload(lint_sandbox: Path) -> str:
+    """A patch to the sandbox project, then to the project nested in it."""
+    patch = "*** Update File: target.py\n*** Update File: nested/clean.py\n"
+    return json.dumps({
+        "cwd": str(lint_sandbox),
+        "tool_name": "apply_patch",
+        "tool_input": {"command": patch},
+    })

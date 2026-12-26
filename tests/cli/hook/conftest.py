@@ -384,6 +384,15 @@ def _block_session_lock() -> None:
 
 
 @pytest.fixture
+def _write_damaged_session_lock() -> None:
+    directory = locate_state_directory()
+    directory.mkdir(parents=True)
+    (directory / SESSION_LOCK_NAME).write_text(
+        "not a database " * 100, encoding="utf-8"
+    )
+
+
+@pytest.fixture
 def _block_shared_temp_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Put an unopenable lock in the temp directory, as another account's lock is."""
     for name in ("TMPDIR", "TEMP", "TMP"):

@@ -191,7 +191,7 @@ def _fail_hook_scan(
     hook_operational_error: Exception, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "rulepack.cli.commands.hook.HookRunner.scan",
+        "rulepack.hook.runner.HookRunner.scan",
         Mock(side_effect=hook_operational_error),
     )
 
@@ -199,6 +199,12 @@ def _fail_hook_scan(
 @pytest.fixture
 def _feed_empty_payload(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
+
+
+@pytest.fixture
+def _feed_undecodable_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+    stdin = io.TextIOWrapper(io.BytesIO(b"\xff"), encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", stdin)
 
 
 @pytest.fixture
@@ -281,21 +287,6 @@ def _select_non_ascii_pack(source_work: Path, path_consumer: Path) -> None:
         config.read_text(encoding="utf-8").replace("python-core", "日本"),
         encoding="utf-8",
     )
-
-
-@pytest.fixture
-def bare_except_source() -> str:
-    return "try:\n    value = 1\nexcept:\n    raise\n"
-
-
-@pytest.fixture
-def violating_target(lint_sandbox: Path) -> Path:
-    return lint_sandbox / "target.py"
-
-
-@pytest.fixture
-def _write_violating_target(violating_target: Path, bare_except_source: str) -> None:
-    violating_target.write_text(bare_except_source, encoding="utf-8")
 
 
 @pytest.fixture

@@ -48,6 +48,17 @@ def test_cli_propagates_key_error_when_command_has_a_bug() -> None:
         cli.main(["config"])
 
 
+@pytest.mark.usefixtures("_feed_undecodable_payload")
+def test_hook_stays_fail_open_when_stdin_cannot_be_decoded(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_rulepack("hook", "post-edit")
+
+    assert result.returncode == 0
+    assert result.stdout == ""
+    assert "rulepack hook: scan incomplete: 'utf-8' codec" in result.stderr
+
+
 @pytest.mark.usefixtures("_feed_empty_payload", "_fail_hook_scan")
 def test_hook_stays_fail_open_when_operational_error_occurs(
     hook_operational_error: Exception,

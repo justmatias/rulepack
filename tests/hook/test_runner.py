@@ -5,8 +5,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from rulepack.hook import HookInput, HookRunner
-from rulepack.hook.runner import HOOK_TIMEOUT
+from rulepack.hook import run_hook_event
+from rulepack.hook.harnesses import HookInput
+from rulepack.hook.runner import HOOK_TIMEOUT, HookRunner
 
 
 def test_lint_does_not_start_when_the_time_budget_is_already_spent(
@@ -87,3 +88,25 @@ def test_post_edit_asks_git_only_about_files_when_they_have_findings(
         call.args[0] for call in subprocess_spy.call_args_list if "-U0" in call.args[0]
     ]
     assert command[command.index("--") + 1 :] == ["broken.py"]
+
+
+@pytest.mark.usefixtures(
+    "_write_violating_target",
+    "_write_broken_nested_config",
+    "_remove_hook_timeout",
+)
+def test_run_keeps_finished_findings_when_a_later_project_fails(
+    two_project_payload: str,
+) -> None:
+    result = run_hook_event(
+        payload_text=two_project_payload,
+        event="post-edit",
+        min_severity=None,
+        started=0.0,
+    )
+
+    assert result.exit_code == 2
+    assert "sample-error" in result.stderr
+    [warning] = result.warnings
+    assert warning.startswith("rulepack hook: scan incomplete: ")
+    assert "not_a_setting" in warning

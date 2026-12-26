@@ -1,11 +1,10 @@
 import json
-import sys
 from pathlib import Path
 from typing import Self
 
 from pydantic import BaseModel, Field, StrictBool
 
-from rulepack.hook.events import HookEvent
+from rulepack.hook.events import HookEvent, HookResult
 from rulepack.hook.harnesses.harness import Harness
 from rulepack.hook.harnesses.payload import HookPayload
 from rulepack.hook.harnesses.setup import ANTIGRAVITY_SETUP
@@ -98,11 +97,10 @@ class Antigravity(Harness):
             result=request.result if editing else None,
         )
 
-    def write(self, text: str) -> int:
+    def write(self, text: str) -> HookResult:
         response = (
             {"decision": "continue", "reason": text}
             if self.result is None
             else {"overwriteResult": f"{self.result}\n\n{text}"}
         )
-        sys.stdout.write(json.dumps(response) + "\n")
-        return 0
+        return HookResult(stdout=json.dumps(response) + "\n")

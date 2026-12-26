@@ -1,6 +1,6 @@
 import json
-import sys
 
+from rulepack.hook.events import HookResult
 from rulepack.hook.harnesses.harness import Harness, HookInput
 from rulepack.hook.harnesses.payload import HookPayload
 from rulepack.hook.harnesses.setup import CURSOR_SETUP
@@ -22,7 +22,6 @@ class Cursor(Harness):
             update={"session_id": request.session_id or self.payload.conversation_id}
         )
 
-    def write(self, text: str) -> int:
+    def write(self, text: str) -> HookResult:
         field = "followup_message" if self.event == "stop" else "additional_context"
-        json.dump({field: text}, sys.stdout)
-        return 0
+        return HookResult(stdout=json.dumps({field: text}))

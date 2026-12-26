@@ -129,8 +129,10 @@ validation, previous-pin diffs and
 
 ## Follow an agent hook
 
-1. The [CLI](rulepack/cli/commands/hook.py) starts the clock, parses arguments and passes
-   stdin to [select_harness](rulepack/hook/harnesses/). The adapter normalizes
+1. The [CLI](rulepack/cli/commands/hook.py) parses arguments, sets the log level,
+   starts the clock, reads stdin and calls
+   [run_hook_event](rulepack/hook/runner.py), which passes the payload to
+   [select_harness](rulepack/hook/harnesses/). The adapter normalizes
    the working directory, edited paths, session identity and continuation flag
    into a `HookInput`. [setup.py](rulepack/hook/harnesses/setup.py) declares each
    agent's hook files, events, edit tools and matcher. An agent with the standard
@@ -144,7 +146,7 @@ validation, previous-pin diffs and
    never reads, and leaves the findings to stop.
 2. [HookRunner.scan](rulepack/hook/runner.py) yields one scan per edited project
    or scans changed files on a fresh stop. Each timeout counts from the same
-   start. The CLI keeps completed scans if a later one fails.
+   start. `run_hook_event` keeps completed scans if a later one fails.
 3. `HookRunner.report` chooses the budget and recovery command.
    [FindingsReporter.report](rulepack/hook/report.py) takes one lock across the
    scans that carry a `SessionScope`, within the hook's deadline. It reduces each
@@ -155,7 +157,8 @@ validation, previous-pin diffs and
 4. [FindingsFormatter.format](rulepack/hook/format.py) fits one line per error
    and finding into the report. The reporter uses
    the omitted occurrences to exclude unseen findings before saving history
-   atomically under the lock. The CLI hands the lines to the adapter's `write`.
+   atomically under the lock. The adapter's `write` turns the lines into a
+   `HookResult`, which holds the warnings, output and exit code the CLI prints.
 
 `rulepack hook install` plans its change in [install.py](rulepack/hook/install.py)
 from the same setups, and `rulepack hook uninstall` plans its removals in

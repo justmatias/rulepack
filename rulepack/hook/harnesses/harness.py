@@ -1,10 +1,9 @@
-import sys
 from pathlib import Path
 from typing import ClassVar, Self
 
 from pydantic import Field
 
-from rulepack.hook.events import HookEvent
+from rulepack.hook.events import HookEvent, HookResult
 from rulepack.utils import StrictModel
 
 from .payload import HookPayload
@@ -45,6 +44,5 @@ class Harness(StrictModel):
             continuation=self.payload.is_stop_continuation(),
         )
 
-    def write(self, text: str) -> int:  # pylint: disable=no-self-use
-        sys.stderr.write(text + "\n")
-        return 2
+    def write(self, text: str) -> HookResult:  # pylint: disable=no-self-use
+        return HookResult(stderr=text + "\n", exit_code=2)

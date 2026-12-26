@@ -1,7 +1,5 @@
 import difflib
 import logging
-import sqlite3
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -9,27 +7,23 @@ from typing import Annotated, NoReturn
 
 import typer
 
-from rulepack.cli.errors import OPERATIONAL_ERRORS
 from rulepack.cli.output import write_output
 from rulepack.config import Severity
 from rulepack.hook import (
     HARNESS_SETUPS,
     HarnessSetup,
     HookEvent,
-    HookRunner,
     InstallPlan,
-    ProjectScan,
     SettingsChange,
     diagnose_hooks,
     plan_install,
     plan_uninstall,
-    select_harness,
+    run_hook_event,
     write_settings_file,
 )
 
 logger = logging.getLogger(__name__)
 
-HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, sqlite3.OperationalError, ValueError)
 CHECK_LABELS = {"pass": "PASS ", "fail": "FAIL ", "manual": "CHECK"}
 HARNESS_SLUGS = ", ".join(setup.slug for setup in HARNESS_SETUPS)
 
@@ -75,36 +69,23 @@ def deliver(
     # Harnesses show the hook's stderr to the agent, so keep lint's info logs out.
     logging.getLogger("rulepack").setLevel(logging.WARNING)
     started = time.monotonic()
-    runner = HookRunner(
-        started=started,
-        min_severity=min_severity,
-        event=event,
-    )
-    scans: list[ProjectScan] = []
     try:
-        harness = select_harness(sys.stdin.read(), event)
-        payload = harness.normalize()
-        scans.extend(
-            item
-            for item in runner.scan(payload)
-            if harness.report_errors or not item.scan.has_engine_error()
-        )
-    except subprocess.TimeoutExpired:
-        logger.warning(
-            "rulepack hook: scan incomplete: timed out (time budget exhausted)"
-        )
-    except HOOK_ERRORS as error:
+        payload_text = sys.stdin.read()
+    except (OSError, ValueError) as error:
         logger.warning("rulepack hook: scan incomplete: %s", error)
-    if not scans:
         return
-    try:
-        findings = runner.report(scans)
-    except HOOK_ERRORS as error:
-        logger.warning("rulepack hook: report unavailable: %s", error)
-        return
-    if not findings:
-        return
-    raise typer.Exit(harness.write("\n".join(findings)))
+    result = run_hook_event(
+        payload_text=payload_text,
+        event=event,
+        min_severity=min_severity,
+        started=started,
+    )
+    for warning in result.warnings:
+        logger.warning("%s", warning)
+    sys.stdout.write(result.stdout)
+    sys.stderr.write(result.stderr)
+    if result.exit_code:
+        raise typer.Exit(result.exit_code)
 
 
 @app.command("post-edit")

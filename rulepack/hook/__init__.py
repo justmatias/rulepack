@@ -1,9 +1,8 @@
 from .doctor import DoctorCheck, diagnose_hooks
-from .events import HookEvent
-from .format import ProjectScan
-from .harnesses import HARNESS_SETUPS, HarnessSetup, HookInput, select_harness
+from .events import HookEvent, HookResult
+from .harnesses import HARNESS_SETUPS, HarnessSetup
 from .install import InstallPlan, plan_install
-from .runner import HookRunner
+from .runner import run_hook_event
 from .settings_file import SettingsChange, write_settings_file
 from .uninstall import UninstallPlan, plan_uninstall
 
@@ -12,15 +11,13 @@ __all__ = [
     "DoctorCheck",
     "HarnessSetup",
     "HookEvent",
-    "HookInput",
-    "HookRunner",
+    "HookResult",
     "InstallPlan",
-    "ProjectScan",
     "SettingsChange",
     "UninstallPlan",
     "diagnose_hooks",
     "plan_install",
     "plan_uninstall",
-    "select_harness",
+    "run_hook_event",
     "write_settings_file",
 ]

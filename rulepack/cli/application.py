@@ -5,8 +5,9 @@ from typing import Annotated, cast
 import typer
 from typer.core import TyperCommand, TyperGroup
 
+from rulepack.errors import OPERATIONAL_ERRORS
+
 from .commands import COMMAND_ADDERS
-from .errors import OPERATIONAL_ERRORS
 from .output import write_output
 
 logger = logging.getLogger(__name__)

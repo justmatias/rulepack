@@ -148,6 +148,21 @@ def lint_sandbox(lint_sandbox_path: Path, _copy_lint_sandbox: None) -> Path:
 
 
 @pytest.fixture
+def bare_except_source() -> str:
+    return "try:\n    value = 1\nexcept:\n    raise\n"
+
+
+@pytest.fixture
+def violating_target(lint_sandbox: Path) -> Path:
+    return lint_sandbox / "target.py"
+
+
+@pytest.fixture
+def _write_violating_target(violating_target: Path, bare_except_source: str) -> None:
+    violating_target.write_text(bare_except_source, encoding="utf-8")
+
+
+@pytest.fixture
 def tool_directory(tmp_path: Path) -> Path:
     return tmp_path / "bin"
 
