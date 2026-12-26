@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.hook.state import SESSION_LOCK_NAME, locate_state_directory
+from tests.cli.helpers import SharedRuleIdCase, unshare_local_rule_id
 from tests.helpers import write_user_rule
 
 from .helpers import (
@@ -117,6 +118,33 @@ def run_hook_process(tmp_path: Path) -> Callable[..., subprocess.CompletedProces
             capture_output=True,
             text=True,
             check=False,
+        )
+
+    return run
+
+
+@pytest.fixture
+def run_hook_failure(
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> Callable[..., None]:
+    """Run a hook with a scan failure before and after the local ID is unshared."""
+
+    def run(
+        *,
+        case: SharedRuleIdCase,
+        event: str,
+        expected_detail: str,
+        **payload: object,
+    ) -> None:
+        result = run_hook(repository=case.repository, event=event, **payload)
+        assert (result.returncode, result.stdout) == (2, "")
+        assert expected_detail in result.stderr
+        unshare_local_rule_id(case)
+        unshared = run_hook(repository=case.repository, event=event, **payload)
+        assert (unshared.returncode, unshared.stdout, unshared.stderr) == (
+            result.returncode,
+            result.stdout,
+            result.stderr,
         )
 
     return run

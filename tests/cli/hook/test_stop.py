@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.hook.state import MAX_TRACKED_FILES
+from tests.cli.helpers import SharedRuleIdCase
 from tests.helpers import point_origin_head_at
 
 from .helpers import QUIET
@@ -242,6 +243,20 @@ def test_stop_reports_the_ast_grep_error_when_a_rule_is_broken(
 
     assert result.returncode == 2
     assert "broken.yml" in result.stderr
+
+
+def test_stop_reports_scan_failure_when_a_local_rule_shares_an_id(
+    *,
+    run_hook_failure: Callable[..., None],
+    shared_rule_id_case: SharedRuleIdCase,
+    rule_failure: str,
+) -> None:
+    run_hook_failure(
+        case=shared_rule_id_case,
+        event="stop",
+        expected_detail=rule_failure,
+        session_id="shared-id",
+    )
 
 
 @pytest.mark.usefixtures("_write_violating_target", "_write_info_and_hint_rules")

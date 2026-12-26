@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from tests.helpers import run_command
+from tests.helpers import run_command, write_broken_rule
 
 
 @pytest.mark.usefixtures("_write_scan_exclude_config")
@@ -176,7 +176,24 @@ def test_config_fails_when_ast_grep_rejects_a_rule(
     completed = run_rulepack("config", "--rules", working_directory=git_repository)
 
     assert completed.returncode == 2
+    assert completed.stdout == ""
     assert "sample.yml" in completed.stderr
+    assert "Traceback" not in completed.stderr
+
+
+@pytest.mark.usefixtures("_write_local_check_with_pack_id")
+def test_config_fails_when_a_local_rule_is_broken_and_shares_a_pack_id(
+    *,
+    locked_consumer: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    write_broken_rule(locked_consumer)
+
+    completed = run_rulepack("config", "--rules", working_directory=locked_consumer)
+
+    assert completed.returncode == 2
+    assert completed.stdout == ""
+    assert "broken.yml" in completed.stderr
     assert "Traceback" not in completed.stderr
 
 

@@ -12,7 +12,15 @@ import pytest
 import yaml
 
 from rulepack import cli
-from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git, write_user_rule
+from rulepack.engine import ToolNotFoundError
+from tests.helpers import (
+    INVERTED_SAMPLE_ERROR_TEST,
+    run_git,
+    write_broken_rule,
+    write_user_rule,
+)
+
+from .helpers import SharedRuleIdCase
 
 
 @pytest.fixture
@@ -136,9 +144,65 @@ def scan_finding_paths() -> set[str]:
 
 @pytest.fixture
 def _write_broken_rule(lint_sandbox: Path) -> None:
-    (lint_sandbox / "lint" / "rules" / "broken.yml").write_text(
-        "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
+    write_broken_rule(lint_sandbox)
+
+
+@pytest.fixture(
+    params=["pack", "personal"], ids=["shared-pack-id", "shared-personal-id"]
+)
+def shared_rule_id_case(
+    *,
+    request: pytest.FixtureRequest,
+    locked_consumer: Path,
+    lint_sandbox: Path,
+    user_home: Path,
+) -> SharedRuleIdCase:
+    """A repository whose local rule shares an ID with a pack or personal rule."""
+    if request.param == "pack":
+        repository = locked_consumer
+        checks = repository / "lint"
+        (checks / "rules").mkdir(parents=True, exist_ok=True)
+        (checks / "sgconfig.yml").write_text("ruleDirs: [rules]\n", encoding="utf-8")
+        local_rule = checks / "rules" / "local.yml"
+        local_rule.write_text(
+            "id: sample-error\nlanguage: Python\nseverity: error\n"
+            "message: Local rule\nrule: {pattern: never_called()}\n",
+            encoding="utf-8",
+        )
+        lint_arguments: tuple[str, ...] = ()
+    else:
+        repository = lint_sandbox
+        write_user_rule(user_home=user_home, rule_id="sample-error")
+        local_rule = repository / "lint" / "rules" / "sample-error.yml"
+        lint_arguments = ("--personal-rules",)
+    (repository / "target.py").write_text(
+        "try:\n    value = 1\nexcept:\n    raise\n", encoding="utf-8"
     )
+    return SharedRuleIdCase(
+        repository=repository,
+        local_rule=local_rule,
+        lint_arguments=lint_arguments,
+    )
+
+
+@pytest.fixture(params=["broken-rule", "missing-ast-grep"])
+def rule_failure(
+    *,
+    request: pytest.FixtureRequest,
+    shared_rule_id_case: SharedRuleIdCase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> str:
+    """Make the scan fail and return a detail the failure report includes."""
+    if request.param == "broken-rule":
+        write_broken_rule(shared_rule_id_case.repository)
+        return "broken.yml"
+
+    def raise_not_found(name: str) -> str:
+        raise ToolNotFoundError(f"'{name}' was not found")
+
+    for module in ("rulepack.engine.inspection", "rulepack.engine.scan"):
+        monkeypatch.setattr(f"{module}.locate_tool", raise_not_found)
+    return "'ast-grep' was not found"
 
 
 @pytest.fixture

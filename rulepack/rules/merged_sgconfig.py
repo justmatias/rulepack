@@ -5,7 +5,8 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rulepack.config import ResolvedConfig
+from rulepack.config import ConfigError, ResolvedConfig
+from rulepack.engine import ToolNotFoundError
 from rulepack.packs import PackCheck, load_pack_checks
 from rulepack.sgconfig import (
     SGCONFIG_FILE_NAME,
@@ -73,7 +74,11 @@ def find_loaded_local_ids(
     if checks_root is None or not local_ids & rival_ids:
         return local_ids
     with checks_root.open_config() as path:
-        loaded = inspect_rule_severities(sgconfig=path, root=root, enable_all=True)
+        try:
+            loaded = inspect_rule_severities(sgconfig=path, root=root, enable_all=True)
+        except (ConfigError, ToolNotFoundError):
+            # The scan meets the same failure and reports it as a failed scan.
+            return local_ids
     return local_ids & loaded.keys()
 
 
