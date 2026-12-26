@@ -2,7 +2,6 @@ import re
 from pathlib import Path, PurePath
 
 from pydantic import Field
-from wcmatch import glob
 
 from rulepack.config import ResolvedConfig
 from rulepack.lint.models import LintError
@@ -10,8 +9,6 @@ from rulepack.utils import StrictModel
 
 from .git import list_changed_files
 from .models import ScanSelection
-
-GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.CASE
 
 
 class ExclusionPattern(StrictModel):
@@ -26,13 +23,17 @@ class ExclusionPattern(StrictModel):
 
     def hides(self, relative: PurePath) -> bool:
         """Whether this pattern hides `relative`, a path from the config root."""
+        # Only exclusions need wcmatch, so scans without any skip this import.
+        from wcmatch import glob  # pylint: disable=import-outside-toplevel
+
+        flags = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.CASE
         # A full scan skips a matching directory with everything in it, so each
         # parent of the file is tried too. The last parent is `.`, the root.
         candidates = list(relative.parents[:-1])
         if not self.directories_only:
             candidates.append(relative)
         return any(
-            glob.globmatch(candidate.as_posix(), self.pattern, flags=GLOB_FLAGS)
+            glob.globmatch(candidate.as_posix(), self.pattern, flags=flags)
             for candidate in candidates
         )
 

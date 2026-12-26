@@ -1,6 +1,8 @@
+import errno
 import io
 import json
 import logging
+import os
 import subprocess
 import sys
 from collections.abc import Callable
@@ -9,9 +11,9 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
-import yaml
 
 from rulepack import cli
+from rulepack.sgconfig import YamlReadError
 from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git, write_user_rule
 
 from .helpers import write_broken_rule
@@ -178,7 +180,7 @@ def write_rule(git_repository: Path) -> Callable[..., None]:
 @pytest.fixture(
     params=[
         OSError("failed to run 'ast-grep': too long"),
-        yaml.YAMLError("bad yaml"),
+        YamlReadError("bad yaml"),
     ],
     ids=["tool-launch-error", "yaml-error"],
 )
@@ -367,3 +369,172 @@ def _cause_ast_grep_error(
         write_broken_rule(shared_id_repository)
     else:
         request.getfixturevalue("_hide_ast_grep")
+
+
+@pytest.fixture
+def run_through_typer(
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    """run_rulepack with the fast path declining every invocation."""
+
+    def run(
+        command: str, *arguments: str, working_directory: Path
+    ) -> subprocess.CompletedProcess[str]:
+        with monkeypatch.context() as invocation:
+            invocation.setattr("rulepack.cli.dispatch.parse", lambda _argv: None)
+            return run_rulepack(
+                command, *arguments, working_directory=working_directory
+            )
+
+    return run
+
+
+@pytest.fixture(
+    params=[
+        (),
+        ("--json",),
+        ("--personal-rules", "--json"),
+        ("target.py",),
+        ("--json", "target.py", "target.py", "--json"),
+        ("--", "target.py"),
+        ("target.py", "--", "--json", "-h"),
+        ("--",),
+        ("-",),
+        ("",),
+        ("--changed",),
+        ("--changed", "--json", "--changed"),
+        ("--changed", "--base-ref", "HEAD"),
+        ("--changed", "--base-ref=HEAD", "--changed-lines"),
+        ("--changed-lines", "--changed", "--base-ref", "nope", "--base-ref=HEAD"),
+        ("--changed", "--base-ref=", "--json"),
+    ],
+    ids=" ".join,
+)
+def fast_lint_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
+    return request.param
+
+
+@pytest.fixture(
+    params=[
+        ("lint", "-h"),
+        ("lint", "--help"),
+        ("lint", "--unknown"),
+        ("lint", "-x"),
+        ("lint", "--json=1"),
+        ("lint", "--base-ref"),
+        ("lint", "--changed", "--base-ref", "-x"),
+        ("lint", "--changed", "--base-ref=-x"),
+        ("lint", "--changed", "--base-ref", "--"),
+        ("lint", "--changed", "target.py"),
+        ("lint", "--base-ref", "HEAD"),
+        ("lint", "--changed-lines"),
+        ("hook", "post-edit", "-h"),
+        ("hook", "post-edit", "extra"),
+        ("hook", "post-edit", "--"),
+        ("hook", "stop", "--min-severity"),
+        ("hook", "stop", "--min-severity", "bogus"),
+        ("hook", "stop", "--min-severity=ERROR"),
+        ("hook", "stop", "--min-severity=bogus", "--min-severity=error"),
+        ("hook", "--", "stop"),
+        ("hook",),
+        ("hook", "doctor", "--help"),
+        ("--version",),
+        ("--", "lint"),
+        (),
+    ],
+    ids=" ".join,
+)
+def typer_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
+    return request.param
+
+
+@pytest.fixture(params=["post-edit", "stop"])
+def fast_hook_event(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture(
+    params=[
+        (),
+        ("--min-severity", "error"),
+        ("--min-severity=hint",),
+        ("--min-severity", "info", "--min-severity=warning"),
+    ],
+    ids=" ".join,
+)
+def fast_hook_invocation(
+    request: pytest.FixtureRequest, fast_hook_event: str
+) -> tuple[str, ...]:
+    return ("hook", fast_hook_event, *request.param)
+
+
+@pytest.fixture
+def feed_edit_payload(
+    lint_sandbox: Path, monkeypatch: pytest.MonkeyPatch
+) -> Callable[[], None]:
+    """Put a fresh payload, naming no session, on stdin for one hook call."""
+
+    def feed() -> None:
+        payload = {
+            "cwd": str(lint_sandbox),
+            "tool_input": {"file_path": "target.py"},
+        }
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+
+    return feed
+
+
+@pytest.fixture(
+    params=[EOFError, KeyboardInterrupt, "broken-pipe", "permission"],
+    ids=["eof", "interrupt", "broken-pipe", "permission"],
+)
+def lint_interruption(request: pytest.FixtureRequest) -> BaseException:
+    errors = {
+        "broken-pipe": OSError(errno.EPIPE, "Broken pipe"),
+        "permission": PermissionError(13, "Permission denied"),
+    }
+    return errors.get(request.param) or request.param()
+
+
+@pytest.fixture
+def _interrupt_lint(
+    lint_interruption: BaseException, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "rulepack.cli.lint.resolve_config", Mock(side_effect=lint_interruption)
+    )
+
+
+@pytest.fixture
+def _deny_file_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(os, "access", lambda *_args: False)
+
+
+@pytest.fixture(
+    params=[
+        ("lint",),
+        ("lint", "--changed", "--base-ref", "HEAD", "--json"),
+        ("lint", "target.py"),
+        ("hook", "post-edit"),
+        ("hook", "stop"),
+    ],
+    ids=" ".join,
+)
+def hot_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
+    return request.param
+
+
+@pytest.fixture
+def unused_modules(hot_arguments: tuple[str, ...]) -> list[str]:
+    """Modules the hot command must not import."""
+    modules = [
+        "typer",
+        "tomlkit",
+        "difflib",
+        "rulepack.cli.application",
+        "rulepack.hook.setup",
+    ]
+    if hot_arguments == ("lint",):
+        modules.append("wcmatch")
+    return modules

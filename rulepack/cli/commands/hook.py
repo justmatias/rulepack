@@ -1,24 +1,20 @@
 import difflib
 import logging
-import sys
-import time
 from pathlib import Path
 from typing import Annotated, NoReturn
 
 import typer
 
+from rulepack.cli.hook import deliver_hook_event
 from rulepack.cli.output import write_output
 from rulepack.config import Severity
-from rulepack.hook import (
-    HARNESS_SETUPS,
-    HarnessSetup,
-    HookEvent,
+from rulepack.hook import HARNESS_SETUPS, HarnessSetup, HookEvent
+from rulepack.hook.setup import (
     InstallPlan,
     SettingsChange,
     diagnose_hooks,
     plan_install,
     plan_uninstall,
-    run_hook_event,
     write_settings_file,
 )
 
@@ -61,31 +57,8 @@ DryRunOption = Annotated[
 ]
 
 
-def deliver(
-    *,
-    event: HookEvent,
-    min_severity: Severity | None,
-) -> None:
-    # Harnesses show the hook's stderr to the agent, so keep lint's info logs out.
-    logging.getLogger("rulepack").setLevel(logging.WARNING)
-    started = time.monotonic()
-    try:
-        payload_text = sys.stdin.read()
-    except (OSError, ValueError) as error:
-        logger.warning("rulepack hook: scan incomplete: %s", error)
-        return
-    result = run_hook_event(
-        payload_text=payload_text,
-        event=event,
-        min_severity=min_severity,
-        started=started,
-    )
-    for warning in result.warnings:
-        logger.warning("%s", warning)
-    sys.stdout.write(result.stdout)
-    sys.stderr.write(result.stderr)
-    if result.exit_code:
-        raise typer.Exit(result.exit_code)
+def deliver(*, event: HookEvent, min_severity: Severity | None) -> NoReturn:
+    raise typer.Exit(deliver_hook_event(event=event, min_severity=min_severity))
 
 
 @app.command("post-edit")

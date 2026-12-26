@@ -21,6 +21,16 @@ Typer owns command registration, input parsing, help and usage errors.
 Flags and output shared by several commands live in [cli](rulepack/cli/).
 The console entry point calls `rulepack.cli:main`.
 
+`lint` and `hook post-edit`/`stop` run often enough that importing Typer matters,
+so [dispatch](rulepack/cli/dispatch.py) first offers the arguments to a
+[stdlib parser](rulepack/cli/fast_path.py). It accepts only invocations Typer
+reads the same way. Help, `--version`, unknown flags, invalid combinations and
+every other command go to the [root app](rulepack/cli/application.py). Both
+routes call the same Typer-free handler, in [cli/lint.py](rulepack/cli/lint.py)
+or [cli/hook.py](rulepack/cli/hook.py). A new or changed flag on these commands
+needs both parsers, and a parity case in
+[the fast path tests](tests/cli/test_fast_path.py).
+
 The CLI is a boundary, not a feature. CLI handlers translate typed arguments
 into domain values — reusing the feature packages' Pydantic validation, such
 as `PackReference.parse` and `SourceArgument.parse` — and render results.
@@ -59,7 +69,9 @@ From this checkout, after [setup](.github/CONTRIBUTING.md#set-up), run
 uv run rulepack lint --json rulepack/cli/application.py
 ```
 
-1. [The lint command](rulepack/cli/commands/lint.py) parses the flags, calls
+1. [The fast path](rulepack/cli/fast_path.py) parses the flags, or
+   [the lint command](rulepack/cli/commands/lint.py) does when it declines.
+   [run_lint](rulepack/cli/lint.py) calls
    [resolve_config](rulepack/config/resolve.py) and builds a `LintRun` with
    [select_scan](rulepack/lint/selection/files.py), which keeps requested paths
    that exist and are not excluded. An empty selection skips the scan. Omitting
@@ -129,7 +141,9 @@ validation, previous-pin diffs and
 
 ## Follow an agent hook
 
-1. The [CLI](rulepack/cli/commands/hook.py) parses arguments, sets the log level,
+1. The [fast path](rulepack/cli/fast_path.py), or the
+   [hook command](rulepack/cli/commands/hook.py), parses arguments.
+   [deliver_hook_event](rulepack/cli/hook.py) sets the log level,
    starts the clock, reads stdin and calls
    [run_hook_event](rulepack/hook/runner.py), which passes the payload to
    [select_harness](rulepack/hook/harnesses/). The adapter normalizes
@@ -160,15 +174,17 @@ validation, previous-pin diffs and
    atomically under the lock. The adapter's `write` turns the lines into a
    `HookResult`, which holds the warnings, output and exit code the CLI prints.
 
-`rulepack hook install` plans its change in [install.py](rulepack/hook/install.py)
+The [setup](rulepack/hook/setup/) subpackage holds what only `install`,
+`uninstall` and `doctor` need, so a hook run never imports it.
+`rulepack hook install` plans its change in [install.py](rulepack/hook/setup/install.py)
 from the same setups, and `rulepack hook uninstall` plans its removals in
-[uninstall.py](rulepack/hook/uninstall.py).
-[settings_file.py](rulepack/hook/settings_file.py) reads each scope's files, then
+[uninstall.py](rulepack/hook/setup/uninstall.py).
+[settings_file.py](rulepack/hook/setup/settings_file.py) reads each scope's files, then
 renders and writes them without dropping what they hold.
 
-`rulepack hook doctor` runs no hook. [Discovery](rulepack/hook/discovery.py)
+`rulepack hook doctor` runs no hook. [Discovery](rulepack/hook/setup/discovery.py)
 reads each harness's project and user hook files into registrations, and
-[diagnose_hooks](rulepack/hook/doctor.py) checks them statically.
+[diagnose_hooks](rulepack/hook/setup/doctor.py) checks them statically.
 
 ### Verification boundary
 

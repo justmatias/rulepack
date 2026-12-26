@@ -2,6 +2,7 @@ from pathlib import Path
 
 from pydantic import Field, TypeAdapter
 
+from rulepack.hook.harnesses import HarnessSetup
 from rulepack.utils import StrictModel
 
 from .discovery import (
@@ -11,7 +12,6 @@ from .discovery import (
     format_hook_location,
     parse_rulepack_command,
 )
-from .harnesses import HarnessSetup
 from .settings_file import (
     ScopeHooks,
     SettingsChange,

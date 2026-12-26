@@ -4,6 +4,7 @@ from pathlib import Path
 
 from pydantic import Field, ValidationError
 
+from rulepack.hook.harnesses import HarnessSetup
 from rulepack.utils import (
     StrictModel,
     describe_validation_error,
@@ -17,7 +18,6 @@ from .discovery import (
     list_registrations,
     parse_hook_document,
 )
-from .harnesses import HarnessSetup
 
 
 class SettingsFile(StrictModel):

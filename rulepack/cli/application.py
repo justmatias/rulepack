@@ -1,16 +1,11 @@
-import logging
 from importlib import metadata
 from typing import Annotated, cast
 
 import typer
 from typer.core import TyperCommand, TyperGroup
 
-from rulepack.errors import OPERATIONAL_ERRORS
-
 from .commands import COMMAND_ADDERS
 from .output import write_output
-
-logger = logging.getLogger(__name__)
 
 
 def load_command(name: str) -> TyperCommand | TyperGroup:
@@ -70,12 +65,8 @@ def configure(
     """Run a Rulepack command."""
 
 
-def main(argv: list[str] | None = None) -> int:
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
+def run_app(argv: list[str] | None) -> int:
     try:
         return int(app(args=argv, prog_name="rulepack", windows_expand_args=False) or 0)
     except SystemExit as error:
         return int(error.code or 0)
-    except OPERATIONAL_ERRORS as error:
-        logger.error("rulepack: %s", error)
-        return 2

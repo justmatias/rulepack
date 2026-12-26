@@ -8,6 +8,7 @@ from typing import Any
 from unittest.mock import Mock
 
 import pytest
+import yaml
 from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.pytest_plugin import register_fixture
 
@@ -496,3 +497,9 @@ def read_rules(
         "user": lambda: merged_sgconfig.load_user_checks(rules),
     }
     return readers[request.param]
+
+
+@pytest.fixture
+def _use_python_yaml_loader(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The loader rulepack uses when PyYAML has no libyaml."""
+    monkeypatch.setattr("rulepack.sgconfig.YamlLoader", yaml.SafeLoader)

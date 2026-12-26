@@ -43,14 +43,16 @@ def open_ast_grep_yaml(
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as error:
         raise YamlReadError(f"{path}: expected UTF-8 encoded YAML") from error
-    loader = YamlLoader(text)
-    loader.yaml_implicit_resolvers = AST_GREP_RESOLVERS
     try:
-        yield loader
+        # Without libyaml, building the loader already rejects unreadable characters.
+        loader = YamlLoader(text)
+        loader.yaml_implicit_resolvers = AST_GREP_RESOLVERS
+        try:
+            yield loader
+        finally:
+            loader.dispose()
     except yaml.YAMLError as error:
         raise YamlReadError(f"{path}: {error}") from error
-    finally:
-        loader.dispose()
 
 
 def dump_yaml(data: object) -> str:

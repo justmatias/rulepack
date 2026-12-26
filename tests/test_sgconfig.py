@@ -116,3 +116,16 @@ def test_checks_root_open_config_removes_temporary_config_when_using_rules_layou
         temporary_dir = opened.parent
 
     assert not temporary_dir.exists()
+
+
+@pytest.mark.usefixtures("_use_python_yaml_loader")
+def test_sgconfig_reports_the_path_when_the_loader_rejects_the_text_at_once(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "sgconfig.yml"
+    path.write_text("ruleDirs: [\x07]\n", encoding="utf-8")
+
+    with pytest.raises(ConfigError) as error:
+        read_sgconfig(path)
+
+    assert str(error.value).startswith(f"{path}: unacceptable character")

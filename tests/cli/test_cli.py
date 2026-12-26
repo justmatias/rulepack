@@ -1,11 +1,12 @@
 import subprocess
-import sys
 from collections.abc import Callable
 from importlib import metadata
 
 import pytest
 
 from rulepack import cli
+
+from .helpers import run_python
 
 
 def test_prints_package_version_when_called_with_version_flag(
@@ -70,16 +71,7 @@ def test_root_imports_only_that_command_when_one_is_invoked(
         "print(sorted(m for m in sys.modules if m.startswith('rulepack.cli.commands.')))"
     )
 
-    completed = subprocess.run(
-        [sys.executable, "-c", script],
-        capture_output=True,
-        check=False,
-        text=True,
-        timeout=60,
-    )
-
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.splitlines()[-1] == str(expected)
+    assert run_python(script=script)[-1] == str(expected)
 
 
 def test_root_suggests_the_closest_command_when_a_name_is_mistyped(

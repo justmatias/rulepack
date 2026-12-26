@@ -2,7 +2,6 @@ import re
 from functools import cache
 from typing import NamedTuple
 
-import tomlkit
 from pydantic import Field
 
 from rulepack.config import CONFIG_FILE_NAME, GitSource, ResolvedConfig
@@ -101,6 +100,9 @@ def plan_upgrade(
 
 
 def update_config_refs(*, config: ResolvedConfig, refs: dict[str, str]) -> None:
+    # Only an upgrade writes the config, so scans and hooks skip this import.
+    import tomlkit  # pylint: disable=import-outside-toplevel
+
     path = config.file or config.root / CONFIG_FILE_NAME
     document = tomlkit.parse(path.read_bytes().decode("utf-8"))
     for name, ref in refs.items():

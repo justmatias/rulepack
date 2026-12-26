@@ -1,3 +1,3 @@
-from .application import main
+from .dispatch import main
 
 __all__ = ["main"]

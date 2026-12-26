@@ -1,5 +1,5 @@
 from rulepack.hook.harnesses.setup import ANTIGRAVITY_SETUP
-from rulepack.hook.uninstall import remove_hooks
+from rulepack.hook.setup.uninstall import remove_hooks
 
 
 def test_remove_hooks_drops_the_hook_set_when_removal_empties_it() -> None:

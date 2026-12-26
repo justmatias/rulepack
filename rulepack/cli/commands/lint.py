@@ -1,20 +1,11 @@
-import sys
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
-from rulepack.cli.output import write_output, write_to_stream
-from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
-from rulepack.config import find_user_rules, resolve_config
-from rulepack.engine import Finding
-from rulepack.lint import (
-    DEFAULT_BASE_REFS,
-    LintRun,
-    run_lint_scan,
-    select_scan,
-)
-from rulepack.utils import collapse_text, measure_phase
+from rulepack.cli.lint import LintOptions, run_lint
+from rulepack.cli.options import StepJsonOutput
+from rulepack.lint import DEFAULT_BASE_REFS
 
 Changed = Annotated[
     bool,
@@ -50,45 +41,6 @@ PersonalRules = Annotated[
 ]
 
 
-def build_run(
-    *,
-    changed: bool,
-    files: list[Path] | None,
-    base_ref: str | None,
-    changed_lines_only: bool,
-    json_output: bool,
-) -> LintRun:
-    """Resolve the config and select the files the arguments ask to scan."""
-    with measure_phase("config"):
-        config = resolve_config()
-    return LintRun(
-        config=config,
-        selection=select_scan(
-            config=config, files=files, changed=changed, base_ref=base_ref
-        ),
-        json_output=json_output,
-        changed_lines_only=changed_lines_only,
-    )
-
-
-def format_finding(finding: Finding) -> str:
-    """One line in the shape of ast-grep's `--report-style short`."""
-    message = collapse_text(finding.message or "")
-    return (
-        f"{finding.file}:{finding.line}:{finding.column}: "
-        f"{finding.severity}[{finding.rule}]: {message}\n"
-    )
-
-
-def write_findings(findings: list[Finding]) -> None:
-    """Print one line per finding, ordered by path, line and column."""
-    ordered = sorted(
-        findings,
-        key=lambda finding: (finding.file or "", finding.line, finding.column or 0),
-    )
-    write_output("".join(format_finding(finding) for finding in ordered))
-
-
 def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
     *,
     changed: Changed = False,
@@ -102,33 +54,15 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
 
     Findings fail lint at every severity.
     """
-    if changed and files is not None:
-        raise typer.BadParameter(
-            "--changed can't be combined with file paths", param_hint="--changed"
-        )
-    if base_ref is not None and not changed:
-        raise typer.BadParameter("--base-ref needs --changed", param_hint="--base-ref")
-    if changed_lines_only and not changed:
-        raise typer.BadParameter(
-            "--changed-lines needs --changed", param_hint="--changed-lines"
-        )
-    run = build_run(
+    options = LintOptions(
         changed=changed,
         files=files,
         base_ref=base_ref,
         changed_lines_only=changed_lines_only,
+        personal_rules=personal_rules,
         json_output=json_output,
     )
-    user_rules = find_user_rules() if personal_rules else None
-    result = run_lint_scan(run, user_rules=user_rules)
-    if result.report:
-        write_output(result.report.stdout)
-        write_to_stream(sys.stderr, result.report.stderr)
-    if changed_lines_only and not json_output:
-        log_step_messages(result.step)
-        write_findings(result.step.findings)
-    report_results(
-        command="lint", results={"scan": result.step}, json_output=json_output
-    )
-    if not result.step.ok:
-        raise typer.Exit(1)
+    if problem := options.find_usage_error():
+        raise typer.BadParameter(problem.message, param_hint=problem.option)
+    if exit_code := run_lint(options):
+        raise typer.Exit(exit_code)

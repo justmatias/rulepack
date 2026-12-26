@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import Field
 
 from rulepack.config import ConfigError, find_user_rules, resolve_config
+from rulepack.hook.harnesses import HarnessSetup
 from rulepack.utils import StrictModel, find_git_root
 
 from .discovery import (
@@ -16,7 +17,6 @@ from .discovery import (
     discover_hook_files,
     format_hook_location,
 )
-from .harnesses import HarnessSetup
 
 HOOKS_GUIDE = "https://rulepack.vercel.app/agent-hooks/"
 MATCH_ALL = {"", "*"}

@@ -1,17 +1,9 @@
 import logging
-from typing import Annotated
-
-import typer
 
 from rulepack.cli.output import write_json_output
 from rulepack.lint import StepResult
 
 logger = logging.getLogger(__name__)
-
-StepJsonOutput = Annotated[
-    bool,
-    typer.Option("--json", help="Print {step: {ok, skipped, findings}} as JSON."),
-]
 
 
 def log_step_messages(result: StepResult) -> None:

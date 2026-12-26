@@ -4,9 +4,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, TypeAdapter
 
+from rulepack.hook.harnesses import HARNESS_SETUPS, HarnessSetup
 from rulepack.utils import StrictModel, format_relative_posix
-
-from .harnesses import HARNESS_SETUPS, HarnessSetup
 
 
 class HookHandler(BaseModel):

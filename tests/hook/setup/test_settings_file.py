@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.hook.settings_file import render_settings, write_settings_file
+from rulepack.hook.setup.settings_file import render_settings, write_settings_file
 
 from .helpers import LayoutCase
 
