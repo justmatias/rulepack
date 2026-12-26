@@ -19,8 +19,10 @@ from rulepack.hook import (
     HookRunner,
     InstallPlan,
     ProjectScan,
+    SettingsChange,
     diagnose_hooks,
     plan_install,
+    plan_uninstall,
     select_harness,
     write_settings_file,
 )
@@ -51,12 +53,14 @@ HarnessOption = Annotated[
     typer.Option(
         "--harness",
         metavar="NAME",
-        help=f"Agent to set up, one per run: {HARNESS_SLUGS}.",
+        help=f"Agent whose settings to change, one per run: {HARNESS_SLUGS}.",
     ),
 ]
 GlobalOption = Annotated[
     bool,
-    typer.Option("--global", help="Write this user's settings, for every project."),
+    typer.Option(
+        "--global", help="Change this user's settings, which apply to every project."
+    ),
 ]
 DryRunOption = Annotated[
     bool, typer.Option("--dry-run", help="Show the change and write nothing.")
@@ -151,13 +155,13 @@ def fail_install(plan: InstallPlan, reason: str) -> NoReturn:
     raise typer.Exit(1)
 
 
-def write_diff(plan: InstallPlan) -> None:
-    write_output(f"Would write {plan.path}:\n")
+def write_diff(change: SettingsChange) -> None:
+    write_output(f"Would write {change.path}:\n")
     lines = difflib.unified_diff(
-        plan.before.splitlines(),
-        plan.after.splitlines(),
-        fromfile=plan.location,
-        tofile=plan.location,
+        change.before.splitlines(),
+        change.after.splitlines(),
+        fromfile=change.location,
+        tofile=change.location,
         lineterm="",
     )
     write_output("".join(f"{line}\n" for line in lines))
@@ -198,3 +202,43 @@ def install(
     apply_install_plan(plan=plan, dry_run=dry_run)
     write_output(f"Still to do for {setup.name}: {setup.manual_check}\n")
     write_output("Check the setup with `rulepack hook doctor`.\n")
+
+
+@app.command("uninstall")
+def uninstall(
+    *,
+    harness: HarnessOption = None,
+    user_scope: GlobalOption = False,
+    dry_run: DryRunOption = False,
+) -> None:
+    """Remove the rulepack hooks from an agent's settings file."""
+    setup = select_setup(harness)
+    plan = plan_uninstall(
+        harness=setup, user_scope=user_scope, directory=Path.cwd(), home=Path.home()
+    )
+    for warning in plan.warnings:
+        logger.warning("rulepack: %s", warning)
+    if plan.error is not None:
+        logger.error("rulepack: %s", plan.error)
+        logger.error("rulepack: No file was changed.")
+        raise typer.Exit(1)
+    for line in plan.kept:
+        write_output(f"{line}\n")
+    if not plan.changes:
+        write_output(f"Nothing to remove from {' or '.join(plan.locations)}.\n")
+        return
+    failed = False
+    for change in plan.changes:
+        if dry_run:
+            write_diff(change)
+            continue
+        try:
+            write_settings_file(path=change.path, text=change.after)
+        except OSError as error:
+            logger.error("rulepack: Cannot write %s: %s", change.location, error)
+            logger.error("rulepack: %s was not changed.", change.location)
+            failed = True
+            continue
+        write_output(f"Removed {', '.join(change.removed)} from {change.location}.\n")
+    if failed:
+        raise typer.Exit(1)

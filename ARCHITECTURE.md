@@ -158,8 +158,10 @@ validation, previous-pin diffs and
    atomically under the lock. The CLI hands the lines to the adapter's `write`.
 
 `rulepack hook install` plans its change in [install.py](rulepack/hook/install.py)
-from the same setups, and [settings_file.py](rulepack/hook/settings_file.py)
-reads, renders and writes the settings file without dropping what it holds.
+from the same setups, and `rulepack hook uninstall` plans its removals in
+[uninstall.py](rulepack/hook/uninstall.py).
+[settings_file.py](rulepack/hook/settings_file.py) reads each scope's files, then
+renders and writes them without dropping what they hold.
 
 `rulepack hook doctor` runs no hook. [Discovery](rulepack/hook/discovery.py)
 reads each harness's project and user hook files into registrations, and

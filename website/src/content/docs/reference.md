@@ -20,6 +20,7 @@ Every command, flag and configuration key. To add rulepack to a repo, start with
 | `rulepack config [--rules] [--json]` | Prints the resolved config. If `--rules` cannot launch ast-grep, the command exits with code 2 and writes the error to stderr. Stdout stays empty. |
 | `rulepack hook post-edit [--min-severity LEVEL]`, `rulepack hook stop [--min-severity LEVEL]` | Agent hooks (below). |
 | `rulepack hook install --harness NAME [--global] [--dry-run]` | Registers the agent hooks in an agent's settings file ([details](#rulepack-hook-install)). |
+| `rulepack hook uninstall --harness NAME [--global] [--dry-run]` | Removes the rulepack hooks from an agent's settings file ([details](#rulepack-hook-uninstall)). |
 | `rulepack hook doctor` | Checks the agent hook setup without running any hook. Exits 0 when no check fails, 1 when one does and 2 for a usage error ([troubleshooting](/learn/agent-hooks/#troubleshooting)). |
 
 Add `--rules` to see the rules resolved for project lint. Each entry shows the
@@ -194,6 +195,18 @@ It creates a missing file, or adds only the missing hooks. Other settings, hooks
 
 The exit code is 0 on success, whether or not anything changed. It is 1 when a file cannot be read, is not valid JSON, has an unexpected shape or cannot be written: the file stays unchanged and the command prints any missing hooks to add by hand. It is 2 for a usage error.
 
+### `rulepack hook uninstall`
+
+```text
+rulepack hook uninstall --harness NAME [--global] [--dry-run]
+```
+
+The flags and settings files are those of [`rulepack hook install`](#rulepack-hook-install). For `claude` without `--global`, it covers both `.claude/settings.json` and `.claude/settings.local.json`.
+
+It removes every hook whose command runs `rulepack hook`, including one with options such as `--min-severity` or one added by hand such as `uv run rulepack hook stop`. A matcher group, event, `hooks` key or Antigravity hook set goes only when this removal empties it. Other settings and hooks stay, with the order of keys, indentation and line endings, though each value of a rewritten file goes on its own line. The file is never deleted, and a symlinked file keeps its link. A command that joins `rulepack hook` to another command with `&&`, `||`, `;`, `|`, `&` or a newline is left and reported; remove the rulepack part by hand. When the other scope still registers a rulepack hook, it warns and names the file.
+
+The exit code is 0 on success, including when there is nothing to remove. It is 1 when a file of the chosen scope cannot be read, is not valid JSON or has an unexpected shape, and then no file changes. It is also 1 when a file cannot be written; the other files are still processed. It is 2 for a usage error.
+
 ### `rulepack hook post-edit` and `rulepack hook stop`
 
 `rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex, Cursor or Antigravity hook payload on stdin. Post-edit scans the edited files. Stop scans the files that differ from `HEAD`, including untracked ones; before the first commit it scans the staged and untracked files.
@@ -208,4 +221,4 @@ The report has [one line per finding](/learn/agent-hooks/#agent-hook): engine er
 
 If either hook times out or cannot run lint (for example, because of an invalid payload or missing pack), it warns on stderr and exits 0 when it has nothing to report. All projects in a `post-edit` run share the same start time. If a later project fails, the hook stops scanning, warns on stderr that the scan is incomplete, and prints any new findings or diagnostics from completed projects. When it prints those results, Claude Code and Codex exit 2. Cursor exits 0 and does not show that stderr warning to the agent. A locked commit missing from the cache is fetched within the fixed 10-second hook budget. Keep the agent's hook timeout above 10 seconds.
 
-Hooks run when the project has a `.rulepack.toml` or the user has a `~/.config/rulepack/lint/rules/` directory. Place personal ast-grep rule YAML files in that directory. Hooks scan with those rules alongside repo rules and selected packs. An active project rule with the same ID takes precedence. To stop hooks, remove the hook entry from the agent's hook settings (for example `.cursor/hooks.json` or `.claude/settings.json`). Personal rules are excluded from `rulepack lint` by default; pass `rulepack lint --personal-rules` to include them on demand.
+Hooks run when the project has a `.rulepack.toml` or the user has a `~/.config/rulepack/lint/rules/` directory. Place personal ast-grep rule YAML files in that directory. Hooks scan with those rules alongside repo rules and selected packs. An active project rule with the same ID takes precedence. To stop hooks, run [`rulepack hook uninstall`](#rulepack-hook-uninstall). Personal rules are excluded from `rulepack lint` by default; pass `rulepack lint --personal-rules` to include them on demand.
