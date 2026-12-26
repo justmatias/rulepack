@@ -67,6 +67,7 @@ def test_fast_path_declines_when_only_typer_can_answer(
 def test_fast_path_reads_the_process_arguments_when_none_are_passed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(sys, "argv", ["rulepack"])
     assert parse(None) is None
 
     monkeypatch.setattr(sys, "argv", ["rulepack", "lint"])

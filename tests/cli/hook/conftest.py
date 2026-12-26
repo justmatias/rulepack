@@ -177,9 +177,8 @@ def _unset_timings(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def _feed_post_edit_payload(monkeypatch: pytest.MonkeyPatch) -> None:
-    payload = json.dumps({"tool_input": {"file_path": "target.py"}})
-    monkeypatch.setattr(sys, "stdin", io.StringIO(payload))
+def _feed_post_edit_payload(feed_edit_payload: Callable[[], None]) -> None:
+    feed_edit_payload()
 
 
 @pytest.fixture

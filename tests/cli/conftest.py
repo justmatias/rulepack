@@ -470,17 +470,12 @@ def fast_hook_invocation(
 
 
 @pytest.fixture
-def feed_edit_payload(
-    lint_sandbox: Path, monkeypatch: pytest.MonkeyPatch
-) -> Callable[[], None]:
-    """Put a fresh payload, naming no session, on stdin for one hook call."""
+def feed_edit_payload(monkeypatch: pytest.MonkeyPatch) -> Callable[[], None]:
+    """Put a fresh post-edit payload, naming no session, on stdin for one call."""
 
     def feed() -> None:
-        payload = {
-            "cwd": str(lint_sandbox),
-            "tool_input": {"file_path": "target.py"},
-        }
-        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+        payload = json.dumps({"tool_input": {"file_path": "target.py"}})
+        monkeypatch.setattr(sys, "stdin", io.StringIO(payload))
 
     return feed
 
