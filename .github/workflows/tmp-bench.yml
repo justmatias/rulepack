@@ -1,0 +1,45 @@
+# Temporary: measures issue 753 on Linux. Removed before the pull request is ready.
+name: Temporary benchmark
+
+on:
+  pull_request:
+    paths: [.github/workflows/tmp-bench.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-python-env
+      - name: Compare main with this branch
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -qq hyperfine
+          uv sync -q
+          git worktree add -q --detach "$RUNNER_TEMP/base" "$BASE"
+          (cd "$RUNNER_TEMP/base" && uv sync -q)
+          old="$RUNNER_TEMP/base/.venv/bin/rulepack"
+          new="$PWD/.venv/bin/rulepack"
+          box="$RUNNER_TEMP/box"
+          mkdir -p "$box/lint/rules" && cd "$box"
+          touch .rulepack.toml
+          printf 'id: no-print\nlanguage: python\nseverity: error\nmessage: no print\nrule:\n  pattern: print($$$)\n' > lint/rules/no-print.yml
+          git init -q && git add . && git -c user.name=b -c user.email=b@b commit -qm x
+          echo 'print(1)' > changed.py
+          echo '{"tool_input":{"file_path":"changed.py"}}' > "$RUNNER_TEMP/payload.json"
+          for command in "lint" "hook post-edit" "hook stop"; do
+            hyperfine --shell=none -i --warmup 3 --runs 30 --input "$RUNNER_TEMP/payload.json" \
+              -n "main: $command (findings)" "$old $command" \
+              -n "branch: $command (findings)" "$new $command"
+          done
+          cd "$GITHUB_WORKSPACE"
+          hyperfine --shell=none -i --warmup 3 --runs 30 \
+            -n "main: lint (this repo)" "$old lint" -n "branch: lint (this repo)" "$new lint"
