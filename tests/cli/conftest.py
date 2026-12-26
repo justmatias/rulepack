@@ -14,6 +14,8 @@ import yaml
 from rulepack import cli
 from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git, write_user_rule
 
+from .helpers import write_broken_rule
+
 
 @pytest.fixture
 def run_rulepack(
@@ -136,9 +138,7 @@ def scan_finding_paths() -> set[str]:
 
 @pytest.fixture
 def _write_broken_rule(lint_sandbox: Path) -> None:
-    (lint_sandbox / "lint" / "rules" / "broken.yml").write_text(
-        "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
-    )
+    write_broken_rule(lint_sandbox)
 
 
 @pytest.fixture
@@ -373,7 +373,6 @@ def _cause_ast_grep_error(
     shared_id_repository: Path,
 ) -> None:
     if ast_grep_error == "broken.yml":
-        rule = shared_id_repository / "lint" / "rules" / ast_grep_error
-        rule.write_text("id: broken\nlanguage: Python\n", encoding="utf-8")
+        write_broken_rule(shared_id_repository)
     else:
         request.getfixturevalue("_hide_ast_grep")
