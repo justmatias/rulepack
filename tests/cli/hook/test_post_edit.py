@@ -401,6 +401,7 @@ def test_post_edit_reports_findings_when_second_project_is_clean(
 
     assert result.returncode == 2
     assert result.stderr.count("target.py:1 sample-warning") == 2
+    assert result.stderr.count("target.py:1 sample-warning:") == 1
     assert "rulepack hook:" not in result.stderr
 
 
@@ -413,6 +414,7 @@ def test_post_edit_reports_completed_project_once_when_second_project_fails(
     first = run_two_project_patch(failing=True)
     assert first.returncode == 2
     assert first.stderr.count("target.py:1 sample-warning") == 2
+    assert first.stderr.count("target.py:1 sample-warning:") == 1
     assert "scan incomplete" in first.stderr
 
     repeated = run_two_project_patch(failing=True)
