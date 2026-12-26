@@ -200,9 +200,13 @@ def cache_directory(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def list_catalog_entries(tmp_path: Path) -> Callable[[], list[Path]]:
-    directory = tmp_path / "cache" / "rulepack" / "catalogs"
-    return lambda: sorted(directory.glob("*.json"))
+def catalog_directory(cache_directory: Path) -> Path:
+    return cache_directory.parent / "catalogs"
+
+
+@pytest.fixture
+def list_catalog_entries(catalog_directory: Path) -> Callable[[], list[Path]]:
+    return lambda: sorted(catalog_directory.glob("*.json"))
 
 
 @pytest.fixture(scope="session")

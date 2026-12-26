@@ -462,10 +462,10 @@ def damage_entry(request: pytest.FixtureRequest) -> Callable[[Path], None]:
 
 
 @pytest.fixture
-def _write_file_at_catalog_directory(tmp_path: Path) -> None:
+def _write_file_at_catalog_directory(catalog_directory: Path) -> None:
     """A file where the catalog cache wants its folder, so nothing can be stored."""
-    (tmp_path / "cache" / "rulepack").mkdir(parents=True, exist_ok=True)
-    (tmp_path / "cache" / "rulepack" / "catalogs").touch()
+    catalog_directory.parent.mkdir(parents=True, exist_ok=True)
+    catalog_directory.touch()
 
 
 @pytest.fixture
