@@ -11,7 +11,7 @@ from rulepack.engine.findings import INVALID_STREAM_MESSAGE
 from rulepack.lint import StepResult
 from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git
 
-from .helpers import write_target_files
+from .helpers import sign_payload, write_target_files
 
 
 @pytest.fixture
@@ -438,3 +438,51 @@ def report_rules_per_mode(
         ]
 
     return report
+
+
+@pytest.fixture(
+    params=[
+        lambda _entry: None,
+        lambda _entry: b"",
+        lambda entry: entry[: len(entry) // 2],
+        lambda entry: entry.replace(b"sample-error", b"sample-other"),
+        lambda _entry: sign_payload(b"{}"),
+    ],
+    ids=["deleted", "emptied", "truncated", "hash-mismatch", "invalid-model"],
+)
+def damage_entry(request: pytest.FixtureRequest) -> Callable[[Path], None]:
+    def damage(path: Path) -> None:
+        content = request.param(path.read_bytes())
+        if content is None:
+            path.unlink()
+        else:
+            path.write_bytes(content)
+
+    return damage
+
+
+@pytest.fixture
+def _write_file_at_catalog_directory(tmp_path: Path) -> None:
+    """A file where the catalog cache wants its folder, so nothing can be stored."""
+    (tmp_path / "cache" / "rulepack").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "cache" / "rulepack" / "catalogs").touch()
+
+
+@pytest.fixture
+def shared_check_file(locked_consumer: Path) -> Path:
+    return locked_consumer / "shared" / "local.yml"
+
+
+@pytest.fixture
+def _write_shared_check(locked_consumer: Path, shared_check_file: Path) -> None:
+    """A repo check outside lint/ that never matches, under its own ID."""
+    (locked_consumer / "lint").mkdir()
+    (locked_consumer / "lint" / "sgconfig.yml").write_text(
+        "ruleDirs: [../shared]\n", encoding="utf-8"
+    )
+    shared_check_file.parent.mkdir()
+    shared_check_file.write_text(
+        "id: other-check\nlanguage: Python\nseverity: error\n"
+        "message: Local rule\nrule: {pattern: never_called()}\n",
+        encoding="utf-8",
+    )

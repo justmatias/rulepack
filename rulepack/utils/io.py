@@ -1,3 +1,4 @@
+import contextlib
 import os
 import shutil
 import stat
@@ -31,6 +32,21 @@ def write_text_atomically(*, path: Path, text: str) -> None:
             # A copied read-only mode can prevent cleanup on Windows.
             temporary.chmod(stat.S_IREAD | stat.S_IWRITE)
             temporary.unlink()
+
+
+def prune_oldest_files(*, directory: Path, pattern: str, keep: int) -> None:
+    """Delete all but the `keep` most recently modified files matching `pattern`."""
+    candidates = list(directory.glob(pattern))
+    if len(candidates) <= keep:
+        return
+    ranked = sorted(
+        candidates,
+        key=lambda candidate: candidate.stat().st_mtime if candidate.exists() else 0.0,
+        reverse=True,
+    )
+    for stale in ranked[keep:]:
+        with contextlib.suppress(OSError):
+            stale.unlink()
 
 
 def move_into_place(pending: Path, final: Path) -> None:

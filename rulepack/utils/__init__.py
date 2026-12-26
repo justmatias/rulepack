@@ -9,6 +9,7 @@ from .git import find_git_root, run_git_process
 from .io import (
     locate_cache_root,
     move_into_place,
+    prune_oldest_files,
     write_text_atomically,
 )
 from .models import StrictModel
@@ -38,6 +39,7 @@ __all__ = [
     "measure_phase",
     "move_into_place",
     "normalize_file_key",
+    "prune_oldest_files",
     "read_environment",
     "run_git_process",
     "truncate_text",

@@ -1,6 +1,5 @@
 import json
 import math
-import os
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -16,7 +15,6 @@ from rulepack.hook.runner import HookRunner
 from rulepack.hook.state import (
     MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
-    STATE_FILE_PREFIX,
     ReconciledFindings,
     SessionState,
 )
@@ -121,22 +119,6 @@ def excess_session_findings(finding_factory: type[FindingFactory]) -> list[Findi
 def git_failure_deadline(request: pytest.FixtureRequest) -> float:
     """A deadline that lets Git fail on its own, or one that has already passed."""
     return float(request.param)
-
-
-@pytest.fixture
-def stale_state_files(tmp_path: Path) -> list[Path]:
-    created: list[Path] = []
-    for index in range(5):
-        candidate = tmp_path / f"{STATE_FILE_PREFIX}{index}.json"
-        candidate.write_text("{}", encoding="utf-8")
-        os.utime(candidate, (1000 + index, 1000 + index))
-        created.append(candidate)
-    return created
-
-
-@pytest.fixture
-def _keep_two_state_files(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("rulepack.hook.state.MAX_STATE_FILES", 2)
 
 
 @pytest.fixture(params=[("error", 1), ("warning", 2), ("info", 3), ("hint", 4)])

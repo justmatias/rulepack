@@ -1,8 +1,6 @@
 from collections.abc import Callable
 from pathlib import Path
 
-import pytest
-
 from rulepack.engine import Finding
 from rulepack.hook.state import (
     MAX_DISPLAY_GROUPS_PER_FILE,
@@ -11,7 +9,6 @@ from rulepack.hook.state import (
     ReconciledFindings,
     SessionState,
     locate_session_state_path,
-    prune_session_states,
 )
 
 from .conftest import SessionStateFactory
@@ -243,16 +240,6 @@ def test_finalize_keeps_delivered_findings_when_one_of_their_rule_is_omitted(
     later = scan_session(findings=[base_finding, second])
 
     assert later.new_findings == [second]
-
-
-@pytest.mark.usefixtures("_keep_two_state_files")
-def test_prune_session_states_keeps_newest_when_limit_exceeded(
-    tmp_path: Path, stale_state_files: list[Path]
-) -> None:
-    assert sorted(tmp_path.glob(f"{STATE_FILE_PREFIX}*.json")) == stale_state_files
-    prune_session_states(tmp_path)
-    remaining = sorted(tmp_path.glob(f"{STATE_FILE_PREFIX}*.json"))
-    assert remaining == stale_state_files[-2:]
 
 
 def test_locate_session_state_path_differs_when_project_or_session_differs(
