@@ -137,6 +137,15 @@ def write_local_rule_and_nested_test(repository: Path) -> Path:
     return test_file
 
 
+def write_broken_rule(repository: Path) -> None:
+    """Write an ast-grep rule file that ast-grep cannot parse."""
+    rules = repository / "lint" / "rules"
+    rules.mkdir(parents=True, exist_ok=True)
+    (rules / "broken.yml").write_text(
+        "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
+    )
+
+
 def write_user_rule(
     *,
     user_home: Path,

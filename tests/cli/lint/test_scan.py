@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from rulepack.cli import main
+from tests.cli.helpers import SharedRuleIdCase, unshare_local_rule_id
 from tests.helpers import run_command, run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
@@ -162,6 +163,70 @@ def test_scan_reports_the_ast_grep_error_when_a_rule_is_broken(
 
     assert (exit_code, report["scan"]["ok"]) == (1, False)
     assert any("broken.yml" in line for line in report["scan"]["findings"])
+
+
+def test_lint_reports_scan_failure_when_a_local_rule_shares_an_id(
+    *,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    shared_rule_id_case: SharedRuleIdCase,
+    rule_failure: str,
+) -> None:
+    completed = run_rulepack(
+        "lint",
+        *shared_rule_id_case.lint_arguments,
+        working_directory=shared_rule_id_case.repository,
+    )
+
+    assert completed.returncode == 1
+    assert completed.stdout == ""
+    assert rule_failure in completed.stderr
+    assert "lint: scan FAILED" in completed.stderr
+
+    unshare_local_rule_id(shared_rule_id_case)
+    unshared = run_rulepack(
+        "lint",
+        *shared_rule_id_case.lint_arguments,
+        working_directory=shared_rule_id_case.repository,
+    )
+
+    assert (unshared.returncode, unshared.stdout) == (
+        completed.returncode,
+        completed.stdout,
+    )
+    assert rule_failure in unshared.stderr
+    assert "lint: scan FAILED" in unshared.stderr
+
+
+def test_lint_json_reports_scan_failure_when_a_local_rule_shares_an_id(
+    *,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    shared_rule_id_case: SharedRuleIdCase,
+    rule_failure: str,
+) -> None:
+    completed = run_rulepack(
+        "lint",
+        "--json",
+        *shared_rule_id_case.lint_arguments,
+        working_directory=shared_rule_id_case.repository,
+    )
+
+    assert completed.returncode == 1
+    report = json.loads(completed.stdout)
+    assert not report["scan"]["ok"]
+    assert any(rule_failure in line for line in report["scan"]["findings"])
+
+    unshare_local_rule_id(shared_rule_id_case)
+    unshared = run_rulepack(
+        "lint",
+        "--json",
+        *shared_rule_id_case.lint_arguments,
+        working_directory=shared_rule_id_case.repository,
+    )
+
+    assert (unshared.returncode, unshared.stdout) == (
+        completed.returncode,
+        completed.stdout,
+    )
 
 
 @pytest.mark.usefixtures("_append_new_violation")
