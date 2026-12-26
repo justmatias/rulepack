@@ -13,7 +13,6 @@ from rulepack.sgconfig import (
     ChecksRoot,
     RuleDocument,
     Sgconfig,
-    dump_yaml,
     dump_yaml_all,
     list_rule_yaml,
     load_checks_root,
@@ -53,10 +52,12 @@ class OpenedSgconfig(StrictModel):
 
 
 def render_pack_checks(selection: RuleSelection) -> list[str]:
-    return [
-        dump_yaml(selection.build_pack_check_body(check_id))
+    """One multi-document rule file, or none when no check is selected."""
+    bodies = [
+        selection.build_pack_check_body(check_id)
         for check_id in sorted(selection.selected)
     ]
+    return [dump_yaml_all(bodies)] if bodies else []
 
 
 def find_loaded_local_ids(
