@@ -1,4 +1,3 @@
-import hashlib
 from pathlib import Path
 from typing import Any
 
@@ -29,8 +28,3 @@ def write_target_files(sandbox: Path, *names: str) -> list[str]:
 def list_locations(report: dict[str, Any]) -> list[tuple[str, int]]:
     scan = StepResult.model_validate(report["scan"])
     return sorted((finding.file or "", finding.line) for finding in scan.findings)
-
-
-def sign_payload(payload: bytes) -> bytes:
-    """A catalog cache entry whose hash matches `payload`."""
-    return hashlib.sha256(payload).hexdigest().encode() + b"\n" + payload

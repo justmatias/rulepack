@@ -11,7 +11,7 @@ from rulepack.engine.findings import INVALID_STREAM_MESSAGE
 from rulepack.lint import StepResult
 from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git
 
-from .helpers import sign_payload, write_target_files
+from .helpers import write_target_files
 
 
 @pytest.fixture
@@ -445,10 +445,9 @@ def report_rules_per_mode(
         lambda _entry: None,
         lambda _entry: b"",
         lambda entry: entry[: len(entry) // 2],
-        lambda entry: entry.replace(b"sample-error", b"sample-other"),
-        lambda _entry: sign_payload(b"{}"),
+        lambda _entry: b"{}",
     ],
-    ids=["deleted", "emptied", "truncated", "hash-mismatch", "invalid-model"],
+    ids=["deleted", "emptied", "truncated", "invalid-model"],
 )
 def damage_entry(request: pytest.FixtureRequest) -> Callable[[Path], None]:
     def damage(path: Path) -> None:

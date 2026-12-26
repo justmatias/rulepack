@@ -45,10 +45,7 @@ def locate_catalog_path(*, url: str, commit: str) -> Path:
 
 def read_catalog_entry(path: Path) -> SourceCatalog | None:
     try:
-        digest, _, payload = path.read_bytes().partition(b"\n")
-        if digest != hashlib.sha256(payload).hexdigest().encode():
-            return None
-        return SourceCatalog.model_validate_json(payload)
+        return SourceCatalog.model_validate_json(path.read_bytes())
     except (OSError, ValueError):
         return None
 
@@ -60,9 +57,8 @@ def write_catalog_entry(*, path: Path, catalog: SourceCatalog) -> None:
         # YAML holds values JSON changes, such as non-string keys and NaN.
         if SourceCatalog.model_validate_json(payload) != catalog:
             return
-        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
         path.parent.mkdir(parents=True, exist_ok=True)
-        write_text_atomically(path=path, text=f"{digest}\n{payload}")
+        write_text_atomically(path=path, text=payload)
         prune_oldest_files(
             directory=path.parent, pattern="*.json", keep=MAX_CATALOG_ENTRIES
         )
