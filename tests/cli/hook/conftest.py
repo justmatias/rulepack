@@ -40,6 +40,7 @@ from .install_helpers import (
     FileState,
     InstallCase,
     ScopeCase,
+    ScopePaths,
     make_file_state,
     render,
 )
@@ -763,6 +764,17 @@ def _write_empty_settings(
 @pytest.fixture(params=list(SCOPE_CASES.values()), ids=list(SCOPE_CASES))
 def scope_case(request: pytest.FixtureRequest) -> ScopeCase:
     return request.param
+
+
+@pytest.fixture
+def scope_settings_paths(
+    *, scope_case: ScopeCase, claude_settings_path: Path, user_home: Path
+) -> ScopePaths:
+    """The Claude Code settings the case changes and the other scope's."""
+    user_path = user_home / ".claude" / "settings.json"
+    if "--global" in scope_case.arguments:
+        return ScopePaths(chosen=user_path, other=claude_settings_path)
+    return ScopePaths(chosen=claude_settings_path, other=user_path)
 
 
 @pytest.fixture(

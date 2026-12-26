@@ -14,11 +14,16 @@ from .settings_file import (
     render_settings,
 )
 
-ENTRIES = TypeAdapter(list[dict[str, object]])
+ENTRY_DICTS = TypeAdapter(list[dict[str, object]])
 
 
 class HookRemoval(SettingsChange):
     removed: list[str] = Field(description="Hook commands the change removes.")
+
+
+class Removals(StrictModel):
+    changes: list[HookRemoval] = Field(description="One change per file to rewrite.")
+    kept: list[str] = Field(description="Notes on hooks that must be removed by hand.")
 
 
 class UninstallPlan(StrictModel):
@@ -42,7 +47,7 @@ def strip_entry(entry: dict[str, object]) -> list[dict[str, object]]:
     parsed = HookEntry.model_validate(entry)
     if parsed.hooks is None:
         return [] if is_removable(parsed.shell_command) else [entry]
-    handlers = ENTRIES.validate_python(entry["hooks"])
+    handlers = ENTRY_DICTS.validate_python(entry["hooks"])
     kept = [
         handler
         for handler, model in zip(handlers, parsed.hooks, strict=True)
@@ -57,7 +62,7 @@ def strip_table(table: dict[str, object]) -> dict[str, object]:
     """The event table without rulepack hooks and the events that leaves empty."""
     stripped: dict[str, object] = {}
     for event, value in table.items():
-        entries = ENTRIES.validate_python(value)
+        entries = ENTRY_DICTS.validate_python(value)
         kept = [item for entry in entries for item in strip_entry(entry)]
         if kept or not entries:
             stripped[event] = kept
@@ -82,7 +87,7 @@ def remove_hooks(
 
 def plan_removals(
     *, harness: HarnessSetup, scope: ScopeHooks, project: Path, home: Path
-) -> tuple[list[HookRemoval], list[str]]:
+) -> Removals:
     """The change each file needs, and notes on the hooks left in place."""
     changes: list[HookRemoval] = []
     kept: list[str] = []
@@ -110,7 +115,7 @@ def plan_removals(
                 removed=removed,
             )
         )
-    return changes, kept
+    return Removals(changes=changes, kept=kept)
 
 
 def describe_remaining(
@@ -137,8 +142,8 @@ def plan_uninstall(
         harness=harness, user_scope=user_scope, directory=directory, home=home
     )
     scope, project = scopes.chosen, scopes.project
-    changes, kept = (
-        ([], [])
+    removals = (
+        Removals(changes=[], kept=[])
         if scope.errors
         else plan_removals(harness=harness, scope=scope, project=project, home=home)
     )
@@ -147,8 +152,8 @@ def plan_uninstall(
             format_hook_location(path=path, project=project, home=home)
             for path in scopes.paths
         ],
-        changes=changes,
-        kept=kept,
+        changes=removals.changes,
+        kept=removals.kept,
         warnings=describe_remaining(
             harness=harness, other=scopes.other, project=project, home=home
         ),

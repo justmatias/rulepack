@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from .helpers import make_claude_hooks
-from .install_helpers import ScopeCase, render
+from .install_helpers import ScopeCase, ScopePaths, render
 from .uninstall_helpers import RemovalCase
 
 type RunHook = Callable[..., subprocess.CompletedProcess[str]]
@@ -152,9 +152,16 @@ def test_uninstall_warns_when_the_other_scope_keeps_hooks(
     run_install_claude: RunHook,
     run_uninstall_claude: RunHook,
     scope_case: ScopeCase,
+    scope_settings_paths: ScopePaths,
 ) -> None:
+    chosen_path, other_path = (
+        scope_settings_paths.chosen,
+        scope_settings_paths.other,
+    )
     run_install_claude(*scope_case.other_arguments)
     run_install_claude(*scope_case.arguments)
+    other_before = other_path.read_bytes()
+    assert "rulepack" in chosen_path.read_text(encoding="utf-8")
 
     result = run_uninstall_claude(*scope_case.arguments)
 
@@ -163,6 +170,8 @@ def test_uninstall_warns_when_the_other_scope_keeps_hooks(
         "`rulepack hook stop` is still registered in"
         f" {scope_case.other_path} under Stop" in result.stderr
     )
+    assert "rulepack" not in chosen_path.read_text(encoding="utf-8")
+    assert other_path.read_bytes() == other_before
     again = run_uninstall_claude(*scope_case.other_arguments)
     assert "Removed `rulepack hook post-edit`" in again.stdout
 
