@@ -44,6 +44,7 @@ class UpgradePlan(StrictModel):
 
 class SourceUpgrade(StrictModel):
     name: str = Field(description="Source name.")
+    previous_ref: str = Field(description="Old ref of the source in config.")
     previous: LockEntry | None = Field(description="Old lock entry, if locked.")
     current: LockEntry = Field(description="New lock entry.")
 
@@ -118,7 +119,10 @@ def upgrade_sources(
     lock = resolve_lock(config=plan.config, previous=previous, updates=plan.updates)
     upgrades = [
         SourceUpgrade(
-            name=name, previous=previous.sources.get(name), current=lock.sources[name]
+            name=name,
+            previous_ref=config.values.sources[name].ref,
+            previous=previous.sources.get(name),
+            current=lock.sources[name],
         )
         for name in sorted(plan.updates)
         if previous.sources.get(name) != lock.sources[name]
