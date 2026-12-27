@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.hook.state import SESSION_LOCK_NAME, locate_state_directory
-from tests.helpers import write_user_rule
+from tests.helpers import run_git, write_user_rule
 
 from .helpers import (
     BROKEN_CLAUDE_HOOKS,
@@ -50,6 +50,58 @@ from .uninstall_helpers import REMOVAL_CASES, RemovalCase
 @pytest.fixture
 def _write_conflicting_personal_rule(user_home: Path) -> None:
     write_user_rule(user_home=user_home, rule_id="sample-error")
+
+
+@pytest.fixture
+def nested_sandbox(fresh_repository: Path, sample_repository: Path) -> Path:
+    """A committed lint project in the svc/ folder of a git repository."""
+    project = fresh_repository / "svc"
+    shutil.copytree(
+        sample_repository, project, ignore=shutil.ignore_patterns("__pycache__")
+    )
+    for name in ("edited.py", "old_name.py", "removed.py"):
+        (project / name).write_text("a = 1\nb = 2\nc = 3\nd = 4\n", encoding="utf-8")
+    run_git(fresh_repository, "add", "--all")
+    run_git(fresh_repository, "commit", "--quiet", "-m", "add service")
+    return project
+
+
+@pytest.fixture
+def change_nested_sandbox(
+    nested_sandbox: Path, bare_except_source: str
+) -> Callable[[], None]:
+    """Break a rule in each kind of uncommitted file, and outside the project."""
+
+    def change() -> None:
+        (nested_sandbox / "edited.py").write_text(bare_except_source, encoding="utf-8")
+        (nested_sandbox / "staged.py").write_text(bare_except_source, encoding="utf-8")
+        run_git(nested_sandbox, "add", "staged.py")
+        run_git(nested_sandbox, "mv", "old_name.py", "renamed.py")
+        with (nested_sandbox / "renamed.py").open("a", encoding="utf-8") as stream:
+            stream.write(bare_except_source)
+        run_git(nested_sandbox, "add", "renamed.py")
+        (nested_sandbox / "untracked.py").write_text(
+            bare_except_source, encoding="utf-8"
+        )
+        (nested_sandbox / "removed.py").unlink()
+        (nested_sandbox.parent / "outside.py").write_text(
+            bare_except_source, encoding="utf-8"
+        )
+
+    return change
+
+
+@pytest.fixture
+def unborn_sandbox(tmp_path: Path, sample_repository: Path) -> Path:
+    """A lint project in a git repository with no commit yet."""
+    project = tmp_path / "unborn"
+    shutil.copytree(
+        sample_repository,
+        project,
+        ignore=shutil.ignore_patterns("__pycache__", "invalid"),
+    )
+    run_git(project, "init", "--quiet")
+    return project
 
 
 @pytest.fixture(params=["post-edit", "stop"])
@@ -209,7 +261,7 @@ def two_finding_target(lint_sandbox: Path, bare_except_source: str) -> Path:
 @pytest.fixture
 def many_violating_files_patch(lint_sandbox: Path, bare_except_source: str) -> str:
     """A patch whose findings exceed the report budget."""
-    names = [f"mod_{index:02d}.py" for index in range(12)]
+    names = [f"mod_{index:02d}.py" for index in range(40)]
     for name in names:
         (lint_sandbox / name).write_text(bare_except_source, encoding="utf-8")
     return "\n".join([

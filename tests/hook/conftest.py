@@ -1,6 +1,5 @@
 import json
 import math
-import os
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -16,7 +15,6 @@ from rulepack.hook.runner import HookRunner
 from rulepack.hook.state import (
     MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
-    STATE_FILE_PREFIX,
     ReconciledFindings,
     SessionState,
 )
@@ -123,22 +121,6 @@ def git_failure_deadline(request: pytest.FixtureRequest) -> float:
     return float(request.param)
 
 
-@pytest.fixture
-def stale_state_files(tmp_path: Path) -> list[Path]:
-    created: list[Path] = []
-    for index in range(5):
-        candidate = tmp_path / f"{STATE_FILE_PREFIX}{index}.json"
-        candidate.write_text("{}", encoding="utf-8")
-        os.utime(candidate, (1000 + index, 1000 + index))
-        created.append(candidate)
-    return created
-
-
-@pytest.fixture
-def _keep_two_state_files(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("rulepack.hook.state.MAX_STATE_FILES", 2)
-
-
 @pytest.fixture(params=[("error", 1), ("warning", 2), ("info", 3), ("hint", 4)])
 def severity_threshold_case(request: pytest.FixtureRequest) -> tuple[Severity, int]:
     return request.param
@@ -169,25 +151,6 @@ def _freeze_deadline_clock(
         "rulepack.hook.runner.apply_deadline",
         partial(apply_deadline, clock=lambda: frozen_hook_runner.started),
     )
-
-
-@pytest.fixture
-def linked_settings(tmp_path: Path) -> Path:
-    return tmp_path / "settings.json"
-
-
-@pytest.fixture
-def settings_target(tmp_path: Path) -> Path:
-    return tmp_path / "dotfiles.json"
-
-
-@pytest.fixture
-def _link_settings_file(linked_settings: Path, settings_target: Path) -> None:
-    settings_target.write_text("{}", encoding="utf-8")
-    try:
-        linked_settings.symlink_to(settings_target)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
 
 
 @pytest.fixture(params=list(LAYOUT_CASES.values()), ids=list(LAYOUT_CASES))

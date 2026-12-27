@@ -2,6 +2,129 @@
 
 <!-- version list -->
 
+## v0.58.3 (2026-12-27)
+
+### Chores
+
+- **config**: Autoupdate pre-commit hooks ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+- **config**: Autoupdate pre-commit hooks ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- **packs**: Upgrade mstack to v11.0.0 ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- **packs**: Upgrade rule sources ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+- **packs**: Upgrade rule sources ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+### Performance Improvements
+
+- Speed up lint and agent hooks ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+- **hook**: Print each rule message once per report
+  ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+- **hook**: Probe git once and skip clean trees in hook stop
+  ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+- **hook**: Skip pack loading when hook stop has nothing to scan
+  ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+- **packs**: Cache the checks read from a locked commit
+  ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+- **rules**: Write selected pack checks into one rule file
+  ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+### Refactoring
+
+- **lint**: Keep the git diff probe for uncommitted files
+  ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+- **packs**: Drop digest header from catalog cache entries
+  ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+- **packs**: Drop redundant comments and docstrings
+  ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+### Testing
+
+- Keep three merged tests in their readable form
+  ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- Merge repeated cases and drop redundant tests
+  ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- Name the contract in two merged tests ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- Remove tests that other tests already cover
+  ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- **cli**: Parametrize the init, personal-rules and short-help pairs
+  ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- **config**: Merge the unknown key cases ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- **config**: Parametrize the unknown-key cases
+  ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- **engine**: Parametrize the inspection outcomes
+  ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- **engine**: Reuse the batched scan fixture
+  ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- **hook**: Assert one explained line across two projects
+  ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+- **hook**: Drop a stop assertion that cannot fail
+  ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+- **hook**: Parametrize the scan-filter and post-edit attribution cases
+  ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- **packs**: Merge upgrade no-op and valid source cases
+  ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- **packs**: Parametrize the locked-ref and valid-layout cases
+  ([#765](https://github.com/justmatias/rulepack/pull/765),
+  [`7b4019e`](https://github.com/justmatias/rulepack/commit/7b4019ea76b8440480a4e6699009ed89b32516ca))
+
+- **packs**: Share the catalog directory fixture
+  ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+- **rules**: Name the two-check fixture for what it writes
+  ([#764](https://github.com/justmatias/rulepack/pull/764),
+  [`a62c372`](https://github.com/justmatias/rulepack/commit/a62c3729915a19e503ae44c6bef1c58d72c90306))
+
+
 ## v0.58.2 (2026-12-26)
 
 ### Bug Fixes

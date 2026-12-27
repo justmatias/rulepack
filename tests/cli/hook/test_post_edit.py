@@ -239,7 +239,7 @@ def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
 
     assert result.returncode == 2
     assert "first.py:3 sample-error:" in result.stderr
-    assert "renamed file.py:3 sample-error:" in result.stderr
+    assert "renamed file.py:3 sample-error" in result.stderr
     assert "context.py" not in result.stderr
 
 
@@ -351,7 +351,7 @@ def test_post_edit_reports_omitted_findings_when_the_next_edit_runs(
     second = report_files()
 
     assert first
-    assert len(first) < 12
+    assert len(first) < 40
     assert second
     assert first.isdisjoint(second)
 
@@ -387,7 +387,7 @@ def test_post_edit_groups_by_project_when_patch_edits_multiple_projects(
 
     assert result.returncode == 2
     assert [
-        line.partition(" sample-error:")[0] for line in result.stderr.splitlines()
+        line.partition(" sample-error")[0] for line in result.stderr.splitlines()
     ] == ["app.py:3", "sub/app.py:3"]
 
 
@@ -400,7 +400,8 @@ def test_post_edit_reports_findings_when_second_project_is_clean(
     result = run_two_project_patch()
 
     assert result.returncode == 2
-    assert result.stderr.count("target.py:1 sample-warning:") == 2
+    assert result.stderr.count("target.py:1 sample-warning") == 2
+    assert result.stderr.count("target.py:1 sample-warning:") == 1
     assert "rulepack hook:" not in result.stderr
 
 
@@ -412,7 +413,8 @@ def test_post_edit_reports_completed_project_once_when_second_project_fails(
 ) -> None:
     first = run_two_project_patch(failing=True)
     assert first.returncode == 2
-    assert first.stderr.count("target.py:1 sample-warning:") == 2
+    assert first.stderr.count("target.py:1 sample-warning") == 2
+    assert first.stderr.count("target.py:1 sample-warning:") == 1
     assert "scan incomplete" in first.stderr
 
     repeated = run_two_project_patch(failing=True)

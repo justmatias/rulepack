@@ -203,3 +203,14 @@ def test_lint_changed_reports_earlier_branch_commit_when_hooks_omit_it(
     assert result.returncode == 1
     assert "earlier.py" in result.stdout
     assert "current.py" in result.stdout
+
+
+def test_lint_changed_fails_when_a_pack_is_unlocked_and_the_tree_is_clean(
+    consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    assert run_git(consumer, "status", "--porcelain") == ""
+
+    result = run_rulepack("lint", "--changed", working_directory=consumer)
+
+    assert result.returncode == 2
+    assert "source 'team' is not in the lock" in result.stderr

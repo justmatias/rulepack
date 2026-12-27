@@ -9,7 +9,8 @@ import pytest
 from tests.helpers import INVERTED_SAMPLE_ERROR_TEST
 
 
-def test_source_lint_passes_when_every_check_is_listed(
+@pytest.mark.usefixtures("_keep_source_valid")
+def test_source_lint_passes_when_the_source_is_valid(
     lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
 ) -> None:
     exit_code, result = lint_source_packs()
@@ -26,15 +27,6 @@ def test_source_lint_fails_naming_the_check_when_a_listed_check_has_no_file(
     assert (exit_code, result["ok"]) == (1, False)
     assert "pack 'source/core' is missing" in result["findings"][0]
     assert "typo-check" in result["findings"][0]
-
-
-@pytest.mark.usefixtures("_rename_check_file")
-def test_source_lint_passes_when_the_file_name_differs_from_the_check_id(
-    lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
-) -> None:
-    exit_code, result = lint_source_packs()
-
-    assert (exit_code, result["findings"]) == (0, [])
 
 
 @pytest.mark.usefixtures("_add_unlisted_check")
@@ -83,24 +75,6 @@ def test_source_lint_fails_naming_the_side_when_one_side_is_missing(
         1,
         ["check 'sample-error' has no invalid example in the rule tests"],
     )
-
-
-@pytest.mark.usefixtures("_split_examples_across_nested_files")
-def test_source_lint_passes_when_examples_are_split_across_nested_files(
-    lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
-) -> None:
-    exit_code, result = lint_source_packs()
-
-    assert (exit_code, result["findings"]) == (0, [])
-
-
-@pytest.mark.usefixtures("_mark_unlisted_check_private")
-def test_source_lint_passes_when_only_a_private_check_has_no_tests(
-    lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
-) -> None:
-    exit_code, result = lint_source_packs()
-
-    assert (exit_code, result["findings"]) == (0, [])
 
 
 @pytest.mark.usefixtures("_link_rule_test_outside")

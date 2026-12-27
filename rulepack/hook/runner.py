@@ -130,6 +130,8 @@ class HookRunner(StrictModel):
                 if files is None
                 else ScanSelection(files=files)
             )
+            if selection.files == []:
+                return ProjectScan(project=project, scan=StepResult(ok=True))
             run = LintRun(config=config, selection=selection, json_output=True)
             result = run_lint_scan(run, user_rules=find_user_rules())
             scan = result.step

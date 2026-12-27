@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.packs import PackCheck
+from tests.helpers import write_source
 
 from .helpers import build_rule_document
 
@@ -69,6 +70,26 @@ def personal_rule_precedence(
 ) -> tuple[set[str], list[str], list[list[str]]]:
     """Loaded project IDs, disabled pack IDs, and the personal rule IDs that run."""
     return request.param
+
+
+@pytest.fixture
+def _write_two_unsorted_pack_checks(source_work: Path) -> None:
+    write_source(
+        root=source_work, packs={"python-core": ["sample-warning", "sample-error"]}
+    )
+
+
+@pytest.fixture
+def _append_severity_override(path_consumer: Path) -> None:
+    with (path_consumer / ".rulepack.toml").open("a", encoding="utf-8") as config:
+        config.write('\n[pack_overrides.severity]\nsample-error = "info"\n')
+
+
+@pytest.fixture
+def _append_disabled_pack_check(path_consumer: Path) -> None:
+    """Disable the only check the pack selects."""
+    with (path_consumer / ".rulepack.toml").open("a", encoding="utf-8") as config:
+        config.write('\n[pack_overrides]\ndisable = ["sample-error"]\n')
 
 
 @pytest.fixture

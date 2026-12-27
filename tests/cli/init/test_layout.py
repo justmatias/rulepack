@@ -4,32 +4,30 @@ import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from .helpers import read_tree
 
 
-def test_init_writes_only_an_empty_config_when_local_checks_is_not_given(
-    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
+@pytest.mark.parametrize(
+    ("arguments", "extra_layout"),
+    [
+        pytest.param([], [], id="no-local-checks"),
+        pytest.param(["--local-checks"], ["lint/rules/.gitkeep"], id="local-checks"),
+    ],
+)
+def test_init_writes_an_empty_config_when_run_with_or_without_local_checks(
+    *,
+    run_init: Callable[..., subprocess.CompletedProcess[str]],
+    git_repository: Path,
+    arguments: list[str],
+    extra_layout: list[str],
 ) -> None:
     assert not read_tree(git_repository)
-    completed = run_init()
+    completed = run_init(*arguments)
 
     assert completed.returncode == 0, completed.stderr
-    assert list(read_tree(git_repository)) == [".rulepack.toml"]
-    assert not tomllib.loads((git_repository / ".rulepack.toml").read_text())
-
-
-def test_init_creates_the_lint_rules_folder_and_an_empty_config_when_local_checks_is_given(
-    run_init: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
-) -> None:
-    assert not read_tree(git_repository)
-
-    completed = run_init("--local-checks")
-
-    assert completed.returncode == 0, completed.stderr
-    assert sorted(read_tree(git_repository)) == [
-        ".rulepack.toml",
-        "lint/rules/.gitkeep",
-    ]
+    assert sorted(read_tree(git_repository)) == [".rulepack.toml", *extra_layout]
     assert not tomllib.loads((git_repository / ".rulepack.toml").read_text())
 
 

@@ -1,3 +1,5 @@
+import pytest
+
 from rulepack.config import Severity
 from rulepack.hook.policy import filter_scan_result
 from rulepack.lint import StepResult
@@ -23,43 +25,33 @@ def test_filter_keeps_unclassified_and_matching_findings_when_severities_are_mix
     assert result == StepResult(ok=False, findings=unclassified + ranked[:visible])
 
 
-def test_filter_scan_result_returns_unchanged_when_scan_is_clean() -> None:
-    scan = StepResult(ok=True)
-
-    assert filter_scan_result(scan, min_severity="error") == scan
-
-
-def test_filter_scan_result_preserves_messages_when_engine_errors() -> None:
-    scan = StepResult(ok=False, messages=["error: broken rule"])
-
-    assert filter_scan_result(scan, min_severity="error") == scan
-
-
-def test_filter_scan_result_passes_when_all_findings_are_filtered_out(
+@pytest.mark.parametrize(
+    ("ok", "messages", "severities", "expected_ok"),
+    [
+        pytest.param(True, [], [], True, id="scan-is-clean"),
+        pytest.param(
+            False, ["error: broken rule"], [], False, id="engine-errors-are-kept"
+        ),
+        pytest.param(False, [], ["warning", "hint"], True, id="findings-filtered-out"),
+        pytest.param(
+            False, ["engine error"], ["hint"], False, id="messages-kept-with-filtering"
+        ),
+    ],
+)
+def test_filter_fails_only_on_messages_when_no_finding_meets_the_threshold(
+    *,
     finding_factory: type[FindingFactory],
+    ok: bool,
+    messages: list[str],
+    severities: list[str],
+    expected_ok: bool,
 ) -> None:
     scan = StepResult(
-        ok=False,
-        findings=[
-            finding_factory.build(severity="warning"),
-            finding_factory.build(severity="hint"),
-        ],
+        ok=ok,
+        messages=messages,
+        findings=[finding_factory.build(severity=s) for s in severities],
     )
 
-    result = filter_scan_result(scan, min_severity="error")
-
-    assert result == StepResult(ok=True, findings=[])
-
-
-def test_filter_scan_result_keeps_messages_when_findings_are_filtered_out(
-    finding_factory: type[FindingFactory],
-) -> None:
-    scan = StepResult(
-        ok=False,
-        messages=["engine error"],
-        findings=[finding_factory.build(severity="hint")],
+    assert filter_scan_result(scan, min_severity="error") == StepResult(
+        ok=expected_ok, messages=messages, findings=[]
     )
-
-    result = filter_scan_result(scan, min_severity="error")
-
-    assert result == StepResult(ok=False, messages=["engine error"], findings=[])

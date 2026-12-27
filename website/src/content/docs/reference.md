@@ -136,6 +136,8 @@ Rulepack finds the source's ast-grep config the same way, in the `lint/` folder 
 
 **The cache.** Locked commits are extracted to `$XDG_CACHE_HOME/rulepack/sources/` (default `~/.cache/rulepack/sources/`), one folder per source URL and commit. A fetch writes to a temporary folder and renames it into place, so an interrupted or parallel fetch, such as from pre-commit hooks running at once, leaves nothing partial. `rulepack lint` needs no network once the locked commit is cached. Network git calls time out after 60 seconds by default; set `RULEPACK_GIT_TIMEOUT` to override the limit in seconds. git's own credentials cover private sources.
 
+The checks read from a locked commit are also cached, in `$XDG_CACHE_HOME/rulepack/catalogs/`, one file per source URL, commit and rulepack version, keeping the 32 most recently used. A missing or damaged file is rebuilt, a cache that cannot be written is skipped, and path sources are always read again. You can delete the folder at any time.
+
 ### Upgrading sources
 
 What `rulepack packs upgrade` does depends on the source's `ref`:
@@ -209,7 +211,7 @@ The exit code is 0 on success, including when there is nothing to remove. It is 
 
 ### `rulepack hook post-edit` and `rulepack hook stop`
 
-`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex, Cursor or Antigravity hook payload on stdin. Post-edit scans the edited files. Stop scans the files that differ from `HEAD`, including untracked ones; before the first commit it scans the staged and untracked files.
+`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex, Cursor or Antigravity hook payload on stdin. Post-edit scans the edited files. Stop scans the files that differ from `HEAD`, including untracked ones; before the first commit it scans the staged and untracked files. When there is nothing to scan, stop returns without loading packs, so it does not report a broken or unlocked pack.
 
 For [Antigravity](/quick-starts/agent-hooks/#antigravity-agentshooksjson), configure `.agents/hooks.json` with a grouped `PostToolUse` matcher for `write_file` and `edit_file` and a flat `Stop` handler. Both exit 0. Post-edit returns the original `result` plus findings in `overwriteResult` on stdout, skipping failed edits and payloads without a result. Stop returns `decision` set to `continue` and a bounded `reason` only for new findings outside a continuation. Scan failures never request a retry.
 

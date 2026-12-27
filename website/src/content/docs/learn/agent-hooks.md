@@ -16,7 +16,7 @@ An **agent hook** runs rulepack inside a coding agent's lifecycle so the agent f
 
 Engine errors and findings with unrecognized severities are always reported. Pass `--min-severity hint` to include `info` and `hint` findings.
 
-Each finding is one line, `path:line rule: message`, after any engine errors and ordered by severity, path and line. The report is bounded to 600 characters for `post-edit` and 1600 characters for `stop`. It stops at the first line that does not fit and ends with how many lines it left out and the exact `rulepack lint --json` command that retrieves full details.
+Each finding is one line, `path:line rule: message`, after any engine errors and ordered by severity, path and line. A report prints each rule and message once: later findings with the same rule and message print as `path:line rule`. The report is bounded to 600 characters for `post-edit` and 1600 characters for `stop`. It stops at the first line that does not fit and ends with how many lines it left out and the exact `rulepack lint --json` command that retrieves full details.
 
 ## Session attribution
 
