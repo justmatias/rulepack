@@ -38,24 +38,23 @@ def test_root_writes_usage_errors_to_stderr_when_command_is_invalid(
     assert detail in captured.err
 
 
-def test_root_lists_commands_when_short_help_is_requested(
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [
+        pytest.param(["-h"], ["Commands:"], id="root"),
+        pytest.param(["hook", "-h"], ["post-edit", "stop"], id="hook"),
+    ],
+)
+def test_lists_subcommands_when_short_help_is_requested(
+    *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    arguments: list[str],
+    expected: list[str],
 ) -> None:
-    completed = run_rulepack("-h")
+    completed = run_rulepack(*arguments)
 
     assert completed.returncode == 0, completed.stderr
-    assert "Commands:" in completed.stdout
-    assert completed.stderr == ""
-
-
-def test_hook_lists_events_when_short_help_is_requested(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    completed = run_rulepack("hook", "-h")
-
-    assert completed.returncode == 0, completed.stderr
-    assert "post-edit" in completed.stdout
-    assert "stop" in completed.stdout
+    assert all(text in completed.stdout for text in expected)
     assert completed.stderr == ""
 
 
