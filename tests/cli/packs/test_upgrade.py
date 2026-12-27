@@ -29,15 +29,23 @@ def test_upgrade_moves_branch_pin_when_remote_has_newer_commit(
     assert read_pin(consumer)["commit"] == newest
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(([], "main"), id="latest-commit"),
+        pytest.param((["v2.0.0", "v1.9.0"], "v2.0.0"), id="only-older-versions"),
+        pytest.param((["release-1", "v2.0.0"], "release-1"), id="not-a-version-tag"),
+    ],
+)
 def test_upgrade_changes_nothing_when_the_locked_ref_cannot_move(
     *,
-    immovable_ref: tuple[list[str], str],
-    publish_tag: Callable[[str], str],
     lock_at_ref: Callable[[str], None],
+    publish_tag: Callable[[str], str],
     read_project_files: Callable[[], list[bytes]],
     upgrade: Callable[..., subprocess.CompletedProcess[str]],
+    case: tuple[list[str], str],
 ) -> None:
-    tags, ref = immovable_ref
+    tags, ref = case
     for tag in tags:
         publish_tag(tag)
     lock_at_ref(ref)
