@@ -51,7 +51,6 @@ def read_catalog_entry(path: Path) -> SourceCatalog | None:
 
 
 def write_catalog_entry(*, path: Path, catalog: SourceCatalog) -> None:
-    """Store `catalog`, unless JSON would change it or the cache cannot be written."""
     with contextlib.suppress(OSError, ValueError):
         payload = catalog.model_dump_json(exclude_unset=True)
         # YAML holds values JSON changes, such as non-string keys and NaN.

@@ -14,7 +14,6 @@ def pending(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def aged_files(tmp_path: Path) -> list[Path]:
-    """Five files, oldest first."""
     created: list[Path] = []
     for index in range(5):
         candidate = tmp_path / f"entry-{index}.json"

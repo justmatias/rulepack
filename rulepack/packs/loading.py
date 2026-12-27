@@ -45,7 +45,6 @@ def build_selected_packs(config: ResolvedConfig, lock: Lock | None) -> list[Pack
     for source, references in by_source.items():
         source_settings = config.values.sources[source]
         resolved = resolve_source(name=source, source=source_settings, lock=pins)
-        # A path source has no commit: its files change in place.
         catalog = (
             load_cached_source_catalog(
                 root=resolved.root, url=source_settings.git, commit=resolved.commit

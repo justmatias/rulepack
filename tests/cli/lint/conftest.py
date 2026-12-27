@@ -474,7 +474,6 @@ def shared_check_file(locked_consumer: Path) -> Path:
 
 @pytest.fixture
 def _write_shared_check(locked_consumer: Path, shared_check_file: Path) -> None:
-    """A repo check outside lint/ that never matches, under its own ID."""
     (locked_consumer / "lint").mkdir()
     (locked_consumer / "lint" / "sgconfig.yml").write_text(
         "ruleDirs: [../shared]\n", encoding="utf-8"

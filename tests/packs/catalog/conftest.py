@@ -21,7 +21,6 @@ def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
 
 @pytest.fixture
 def load_cached_source(source_work: Path) -> Callable[..., SourceCatalog]:
-    """Load `source_work` as a git source pinned to `commit`."""
     return partial(
         load_cached_source_catalog,
         root=source_work,
