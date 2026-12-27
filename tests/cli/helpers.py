@@ -9,6 +9,22 @@ def write_broken_rule(repository: Path) -> None:
     )
 
 
+def unshare_local_rule_id(repository: Path) -> None:
+    """Give the repo rule that shares the sample-error ID a unique ID."""
+    rules = sorted((repository / "lint" / "rules").glob("*.yml"))
+    shared = [
+        rule
+        for rule in rules
+        if "id: sample-error\n" in rule.read_text(encoding="utf-8")
+    ]
+    assert len(shared) == 1, [rule.name for rule in shared]
+    rule = shared[0]
+    before = rule.read_text(encoding="utf-8")
+    after = before.replace("id: sample-error", "id: local-only", 1)
+    assert after != before
+    rule.write_text(after, encoding="utf-8")
+
+
 def assert_operational_error(
     result: subprocess.CompletedProcess[str], detail: str
 ) -> None:

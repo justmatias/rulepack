@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from rulepack.cli import main
+from tests.cli.helpers import unshare_local_rule_id
 from tests.helpers import run_command, run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
@@ -185,3 +186,58 @@ def test_scan_reports_the_ast_grep_error_when_a_local_rule_shares_its_id(
 
     assert (exit_code, report["scan"]["ok"]) == (1, False)
     assert any(ast_grep_error in line for line in report["scan"]["findings"])
+
+
+@pytest.mark.usefixtures("_write_uncommitted_file", "_cause_ast_grep_error")
+def test_lint_reports_the_ast_grep_error_when_a_local_rule_shares_its_id(
+    *,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    shared_id_repository: Path,
+    ast_grep_error: str,
+) -> None:
+    shared = run_rulepack(
+        "lint", "--personal-rules", working_directory=shared_id_repository
+    )
+
+    assert (shared.returncode, shared.stdout) == (1, "")
+    assert ast_grep_error in shared.stderr
+    assert "lint: scan FAILED" in shared.stderr
+
+    unshare_local_rule_id(shared_id_repository)
+    unshared = run_rulepack(
+        "lint", "--personal-rules", working_directory=shared_id_repository
+    )
+
+    assert (unshared.returncode, unshared.stdout) == (
+        shared.returncode,
+        shared.stdout,
+    )
+    assert ast_grep_error in unshared.stderr
+    assert "lint: scan FAILED" in unshared.stderr
+
+
+@pytest.mark.usefixtures("_write_uncommitted_file", "_cause_ast_grep_error")
+def test_lint_json_reports_the_ast_grep_error_when_a_local_rule_shares_its_id(
+    *,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    shared_id_repository: Path,
+    ast_grep_error: str,
+) -> None:
+    shared = run_rulepack(
+        "lint", "--json", "--personal-rules", working_directory=shared_id_repository
+    )
+
+    assert shared.returncode == 1
+    report = json.loads(shared.stdout)
+    assert not report["scan"]["ok"]
+    assert any(ast_grep_error in line for line in report["scan"]["findings"])
+
+    unshare_local_rule_id(shared_id_repository)
+    unshared = run_rulepack(
+        "lint", "--json", "--personal-rules", working_directory=shared_id_repository
+    )
+
+    assert (unshared.returncode, unshared.stdout) == (
+        shared.returncode,
+        shared.stdout,
+    )

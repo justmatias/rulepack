@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from tests.cli.helpers import unshare_local_rule_id
 from tests.helpers import run_command
 
 
@@ -355,9 +356,16 @@ def test_config_fails_on_the_ast_grep_error_when_a_local_rule_shares_its_id(
     shared_id_repository: Path,
     ast_grep_error: str,
 ) -> None:
-    completed = run_rulepack(
-        "config", "--rules", working_directory=shared_id_repository
-    )
+    shared = run_rulepack("config", "--rules", working_directory=shared_id_repository)
 
-    assert (completed.returncode, completed.stdout) == (2, "")
-    assert ast_grep_error in completed.stderr
+    assert (shared.returncode, shared.stdout) == (2, "")
+    assert ast_grep_error in shared.stderr
+
+    unshare_local_rule_id(shared_id_repository)
+    unshared = run_rulepack("config", "--rules", working_directory=shared_id_repository)
+
+    assert (unshared.returncode, unshared.stdout, unshared.stderr) == (
+        shared.returncode,
+        shared.stdout,
+        shared.stderr,
+    )
