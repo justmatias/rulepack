@@ -29,13 +29,23 @@ def test_pyproject_table_is_ignored_when_no_rulepack_toml(
     assert resolve_config(start=git_repository).file is None
 
 
+@pytest.mark.parametrize(
+    ("config_text", "unknown_field"),
+    [
+        pytest.param('rule_dir = "rules"\n', "rule_dir", id="top-level"),
+        pytest.param(
+            '[scan]\nexcludes = ["generated/**"]\n', "scan.excludes", id="nested"
+        ),
+        pytest.param("bogus = 1\n", "bogus", id="bogus"),
+    ],
+)
 def test_config_error_names_the_file_and_field_when_a_key_is_unknown(
     *,
-    unknown_key_case: tuple[str, str],
     git_repository: Path,
     write_config: Callable[..., Path],
+    config_text: str,
+    unknown_field: str,
 ) -> None:
-    config_text, unknown_field = unknown_key_case
     config_file = write_config(config_text)
 
     with pytest.raises(ConfigError) as error_info:

@@ -23,20 +23,6 @@ def property_write_config(property_git_repository: Path) -> Callable[[str], Path
 
 @pytest.fixture(
     params=[
-        pytest.param(('rule_dir = "rules"\n', "rule_dir"), id="top-level"),
-        pytest.param(
-            ('[scan]\nexcludes = ["generated/**"]\n', "scan.excludes"), id="nested"
-        ),
-        pytest.param(("bogus = 1\n", "bogus"), id="bogus"),
-    ]
-)
-def unknown_key_case(request: pytest.FixtureRequest) -> tuple[str, str]:
-    """A config with an unknown key and the field name the error must report."""
-    return request.param
-
-
-@pytest.fixture(
-    params=[
         'git = "https://example.invalid/team.git"\nref = "main"\npath = "team"\n',
         "",
         'git = "--no-such-flag-probe"\nref = "main"\n',
