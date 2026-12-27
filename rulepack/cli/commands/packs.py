@@ -58,9 +58,9 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
 def render_pin_heading(change: SourceUpgrade) -> str:
     old_label = change.previous.commit if change.previous else "(unlocked)"
     new_label = change.current.commit
-    old_ref = change.previous.ref if change.previous else change.previous_ref
-    if old_ref != change.current.ref:
-        old_label = f"{old_ref} ({old_label})" if change.previous else f"{old_ref} (unlocked)"
+    if change.previous_ref != change.current.ref:
+        old_commit = change.previous.commit if change.previous else "unlocked"
+        old_label = f"{change.previous_ref} ({old_commit})"
         new_label = f"{change.current.ref} ({new_label})"
     return f"{change.name}: {old_label} -> {new_label}"
 
