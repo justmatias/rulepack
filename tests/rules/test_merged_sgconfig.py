@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+import yaml
 
 from rulepack import sgconfig
 from rulepack.config import resolve_config
@@ -26,6 +27,34 @@ def test_open_lint_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_
 
     assert reads[project_rule] == 1
     assert set(reads.values()) == {1}
+
+
+@pytest.mark.usefixtures("_write_two_unsorted_pack_checks", "_append_severity_override")
+def test_open_lint_sgconfig_writes_one_sorted_rule_file_when_two_checks_are_selected(
+    path_consumer: Path,
+) -> None:
+    config = resolve_config(start=path_consumer)
+
+    with open_lint_sgconfig(config=config) as opened:
+        assert opened.path is not None
+        [rule_file] = (opened.path.parent / "rules").iterdir()
+        rules = list(yaml.safe_load_all(rule_file.read_text(encoding="utf-8")))
+
+    assert [(rule["id"], rule["severity"]) for rule in rules] == [
+        ("sample-error", "info"),
+        ("sample-warning", "warning"),
+    ]
+
+
+@pytest.mark.usefixtures("_append_disabled_pack_check")
+def test_open_lint_sgconfig_leaves_the_rule_folder_empty_when_no_check_is_selected(
+    path_consumer: Path,
+) -> None:
+    config = resolve_config(start=path_consumer)
+
+    with open_lint_sgconfig(config=config) as opened:
+        assert opened.path is not None
+        assert not list((opened.path.parent / "rules").iterdir())
 
 
 def test_open_lint_sgconfig_reuses_the_repo_sgconfig_when_nothing_is_combined(
