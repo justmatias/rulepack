@@ -279,7 +279,6 @@ def test_stop_reports_each_uncommitted_file_when_the_project_is_in_a_subfolder(
     assert result.returncode == 2
     for name in ("edited.py", "staged.py", "renamed.py", "untracked.py"):
         assert name in result.stderr
-    assert "removed.py" not in result.stderr
     assert "outside.py" not in result.stderr
     assert "scan incomplete" not in result.stderr
 

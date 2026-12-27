@@ -211,7 +211,7 @@ The exit code is 0 on success, including when there is nothing to remove. It is 
 
 ### `rulepack hook post-edit` and `rulepack hook stop`
 
-`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex, Cursor or Antigravity hook payload on stdin. Post-edit scans the edited files. Stop scans the files that differ from `HEAD`, including untracked ones; before the first commit it scans the staged and untracked files. When there is nothing to scan, stop returns without loading packs.
+`rulepack hook post-edit` and `rulepack hook stop` read a Claude Code, Codex, Cursor or Antigravity hook payload on stdin. Post-edit scans the edited files. Stop scans the files that differ from `HEAD`, including untracked ones; before the first commit it scans the staged and untracked files. When there is nothing to scan, stop returns without loading packs, so it does not report a broken or unlocked pack.
 
 For [Antigravity](/quick-starts/agent-hooks/#antigravity-agentshooksjson), configure `.agents/hooks.json` with a grouped `PostToolUse` matcher for `write_file` and `edit_file` and a flat `Stop` handler. Both exit 0. Post-edit returns the original `result` plus findings in `overwriteResult` on stdout, skipping failed edits and payloads without a result. Stop returns `decision` set to `continue` and a bounded `reason` only for new findings outside a continuation. Scan failures never request a retry.
 
