@@ -219,17 +219,12 @@ def test_upgrade_reports_ref_move_when_source_has_no_pin(
     consumer: Path,
     lock_file: Path,
     publish_tag: Callable[[str], str],
+    set_ref: Callable[[str], None],
     upgrade: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
     publish_tag("v1.0.0")
     newest = publish_tag("v2.0.0")
-    config_file = consumer / ".rulepack.toml"
-    config_file.write_text(
-        config_file.read_text(encoding="utf-8").replace(
-            'ref = "main"', 'ref = "v1.0.0"'
-        ),
-        encoding="utf-8",
-    )
+    set_ref("v1.0.0")
     assert not lock_file.exists()
 
     completed = upgrade()
@@ -237,7 +232,6 @@ def test_upgrade_reports_ref_move_when_source_has_no_pin(
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout == f"- team: v1.0.0 (unlocked) -> v2.0.0 ({newest})\n"
     assert read_pin(consumer)["ref"] == "v2.0.0"
-    assert 'ref = "v2.0.0"' in config_file.read_text(encoding="utf-8")
 
 
 def test_upgrade_saves_nothing_when_the_new_commit_cannot_build_a_selected_pack(

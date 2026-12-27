@@ -38,12 +38,10 @@ def publish_tag(
 
 
 @pytest.fixture
-def lock_at_ref(
-    consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> Callable[[str], None]:
-    """Point the consumer's source at a ref and lock it."""
+def set_ref(consumer: Path) -> Callable[[str], None]:
+    """Point the consumer's source at a ref without locking it."""
 
-    def lock(ref: str) -> None:
+    def replace_ref(ref: str) -> None:
         config = consumer / ".rulepack.toml"
         config.write_text(
             config.read_text(encoding="utf-8").replace(
@@ -51,6 +49,21 @@ def lock_at_ref(
             ),
             encoding="utf-8",
         )
+
+    return replace_ref
+
+
+@pytest.fixture
+def lock_at_ref(
+    *,
+    consumer: Path,
+    set_ref: Callable[[str], None],
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+) -> Callable[[str], None]:
+    """Point the consumer's source at a ref and lock it."""
+
+    def lock(ref: str) -> None:
+        set_ref(ref)
         completed = run_rulepack("packs", "lock", working_directory=consumer)
         assert completed.returncode == 0, completed.stderr
 
