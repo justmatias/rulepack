@@ -31,25 +31,17 @@ def test_run_json_cannot_say_which_files_apply_when_the_trace_is_incomplete(
 
 def test_run_json_scan_merges_findings_when_selection_exceeds_argv_budget(
     *,
+    batched_scan: AstGrepScan,
     patch_batched_run: Callable[..., list[list[str]]],
     long_file_selection: list[str],
     stream_match_json: Callable[[str], str],
-    tmp_path: Path,
 ) -> None:
     batches = patch_batched_run(
         subprocess.CompletedProcess(["ast-grep"], 0, stream_match_json("a"), ""),
         subprocess.CompletedProcess(["ast-grep"], 1, stream_match_json("b"), ""),
     )
 
-    outcome = (
-        AstGrepScan(
-            root=tmp_path,
-            sgconfig=tmp_path / "sgconfig.yml",
-            files=long_file_selection,
-        )
-        .run_json()
-        .outcome
-    )
+    outcome = batched_scan.run_json().outcome
 
     assert batches == [long_file_selection[:2], long_file_selection[2:]]
     assert not isinstance(outcome, EngineError)
@@ -58,34 +50,24 @@ def test_run_json_scan_merges_findings_when_selection_exceeds_argv_budget(
 
 def test_run_json_scan_returns_engine_error_when_a_batch_fails(
     *,
+    batched_scan: AstGrepScan,
     patch_batched_run: Callable[..., list[list[str]]],
-    long_file_selection: list[str],
     stream_match_json: Callable[[str], str],
-    tmp_path: Path,
 ) -> None:
     patch_batched_run(
         subprocess.CompletedProcess(["ast-grep"], 0, stream_match_json("a"), ""),
         subprocess.CompletedProcess(["ast-grep"], 2, "", "broken rule\n"),
     )
 
-    outcome = (
-        AstGrepScan(
-            root=tmp_path,
-            sgconfig=tmp_path / "sgconfig.yml",
-            files=long_file_selection,
-        )
-        .run_json()
-        .outcome
-    )
+    outcome = batched_scan.run_json().outcome
 
     assert outcome == EngineError(messages=["broken rule"])
 
 
 def test_run_json_returns_engine_error_when_a_batch_crashes_before_listing_files(
     *,
+    batched_scan: AstGrepScan,
     patch_batched_run: Callable[..., list[list[str]]],
-    long_file_selection: list[str],
-    tmp_path: Path,
 ) -> None:
     patch_batched_run(
         subprocess.CompletedProcess(
@@ -97,9 +79,7 @@ def test_run_json_returns_engine_error_when_a_batch_crashes_before_listing_files
         subprocess.CompletedProcess(["ast-grep"], 101, "", "thread main panicked\n"),
     )
 
-    outcome = AstGrepScan(
-        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
-    ).run_json()
+    outcome = batched_scan.run_json()
 
     assert outcome.outcome == EngineError(messages=["thread main panicked"])
 

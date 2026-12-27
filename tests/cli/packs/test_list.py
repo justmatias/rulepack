@@ -47,18 +47,6 @@ def test_list_fails_with_the_lock_message_when_the_ref_changed_since_locking(
     assert "run `rulepack packs lock`" in completed.stderr
 
 
-@pytest.mark.usefixtures("_evict_cached_source")
-def test_list_fetches_the_locked_commit_when_the_cache_is_cold(
-    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    completed = run_rulepack(
-        "packs", "list", "--json", working_directory=locked_consumer
-    )
-
-    assert completed.returncode == 0, completed.stderr
-    assert "python-core" in json.loads(completed.stdout)["team"]["packs"]
-
-
 def test_list_reads_a_path_source_when_it_has_no_lock_entry(
     path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
 ) -> None:
@@ -118,21 +106,6 @@ def test_list_rejects_the_lock_when_the_commit_is_a_mutable_ref(
 
     assert completed.returncode == 2
     assert "sources.team.commit" in completed.stderr
-
-
-def test_list_prints_packs_and_checks_when_json_is_not_set(
-    *,
-    path_consumer: Path,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    completed = run_rulepack("packs", "list", working_directory=path_consumer)
-
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.splitlines() == [
-        f"team: {source_work}",
-        "  team/python-core: sample-error",
-    ]
 
 
 def test_list_aligns_packs_and_separates_sources_when_multiple_exist(

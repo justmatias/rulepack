@@ -9,28 +9,27 @@ from rulepack.lint import StepResult
 
 
 @pytest.mark.usefixtures("_write_violating_target", "_write_personal_rule")
-def test_lint_ignores_personal_rules_when_user_rules_exist(
-    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+@pytest.mark.parametrize(
+    ("extra_arguments", "expected_rules"),
+    [
+        pytest.param([], {"sample-error"}, id="personal-rules-ignored"),
+        pytest.param(
+            ["--personal-rules"],
+            {"sample-error", "personal-error"},
+            id="personal-rules-included",
+        ),
+    ],
+)
+def test_lint_scans_personal_rules_only_when_the_flag_is_passed(
+    *,
+    lint_sandbox: Path,
+    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    extra_arguments: list[str],
+    expected_rules: set[str],
 ) -> None:
     result = run_rulepack(
         "lint",
-        "--json",
-        "target.py",
-        working_directory=lint_sandbox,
-    )
-
-    assert result.returncode == 1
-    assert "sample-error" in result.stdout
-    assert "personal-error" not in result.stdout
-
-
-@pytest.mark.usefixtures("_write_violating_target", "_write_personal_rule")
-def test_lint_includes_personal_rules_when_flag_is_passed(
-    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> None:
-    result = run_rulepack(
-        "lint",
-        "--personal-rules",
+        *extra_arguments,
         "--json",
         "target.py",
         working_directory=lint_sandbox,
@@ -38,7 +37,4 @@ def test_lint_includes_personal_rules_when_flag_is_passed(
 
     assert result.returncode == 1
     report = TypeAdapter(dict[str, StepResult]).validate_json(result.stdout)
-    assert {finding.rule for finding in report["scan"].findings} == {
-        "sample-error",
-        "personal-error",
-    }
+    assert {finding.rule for finding in report["scan"].findings} == expected_rules

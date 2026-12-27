@@ -23,20 +23,6 @@ def property_write_config(property_git_repository: Path) -> Callable[[str], Path
 
 @pytest.fixture(
     params=[
-        'rule_dir = "rules"\n',
-        '[scan]\nexcludes = ["generated/**"]\n',
-    ],
-    ids=[
-        "top-level",
-        "nested",
-    ],
-)
-def unknown_key_config(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
-@pytest.fixture(
-    params=[
         'git = "https://example.invalid/team.git"\nref = "main"\npath = "team"\n',
         "",
         'git = "--no-such-flag-probe"\nref = "main"\n',

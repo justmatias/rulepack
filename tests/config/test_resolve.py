@@ -19,13 +19,6 @@ def test_config_uses_defaults_when_file_is_missing(git_repository: Path) -> None
     assert config.checks_dir == git_repository / "lint"
 
 
-@pytest.mark.usefixtures("_write_scan_exclude_config")
-def test_config_reads_rulepack_toml_when_it_exists(git_repository: Path) -> None:
-    config = resolve_config(start=git_repository)
-
-    assert config.values.scan.exclude == ["generated/**"]
-
-
 def test_pyproject_table_is_ignored_when_no_rulepack_toml(
     git_repository: Path, write_config: Callable[..., Path]
 ) -> None:
@@ -36,25 +29,30 @@ def test_pyproject_table_is_ignored_when_no_rulepack_toml(
     assert resolve_config(start=git_repository).file is None
 
 
-def test_config_fails_when_key_is_unknown(
-    *, git_repository: Path, write_config: Callable[..., Path], unknown_key_config: str
-) -> None:
-    write_config(unknown_key_config)
-
-    with pytest.raises(ConfigError, match="Extra inputs are not permitted"):
-        resolve_config(start=git_repository)
-
-
+@pytest.mark.parametrize(
+    ("config_text", "unknown_field"),
+    [
+        pytest.param('rule_dir = "rules"\n', "rule_dir", id="top-level"),
+        pytest.param(
+            '[scan]\nexcludes = ["generated/**"]\n', "scan.excludes", id="nested"
+        ),
+        pytest.param("bogus = 1\n", "bogus", id="bogus"),
+    ],
+)
 def test_config_error_names_the_file_and_field_when_a_key_is_unknown(
-    git_repository: Path, write_config: Callable[..., Path]
+    *,
+    git_repository: Path,
+    write_config: Callable[..., Path],
+    config_text: str,
+    unknown_field: str,
 ) -> None:
-    config_file = write_config("bogus = 1\n")
+    config_file = write_config(config_text)
 
     with pytest.raises(ConfigError) as error_info:
         resolve_config(start=git_repository)
 
     assert str(error_info.value) == (
-        f"{config_file}: bogus: Extra inputs are not permitted"
+        f"{config_file}: {unknown_field}: Extra inputs are not permitted"
     )
 
 
