@@ -36,25 +36,20 @@ def test_pyproject_table_is_ignored_when_no_rulepack_toml(
     assert resolve_config(start=git_repository).file is None
 
 
-def test_config_fails_when_key_is_unknown(
-    *, git_repository: Path, write_config: Callable[..., Path], unknown_key_config: str
-) -> None:
-    write_config(unknown_key_config)
-
-    with pytest.raises(ConfigError, match="Extra inputs are not permitted"):
-        resolve_config(start=git_repository)
-
-
 def test_config_error_names_the_file_and_field_when_a_key_is_unknown(
-    git_repository: Path, write_config: Callable[..., Path]
+    *,
+    unknown_key_case: tuple[str, str],
+    git_repository: Path,
+    write_config: Callable[..., Path],
 ) -> None:
-    config_file = write_config("bogus = 1\n")
+    config_text, unknown_field = unknown_key_case
+    config_file = write_config(config_text)
 
     with pytest.raises(ConfigError) as error_info:
         resolve_config(start=git_repository)
 
     assert str(error_info.value) == (
-        f"{config_file}: bogus: Extra inputs are not permitted"
+        f"{config_file}: {unknown_field}: Extra inputs are not permitted"
     )
 
 
