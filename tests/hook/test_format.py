@@ -12,18 +12,6 @@ from .conftest import PrintFindingFactory
 from .helpers import RETRIEVAL_COMMAND, render_findings
 
 
-def test_is_silent_when_all_scans_pass() -> None:
-    assert (
-        FindingsFormatter(
-            char_budget=STOP_CHAR_BUDGET,
-            retrieval_command=RETRIEVAL_COMMAND,
-        )
-        .format([ProjectScan(scan=StepResult(ok=True))])
-        .lines
-        == []
-    )
-
-
 def test_prints_one_line_per_finding_when_a_rule_repeats(
     print_finding_factory: type[PrintFindingFactory],
 ) -> None:

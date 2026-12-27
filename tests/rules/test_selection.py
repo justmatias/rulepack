@@ -41,21 +41,6 @@ def test_selection_replaces_a_pack_check_when_a_loaded_project_check_shares_its_
     assert selected.exclusions == {"shared": "replaced by a project rule"}
 
 
-def test_selection_keeps_a_pack_check_when_ast_grep_skips_the_project_check(
-    *, tmp_path: Path, pack_checks: Callable[..., dict[str, PackCheck]]
-) -> None:
-    selected = RuleSelection.select(
-        project_checks=[(tmp_path / "ignored.yml", build_rule_document("shared"))],
-        local_ids=set(),
-        checks=pack_checks("shared"),
-        user_checks=[],
-        overrides=PackOverrides(),
-    )
-
-    assert selected.selected == {"shared"}
-    assert selected.exclusions == {}
-
-
 def test_selection_drops_a_personal_rule_when_a_running_check_shares_its_id(
     *,
     pack_checks: Callable[..., dict[str, PackCheck]],

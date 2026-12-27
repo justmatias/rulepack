@@ -171,25 +171,6 @@ def _freeze_deadline_clock(
     )
 
 
-@pytest.fixture
-def linked_settings(tmp_path: Path) -> Path:
-    return tmp_path / "settings.json"
-
-
-@pytest.fixture
-def settings_target(tmp_path: Path) -> Path:
-    return tmp_path / "dotfiles.json"
-
-
-@pytest.fixture
-def _link_settings_file(linked_settings: Path, settings_target: Path) -> None:
-    settings_target.write_text("{}", encoding="utf-8")
-    try:
-        linked_settings.symlink_to(settings_target)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
-
-
 @pytest.fixture(params=list(LAYOUT_CASES.values()), ids=list(LAYOUT_CASES))
 def layout_case(request: pytest.FixtureRequest) -> LayoutCase:
     return request.param

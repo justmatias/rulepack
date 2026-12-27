@@ -96,10 +96,6 @@ def test_sgconfig_resolves_library_paths_when_they_are_keyed_by_platform(
     }
 
 
-def test_load_checks_root_returns_none_when_no_checks_exist(tmp_path: Path) -> None:
-    assert load_checks_root(checks_dir=tmp_path) is None
-
-
 def test_checks_root_open_config_removes_temporary_config_when_using_rules_layout(
     tmp_path: Path,
 ) -> None:

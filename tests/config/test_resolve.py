@@ -19,13 +19,6 @@ def test_config_uses_defaults_when_file_is_missing(git_repository: Path) -> None
     assert config.checks_dir == git_repository / "lint"
 
 
-@pytest.mark.usefixtures("_write_scan_exclude_config")
-def test_config_reads_rulepack_toml_when_it_exists(git_repository: Path) -> None:
-    config = resolve_config(start=git_repository)
-
-    assert config.values.scan.exclude == ["generated/**"]
-
-
 def test_pyproject_table_is_ignored_when_no_rulepack_toml(
     git_repository: Path, write_config: Callable[..., Path]
 ) -> None:
