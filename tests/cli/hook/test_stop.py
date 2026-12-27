@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.hook.state import MAX_TRACKED_FILES
-from tests.helpers import point_origin_head_at
+from tests.helpers import point_origin_head_at, run_git
 
 from .helpers import QUIET
 
@@ -262,3 +262,52 @@ def test_stop_clears_marker_when_only_filtered_findings_remain(
     assert (filtered.returncode, filtered.stdout, filtered.stderr) == QUIET
     assert returned.returncode == 2
     assert "sample-error" in returned.stderr
+
+
+def test_stop_reports_each_uncommitted_file_when_the_project_is_in_a_subfolder(
+    *,
+    nested_sandbox: Path,
+    change_nested_sandbox: Callable[[], None],
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    before = run_hook(repository=nested_sandbox, event="stop")
+    change_nested_sandbox()
+
+    result = run_hook(repository=nested_sandbox, event="stop")
+
+    assert (before.returncode, before.stdout, before.stderr) == QUIET
+    assert result.returncode == 2
+    for name in ("edited.py", "staged.py", "renamed.py", "untracked.py"):
+        assert name in result.stderr
+    assert "removed.py" not in result.stderr
+    assert "outside.py" not in result.stderr
+    assert "scan incomplete" not in result.stderr
+
+
+def test_stop_reports_staged_and_untracked_files_when_there_is_no_commit(
+    *,
+    unborn_sandbox: Path,
+    bare_except_source: str,
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    before = run_hook(repository=unborn_sandbox, event="stop")
+    for name in ("staged.py", "untracked.py"):
+        (unborn_sandbox / name).write_text(bare_except_source, encoding="utf-8")
+    run_git(unborn_sandbox, "add", "staged.py")
+
+    result = run_hook(repository=unborn_sandbox, event="stop")
+
+    assert (before.returncode, before.stdout, before.stderr) == QUIET
+    assert result.returncode == 2
+    assert "staged.py" in result.stderr
+    assert "untracked.py" in result.stderr
+
+
+def test_stop_skips_pack_loading_when_nothing_is_uncommitted(
+    consumer: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+) -> None:
+    assert run_git(consumer, "status", "--porcelain") == ""
+
+    result = run_hook(repository=consumer, event="stop")
+
+    assert (result.returncode, result.stdout, result.stderr) == QUIET

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.lint import LintError
-from rulepack.lint.selection.git import list_changed_files
+from rulepack.lint.selection.git import list_changed_files, list_uncommitted_files
 from rulepack.utils import apply_deadline
 from tests.helpers import list_relative_names, point_origin_head_at, run_git
 
@@ -119,3 +119,34 @@ def test_changed_files_times_out_when_deadline_has_expired(
 ) -> None:
     with apply_deadline(0, clock=lambda: 1), pytest.raises(subprocess.TimeoutExpired):
         list_changed_files(root=feature_repository)
+
+
+@pytest.mark.usefixtures("_change_files_with_spaces")
+def test_lists_whole_paths_when_uncommitted_files_have_spaces(
+    feature_repository: Path,
+) -> None:
+    changed = list_uncommitted_files(
+        root=feature_repository, git_root=feature_repository
+    ).paths
+
+    assert list_relative_names(changed, feature_repository) == [
+        "new name.py",
+        "old notes.py",
+        "un tracked.py",
+    ]
+
+
+def test_lists_a_conflicted_file_when_a_merge_is_unfinished(
+    feature_repository: Path, conflict_merge: Callable[[], str]
+) -> None:
+    before = list_uncommitted_files(
+        root=feature_repository, git_root=feature_repository
+    ).paths
+    name = conflict_merge()
+
+    after = list_uncommitted_files(
+        root=feature_repository, git_root=feature_repository
+    ).paths
+
+    assert before == []
+    assert list_relative_names(after, feature_repository) == [name]

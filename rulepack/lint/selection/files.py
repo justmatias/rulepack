@@ -8,7 +8,7 @@ from rulepack.config import ResolvedConfig
 from rulepack.lint.models import LintError
 from rulepack.utils import StrictModel
 
-from .git import list_changed_files
+from .git import list_changed_files, list_uncommitted_files
 from .models import ScanSelection
 
 GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.CASE
@@ -109,8 +109,10 @@ def select_scan(
         return ScanSelection()
     if config.git_root is None:
         raise LintError("--changed needs a git repository")
-    changes = list_changed_files(
-        root=config.root, base_ref=base_ref, uncommitted=uncommitted
+    changes = (
+        list_uncommitted_files(root=config.root, git_root=config.git_root)
+        if uncommitted
+        else list_changed_files(root=config.root, base_ref=base_ref)
     )
     return ScanSelection(
         files=select_files(config, changes.paths), diff_base=changes.diff_base
