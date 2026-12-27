@@ -85,10 +85,14 @@ def collect_error_entries(failed_scans: list[ProjectScan]) -> list[ReportEntry]:
     return entries
 
 
-def format_finding_entry(*, project: str, finding: Finding) -> ReportEntry:
+def format_finding_entry(
+    *, project: str, finding: Finding, explain: bool
+) -> ReportEntry:
     file = finding.file or "<unknown>"
     path = f"{project}/{file}" if project and project != "." else file
     rule, message = build_group_key(finding)
+    if not explain:
+        message = ""
     capped = truncate_text(message, limit=MAX_MESSAGE_CHARS)
     prefix = f"{path}:{finding.line} {rule}"
     return ReportEntry(
@@ -112,16 +116,26 @@ def rank_finding(pair: tuple[str, Finding]) -> tuple[int, str, str, int, int, st
 
 
 def collect_finding_entries(failed_scans: list[ProjectScan]) -> list[ReportEntry]:
-    """One entry per finding, by severity, then path and line."""
+    """One entry per finding, by severity, then path and line.
+
+    Only the first finding of each rule and message carries the message.
+    """
     findings = [
         (entry.project, finding)
         for entry in failed_scans
         for finding in entry.scan.findings
     ]
-    return [
-        format_finding_entry(project=project, finding=finding)
-        for project, finding in sorted(findings, key=rank_finding)
-    ]
+    explained: set[tuple[str, str]] = set()
+    entries: list[ReportEntry] = []
+    for project, finding in sorted(findings, key=rank_finding):
+        group = build_group_key(finding)
+        entries.append(
+            format_finding_entry(
+                project=project, finding=finding, explain=group not in explained
+            )
+        )
+        explained.add(group)
+    return entries
 
 
 class FindingsFormatter(StrictModel):
@@ -142,13 +156,12 @@ class FindingsFormatter(StrictModel):
         if not truncated and len("\n".join(lines)) <= self.char_budget:
             return FindingsReport(lines=lines)
 
-        remaining = self.char_budget - max(
-            len(self._format_footer(0)), len(self._format_footer(len(entries)))
-        )
         shown = 0
+        length = 0
         for line in lines:
-            remaining -= len(line) + 1
-            if remaining < 0:
+            length += len(line) + 1
+            footer = self._format_footer(len(lines) - shown - 1)
+            if length + len(footer) > self.char_budget:
                 break
             shown += 1
 

@@ -24,16 +24,74 @@ def test_is_silent_when_all_scans_pass() -> None:
     )
 
 
-def test_prints_one_line_per_finding_when_a_rule_repeats(
+def test_prints_the_message_once_when_a_rule_repeats(
     print_finding_factory: type[PrintFindingFactory],
 ) -> None:
     findings = [print_finding_factory.build(line=line) for line in (1, 2, 7)]
     report = render_findings(findings=findings, budget=POST_EDIT_CHAR_BUDGET)
     assert report.lines == [
         "src/service.py:1 no-print: Use logging instead of print.",
-        "src/service.py:2 no-print: Use logging instead of print.",
-        "src/service.py:7 no-print: Use logging instead of print.",
+        "src/service.py:2 no-print",
+        "src/service.py:7 no-print",
     ]
+    assert report.omitted == {}
+
+
+def test_prints_each_message_when_a_rule_has_distinct_messages(
+    print_finding_factory: type[PrintFindingFactory],
+) -> None:
+    findings = [
+        print_finding_factory.build(line=1, message="Replace print(a)."),
+        print_finding_factory.build(line=2, message="Replace print(b)."),
+        print_finding_factory.build(line=3, message="Replace print(a)."),
+    ]
+
+    assert render_findings(findings=findings).lines == [
+        "src/service.py:1 no-print: Replace print(a).",
+        "src/service.py:2 no-print: Replace print(b).",
+        "src/service.py:3 no-print",
+    ]
+
+
+def test_keeps_every_line_when_the_report_exactly_fits(
+    print_finding_factory: type[PrintFindingFactory],
+) -> None:
+    findings = [print_finding_factory.build(line=line) for line in (1, 2)]
+    lines = [
+        "src/service.py:1 no-print: Use logging instead of print.",
+        "src/service.py:2 no-print",
+    ]
+
+    report = render_findings(findings=findings, budget=len("\n".join(lines)))
+
+    assert report.lines == lines
+    assert report.omitted == {}
+
+
+def test_keeps_a_line_when_it_exactly_fits_beside_the_omission_footer(
+    print_finding_factory: type[PrintFindingFactory],
+) -> None:
+    findings = [print_finding_factory.build(line=line) for line in (1, 2)]
+    findings.append(print_finding_factory.build(line=3, message="x" * 100))
+    lines = [
+        "src/service.py:1 no-print: Use logging instead of print.",
+        "src/service.py:2 no-print",
+        "... 1 more omitted. Run `rulepack lint --json` at each project root.",
+    ]
+
+    report = render_findings(findings=findings, budget=len("\n".join(lines)))
+
+    assert report.lines == lines
+    assert report.omitted == {"": findings[2:]}
+
+
+def test_stays_within_budget_when_many_engine_errors_are_long() -> None:
+    messages = [f"rule-{index} " + "E" * MAX_ERROR_CHARS for index in range(20)]
+
+    report = render_findings(messages=messages, budget=POST_EDIT_CHAR_BUDGET)
+
+    assert len("\n".join(report.lines)) <= POST_EDIT_CHAR_BUDGET
+    assert "18 more omitted." in report.lines[-1]
     assert report.omitted == {}
 
 
@@ -139,23 +197,33 @@ def test_separates_projects_when_file_paths_collide(
     assert lines == [
         "[service-a] engine failed",
         "root.py:3 no-print: Use logging instead of print.",
-        "service-a/app.py:1 no-print: Use logging instead of print.",
-        "service-b/app.py:2 no-print: Use logging instead of print.",
+        "service-a/app.py:1 no-print",
+        "service-b/app.py:2 no-print",
     ]
 
 
 def test_recovery_names_each_project_root_when_a_project_is_omitted(
     print_finding_factory: type[PrintFindingFactory],
 ) -> None:
-    scan = StepResult(ok=False, findings=[print_finding_factory.build()])
+    scans = [
+        ProjectScan(
+            project=name,
+            scan=StepResult(
+                ok=False,
+                findings=[print_finding_factory.build(message=f"Use {name} logging.")],
+            ),
+        )
+        for name in ("api", "web", "worker")
+    ]
     report = FindingsFormatter(
-        char_budget=170,
+        char_budget=130,
         retrieval_command=RETRIEVAL_COMMAND,
-    ).format([
-        ProjectScan(project=name, scan=scan) for name in ("api", "web", "worker")
-    ])
+    ).format(scans)
     assert report.lines[0].startswith("api/")
-    assert report.omitted == {"web": scan.findings, "worker": scan.findings}
+    assert report.omitted == {
+        "web": scans[1].scan.findings,
+        "worker": scans[2].scan.findings,
+    }
     assert "`rulepack lint --json` at each project root." in report.lines[-1]
 
 
@@ -196,7 +264,7 @@ def test_preserves_special_characters_when_truncated(
             severity="error",
             message='Avoid "é😀" and \\ backslashes\nand control chars.',
         )
-        for index in range(12)
+        for index in range(20)
     ]
 
     lines = render_findings(
