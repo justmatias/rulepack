@@ -9,24 +9,10 @@ import pytest
 from tests.helpers import INVERTED_SAMPLE_ERROR_TEST
 
 
-@pytest.mark.parametrize(
-    "valid_layout",
-    [
-        None,
-        "_rename_check_file",
-        "_split_examples_across_nested_files",
-        "_mark_unlisted_check_private",
-    ],
-    ids=["all-listed", "renamed-file", "split-examples", "private-without-tests"],
-)
+@pytest.mark.usefixtures("_keep_source_valid")
 def test_source_lint_passes_when_the_source_is_valid(
-    *,
-    request: pytest.FixtureRequest,
     lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
-    valid_layout: str | None,
 ) -> None:
-    if valid_layout:
-        request.getfixturevalue(valid_layout)
     exit_code, result = lint_source_packs()
 
     assert (exit_code, result) == (0, {"ok": True, "skipped": None, "findings": []})

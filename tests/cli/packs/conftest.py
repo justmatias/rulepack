@@ -138,6 +138,21 @@ def _export_check_without_tests(source_work: Path) -> None:
     (source_work / "lint" / "rule-tests" / "sample-warning-test.yml").unlink()
 
 
+@pytest.fixture(
+    params=[
+        None,
+        "_rename_check_file",
+        "_split_examples_across_nested_files",
+        "_mark_unlisted_check_private",
+    ],
+    ids=["all-listed", "renamed-file", "split-examples", "private-without-tests"],
+)
+def _keep_source_valid(request: pytest.FixtureRequest) -> None:
+    """Change the source's layout in a way validation must accept."""
+    if request.param:
+        request.getfixturevalue(request.param)
+
+
 @pytest.fixture(params=["", "invalid: true\n"], ids=["missing", "not-a-list"])
 def _remove_invalid_examples(request: pytest.FixtureRequest, source_work: Path) -> None:
     test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"

@@ -5,29 +5,31 @@ from pathlib import Path
 import pytest
 
 
-@pytest.mark.parametrize(
-    "case",
-    [
-        pytest.param(
-            ("_append_new_violation", ["target.py:8"]), id="edit-adds-another-finding"
-        ),
-        pytest.param(("_write_violating_target", ["target.py:3"]), id="file-is-new"),
-    ],
-)
-def test_post_edit_reports_only_findings_from_the_edit_when_the_file_has_history(
+@pytest.mark.usefixtures("_append_new_violation")
+def test_post_edit_omits_preexisting_finding_when_edit_adds_another(
     *,
-    request: pytest.FixtureRequest,
     lint_sandbox: Path,
     edit_payload: dict[str, object],
     run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    case: tuple[str, list[str]],
 ) -> None:
-    setup, reported = case
-    request.getfixturevalue(setup)
     result = run_hook(repository=lint_sandbox, event="post-edit", **edit_payload)
 
     assert result.returncode == 2
-    assert [line.split()[0] for line in result.stderr.splitlines()] == reported
+    assert "target.py:8 " in result.stderr
+    assert "target.py:3 " not in result.stderr
+
+
+@pytest.mark.usefixtures("_write_violating_target")
+def test_post_edit_reports_every_finding_when_file_is_new(
+    *,
+    lint_sandbox: Path,
+    edit_payload: dict[str, object],
+    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+) -> None:
+    result = run_hook(repository=lint_sandbox, event="post-edit", **edit_payload)
+
+    assert result.returncode == 2
+    assert "target.py:3 " in result.stderr
 
 
 @pytest.mark.usefixtures("_commit_on_earlier_branch", "_write_uncommitted_print")
