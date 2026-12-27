@@ -29,13 +29,18 @@ def test_upgrade_moves_branch_pin_when_remote_has_newer_commit(
     assert read_pin(consumer)["commit"] == newest
 
 
-def test_upgrade_changes_nothing_when_already_at_latest_commit(
+def test_upgrade_changes_nothing_when_the_locked_ref_cannot_move(
     *,
+    immovable_ref: tuple[list[str], str],
+    publish_tag: Callable[[str], str],
     lock_at_ref: Callable[[str], None],
     read_project_files: Callable[[], list[bytes]],
     upgrade: Callable[..., subprocess.CompletedProcess[str]],
 ) -> None:
-    lock_at_ref("main")
+    tags, ref = immovable_ref
+    for tag in tags:
+        publish_tag(tag)
+    lock_at_ref(ref)
     before = read_project_files()
 
     completed = upgrade()
@@ -136,44 +141,6 @@ def test_upgrade_moves_to_the_stable_version_when_ref_is_its_prerelease(
 
     assert completed.returncode == 0, completed.stderr
     assert read_pin(consumer)["ref"] == "v2.0.0"
-
-
-def test_upgrade_keeps_the_version_when_every_stable_one_is_older(
-    *,
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    read_project_files: Callable[[], list[bytes]],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    publish_tag("v2.0.0")
-    publish_tag("v1.9.0")
-    lock_at_ref("v2.0.0")
-    before = read_project_files()
-
-    completed = upgrade()
-
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout == "Nothing to upgrade.\n"
-    assert read_project_files() == before
-
-
-def test_upgrade_skips_source_when_ref_is_not_a_version_tag(
-    *,
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-    read_project_files: Callable[[], list[bytes]],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
-    publish_tag("release-1")
-    publish_tag("v2.0.0")
-    lock_at_ref("release-1")
-    before = read_project_files()
-
-    completed = upgrade()
-
-    assert completed.returncode == 0, completed.stderr
-    assert completed.stdout == "Nothing to upgrade.\n"
-    assert read_project_files() == before
 
 
 def test_upgrade_preserves_toml_comments_when_bumping_version_tag(
