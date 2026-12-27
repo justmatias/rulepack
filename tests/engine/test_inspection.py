@@ -45,12 +45,12 @@ from rulepack.engine import EngineError, run_inspection
         ),
     ],
 )
-def test_run_inspection_returns_the_expected_outcome_when_ast_grep_reports(
+def test_run_inspection_returns_severities_or_an_engine_error_when_ast_grep_exits(
     *,
     patch_inspection_run: Callable[[subprocess.CompletedProcess[str]], None],
     tmp_path: Path,
     process: subprocess.CompletedProcess[str],
-    expected: object,
+    expected: dict[str, str] | EngineError,
 ) -> None:
     patch_inspection_run(process)
 

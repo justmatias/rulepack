@@ -38,7 +38,7 @@ def test_filter_keeps_unclassified_and_matching_findings_when_severities_are_mix
         ),
     ],
 )
-def test_filter_scan_result_returns_the_expected_result_when_the_scan_varies(
+def test_filter_fails_only_on_messages_when_no_finding_meets_the_threshold(
     *,
     finding_factory: type[FindingFactory],
     ok: bool,
