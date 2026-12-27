@@ -24,40 +24,6 @@ def feature_repository(tmp_path: Path) -> Path:
     return repository
 
 
-@pytest.fixture
-def _change_files_with_spaces(
-    feature_repository: Path, commit: Callable[..., None]
-) -> None:
-    """Modify, rename and add files whose names have spaces."""
-    (feature_repository / "old notes.py").write_text("x = 1\n", encoding="utf-8")
-    commit(feature_repository)
-    (feature_repository / "old notes.py").write_text("x = 2\n", encoding="utf-8")
-    run_git(feature_repository, "mv", "a.py", "new name.py")
-    (feature_repository / "un tracked.py").write_text("x = 1\n", encoding="utf-8")
-
-
-@pytest.fixture
-def conflict_merge(
-    feature_repository: Path, commit: Callable[..., None]
-) -> Callable[[], str]:
-    """Stop a merge on a conflict and return the conflicted file's name."""
-
-    def merge() -> str:
-        name = "two words.py"
-        path = feature_repository / name
-        run_git(feature_repository, "checkout", "--quiet", "-b", "other")
-        path.write_text("x = 2\n", encoding="utf-8")
-        commit(feature_repository)
-        run_git(feature_repository, "checkout", "--quiet", "feature")
-        path.write_text("x = 3\n", encoding="utf-8")
-        commit(feature_repository)
-        with pytest.raises(subprocess.CalledProcessError):
-            run_git(feature_repository, "merge", "--quiet", "other")
-        return name
-
-    return merge
-
-
 @pytest.fixture(params=["untracked", "changed"])
 def path_selection(request: pytest.FixtureRequest) -> str:
     return request.param

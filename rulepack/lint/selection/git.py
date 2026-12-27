@@ -88,64 +88,19 @@ def resolve_diff_base(
     return "HEAD" if ref_exists(root, "HEAD") else None
 
 
-def select_regular_files(paths: list[Path]) -> list[Path]:
-    """The paths that are files and not symlinks, sorted."""
-    return sorted(path for path in paths if not path.is_symlink() and path.is_file())
-
-
-# How many space-separated fields precede the path in each kind of
-# `status --porcelain=v2` entry: ordinary, renamed or copied, unmerged, untracked.
-STATUS_FIELD_COUNTS = {b"1": 8, b"2": 9, b"u": 10, b"?": 1}
-
-
-def parse_status(output: bytes, *, git_root: Path) -> ChangedFiles:
-    """Every path in `status --porcelain=v2 --branch -z` output, deleted ones too."""
-    diff_base: str | None = "HEAD"
-    paths: list[Path] = []
-    entries = iter(output.split(b"\0"))
-    for entry in entries:
-        if entry == b"# branch.oid (initial)":
-            diff_base = None
-        kind = entry[:1]
-        if kind not in STATUS_FIELD_COUNTS:
-            continue
-        name = entry.split(b" ", STATUS_FIELD_COUNTS[kind])[-1]
-        paths.append(git_root / os.fsdecode(name))
-        if kind == b"2":
-            next(entries)  # The path it was renamed or copied from.
-    return ChangedFiles(diff_base=diff_base, paths=paths)
-
-
-def list_uncommitted_files(*, root: Path, git_root: Path) -> ChangedFiles:
-    """Files under `root` with uncommitted changes, including untracked ones."""
-    output = read_git_output(
-        root,
-        # A hook must not take index.lock while the user or agent runs git.
-        "--no-optional-locks",
-        "status",
-        "--porcelain=v2",
-        "--branch",
-        "-z",
-        "-uall",
-        "--",
-        ".",
-    )
-    status = parse_status(output, git_root=git_root)
-    return ChangedFiles(
-        diff_base=status.diff_base, paths=select_regular_files(status.paths)
-    )
-
-
-def list_changed_files(*, root: Path, base_ref: str | None = None) -> ChangedFiles:
+def list_changed_files(
+    *, root: Path, base_ref: str | None = None, uncommitted: bool = False
+) -> ChangedFiles:
     """Changed files under `root`, and the commit they were compared with.
 
     Committed changes since the merge base with the base ref, uncommitted
     changes, and untracked files. Without an explicit base, the base is the
     first of `DEFAULT_BASE_REFS` that exists. If it has no merge base,
     compare against HEAD (or include staged files before the first commit).
-    An explicit base must resolve.
+    An explicit base must resolve. With `uncommitted`, no base ref is compared:
+    only uncommitted changes and untracked files are listed.
     """
-    resolved = resolve_base_ref(root=root, explicit=base_ref)
+    resolved = None if uncommitted else resolve_base_ref(root=root, explicit=base_ref)
     diff_base = resolve_diff_base(
         root=root, base_ref=resolved, explicit=base_ref is not None
     )
@@ -159,5 +114,9 @@ def list_changed_files(*, root: Path, base_ref: str | None = None) -> ChangedFil
         "--",
     )
     names += read_git_paths(root, "ls-files", "--others", "--exclude-standard")
-    paths = select_regular_files([root / name for name in names])
+    paths = sorted(
+        path
+        for name in names
+        if not (path := root / name).is_symlink() and path.is_file()
+    )
     return ChangedFiles(diff_base=diff_base, paths=paths)
