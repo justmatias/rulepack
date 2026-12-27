@@ -199,6 +199,16 @@ def cache_directory(tmp_path: Path) -> Path:
     return tmp_path / "cache" / "rulepack" / "sources"
 
 
+@pytest.fixture
+def catalog_directory(cache_directory: Path) -> Path:
+    return cache_directory.parent / "catalogs"
+
+
+@pytest.fixture
+def list_catalog_entries(catalog_directory: Path) -> Callable[[], list[Path]]:
+    return lambda: sorted(catalog_directory.glob("*.json"))
+
+
 @pytest.fixture(scope="session")
 def published_source_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     template = tmp_path_factory.mktemp("published-source")

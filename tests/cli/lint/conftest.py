@@ -438,3 +438,49 @@ def report_rules_per_mode(
         ]
 
     return report
+
+
+@pytest.fixture(
+    params=[
+        lambda _entry: None,
+        lambda _entry: b"",
+        lambda entry: entry[: len(entry) // 2],
+        lambda _entry: b"{}",
+    ],
+    ids=["deleted", "emptied", "truncated", "invalid-model"],
+)
+def damage_entry(request: pytest.FixtureRequest) -> Callable[[Path], None]:
+    def damage(path: Path) -> None:
+        content = request.param(path.read_bytes())
+        if content is None:
+            path.unlink()
+        else:
+            path.write_bytes(content)
+
+    return damage
+
+
+@pytest.fixture
+def _write_file_at_catalog_directory(catalog_directory: Path) -> None:
+    """A file where the catalog cache wants its folder, so nothing can be stored."""
+    catalog_directory.parent.mkdir(parents=True, exist_ok=True)
+    catalog_directory.touch()
+
+
+@pytest.fixture
+def shared_check_file(locked_consumer: Path) -> Path:
+    return locked_consumer / "shared" / "local.yml"
+
+
+@pytest.fixture
+def _write_shared_check(locked_consumer: Path, shared_check_file: Path) -> None:
+    (locked_consumer / "lint").mkdir()
+    (locked_consumer / "lint" / "sgconfig.yml").write_text(
+        "ruleDirs: [../shared]\n", encoding="utf-8"
+    )
+    shared_check_file.parent.mkdir()
+    shared_check_file.write_text(
+        "id: other-check\nlanguage: Python\nseverity: error\n"
+        "message: Local rule\nrule: {pattern: never_called()}\n",
+        encoding="utf-8",
+    )

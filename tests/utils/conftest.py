@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -9,6 +10,17 @@ def pending(tmp_path: Path) -> Path:
     directory = tmp_path / "pending"
     directory.mkdir()
     return directory
+
+
+@pytest.fixture
+def aged_files(tmp_path: Path) -> list[Path]:
+    created: list[Path] = []
+    for index in range(5):
+        candidate = tmp_path / f"entry-{index}.json"
+        candidate.write_text("{}", encoding="utf-8")
+        os.utime(candidate, (1000 + index, 1000 + index))
+        created.append(candidate)
+    return created
 
 
 @pytest.fixture(params=[False, True], ids=["pipes", "files"])

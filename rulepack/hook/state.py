@@ -16,6 +16,7 @@ from rulepack.utils import (
     StrictModel,
     locate_cache_root,
     normalize_file_key,
+    prune_oldest_files,
     write_text_atomically,
 )
 
@@ -56,7 +57,11 @@ class SessionState(BaseModel):
             path.unlink(missing_ok=True)
             return
         write_text_atomically(path=path, text=self.model_dump_json())
-        prune_session_states(path.parent)
+        prune_oldest_files(
+            directory=path.parent,
+            pattern=f"{STATE_FILE_PREFIX}*.json",
+            keep=MAX_STATE_FILES,
+        )
 
     def reconcile(
         self,
@@ -205,18 +210,3 @@ def lock_session_states(
             yield
     except sqlite3.Error as error:
         raise SessionLockError(str(error)) from error
-
-
-def prune_session_states(directory: Path) -> None:
-    """Keep at most `MAX_STATE_FILES` most recently modified session state files."""
-    candidates = list(directory.glob(f"{STATE_FILE_PREFIX}*.json"))
-    if len(candidates) <= MAX_STATE_FILES:
-        return
-    ranked = sorted(
-        candidates,
-        key=lambda candidate: candidate.stat().st_mtime if candidate.exists() else 0.0,
-        reverse=True,
-    )
-    for stale in ranked[MAX_STATE_FILES:]:
-        with contextlib.suppress(OSError):
-            stale.unlink()

@@ -92,6 +92,82 @@ def test_lint_runs_the_pack_check_when_the_repo_check_with_its_id_is_ignored(
     assert report["scan"]["findings"] == []
 
 
+def test_lint_rebuilds_the_pack_catalog_when_its_cache_entry_is_damaged(
+    *,
+    locked_consumer: Path,
+    scan: Callable[..., tuple[int, dict[str, Any]]],
+    list_catalog_entries: Callable[[], list[Path]],
+    damage_entry: Callable[[Path], None],
+) -> None:
+    scan(locked_consumer)
+    [entry] = list_catalog_entries()
+    stored = entry.read_bytes()
+
+    damage_entry(entry)
+
+    assert not entry.exists() or entry.read_bytes() != stored
+    exit_code, report = scan(locked_consumer)
+    assert exit_code == 1
+    assert [finding["rule"] for finding in report["scan"]["findings"]] == [
+        "sample-error"
+    ]
+    assert entry.read_bytes() == stored
+
+
+@pytest.mark.usefixtures("_write_file_at_catalog_directory")
+def test_lint_runs_pack_checks_when_the_catalog_cache_cannot_be_written(
+    *,
+    locked_consumer: Path,
+    scan: Callable[..., tuple[int, dict[str, Any]]],
+    list_catalog_entries: Callable[[], list[Path]],
+) -> None:
+    exit_code, report = scan(locked_consumer)
+
+    assert exit_code == 1
+    assert report["scan"]["findings"][0]["rule"] == "sample-error"
+    assert not list_catalog_entries()
+
+
+@pytest.mark.usefixtures("_write_local_check_with_pack_id")
+def test_lint_runs_the_pack_check_when_the_repo_check_is_ignored_after_caching(
+    *,
+    locked_consumer: Path,
+    local_ignore_file: Path,
+    scan: Callable[..., tuple[int, dict[str, Any]]],
+    list_catalog_entries: Callable[[], list[Path]],
+) -> None:
+    assert scan(locked_consumer)[0] == 0
+    assert list_catalog_entries()
+
+    local_ignore_file.write_text("local.yml\n", encoding="utf-8")
+
+    exit_code, report = scan(locked_consumer)
+    assert exit_code == 1
+    assert report["scan"]["findings"][0]["rule"] == "sample-error"
+
+
+@pytest.mark.usefixtures("_write_shared_check")
+def test_lint_replaces_the_cached_pack_check_when_a_shared_check_takes_its_id(
+    *,
+    locked_consumer: Path,
+    shared_check_file: Path,
+    scan: Callable[..., tuple[int, dict[str, Any]]],
+    list_catalog_entries: Callable[[], list[Path]],
+) -> None:
+    assert scan(locked_consumer)[0] == 1
+    assert list_catalog_entries()
+
+    shared_check_file.write_text(
+        shared_check_file.read_text(encoding="utf-8").replace(
+            "id: other-check", "id: sample-error"
+        ),
+        encoding="utf-8",
+    )
+
+    exit_code, report = scan(locked_consumer)
+    assert (exit_code, report["scan"]["findings"]) == (0, [])
+
+
 @pytest.mark.usefixtures("_ignore_local_check_with_pack_id", "_write_user_rules")
 def test_lint_runs_the_personal_rule_when_the_repo_check_with_its_id_is_ignored(
     *,

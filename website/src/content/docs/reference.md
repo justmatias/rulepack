@@ -136,6 +136,8 @@ Rulepack finds the source's ast-grep config the same way, in the `lint/` folder 
 
 **The cache.** Locked commits are extracted to `$XDG_CACHE_HOME/rulepack/sources/` (default `~/.cache/rulepack/sources/`), one folder per source URL and commit. A fetch writes to a temporary folder and renames it into place, so an interrupted or parallel fetch, such as from pre-commit hooks running at once, leaves nothing partial. `rulepack lint` needs no network once the locked commit is cached. Network git calls time out after 60 seconds by default; set `RULEPACK_GIT_TIMEOUT` to override the limit in seconds. git's own credentials cover private sources.
 
+The checks read from a locked commit are also cached, in `$XDG_CACHE_HOME/rulepack/catalogs/`, one file per source URL, commit and rulepack version, keeping the 32 most recently used. A missing or damaged file is rebuilt, a cache that cannot be written is skipped, and path sources are always read again. You can delete the folder at any time.
+
 ### Upgrading sources
 
 What `rulepack packs upgrade` does depends on the source's `ref`:

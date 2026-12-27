@@ -2,7 +2,11 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.utils import move_into_place, write_text_atomically
+from rulepack.utils import (
+    move_into_place,
+    prune_oldest_files,
+    write_text_atomically,
+)
 
 
 @pytest.mark.usefixtures("_patch_rename_to_fail")
@@ -18,6 +22,16 @@ def test_atomic_write_preserves_original_when_replacement_fails(
 
     assert target.read_bytes() == b"original"
     assert list(tmp_path.iterdir()) == [target]
+
+
+def test_prune_oldest_files_keeps_newest_when_limit_exceeded(
+    tmp_path: Path, aged_files: list[Path]
+) -> None:
+    assert sorted(tmp_path.glob("entry-*.json")) == aged_files
+
+    prune_oldest_files(directory=tmp_path, pattern="entry-*.json", keep=2)
+
+    assert sorted(tmp_path.glob("entry-*.json")) == aged_files[-2:]
 
 
 def test_move_into_place_publishes_directory_when_target_is_absent(

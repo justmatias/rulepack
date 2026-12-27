@@ -46,7 +46,7 @@ Before saving any selection or lockfile, rulepack validates all selected packs t
 <details>
 <summary>Aside: Local source cache and offline runs</summary>
 
-Locked commits are extracted atomically into `$XDG_CACHE_HOME/rulepack/sources/` (default `~/.cache/rulepack/sources/`). Once cached, [`rulepack lint`](/reference/#rulepack-lint) needs no network access. Network Git calls time out after 60 seconds by default (`RULEPACK_GIT_TIMEOUT` overrides this). See [Pack sources reference](/reference/#pack-sources).
+Locked commits are extracted atomically into `$XDG_CACHE_HOME/rulepack/sources/` (default `~/.cache/rulepack/sources/`). The checks read from each commit are cached in `$XDG_CACHE_HOME/rulepack/catalogs/`, so later runs skip parsing the source's YAML. Once cached, [`rulepack lint`](/reference/#rulepack-lint) needs no network access. Network Git calls time out after 60 seconds by default (`RULEPACK_GIT_TIMEOUT` overrides this). See [Pack sources reference](/reference/#pack-sources).
 
 </details>
 
