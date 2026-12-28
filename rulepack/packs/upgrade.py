@@ -51,10 +51,9 @@ class UpgradePlan(StrictModel):
 
 class SourceUpgrade(StrictModel):
     name: str = Field(description="Source name.")
-    previous_ref: str = Field(
-        description="Old ref: the locked one, or the config's if unlocked."
+    previous: LockEntry | GitSource = Field(
+        description="Old lock entry, or the config's source if unlocked."
     )
-    previous: LockEntry | None = Field(description="Old lock entry, if locked.")
     current: LockEntry = Field(description="New lock entry.")
 
 
@@ -121,8 +120,7 @@ def upgrade_sources(
     upgrades = [
         SourceUpgrade(
             name=name,
-            previous_ref=previous.sources.get(name, git_sources[name]).ref,
-            previous=previous.sources.get(name),
+            previous=previous.sources.get(name, git_sources[name]),
             current=lock.sources[name],
         )
         for name in sorted(plan.updates)

@@ -1,14 +1,15 @@
 from collections.abc import Generator
 from pathlib import Path
-from typing import Self
+from typing import Annotated, Self
 
 from pydantic import Field
 
 from rulepack.config import ConfigError, PackReference
 from rulepack.sgconfig import (
     RuleDocument,
+    RuleTestDocument,
     list_rule_yaml,
-    read_rule_documents,
+    read_rule_test_documents,
 )
 from rulepack.utils import StrictModel
 
@@ -16,6 +17,7 @@ from .discovery import SourceChecks, discover_source_checks
 from .manifest import Manifest, read_manifest, resolve_inside
 
 ALL_PACKS = "*"
+CommitHash = Annotated[str, Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")]
 
 
 class Pack(StrictModel):
@@ -23,7 +25,7 @@ class Pack(StrictModel):
     checks: dict[str, RuleDocument] = Field(
         description="The pack's check documents, by check ID."
     )
-    commit: str | None = Field(
+    commit: CommitHash | None = Field(
         default=None, description="The pinned commit, or None for a path source."
     )
 
@@ -104,7 +106,7 @@ class SourceCatalog(StrictModel):
                 errors.append(str(error))
         return BuiltPacks(packs=packs, errors=errors)
 
-    def read_rule_test_documents(self) -> Generator[RuleDocument, None, None]:
+    def read_rule_test_documents(self) -> Generator[RuleTestDocument, None, None]:
         """Each document of the source's rule tests, read from inside the source."""
         # A file under several test folders is read once.
         paths = dict.fromkeys(
@@ -113,7 +115,7 @@ class SourceCatalog(StrictModel):
             for path in list_rule_yaml(directory)
         )
         for path in paths:
-            yield from read_rule_documents(path)
+            yield from read_rule_test_documents(path)
 
     @classmethod
     def load(cls, root: Path) -> Self:

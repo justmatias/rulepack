@@ -4,7 +4,6 @@ import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
-from typing import cast
 
 from rulepack.config import ConfigError, GitSource
 from rulepack.utils import (
@@ -63,7 +62,7 @@ def run_git(
     except subprocess.TimeoutExpired as error:
         raise ConfigError(
             f"git {' '.join(arguments)} failed{target}: "
-            f"timed out after {cast(float, effective_timeout):g}s"
+            f"timed out after {error.timeout:g}s"
         ) from error
     except OSError as error:
         raise ConfigError(

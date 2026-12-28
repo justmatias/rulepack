@@ -239,3 +239,17 @@ def test_validate_passes_when_manifest_has_only_empty_packs_and_no_tests(
     completed = run_rulepack("packs", "validate", working_directory=tmp_path)
 
     assert completed.returncode == 0, completed.stderr
+
+
+def test_validate_names_the_file_when_rule_test_examples_are_not_a_list(
+    source_work: Path,
+    lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
+) -> None:
+    (source_work / "lint" / "rule-tests" / "sample-error-test.yml").write_text(
+        "id: sample-error\nvalid:\n  - 'x = 1'\ninvalid: run()\n", encoding="utf-8"
+    )
+
+    exit_code, result = lint_source_packs()
+
+    assert (exit_code, result["ok"]) == (1, False)
+    assert "sample-error-test.yml: invalid:" in result["findings"][0]

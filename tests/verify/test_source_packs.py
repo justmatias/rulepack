@@ -15,7 +15,7 @@ def test_source_lint_reads_a_rule_test_once_when_two_test_folders_reach_it(
     nested = source_work / "lint" / "rule-tests" / "nested" / "sample-error-test.yml"
 
     with patch.object(
-        building, "read_rule_documents", wraps=sgconfig.read_rule_documents
+        building, "read_rule_test_documents", wraps=sgconfig.read_rule_test_documents
     ) as read:
         result = check_source_packs(source_work)
 

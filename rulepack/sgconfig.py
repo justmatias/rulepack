@@ -67,6 +67,18 @@ class RuleDocument(StrictModel):
     body: dict[object, object] = Field(description="The original YAML mapping.")
 
 
+class RuleTestDocument(BaseModel):
+    """The keys of a rule test document that rulepack reads."""
+
+    id: str = Field(description="The tested rule ID.")
+    valid: list[str] | None = Field(
+        default=None, description="Code the rule must not match."
+    )
+    invalid: list[str] | None = Field(
+        default=None, description="Code the rule must match."
+    )
+
+
 def read_rule_documents(path: Path) -> Generator[RuleDocument, None, None]:
     with open_ast_grep_yaml(path) as loader:
         while loader.check_data():
@@ -83,6 +95,15 @@ def read_rule_documents(path: Path) -> Generator[RuleDocument, None, None]:
                     f"{path}: every rule document needs a non-empty string id"
                 ) from error
             yield document
+
+
+def read_rule_test_documents(path: Path) -> Generator[RuleTestDocument, None, None]:
+    for document in read_rule_documents(path):
+        try:
+            test = RuleTestDocument.model_validate(document.body)
+        except ValidationError as error:
+            raise ConfigError(f"{path}: {describe_validation_error(error)}") from error
+        yield test
 
 
 def list_rule_yaml(directory: Path) -> list[Path]:

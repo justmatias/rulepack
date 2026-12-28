@@ -4,6 +4,7 @@ from typing import Self
 from pydantic import Field
 
 from rulepack.config import ConfigError, GitSource, read_toml_model
+from rulepack.packs.catalog import CommitHash
 from rulepack.utils import (
     StrictModel,
     format_toml_key,
@@ -16,8 +17,7 @@ LOCK_COMMAND = "run `rulepack packs lock`"
 
 
 class LockEntry(GitSource):
-    commit: str = Field(
-        pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$",
+    commit: CommitHash = Field(
         description="Full ID of the commit the ref is pinned to.",
     )
 

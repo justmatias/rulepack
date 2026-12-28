@@ -1,9 +1,10 @@
 import logging
 from importlib import metadata
-from typing import Annotated, cast
+from typing import Annotated
 
 import typer
-from typer.core import TyperCommand, TyperGroup
+from typer._click import Command
+from typer.core import TyperGroup
 
 from rulepack.errors import OPERATIONAL_ERRORS
 
@@ -13,12 +14,11 @@ from .output import write_output
 logger = logging.getLogger(__name__)
 
 
-def load_command(name: str) -> TyperCommand | TyperGroup:
+def load_command(name: str) -> Command:
     """Import one command's module and build its command."""
     registry = typer.Typer(rich_markup_mode=None)
     COMMAND_ADDERS[name](registry, name)
-    command = typer.main.get_group(registry).commands[name]
-    return cast("TyperCommand | TyperGroup", command)
+    return typer.main.get_group(registry).commands[name]
 
 
 class LazyCommandGroup(TyperGroup):
@@ -27,9 +27,7 @@ class LazyCommandGroup(TyperGroup):
     def list_commands(self, _ctx: object) -> list[str]:
         return list(COMMAND_ADDERS)
 
-    def get_command(
-        self, _ctx: object, cmd_name: str
-    ) -> TyperCommand | TyperGroup | None:
+    def get_command(self, _ctx: object, cmd_name: str) -> Command | None:
         if cmd_name in COMMAND_ADDERS:
             return load_command(cmd_name)
         # Typer suggests a mistyped name from the registered commands only.

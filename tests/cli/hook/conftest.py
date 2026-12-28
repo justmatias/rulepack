@@ -782,11 +782,18 @@ def _write_blank_local_settings(git_repository: Path) -> None:
     path.write_bytes(b"")
 
 
-@pytest.fixture
+@pytest.fixture(params=["{not json", None], ids=["syntax", "directory"])
 def _write_broken_local_settings(
-    git_repository: Path, write_hook_file: Callable[[Path, object], None]
+    *,
+    request: pytest.FixtureRequest,
+    git_repository: Path,
+    write_hook_file: Callable[[Path, object], None],
 ) -> None:
-    write_hook_file(git_repository / ".claude" / "settings.local.json", "{not json")
+    path = git_repository / ".claude" / "settings.local.json"
+    if request.param is None:
+        path.mkdir(parents=True)
+    else:
+        write_hook_file(path, request.param)
 
 
 @pytest.fixture

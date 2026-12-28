@@ -162,7 +162,9 @@ def _keep_source_valid(request: pytest.FixtureRequest) -> None:
         request.getfixturevalue(request.param)
 
 
-@pytest.fixture(params=["", "invalid: true\n"], ids=["missing", "not-a-list"])
+@pytest.fixture(
+    params=["", "invalid:\n", "invalid: []\n"], ids=["missing", "null", "empty"]
+)
 def _remove_invalid_examples(request: pytest.FixtureRequest, source_work: Path) -> None:
     test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
     test.write_text(
