@@ -1,4 +1,3 @@
-import json
 import shutil
 import subprocess
 import sys
@@ -545,57 +544,3 @@ def read_rules(
         "user": lambda: merged_sgconfig.load_user_checks(rules),
     }
     return readers[request.param]
-
-
-@pytest.fixture
-def scalar_rule_path(tmp_path: Path) -> Path:
-    """A rule holding the plain scalars that YAML versions type differently."""
-    path = tmp_path / "rules" / "scalars.yml"
-    path.parent.mkdir()
-    scalars = (
-        "1:30, 1:30.5, 012, -012, 007, 09, 0o17, -0o7, 0x1A, 0X1A, 0b11, 0O7, 0B1,"
-        " +5, 1_000, 1__0, 1_0.5, 0_1, 1e3, 1E+3, 1.e3, .5, 1.50, .inf, .nan, inf,"
-        " on, yes, True, tRue, ~, Null, =, <<, 2020-01-01,"
-        " '012', '1e3', '0o17', '0X1A', '1_000', '1:30', 'true', '~', ''"
-    )
-    path.write_text(
-        "id: scalars\n"
-        "language: python\n"
-        "rule: {kind: integer}\n"
-        "metadata:\n"
-        "  base: &base {key: value}\n"
-        "  merged: {<<: *base}\n"
-        f"  scalars: [{scalars}]\n",
-        encoding="utf-8",
-    )
-    return path
-
-
-@pytest.fixture
-def read_metadata(tmp_path: Path) -> Callable[[], object]:
-    """Reads the scalar rule's metadata as ast-grep types it."""
-    sgconfig = tmp_path / "sgconfig.yml"
-    sgconfig.write_text("ruleDirs: [rules]\n", encoding="utf-8")
-    target = tmp_path / "target.py"
-    target.write_text("x = 1\n", encoding="utf-8")
-
-    def read() -> object:
-        completed = subprocess.run(
-            [
-                "ast-grep",
-                "scan",
-                f"--config={sgconfig}",
-                "--include-metadata",
-                "--json",
-                str(target),
-            ],
-            capture_output=True,
-            encoding="utf-8",
-            check=False,
-            timeout=60,
-        )
-        assert completed.stdout, completed.stderr
-        [finding] = json.loads(completed.stdout)
-        return json.dumps(finding["metadata"], sort_keys=True)
-
-    return read
