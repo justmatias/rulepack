@@ -340,6 +340,8 @@ exclude = ["tests/fixtures/"]
 [tool.pylint]
 ignore-paths = ["^tests/fixtures/.*$"]
 enable = ["useless-suppression"]
+# Info messages do not set the exit code on their own.
+fail-on = ["useless-suppression"]
 disable = [
   "missing-docstring",
   "missing-module-docstring",
