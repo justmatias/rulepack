@@ -20,26 +20,26 @@ ALL_PACKS = "*"
 CommitHash = Annotated[str, Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")]
 
 
-class Pack(StrictModel):
-    reference: PackReference
-    checks: dict[str, RuleDocument] = Field(
-        description="The pack's check documents, by check ID."
-    )
+class PackCheck(StrictModel):
+    pack: str = Field(description="The source and pack name that provide this check.")
+    document: RuleDocument = Field(description="The original check definition.")
     commit: CommitHash | None = Field(
-        default=None, description="The pinned commit, or None for a path source."
+        description="The pinned commit, or None for a path source."
     )
 
 
 class BuiltPacks(StrictModel):
-    packs: list[Pack] = Field(description="The packs that built, in reference order.")
+    checks: list[PackCheck] = Field(
+        description="The checks of the packs that built, in reference then pack order."
+    )
     errors: list[str] = Field(
         description="Why each pack that could not build failed, one message per pack."
     )
 
-    def require_valid(self) -> list[Pack]:
+    def require_valid(self) -> list[PackCheck]:
         if self.errors:
             raise ConfigError(self.errors[0])
-        return self.packs
+        return self.checks
 
 
 class SourceCatalog(StrictModel):
@@ -47,6 +47,9 @@ class SourceCatalog(StrictModel):
     manifest: Manifest = Field(description="The source's parsed packs.toml.")
     discovered: SourceChecks = Field(
         description="The source's checks, rule test folders and ast-grep config."
+    )
+    commit: CommitHash | None = Field(
+        default=None, description="The pinned commit, or None for a path source."
     )
 
     def expand_references(self, references: list[PackReference]) -> list[PackReference]:
@@ -66,14 +69,12 @@ class SourceCatalog(StrictModel):
             )
         )
 
-    def build_pack(
-        self, *, reference: PackReference, commit: str | None = None
-    ) -> Pack:
+    def build_pack(self, *, reference: PackReference) -> list[PackCheck]:
         if reference.name not in self.manifest.packs:
             raise ConfigError(
                 f"source {reference.source!r} has no pack {reference.name!r}"
             )
-        checks: dict[str, RuleDocument] = {}
+        checks: dict[str, PackCheck] = {}
         for check_id in self.manifest.packs[reference.name].checks:
             if check_id in checks:
                 raise ConfigError(
@@ -83,28 +84,23 @@ class SourceCatalog(StrictModel):
                 raise ConfigError(
                     f"pack {reference.qualified!r} is missing check {check_id!r}"
                 )
-            checks[check_id] = self.discovered.checks[check_id]
-        return Pack(
-            reference=reference,
-            checks=checks,
-            commit=commit,
-        )
+            checks[check_id] = PackCheck(
+                pack=reference.qualified,
+                document=self.discovered.checks[check_id],
+                commit=self.commit,
+            )
+        return list(checks.values())
 
-    def build_packs(
-        self,
-        *,
-        references: list[PackReference],
-        commit: str | None = None,
-    ) -> BuiltPacks:
+    def build_packs(self, *, references: list[PackReference]) -> BuiltPacks:
         """Build each referenced pack, collecting the error of each one that fails."""
-        packs: list[Pack] = []
+        checks: list[PackCheck] = []
         errors: list[str] = []
         for reference in self.expand_references(references):
             try:
-                packs.append(self.build_pack(reference=reference, commit=commit))
+                checks.extend(self.build_pack(reference=reference))
             except ConfigError as error:
                 errors.append(str(error))
-        return BuiltPacks(packs=packs, errors=errors)
+        return BuiltPacks(checks=checks, errors=errors)
 
     def read_rule_test_documents(self) -> Generator[RuleTestDocument, None, None]:
         """Each document of the source's rule tests, read from inside the source."""
@@ -118,10 +114,11 @@ class SourceCatalog(StrictModel):
             yield from read_rule_test_documents(path)
 
     @classmethod
-    def load(cls, root: Path) -> Self:
+    def load(cls, root: Path, commit: str | None = None) -> Self:
         """The packs.toml and discovered checks of the source checked out at `root`."""
         return cls(
             root=root,
             manifest=read_manifest(root),
             discovered=discover_source_checks(root),
+            commit=commit,
         )

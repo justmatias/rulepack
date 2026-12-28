@@ -66,15 +66,15 @@ def test_load_cached_source_catalog_prunes_the_least_recently_used_entry_when_fu
     load_cached_source: Callable[..., SourceCatalog],
     list_catalog_entries: Callable[[], list[Path]],
 ) -> None:
-    load_cached_source(commit="first")
+    load_cached_source(commit="1" * 40)
     [first] = list_catalog_entries()
-    load_cached_source(commit="second")
+    load_cached_source(commit="2" * 40)
     [second] = set(list_catalog_entries()) - {first}
     os.utime(first, (1000, 1000))
     os.utime(second, (2000, 2000))
 
-    load_cached_source(commit="first")
-    load_cached_source(commit="third")
+    load_cached_source(commit="1" * 40)
+    load_cached_source(commit="3" * 40)
 
     remaining = list_catalog_entries()
     assert len(remaining) == 2

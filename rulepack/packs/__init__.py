@@ -1,10 +1,9 @@
 from .catalog import (
     ALL_PACKS,
     CommitHash,
-    Pack,
+    PackCheck,
     SourceCatalog,
 )
-from .checks import PackCheck
 from .loading import load_pack_checks
 from .planning import lock_project_sources
 from .sources import (
@@ -23,7 +22,6 @@ __all__ = [
     "GitSourceDescription",
     "Lock",
     "LockEntry",
-    "Pack",
     "PackCheck",
     "PathSourceDescription",
     "SourceCatalog",

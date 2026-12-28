@@ -3,21 +3,6 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.config import PackReference
-from rulepack.packs import Pack
-from rulepack.sgconfig import RuleDocument
-
-
-@pytest.fixture
-def team_pack() -> Pack:
-    return Pack(
-        reference=PackReference(source="team", name="python-core"),
-        checks={
-            "sample-error": RuleDocument(id="sample-error", body={"id": "sample-error"})
-        },
-        commit=None,
-    )
-
 
 @pytest.fixture
 def rewrite_path_config(path_consumer: Path) -> Callable[..., None]:

@@ -39,6 +39,27 @@ def test_load_pack_checks_fails_when_the_selected_source_is_unknown(
     assert str(error.value) == "pack 'missing/python-core': no source named 'missing'"
 
 
+def test_load_pack_checks_names_both_packs_when_two_packs_define_the_same_check(
+    *,
+    path_consumer: Path,
+    source_work: Path,
+    rewrite_path_config: Callable[..., None],
+) -> None:
+    write_source(
+        root=source_work,
+        packs={"python-core": ["sample-error"], "errors": ["sample-error"]},
+    )
+    rewrite_path_config(old="team/python-core", new="team/*")
+
+    with pytest.raises(ConfigError) as error:
+        load_pack_checks(resolve_config(start=path_consumer))
+
+    assert str(error.value) == (
+        "check 'sample-error' is in pack 'team/python-core' "
+        "and in pack 'team/errors'; select only one of them"
+    )
+
+
 @pytest.mark.parametrize(
     "unknown_check_override",
     ['disable = ["missing"]', 'severity = { missing = "warning" }'],
