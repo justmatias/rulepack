@@ -43,45 +43,74 @@ HOOK_FILE = TypeAdapter(dict[str, object])
 EVENT_TABLE = TypeAdapter(dict[str, list[HookEntry]])
 
 
+# Text whose `;`, `&`, `|` and newlines do not join two commands.
+NOT_CHAINING = re.compile(r""""(?:\\.|[^"\\])*"|'[^']*'|\\.|&>|[<>]&|>\|""", re.DOTALL)
+# Escapes are matched first, so an escaped `$(` or backtick is not captured.
+QUOTED_SUBSTITUTION = re.compile(r"\\.|(\$\(|`)", re.DOTALL)
+# Operators that join a command to another, or run one inside it.
+CHAINING = re.compile(r"[;&|\n\r`]|\$\(")
+
+# A leading `NAME=value` word, which sets a variable and starts no program.
+ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
+
+
+def split_commands(command: str) -> list[str]:
+    """The shell command cut at the operators that join or run other commands."""
+    segments: list[str] = []
+    start = 0
+
+    def cut(begin: int, end: int) -> None:
+        nonlocal start
+        segments.append(command[start:begin])
+        start = end
+
+    position = 0
+    for span in NOT_CHAINING.finditer(command):
+        for operator in CHAINING.finditer(command, position, span.start()):
+            cut(operator.start(), operator.end())
+        if span[0].startswith('"'):
+            # A double-quoted span still runs its command substitutions.
+            for substitution in QUOTED_SUBSTITUTION.finditer(span[0]):
+                if substitution[1]:
+                    cut(
+                        span.start() + substitution.start(1),
+                        span.start() + substitution.end(1),
+                    )
+        position = span.end()
+    for operator in CHAINING.finditer(command, position):
+        cut(operator.start(), operator.end())
+    segments.append(command[start:])
+    return segments
+
+
+def chains_commands(command: str) -> bool:
+    """Whether the shell command runs more than one command."""
+    return len(split_commands(command.strip())) > 1
+
+
 class RulepackCommand(StrictModel):
-    executable: str = Field(description="Rulepack program in the command, never run.")
+    executable: str = Field(
+        description="Program the shell starts to run rulepack, never run."
+    )
     event: str = Field(description="Word after `rulepack hook`, empty when missing.")
 
 
 def parse_rulepack_command(command: str) -> RulepackCommand | None:
     """The executable and hook event of a `rulepack hook` command, else None."""
-    try:
-        words = [word.strip("\"'") for word in shlex.split(command, posix=False)]
-    except ValueError:
-        words = command.split()
-    for index, word in enumerate(words[:-1]):
-        program = Path(word.replace("\\", "/")).stem.lower()
-        if program == "rulepack" and words[index + 1] == "hook":
-            event = words[index + 2] if index + 2 < len(words) else ""
-            return RulepackCommand(executable=word, event=event)
+    for segment in split_commands(command):
+        try:
+            words = [word.strip("\"'") for word in shlex.split(segment, posix=False)]
+        except ValueError:
+            words = segment.split()
+        for index, word in enumerate(words[:-1]):
+            program = Path(word.replace("\\", "/")).stem.lower()
+            if program == "rulepack" and words[index + 1] == "hook":
+                executable = next(
+                    started for started in words if not ASSIGNMENT.match(started)
+                )
+                event = words[index + 2] if index + 2 < len(words) else ""
+                return RulepackCommand(executable=executable, event=event)
     return None
-
-
-# Quoted, escaped and redirection text, whose operators do not join two commands.
-NOT_CHAINING = re.compile(r""""(?:\\.|[^"\\])*"|'[^']*'|\\.|&>|[<>]&|>\|""", re.DOTALL)
-# Escapes are matched first, so an escaped `$(` or backtick is not captured.
-QUOTED_SUBSTITUTION = re.compile(r"\\.|(\$\(|`)", re.DOTALL)
-CHAINING = re.compile(r"[;&|\n\r`]|\$\(")
-
-
-def keep_substitutions(span: re.Match[str]) -> str:
-    """The command substitutions the shell still runs inside a double-quoted span."""
-    if not span[0].startswith('"'):
-        return ""
-    return "".join(QUOTED_SUBSTITUTION.findall(span[0]))
-
-
-def chains_commands(command: str) -> bool:
-    """Whether the shell command runs more than one command."""
-    unquoted = NOT_CHAINING.sub(keep_substitutions, command.strip())
-    return CHAINING.search(unquoted) is not None
-
-
 class HookRegistration(StrictModel):
     harness_event: str = Field(description="Harness event that runs the command.")
     matcher: str | None = Field(description="Tool matcher, None to match every tool.")

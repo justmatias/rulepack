@@ -22,6 +22,7 @@ from rulepack.hook.hook_files import (
         ("rulepack hook stop |& tee log", True),
         ("rulepack hook stop &", True),
         ("rulepack hook stop\nnotify", True),
+        ("rulepack hook stop --note 'done' && notify 'user'", True),
         ("rulepack hook stop\r\n", False),
         ("rulepack hook stop\rnotify", True),
         ("rulepack hook stop $(notify)", True),
@@ -60,19 +61,24 @@ def test_chains_commands_when_the_shell_would_run_a_second_command(
             id="semicolon-chain-with-options",
         ),
         pytest.param(
-            "ruff || rulepack hook stop",
+            "ruff||rulepack hook stop;",
             RulepackCommand(executable="rulepack", event="stop"),
-            id="or-chain",
-        ),
-        pytest.param(
-            "ruff | rulepack hook stop",
-            RulepackCommand(executable="rulepack", event="stop"),
-            id="pipe-chain",
+            id="unspaced-operators",
         ),
         pytest.param(
             "uv run rulepack hook stop",
+            RulepackCommand(executable="uv", event="stop"),
+            id="wrapper",
+        ),
+        pytest.param(
+            "ruff . && uv run rulepack hook stop",
+            RulepackCommand(executable="uv", event="stop"),
+            id="chained-wrapper",
+        ),
+        pytest.param(
+            "LEVEL=1 rulepack hook stop",
             RulepackCommand(executable="rulepack", event="stop"),
-            id="after-other-program",
+            id="after-assignment",
         ),
         pytest.param(
             "/usr/bin/rulepack hook stop",
@@ -91,7 +97,7 @@ def test_chains_commands_when_the_shell_would_run_a_second_command(
         ),
     ],
 )
-def test_parse_rulepack_command_finds_rulepack_program_when_command_chains_or_has_path(
+def test_parse_rulepack_command_finds_started_program_when_command_chains_wraps_or_has_path(
     *, command: str, expected: RulepackCommand
 ) -> None:
     assert parse_rulepack_command(command) == expected

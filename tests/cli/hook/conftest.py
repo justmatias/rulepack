@@ -35,6 +35,7 @@ from .helpers import (
     read_cursor_followup,
     read_stderr_report,
     remove_hook_event,
+    touch_tool,
 )
 from .install_helpers import (
     INSTALL_CASES,
@@ -534,15 +535,13 @@ def edit_payload(
 @pytest.fixture
 def _install_fake_rulepack(tool_directory: Path, _patch_tool_directories: None) -> None:
     """Put an empty `rulepack` on PATH; doctor must resolve it without running it."""
-    for name in ("rulepack", "rulepack.exe"):
-        (tool_directory / name).touch(mode=0o755)
+    touch_tool(directory=tool_directory, name="rulepack")
 
 
 @pytest.fixture
 def _install_fake_ruff(tool_directory: Path, _patch_tool_directories: None) -> None:
     """Put an empty `ruff` on PATH; doctor must resolve it without running it."""
-    for name in ("ruff", "ruff.exe"):
-        (tool_directory / name).touch(mode=0o755)
+    touch_tool(directory=tool_directory, name="ruff")
 
 
 @pytest.fixture

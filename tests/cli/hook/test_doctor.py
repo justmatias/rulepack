@@ -217,9 +217,7 @@ def test_doctor_fails_on_rulepack_when_chained_hook_first_tool_is_on_path(
     )
 
 
-@pytest.mark.usefixtures(
-    "_install_fake_ruff", "_install_fake_rulepack", "_write_empty_config"
-)
+@pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
 def test_doctor_passes_chained_hook_when_rulepack_is_on_path(
     *,
     run_doctor: RunDoctor,

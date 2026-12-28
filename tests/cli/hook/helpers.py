@@ -1,6 +1,7 @@
 import subprocess
 from collections.abc import Callable
 from functools import partial
+from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
@@ -25,6 +26,11 @@ CURSOR_STOP: dict[str, object] = {
 }
 
 type ReadReport = Callable[[subprocess.CompletedProcess[str]], str]
+
+
+def touch_tool(*, directory: Path, name: str) -> None:
+    for file_name in (name, f"{name}.exe"):
+        (directory / file_name).touch(mode=0o755)
 
 
 def build_hook_arguments(*, event: str, min_severity: str | None) -> list[str]:
@@ -267,8 +273,10 @@ BROKEN_CLAUDE_HOOKS = {
         failure=" PostToolUse: Claude Code runs `rulepack hook stop` on PostToolUse.",
     ),
     "missing executable": BrokenHookCase(
-        document=make_claude_hooks(post_edit="missing-tool/rulepack hook post-edit"),
-        failure=" PostToolUse: 'missing-tool/rulepack' is not on this shell's PATH.",
+        document=make_claude_hooks(
+            post_edit="missing-tool run rulepack hook post-edit"
+        ),
+        failure=" PostToolUse: 'missing-tool' is not on this shell's PATH.",
     ),
     "malformed table": BrokenHookCase(
         document={"hooks": {"Stop": {"command": "rulepack hook stop"}}},
