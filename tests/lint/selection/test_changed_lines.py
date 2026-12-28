@@ -70,11 +70,13 @@ def test_read_changed_lines_skips_git_when_no_files(tmp_path: Path) -> None:
 
 @pytest.mark.usefixtures("_stub_git_process")
 def test_read_changed_lines_caps_each_git_call_when_a_deadline_applies(
-    *, tmp_path: Path, git_process: Mock, ticking_clock: Callable[[], float]
+    *, tmp_path: Path, git_process: Mock
 ) -> None:
+    clock = iter((100.0, 101.0)).__next__
+
     with (
         pytest.raises(subprocess.TimeoutExpired),
-        apply_deadline(100.0625, clock=ticking_clock),
+        apply_deadline(100.0625, clock=clock),
     ):
         read_changed_lines(root=tmp_path, files={"a.py"})
 
@@ -187,9 +189,14 @@ def test_read_changed_lines_marks_neighbors_when_lines_are_only_deleted(
 
 
 def test_read_changed_lines_counts_file_as_untracked_when_gitignored(
-    fresh_repository: Path, ignored_file: Path
+    fresh_repository: Path, commit: Callable[..., None]
 ) -> None:
-    relative = ignored_file.relative_to(fresh_repository).as_posix()
+    (fresh_repository / ".gitignore").write_text("scratch/\n", encoding="utf-8")
+    commit(fresh_repository, "ignore scratch")
+    ignored = fresh_repository / "scratch" / "notes.py"
+    ignored.parent.mkdir()
+    ignored.write_text("x = 1\n", encoding="utf-8")
+    relative = "scratch/notes.py"
 
     changed = read_changed_lines(root=fresh_repository, files={relative})
 

@@ -114,17 +114,6 @@ def tracked_file(fresh_repository: Path, commit: Callable[..., None]) -> Path:
 
 
 @pytest.fixture
-def ignored_file(fresh_repository: Path, commit: Callable[..., None]) -> Path:
-    """Write scratch/notes.py under a committed `.gitignore` entry for scratch/."""
-    (fresh_repository / ".gitignore").write_text("scratch/\n", encoding="utf-8")
-    commit(fresh_repository, "ignore scratch")
-    ignored = fresh_repository / "scratch" / "notes.py"
-    ignored.parent.mkdir()
-    ignored.write_text("x = 1\n", encoding="utf-8")
-    return ignored
-
-
-@pytest.fixture
 def changed_lines() -> ChangedLines:
     return ChangedLines(
         untracked={"new.py"},
@@ -191,12 +180,6 @@ def git_process() -> Mock:
 @pytest.fixture
 def _stub_git_process(monkeypatch: pytest.MonkeyPatch, git_process: Mock) -> None:
     monkeypatch.setattr(subprocess, "run", git_process)
-
-
-@pytest.fixture
-def ticking_clock() -> Callable[[], float]:
-    """A monotonic clock that reads 100 seconds, then 101."""
-    return iter((100.0, 101.0)).__next__
 
 
 @pytest.fixture
