@@ -44,6 +44,12 @@ class FindingFactory(ModelFactory[Finding]):
     severity = "warning"
 
 
+@pytest.fixture(autouse=True)
+def _seed_factories() -> None:
+    """Give a test the same generated values alone, in a full run and on any worker."""
+    ModelFactory.seed_random(0)
+
+
 @pytest.fixture(scope="session")
 def sample_repository() -> Path:
     return SAMPLE_REPOSITORY
