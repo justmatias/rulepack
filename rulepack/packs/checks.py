@@ -4,13 +4,13 @@ from rulepack.config import ConfigError, PackOverrides
 from rulepack.sgconfig import RuleDocument
 from rulepack.utils import StrictModel
 
-from .catalog import Pack
+from .catalog import CommitHash, Pack
 
 
 class PackCheck(StrictModel):
     pack: str = Field(description="The source and pack name that provide this check.")
     document: RuleDocument = Field(description="The original check definition.")
-    commit: str | None = Field(
+    commit: CommitHash | None = Field(
         description="The pinned commit, or None for a path source."
     )
 

@@ -2,6 +2,137 @@
 
 <!-- version list -->
 
+## v0.58.5 (2026-12-28)
+
+### Bug Fixes
+
+- **packs**: Report the configured git timeout on every platform
+  ([#808](https://github.com/justmatias/rulepack/pull/808),
+  [`84defe8`](https://github.com/justmatias/rulepack/commit/84defe85a648b77fea8ba345ea71be6001e374c4))
+
+### Build System
+
+- Allowlist package imports in import-linter
+  ([#807](https://github.com/justmatias/rulepack/pull/807),
+  [`3cee9bf`](https://github.com/justmatias/rulepack/commit/3cee9bf6929211801d0536844d9def77b97aae04))
+
+- Close blind spots in the local lint rules
+  ([#807](https://github.com/justmatias/rulepack/pull/807),
+  [`3cee9bf`](https://github.com/justmatias/rulepack/commit/3cee9bf6929211801d0536844d9def77b97aae04))
+
+- Fail pylint on useless suppressions ([#807](https://github.com/justmatias/rulepack/pull/807),
+  [`3cee9bf`](https://github.com/justmatias/rulepack/commit/3cee9bf6929211801d0536844d9def77b97aae04))
+
+- Fail static checks on typing and import-boundary gaps
+  ([#807](https://github.com/justmatias/rulepack/pull/807),
+  [`3cee9bf`](https://github.com/justmatias/rulepack/commit/3cee9bf6929211801d0536844d9def77b97aae04))
+
+- Report useless pylint suppressions ([#807](https://github.com/justmatias/rulepack/pull/807),
+  [`3cee9bf`](https://github.com/justmatias/rulepack/commit/3cee9bf6929211801d0536844d9def77b97aae04))
+
+- Tighten mypy and pydantic-mypy checks ([#807](https://github.com/justmatias/rulepack/pull/807),
+  [`3cee9bf`](https://github.com/justmatias/rulepack/commit/3cee9bf6929211801d0536844d9def77b97aae04))
+
+- **deps**: Bump wcmatch from 13.0.1 to 13.0.2
+  ([#798](https://github.com/justmatias/rulepack/pull/798),
+  [`3d81a86`](https://github.com/justmatias/rulepack/commit/3d81a86ef4f532852b8ddf74f1480b6b76c3c7f3))
+
+- **deps-dev**: Bump hypothesis from 6.177.0 to 6.177.1
+  ([#797](https://github.com/justmatias/rulepack/pull/797),
+  [`db74f56`](https://github.com/justmatias/rulepack/commit/db74f56f0fccbd6649c97dc2a0b5309b58b98ea9))
+
+- **deps-dev**: Bump import-linter from 2.17 to 2.18
+  ([#799](https://github.com/justmatias/rulepack/pull/799),
+  [`d1fdfbf`](https://github.com/justmatias/rulepack/commit/d1fdfbf3db84786d5380ef574045b1f547311635))
+
+- **deps-dev**: Bump types-pyyaml ([#795](https://github.com/justmatias/rulepack/pull/795),
+  [`d8cf273`](https://github.com/justmatias/rulepack/commit/d8cf273d0aa14ad9e8695d9c7e419cf7ec81bf2e))
+
+### Chores
+
+- **deps**: Bump https://github.com/gitleaks/gitleaks
+  ([#796](https://github.com/justmatias/rulepack/pull/796),
+  [`83e9eb8`](https://github.com/justmatias/rulepack/commit/83e9eb80553c235fb483efb4c67acc9b74bd4728))
+
+- **lint**: Use the pack's no-real-clock-in-tests check
+  ([#772](https://github.com/justmatias/rulepack/pull/772),
+  [`815c656`](https://github.com/justmatias/rulepack/commit/815c6566d431c959b0199ed088f79c1680587911))
+
+- **skills**: Keep three skills in both agent locations
+  ([#773](https://github.com/justmatias/rulepack/pull/773),
+  [`72dbf49`](https://github.com/justmatias/rulepack/commit/72dbf49a0eb390bfe184eb37f10ac701768df52d))
+
+### Continuous Integration
+
+- Align local lint with CI and drop an unused permission
+  ([#807](https://github.com/justmatias/rulepack/pull/807),
+  [`3cee9bf`](https://github.com/justmatias/rulepack/commit/3cee9bf6929211801d0536844d9def77b97aae04))
+
+- Let semantic-release move the major version tag
+  ([#806](https://github.com/justmatias/rulepack/pull/806),
+  [`c626fa1`](https://github.com/justmatias/rulepack/commit/c626fa13764981a13e34dcece6020d6f5dedc00c))
+
+- Name the lint step after the task it runs
+  ([#807](https://github.com/justmatias/rulepack/pull/807),
+  [`3cee9bf`](https://github.com/justmatias/rulepack/commit/3cee9bf6929211801d0536844d9def77b97aae04))
+
+- Remove the duplicate twine check from the publish job
+  ([#801](https://github.com/justmatias/rulepack/pull/801),
+  [`b397ad4`](https://github.com/justmatias/rulepack/commit/b397ad49bf77e70b12769741b7db85608df3c0ca))
+
+- Replace pip-audit with uv audit ([#791](https://github.com/justmatias/rulepack/pull/791),
+  [`689fa17`](https://github.com/justmatias/rulepack/commit/689fa176e12df3ed6e2dfb3cfb783e0f6492fc09))
+
+- Use Dependabot for pre-commit hooks and uv run for mypy/pylint
+  ([#792](https://github.com/justmatias/rulepack/pull/792),
+  [`8482d57`](https://github.com/justmatias/rulepack/commit/8482d57dfda7b54225effc44b0d83184d39e0ce7))
+
+- **deps**: Update pre-commit hooks with Dependabot
+  ([#792](https://github.com/justmatias/rulepack/pull/792),
+  [`8482d57`](https://github.com/justmatias/rulepack/commit/8482d57dfda7b54225effc44b0d83184d39e0ce7))
+
+- **lint**: Run mypy and pylint through uv run
+  ([#792](https://github.com/justmatias/rulepack/pull/792),
+  [`8482d57`](https://github.com/justmatias/rulepack/commit/8482d57dfda7b54225effc44b0d83184d39e0ce7))
+
+### Refactoring
+
+- Build models through their own factory methods
+  ([#774](https://github.com/justmatias/rulepack/pull/774),
+  [`d9c0c4e`](https://github.com/justmatias/rulepack/commit/d9c0c4e2cb8a89b958e56267f07ad0725e33655d))
+
+- Keep git and path sources as distinct types
+  ([#808](https://github.com/justmatias/rulepack/pull/808),
+  [`84defe8`](https://github.com/justmatias/rulepack/commit/84defe85a648b77fea8ba345ea71be6001e374c4))
+
+- **packs**: Let each source variant answer for itself
+  ([#808](https://github.com/justmatias/rulepack/pull/808),
+  [`84defe8`](https://github.com/justmatias/rulepack/commit/84defe85a648b77fea8ba345ea71be6001e374c4))
+
+### Testing
+
+- Cut repeated setup and make generated values repeatable
+  ([#790](https://github.com/justmatias/rulepack/pull/790),
+  [`f597a79`](https://github.com/justmatias/rulepack/commit/f597a7904cf7eff05ca9ceae35fab24412accf12))
+
+- Inline two single-use selection fixtures ([#770](https://github.com/justmatias/rulepack/pull/770),
+  [`55119ae`](https://github.com/justmatias/rulepack/commit/55119ae5851c836fa3cd8bd0fb45748c07f82c3e))
+
+- Name the callable types that CLI fixtures share
+  ([#790](https://github.com/justmatias/rulepack/pull/790),
+  [`f597a79`](https://github.com/justmatias/rulepack/commit/f597a7904cf7eff05ca9ceae35fab24412accf12))
+
+- Put single-use cases beside their tests ([#790](https://github.com/justmatias/rulepack/pull/790),
+  [`f597a79`](https://github.com/justmatias/rulepack/commit/f597a7904cf7eff05ca9ceae35fab24412accf12))
+
+- Seed the model factories before each test
+  ([#790](https://github.com/justmatias/rulepack/pull/790),
+  [`f597a79`](https://github.com/justmatias/rulepack/commit/f597a7904cf7eff05ca9ceae35fab24412accf12))
+
+- Turn on pytest strict mode ([#790](https://github.com/justmatias/rulepack/pull/790),
+  [`f597a79`](https://github.com/justmatias/rulepack/commit/f597a7904cf7eff05ca9ceae35fab24412accf12))
+
+
 ## v0.58.4 (2026-12-27)
 
 ### Bug Fixes

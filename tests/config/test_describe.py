@@ -43,3 +43,7 @@ def test_describe_config_formats_paths_when_file_is_set(
         "local": {"path": "packs/local"},
         "external": {"path": str(external_source)},
     }
+    # Only the description shortens paths; a plain dump keeps them absolute.
+    assert resolved.values.sources["local"].model_dump() == {
+        "path": git_repository / "packs" / "local"
+    }

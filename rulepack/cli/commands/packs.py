@@ -42,12 +42,7 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
     for index, (name, source) in enumerate(described.items()):
         if index:
             write_output("\n")
-        origin = (
-            f"{source.git}@{source.ref} ({source.commit})"
-            if source.git
-            else source.path
-        )
-        write_output(f"{name}: {origin}\n")
+        write_output(f"{name}: {source.location}\n")
         width = max((len(pack) for pack in source.packs), default=0) + 1
         for pack, checks in source.packs.items():
             write_output(
@@ -56,11 +51,11 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
 
 
 def render_pin_heading(change: SourceUpgrade) -> str:
-    old_label = change.previous.commit if change.previous else "(unlocked)"
+    commit = change.previous.pinned_commit
+    old_label, old_commit = commit or "(unlocked)", commit or "unlocked"
     new_label = change.current.commit
-    if change.previous_ref != change.current.ref:
-        old_commit = change.previous.commit if change.previous else "unlocked"
-        old_label = f"{change.previous_ref} ({old_commit})"
+    if change.previous.ref != change.current.ref:
+        old_label = f"{change.previous.ref} ({old_commit})"
         new_label = f"{change.current.ref} ({new_label})"
     return f"{change.name}: {old_label} -> {new_label}"
 
@@ -118,7 +113,12 @@ def listing(*, json_output: SourcesJsonOutput = False) -> None:
     config = resolve_config()
     described = describe_sources(config, Lock.read(config.lock_file))
     if json_output:
-        payload = {name: source.model_dump() for name, source in described.items()}
+        # Both kinds of source keep every key, in this order, with `packs` last.
+        nulls = {"git": None, "ref": None, "path": None, "commit": None}
+        payload = {
+            name: nulls | source.model_dump(mode="json")
+            for name, source in described.items()
+        }
         write_json_output(payload, indent=2)
     else:
         print_sources(described)

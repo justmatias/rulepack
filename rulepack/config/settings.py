@@ -4,15 +4,17 @@ from typing import Annotated, Literal, Self, get_args
 from pydantic import (
     Discriminator,
     Field,
+    FieldSerializationInfo,
     ModelWrapValidatorHandler,
     Tag,
     ValidationError,
+    field_serializer,
     field_validator,
     model_serializer,
     model_validator,
 )
 
-from rulepack.utils import StrictModel
+from rulepack.utils import StrictModel, format_relative_posix
 
 from .project_paths import CHECKS_DIR_NAME
 
@@ -33,12 +35,21 @@ class GitSource(StrictModel):
     git: str = Field(description="The repo's URL or path, as `git clone` takes it.")
     ref: str = Field(description="Branch, tag or commit.")
 
+    @property
+    def pinned_commit(self) -> str | None:
+        """None: only a lock entry pins a commit."""
+        return None
+
     @field_validator("git", "ref")
     @classmethod
     def reject_leading_dash(cls, value: str) -> str:
         if value.startswith("-"):
             raise ValueError("must not start with '-'")
         return value
+
+    def resolve_paths(self, _base: Path) -> Self:
+        """Itself: a git source has no local paths."""
+        return self
 
 
 class PathSource(StrictModel):
@@ -47,6 +58,21 @@ class PathSource(StrictModel):
     path: Path = Field(
         description="Source folder; relative paths start at the config root."
     )
+
+    def resolve_paths(self, base: Path) -> Self:
+        """A copy whose relative path starts from `base`."""
+        return self.model_copy(update={"path": base / self.path.expanduser()})
+
+    @field_serializer("path")
+    def serialize_path(
+        self, path: Path, info: FieldSerializationInfo[dict[str, Path] | None]
+    ) -> Path | str:
+        """Relative to the context's `root` when one is given, for display."""
+        if info.context and "root" in info.context:
+            return format_relative_posix(
+                path=self.path, root=info.context["root"], native_outside=True
+            )
+        return path
 
 
 def classify_source(value: object) -> str:

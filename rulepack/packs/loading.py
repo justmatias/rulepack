@@ -1,11 +1,10 @@
 from rulepack.config import (
     ConfigError,
-    GitSource,
     PackReference,
     ResolvedConfig,
 )
 
-from .catalog import Pack, SourceCatalog, load_cached_source_catalog
+from .catalog import Pack
 from .checks import PackCheck, collect_pack_checks
 from .sources import Lock, resolve_source
 
@@ -43,18 +42,13 @@ def build_selected_packs(config: ResolvedConfig, lock: Lock | None) -> list[Pack
     pins = Lock.read(config.lock_file) if lock is None else lock
     packs: list[Pack] = []
     for source, references in by_source.items():
-        source_settings = config.values.sources[source]
-        resolved = resolve_source(name=source, source=source_settings, lock=pins)
-        catalog = (
-            load_cached_source_catalog(
-                root=resolved.root, url=source_settings.git, commit=resolved.commit
-            )
-            if isinstance(source_settings, GitSource) and resolved.commit
-            else SourceCatalog.load(resolved.root)
+        resolved = resolve_source(
+            name=source, source=config.values.sources[source], lock=pins
         )
         packs.extend(
-            catalog.build_packs(
-                references=references, commit=resolved.commit
-            ).require_valid()
+            resolved
+            .load_catalog()
+            .build_packs(references=references, commit=resolved.commit)
+            .require_valid()
         )
     return packs
