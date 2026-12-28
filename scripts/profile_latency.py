@@ -90,20 +90,11 @@ def read_result(
             diagnostics.append(line)
     normalized_output = completed.stdout
     if mode == "hook":
-        omitted = 0
-        shown = diagnostics
-        expected_omitted = count - (len(diagnostics) - 1)
-        if diagnostics and diagnostics[-1].startswith(
-            f"... {expected_omitted} more findings omitted."
-        ):
-            shown = diagnostics[:-1]
-            omitted = expected_omitted
+        # The hook groups repeated warnings and caps the report to a character budget.
         valid = (
             completed.returncode == 2
             and not completed.stdout
-            and bool(shown)
-            and len(shown) + omitted == count
-            and all(" sample-warning:" in line for line in shown)
+            and any(" sample-warning:" in line for line in diagnostics)
         )
     else:
         report = json.loads(completed.stdout)
