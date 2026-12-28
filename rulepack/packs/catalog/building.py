@@ -114,7 +114,7 @@ class SourceCatalog(StrictModel):
             yield from read_rule_test_documents(path)
 
     @classmethod
-    def load(cls, root: Path, commit: str | None = None) -> Self:
+    def load(cls, root: Path, commit: CommitHash | None = None) -> Self:
         """The packs.toml and discovered checks of the source checked out at `root`."""
         return cls(
             root=root,

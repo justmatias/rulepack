@@ -1,5 +1,4 @@
 from pathlib import Path
-from typing import ClassVar
 
 from pydantic import Field
 
@@ -29,7 +28,6 @@ class ResolvedGitSource(StrictModel):
 
 class ResolvedPathSource(StrictModel):
     root: Path = Field(description="Folder holding the source's files.")
-    commit: ClassVar[None] = None
 
     def load_catalog(self) -> SourceCatalog:
         return SourceCatalog.load(self.root)

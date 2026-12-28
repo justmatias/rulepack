@@ -2,17 +2,17 @@ id: no-direct-build-pack
 valid:
   - |
     class SourceCatalog:
-        def build_packs(self, *, references, commit=None):
+        def build_packs(self, *, references):
             packs = []
             for reference in self.expand_references(references):
-                packs.append(self.build_pack(reference=reference, commit=commit))
+                packs.append(self.build_pack(reference=reference))
             return packs
   - |
     class SourceCatalog:
-        def build_packs(self, *, references, commit=None):
+        def build_packs(self, *, references):
             packs = []
             for item in self.expand_references(references):
-                packs.append(self.build_pack(reference=item, commit=commit))
+                packs.append(self.build_pack(reference=item))
             return packs
   - built = catalog.build_packs(references=references)
   - body = selection.build_pack_check_body(check_id)
