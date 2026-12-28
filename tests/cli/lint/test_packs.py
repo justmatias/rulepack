@@ -38,6 +38,40 @@ def test_lint_scans_with_a_path_source_when_the_folder_is_not_a_git_repo(
     assert not (path_consumer / "rulepack.lock").exists()
 
 
+@pytest.mark.parametrize("number_like_text", ["1e3", "0o12"])
+def test_lint_reports_findings_when_a_rule_regex_looks_like_a_yaml_number(
+    *,
+    number_like_text: str,
+    source_work: Path,
+    path_consumer: Path,
+    user_home: Path,
+    scan: RunScan,
+) -> None:
+    user_rules = user_home / ".config" / "rulepack" / "lint" / "rules"
+    user_rules.mkdir(parents=True)
+    for rule_file in (
+        source_work / "lint" / "rules" / "sample-error.yml",
+        user_rules / "personal-error.yml",
+    ):
+        rule_file.write_text(
+            f"id: {rule_file.stem}\nlanguage: Python\nseverity: error\n"
+            f"message: Number\n"
+            f"rule: {{kind: string_content, regex: '{number_like_text}'}}\n",
+            encoding="utf-8",
+        )
+    (path_consumer / "target.py").write_text(
+        f'value = "{number_like_text}"\n', encoding="utf-8"
+    )
+
+    exit_code, report = scan(path_consumer, "--personal-rules")
+
+    assert exit_code == 1
+    assert sorted(finding["rule"] for finding in report["scan"]["findings"]) == [
+        "personal-error",
+        "sample-error",
+    ]
+
+
 @pytest.mark.usefixtures("_write_local_check_with_pack_id")
 def test_lint_uses_the_repo_check_when_it_has_a_pack_check_id(
     locked_consumer: Path, run_rulepack: RunCommand
