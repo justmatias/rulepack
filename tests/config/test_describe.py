@@ -3,7 +3,6 @@ from pathlib import Path
 
 from rulepack.config import (
     ConfigDescription,
-    describe_config,
     resolve_config,
 )
 
@@ -13,7 +12,7 @@ def test_describe_config_reports_defaults_when_no_config_file_exists(
 ) -> None:
     resolved = resolve_config(start=git_repository)
 
-    description = describe_config(resolved)
+    description = ConfigDescription.from_config(resolved)
 
     assert isinstance(description, ConfigDescription)
     assert description.file is None
@@ -36,7 +35,7 @@ def test_describe_config_formats_paths_when_file_is_set(
     )
     resolved = resolve_config(start=git_repository)
 
-    description = describe_config(resolved)
+    description = ConfigDescription.from_config(resolved)
 
     assert description.file == str(config_file)
     assert description.settings["scan.exclude"] == ["bad"]

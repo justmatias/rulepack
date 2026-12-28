@@ -9,7 +9,6 @@ from .sources import (
     fetch_clone,
     fetch_commit,
     pin_source,
-    read_lock,
     write_lock,
 )
 
@@ -60,6 +59,6 @@ def resolve_lock(
 
 def lock_project_sources(*, config: ResolvedConfig) -> Lock:
     """Resolve, validate, and write the lock file; return the written lock."""
-    lock = resolve_lock(config=config, previous=read_lock(config.lock_file))
+    lock = resolve_lock(config=config, previous=Lock.read(config.lock_file))
     write_lock(config.lock_file, lock)
     return lock

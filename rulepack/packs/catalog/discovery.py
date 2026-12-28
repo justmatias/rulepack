@@ -8,7 +8,6 @@ from rulepack.sgconfig import (
     RuleDocument,
     Sgconfig,
     list_rule_yaml,
-    load_checks_root,
     read_rule_documents,
 )
 from rulepack.utils import StrictModel
@@ -33,7 +32,7 @@ def load_source_checks_root(root: Path) -> ChecksRoot | None:
     checks_dir = resolve_inside(
         root=root, relative=Path(CHECKS_DIR_NAME), field_label=CHECKS_DIR_NAME
     )
-    return load_checks_root(
+    return ChecksRoot.load(
         checks_dir=checks_dir,
         resolve_sgconfig=lambda path: resolve_inside(
             root=root, relative=path, field_label="sgconfig"

@@ -208,21 +208,21 @@ class Sgconfig(BaseModel):
             self.model_dump(mode="json", by_alias=True, exclude_unset=True)
         )
 
-
-def read_sgconfig(path: Path) -> Sgconfig:
-    """The ast-grep config at `path`, with paths resolved against its folder."""
-    with open_ast_grep_yaml(path) as loader:
-        data = loader.get_single_data()
-    if data is None:
-        data = {}
-    if not isinstance(data, dict):
-        raise ConfigError(f"{path}: the ast-grep config must be a mapping")
-    try:
-        # The file spells keys as ast-grep does, never as Python field names.
-        sgconfig = Sgconfig.model_validate(data, by_name=False)
-    except ValidationError as error:
-        raise ConfigError(f"{path}: {describe_validation_error(error)}") from error
-    return sgconfig.resolve_paths(path.parent)
+    @classmethod
+    def read(cls, path: Path) -> Self:
+        """The ast-grep config at `path`, with paths resolved against its folder."""
+        with open_ast_grep_yaml(path) as loader:
+            data = loader.get_single_data()
+        if data is None:
+            data = {}
+        if not isinstance(data, dict):
+            raise ConfigError(f"{path}: the ast-grep config must be a mapping")
+        try:
+            # The file spells keys as ast-grep does, never as Python field names.
+            sgconfig = cls.model_validate(data, by_name=False)
+        except ValidationError as error:
+            raise ConfigError(f"{path}: {describe_validation_error(error)}") from error
+        return sgconfig.resolve_paths(path.parent)
 
 
 class ChecksRoot(StrictModel):
@@ -244,24 +244,24 @@ class ChecksRoot(StrictModel):
             path.write_text(self.sgconfig.dump_yaml(), encoding="utf-8")
             yield path
 
+    @classmethod
+    def load(
+        cls, *, checks_dir: Path, resolve_sgconfig: Callable[[Path], Path] | None = None
+    ) -> Self | None:
+        """Prefer sgconfig.yml, falling back to rules/ and optional rule-tests/.
 
-def load_checks_root(
-    *, checks_dir: Path, resolve_sgconfig: Callable[[Path], Path] | None = None
-) -> ChecksRoot | None:
-    """Prefer sgconfig.yml, falling back to rules/ and optional rule-tests/.
-
-    Resolve a source's sgconfig path before reading it to enforce containment.
-    """
-    path = checks_dir / SGCONFIG_FILE_NAME
-    if path.is_file():
-        if resolve_sgconfig is not None:
-            path = resolve_sgconfig(path)
-        return ChecksRoot(sgconfig_path=path, sgconfig=read_sgconfig(path))
-    rules = checks_dir / "rules"
-    if not rules.is_dir():
-        return None
-    sgconfig = Sgconfig(rule_directories=[rules])
-    tests = checks_dir / "rule-tests"
-    if tests.is_dir():
-        sgconfig = sgconfig.add_test_directory(tests)
-    return ChecksRoot(sgconfig_path=None, sgconfig=sgconfig)
+        Resolve a source's sgconfig path before reading it to enforce containment.
+        """
+        path = checks_dir / SGCONFIG_FILE_NAME
+        if path.is_file():
+            if resolve_sgconfig is not None:
+                path = resolve_sgconfig(path)
+            return cls(sgconfig_path=path, sgconfig=Sgconfig.read(path))
+        rules = checks_dir / "rules"
+        if not rules.is_dir():
+            return None
+        sgconfig = Sgconfig(rule_directories=[rules])
+        tests = checks_dir / "rule-tests"
+        if tests.is_dir():
+            sgconfig = sgconfig.add_test_directory(tests)
+        return cls(sgconfig_path=None, sgconfig=sgconfig)

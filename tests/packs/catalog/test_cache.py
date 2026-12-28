@@ -6,8 +6,7 @@ import pytest
 
 from rulepack.config import ConfigError, resolve_config
 from rulepack.packs import load_pack_checks
-from rulepack.packs.catalog import load_source_catalog
-from rulepack.packs.catalog.building import SourceCatalog
+from rulepack.packs.catalog import SourceCatalog
 
 
 def test_load_cached_source_catalog_does_not_reread_rules_when_the_entry_is_warm(
@@ -25,7 +24,7 @@ def test_load_cached_source_catalog_does_not_reread_rules_when_the_entry_is_warm
 
     assert load_cached_source() == built
     with pytest.raises(ConfigError):
-        load_source_catalog(source_work)
+        SourceCatalog.load(source_work)
 
 
 def test_load_cached_source_catalog_rebuilds_when_the_key_changes(

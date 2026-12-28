@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Self
 
 from pydantic import Field
 
@@ -13,6 +14,14 @@ class ConfigDescription(StrictModel):
     settings: dict[str, object] = Field(
         description="Each setting's value, by dotted name."
     )
+
+    @classmethod
+    def from_config(cls, config: ResolvedConfig) -> Self:
+        return cls(
+            file=str(config.file) if config.file else None,
+            root=str(config.root),
+            settings=flatten_settings(model=config.values, root=config.root),
+        )
 
 
 def display_value(value: object, root: Path) -> object:
@@ -37,11 +46,3 @@ def flatten_settings(
         else:
             settings[key] = display_value(dumped[name], root)
     return settings
-
-
-def describe_config(config: ResolvedConfig) -> ConfigDescription:
-    return ConfigDescription(
-        file=str(config.file) if config.file else None,
-        root=str(config.root),
-        settings=flatten_settings(model=config.values, root=config.root),
-    )

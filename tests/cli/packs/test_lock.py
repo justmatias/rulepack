@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from rulepack.packs import read_lock
+from rulepack.packs import Lock
 from tests.helpers import read_head_commit
 
 
@@ -55,7 +55,7 @@ def test_lock_records_no_source_when_the_only_source_is_a_path(
     completed = run_rulepack("packs", "lock", working_directory=path_consumer)
 
     assert completed.returncode == 0, completed.stderr
-    assert read_lock(path_consumer / "rulepack.lock").sources == {}
+    assert Lock.read(path_consumer / "rulepack.lock").sources == {}
 
 
 @pytest.mark.usefixtures("_write_empty_lock", "_install_read_text_spy")

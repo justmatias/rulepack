@@ -1,6 +1,7 @@
 import json
 import re
 from pathlib import Path
+from typing import Self
 
 from pydantic import Field, ValidationError
 
@@ -27,19 +28,19 @@ class SettingsFile(StrictModel):
         description="The rulepack hooks the file registers."
     )
 
-
-def read_settings_file(*, harness: HarnessSetup, path: Path) -> SettingsFile:
-    """Raises OSError or ValueError for a file that is not safe to rewrite."""
-    try:
-        content = path.read_bytes()
-    except FileNotFoundError:
-        content = b""
-    document = parse_hook_document(content)
-    return SettingsFile(
-        text=content.decode("utf-8"),
-        document=document,
-        registrations=list_registrations(harness=harness, document=document),
-    )
+    @classmethod
+    def read(cls, *, harness: HarnessSetup, path: Path) -> Self:
+        """Raises OSError or ValueError for a file that is not safe to rewrite."""
+        try:
+            content = path.read_bytes()
+        except FileNotFoundError:
+            content = b""
+        document = parse_hook_document(content)
+        return cls(
+            text=content.decode("utf-8"),
+            document=document,
+            registrations=list_registrations(harness=harness, document=document),
+        )
 
 
 class ScopeHooks(StrictModel):
@@ -73,7 +74,7 @@ def read_scope(
     for path in paths:
         location = format_hook_location(path=path, project=project, home=home)
         try:
-            files[path] = read_settings_file(harness=harness, path=path)
+            files[path] = SettingsFile.read(harness=harness, path=path)
         except (OSError, ValueError) as error:
             reason = (
                 describe_validation_error(error)

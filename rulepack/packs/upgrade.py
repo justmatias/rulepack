@@ -1,6 +1,6 @@
 import re
 from functools import cache
-from typing import NamedTuple
+from typing import NamedTuple, Self
 
 import tomlkit
 from pydantic import Field
@@ -15,7 +15,6 @@ from .sources import (
     fetch_clone,
     list_ref_names,
     pin_source,
-    read_lock,
     write_lock,
 )
 
@@ -32,6 +31,14 @@ class Version(NamedTuple):
     minor: int
     patch: int
     is_stable: bool
+
+    @classmethod
+    def parse(cls, tag: str) -> Self | None:
+        match = VERSION_PATTERN.fullmatch(tag)
+        if match is None:
+            return None
+        major, minor, patch, prerelease = match.groups()
+        return cls(int(major), int(minor), int(patch), prerelease is None)
 
 
 class UpgradePlan(StrictModel):
@@ -51,20 +58,12 @@ class SourceUpgrade(StrictModel):
     current: LockEntry = Field(description="New lock entry.")
 
 
-def parse_version(tag: str) -> Version | None:
-    match = VERSION_PATTERN.fullmatch(tag)
-    if match is None:
-        return None
-    major, minor, patch, prerelease = match.groups()
-    return Version(int(major), int(minor), int(patch), prerelease is None)
-
-
 def choose_newest_tag(*, ref: str, current: Version, tags: set[str]) -> str:
     """The newest stable version tag, or `ref` when none is newer."""
     newer = {
         tag: version
         for tag in sorted(tags)
-        if (version := parse_version(tag)) and version.is_stable and version > current
+        if (version := Version.parse(tag)) and version.is_stable and version > current
     }
     return max(newer, key=newer.__getitem__, default=ref)
 
@@ -84,7 +83,7 @@ def plan_upgrade(
         if source.ref in list_refs(clone, "refs/heads") - tags:
             updates[name] = pin_source(clone, source)
             continue
-        current = parse_version(source.ref)
+        current = Version.parse(source.ref)
         if current is None:
             continue
         newest = choose_newest_tag(ref=source.ref, current=current, tags=tags)
@@ -116,7 +115,7 @@ def upgrade_sources(
 ) -> list[SourceUpgrade]:
     """Move the named git sources to their newest versions; return the changed ones."""
     git_sources = select_git_sources(config, names)
-    previous = read_lock(config.lock_file)
+    previous = Lock.read(config.lock_file)
     plan = plan_upgrade(config=config, git_sources=git_sources, previous=previous)
     lock = resolve_lock(config=plan.config, previous=previous, updates=plan.updates)
     upgrades = [

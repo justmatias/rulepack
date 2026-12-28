@@ -1,5 +1,6 @@
 from collections.abc import Generator
 from pathlib import Path
+from typing import Self
 
 from pydantic import Field
 
@@ -114,11 +115,11 @@ class SourceCatalog(StrictModel):
         for path in paths:
             yield from read_rule_documents(path)
 
-
-def load_source_catalog(root: Path) -> SourceCatalog:
-    """The packs.toml and discovered checks of the source checked out at `root`."""
-    return SourceCatalog(
-        root=root,
-        manifest=read_manifest(root),
-        discovered=discover_source_checks(root),
-    )
+    @classmethod
+    def load(cls, root: Path) -> Self:
+        """The packs.toml and discovered checks of the source checked out at `root`."""
+        return cls(
+            root=root,
+            manifest=read_manifest(root),
+            discovered=discover_source_checks(root),
+        )

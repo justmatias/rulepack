@@ -15,7 +15,6 @@ from rulepack.sgconfig import (
     Sgconfig,
     dump_yaml_all,
     list_rule_yaml,
-    load_checks_root,
     read_rule_documents,
 )
 from rulepack.utils import StrictModel, measure_phase
@@ -95,7 +94,7 @@ def plan_sgconfig(
 ) -> SgconfigPlan:
     """Select the rules, and the files a temporary config needs, without writing it."""
     needs_temporary_config = bool(config.values.packs) or user_rules is not None
-    local = load_checks_root(checks_dir=config.checks_dir)
+    local = ChecksRoot.load(checks_dir=config.checks_dir)
     sgconfig = local.sgconfig if local is not None else Sgconfig()
     # With no packs or user rules, ast-grep reads the rule files itself and skips
     # any its `.ignore` lists, so a file only it can skip must not fail here.

@@ -1,7 +1,7 @@
 from .catalog import (
     ALL_PACKS,
     Pack,
-    load_source_catalog,
+    SourceCatalog,
 )
 from .checks import PackCheck
 from .loading import load_pack_checks
@@ -11,7 +11,6 @@ from .sources import (
     LockEntry,
     SourceDescription,
     describe_sources,
-    read_lock,
 )
 from .upgrade import SourceUpgrade, upgrade_sources
 
@@ -21,12 +20,11 @@ __all__ = [
     "LockEntry",
     "Pack",
     "PackCheck",
+    "SourceCatalog",
     "SourceDescription",
     "SourceUpgrade",
     "describe_sources",
     "load_pack_checks",
-    "load_source_catalog",
     "lock_project_sources",
-    "read_lock",
     "upgrade_sources",
 ]

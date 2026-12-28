@@ -6,10 +6,10 @@ from pathlib import Path
 from pydantic import Field
 
 from rulepack.config import (
+    ProjectLocation,
     ResolvedConfig,
     Severity,
     find_user_rules,
-    locate_project,
     resolve_config,
 )
 from rulepack.errors import OPERATIONAL_ERRORS
@@ -69,9 +69,9 @@ def group_paths_by_project(
     for path in paths:
         if not path.is_relative_to(workspace):
             continue
-        project = locate_project(path.parent)
+        project = ProjectLocation.locate(path.parent)
         if project.git_root is None:
-            project = locate_project(directory)
+            project = ProjectLocation.locate(directory)
         if project.config_file or user_rules:
             projects.setdefault(project.root, []).append(path)
     return projects

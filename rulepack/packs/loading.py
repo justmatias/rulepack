@@ -5,9 +5,9 @@ from rulepack.config import (
     ResolvedConfig,
 )
 
-from .catalog import Pack, load_cached_source_catalog, load_source_catalog
+from .catalog import Pack, SourceCatalog, load_cached_source_catalog
 from .checks import PackCheck, collect_pack_checks
-from .sources import Lock, read_lock, resolve_source
+from .sources import Lock, resolve_source
 
 
 def group_selected_packs(config: ResolvedConfig) -> dict[str, list[PackReference]]:
@@ -40,7 +40,7 @@ def build_selected_packs(config: ResolvedConfig, lock: Lock | None) -> list[Pack
     by_source = group_selected_packs(config)
     if not by_source:
         return []
-    pins = read_lock(config.lock_file) if lock is None else lock
+    pins = Lock.read(config.lock_file) if lock is None else lock
     packs: list[Pack] = []
     for source, references in by_source.items():
         source_settings = config.values.sources[source]
@@ -50,7 +50,7 @@ def build_selected_packs(config: ResolvedConfig, lock: Lock | None) -> list[Pack
                 root=resolved.root, url=source_settings.git, commit=resolved.commit
             )
             if isinstance(source_settings, GitSource) and resolved.commit
-            else load_source_catalog(resolved.root)
+            else SourceCatalog.load(resolved.root)
         )
         packs.extend(
             catalog.build_packs(

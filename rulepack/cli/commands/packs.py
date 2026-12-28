@@ -9,11 +9,11 @@ from rulepack.config import resolve_config
 from rulepack.errors import OPERATIONAL_ERRORS
 from rulepack.lint import StepResult
 from rulepack.packs import (
+    Lock,
     SourceDescription,
     SourceUpgrade,
     describe_sources,
     lock_project_sources,
-    read_lock,
     upgrade_sources,
 )
 from rulepack.verify import check_source_packs
@@ -116,7 +116,7 @@ def upgrade(
 def listing(*, json_output: SourcesJsonOutput = False) -> None:
     """List every source's packs and checks."""
     config = resolve_config()
-    described = describe_sources(config, read_lock(config.lock_file))
+    described = describe_sources(config, Lock.read(config.lock_file))
     if json_output:
         payload = {name: source.model_dump() for name, source in described.items()}
         write_json_output(payload, indent=2)

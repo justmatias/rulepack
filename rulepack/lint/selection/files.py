@@ -1,5 +1,6 @@
 import re
 from pathlib import Path, PurePath
+from typing import Self
 
 from pydantic import Field
 from wcmatch import glob
@@ -36,34 +37,34 @@ class ExclusionPattern(StrictModel):
             for candidate in candidates
         )
 
+    @classmethod
+    def parse(cls, exclusion: str) -> Self | None:
+        """Translate one gitignore-style exclusion to a wcmatch pattern.
 
-def parse_exclusion(exclusion: str) -> ExclusionPattern | None:
-    """Translate one gitignore-style exclusion to a wcmatch pattern.
+        Returns None when ast-grep can never match the pattern.
+        """
+        # Trailing spaces do not count, unless escaped by an odd run of backslashes.
+        exclusion = re.sub(r"((?:^|[^\\])(?:\\\\)*) +\Z", r"\1", exclusion)
 
-    Returns None when ast-grep can never match the pattern.
-    """
-    # Trailing spaces do not count, unless escaped by an odd run of backslashes.
-    exclusion = re.sub(r"((?:^|[^\\])(?:\\\\)*) +\Z", r"\1", exclusion)
+        # A trailing slash means directories only.
+        directories_only = exclusion.endswith("/")
+        pattern = exclusion.removesuffix("/")
 
-    # A trailing slash means directories only.
-    directories_only = exclusion.endswith("/")
-    pattern = exclusion.removesuffix("/")
+        # `**//` hides every directory.
+        if re.fullmatch(r"/?(\*\*/)+", pattern):
+            pattern = "**"
 
-    # `**//` hides every directory.
-    if re.fullmatch(r"/?(\*\*/)+", pattern):
-        pattern = "**"
+        # Without a slash, a pattern matches at any depth; with one, from the root.
+        if "/" not in pattern:
+            pattern = f"**/{pattern}"
+        pattern = pattern.removeprefix("/")
 
-    # Without a slash, a pattern matches at any depth; with one, from the root.
-    if "/" not in pattern:
-        pattern = f"**/{pattern}"
-    pattern = pattern.removeprefix("/")
+        # ast-grep matches any other `//` literally, so no path matches it, while
+        # wcmatch would read it as one slash.
+        if "//" in pattern:
+            return None
 
-    # ast-grep matches any other `//` literally, so no path matches it, while
-    # wcmatch would read it as one slash.
-    if "//" in pattern:
-        return None
-
-    return ExclusionPattern(pattern=pattern, directories_only=directories_only)
+        return cls(pattern=pattern, directories_only=directories_only)
 
 
 def is_excluded(*, path: Path, root: Path, exclusions: list[ExclusionPattern]) -> bool:
@@ -79,7 +80,7 @@ def select_files(config: ResolvedConfig, paths: list[Path]) -> list[Path]:
     exclusions = [
         parsed
         for raw in config.values.scan.exclude
-        if (parsed := parse_exclusion(raw)) is not None
+        if (parsed := ExclusionPattern.parse(raw)) is not None
     ]
     files = {path.resolve() for path in paths}
     return sorted(

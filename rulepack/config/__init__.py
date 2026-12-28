@@ -1,11 +1,11 @@
 from rulepack.errors import ConfigError
 
-from .describe import ConfigDescription, describe_config
+from .describe import ConfigDescription
 from .project_paths import (
     CHECKS_DIR_NAME,
     CONFIG_FILE_NAME,
+    ProjectLocation,
     find_user_rules,
-    locate_project,
 )
 from .resolve import read_toml_model, resolve_config
 from .settings import (
@@ -34,11 +34,10 @@ __all__ = [
     "PackSource",
     "PathSource",
     "ProjectConfig",
+    "ProjectLocation",
     "ResolvedConfig",
     "Severity",
-    "describe_config",
     "find_user_rules",
-    "locate_project",
     "read_toml_model",
     "resolve_config",
 ]

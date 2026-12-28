@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from rulepack.config import ConfigError
-from rulepack.sgconfig import load_checks_root, read_sgconfig
+from rulepack.sgconfig import ChecksRoot, Sgconfig
 
 
 def test_sgconfig_imports_when_pyyaml_has_no_libyaml() -> None:
@@ -58,7 +58,7 @@ def test_sgconfig_paths_are_absolute_when_the_file_has_relative_ones(
         encoding="utf-8",
     )
 
-    assert yaml.safe_load(read_sgconfig(path).dump_yaml()) == {
+    assert yaml.safe_load(Sgconfig.read(path).dump_yaml()) == {
         "ruleDirs": [str(tmp_path / "rules")],
         "utilDirs": [str(tmp_path / "utils")],
         "testConfigs": [{"testDir": str(tmp_path / "rule-tests")}],
@@ -85,7 +85,7 @@ def test_sgconfig_resolves_library_paths_when_they_are_keyed_by_platform(
         encoding="utf-8",
     )
 
-    config = yaml.safe_load(read_sgconfig(path).dump_yaml())
+    config = yaml.safe_load(Sgconfig.read(path).dump_yaml())
 
     assert config["customLanguages"]["sample"] == {
         "libraryPath": {
@@ -101,7 +101,7 @@ def test_checks_root_open_config_removes_temporary_config_when_using_rules_layou
 ) -> None:
     rules = tmp_path / "rules"
     rules.mkdir()
-    checks_root = load_checks_root(checks_dir=tmp_path)
+    checks_root = ChecksRoot.load(checks_dir=tmp_path)
     assert checks_root is not None
 
     with checks_root.open_config() as opened:

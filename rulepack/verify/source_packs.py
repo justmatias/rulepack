@@ -3,7 +3,7 @@ from pathlib import Path
 
 from rulepack.config import PackReference
 from rulepack.lint import StepResult
-from rulepack.packs import ALL_PACKS, load_source_catalog
+from rulepack.packs import ALL_PACKS, SourceCatalog
 from rulepack.sgconfig import RuleDocument
 
 from .rule_tests import run_checks_rule_tests
@@ -13,7 +13,7 @@ EXAMPLE_SIDES = ("valid", "invalid")
 
 def check_source_packs(root: Path) -> StepResult:
     """Load the repo's own packs.toml the way a consumer would, and report problems."""
-    catalog = load_source_catalog(root)
+    catalog = SourceCatalog.load(root)
     built = catalog.build_packs(
         references=[PackReference(source=root.name, name=ALL_PACKS)]
     )

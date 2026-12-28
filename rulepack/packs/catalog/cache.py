@@ -11,7 +11,7 @@ from rulepack.utils import (
     write_text_atomically,
 )
 
-from .building import SourceCatalog, load_source_catalog
+from .building import SourceCatalog
 
 # Bump when a change to loading or to the models makes stored catalogs wrong.
 CATALOG_FORMAT = 1
@@ -19,7 +19,7 @@ MAX_CATALOG_ENTRIES = 32
 
 
 def load_cached_source_catalog(*, root: Path, url: str, commit: str) -> SourceCatalog:
-    """`load_source_catalog` of the git source `url` at `commit`, stored for later runs.
+    """`SourceCatalog.load` of the git source `url` at `commit`, stored for later runs.
 
     A missing or damaged entry is rebuilt, and the cache never fails the caller.
     """
@@ -29,7 +29,7 @@ def load_cached_source_catalog(*, root: Path, url: str, commit: str) -> SourceCa
         with contextlib.suppress(OSError):
             os.utime(path)
         return cached
-    catalog = load_source_catalog(root)
+    catalog = SourceCatalog.load(root)
     write_catalog_entry(path=path, catalog=catalog)
     return catalog
 

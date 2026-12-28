@@ -5,7 +5,7 @@ import pytest
 
 from rulepack.config import resolve_config
 from rulepack.lint import LintError, select_scan
-from rulepack.lint.selection.files import ExclusionPattern, parse_exclusion
+from rulepack.lint.selection.files import ExclusionPattern
 from tests.helpers import list_relative_names
 
 
@@ -48,8 +48,8 @@ def test_changed_selection_fails_when_the_project_has_no_git(
 def test_exclusion_strips_trailing_spaces_when_preceded_by_an_even_backslash_run() -> (
     None
 ):
-    even = parse_exclusion(r"vendor\\ ")
-    odd = parse_exclusion(r"vendor\\\ ")
+    even = ExclusionPattern.parse(r"vendor\\ ")
+    odd = ExclusionPattern.parse(r"vendor\\\ ")
 
     assert even == ExclusionPattern(pattern=r"**/vendor\\", directories_only=False)
     assert odd == ExclusionPattern(pattern=r"**/vendor\\\ ", directories_only=False)

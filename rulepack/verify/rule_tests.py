@@ -7,7 +7,6 @@ from rulepack.sgconfig import (
     ChecksRoot,
     Sgconfig,
     list_rule_yaml,
-    load_checks_root,
 )
 
 AST_GREP_TEST_FAILURE_EXIT = 4
@@ -52,6 +51,6 @@ def run_checks_rule_tests(*, checks_root: ChecksRoot | None, root: Path) -> Step
 def run_local_rule_tests(config: ResolvedConfig) -> StepResult:
     """Run only the project's local rule tests, never falling back to dependencies."""
     return run_checks_rule_tests(
-        checks_root=load_checks_root(checks_dir=config.checks_dir),
+        checks_root=ChecksRoot.load(checks_dir=config.checks_dir),
         root=config.root,
     )

@@ -6,7 +6,7 @@ from pydantic import BaseModel, ValidationError
 from rulepack.errors import ConfigError
 from rulepack.utils import describe_validation_error
 
-from .project_paths import locate_project
+from .project_paths import ProjectLocation
 from .settings import PathSource, ProjectConfig, ResolvedConfig
 
 LOCK_FILE_NAME = "rulepack.lock"
@@ -34,7 +34,7 @@ def read_toml_model[Model: BaseModel](path: Path, model: type[Model]) -> Model:
 
 def resolve_config(*, start: Path | None = None) -> ResolvedConfig:
     """Resolve the project config. Its paths are relative to the config root."""
-    project = locate_project((start or Path.cwd()).resolve())
+    project = ProjectLocation.locate((start or Path.cwd()).resolve())
     root, config_file = project.root, project.config_file
 
     project_config = (

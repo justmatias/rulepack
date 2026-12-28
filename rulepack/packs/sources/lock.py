@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Self
 
 from pydantic import Field
 
@@ -42,11 +43,11 @@ class Lock(StrictModel):
             )
         return entry
 
-
-def read_lock(path: Path) -> Lock:
-    if not path.is_file():
-        return Lock()
-    return read_toml_model(path, Lock)
+    @classmethod
+    def read(cls, path: Path) -> Self:
+        if not path.is_file():
+            return cls()
+        return read_toml_model(path, cls)
 
 
 def render_lock(lock: Lock) -> str:

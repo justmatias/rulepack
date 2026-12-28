@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.config import ConfigError, GitSource
-from rulepack.packs import Lock, LockEntry, read_lock
+from rulepack.packs import Lock, LockEntry
 from rulepack.packs.sources import write_lock
 
 from .conftest import LockEntryFactory
@@ -21,7 +21,7 @@ def test_lock_reads_back_what_it_wrote_when_names_and_urls_are_not_ascii(
 
     write_lock(path, lock)
 
-    assert read_lock(path) == lock
+    assert Lock.read(path) == lock
 
 
 def test_lock_keeps_its_committed_format_when_names_need_quoting(
@@ -67,7 +67,7 @@ def test_read_lock_fails_when_a_source_value_starts_with_a_dash(
     invalid_source_lock: Path,
 ) -> None:
     with pytest.raises(ConfigError, match="must not start with"):
-        read_lock(invalid_source_lock)
+        Lock.read(invalid_source_lock)
 
 
 def test_pin_for_fails_with_the_lock_message_when_the_lock_is_missing() -> None:
