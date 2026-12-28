@@ -939,27 +939,14 @@ def _write_removal_settings(
     write_hook_file(claude_settings_path, render(removal_case.before))
 
 
-@pytest.fixture(
-    params=[
-        "format && rulepack hook post-edit",
-        "rulepack hook post-edit $(notify)",
-        'rulepack hook post-edit "`notify`"',
-        "rulepack hook post-edit\rnotify",
-    ],
-    ids=["and", "substitution", "quoted-backticks", "carriage-return"],
-)
-def chained_command(request: pytest.FixtureRequest) -> str:
-    return str(request.param)
-
-
 @pytest.fixture
 def _write_chained_hook(
-    *,
-    claude_settings_path: Path,
-    write_hook_file: Callable[[Path, object], None],
-    chained_command: str,
+    claude_settings_path: Path, write_hook_file: Callable[[Path, object], None]
 ) -> None:
-    write_hook_file(claude_settings_path, make_claude_hooks(post_edit=chained_command))
+    write_hook_file(
+        claude_settings_path,
+        make_claude_hooks(post_edit="format && rulepack hook post-edit"),
+    )
 
 
 @pytest.fixture

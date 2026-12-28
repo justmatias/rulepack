@@ -7,10 +7,6 @@ import pytest
 
 from rulepack.engine import AstGrepScan, EngineError
 
-SKIP_ON_WINDOWS = pytest.mark.skipif(
-    sys.platform == "win32", reason="Windows forbids this character in filenames"
-)
-
 
 @pytest.mark.parametrize(
     "incomplete_trace",
@@ -98,29 +94,26 @@ def test_run_json_unions_the_applicable_files_when_the_selection_is_batched(
     assert result.files == files
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
+def test_run_json_lists_files_when_their_names_look_like_trace_syntax(
+    inspection_root: Path,
+) -> None:
+    names = [
         "with space.js",
-        pytest.param("colon: name.js", marks=SKIP_ON_WINDOWS),
-        pytest.param("pipe|name.js", marks=SKIP_ON_WINDOWS),
         "comma,name.js",
         "equals=name.js",
         "ñandú-日本.js",
-    ],
-)
-def test_run_json_lists_a_file_when_its_name_looks_like_trace_syntax(
-    *, inspection_root: Path, name: str
-) -> None:
-    (inspection_root / name).write_text("debugger\n", encoding="utf-8")
+        *([] if sys.platform == "win32" else ["colon: name.js", "pipe|name.js"]),
+    ]
+    for name in names:
+        (inspection_root / name).write_text("debugger\n", encoding="utf-8")
 
     result = AstGrepScan(
         root=inspection_root,
         sgconfig=inspection_root / "sgconfig.yml",
-        files=[name, "notes.md"],
+        files=[*names, "notes.md"],
     ).run_json()
 
-    assert result.files == {Path(name)}
+    assert result.files == {Path(name) for name in names}
 
 
 def test_run_json_scan_returns_engine_error_when_a_batch_fails(
