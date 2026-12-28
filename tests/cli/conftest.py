@@ -68,7 +68,7 @@ def local_ignore_file(locked_consumer: Path) -> Path:
 @pytest.fixture
 def _ignore_local_check_with_pack_id(
     local_ignore_file: Path,
-    _write_local_check_with_pack_id: None,  # pylint: disable=unused-argument  # the rule folder exists first
+    _write_local_check_with_pack_id: None,
 ) -> None:
     """An ignore file that makes ast-grep skip the repo's sample-error."""
     local_ignore_file.write_text("local.yml\n", encoding="utf-8")
@@ -261,7 +261,7 @@ def _select_non_ascii_pack(source_work: Path, path_consumer: Path) -> None:
 def _commit_preexisting_violation(
     *,
     violating_target: Path,
-    _write_violating_target: None,  # pylint: disable=unused-argument  # file exists first
+    _write_violating_target: None,
     commit: Callable[..., None],
 ) -> None:
     """Commit target.py with a bare `except:` on lines 3-4."""

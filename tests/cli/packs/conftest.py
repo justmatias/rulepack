@@ -336,7 +336,7 @@ def _lock_aliased_sources(
 def _advance_aliased_branch(
     *,
     source_work: Path,
-    _lock_aliased_sources: None,  # pylint: disable=unused-argument  # pins the old head
+    _lock_aliased_sources: None,
 ) -> None:
     (source_work / "notes.md").write_text("# Notes\n", encoding="utf-8")
     publish_source(source_work, source_work.with_suffix(".git"))
@@ -347,7 +347,7 @@ def _trace_git_after_advancing_aliases(
     *,
     monkeypatch: pytest.MonkeyPatch,
     git_trace: Path,
-    _advance_aliased_branch: None,  # pylint: disable=unused-argument  # untraced setup
+    _advance_aliased_branch: None,
 ) -> None:
     git_trace.write_text("", encoding="utf-8")
     monkeypatch.setenv("GIT_TRACE", str(git_trace))
