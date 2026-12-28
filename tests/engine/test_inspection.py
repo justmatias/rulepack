@@ -23,13 +23,29 @@ from rulepack.engine import EngineError, run_inspection
             id="stderr-lists-entity-rules",
         ),
         pytest.param(
+            subprocess.CompletedProcess(["ast-grep"], 0, "", ""),
+            EngineError(messages=["ast-grep --inspect wrote no rule summary"]),
+            id="writes-no-trace",
+        ),
+        pytest.param(
+            subprocess.CompletedProcess(
+                ["ast-grep"], 0, "", "sg: summary|file: scannedFileCount=0\n"
+            ),
+            EngineError(messages=["ast-grep --inspect wrote no rule summary"]),
+            id="rule-summary-is-missing",
+        ),
+        pytest.param(
             subprocess.CompletedProcess(["ast-grep"], 1, "", "bad sgconfig\n"),
             EngineError(messages=["bad sgconfig"]),
             id="exit-is-nonzero",
         ),
         pytest.param(
             subprocess.CompletedProcess(
-                ["ast-grep"], 0, "", "sg: entity|rule|no-print: severity=Warning\n"
+                ["ast-grep"],
+                0,
+                "",
+                "sg: entity|rule|no-print: severity=Warning\n"
+                "sg: summary|rule: effectiveRuleCount=1\n",
             ),
             EngineError(
                 messages=["ast-grep --inspect rule line lacks 'finalSeverity'"]

@@ -51,6 +51,12 @@ def select_entities(lines: list[InspectLine], entity: str) -> list[InspectLine]:
     ]
 
 
+def has_summary(lines: list[InspectLine], entity: str) -> bool:
+    return any(
+        line.granularity == "summary" and line.entity == entity for line in lines
+    )
+
+
 def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionOutcome:
     """Parse `ast-grep scan --inspect entity` stderr into rule severities by ID."""
     if completed.returncode:
@@ -59,7 +65,11 @@ def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionO
         )
         return EngineError(messages=[message])
     try:
-        rules = select_entities(parse_inspect_lines(completed.stderr), "rule")
+        lines = parse_inspect_lines(completed.stderr)
+        # ast-grep summarizes the rules even when there are none.
+        if not has_summary(lines, "rule"):
+            return EngineError(messages=["ast-grep --inspect wrote no rule summary"])
+        rules = select_entities(lines, "rule")
         return {line.identifier: line.fields["finalSeverity"].lower() for line in rules}
     except (KeyError, ValueError) as error:
         return EngineError(messages=[f"ast-grep --inspect rule line lacks {error}"])
@@ -75,9 +85,7 @@ def parse_file_inspection(
     """
     try:
         lines = parse_inspect_lines(completed.stderr)
-        if not any(
-            line.granularity == "summary" and line.entity == "file" for line in lines
-        ):
+        if not has_summary(lines, "file"):
             return None
         selected = {
             Path(line.identifier)
