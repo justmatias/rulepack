@@ -3,6 +3,7 @@ import re
 import shlex
 from codecs import BOM_UTF8
 from pathlib import Path
+from typing import ClassVar, Self
 
 from pydantic import BaseModel, Field, InstanceOf, TypeAdapter
 
@@ -50,9 +51,6 @@ QUOTED_SUBSTITUTION = re.compile(r"\\.|(\$\(|`)", re.DOTALL)
 # Operators that join a command to another, or run one inside it.
 CHAINING = re.compile(r"[;&|\n\r`]|\$\(")
 
-# A leading `NAME=value` word, which sets a variable and starts no program.
-ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
-
 
 def split_commands(command: str) -> list[str]:
     """The shell command cut at the operators that join or run other commands."""
@@ -89,28 +87,37 @@ def chains_commands(command: str) -> bool:
 
 
 class RulepackCommand(StrictModel):
+    # A leading `NAME=value` word, which sets a variable and starts no program.
+    ASSIGNMENT: ClassVar[re.Pattern[str]] = re.compile(r"[A-Za-z_]\w*=")
+
     executable: str = Field(
         description="Program the shell starts to run rulepack, never run."
     )
     event: str = Field(description="Word after `rulepack hook`, empty when missing.")
 
+    @classmethod
+    def parse(cls, command: str) -> Self | None:
+        """The executable and hook event of a `rulepack hook` command, else None."""
+        for segment in split_commands(command):
+            try:
+                words = [
+                    word.strip("\"'") for word in shlex.split(segment, posix=False)
+                ]
+            except ValueError:
+                words = segment.split()
+            for index, word in enumerate(words[:-1]):
+                program = Path(word.replace("\\", "/")).stem.lower()
+                if program == "rulepack" and words[index + 1] == "hook":
+                    executable = next(
+                        started
+                        for started in words
+                        if not cls.ASSIGNMENT.match(started)
+                    )
+                    event = words[index + 2] if index + 2 < len(words) else ""
+                    return cls(executable=executable, event=event)
+        return None
 
-def parse_rulepack_command(command: str) -> RulepackCommand | None:
-    """The executable and hook event of a `rulepack hook` command, else None."""
-    for segment in split_commands(command):
-        try:
-            words = [word.strip("\"'") for word in shlex.split(segment, posix=False)]
-        except ValueError:
-            words = segment.split()
-        for index, word in enumerate(words[:-1]):
-            program = Path(word.replace("\\", "/")).stem.lower()
-            if program == "rulepack" and words[index + 1] == "hook":
-                executable = next(
-                    started for started in words if not ASSIGNMENT.match(started)
-                )
-                event = words[index + 2] if index + 2 < len(words) else ""
-                return RulepackCommand(executable=executable, event=event)
-    return None
+
 class HookRegistration(StrictModel):
     harness_event: str = Field(description="Harness event that runs the command.")
     matcher: str | None = Field(description="Tool matcher, None to match every tool.")
@@ -161,7 +168,7 @@ def list_registrations(
         for event, entries in EVENT_TABLE.validate_python(table).items()
         for entry in entries
         for command in entry.list_commands()
-        if (rulepack := parse_rulepack_command(command))
+        if (rulepack := RulepackCommand.parse(command))
     ]
 
 

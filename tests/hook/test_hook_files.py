@@ -1,10 +1,6 @@
 import pytest
 
-from rulepack.hook.hook_files import (
-    RulepackCommand,
-    chains_commands,
-    parse_rulepack_command,
-)
+from rulepack.hook.hook_files import RulepackCommand, chains_commands
 
 
 @pytest.mark.parametrize(
@@ -97,7 +93,7 @@ def test_chains_commands_when_the_shell_would_run_a_second_command(
         ),
     ],
 )
-def test_parse_rulepack_command_finds_started_program_when_command_chains_wraps_or_has_path(
+def test_parse_finds_started_program_when_command_chains_wraps_or_has_path(
     *, command: str, expected: RulepackCommand
 ) -> None:
-    assert parse_rulepack_command(command) == expected
+    assert RulepackCommand.parse(command) == expected

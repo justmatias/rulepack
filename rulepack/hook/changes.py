@@ -17,10 +17,10 @@ from .hook_files import (
     HookEntry,
     HookFile,
     HookRegistration,
+    RulepackCommand,
     chains_commands,
     collect_places,
     format_hook_location,
-    parse_rulepack_command,
     read_hook_file,
     select_tables,
     split_scope_paths,
@@ -202,7 +202,7 @@ def describe_duplicates(
 def is_removable(command: str | None) -> bool:
     return (
         command is not None
-        and parse_rulepack_command(command) is not None
+        and RulepackCommand.parse(command) is not None
         and not chains_commands(command)
     )
 
