@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
+from tests.cli.helpers import RunCommand
 from tests.helpers import publish_source, read_head_commit, run_git, write_source
 from tests.packs import UnbuildablePack
 
@@ -55,10 +56,7 @@ def set_ref(consumer: Path) -> Callable[[str], None]:
 
 @pytest.fixture
 def lock_at_ref(
-    *,
-    consumer: Path,
-    set_ref: Callable[[str], None],
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, consumer: Path, set_ref: Callable[[str], None], run_rulepack: RunCommand
 ) -> Callable[[str], None]:
     """Point the consumer's source at a ref and lock it."""
 
@@ -71,9 +69,7 @@ def lock_at_ref(
 
 
 @pytest.fixture
-def upgrade(
-    consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
-) -> Callable[..., subprocess.CompletedProcess[str]]:
+def upgrade(consumer: Path, run_rulepack: RunCommand) -> RunCommand:
     def run(*arguments: str) -> subprocess.CompletedProcess[str]:
         return run_rulepack("packs", "upgrade", *arguments, working_directory=consumer)
 
@@ -103,7 +99,7 @@ def _lock_shared_sources(
 
 @pytest.fixture
 def lint_source_packs(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], source_work: Path
+    run_rulepack: RunCommand, source_work: Path
 ) -> Callable[[], tuple[int, dict[str, Any]]]:
     def run() -> tuple[int, dict[str, Any]]:
         completed = run_rulepack(
@@ -248,10 +244,7 @@ def pin_moving_arguments(request: pytest.FixtureRequest) -> list[str]:
 
 @pytest.fixture
 def run_pin_moving_command(
-    *,
-    pin_moving_arguments: list[str],
-    locked_consumer: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, pin_moving_arguments: list[str], locked_consumer: Path, run_rulepack: RunCommand
 ) -> Callable[[], subprocess.CompletedProcess[str]]:
     """Run a command that moves the pin, in a consumer locked to the current head."""
 
@@ -328,11 +321,7 @@ def toml_field(toml_input: Path) -> str:
 
 @pytest.fixture
 def _lock_aliased_sources(
-    *,
-    consumer: Path,
-    source_url: str,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, consumer: Path, source_url: str, source_work: Path, run_rulepack: RunCommand
 ) -> None:
     """Lock `team` and `alias` on main and `topic` on another branch of one URL."""
     run_git(source_work, "push", "--quiet", "origin", "HEAD:refs/heads/topic")

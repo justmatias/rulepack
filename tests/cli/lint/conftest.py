@@ -9,6 +9,7 @@ import pytest
 
 from rulepack.engine.findings import INVALID_STREAM_MESSAGE
 from rulepack.lint import StepResult
+from tests.cli.helpers import RunScan
 from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git
 
 from .helpers import write_target_files
@@ -32,7 +33,7 @@ def scan_type_change(
     *,
     request: pytest.FixtureRequest,
     lint_sandbox: Path,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
+    run_lint: RunScan,
     commit: Callable[..., None],
 ) -> Callable[[], tuple[int, dict[str, Any]]]:
     def scan() -> tuple[int, dict[str, Any]]:
@@ -46,9 +47,7 @@ def scan_type_change(
 
 
 @pytest.fixture
-def run_lint(
-    scan: Callable[..., tuple[int, dict[str, Any]]], lint_sandbox: Path
-) -> Callable[..., tuple[int, dict[str, Any]]]:
+def run_lint(scan: RunScan, lint_sandbox: Path) -> RunScan:
     return partial(scan, lint_sandbox)
 
 
@@ -391,7 +390,7 @@ def rule_selection_case(
 
 @pytest.fixture
 def report_rules_per_mode(
-    locked_consumer: Path, scan: Callable[..., tuple[int, dict[str, Any]]]
+    locked_consumer: Path, scan: RunScan
 ) -> Callable[[], list[set[tuple[str, str]]]]:
     """new.py's rules and severities in a full, explicit and changed scan."""
 

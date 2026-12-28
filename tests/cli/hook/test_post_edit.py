@@ -1,19 +1,18 @@
 import re
 import shutil
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from tests.cli.helpers import RunCommand
 from tests.helpers import run_git
 
 from .helpers import QUIET
 
 
 def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
-    lint_sandbox: Path,
-    run_hook_process: Callable[..., subprocess.CompletedProcess[str]],
+    lint_sandbox: Path, run_hook_process: RunCommand
 ) -> None:
     """Uses a process to prove the hook's real stdin, stderr and exit code."""
     (lint_sandbox / "target.py").write_bytes(
@@ -38,8 +37,7 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
 
 @pytest.mark.usefixtures("_write_violating_target", "_enable_timings")
 def test_post_edit_preserves_findings_when_timings_are_enabled(
-    violating_target: Path,
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    violating_target: Path, run_post_edit: RunCommand
 ) -> None:
     result = run_post_edit(violating_target.name)
 
@@ -57,8 +55,7 @@ def test_post_edit_preserves_findings_when_timings_are_enabled(
 
 @pytest.mark.usefixtures("_write_violating_target", "_enable_timings")
 def test_post_edit_reports_all_phases_when_timings_are_enabled(
-    violating_target: Path,
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    violating_target: Path, run_post_edit: RunCommand
 ) -> None:
     result = run_post_edit(violating_target.name)
 
@@ -78,8 +75,7 @@ def test_post_edit_reports_all_phases_when_timings_are_enabled(
 
 @pytest.mark.usefixtures("_write_violating_target", "_unset_timings")
 def test_post_edit_omits_timing_phases_when_timings_are_unset(
-    violating_target: Path,
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    violating_target: Path, run_post_edit: RunCommand
 ) -> None:
     result = run_post_edit(violating_target.name)
 
@@ -88,10 +84,7 @@ def test_post_edit_omits_timing_phases_when_timings_are_unset(
 
 
 def test_post_edit_checks_only_edited_file_when_other_file_has_exception(
-    *,
-    lint_sandbox: Path,
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
-    bare_except_source: str,
+    *, lint_sandbox: Path, run_post_edit: RunCommand, bare_except_source: str
 ) -> None:
     (lint_sandbox / "other.py").write_text(
         "# ast-grep-ignore: sample-error\n" + bare_except_source, encoding="utf-8"
@@ -105,10 +98,7 @@ def test_post_edit_checks_only_edited_file_when_other_file_has_exception(
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_is_silent_when_repository_has_no_config(
-    *,
-    lint_sandbox: Path,
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
-    violating_target: Path,
+    *, lint_sandbox: Path, run_post_edit: RunCommand, violating_target: Path
 ) -> None:
     (lint_sandbox / ".rulepack.toml").unlink()
 
@@ -119,9 +109,7 @@ def test_post_edit_is_silent_when_repository_has_no_config(
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_uses_updated_project_config_when_config_changes(
-    *,
-    lint_sandbox: Path,
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, run_post_edit: RunCommand
 ) -> None:
     initial = run_post_edit()
     assert initial.returncode == 2
@@ -136,8 +124,7 @@ def test_post_edit_uses_updated_project_config_when_config_changes(
 
 
 def test_post_edit_is_silent_when_file_is_not_scanned(
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
-    unscanned_target: Path,
+    run_post_edit: RunCommand, unscanned_target: Path
 ) -> None:
     result = run_post_edit(str(unscanned_target))
 
@@ -146,9 +133,7 @@ def test_post_edit_is_silent_when_file_is_not_scanned(
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_warns_when_time_budget_expires(
-    *,
-    lint_sandbox: Path,
-    run_hook_with_short_budget: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, run_hook_with_short_budget: RunCommand
 ) -> None:
     result = run_hook_with_short_budget(
         repository=lint_sandbox, tool_input={"file_path": "target.py"}
@@ -160,7 +145,7 @@ def test_post_edit_warns_when_time_budget_expires(
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_warns_when_payload_is_malformed(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     result = run_hook(
         repository=lint_sandbox, event="post-edit", tool_input="target.py"
@@ -172,10 +157,7 @@ def test_post_edit_warns_when_payload_is_malformed(
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_reports_finding_when_cursor_supplies_workspace_root(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    violating_target: Path,
+    *, lint_sandbox: Path, run_hook: RunCommand, violating_target: Path
 ) -> None:
     result = run_hook(
         repository=lint_sandbox,
@@ -190,10 +172,7 @@ def test_post_edit_reports_finding_when_cursor_supplies_workspace_root(
 
 
 def test_post_edit_is_silent_when_nested_repo_has_no_config(
-    *,
-    lint_sandbox: Path,
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
-    bare_except_source: str,
+    *, lint_sandbox: Path, run_post_edit: RunCommand, bare_except_source: str
 ) -> None:
     nested = lint_sandbox / "nested"
     nested.mkdir()
@@ -206,10 +185,7 @@ def test_post_edit_is_silent_when_nested_repo_has_no_config(
 
 
 def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    bare_except_source: str,
+    *, lint_sandbox: Path, run_hook: RunCommand, bare_except_source: str
 ) -> None:
     for filename in ("first.py", "renamed file.py", "context.py"):
         (lint_sandbox / filename).write_text(bare_except_source, encoding="utf-8")
@@ -247,7 +223,7 @@ def test_post_edit_reports_all_findings_when_codex_applies_a_patch(
 def test_post_edit_warns_when_lint_cannot_run(
     *,
     lint_sandbox: Path,
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    run_post_edit: RunCommand,
     append_sandbox_config: Callable[[str], None],
 ) -> None:
     append_sandbox_config('[sources.team]\npath = "missing"\n')
@@ -265,7 +241,7 @@ def test_post_edit_warns_when_lint_cannot_run(
 
 @pytest.mark.usefixtures("_write_violating_target", "_write_broken_rule")
 def test_post_edit_reports_the_ast_grep_error_when_a_rule_is_broken(
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    run_post_edit: RunCommand,
 ) -> None:
     result = run_post_edit()
 
@@ -274,10 +250,7 @@ def test_post_edit_reports_the_ast_grep_error_when_a_rule_is_broken(
 
 
 def test_post_edit_is_silent_when_the_file_is_outside_the_workspace(
-    *,
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
-    tmp_path: Path,
-    bare_except_source: str,
+    *, run_post_edit: RunCommand, tmp_path: Path, bare_except_source: str
 ) -> None:
     outside = tmp_path / "outside.py"
     outside.write_text(bare_except_source, encoding="utf-8")
@@ -289,7 +262,7 @@ def test_post_edit_is_silent_when_the_file_is_outside_the_workspace(
 
 @pytest.mark.usefixtures("_stage_scan_files")
 def test_post_edit_skips_root_file_when_globstar_matches_zero_directories(
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    run_post_edit: RunCommand,
 ) -> None:
     result = run_post_edit("generated.py")
 
@@ -298,7 +271,7 @@ def test_post_edit_skips_root_file_when_globstar_matches_zero_directories(
 
 @pytest.mark.usefixtures("_stage_scan_files")
 def test_post_edit_reports_nested_file_when_single_star_excludes_direct_children(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     result = run_hook(
         repository=lint_sandbox,
@@ -313,10 +286,7 @@ def test_post_edit_reports_nested_file_when_single_star_excludes_direct_children
 
 @pytest.mark.usefixtures("_write_personal_rule")
 def test_post_edit_bounds_output_when_findings_exceed_budget(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    many_violating_files_patch: str,
+    *, lint_sandbox: Path, run_hook: RunCommand, many_violating_files_patch: str
 ) -> None:
     result = run_hook(
         repository=lint_sandbox,
@@ -332,10 +302,7 @@ def test_post_edit_bounds_output_when_findings_exceed_budget(
 
 
 def test_post_edit_reports_omitted_findings_when_the_next_edit_runs(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    many_violating_files_patch: str,
+    *, lint_sandbox: Path, run_hook: RunCommand, many_violating_files_patch: str
 ) -> None:
     def report_files() -> set[str]:
         result = run_hook(
@@ -357,10 +324,7 @@ def test_post_edit_reports_omitted_findings_when_the_next_edit_runs(
 
 
 def test_post_edit_groups_by_project_when_patch_edits_multiple_projects(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    bare_except_source: str,
+    *, lint_sandbox: Path, run_hook: RunCommand, bare_except_source: str
 ) -> None:
     subproject = lint_sandbox / "sub"
     (subproject / "lint" / "rules").mkdir(parents=True)
@@ -395,7 +359,7 @@ def test_post_edit_groups_by_project_when_patch_edits_multiple_projects(
     "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
 )
 def test_post_edit_reports_findings_when_second_project_is_clean(
-    run_two_project_patch: Callable[..., subprocess.CompletedProcess[str]],
+    run_two_project_patch: RunCommand,
 ) -> None:
     result = run_two_project_patch()
 
@@ -409,7 +373,7 @@ def test_post_edit_reports_findings_when_second_project_is_clean(
     "_append_long_note_to_sample_warning", "_write_repeated_warning_target"
 )
 def test_post_edit_reports_completed_project_once_when_second_project_fails(
-    run_two_project_patch: Callable[..., subprocess.CompletedProcess[str]],
+    run_two_project_patch: RunCommand,
 ) -> None:
     first = run_two_project_patch(failing=True)
     assert first.returncode == 2
@@ -425,8 +389,7 @@ def test_post_edit_reports_completed_project_once_when_second_project_fails(
 
 @pytest.mark.usefixtures("_invert_source_examples", "_feed_post_edit_payload")
 def test_consumer_hook_passes_when_dependency_rule_tests_fail(
-    path_consumer: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    path_consumer: Path, run_rulepack: RunCommand
 ) -> None:
     (path_consumer / "target.py").write_text("x = 1\n", encoding="utf-8")
 
@@ -439,7 +402,7 @@ def test_consumer_hook_passes_when_dependency_rule_tests_fail(
 @pytest.mark.usefixtures("_write_uncommitted_file", "_cause_ast_grep_error")
 def test_hook_reports_the_ast_grep_error_when_a_local_rule_shares_its_id(
     *,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook: RunCommand,
     hook_event: str,
     shared_id_repository: Path,
     ast_grep_error: str,

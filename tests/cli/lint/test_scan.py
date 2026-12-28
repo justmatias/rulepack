@@ -2,21 +2,18 @@ import json
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 
 from rulepack.cli import main
+from tests.cli.helpers import RunCommand, RunScan
 from tests.helpers import run_command, run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
 
 
-def test_lint_passes_when_repository_is_clean(
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-) -> None:
+def test_lint_passes_when_repository_is_clean(run_lint: RunScan) -> None:
     exit_code, report = run_lint()
 
     assert exit_code == 0, report
@@ -39,9 +36,7 @@ def test_json_scan_reports_diagnostic_when_engine_output_is_unusable(
 
 
 def test_json_includes_the_range_and_note_when_the_scan_finds_a_match(
-    *,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    lint_sandbox: Path,
+    *, run_lint: RunScan, lint_sandbox: Path
 ) -> None:
     (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
 
@@ -52,10 +47,7 @@ def test_json_includes_the_range_and_note_when_the_scan_finds_a_match(
 
 
 def test_scan_fails_when_file_is_invalid(
-    *,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    lint_sandbox: Path,
-    sample_error_file: Path,
+    *, run_lint: RunScan, lint_sandbox: Path, sample_error_file: Path
 ) -> None:
     shutil.copy(sample_error_file, lint_sandbox / "valid" / "zz_scan_target.py")
 
@@ -74,7 +66,7 @@ def test_scan_fails_when_file_is_invalid(
 def test_scan_fails_when_file_has_a_warning(
     *,
     scan_arguments: tuple[str, ...],
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
+    run_lint: RunScan,
     lint_sandbox: Path,
     sample_warning_file: Path,
 ) -> None:
@@ -92,10 +84,7 @@ def test_scan_fails_when_file_has_a_warning(
 
 
 def test_full_scan_passes_when_the_only_matching_rule_is_off(
-    *,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    lint_sandbox: Path,
-    sample_warning_file: Path,
+    *, run_lint: RunScan, lint_sandbox: Path, sample_warning_file: Path
 ) -> None:
     rule = lint_sandbox / "lint" / "rules" / "sample-warning.yml"
     contents = rule.read_text(encoding="utf-8")
@@ -125,7 +114,7 @@ def test_full_scan_prints_the_warning_when_terminal_encoding_is_ascii(
 
 @pytest.mark.usefixtures("_exclude_root_file")
 def test_scan_still_reports_namesake_when_root_file_is_excluded(
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
+    run_lint: RunScan,
 ) -> None:
     _, report = run_lint()
 
@@ -135,7 +124,7 @@ def test_scan_still_reports_namesake_when_root_file_is_excluded(
 
 
 def test_scan_is_skipped_when_repo_has_no_local_checks(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], git_repository: Path
+    run_rulepack: RunCommand, git_repository: Path
 ) -> None:
     completed = run_rulepack("lint", "--json", working_directory=git_repository)
 
@@ -146,9 +135,7 @@ def test_scan_is_skipped_when_repo_has_no_local_checks(
 
 @pytest.mark.usefixtures("_write_malformed_checks_dir_sgconfig")
 def test_command_fails_with_config_error_when_checks_dir_sgconfig_is_malformed(
-    *,
-    lint_sandbox: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, run_rulepack: RunCommand
 ) -> None:
     completed = run_rulepack("lint", working_directory=lint_sandbox)
 
@@ -159,7 +146,7 @@ def test_command_fails_with_config_error_when_checks_dir_sgconfig_is_malformed(
 
 @pytest.mark.usefixtures("_write_broken_rule")
 def test_scan_reports_the_ast_grep_error_when_a_rule_is_broken(
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
+    run_lint: RunScan,
 ) -> None:
     exit_code, report = run_lint()
 
@@ -169,7 +156,7 @@ def test_scan_reports_the_ast_grep_error_when_a_rule_is_broken(
 
 @pytest.mark.usefixtures("_append_new_violation")
 def test_lint_reports_preexisting_finding_when_hooks_omit_it(
-    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_rulepack: RunCommand
 ) -> None:
     result = run_rulepack("lint", working_directory=lint_sandbox)
 
@@ -179,10 +166,7 @@ def test_lint_reports_preexisting_finding_when_hooks_omit_it(
 
 @pytest.mark.usefixtures("_write_uncommitted_file", "_cause_ast_grep_error")
 def test_scan_reports_the_ast_grep_error_when_a_local_rule_shares_its_id(
-    *,
-    scan: Callable[..., tuple[int, dict[str, Any]]],
-    shared_id_repository: Path,
-    ast_grep_error: str,
+    *, scan: RunScan, shared_id_repository: Path, ast_grep_error: str
 ) -> None:
     exit_code, report = scan(shared_id_repository, "--personal-rules")
 

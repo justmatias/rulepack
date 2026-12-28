@@ -1,10 +1,10 @@
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from rulepack.hook.state import MAX_TRACKED_FILES
+from tests.cli.helpers import RunCommand
 from tests.helpers import point_origin_head_at, run_git
 
 from .helpers import QUIET
@@ -12,8 +12,7 @@ from .helpers import QUIET
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_stop_is_silent_when_session_already_reported_findings(
-    lint_sandbox: Path,
-    run_hook_process: Callable[..., subprocess.CompletedProcess[str]],
+    lint_sandbox: Path, run_hook_process: RunCommand
 ) -> None:
     """Uses processes to prove that the report history survives between them."""
     first = run_hook_process(repository=lint_sandbox, event="stop", session_id="one")
@@ -27,7 +26,7 @@ def test_stop_is_silent_when_session_already_reported_findings(
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_stop_is_silent_when_repository_has_no_config(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     (lint_sandbox / ".rulepack.toml").unlink()
 
@@ -39,7 +38,7 @@ def test_stop_is_silent_when_repository_has_no_config(
 def test_stop_scans_tracked_edit_when_a_file_is_named_head(
     *,
     lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook: RunCommand,
     commit: Callable[..., None],
     bare_except_source: str,
 ) -> None:
@@ -60,7 +59,7 @@ def test_stop_reports_an_uncommitted_edit_when_it_restores_the_base_branch(
     *,
     lint_sandbox: Path,
     violating_target: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook: RunCommand,
     commit: Callable[..., None],
 ) -> None:
     point_origin_head_at(lint_sandbox, "develop")
@@ -79,10 +78,7 @@ def test_stop_reports_an_uncommitted_edit_when_it_restores_the_base_branch(
 
 @pytest.mark.usefixtures("_write_javascript_violation")
 def test_stop_keeps_the_history_of_a_file_when_no_rule_applies_to_it(
-    *,
-    lint_sandbox: Path,
-    javascript_rule: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, javascript_rule: Path, run_hook: RunCommand
 ) -> None:
     first = run_hook(repository=lint_sandbox, event="stop", session_id="one")
     rule = javascript_rule.read_text(encoding="utf-8")
@@ -102,7 +98,7 @@ def test_stop_keeps_the_history_of_a_file_when_no_rule_applies_to_it(
 def test_stop_reports_a_finding_again_when_it_returns_after_a_fix(
     *,
     lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook: RunCommand,
     violating_target: Path,
     bare_except_source: str,
 ) -> None:
@@ -119,10 +115,7 @@ def test_stop_reports_a_finding_again_when_it_returns_after_a_fix(
 
 
 def test_stop_is_silent_when_stop_hook_active_after_partial_fix(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    two_finding_target: Path,
+    *, lint_sandbox: Path, run_hook: RunCommand, two_finding_target: Path
 ) -> None:
     first = run_hook(
         repository=lint_sandbox,
@@ -146,10 +139,7 @@ def test_stop_is_silent_when_stop_hook_active_after_partial_fix(
 
 
 def test_stop_reports_new_findings_when_a_fresh_turn_starts(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    two_finding_target: Path,
+    *, lint_sandbox: Path, run_hook: RunCommand, two_finding_target: Path
 ) -> None:
     first = run_hook(
         repository=lint_sandbox,
@@ -181,7 +171,7 @@ def test_stop_reports_new_findings_when_a_fresh_turn_starts(
 
 
 def test_stop_reports_omitted_and_new_findings_when_previous_report_was_bounded(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     for index in range(70):
         (lint_sandbox / f"file_{index:02}.py").write_text(
@@ -203,7 +193,7 @@ def test_stop_reports_omitted_and_new_findings_when_previous_report_was_bounded(
 
 
 def test_stop_advances_when_changed_files_exceed_session_capacity(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     for index in range(MAX_TRACKED_FILES + 1):
         (lint_sandbox / f"file{index:03}.py").write_text("print(1)\n", encoding="utf-8")
@@ -217,7 +207,7 @@ def test_stop_advances_when_changed_files_exceed_session_capacity(
 
 
 def test_stop_resumes_a_repeated_rule_when_previous_report_was_bounded(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     (lint_sandbox / "target.py").write_text("print(1)\n" * 600, encoding="utf-8")
     first = run_hook(repository=lint_sandbox, event="stop", session_id="long")
@@ -232,10 +222,7 @@ def test_stop_resumes_a_repeated_rule_when_previous_report_was_bounded(
 
 @pytest.mark.usefixtures("_write_violating_target", "_write_broken_rule")
 def test_stop_reports_the_ast_grep_error_when_a_rule_is_broken(
-    *,
-    lint_sandbox: Path,
-    violating_target: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, violating_target: Path, run_hook: RunCommand
 ) -> None:
     assert violating_target.is_file()
     result = run_hook(repository=lint_sandbox, event="stop", session_id="broken")
@@ -248,7 +235,7 @@ def test_stop_reports_the_ast_grep_error_when_a_rule_is_broken(
 def test_stop_clears_marker_when_only_filtered_findings_remain(
     *,
     lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook: RunCommand,
     violating_target: Path,
     bare_except_source: str,
 ) -> None:
@@ -268,7 +255,7 @@ def test_stop_reports_each_uncommitted_file_when_the_project_is_in_a_subfolder(
     *,
     nested_sandbox: Path,
     change_nested_sandbox: Callable[[], None],
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook: RunCommand,
 ) -> None:
     before = run_hook(repository=nested_sandbox, event="stop")
     change_nested_sandbox()
@@ -284,10 +271,7 @@ def test_stop_reports_each_uncommitted_file_when_the_project_is_in_a_subfolder(
 
 
 def test_stop_reports_staged_and_untracked_files_when_there_is_no_commit(
-    *,
-    unborn_sandbox: Path,
-    bare_except_source: str,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    *, unborn_sandbox: Path, bare_except_source: str, run_hook: RunCommand
 ) -> None:
     before = run_hook(repository=unborn_sandbox, event="stop")
     for name in ("staged.py", "untracked.py"):
@@ -303,7 +287,7 @@ def test_stop_reports_staged_and_untracked_files_when_there_is_no_commit(
 
 
 def test_stop_skips_pack_loading_when_nothing_is_uncommitted(
-    consumer: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    consumer: Path, run_hook: RunCommand
 ) -> None:
     assert run_git(consumer, "status", "--porcelain") == ""
 

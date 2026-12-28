@@ -1,6 +1,5 @@
 import json
 import shutil
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -8,14 +7,13 @@ from typing import Any
 import pytest
 
 from rulepack.lint import StepResult
+from tests.cli.helpers import RunCommand, RunScan
 from tests.helpers import init_git_repository, point_origin_head_at, run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
 
 
-def test_changed_skips_scan_when_nothing_changed(
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-) -> None:
+def test_changed_skips_scan_when_nothing_changed(run_lint: RunScan) -> None:
     _, report = run_lint("--changed", "--base-ref", "main")
 
     assert report["scan"]["skipped"] == "no files to scan"
@@ -68,10 +66,7 @@ def test_changed_skips_scan_when_a_symlink_replaces_a_regular_file(
 
 
 def test_scan_reports_javascript_when_a_javascript_rule_is_loaded(
-    *,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    lint_sandbox: Path,
-    scan_mode_arguments: tuple[str, ...],
+    *, run_lint: RunScan, lint_sandbox: Path, scan_mode_arguments: tuple[str, ...]
 ) -> None:
     (lint_sandbox / ".rulepack.toml").write_text(
         '[scan]\nexclude = ["/invalid/**"]\n', encoding="utf-8"
@@ -92,10 +87,7 @@ def test_scan_reports_javascript_when_a_javascript_rule_is_loaded(
 
 @pytest.mark.parametrize("unused_base_ref", ["main", ""])
 def test_lint_fails_when_base_ref_is_given_without_changed(
-    *,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-    lint_sandbox: Path,
-    unused_base_ref: str,
+    *, run_rulepack: RunCommand, lint_sandbox: Path, unused_base_ref: str
 ) -> None:
     completed = run_rulepack(
         "lint", "--base-ref", unused_base_ref, working_directory=lint_sandbox
@@ -125,7 +117,7 @@ def test_nested_project_scans_sibling_only_when_explicit(
     tmp_path: Path,
     sample_repository: Path,
     sample_error_file: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
     case: tuple[tuple[str, ...], bool, list[str]],
 ) -> None:
     arguments, change_local, expected = case
@@ -149,7 +141,7 @@ def test_nested_project_scans_sibling_only_when_explicit(
 
 
 def test_changed_fails_when_the_folder_is_not_a_git_repository(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], tmp_path: Path
+    run_rulepack: RunCommand, tmp_path: Path
 ) -> None:
     completed = run_rulepack("lint", "--changed", working_directory=tmp_path)
 
@@ -162,7 +154,7 @@ def test_scan_reports_the_same_paths_when_only_the_mode_changes(
     *,
     scan_mode_argument_sets: list[tuple[str, ...]],
     scan_finding_paths: set[str],
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
+    run_lint: RunScan,
 ) -> None:
     for arguments in scan_mode_argument_sets:
         exit_code, report = run_lint(*arguments)
@@ -175,7 +167,7 @@ def test_scan_reports_the_same_paths_when_only_the_mode_changes(
 
 @pytest.mark.usefixtures("_commit_warning_on_origin_develop")
 def test_changed_compares_against_the_remote_default_branch_when_origin_head_is_set(
-    run_lint: Callable[..., tuple[int, dict[str, Any]]], lint_sandbox: Path
+    run_lint: RunScan, lint_sandbox: Path
 ) -> None:
     before_exit_code, before = run_lint("--changed")
     point_origin_head_at(lint_sandbox, "develop")
@@ -189,8 +181,7 @@ def test_changed_compares_against_the_remote_default_branch_when_origin_head_is_
 
 
 def test_changed_scans_every_file_when_the_selection_exceeds_the_argv_limit(
-    lint_sandbox: Path,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
+    lint_sandbox: Path, run_lint: RunScan
 ) -> None:
     names: list[str] = []
     for i in range(500):
@@ -212,7 +203,7 @@ def test_changed_scans_every_file_when_the_selection_exceeds_the_argv_limit(
 
 @pytest.mark.usefixtures("_commit_on_earlier_branch", "_write_uncommitted_print")
 def test_lint_changed_reports_earlier_branch_commit_when_hooks_omit_it(
-    lint_sandbox: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_rulepack: RunCommand
 ) -> None:
     result = run_rulepack("lint", "--changed", working_directory=lint_sandbox)
 
@@ -222,7 +213,7 @@ def test_lint_changed_reports_earlier_branch_commit_when_hooks_omit_it(
 
 
 def test_lint_changed_fails_when_a_pack_is_unlocked_and_the_tree_is_clean(
-    consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+    consumer: Path, run_rulepack: RunCommand
 ) -> None:
     assert run_git(consumer, "status", "--porcelain") == ""
 

@@ -1,5 +1,10 @@
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
+
+type RunCommand = Callable[..., subprocess.CompletedProcess[str]]
+type RunScan = Callable[..., tuple[int, dict[str, Any]]]
 
 
 def write_broken_rule(repository: Path) -> None:

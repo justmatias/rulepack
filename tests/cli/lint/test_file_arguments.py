@@ -1,21 +1,18 @@
 import json
 import shutil
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 
 from rulepack.lint import StepResult
+from tests.cli.helpers import RunCommand, RunScan
 
 from .helpers import write_target_files
 
 
 def test_scan_reports_every_file_when_pre_commit_appends_staged_paths(
-    *,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    lint_sandbox: Path,
+    *, run_lint: RunScan, lint_sandbox: Path
 ) -> None:
     paths = write_target_files(
         lint_sandbox, "first one.py", "sub/second one.py", "-third.py"
@@ -30,9 +27,7 @@ def test_scan_reports_every_file_when_pre_commit_appends_staged_paths(
 
 
 def test_scan_applies_an_option_when_it_follows_the_appended_paths(
-    *,
-    lint_sandbox: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, run_rulepack: RunCommand
 ) -> None:
     paths = write_target_files(lint_sandbox, "a.py", "b.py")
 
@@ -45,9 +40,7 @@ def test_scan_applies_an_option_when_it_follows_the_appended_paths(
     }
 
 
-def test_scan_rejects_paths_when_changed_is_set(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+def test_scan_rejects_paths_when_changed_is_set(run_rulepack: RunCommand) -> None:
     completed = run_rulepack("lint", "--changed", "a.py")
 
     assert completed.returncode == 2
@@ -56,10 +49,7 @@ def test_scan_rejects_paths_when_changed_is_set(
 
 
 def test_scan_launches_ast_grep_once_for_a_file_when_the_scan_is_targeted_json(
-    *,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    launched_commands: list[list[str]],
-    lint_sandbox: Path,
+    *, run_lint: RunScan, launched_commands: list[list[str]], lint_sandbox: Path
 ) -> None:
     [path] = write_target_files(lint_sandbox, "target.py")
 
@@ -69,7 +59,7 @@ def test_scan_launches_ast_grep_once_for_a_file_when_the_scan_is_targeted_json(
 
 
 def test_files_skips_scan_when_extension_is_not_scanned(
-    run_lint: Callable[..., tuple[int, dict[str, Any]]], lint_sandbox: Path
+    run_lint: RunScan, lint_sandbox: Path
 ) -> None:
     (lint_sandbox / "notes.md").write_text("# Notes\n", encoding="utf-8")
 
@@ -79,7 +69,7 @@ def test_files_skips_scan_when_extension_is_not_scanned(
 
 
 def test_files_skips_the_text_scan_when_no_rule_applies_to_them(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]], lint_sandbox: Path
+    run_rulepack: RunCommand, lint_sandbox: Path
 ) -> None:
     (lint_sandbox / "notes.md").write_text("# Notes\n", encoding="utf-8")
 
@@ -91,10 +81,7 @@ def test_files_skips_the_text_scan_when_no_rule_applies_to_them(
 
 
 def test_files_skips_scan_when_file_is_in_an_excluded_directory(
-    *,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    sample_error_file: Path,
-    sample_repository: Path,
+    *, run_lint: RunScan, sample_error_file: Path, sample_repository: Path
 ) -> None:
     relative = sample_error_file.relative_to(sample_repository).as_posix()
 
@@ -104,10 +91,7 @@ def test_files_skips_scan_when_file_is_in_an_excluded_directory(
 
 
 def test_files_scans_a_file_when_it_is_outside_the_repo(
-    *,
-    run_lint: Callable[..., tuple[int, dict[str, Any]]],
-    tmp_path: Path,
-    sample_error_file: Path,
+    *, run_lint: RunScan, tmp_path: Path, sample_error_file: Path
 ) -> None:
     shutil.copy(sample_error_file, tmp_path / "outside.py")
 
@@ -124,7 +108,7 @@ def test_explicit_scan_hides_the_same_files_as_a_full_scan_when_a_pattern_exclud
     *,
     git_repository: Path,
     write_config: Callable[..., Path],
-    scan: Callable[..., tuple[int, dict[str, Any]]],
+    scan: RunScan,
     exclusion_files: list[str],
     exclusion_case: tuple[str, set[str]],
 ) -> None:

@@ -1,4 +1,3 @@
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -6,6 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from rulepack.packs import Lock
+from tests.cli.helpers import RunCommand
 from tests.helpers import read_head_commit
 
 
@@ -18,10 +18,7 @@ def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
 
 @pytest.mark.usefixtures("_push_new_source_commit")
 def test_lock_keeps_the_pin_when_the_branch_moves(
-    *,
-    locked_consumer: Path,
-    lock_text: str,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, locked_consumer: Path, lock_text: str, run_rulepack: RunCommand
 ) -> None:
     completed = run_rulepack("packs", "lock", working_directory=locked_consumer)
 
@@ -30,11 +27,7 @@ def test_lock_keeps_the_pin_when_the_branch_moves(
 
 
 def test_lock_cleans_staging_when_clone_fails(
-    *,
-    consumer: Path,
-    cache_directory: Path,
-    tmp_path: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, consumer: Path, cache_directory: Path, tmp_path: Path, run_rulepack: RunCommand
 ) -> None:
     missing = (tmp_path / "missing.git").as_uri()
     (consumer / ".rulepack.toml").write_text(
@@ -48,9 +41,7 @@ def test_lock_cleans_staging_when_clone_fails(
 
 
 def test_lock_records_no_source_when_the_only_source_is_a_path(
-    *,
-    path_consumer: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, path_consumer: Path, run_rulepack: RunCommand
 ) -> None:
     completed = run_rulepack("packs", "lock", working_directory=path_consumer)
 
@@ -64,7 +55,7 @@ def test_reads_lock_once_when_previewing_pack_changes(
     consumer: Path,
     lock_file: Path,
     read_text_spy: MagicMock,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
 ) -> None:
     completed = run_rulepack(
         "packs", "upgrade", "--dry-run", working_directory=consumer
@@ -85,7 +76,7 @@ def test_reads_lock_once_when_locking_sources(
     consumer: Path,
     lock_file: Path,
     read_text_spy: MagicMock,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
 ) -> None:
     assert "[sources.team]" not in lock_file.read_bytes().decode()
 
@@ -106,7 +97,7 @@ def test_lock_preserves_files_when_a_new_source_duplicates_a_check(
     locked_consumer: Path,
     source_url: str,
     read_project_files: Callable[[], list[bytes]],
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
 ) -> None:
     config = locked_consumer / ".rulepack.toml"
     config.write_text(
@@ -131,7 +122,7 @@ def test_lock_skips_the_refresh_when_every_pin_matches_its_ref(
     consumer: Path,
     git_trace: Path,
     read_project_files: Callable[[], list[bytes]],
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
 ) -> None:
     before = read_project_files()
 
@@ -148,7 +139,7 @@ def test_packs_lock_fails_with_timeout_error_when_git_stalls(
     lock_file: Path,
     source_url: str,
     install_stalled_git: Callable[[], list[float]],
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
 ) -> None:
     assert not lock_file.exists()
     timeouts = install_stalled_git()

@@ -1,8 +1,9 @@
 import subprocess
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+
+from tests.cli.helpers import RunCommand
 
 from .helpers import QUIET, AntigravityResponse
 
@@ -22,7 +23,7 @@ def test_reports_only_to_new_conversation_when_edit_already_reported(
     *,
     antigravity_edit: subprocess.CompletedProcess[str],
     lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook: RunCommand,
 ) -> None:
     assert "sample-error" in antigravity_edit.stdout
     root = lint_sandbox
@@ -42,7 +43,7 @@ def test_reports_only_to_new_conversation_when_edit_already_reported(
 
 @pytest.mark.usefixtures("_write_violating_target", "_write_broken_rule")
 def test_allows_stop_when_rule_is_broken(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     stop = run_hook(repository=lint_sandbox, event="stop", hookEventName="Stop")
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
@@ -50,7 +51,7 @@ def test_allows_stop_when_rule_is_broken(
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_allows_stop_when_continuation_is_active(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     stop = run_hook(
         repository=lint_sandbox,

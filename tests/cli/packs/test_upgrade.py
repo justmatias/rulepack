@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.cli.helpers import RunCommand
 from tests.packs import UnbuildablePack
 
 from .helpers import read_pin
@@ -16,7 +17,7 @@ def test_upgrade_moves_branch_pin_when_remote_has_newer_commit(
     consumer: Path,
     publish_tag: Callable[[str], str],
     lock_at_ref: Callable[[str], None],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+    upgrade: RunCommand,
 ) -> None:
     lock_at_ref("main")
     old_commit = read_pin(consumer)["commit"]
@@ -42,7 +43,7 @@ def test_upgrade_changes_nothing_when_the_locked_ref_cannot_move(
     lock_at_ref: Callable[[str], None],
     publish_tag: Callable[[str], str],
     read_project_files: Callable[[], list[bytes]],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+    upgrade: RunCommand,
     case: tuple[list[str], str],
 ) -> None:
     tags, ref = case
@@ -64,7 +65,7 @@ def test_upgrade_prints_commit_changes_and_writes_nothing_when_dry_run(
     publish_tag: Callable[[str], str],
     lock_at_ref: Callable[[str], None],
     read_project_files: Callable[[], list[bytes]],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+    upgrade: RunCommand,
 ) -> None:
     lock_at_ref("main")
     old_commit = read_pin(consumer)["commit"]
@@ -83,10 +84,7 @@ def test_upgrade_prints_commit_changes_and_writes_nothing_when_dry_run(
 
 @pytest.mark.usefixtures("_lock_shared_sources")
 def test_upgrade_moves_only_the_named_source_when_given_a_name(
-    *,
-    consumer: Path,
-    publish_tag: Callable[[str], str],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+    *, consumer: Path, publish_tag: Callable[[str], str], upgrade: RunCommand
 ) -> None:
     untouched = read_pin(consumer, "untouched")
     old_team = read_pin(consumer, "team")["commit"]
@@ -100,9 +98,7 @@ def test_upgrade_moves_only_the_named_source_when_given_a_name(
     assert read_pin(consumer, "untouched") == untouched
 
 
-def test_upgrade_fails_when_source_name_is_unknown(
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
-) -> None:
+def test_upgrade_fails_when_source_name_is_unknown(upgrade: RunCommand) -> None:
     completed = upgrade("unknown")
 
     assert completed.returncode == 2
@@ -114,7 +110,7 @@ def test_upgrade_moves_to_the_newest_stable_version_when_ref_is_a_version(
     consumer: Path,
     publish_tag: Callable[[str], str],
     lock_at_ref: Callable[[str], None],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+    upgrade: RunCommand,
 ) -> None:
     oldest = publish_tag("v8.0.0")
     publish_tag("v9.0.0")
@@ -138,7 +134,7 @@ def test_upgrade_moves_to_the_stable_version_when_ref_is_its_prerelease(
     consumer: Path,
     publish_tag: Callable[[str], str],
     lock_at_ref: Callable[[str], None],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+    upgrade: RunCommand,
 ) -> None:
     publish_tag("v2.0.0-rc.1")
     publish_tag("v2.0.0")
@@ -156,7 +152,7 @@ def test_upgrade_preserves_toml_comments_when_bumping_version_tag(
     consumer: Path,
     publish_tag: Callable[[str], str],
     lock_at_ref: Callable[[str], None],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+    upgrade: RunCommand,
 ) -> None:
     publish_tag("v1.0.0")
     publish_tag("v1.1.0")
@@ -177,7 +173,7 @@ def test_upgrade_reports_source_as_unlocked_when_it_has_no_pin(
     consumer: Path,
     lock_file: Path,
     publish_tag: Callable[[str], str],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+    upgrade: RunCommand,
 ) -> None:
     newest = publish_tag("v2.0.0")
     assert not lock_file.exists()
@@ -195,7 +191,7 @@ def test_upgrade_reports_ref_move_when_source_has_no_pin(
     lock_file: Path,
     publish_tag: Callable[[str], str],
     set_ref: Callable[[str], None],
-    upgrade: Callable[..., subprocess.CompletedProcess[str]],
+    upgrade: RunCommand,
 ) -> None:
     publish_tag("v1.0.0")
     newest = publish_tag("v2.0.0")

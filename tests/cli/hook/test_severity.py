@@ -1,12 +1,10 @@
 import shutil
-import subprocess
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
 
 from rulepack.lint import StepResult
+from tests.cli.helpers import RunCommand, RunScan
 from tests.helpers import init_git_repository, write_user_rule
 
 from .helpers import QUIET, ThresholdCase, format_hook_finding, read_stderr_report
@@ -14,7 +12,7 @@ from .helpers import QUIET, ThresholdCase, format_hook_finding, read_stderr_repo
 
 @pytest.mark.usefixtures("_write_all_severity_target")
 def test_post_edit_reports_only_errors_when_file_has_mixed_severities(
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    run_post_edit: RunCommand,
 ) -> None:
     result = run_post_edit()
 
@@ -27,7 +25,7 @@ def test_post_edit_reports_only_errors_when_file_has_mixed_severities(
 
 @pytest.mark.usefixtures("_write_all_severity_target")
 def test_stop_reports_errors_and_warnings_when_file_has_mixed_severities(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     result = run_hook(repository=lint_sandbox, event="stop", session_id="mixed")
 
@@ -40,10 +38,7 @@ def test_stop_reports_errors_and_warnings_when_file_has_mixed_severities(
 
 @pytest.mark.usefixtures("_write_repeated_warning_target")
 def test_post_edit_defers_warnings_to_stop_when_no_error_matches(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, run_hook: RunCommand, run_post_edit: RunCommand
 ) -> None:
     post_edit = run_post_edit()
     stop = run_hook(repository=lint_sandbox, event="stop", session_id="defer")
@@ -55,10 +50,7 @@ def test_post_edit_defers_warnings_to_stop_when_no_error_matches(
 
 @pytest.mark.usefixtures("_write_low_severity_target")
 def test_hooks_stay_silent_while_lint_fails_when_only_low_severities_match(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, run_hook: RunCommand, run_rulepack: RunCommand
 ) -> None:
     post_edit = run_hook(
         repository=lint_sandbox,
@@ -82,9 +74,7 @@ def test_hooks_stay_silent_while_lint_fails_when_only_low_severities_match(
 
 @pytest.mark.usefixtures("_write_all_severity_target")
 def test_min_severity_flag_retains_full_feedback_when_set_to_hint(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     post_edit = run_hook(
         repository=lint_sandbox,
@@ -105,10 +95,7 @@ def test_min_severity_flag_retains_full_feedback_when_set_to_hint(
 
 
 def test_pack_severity_override_defers_rule_when_downgraded_to_warning(
-    *,
-    path_consumer: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    bare_except_source: str,
+    *, path_consumer: Path, run_hook: RunCommand, bare_except_source: str
 ) -> None:
     config = path_consumer / ".rulepack.toml"
     config.write_text(
@@ -136,8 +123,8 @@ def test_personal_rules_follow_hook_thresholds_when_project_has_no_config(
     *,
     lint_sandbox: Path,
     user_home: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    run_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook: RunCommand,
+    run_post_edit: RunCommand,
 ) -> None:
     for severity in ("warning", "hint"):
         write_user_rule(
@@ -170,8 +157,8 @@ def test_personal_rules_follow_hook_thresholds_when_project_has_no_config(
 def test_hook_reports_the_lint_json_findings_when_the_file_is_new(
     *,
     lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    scan: Callable[..., tuple[int, dict[str, Any]]],
+    run_hook: RunCommand,
+    scan: RunScan,
     threshold_case: ThresholdCase,
 ) -> None:
     hook = run_hook(
@@ -194,11 +181,7 @@ def test_hook_reports_the_lint_json_findings_when_the_file_is_new(
 
 @pytest.mark.usefixtures("_append_new_violation")
 def test_hook_reports_the_changed_lines_findings_when_the_file_already_had_one(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    scan: Callable[..., tuple[int, dict[str, Any]]],
-    hook_event: str,
+    *, lint_sandbox: Path, run_hook: RunCommand, scan: RunScan, hook_event: str
 ) -> None:
     changed = ("--changed", "--base-ref", "HEAD")
     _, whole_file = scan(lint_sandbox, *changed)

@@ -1,11 +1,11 @@
 import json
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tests.cli.helpers import RunCommand
 from tests.helpers import INVERTED_SAMPLE_ERROR_TEST
 
 
@@ -88,9 +88,7 @@ def test_source_lint_fails_when_a_rule_test_links_outside_the_source(
 
 
 def test_source_validation_passes_when_rule_test_links_to_sibling_dir(
-    *,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, source_work: Path, run_rulepack: RunCommand
 ) -> None:
     original = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
     sibling = source_work / "lint" / "shared-tests" / "sample-error-test.yml"
@@ -135,8 +133,7 @@ def test_validate_reports_json_when_yaml_is_malformed(
 
 
 def test_validate_fails_on_inverted_examples_and_passes_when_fixed(
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    source_work: Path, run_rulepack: RunCommand
 ) -> None:
     test_file = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
     original = test_file.read_text(encoding="utf-8")
@@ -233,8 +230,7 @@ def test_validate_fails_when_severity_off_rule_has_inverted_examples(
 
 
 def test_validate_passes_when_manifest_has_only_empty_packs_and_no_tests(
-    tmp_path: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    tmp_path: Path, run_rulepack: RunCommand
 ) -> None:
     (tmp_path / "packs.toml").write_text(
         "[packs.empty]\nchecks = []\n", encoding="utf-8"

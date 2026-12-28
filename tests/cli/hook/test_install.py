@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from .install_helpers import FileState, InstallCase, ScopeCase, render
+from tests.cli.helpers import RunCommand
 
-type RunInstall = Callable[..., subprocess.CompletedProcess[str]]
+from .install_helpers import FileState, InstallCase, ScopeCase, render
 
 
 def test_install_writes_only_missing_hooks_when_run_twice(
-    *, run_install: RunInstall, settings_path: Path, file_state: FileState
+    *, run_install: RunCommand, settings_path: Path, file_state: FileState
 ) -> None:
     before = settings_path.read_bytes() if settings_path.exists() else None
     assert before == (None if file_state.before is None else file_state.before.encode())
@@ -31,7 +31,7 @@ def test_install_writes_only_missing_hooks_when_run_twice(
 @pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
 def test_doctor_has_no_failures_when_hooks_are_installed(
     *,
-    run_install: RunInstall,
+    run_install: RunCommand,
     run_doctor: Callable[[], subprocess.CompletedProcess[str]],
     settings_path: Path,
 ) -> None:
@@ -50,7 +50,7 @@ def test_doctor_has_no_failures_when_hooks_are_installed(
 )
 def test_doctor_has_no_failures_when_another_file_in_scope_is_blank(
     *,
-    run_install_claude: RunInstall,
+    run_install_claude: RunCommand,
     run_doctor: Callable[[], subprocess.CompletedProcess[str]],
     claude_settings_path: Path,
 ) -> None:
@@ -66,7 +66,7 @@ def test_doctor_has_no_failures_when_another_file_in_scope_is_blank(
 
 def test_install_exits_with_usage_error_when_harness_is_not_exactly_one(
     *,
-    run_rulepack: RunInstall,
+    run_rulepack: RunCommand,
     git_repository: Path,
     user_home: Path,
     harness_arguments: list[str],
@@ -82,7 +82,7 @@ def test_install_exits_with_usage_error_when_harness_is_not_exactly_one(
 
 
 def test_install_prints_the_entry_when_settings_file_is_broken(
-    *, run_install_claude: RunInstall, claude_settings_path: Path, broken_text: str
+    *, run_install_claude: RunCommand, claude_settings_path: Path, broken_text: str
 ) -> None:
     result = run_install_claude()
 
@@ -96,7 +96,7 @@ def test_install_prints_the_entry_when_settings_file_is_broken(
 
 @pytest.mark.usefixtures("_write_broken_local_settings")
 def test_install_changes_nothing_when_another_file_in_scope_is_broken(
-    *, run_install_claude: RunInstall, claude_settings_path: Path
+    *, run_install_claude: RunCommand, claude_settings_path: Path
 ) -> None:
     result = run_install_claude()
 
@@ -107,7 +107,7 @@ def test_install_changes_nothing_when_another_file_in_scope_is_broken(
 
 @pytest.mark.usefixtures("_write_empty_settings", "_patch_rename_to_fail")
 def test_install_prints_the_entry_when_the_file_cannot_be_written(
-    *, run_install_claude: RunInstall, claude_settings_path: Path
+    *, run_install_claude: RunCommand, claude_settings_path: Path
 ) -> None:
     result = run_install_claude()
 
@@ -119,7 +119,7 @@ def test_install_prints_the_entry_when_the_file_cannot_be_written(
 
 @pytest.mark.usefixtures("_write_local_post_edit_under_stop")
 def test_install_keeps_hook_when_registered_elsewhere_in_scope(
-    *, run_install_claude: RunInstall, claude_settings_path: Path
+    *, run_install_claude: RunCommand, claude_settings_path: Path
 ) -> None:
     assert not claude_settings_path.exists()
 
@@ -137,7 +137,7 @@ def test_install_keeps_hook_when_registered_elsewhere_in_scope(
 
 
 def test_install_warns_when_other_scope_registers_the_event(
-    *, run_install_claude: RunInstall, scope_case: ScopeCase
+    *, run_install_claude: RunCommand, scope_case: ScopeCase
 ) -> None:
     run_install_claude(*scope_case.other_arguments)
 
@@ -153,7 +153,7 @@ def test_install_warns_when_other_scope_registers_the_event(
 
 @pytest.mark.usefixtures("_write_broken_local_settings")
 def test_install_warns_when_the_other_scope_cannot_be_read(
-    run_install_claude: RunInstall,
+    run_install_claude: RunCommand,
 ) -> None:
     result = run_install_claude("--global")
 
@@ -163,7 +163,7 @@ def test_install_warns_when_the_other_scope_cannot_be_read(
 
 @pytest.mark.usefixtures("_use_repository_as_home")
 def test_install_does_not_warn_when_the_project_is_the_home_directory(
-    run_install_claude: RunInstall,
+    run_install_claude: RunCommand,
 ) -> None:
     run_install_claude()
 
@@ -176,7 +176,7 @@ def test_install_does_not_warn_when_the_project_is_the_home_directory(
 
 def test_install_writes_nothing_when_dry_run(
     *,
-    run_install_claude: RunInstall,
+    run_install_claude: RunCommand,
     claude_settings_path: Path,
     git_repository: Path,
     user_home: Path,
@@ -195,7 +195,7 @@ def test_install_writes_nothing_when_dry_run(
 
 def test_install_diffs_only_added_lines_when_dry_run_on_populated_file(
     *,
-    run_install_claude: RunInstall,
+    run_install_claude: RunCommand,
     claude_settings_path: Path,
     claude_case: InstallCase,
 ) -> None:
@@ -213,7 +213,7 @@ def test_install_diffs_only_added_lines_when_dry_run_on_populated_file(
 
 @pytest.mark.usefixtures("_write_claude_hooks", "_write_broken_local_settings")
 def test_install_prints_no_entry_when_a_broken_file_hides_nothing_missing(
-    run_install_claude: RunInstall,
+    run_install_claude: RunCommand,
 ) -> None:
     result = run_install_claude()
 
@@ -224,7 +224,7 @@ def test_install_prints_no_entry_when_a_broken_file_hides_nothing_missing(
 
 @pytest.mark.usefixtures("_write_unknown_hook_event")
 def test_install_adds_the_event_when_only_an_unknown_one_is_registered(
-    *, run_install_claude: RunInstall, claude_settings_path: Path
+    *, run_install_claude: RunCommand, claude_settings_path: Path
 ) -> None:
     assert "rulepack hook post-edit" not in claude_settings_path.read_text(
         encoding="utf-8"

@@ -1,15 +1,11 @@
-import subprocess
-from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
 import pytest
 
+from tests.cli.helpers import RunCommand
+
 
 @pytest.fixture
-def run_init(
-    *,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-    git_repository: Path,
-) -> Callable[..., subprocess.CompletedProcess[str]]:
+def run_init(*, run_rulepack: RunCommand, git_repository: Path) -> RunCommand:
     return partial(run_rulepack, "init", working_directory=git_repository)

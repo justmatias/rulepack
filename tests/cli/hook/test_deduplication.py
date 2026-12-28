@@ -1,5 +1,3 @@
-import subprocess
-from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
@@ -7,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.hook.state import SessionState, locate_session_state_path
+from tests.cli.helpers import RunCommand
 
 from .helpers import QUIET
 
@@ -15,8 +14,8 @@ from .helpers import QUIET
 def test_post_edit_and_stop_deduplicate_when_findings_change_across_edits(
     *,
     lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook: RunCommand,
+    run_session_post_edit: RunCommand,
     two_finding_target: Path,
     bare_except_source: str,
 ) -> None:
@@ -53,9 +52,7 @@ def test_post_edit_and_stop_deduplicate_when_findings_change_across_edits(
 
 @pytest.mark.usefixtures("_write_two_warning_target")
 def test_post_edit_suppresses_repeats_when_lines_shift_or_occurrences_repeat(
-    *,
-    run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
-    two_warning_target: Path,
+    *, run_session_post_edit: RunCommand, two_warning_target: Path
 ) -> None:
     first = run_session_post_edit(session_id="lines")
     assert first.returncode == 2
@@ -78,10 +75,7 @@ def test_post_edit_suppresses_repeats_when_lines_shift_or_occurrences_repeat(
 
 @pytest.mark.usefixtures("_write_two_warning_files")
 def test_post_edit_preserves_unscanned_file_state_when_scan_is_partial(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, run_hook: RunCommand, run_session_post_edit: RunCommand
 ) -> None:
     first = run_session_post_edit(session_id="partial", file_path="a.py")
     assert first.returncode == 2
@@ -99,9 +93,9 @@ def test_post_edit_preserves_unscanned_file_state_when_scan_is_partial(
 def test_post_edit_preserves_session_state_when_scan_times_out(
     *,
     lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    run_hook_with_short_budget: Callable[..., subprocess.CompletedProcess[str]],
-    run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook: RunCommand,
+    run_hook_with_short_budget: RunCommand,
+    run_session_post_edit: RunCommand,
 ) -> None:
     first = run_session_post_edit(session_id="timeout", file_path="a.py")
     assert first.returncode == 2
@@ -122,10 +116,7 @@ def test_post_edit_preserves_session_state_when_scan_times_out(
 
 @pytest.mark.usefixtures("_copy_violations_to_nested_project")
 def test_post_edit_delivers_omitted_findings_later_when_two_projects_overflow(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-    two_project_violating_patch: str,
+    *, lint_sandbox: Path, run_hook: RunCommand, two_project_violating_patch: str
 ) -> None:
     run = partial(
         run_hook,
@@ -146,7 +137,7 @@ def test_post_edit_delivers_omitted_findings_later_when_two_projects_overflow(
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_repeats_findings_when_session_id_is_missing(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     first = run_hook(
         repository=lint_sandbox,
@@ -166,9 +157,7 @@ def test_post_edit_repeats_findings_when_session_id_is_missing(
 
 @pytest.mark.usefixtures("_write_two_warning_files")
 def test_stop_stays_quiet_when_concurrent_edits_report_both_files(
-    *,
-    lint_sandbox: Path,
-    run_hook_process: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, run_hook_process: RunCommand
 ) -> None:
     """Uses processes to test the session lock between two running hooks."""
     post_edit = partial(
@@ -190,7 +179,7 @@ def test_stop_stays_quiet_when_concurrent_edits_report_both_files(
 
 @pytest.mark.usefixtures("_write_two_warning_target")
 def test_stop_preserves_history_when_post_edit_filters_warnings(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     first = run_hook(repository=lint_sandbox, event="stop", session_id="warnings")
     assert "sample-warning" in first.stderr
@@ -207,8 +196,7 @@ def test_stop_preserves_history_when_post_edit_filters_warnings(
 
 @pytest.mark.usefixtures("_write_violating_target", "_block_session_lock")
 def test_hook_warns_when_session_lock_cannot_open(
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     result = run_hook(repository=lint_sandbox, event="stop", session_id="locked")
     assert result.returncode == 0
@@ -217,8 +205,7 @@ def test_hook_warns_when_session_lock_cannot_open(
 
 @pytest.mark.usefixtures("_write_violating_target", "_write_damaged_session_lock")
 def test_hook_warns_when_session_lock_is_damaged(
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     result = run_hook(repository=lint_sandbox, event="stop", session_id="damaged")
 
@@ -229,8 +216,7 @@ def test_hook_warns_when_session_lock_is_damaged(
 
 @pytest.mark.usefixtures("_write_violating_target", "_block_shared_temp_lock")
 def test_hook_reports_findings_when_shared_temp_lock_is_blocked(
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     result = run_hook(repository=lint_sandbox, event="stop", session_id="shared")
     assert result.returncode == 2
@@ -239,9 +225,7 @@ def test_hook_reports_findings_when_shared_temp_lock_is_blocked(
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_recovers_findings_when_session_state_holds_invalid_utf8(
-    *,
-    lint_sandbox: Path,
-    run_session_post_edit: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, run_session_post_edit: RunCommand
 ) -> None:
     """An unreadable state file is replaced, not repeated forever."""
     state_path = locate_session_state_path(root=lint_sandbox, session="corrupt")

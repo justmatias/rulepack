@@ -1,13 +1,11 @@
 import subprocess
-from collections.abc import Callable
 from pathlib import Path
+
+from tests.cli.helpers import RunCommand
 
 
 def test_post_edit_uses_updated_local_pack_when_pack_changes(
-    *,
-    path_consumer: Path,
-    source_work: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    *, path_consumer: Path, source_work: Path, run_hook: RunCommand
 ) -> None:
     def run_hook_in_consumer() -> subprocess.CompletedProcess[str]:
         return run_hook(

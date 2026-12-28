@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.hook.state import SESSION_LOCK_NAME, locate_state_directory
+from tests.cli.helpers import RunCommand
 from tests.helpers import run_git, write_user_rule
 
 from .helpers import (
@@ -130,11 +131,8 @@ def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> No
 
 @pytest.fixture
 def run_hook(
-    *,
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> Callable[..., subprocess.CompletedProcess[str]]:
+    *, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, run_rulepack: RunCommand
+) -> RunCommand:
     """Run a hook in-process, from a folder outside the repository."""
 
     def run(
@@ -154,7 +152,7 @@ def run_hook(
 
 
 @pytest.fixture
-def run_hook_process(tmp_path: Path) -> Callable[..., subprocess.CompletedProcess[str]]:
+def run_hook_process(tmp_path: Path) -> RunCommand:
     """Run a hook in its own process, for behavior that needs one."""
 
     def run(
@@ -179,9 +177,8 @@ def run_hook_process(tmp_path: Path) -> Callable[..., subprocess.CompletedProces
 
 @pytest.fixture
 def run_hook_with_short_budget(
-    monkeypatch: pytest.MonkeyPatch,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
-) -> Callable[..., subprocess.CompletedProcess[str]]:
+    monkeypatch: pytest.MonkeyPatch, run_hook: RunCommand
+) -> RunCommand:
     """Run a post-edit hook with HOOK_TIMEOUT short enough to expire immediately."""
 
     def run(
@@ -203,9 +200,7 @@ def run_hook_with_short_budget(
 
 
 @pytest.fixture
-def run_post_edit(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
-) -> Callable[..., subprocess.CompletedProcess[str]]:
+def run_post_edit(lint_sandbox: Path, run_hook: RunCommand) -> RunCommand:
     def run(file_path: str = "target.py") -> subprocess.CompletedProcess[str]:
         return run_hook(
             repository=lint_sandbox,
@@ -387,9 +382,7 @@ def _write_two_warning_files(lint_sandbox: Path) -> None:
 
 
 @pytest.fixture
-def run_session_post_edit(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
-) -> Callable[..., subprocess.CompletedProcess[str]]:
+def run_session_post_edit(lint_sandbox: Path, run_hook: RunCommand) -> RunCommand:
     def run(
         *, session_id: str, file_path: str = "target.py"
     ) -> subprocess.CompletedProcess[str]:
@@ -405,9 +398,7 @@ def run_session_post_edit(
 
 
 @pytest.fixture
-def run_two_project_patch(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
-) -> Callable[..., subprocess.CompletedProcess[str]]:
+def run_two_project_patch(lint_sandbox: Path, run_hook: RunCommand) -> RunCommand:
     nested = lint_sandbox / "nested"
     nested.mkdir()
     (nested / "clean.py").write_text("value = 1\n", encoding="utf-8")
@@ -505,7 +496,7 @@ def antigravity_edit(
     *,
     violating_target: Path,
     _write_violating_target: None,  # pylint: disable=unused-argument  # file exists first
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook: RunCommand,
     antigravity_tool: str,
 ) -> subprocess.CompletedProcess[str]:
     root = violating_target.parent
@@ -555,9 +546,7 @@ def write_hook_file() -> Callable[[Path, object], None]:
 
 @pytest.fixture
 def run_doctor(
-    *,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-    git_repository: Path,
+    *, run_rulepack: RunCommand, git_repository: Path
 ) -> Callable[[], subprocess.CompletedProcess[str]]:
     return partial(run_rulepack, "hook", "doctor", working_directory=git_repository)
 
@@ -734,7 +723,7 @@ def run_install(
     install_harness: str,
     install_scope: str,
     git_repository: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
 ) -> Callable[[], subprocess.CompletedProcess[str]]:
     scope = ["--global"] if install_scope == "user" else []
     return partial(
@@ -749,11 +738,7 @@ def run_install(
 
 
 @pytest.fixture
-def run_install_claude(
-    *,
-    git_repository: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> Callable[..., subprocess.CompletedProcess[str]]:
+def run_install_claude(*, git_repository: Path, run_rulepack: RunCommand) -> RunCommand:
     return partial(
         run_rulepack,
         "hook",
@@ -883,7 +868,7 @@ def run_uninstall(
     install_harness: str,
     install_scope: str,
     git_repository: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
 ) -> Callable[[], subprocess.CompletedProcess[str]]:
     scope = ["--global"] if install_scope == "user" else []
     return partial(
@@ -899,10 +884,8 @@ def run_uninstall(
 
 @pytest.fixture
 def run_uninstall_claude(
-    *,
-    git_repository: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-) -> Callable[..., subprocess.CompletedProcess[str]]:
+    *, git_repository: Path, run_rulepack: RunCommand
+) -> RunCommand:
     return partial(
         run_rulepack,
         "hook",

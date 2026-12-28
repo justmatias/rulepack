@@ -1,16 +1,13 @@
-import subprocess
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from tests.cli.helpers import RunCommand
+
 
 @pytest.mark.usefixtures("_append_new_violation")
 def test_post_edit_omits_preexisting_finding_when_edit_adds_another(
-    *,
-    lint_sandbox: Path,
-    edit_payload: dict[str, object],
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, edit_payload: dict[str, object], run_hook: RunCommand
 ) -> None:
     result = run_hook(repository=lint_sandbox, event="post-edit", **edit_payload)
 
@@ -21,10 +18,7 @@ def test_post_edit_omits_preexisting_finding_when_edit_adds_another(
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_reports_every_finding_when_file_is_new(
-    *,
-    lint_sandbox: Path,
-    edit_payload: dict[str, object],
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, edit_payload: dict[str, object], run_hook: RunCommand
 ) -> None:
     result = run_hook(repository=lint_sandbox, event="post-edit", **edit_payload)
 
@@ -34,7 +28,7 @@ def test_post_edit_reports_every_finding_when_file_is_new(
 
 @pytest.mark.usefixtures("_commit_on_earlier_branch", "_write_uncommitted_print")
 def test_stop_omits_earlier_branch_commit_when_reporting_uncommitted_edit(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     result = run_hook(repository=lint_sandbox, event="stop", session_id="branch")
 
@@ -45,7 +39,7 @@ def test_stop_omits_earlier_branch_commit_when_reporting_uncommitted_edit(
 
 @pytest.mark.usefixtures("_write_uncommitted_print")
 def test_stop_reports_shell_edit_when_post_edit_never_saw_it(
-    lint_sandbox: Path, run_hook: Callable[..., subprocess.CompletedProcess[str]]
+    lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     result = run_hook(repository=lint_sandbox, event="stop", session_id="shell-only")
 
@@ -54,10 +48,7 @@ def test_stop_reports_shell_edit_when_post_edit_never_saw_it(
 
 
 def test_stop_reports_only_shell_edit_when_gemini_write_was_already_reported(
-    *,
-    lint_sandbox: Path,
-    bare_except_source: str,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, bare_except_source: str, run_hook: RunCommand
 ) -> None:
     created = lint_sandbox / "created.py"
     created.write_text(bare_except_source, encoding="utf-8")

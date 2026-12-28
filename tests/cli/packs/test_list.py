@@ -1,20 +1,16 @@
 import json
-import subprocess
 import sys
 import tomllib
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from tests.cli.helpers import RunCommand
 from tests.helpers import read_head_commit, run_command
 
 
 def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(
-    *,
-    locked_consumer: Path,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, locked_consumer: Path, source_work: Path, run_rulepack: RunCommand
 ) -> None:
     completed = run_rulepack(
         "packs", "list", "--json", working_directory=locked_consumer
@@ -26,7 +22,7 @@ def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(
 
 
 def test_list_fails_with_the_lock_message_when_the_source_is_not_locked(
-    consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+    consumer: Path, run_rulepack: RunCommand
 ) -> None:
     completed = run_rulepack("packs", "list", working_directory=consumer)
 
@@ -35,7 +31,7 @@ def test_list_fails_with_the_lock_message_when_the_source_is_not_locked(
 
 
 def test_list_fails_with_the_lock_message_when_the_ref_changed_since_locking(
-    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+    locked_consumer: Path, run_rulepack: RunCommand
 ) -> None:
     config = locked_consumer / ".rulepack.toml"
     config.write_text(config.read_text().replace('ref = "main"', 'ref = "v2"'))
@@ -48,7 +44,7 @@ def test_list_fails_with_the_lock_message_when_the_ref_changed_since_locking(
 
 
 def test_list_reads_a_path_source_when_it_has_no_lock_entry(
-    path_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+    path_consumer: Path, run_rulepack: RunCommand
 ) -> None:
     completed = run_rulepack("packs", "list", "--json", working_directory=path_consumer)
 
@@ -59,7 +55,7 @@ def test_list_reads_a_path_source_when_it_has_no_lock_entry(
 
 @pytest.mark.usefixtures("_rewrite_source_history", "_evict_cached_source")
 def test_list_fetches_the_locked_commit_when_no_ref_points_at_it(
-    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+    locked_consumer: Path, run_rulepack: RunCommand
 ) -> None:
     locked = tomllib.loads((locked_consumer / "rulepack.lock").read_text())
 
@@ -74,10 +70,7 @@ def test_list_fetches_the_locked_commit_when_no_ref_points_at_it(
 
 
 def test_list_reports_no_commit_when_a_locked_source_became_a_path(
-    *,
-    locked_consumer: Path,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, locked_consumer: Path, source_work: Path, run_rulepack: RunCommand
 ) -> None:
     (locked_consumer / ".rulepack.toml").write_text(
         f'[sources.team]\npath = "{source_work.as_posix()}"\n'
@@ -96,7 +89,7 @@ def test_list_rejects_the_lock_when_the_commit_is_a_mutable_ref(
     locked_consumer: Path,
     lock_text: str,
     source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
 ) -> None:
     (locked_consumer / "rulepack.lock").write_text(
         lock_text.replace(read_head_commit(source_work), "main"), encoding="utf-8"
@@ -109,10 +102,7 @@ def test_list_rejects_the_lock_when_the_commit_is_a_mutable_ref(
 
 
 def test_list_aligns_packs_and_separates_sources_when_multiple_exist(
-    *,
-    path_consumer: Path,
-    source_work: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, path_consumer: Path, source_work: Path, run_rulepack: RunCommand
 ) -> None:
     (source_work / "packs.toml").write_text(
         '[packs.python-core]\nchecks = ["sample-error"]\n\n'
@@ -142,7 +132,7 @@ def test_list_aligns_packs_and_separates_sources_when_multiple_exist(
 
 @pytest.mark.usefixtures("_write_tag_object_to_lock")
 def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
-    locked_consumer: Path, run_rulepack: Callable[..., subprocess.CompletedProcess[str]]
+    locked_consumer: Path, run_rulepack: RunCommand
 ) -> None:
     completed = run_rulepack("packs", "list", working_directory=locked_consumer)
 
@@ -151,10 +141,7 @@ def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
 
 
 def test_list_succeeds_when_toml_has_non_ascii_utf8(
-    *,
-    toml_input: Path,
-    path_consumer: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, toml_input: Path, path_consumer: Path, run_rulepack: RunCommand
 ) -> None:
     original = toml_input.read_bytes() if toml_input.exists() else b""
     valid = original + "\n# café\n".encode()
@@ -167,10 +154,7 @@ def test_list_succeeds_when_toml_has_non_ascii_utf8(
 
 
 def test_list_reports_the_file_when_toml_is_not_utf8(
-    *,
-    toml_input: Path,
-    path_consumer: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, toml_input: Path, path_consumer: Path, run_rulepack: RunCommand
 ) -> None:
     original = toml_input.read_bytes() if toml_input.exists() else b""
     invalid = original + b"\n# caf\xe9\n"
@@ -185,11 +169,7 @@ def test_list_reports_the_file_when_toml_is_not_utf8(
 
 
 def test_list_identifies_the_file_when_a_field_has_the_wrong_type(
-    *,
-    toml_input: Path,
-    toml_field: str,
-    path_consumer: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, toml_input: Path, toml_field: str, path_consumer: Path, run_rulepack: RunCommand
 ) -> None:
     invalid = f"{toml_field} = 1\n"
     toml_input.write_text(invalid, encoding="utf-8")
@@ -203,10 +183,7 @@ def test_list_identifies_the_file_when_a_field_has_the_wrong_type(
 
 @pytest.mark.usefixtures("_write_invalid_pack_manifest")
 def test_list_identifies_manifest_when_pack_name_is_invalid(
-    *,
-    bad_pack_name: str,
-    path_consumer: Path,
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    *, bad_pack_name: str, path_consumer: Path, run_rulepack: RunCommand
 ) -> None:
     completed = run_rulepack("packs", "list", working_directory=path_consumer)
 
@@ -229,7 +206,7 @@ def test_list_escapes_a_pack_name_when_stdout_cannot_encode_it(
 
 
 def test_help_describes_the_listing_json_when_asked_for_list_help(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
 ) -> None:
     completed = run_rulepack("packs", "list", "--help")
 

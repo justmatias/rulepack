@@ -1,11 +1,12 @@
 import subprocess
 import sys
-from collections.abc import Callable
 from importlib import metadata
 
 import pytest
 
 from rulepack import cli
+
+from .helpers import RunCommand
 
 
 def test_prints_package_version_when_called_with_version_flag(
@@ -16,7 +17,7 @@ def test_prints_package_version_when_called_with_version_flag(
 
 
 def test_packs_prints_usage_when_called_without_a_subcommand(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
 ) -> None:
     completed = run_rulepack("packs")
 
@@ -45,7 +46,7 @@ def test_root_writes_usage_errors_to_stderr_when_command_is_invalid(
 
 
 def test_root_lists_commands_when_short_help_is_requested(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
 ) -> None:
     completed = run_rulepack("-h")
 
@@ -55,7 +56,7 @@ def test_root_lists_commands_when_short_help_is_requested(
 
 
 def test_hook_lists_events_when_short_help_is_requested(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
 ) -> None:
     completed = run_rulepack("hook", "-h")
 
@@ -93,7 +94,7 @@ def test_root_imports_only_that_command_when_one_is_invoked(
 
 
 def test_root_suggests_the_closest_command_when_a_name_is_mistyped(
-    run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
+    run_rulepack: RunCommand,
 ) -> None:
     completed = run_rulepack("lnt")
 

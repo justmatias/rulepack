@@ -1,8 +1,8 @@
-import subprocess
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+
+from tests.cli.helpers import RunCommand
 
 from .helpers import (
     CURSOR_STOP,
@@ -17,7 +17,7 @@ def test_edit_and_stop_share_history_when_session_matches(
     *,
     violating_target: Path,
     lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    run_hook: RunCommand,
     harness_case: HarnessCase,
 ) -> None:
     first = run_hook(
@@ -45,9 +45,7 @@ def test_edit_and_stop_share_history_when_session_matches(
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_stop_reports_finding_when_cursor_edit_is_after_file_edit(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     edit = run_hook(
         repository=lint_sandbox,
@@ -66,9 +64,7 @@ def test_stop_reports_finding_when_cursor_edit_is_after_file_edit(
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_stop_returns_followup_when_cursor_event_name_is_absent(
-    *,
-    lint_sandbox: Path,
-    run_hook: Callable[..., subprocess.CompletedProcess[str]],
+    *, lint_sandbox: Path, run_hook: RunCommand
 ) -> None:
     payload = {
         key: value for key, value in CURSOR_STOP.items() if key != "hook_event_name"
