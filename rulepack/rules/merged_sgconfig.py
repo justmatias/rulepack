@@ -1,16 +1,11 @@
 import contextlib
-import tempfile
 from collections.abc import Generator
 from pathlib import Path
-from typing import Literal
 
-from pydantic import Field
-
-from rulepack.config import ConfigError, ResolvedConfig
-from rulepack.engine import ToolNotFoundError
+from rulepack.config import ResolvedConfig
+from rulepack.engine import EngineError, ToolNotFoundError, run_inspection
 from rulepack.packs import PackCheck, load_pack_checks
 from rulepack.sgconfig import (
-    SGCONFIG_FILE_NAME,
     ChecksRoot,
     RuleDocument,
     Sgconfig,
@@ -18,52 +13,9 @@ from rulepack.sgconfig import (
     list_rule_yaml,
     read_rule_documents,
 )
-from rulepack.utils import StrictModel, measure_phase
+from rulepack.utils import measure_phase
 
-from .inspection import inspect_rule_severities
 from .selection import RuleSelection
-
-RuleFolder = Literal["rules", "user-rules"]
-
-
-class GeneratedSgconfig(StrictModel):
-    sgconfig: Sgconfig = Field(
-        description="The repo's config, before the generated folders are added."
-    )
-    rule_files: dict[RuleFolder, list[str]] = Field(
-        description="The YAML text of each file in a generated rule folder, by folder.",
-    )
-
-    @contextlib.contextmanager
-    def open_config(self) -> Generator[Path, None, None]:
-        """Yield a temporary config with the generated folders, then remove it."""
-        with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
-            root = Path(directory)
-            sgconfig = self.sgconfig
-            for name, texts in self.rule_files.items():
-                write_yaml_files(root / name, texts)
-                sgconfig = sgconfig.add_rule_directory(root / name)
-            path = root / SGCONFIG_FILE_NAME
-            path.write_text(sgconfig.dump_yaml(), encoding="utf-8")
-            yield path
-
-
-class SgconfigPlan(StrictModel):
-    selection: RuleSelection = Field(
-        description="Which checks run, and why the others do not."
-    )
-    source: GeneratedSgconfig | ChecksRoot | None = Field(
-        description="The temporary config to write, or the local checks root to open."
-    )
-
-
-class OpenedSgconfig(StrictModel):
-    path: Path | None = Field(
-        description="The sgconfig to scan with; None when there are no checks."
-    )
-    selection: RuleSelection = Field(
-        description="Which checks run, and why the others do not."
-    )
 
 
 def render_pack_checks(selection: RuleSelection) -> list[str]:
@@ -89,12 +41,14 @@ def find_loaded_local_ids(
     """
     if checks_root is None or not local_ids & rival_ids:
         return local_ids
+    # On a failure here, the scan meets the same one and reports it.
     with checks_root.open_config() as path:
         try:
-            loaded = inspect_rule_severities(sgconfig=path, root=root, enable_all=True)
-        except (ConfigError, ToolNotFoundError):
-            # The scan meets the same failure and reports it.
+            loaded = run_inspection(root=root, sgconfig=path, enable_all=True)
+        except ToolNotFoundError:
             return local_ids
+    if isinstance(loaded, EngineError):
+        return local_ids
     return local_ids & loaded.keys()
 
 
@@ -107,8 +61,8 @@ def plan_sgconfig(
     config: ResolvedConfig,
     checks: dict[str, PackCheck],
     user_rules: Path | None,
-) -> SgconfigPlan:
-    """Select the rules, and the files a temporary config needs, without writing it."""
+) -> tuple[contextlib.AbstractContextManager[Path] | None, RuleSelection]:
+    """Select the rules and the config to open, without writing it yet."""
     needs_temporary_config = bool(config.values.packs) or user_rules is not None
     local = ChecksRoot.load(checks_dir=config.checks_dir)
     sgconfig = local.sgconfig if local is not None else Sgconfig()
@@ -134,8 +88,8 @@ def plan_sgconfig(
         overrides=overrides,
     )
     if not needs_temporary_config:
-        return SgconfigPlan(selection=selection, source=local)
-    rule_files: dict[RuleFolder, list[str]] = {}
+        return (local.open_config() if local is not None else None), selection
+    rule_files: dict[str, list[str]] = {}
     if config.values.packs:
         rule_files["rules"] = render_pack_checks(selection)
     if user_rules is not None:
@@ -143,37 +97,25 @@ def plan_sgconfig(
             dump_yaml_all(document.body for document in documents)
             for documents in selection.user_checks
         ]
-    return SgconfigPlan(
-        selection=selection,
-        source=GeneratedSgconfig(sgconfig=sgconfig, rule_files=rule_files),
-    )
-
-
-def write_yaml_files(directory: Path, texts: list[str]) -> None:
-    directory.mkdir()
-    for index, text in enumerate(texts):
-        (directory / f"{index}.yml").write_text(text, encoding="utf-8")
+    return sgconfig.open_temporary(rule_files=rule_files), selection
 
 
 @contextlib.contextmanager
 def open_lint_sgconfig(
     *, config: ResolvedConfig, user_rules: Path | None = None
-) -> Generator[OpenedSgconfig, None, None]:
+) -> Generator[tuple[Path | None, RuleSelection], None, None]:
     """Open the ast-grep config alongside the rule selection used to build it.
 
     Open the repo's checks when they are the only source. Otherwise write a
     temporary config with the pack checks and any user rules, and remove it
-    when the caller is done.
+    when the caller is done. The path is None when there are no checks.
     """
     with measure_phase("packs"):
         checks = load_pack_checks(config)
     with contextlib.ExitStack() as stack:
         with measure_phase("merged_config"):
-            plan = plan_sgconfig(config=config, checks=checks, user_rules=user_rules)
-            source = plan.source
-            path = (
-                stack.enter_context(source.open_config())
-                if source is not None
-                else None
+            source, selection = plan_sgconfig(
+                config=config, checks=checks, user_rules=user_rules
             )
-        yield OpenedSgconfig(path=path, selection=plan.selection)
+            path = stack.enter_context(source) if source is not None else None
+        yield path, selection

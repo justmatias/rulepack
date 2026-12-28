@@ -102,6 +102,11 @@ def parse_file_inspection(
 def run_inspection(
     *, root: Path, sgconfig: Path, enable_all: bool
 ) -> InspectionOutcome:
+    """The severity of each rule ast-grep loads from `sgconfig`, by ID.
+
+    ast-grep leaves out rule files its ignore files skip. With `enable_all`,
+    rules set to off are listed too, each as a warning.
+    """
     executable = locate_tool("ast-grep")
     with tempfile.TemporaryDirectory(prefix="rulepack-inspect-") as empty:
         completed = run_tool(

@@ -35,9 +35,9 @@ def test_open_lint_sgconfig_writes_one_sorted_rule_file_when_two_checks_are_sele
 ) -> None:
     config = resolve_config(start=path_consumer)
 
-    with open_lint_sgconfig(config=config) as opened:
-        assert opened.path is not None
-        [rule_file] = (opened.path.parent / "rules").iterdir()
+    with open_lint_sgconfig(config=config) as (sgconfig_path, _):
+        assert sgconfig_path is not None
+        [rule_file] = (sgconfig_path.parent / "rules").iterdir()
         rules = list(yaml.safe_load_all(rule_file.read_text(encoding="utf-8")))
 
     assert [(rule["id"], rule["severity"]) for rule in rules] == [
@@ -52,9 +52,9 @@ def test_open_lint_sgconfig_leaves_the_rule_folder_empty_when_no_check_is_select
 ) -> None:
     config = resolve_config(start=path_consumer)
 
-    with open_lint_sgconfig(config=config) as opened:
-        assert opened.path is not None
-        assert not list((opened.path.parent / "rules").iterdir())
+    with open_lint_sgconfig(config=config) as (sgconfig_path, _):
+        assert sgconfig_path is not None
+        assert not list((sgconfig_path.parent / "rules").iterdir())
 
 
 def test_open_lint_sgconfig_reuses_the_repo_sgconfig_when_nothing_is_combined(
@@ -63,8 +63,8 @@ def test_open_lint_sgconfig_reuses_the_repo_sgconfig_when_nothing_is_combined(
     config = resolve_config(start=standalone_sgconfig.parent.parent)
     sgconfig_text = standalone_sgconfig.read_text(encoding="utf-8")
 
-    with open_lint_sgconfig(config=config) as opened:
-        assert opened.path == standalone_sgconfig
+    with open_lint_sgconfig(config=config) as (sgconfig_path, _):
+        assert sgconfig_path == standalone_sgconfig
 
     assert standalone_sgconfig.read_text(encoding="utf-8") == sgconfig_text
 
@@ -74,9 +74,9 @@ def test_open_lint_sgconfig_removes_the_generated_files_when_the_scan_finishes(
 ) -> None:
     config = resolve_config(start=path_consumer)
 
-    with open_lint_sgconfig(config=config) as opened:
-        assert opened.path is not None
-        generated = opened.path.parent
+    with open_lint_sgconfig(config=config) as (sgconfig_path, _):
+        assert sgconfig_path is not None
+        generated = sgconfig_path.parent
         assert {path.name for path in generated.iterdir()} == {
             "rules",
             "sgconfig.yml",
@@ -92,10 +92,10 @@ def test_open_lint_sgconfig_removes_the_generated_files_when_the_scan_fails(
     generated: list[Path] = []
 
     def scan_and_fail() -> None:
-        with open_lint_sgconfig(config=config) as opened:
-            assert opened.path is not None
-            assert opened.path.is_file()
-            generated.append(opened.path.parent)
+        with open_lint_sgconfig(config=config) as (sgconfig_path, _):
+            assert sgconfig_path is not None
+            assert sgconfig_path.is_file()
+            generated.append(sgconfig_path.parent)
             raise LookupError
 
     with pytest.raises(LookupError):
