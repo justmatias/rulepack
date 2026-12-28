@@ -8,9 +8,9 @@ from typing import cast
 
 from rulepack.config import ConfigError, GitSource
 from rulepack.utils import (
-    Settings,
     copy_environment_without,
     limit_timeout,
+    load_settings,
     locate_cache_root,
     move_into_place,
     run_git_process,
@@ -77,6 +77,7 @@ def run_git(
 
 def fetch_clone(url: str) -> Path:
     """A blob-less bare clone of the source with every branch and tag, up to date."""
+    settings = load_settings()
     clone = locate_cache_directory(url) / "clone.git"
     if not clone.is_dir():
         clone.parent.mkdir(parents=True, exist_ok=True)
@@ -90,7 +91,7 @@ def fetch_clone(url: str) -> Path:
                 "--",
                 url,
                 str(pending),
-                timeout=Settings.RULEPACK_GIT_TIMEOUT,
+                timeout=settings.RULEPACK_GIT_TIMEOUT,
                 source=url,
             )
             move_into_place(pending, clone)
@@ -99,7 +100,7 @@ def fetch_clone(url: str) -> Path:
         "fetch", "--quiet", "--prune", "--filter=blob:none", "origin",
         "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*",
         cwd=clone,
-        timeout=Settings.RULEPACK_GIT_TIMEOUT,
+        timeout=settings.RULEPACK_GIT_TIMEOUT,
         source=url,
     )  # fmt: skip
     return clone
@@ -143,12 +144,13 @@ def fetch_commit(url: str, commit: str) -> Path:
         resolved = read_commit_id(clone, commit)
     if resolved != commit:
         raise ConfigError(f"locked object {commit} does not name its own commit")
+    settings = load_settings()
     archive = run_git(
         "archive",
         "--format=tar",
         commit,
         cwd=clone,
-        timeout=Settings.RULEPACK_GIT_TIMEOUT,
+        timeout=settings.RULEPACK_GIT_TIMEOUT,
         source=url,
     )
     with tempfile.TemporaryDirectory(dir=final.parent, prefix="commit-") as name:

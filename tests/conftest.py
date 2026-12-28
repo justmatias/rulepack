@@ -17,7 +17,7 @@ from rulepack.packs import lock_project_sources
 from rulepack.packs.catalog import discovery
 from rulepack.rules import merged_sgconfig
 from rulepack.sgconfig import Sgconfig
-from rulepack.utils import Settings
+from rulepack.utils import load_settings
 from rulepack.verify import source_packs
 from tests.packs import UnbuildablePack
 
@@ -186,7 +186,7 @@ def _patch_tool_directories(
 
 @pytest.fixture(autouse=True)
 def _clear_cached_settings() -> None:
-    vars(Settings).clear()
+    load_settings.cache_clear()
 
 
 @pytest.fixture(params=["0", "soon"], ids=["zero", "not-a-number"])
@@ -476,7 +476,8 @@ def install_stalled_git(
             return real_run(command, *args, check=check, **kwargs)
 
         monkeypatch.setattr(subprocess, "run", run_with_fake)
-        monkeypatch.setattr(Settings, "RULEPACK_GIT_TIMEOUT", 0.05)
+        settings = load_settings()
+        monkeypatch.setattr(settings, "RULEPACK_GIT_TIMEOUT", 0.05)
         return timeouts
 
     return install
