@@ -7,6 +7,7 @@ from typer._click import Command
 from typer.core import TyperGroup
 
 from rulepack.errors import OPERATIONAL_ERRORS
+from rulepack.utils import SettingsError
 
 from .commands import COMMAND_ADDERS
 from .output import write_output
@@ -74,6 +75,6 @@ def main(argv: list[str] | None = None) -> int:
         return int(app(args=argv, prog_name="rulepack", windows_expand_args=False) or 0)
     except SystemExit as error:
         return int(error.code or 0)
-    except OPERATIONAL_ERRORS as error:
+    except (*OPERATIONAL_ERRORS, SettingsError) as error:
         logger.error("rulepack: %s", error)
         return 2
