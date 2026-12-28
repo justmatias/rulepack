@@ -22,7 +22,7 @@ RULES = Path(__file__).resolve().parents[1] / "tests/fixtures/lint/rules"
 
 def git(root: Path, *arguments: str) -> str:
     return subprocess.check_output(
-        ["git", "-C", str(root), *arguments], text=True
+        ["git", "-C", str(root), *arguments], text=True, timeout=60
     ).strip()
 
 
@@ -207,7 +207,9 @@ def measure_case(
 
 
 def main() -> None:
-    engine = subprocess.check_output([locate_tool("ast-grep"), "--version"], text=True)
+    engine = subprocess.check_output(
+        [locate_tool("ast-grep"), "--version"], text=True, timeout=60
+    )
     sys.stdout.write(
         f"{platform.platform()}, Python {platform.python_version()}, {engine.strip()}\n"
     )

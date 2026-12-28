@@ -35,7 +35,7 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 3. Before you push, run both and fix everything they report:
 
    ```bash
-   mise run lint   # every pre-commit hook on every file
+   mise run lint   # every pre-commit hook on every file, then the duplication check
    mise run test   # pytest with coverage (100% minimum)
    ```
 
@@ -48,8 +48,8 @@ pushes to `main`. The `versioning` job waits for it before creating a release ta
 ## Static analysis in CI
 
 The required **Lint (Python 3.12)** check fails when more than 3% of the Python
-lines scanned in `rulepack/` are duplicated. To run it locally, run
-`mise run duplication`.
+lines scanned in `rulepack/` are duplicated. `mise run lint` runs this check;
+to run it alone, run `mise run duplication`.
 Ruff checks cyclomatic complexity (maximum 10) and suggests simplifications
 with its Refurb rules. Pylint also checks complexity. When Python files,
 `pyproject.toml` or `uv.lock` change, pre-commit runs deptry across the project

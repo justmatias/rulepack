@@ -44,7 +44,7 @@ jobs:
           path: ~/.cache/pre-commit
           key: pre-commit-${{ runner.os }}-python${{ steps.python.outputs.version }}-${{ hashFiles('.pre-commit-config.yaml') }}
 
-      - name: Run pre-commit on all files
+      - name: Run mise lint
         if: matrix.python-version == '3.12'
         env:
           SKIP: no-commit-to-branch,rulepack-lint,local-rule-tests
@@ -58,15 +58,10 @@ jobs:
           uv run pre-commit run pylint --all-files
           uv run pre-commit run mypy --all-files
 
-      - name: Check Python duplication
-        if: matrix.python-version == '3.12'
-        run: mise run duplication
-
   rulepack:
     name: Rulepack lint
     permissions:
       contents: read
-      security-events: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

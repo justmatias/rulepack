@@ -12,7 +12,7 @@ from .helpers import build_rule_document
 @pytest.fixture
 def user_rules(
     user_home: Path,
-    _write_user_rules: None,  # pylint: disable=unused-argument  # the rules exist first
+    _write_user_rules: None,
 ) -> Path:
     return user_home / ".config" / "rulepack" / "lint" / "rules"
 

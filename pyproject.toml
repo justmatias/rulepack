@@ -93,8 +93,10 @@ name = "Engine can only depend on utils within rulepack"
 type = "forbidden"
 source_modules = ["rulepack.engine"]
 forbidden_modules = ["rulepack.*"]
-ignore_imports = ["rulepack.engine.** -> rulepack.utils"]
-unmatched_ignore_imports_alerting = "error"
+ignored_imports = [
+    "rulepack.engine.** -> rulepack.utils",
+]
+unmatched_ignored_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
 name = "Utils sit at the bottom of the package"
@@ -103,33 +105,33 @@ source_modules = ["rulepack.utils"]
 forbidden_modules = ["rulepack.*"]
 
 [[tool.importlinter.contracts]]
-name = "Config cannot import feature packages or engine"
+name = "Errors cannot import rulepack"
 type = "forbidden"
-source_modules = ["rulepack.config"]
-forbidden_modules = [
-    "rulepack.engine",
-    "rulepack.hook",
-    "rulepack.init",
-    "rulepack.lint",
-    "rulepack.packs",
-    "rulepack.rules",
-    "rulepack.verify",
-]
+source_modules = ["rulepack.errors"]
+forbidden_modules = ["rulepack.*"]
 
 [[tool.importlinter.contracts]]
-name = "Sgconfig can only depend on config and utils within rulepack"
+name = "Config can only depend on errors and utils within rulepack"
+type = "forbidden"
+source_modules = ["rulepack.config"]
+forbidden_modules = ["rulepack.*"]
+ignored_imports = [
+    "rulepack.config -> rulepack.errors",
+    "rulepack.config.** -> rulepack.errors",
+    "rulepack.config.** -> rulepack.utils",
+]
+unmatched_ignored_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Sgconfig can only depend on errors and utils within rulepack"
 type = "forbidden"
 source_modules = ["rulepack.sgconfig"]
-forbidden_modules = [
-    "rulepack.cli",
-    "rulepack.engine",
-    "rulepack.hook",
-    "rulepack.init",
-    "rulepack.lint",
-    "rulepack.packs",
-    "rulepack.rules",
-    "rulepack.verify",
+forbidden_modules = ["rulepack.*"]
+ignored_imports = [
+    "rulepack.sgconfig -> rulepack.errors",
+    "rulepack.sgconfig -> rulepack.utils",
 ]
+unmatched_ignored_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
 name = "Lint CLI cannot import hook"
@@ -138,13 +140,18 @@ source_modules = ["rulepack.cli.commands.lint"]
 forbidden_modules = ["rulepack.hook"]
 
 [[tool.importlinter.contracts]]
-name = "Lint cannot import hook or verify"
+name = "Lint can only depend on config, engine, errors, rules, and utils within rulepack"
 type = "forbidden"
 source_modules = ["rulepack.lint"]
-forbidden_modules = [
-    "rulepack.hook",
-    "rulepack.verify",
+forbidden_modules = ["rulepack.*"]
+ignored_imports = [
+    "rulepack.lint.** -> rulepack.config",
+    "rulepack.lint.** -> rulepack.engine",
+    "rulepack.lint.** -> rulepack.errors",
+    "rulepack.lint.** -> rulepack.rules",
+    "rulepack.lint.** -> rulepack.utils",
 ]
+unmatched_ignored_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
 name = "Lint file selection cannot import the scan"
@@ -153,24 +160,36 @@ source_modules = ["rulepack.lint.selection"]
 forbidden_modules = ["rulepack.lint.scan"]
 
 [[tool.importlinter.contracts]]
-name = "Packs cannot import init, lint, rules, or verify"
+name = "Packs can only depend on config, sgconfig, and utils within rulepack"
 type = "forbidden"
 source_modules = ["rulepack.packs"]
-forbidden_modules = [
-    "rulepack.init",
-    "rulepack.lint",
-    "rulepack.rules",
-    "rulepack.verify",
+forbidden_modules = ["rulepack.*"]
+ignored_imports = [
+    "rulepack.packs.** -> rulepack.config",
+    "rulepack.packs.** -> rulepack.sgconfig",
+    "rulepack.packs.** -> rulepack.utils",
 ]
+unmatched_ignored_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
-name = "Rules cannot import lint or verify"
+name = "Pack catalog cannot import pack sources"
+type = "forbidden"
+source_modules = ["rulepack.packs.catalog"]
+forbidden_modules = ["rulepack.packs.sources"]
+
+[[tool.importlinter.contracts]]
+name = "Rules can only depend on config, engine, packs, sgconfig, and utils within rulepack"
 type = "forbidden"
 source_modules = ["rulepack.rules"]
-forbidden_modules = [
-    "rulepack.lint",
-    "rulepack.verify",
+forbidden_modules = ["rulepack.*"]
+ignored_imports = [
+    "rulepack.rules.** -> rulepack.config",
+    "rulepack.rules.** -> rulepack.engine",
+    "rulepack.rules.** -> rulepack.packs",
+    "rulepack.rules.** -> rulepack.sgconfig",
+    "rulepack.rules.** -> rulepack.utils",
 ]
+unmatched_ignored_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
 name = "Config internals are private"
@@ -228,6 +247,47 @@ protected_modules = ["rulepack.verify.**"]
 allowed_importers = ["rulepack.verify", "rulepack.verify.**"]
 as_packages = false
 
+[[tool.importlinter.contracts]]
+name = "Lint scan internals are private"
+type = "protected"
+protected_modules = ["rulepack.lint.scan.**"]
+allowed_importers = ["rulepack.lint.scan", "rulepack.lint.scan.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Lint selection internals are private"
+type = "protected"
+protected_modules = ["rulepack.lint.selection.**"]
+allowed_importers = ["rulepack.lint.selection", "rulepack.lint.selection.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Pack catalog internals are private"
+type = "protected"
+protected_modules = ["rulepack.packs.catalog.**"]
+allowed_importers = ["rulepack.packs.catalog", "rulepack.packs.catalog.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Pack sources internals are private"
+type = "protected"
+protected_modules = ["rulepack.packs.sources.**"]
+allowed_importers = ["rulepack.packs.sources", "rulepack.packs.sources.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Hook harnesses internals are private"
+type = "protected"
+protected_modules = ["rulepack.hook.harnesses.**"]
+allowed_importers = ["rulepack.hook.harnesses", "rulepack.hook.harnesses.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Rulepack cannot import pydantic-settings"
+type = "forbidden"
+source_modules = ["rulepack"]
+forbidden_modules = ["pydantic_settings"]
+
 [build-system]
 requires = ["hatchling>=1.27,<2"]
 build-backend = "hatchling.build"
@@ -279,6 +339,9 @@ exclude = ["tests/fixtures/"]
 
 [tool.pylint]
 ignore-paths = ["^tests/fixtures/.*$"]
+enable = ["useless-suppression"]
+# Info messages do not set the exit code on their own.
+fail-on = ["useless-suppression"]
 disable = [
   "missing-docstring",
   "missing-module-docstring",
@@ -322,6 +385,18 @@ warn_unreachable = true
 strict_equality = true
 disallow_any_explicit = true
 disallow_any_generics = true
+enable_error_code = [
+  "exhaustive-match",
+  "possibly-undefined",
+  "redundant-expr",
+  "ignore-without-code",
+]
+no_implicit_reexport = true
+warn_unused_configs = true
+disallow_untyped_calls = true
+# types-pyyaml leaves some functions untyped.
+untyped_calls_exclude = ["yaml"]
+disallow_subclassing_any = true
 
 [[tool.mypy.overrides]]
 module = ["tests.*"]
@@ -330,6 +405,7 @@ disallow_any_explicit = false
 
 [tool.pydantic-mypy]
 init_typed = true
+init_forbid_extra = true
 
 ##################################
 # coverage configuration         #
