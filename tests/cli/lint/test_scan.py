@@ -68,6 +68,9 @@ def test_scan_fails_when_file_is_invalid(
     }
 
 
+@pytest.mark.parametrize(
+    "scan_arguments", [(), ("--changed",)], ids=["full", "changed"]
+)
 def test_scan_fails_when_file_has_a_warning(
     *,
     scan_arguments: tuple[str, ...],

@@ -13,8 +13,3 @@ def run_init(
     git_repository: Path,
 ) -> Callable[..., subprocess.CompletedProcess[str]]:
     return partial(run_rulepack, "init", working_directory=git_repository)
-
-
-@pytest.fixture(params=[(), ("--local-checks",)], ids=["fresh", "local"])
-def init_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
-    return request.param

@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from hypothesis import given
 
 from rulepack.hook.harnesses import HookPayload, select_harness
@@ -50,6 +51,15 @@ def test_edited_paths_are_the_added_and_updated_files_when_any_patch_applies(
     assert edited == [(directory / path).resolve() for path in patch.edited_paths]
 
 
+@pytest.mark.parametrize(
+    "non_continuation_payload",
+    [
+        {},
+        {"stop_hook_active": False},
+        {"loop_count": 0},
+        {"stop_hook_active": False, "loop_count": 0},
+    ],
+)
 def test_stop_continuation_is_false_when_signals_are_absent_or_inactive(
     non_continuation_payload: dict[str, object],
 ) -> None:
@@ -58,6 +68,14 @@ def test_stop_continuation_is_false_when_signals_are_absent_or_inactive(
     assert not payload.is_stop_continuation()
 
 
+@pytest.mark.parametrize(
+    "continuation_payload",
+    [
+        {"stop_hook_active": True},
+        {"loop_count": 1},
+        {"stop_hook_active": False, "loop_count": 2},
+    ],
+)
 def test_stop_continuation_is_true_when_a_continuation_signal_is_active(
     continuation_payload: dict[str, object],
 ) -> None:

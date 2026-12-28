@@ -19,26 +19,6 @@ def _set_ascii_terminal_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PYTHONIOENCODING", "ascii")
 
 
-@pytest.fixture(
-    params=[
-        ((), True, ["local.py"]),
-        (("--changed",), True, ["local.py"]),
-        (("../b/other.py",), True, [str(Path("../b/other.py"))]),
-        (("--changed",), False, []),
-    ],
-    ids=[
-        "full",
-        "changed",
-        "explicit-sibling",
-        "changed-sibling-only",
-    ],
-)
-def nested_scan_case(
-    request: pytest.FixtureRequest,
-) -> tuple[tuple[str, ...], bool, list[str]]:
-    return request.param
-
-
 @pytest.fixture
 def sample_warning_file(sample_repository: Path) -> Path:
     return sample_repository / "invalid" / "sample_warning.py"
@@ -63,11 +43,6 @@ def scan_type_change(
         return run_lint("--changed", *request.param)
 
     return scan
-
-
-@pytest.fixture(params=[(), ("--changed",)], ids=["full", "changed"])
-def scan_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
-    return request.param
 
 
 @pytest.fixture
@@ -187,11 +162,6 @@ def launched_commands(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 
     monkeypatch.setattr(subprocess, "run", record)
     return commands
-
-
-@pytest.fixture(params=["main", ""])
-def unused_base_ref(request: pytest.FixtureRequest) -> str:
-    return request.param
 
 
 @pytest.fixture(params=["consumer", "source"])

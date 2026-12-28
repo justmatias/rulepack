@@ -7,6 +7,16 @@ import pytest
 from rulepack.engine import AstGrepScan, EngineError
 
 
+@pytest.mark.parametrize(
+    "incomplete_trace",
+    [
+        "sg: malformed",
+        "sg: entity|file|app.py: appliedRuleCount=unknown",
+        "sg: entity|file|app.py: language=Python,ruleCount=1",
+        "",
+    ],
+    ids=["malformed", "unreadable-count", "no-count", "matches-without-files"],
+)
 def test_run_json_cannot_say_which_files_apply_when_the_trace_is_incomplete(
     *,
     patch_batched_run: Callable[..., list[list[str]]],
@@ -84,13 +94,32 @@ def test_run_json_returns_engine_error_when_a_batch_crashes_before_listing_files
     assert outcome.outcome == EngineError(messages=["thread main panicked"])
 
 
+@pytest.mark.parametrize(
+    ("trace", "files"),
+    [
+        (
+            (
+                "sg: entity|rule|no-print: finalSeverity=Error\n"
+                "sg: entity|file|a.py: language=Python,appliedRuleCount=1,parseTime=3ms\n"
+                "sg: entity|file|b.js: language=JavaScript,appliedRuleCount=0\n"
+                "sg: entity|file|c.html: language=Html,appliedRuleCount=0\n"
+                "sg: entity|file|c.html: language=JavaScript,appliedRuleCount=1\n"
+                "sg: summary|file: scannedFileCount=3,skippedFileCount=0\n"
+            ),
+            {Path("a.py"), Path("c.html")},
+        ),
+        ("sg: entity|file|a.py: language=Python,appliedRuleCount=1\n", None),
+        ("", None),
+    ],
+    ids=["traced", "no-summary", "no-trace"],
+)
 def test_run_json_lists_the_applicable_files_when_ast_grep_traces_them(
     *,
     patch_batched_run: Callable[..., list[list[str]]],
     tmp_path: Path,
-    inspection_trace_case: tuple[str, set[Path] | None],
+    trace: str,
+    files: set[Path] | None,
 ) -> None:
-    trace, files = inspection_trace_case
     patch_batched_run(subprocess.CompletedProcess(["ast-grep"], 0, "", trace))
 
     result = AstGrepScan(

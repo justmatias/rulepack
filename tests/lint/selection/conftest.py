@@ -24,11 +24,6 @@ def feature_repository(tmp_path: Path) -> Path:
     return repository
 
 
-@pytest.fixture(params=["untracked", "changed"])
-def path_selection(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
 @pytest.fixture
 def _commit_unrelated_history(feature_repository: Path) -> None:
     """Commit the feature branch's files again, with no history shared with main."""

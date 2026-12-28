@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
 import yaml
 
 from rulepack.config import PackOverrides
@@ -41,13 +42,23 @@ def test_selection_replaces_a_pack_check_when_a_loaded_project_check_shares_its_
     assert selected.exclusions == {"shared": "replaced by a project rule"}
 
 
+@pytest.mark.parametrize(
+    ("local_ids", "disable", "expected"),
+    [
+        (set(), [], [["personal"]]),
+        ({"personal"}, [], []),
+        (set(), ["pack-check"], [["pack-check", "personal"]]),
+        ({"pack-check"}, ["pack-check"], [["personal"]]),
+    ],
+    ids=["pack-wins", "project-wins", "disabled-pack-yields", "project-beats-all"],
+)
 def test_selection_drops_a_personal_rule_when_a_running_check_shares_its_id(
     *,
     pack_checks: Callable[..., dict[str, PackCheck]],
-    personal_rule_precedence: tuple[set[str], list[str], list[list[str]]],
+    local_ids: set[str],
+    disable: list[str],
+    expected: list[list[str]],
 ) -> None:
-    local_ids, disable, expected = personal_rule_precedence
-
     selected = RuleSelection.select(
         project_checks=[],
         local_ids=local_ids,

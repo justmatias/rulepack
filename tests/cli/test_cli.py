@@ -26,11 +26,17 @@ def test_packs_prints_usage_when_called_without_a_subcommand(
     )
 
 
+@pytest.mark.parametrize(
+    ("arguments", "detail"),
+    [((), "Missing command"), (("unknown",), "No such command")],
+    ids=["missing", "unknown"],
+)
 def test_root_writes_usage_errors_to_stderr_when_command_is_invalid(
-    invalid_root_command: tuple[tuple[str, ...], str],
+    *,
+    arguments: tuple[str, ...],
+    detail: str,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    arguments, detail = invalid_root_command
     assert cli.main(list(arguments)) == 2
 
     captured = capsys.readouterr()
@@ -59,10 +65,14 @@ def test_hook_lists_events_when_short_help_is_requested(
     assert completed.stderr == ""
 
 
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [(("--version",), []), (("test", "--help"), ["rulepack.cli.commands.test"])],
+    ids=["version", "one-command"],
+)
 def test_root_imports_only_that_command_when_one_is_invoked(
-    command_imports: tuple[tuple[str, ...], list[str]],
+    arguments: tuple[str, ...], expected: list[str]
 ) -> None:
-    arguments, expected = command_imports
     script = (
         "import sys;"
         "from rulepack import cli;"

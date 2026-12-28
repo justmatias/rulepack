@@ -6,11 +6,15 @@ from rulepack.lint import StepResult
 from tests.conftest import FindingFactory
 
 
+@pytest.mark.parametrize(
+    ("threshold", "visible"), [("error", 1), ("warning", 2), ("info", 3), ("hint", 4)]
+)
 def test_filter_keeps_unclassified_and_matching_findings_when_severities_are_mixed(
-    severity_threshold_case: tuple[Severity, int],
+    *,
+    threshold: Severity,
+    visible: int,
     finding_factory: type[FindingFactory],
 ) -> None:
-    threshold, visible = severity_threshold_case
     unclassified = [
         finding_factory.build(severity=value) for value in (None, "unknown")
     ]

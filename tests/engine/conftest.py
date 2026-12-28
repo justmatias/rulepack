@@ -28,44 +28,6 @@ def stream_match_missing_a_field(
     return completed, missing_field
 
 
-@pytest.fixture(
-    params=[
-        "sg: malformed",
-        "sg: entity|file|app.py: appliedRuleCount=unknown",
-        "sg: entity|file|app.py: language=Python,ruleCount=1",
-        "",
-    ],
-    ids=["malformed", "unreadable-count", "no-count", "matches-without-files"],
-)
-def incomplete_trace(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
-@pytest.fixture(
-    params=[
-        (
-            (
-                "sg: entity|rule|no-print: finalSeverity=Error\n"
-                "sg: entity|file|a.py: language=Python,appliedRuleCount=1,parseTime=3ms\n"
-                "sg: entity|file|b.js: language=JavaScript,appliedRuleCount=0\n"
-                "sg: entity|file|c.html: language=Html,appliedRuleCount=0\n"
-                "sg: entity|file|c.html: language=JavaScript,appliedRuleCount=1\n"
-                "sg: summary|file: scannedFileCount=3,skippedFileCount=0\n"
-            ),
-            {Path("a.py"), Path("c.html")},
-        ),
-        ("sg: entity|file|a.py: language=Python,appliedRuleCount=1\n", None),
-        ("", None),
-    ],
-    ids=["traced", "no-summary", "no-trace"],
-)
-def inspection_trace_case(
-    request: pytest.FixtureRequest,
-) -> tuple[str, set[Path] | None]:
-    """A scan's trace and the applicable files it names, None when it cannot say."""
-    return request.param
-
-
 @pytest.fixture
 def long_file_selection() -> list[str]:
     return ["a" * 10_000, "b" * 10_000, "c" * 10_000]

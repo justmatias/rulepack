@@ -90,6 +90,7 @@ def test_scan_reports_javascript_when_a_javascript_rule_is_loaded(
     assert {finding["rule"] for finding in report["scan"]["findings"]} == {"sample-js"}
 
 
+@pytest.mark.parametrize("unused_base_ref", ["main", ""])
 def test_lint_fails_when_base_ref_is_given_without_changed(
     *,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
@@ -104,15 +105,30 @@ def test_lint_fails_when_base_ref_is_given_without_changed(
     assert "--base-ref needs --changed" in completed.stderr
 
 
+@pytest.mark.parametrize(
+    "case",
+    [
+        ((), True, ["local.py"]),
+        (("--changed",), True, ["local.py"]),
+        (("../b/other.py",), True, [str(Path("../b/other.py"))]),
+        (("--changed",), False, []),
+    ],
+    ids=[
+        "full",
+        "changed",
+        "explicit-sibling",
+        "changed-sibling-only",
+    ],
+)
 def test_nested_project_scans_sibling_only_when_explicit(
     *,
     tmp_path: Path,
     sample_repository: Path,
     sample_error_file: Path,
     run_rulepack: Callable[..., subprocess.CompletedProcess[str]],
-    nested_scan_case: tuple[tuple[str, ...], bool, list[str]],
+    case: tuple[tuple[str, ...], bool, list[str]],
 ) -> None:
-    arguments, change_local, expected = nested_scan_case
+    arguments, change_local, expected = case
     project = shutil.copytree(sample_repository, tmp_path / "a")
     sibling = tmp_path / "b"
     shutil.copytree(

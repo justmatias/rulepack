@@ -56,22 +56,6 @@ def pack_checks() -> Callable[..., dict[str, PackCheck]]:
     return build
 
 
-@pytest.fixture(
-    params=[
-        (set(), [], [["personal"]]),
-        ({"personal"}, [], []),
-        (set(), ["pack-check"], [["pack-check", "personal"]]),
-        ({"pack-check"}, ["pack-check"], [["personal"]]),
-    ],
-    ids=["pack-wins", "project-wins", "disabled-pack-yields", "project-beats-all"],
-)
-def personal_rule_precedence(
-    request: pytest.FixtureRequest,
-) -> tuple[set[str], list[str], list[list[str]]]:
-    """Loaded project IDs, disabled pack IDs, and the personal rule IDs that run."""
-    return request.param
-
-
 @pytest.fixture
 def _write_two_unsorted_pack_checks(source_work: Path) -> None:
     write_source(

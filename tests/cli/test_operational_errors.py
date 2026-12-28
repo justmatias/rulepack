@@ -9,6 +9,15 @@ from rulepack import cli
 from .helpers import assert_operational_error
 
 
+@pytest.mark.parametrize(
+    "inspection_arguments",
+    [
+        ("lint", "--json"),
+        ("config", "--rules"),
+        ("config", "--rules", "--json"),
+    ],
+    ids=["lint-json", "config-rules-text", "config-rules-json"],
+)
 @pytest.mark.usefixtures("_fail_tool_launch")
 def test_inspection_identifies_tool_when_launch_fails(
     *,

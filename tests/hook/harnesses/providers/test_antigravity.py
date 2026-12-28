@@ -7,6 +7,16 @@ from pydantic import ValidationError
 from rulepack.hook.harnesses import select_harness
 
 
+@pytest.mark.parametrize(
+    "ignored_edit",
+    [
+        {"error": "write failed"},
+        {"result": None},
+        {"toolCall": {"name": "read_file", "args": {"Path": "sample.py"}}},
+        {"toolCall": None},
+        {"toolCall": {"name": "write_file", "args": {"Path": 42}}},
+    ],
+)
 def test_skips_scan_when_edit_cannot_be_reported(
     tmp_path: Path, ignored_edit: dict[str, object]
 ) -> None:
@@ -38,6 +48,9 @@ def test_stop_uses_first_workspace_when_cwd_is_absent(tmp_path: Path) -> None:
     assert select_harness(json.dumps(data), "stop").normalize().directory == tmp_path
 
 
+@pytest.mark.parametrize(
+    "invalid_stop", [{"hookEventName": "Stop"}, {"hookEventName": "PostInvocation"}]
+)
 def test_rejects_stop_when_workspace_or_event_is_invalid(
     invalid_stop: dict[str, object],
 ) -> None:

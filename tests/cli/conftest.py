@@ -242,36 +242,6 @@ def _raise_key_error_from_config(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-@pytest.fixture(
-    params=[
-        ("lint", "--json"),
-        ("config", "--rules"),
-        ("config", "--rules", "--json"),
-    ],
-    ids=["lint-json", "config-rules-text", "config-rules-json"],
-)
-def inspection_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
-    return request.param
-
-
-@pytest.fixture(
-    params=[((), "Missing command"), (("unknown",), "No such command")],
-    ids=["missing", "unknown"],
-)
-def invalid_root_command(request: pytest.FixtureRequest) -> tuple[tuple[str, ...], str]:
-    return request.param
-
-
-@pytest.fixture(
-    params=[(("--version",), []), (("test", "--help"), ["rulepack.cli.commands.test"])],
-    ids=["version", "one-command"],
-)
-def command_imports(
-    request: pytest.FixtureRequest,
-) -> tuple[tuple[str, ...], list[str]]:
-    return request.param
-
-
 @pytest.fixture
 def _set_cp1252_terminal_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PYTHONIOENCODING", "cp1252")

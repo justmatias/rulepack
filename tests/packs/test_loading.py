@@ -39,6 +39,14 @@ def test_load_pack_checks_fails_when_the_selected_source_is_unknown(
     assert str(error.value) == "pack 'missing/python-core': no source named 'missing'"
 
 
+@pytest.mark.parametrize(
+    "unknown_check_override",
+    ['disable = ["missing"]', 'severity = { missing = "warning" }'],
+    ids=["disable", "severity"],
+)
+@pytest.mark.parametrize(
+    "empty_pack_selection", ["[]", '["team/*"]'], ids=["empty", "wildcard"]
+)
 def test_load_pack_checks_rejects_overrides_when_no_packs_are_selected(
     *,
     empty_pack_selection: str,

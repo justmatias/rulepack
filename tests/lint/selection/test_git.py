@@ -52,6 +52,7 @@ def test_fails_when_explicit_base_ref_is_missing(feature_repository: Path) -> No
         list_changed_files(root=feature_repository, base_ref="origin/missing")
 
 
+@pytest.mark.parametrize("path_selection", ["untracked", "changed"])
 def test_lists_non_ascii_paths_when_git_quotes_paths(
     feature_repository: Path, path_selection: str
 ) -> None:

@@ -49,6 +49,9 @@ def test_init_writes_config_when_only_an_ast_grep_layout_exists(
     assert {path: after[path] for path in before} == before
 
 
+@pytest.mark.parametrize(
+    "init_arguments", [(), ("--local-checks",)], ids=["fresh", "local"]
+)
 def test_init_changes_nothing_when_run_twice(
     *,
     run_init: Callable[..., subprocess.CompletedProcess[str]],
