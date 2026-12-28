@@ -17,7 +17,6 @@ from .paths import format_relative_posix, normalize_file_key
 from .settings import SettingsError, load_settings
 from .text import collapse_text, truncate_text
 from .timing import TIMING_PREFIX, measure_phase
-from .toml import format_toml_key, format_toml_string
 from .validation import describe_validation_error
 
 __all__ = [
@@ -32,8 +31,6 @@ __all__ = [
     "describe_validation_error",
     "find_git_root",
     "format_relative_posix",
-    "format_toml_key",
-    "format_toml_string",
     "limit_timeout",
     "load_settings",
     "locate_cache_root",

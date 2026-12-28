@@ -16,7 +16,7 @@ dependencies = [
     "ast-grep-cli>=0.51.4,<0.52",
     "pydantic>=2",
     "pyyaml>=6",
-    "tomlkit>=0.13",
+    "tomlkit>=0.15.2",
     "typer>=0.29.5",
     "wcmatch>=13.0",
 ]
