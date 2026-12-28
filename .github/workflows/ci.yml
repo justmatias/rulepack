@@ -275,16 +275,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup environment
-        uses: ./.github/actions/setup-python-env
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
 
-      # Audit what uv.lock pins. `uvx pip-audit --local` would audit pip-audit's
-      # own isolated environment instead of the project's dependencies.
-      - name: Run pip-audit on the locked dependencies
-        run: |
-          requirements="$RUNNER_TEMP/requirements-audit.txt"
-          uv export --frozen --all-groups --no-emit-project --format requirements-txt -o "$requirements"
-          uv run --frozen --only-group audit pip-audit -r "$requirements" --disable-pip --require-hashes
+      - name: Run uv audit on the locked dependencies
+        run: uv audit --preview-features audit-command --frozen
 
   versioning:
     name: Versioning
