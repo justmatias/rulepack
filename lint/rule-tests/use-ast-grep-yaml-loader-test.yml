@@ -1,6 +1,12 @@
 id: use-ast-grep-yaml-loader
 valid:
   - data = Sgconfig.read(sgconfig)
+  - text = yaml.safe_dump(data)
+  - import yaml
 invalid:
   - data = yaml.safe_load(sgconfig.read_text(encoding="utf-8")) or {}
   - documents = yaml.safe_load_all(stream)
+  - data = yaml.load(stream, Loader=yaml.SafeLoader)
+  - documents = yaml.load_all(stream, Loader=yaml.SafeLoader)
+  - data = yaml.full_load(stream)
+  - from yaml import safe_load

@@ -7,7 +7,7 @@ from rulepack.errors import ConfigError
 from rulepack.utils import describe_validation_error
 
 from .project_paths import ProjectLocation
-from .settings import PathSource, ProjectConfig, ResolvedConfig
+from .settings import ProjectConfig, ResolvedConfig
 
 LOCK_FILE_NAME = "rulepack.lock"
 
@@ -19,10 +19,6 @@ def read_toml(path: Path) -> dict[str, object]:
         raise ConfigError(f"{path}: expected UTF-8 encoded TOML") from error
     except tomllib.TOMLDecodeError as error:
         raise ConfigError(f"{path}: invalid TOML ({error})") from error
-
-
-def resolve_path(path: Path, base: Path) -> Path:
-    return base / path.expanduser()
 
 
 def read_toml_model[Model: BaseModel](path: Path, model: type[Model]) -> Model:
@@ -41,9 +37,7 @@ def resolve_config(*, start: Path | None = None) -> ResolvedConfig:
         read_toml_model(config_file, ProjectConfig) if config_file else ProjectConfig()
     )
     sources = {
-        name: source.model_copy(update={"path": resolve_path(source.path, root)})
-        if isinstance(source, PathSource)
-        else source
+        name: source.resolve_paths(root)
         for name, source in project_config.sources.items()
     }
 

@@ -70,7 +70,8 @@ def test_uninstall_removes_only_rulepack_hooks_when_others_share_the_file(
 def test_uninstall_keeps_the_command_when_it_is_chained(
     *, run_uninstall_claude: RunCommand, claude_settings_path: Path
 ) -> None:
-    assert "rulepack hook stop" in claude_settings_path.read_text(encoding="utf-8")
+    before = json.loads(claude_settings_path.read_text(encoding="utf-8"))["hooks"]
+    assert before.keys() == {"PostToolUse", "Stop"}
 
     result = run_uninstall_claude()
 
@@ -80,7 +81,7 @@ def test_uninstall_keeps_the_command_when_it_is_chained(
         " PostToolUse" in result.stdout
     )
     written = json.loads(claude_settings_path.read_text(encoding="utf-8"))
-    assert written["hooks"].keys() == {"PostToolUse"}
+    assert written["hooks"] == {"PostToolUse": before["PostToolUse"]}
 
 
 @pytest.mark.usefixtures("_write_claude_hooks", "_write_local_hooks")

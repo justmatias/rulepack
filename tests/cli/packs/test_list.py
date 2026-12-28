@@ -20,6 +20,9 @@ def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(
     assert team["commit"] == read_head_commit(source_work)
     assert team["packs"] == {"python-core": ["sample-error"]}
 
+    listed = run_rulepack("packs", "list", working_directory=locked_consumer)
+    assert f"@main ({team['commit']})" in listed.stdout.splitlines()[0]
+
 
 def test_list_fails_with_the_lock_message_when_the_source_is_not_locked(
     consumer: Path, run_rulepack: RunCommand

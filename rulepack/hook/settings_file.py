@@ -75,13 +75,11 @@ def read_scope(
         location = format_hook_location(path=path, project=project, home=home)
         try:
             files[path] = SettingsFile.read(harness=harness, path=path)
+        except ValidationError as error:
+            errors.append(f"Cannot read {location}: {describe_validation_error(error)}")
+            continue
         except (OSError, ValueError) as error:
-            reason = (
-                describe_validation_error(error)
-                if isinstance(error, ValidationError)
-                else error
-            )
-            errors.append(f"Cannot read {location}: {reason}")
+            errors.append(f"Cannot read {location}: {error}")
             continue
         for registration in files[path].registrations:
             if registration.rulepack.event in places:

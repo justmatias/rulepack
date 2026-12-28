@@ -28,8 +28,6 @@ class AstGrepScan(StrictModel):
 
     @staticmethod
     def _merge_batches(
-        *,
-        command: list[str],
         completed: list[subprocess.CompletedProcess[str]],
     ) -> subprocess.CompletedProcess[str]:
         for item in completed:
@@ -38,18 +36,32 @@ class AstGrepScan(StrictModel):
             ):
                 return item
         return subprocess.CompletedProcess(
-            args=command,
+            args=completed[0].args,
             returncode=max(item.returncode for item in completed),
             stdout="".join(item.stdout for item in completed),
             stderr="".join(item.stderr for item in completed),
         )
+
+    @staticmethod
+    def _parse_batch_files(
+        completed: list[subprocess.CompletedProcess[str]],
+    ) -> set[Path] | None:
+        """The files of all batches, None when any batch cannot say."""
+        files: set[Path] = set()
+        for item in completed:
+            batch_files = parse_file_inspection(item)
+            if batch_files is None:
+                return None
+            files |= batch_files
+        return files
 
     def _run(
         self,
         *,
         output: Literal["text", "json"] = "text",
         inspect: bool = False,
-    ) -> subprocess.CompletedProcess[str]:
+    ) -> list[subprocess.CompletedProcess[str]]:
+        """One completed process per argv batch."""
         command = [locate_tool("ast-grep"), "scan", "-c", str(self.sgconfig)]
         if inspect:
             command.extend(["--inspect", "entity"])
@@ -60,20 +72,17 @@ class AstGrepScan(StrictModel):
             for glob in self.excludes:
                 command.extend(["--globs", f"!{glob}"])
             command.append(".")
-            return run_tool(command=command, root=self.root)
-        batches = batch_paths_for_argv(self.files)
-        if len(batches) <= 1:
-            return run_tool(command=[*command, "--", *self.files], root=self.root)
-        completed = [
+            return [run_tool(command=command, root=self.root)]
+        return [
             run_tool(command=[*command, "--", *batch], root=self.root)
-            for batch in batches
+            for batch in batch_paths_for_argv(self.files)
         ]
-        return self._merge_batches(command=command, completed=completed)
 
     def run_text(self) -> TextScanResult:
         """ast-grep's own report, with the applicable files of a targeted scan."""
         inspect = self.files is not None
-        completed = self._run(output="text", inspect=inspect)
+        batches = self._run(output="text", inspect=inspect)
+        completed = self._merge_batches(batches)
         stderr = strip_inspect_lines(completed.stderr)
         has_output = bool(completed.stdout.strip())
         if not stderr.strip() and not accepts_scan_exit(
@@ -85,13 +94,14 @@ class AstGrepScan(StrictModel):
             ok=completed.returncode == 0 and not has_output,
             stdout=completed.stdout,
             stderr=stderr,
-            files=parse_file_inspection(completed) if inspect else None,
+            files=self._parse_batch_files(batches) if inspect else None,
         )
 
     def run_json(self) -> JsonScanResult:
         """The parsed findings, with the applicable files of a targeted scan."""
         inspect = self.files is not None
-        completed = self._run(output="json", inspect=inspect)
+        batches = self._run(output="json", inspect=inspect)
+        completed = self._merge_batches(batches)
         outcome = parse_json_stream(
             subprocess.CompletedProcess(
                 args=completed.args,
@@ -102,4 +112,4 @@ class AstGrepScan(StrictModel):
         )
         if not inspect or isinstance(outcome, EngineError):
             return JsonScanResult(outcome=outcome)
-        return JsonScanResult(outcome=outcome, files=parse_file_inspection(completed))
+        return JsonScanResult(outcome=outcome, files=self._parse_batch_files(batches))

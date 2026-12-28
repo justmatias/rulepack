@@ -4,6 +4,7 @@ from typing import Self
 from pydantic import Field
 
 from rulepack.config import ResolvedConfig
+from rulepack.packs import CommitHash
 from rulepack.utils import StrictModel, format_relative_posix
 
 from .inspection import inspect_rule_severities
@@ -17,7 +18,7 @@ class RuleDescription(StrictModel):
     origin: str = Field(
         description="Rule file of a project check, else `<source>/<pack>`."
     )
-    commit: str | None = Field(
+    commit: CommitHash | None = Field(
         default=None, description="The pack's pinned commit; None without one."
     )
     severity: str | None = Field(
@@ -31,7 +32,7 @@ class RuleDescription(StrictModel):
 class RuleCandidate(StrictModel):
     id: str
     origin: str
-    commit: str | None = None
+    commit: CommitHash | None = None
     reason: str | None = Field(
         default=None,
         description="Why the rule is inactive, if known before severities apply.",

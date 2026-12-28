@@ -17,6 +17,13 @@ valid:
     def run_with_deadline(command, deadline):
         return subprocess.run(command, timeout=deadline)
   - |
+    import subprocess
+
+    def run_others(command):
+        subprocess.call(command, timeout=30)
+        subprocess.check_call(command, timeout=30)
+        return subprocess.check_output(command, timeout=30)
+  - |
     def run_custom(runner, command):
         return runner.run(command, check=False)
 invalid:
@@ -35,3 +42,23 @@ invalid:
 
     def run_with_nested_timeout(build_command):
         return subprocess.run(build_command(timeout=5), capture_output=True)
+  - |
+    import subprocess
+
+    subprocess.call(command)
+  - |
+    import subprocess
+
+    subprocess.check_call(command)
+  - |
+    import subprocess
+
+    subprocess.check_output(command)
+  - |
+    import subprocess
+
+    subprocess.Popen(command)
+  - |
+    import subprocess
+
+    subprocess.Popen(command, timeout=30)

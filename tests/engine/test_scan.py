@@ -1,4 +1,5 @@
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -56,6 +57,63 @@ def test_run_json_scan_merges_findings_when_selection_exceeds_argv_budget(
     assert batches == [long_file_selection[:2], long_file_selection[2:]]
     assert not isinstance(outcome, EngineError)
     assert [finding.rule for finding in outcome] == ["a", "b"]
+
+
+@pytest.mark.parametrize(
+    ("second_trace", "files"),
+    [
+        (
+            (
+                "sg: entity|file|b.py: appliedRuleCount=1\n"
+                "sg: summary|file: scannedFileCount=1\n"
+            ),
+            {Path("a.py"), Path("b.py")},
+        ),
+        ("sg: entity|file|b.py: appliedRuleCount=1\n", None),
+    ],
+    ids=["all-traced", "one-without-summary"],
+)
+def test_run_json_unions_the_applicable_files_when_the_selection_is_batched(
+    *,
+    batched_scan: AstGrepScan,
+    patch_batched_run: Callable[..., list[list[str]]],
+    second_trace: str,
+    files: set[Path] | None,
+) -> None:
+    first_trace = (
+        "sg: entity|file|a.py: appliedRuleCount=1\n"
+        "sg: summary|file: scannedFileCount=1\n"
+    )
+    patch_batched_run(
+        subprocess.CompletedProcess(["ast-grep"], 0, "", first_trace),
+        subprocess.CompletedProcess(["ast-grep"], 0, "", second_trace),
+    )
+
+    result = batched_scan.run_json()
+
+    assert result.files == files
+
+
+def test_run_json_lists_files_when_their_names_look_like_trace_syntax(
+    inspection_root: Path,
+) -> None:
+    names = [
+        "with space.js",
+        "comma,name.js",
+        "equals=name.js",
+        "ñandú-日本.js",
+        *([] if sys.platform == "win32" else ["colon: name.js", "pipe|name.js"]),
+    ]
+    for name in names:
+        (inspection_root / name).write_text("debugger\n", encoding="utf-8")
+
+    result = AstGrepScan(
+        root=inspection_root,
+        sgconfig=inspection_root / "sgconfig.yml",
+        files=[*names, "notes.md"],
+    ).run_json()
+
+    assert result.files == {Path(name) for name in names}
 
 
 def test_run_json_scan_returns_engine_error_when_a_batch_fails(

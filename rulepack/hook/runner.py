@@ -209,6 +209,9 @@ def run_hook_event(
     try:
         harness = select_harness(payload_text, event)
         payload = harness.normalize()
+    except HOOK_ERRORS as error:
+        return HookResult(warnings=[f"rulepack hook: scan incomplete: {error}"])
+    try:
         scans.extend(
             item
             for item in runner.scan(payload)

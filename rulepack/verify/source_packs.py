@@ -4,7 +4,7 @@ from pathlib import Path
 from rulepack.config import PackReference
 from rulepack.lint import StepResult
 from rulepack.packs import ALL_PACKS, SourceCatalog
-from rulepack.sgconfig import RuleDocument
+from rulepack.sgconfig import RuleTestDocument
 
 from .rule_tests import run_checks_rule_tests
 
@@ -40,16 +40,14 @@ def check_source_packs(root: Path) -> StepResult:
 
 
 def find_missing_examples(
-    *, cases: Iterable[RuleDocument], exported: set[str]
+    *, cases: Iterable[RuleTestDocument], exported: set[str]
 ) -> list[str]:
     """Each exported check and side that no document in the rule tests covers."""
     covered: dict[str, set[str]] = {check: set() for check in exported}
     for case in cases:
         if case.id in covered:
             covered[case.id].update(
-                side
-                for side in EXAMPLE_SIDES
-                if isinstance(case.body.get(side), list) and case.body[side]
+                side for side in EXAMPLE_SIDES if getattr(case, side)
             )
     return [
         f"check {check!r} has no {side} example in the rule tests"

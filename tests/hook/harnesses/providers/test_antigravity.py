@@ -43,6 +43,28 @@ def test_selects_matching_workspace_when_edit_is_absolute(tmp_path: Path) -> Non
     assert request.paths == [target]
 
 
+def test_selects_matching_workspace_when_the_workspace_is_a_symlink(
+    tmp_path: Path,
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    link = tmp_path / "link"
+    try:
+        link.symlink_to(project, target_is_directory=True)
+    except OSError:
+        pytest.skip(reason="this system cannot create symlinks")
+    data = {
+        "hookEventName": "PostToolUse",
+        "workspacePaths": [str(tmp_path / "first"), str(link)],
+        "toolCall": {"name": "write_file", "args": {"Path": str(project / "a.py")}},
+        "result": "",
+    }
+
+    request = select_harness(json.dumps(data), "post-edit").normalize()
+
+    assert request.directory == project.resolve()
+
+
 def test_stop_uses_first_workspace_when_cwd_is_absent(tmp_path: Path) -> None:
     data = {"hookEventName": "Stop", "workspacePaths": [str(tmp_path)]}
     assert select_harness(json.dumps(data), "stop").normalize().directory == tmp_path

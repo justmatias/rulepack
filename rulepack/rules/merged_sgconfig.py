@@ -2,6 +2,7 @@ import contextlib
 import tempfile
 from collections.abc import Generator
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 
@@ -22,14 +23,29 @@ from rulepack.utils import StrictModel, measure_phase
 from .inspection import inspect_rule_severities
 from .selection import RuleSelection
 
+RuleFolder = Literal["rules", "user-rules"]
+
 
 class GeneratedSgconfig(StrictModel):
     sgconfig: Sgconfig = Field(
         description="The repo's config, before the generated folders are added."
     )
-    rule_files: dict[str, list[str]] = Field(
+    rule_files: dict[RuleFolder, list[str]] = Field(
         description="The YAML text of each file in a generated rule folder, by folder.",
     )
+
+    @contextlib.contextmanager
+    def open_config(self) -> Generator[Path, None, None]:
+        """Yield a temporary config with the generated folders, then remove it."""
+        with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
+            root = Path(directory)
+            sgconfig = self.sgconfig
+            for name, texts in self.rule_files.items():
+                write_yaml_files(root / name, texts)
+                sgconfig = sgconfig.add_rule_directory(root / name)
+            path = root / SGCONFIG_FILE_NAME
+            path.write_text(sgconfig.dump_yaml(), encoding="utf-8")
+            yield path
 
 
 class SgconfigPlan(StrictModel):
@@ -119,7 +135,7 @@ def plan_sgconfig(
     )
     if not needs_temporary_config:
         return SgconfigPlan(selection=selection, source=local)
-    rule_files: dict[str, list[str]] = {}
+    rule_files: dict[RuleFolder, list[str]] = {}
     if config.values.packs:
         rule_files["rules"] = render_pack_checks(selection)
     if user_rules is not None:
@@ -139,16 +155,6 @@ def write_yaml_files(directory: Path, texts: list[str]) -> None:
         (directory / f"{index}.yml").write_text(text, encoding="utf-8")
 
 
-def write_generated_sgconfig(root: Path, generated: GeneratedSgconfig) -> Path:
-    sgconfig = generated.sgconfig
-    for name, texts in generated.rule_files.items():
-        write_yaml_files(root / name, texts)
-        sgconfig = sgconfig.add_rule_directory(root / name)
-    path = root / SGCONFIG_FILE_NAME
-    path.write_text(sgconfig.dump_yaml(), encoding="utf-8")
-    return path
-
-
 @contextlib.contextmanager
 def open_lint_sgconfig(
     *, config: ResolvedConfig, user_rules: Path | None = None
@@ -165,13 +171,9 @@ def open_lint_sgconfig(
         with measure_phase("merged_config"):
             plan = plan_sgconfig(config=config, checks=checks, user_rules=user_rules)
             source = plan.source
-            if isinstance(source, GeneratedSgconfig):
-                directory = stack.enter_context(
-                    tempfile.TemporaryDirectory(prefix="rulepack-")
-                )
-                path: Path | None = write_generated_sgconfig(Path(directory), source)
-            elif isinstance(source, ChecksRoot):
-                path = stack.enter_context(source.open_config())
-            else:
-                path = None
+            path = (
+                stack.enter_context(source.open_config())
+                if source is not None
+                else None
+            )
         yield OpenedSgconfig(path=path, selection=plan.selection)

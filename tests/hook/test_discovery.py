@@ -18,9 +18,20 @@ from rulepack.hook.discovery import chains_commands
         ("rulepack hook stop |& tee log", True),
         ("rulepack hook stop &", True),
         ("rulepack hook stop\nnotify", True),
+        ("rulepack hook stop\r\n", False),
+        ("rulepack hook stop\rnotify", True),
+        ("rulepack hook stop $(notify)", True),
+        ("rulepack hook stop `notify`", True),
+        ('rulepack hook stop --note "$(notify)"', True),
+        ('rulepack hook stop --note "`notify`"', True),
+        ('rulepack hook stop --note "\\\\$(notify)"', True),
+        ("rulepack hook stop '$(notify)' '`notify`'", False),
+        ("rulepack hook stop \\$(notify\\) \\`notify\\`", False),
+        ('rulepack hook stop "\\$(notify) \\`notify\\`"', False),
+        ('"$CLAUDE_PROJECT_DIR/.venv/bin/rulepack" hook stop', False),
     ],
 )
-def test_chains_commands_when_an_operator_is_outside_quotes(
+def test_chains_commands_when_the_shell_would_run_a_second_command(
     command: str, chains: bool
 ) -> None:
     assert chains_commands(command) is chains

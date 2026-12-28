@@ -78,7 +78,7 @@ class Antigravity(Harness):
                 (
                     root
                     for root in request.workspaces
-                    if path and path.is_relative_to(root)
+                    if path and path.resolve().is_relative_to(root.resolve())
                 ),
                 None,
             )
