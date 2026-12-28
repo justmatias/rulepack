@@ -108,10 +108,9 @@ or fetches it on a miss. A cold cache never means choosing a newer revision.
 The [catalog cache](rulepack/packs/catalog/cache.py) stores what was read from a
 locked commit; bump its `CATALOG_FORMAT` when loading changes. Path sources are
 read on every run.
-Lock and [upgrade](rulepack/packs/upgrade.py) both resolve and validate pins
-through [resolve_lock](rulepack/packs/planning.py) before writing. Upgrades
-pick newer version tags first, then update `.rulepack.toml` and `rulepack.lock`
-once validation passes.
+[Lock and upgrade](rulepack/packs/locking.py) both fetch and validate proposed
+pins before writing. Upgrades pick newer version tags first, then update
+`.rulepack.toml` and `rulepack.lock` once validation passes.
 
 Once a source is available, the packs package reads its catalog and builds the selected
 packs. Keep validation in [`SourceCatalog.build_packs`](rulepack/packs/catalog/building.py) so normal loading, proposed-lock
