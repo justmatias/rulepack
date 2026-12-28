@@ -1,6 +1,13 @@
-from pydantic import BaseModel, Field, model_validator
+from functools import cache
+
+from pydantic import BaseModel, Field, ValidationError, model_validator
 
 from .environment import read_environment
+from .validation import describe_validation_error
+
+
+class SettingsError(ValueError):
+    """A RULEPACK_* environment variable has an invalid value."""
 
 
 class RuntimeSettings(BaseModel):
@@ -18,4 +25,10 @@ class RuntimeSettings(BaseModel):
         return {**read_environment(), **data}
 
 
-Settings = RuntimeSettings()  # pylint: disable=invalid-name
+@cache
+def load_settings() -> RuntimeSettings:
+    """The process's settings, read on first use so an invalid one is catchable."""
+    try:
+        return RuntimeSettings()
+    except ValidationError as error:
+        raise SettingsError(describe_validation_error(error)) from error

@@ -8,9 +8,9 @@ from typing import cast
 
 from rulepack.config import ConfigError, GitSource
 from rulepack.utils import (
-    Settings,
     copy_environment_without,
     limit_timeout,
+    load_settings,
     locate_cache_root,
     move_into_place,
     run_git_process,
@@ -90,7 +90,7 @@ def fetch_clone(url: str) -> Path:
                 "--",
                 url,
                 str(pending),
-                timeout=Settings.RULEPACK_GIT_TIMEOUT,
+                timeout=load_settings().RULEPACK_GIT_TIMEOUT,
                 source=url,
             )
             move_into_place(pending, clone)
@@ -99,7 +99,7 @@ def fetch_clone(url: str) -> Path:
         "fetch", "--quiet", "--prune", "--filter=blob:none", "origin",
         "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*",
         cwd=clone,
-        timeout=Settings.RULEPACK_GIT_TIMEOUT,
+        timeout=load_settings().RULEPACK_GIT_TIMEOUT,
         source=url,
     )  # fmt: skip
     return clone
@@ -148,7 +148,7 @@ def fetch_commit(url: str, commit: str) -> Path:
         "--format=tar",
         commit,
         cwd=clone,
-        timeout=Settings.RULEPACK_GIT_TIMEOUT,
+        timeout=load_settings().RULEPACK_GIT_TIMEOUT,
         source=url,
     )
     with tempfile.TemporaryDirectory(dir=final.parent, prefix="commit-") as name:

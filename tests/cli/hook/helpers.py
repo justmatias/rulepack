@@ -2,12 +2,9 @@ import subprocess
 from collections.abc import Callable
 from functools import partial
 
-import pytest
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from rulepack.engine import Finding
-from rulepack.utils import Settings
-from rulepack.utils.settings import RuntimeSettings
 
 QUIET = (0, "", "")
 
@@ -35,15 +32,6 @@ def build_hook_arguments(*, event: str, min_severity: str | None) -> list[str]:
     if min_severity is None:
         return [event]
     return [event, "--min-severity", min_severity]
-
-
-def reload_timing_setting(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Re-read the timing switch, which `Settings` otherwise reads only at import."""
-    monkeypatch.setattr(
-        Settings,
-        "RULEPACK_TIMING_ENABLED",
-        RuntimeSettings().RULEPACK_TIMING_ENABLED,
-    )
 
 
 def read_stderr_report(result: subprocess.CompletedProcess[str]) -> str:

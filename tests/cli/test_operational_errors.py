@@ -1,8 +1,10 @@
+import sys
 from pathlib import Path
 
 import pytest
 
 from rulepack import cli
+from tests.helpers import run_command
 
 from .helpers import RunCommand, assert_operational_error
 
@@ -37,6 +39,30 @@ def test_lint_identifies_git_when_changed_files_cannot_be_listed(
     result = run_rulepack("lint", "--changed", "--json", working_directory=lint_sandbox)
 
     assert_operational_error(result, "failed to run git")
+
+
+# A real process, so that reading settings while importing would show.
+@pytest.mark.usefixtures("_set_invalid_git_timeout")
+@pytest.mark.parametrize("command", [("lint",), ("packs", "lock")], ids="-".join)
+def test_command_reports_one_line_when_a_setting_is_invalid(
+    command: tuple[str, ...], consumer: Path
+) -> None:
+    lock = consumer / "rulepack.lock"
+    assert not lock.exists()
+
+    result = run_command([sys.executable, "-m", "rulepack", *command], consumer)
+
+    assert (result.returncode, result.stdout) == (2, "")
+    assert result.stderr.startswith("rulepack: RULEPACK_GIT_TIMEOUT: ")
+    assert len(result.stderr.splitlines()) == 1
+    assert not lock.exists()
+
+
+@pytest.mark.usefixtures("_set_invalid_git_timeout")
+def test_help_works_when_a_setting_is_invalid(repository_root: Path) -> None:
+    result = run_command([sys.executable, "-m", "rulepack", "--help"], repository_root)
+
+    assert (result.returncode, result.stderr) == (0, "")
 
 
 @pytest.mark.usefixtures("_deny_config_read")

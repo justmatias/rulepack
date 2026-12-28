@@ -34,7 +34,6 @@ from .helpers import (
     read_cursor_context,
     read_cursor_followup,
     read_stderr_report,
-    reload_timing_setting,
     remove_hook_event,
 )
 from .install_helpers import (
@@ -227,13 +226,11 @@ def run_post_edit(lint_sandbox: Path, run_hook: RunCommand) -> RunCommand:
 @pytest.fixture
 def _enable_timings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RULEPACK_TIMING_ENABLED", "true")
-    reload_timing_setting(monkeypatch)
 
 
 @pytest.fixture
 def _unset_timings(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("RULEPACK_TIMING_ENABLED", raising=False)
-    reload_timing_setting(monkeypatch)
 
 
 @pytest.fixture
