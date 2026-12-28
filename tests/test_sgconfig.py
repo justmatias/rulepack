@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from rulepack.config import ConfigError
-from rulepack.sgconfig import ChecksRoot, Sgconfig
+from rulepack.sgconfig import ChecksRoot, Sgconfig, dump_yaml, read_rule_documents
 
 
 def test_sgconfig_imports_when_pyyaml_has_no_libyaml() -> None:
@@ -112,3 +112,14 @@ def test_checks_root_open_config_removes_temporary_config_when_using_rules_layou
         temporary_dir = opened.parent
 
     assert not temporary_dir.exists()
+
+
+def test_ast_grep_reads_the_same_values_when_rulepack_rewrites_a_rule(
+    *, scalar_rule_path: Path, read_metadata: Callable[[], object]
+) -> None:
+    original = read_metadata()
+
+    document = next(read_rule_documents(scalar_rule_path))
+    scalar_rule_path.write_text(dump_yaml(document.body), encoding="utf-8")
+
+    assert read_metadata() == original

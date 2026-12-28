@@ -16,20 +16,49 @@ SGCONFIG_FILE_NAME = "sgconfig.yml"
 YamlLoader = yaml.CSafeLoader if yaml.__with_libyaml__ else yaml.SafeLoader
 YamlDumper = yaml.CSafeDumper if yaml.__with_libyaml__ else yaml.SafeDumper
 
-# ast-grep reads YAML 1.2, where plain `on` and dates are strings.
-AST_GREP_RESOLVERS = {
-    initial: [
-        (tag, pattern)
-        for tag, pattern in resolvers
-        if tag not in {"tag:yaml.org,2002:bool", "tag:yaml.org,2002:timestamp"}
-    ]
-    for initial, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
-}
-for initial in "tTfF":
-    AST_GREP_RESOLVERS[initial].append((
-        "tag:yaml.org,2002:bool",
-        re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"),
-    ))
+# The plain scalars ast-grep does not read as strings. PyYAML's YAML 1.1 set
+# differs: it reads `on` as a bool, `1:30` and `012` as ints and merges `<<`.
+AST_GREP_SCALARS = (
+    ("null", r"~|null|Null|NULL|", ["~", "n", "N", ""]),
+    ("bool", r"true|True|TRUE|false|False|FALSE", list("tTfF")),
+    (
+        "int",
+        (
+            r"[-+]?(?:0|[1-9](?:_?[0-9])*|0[xX][0-9a-fA-F](?:_?[0-9a-fA-F])*"
+            r"|0[oO][0-7](?:_?[0-7])*|0[bB][01](?:_?[01])*)"
+        ),
+        list("-+0123456789"),
+    ),
+    (
+        "float",
+        (
+            r"[-+]?(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?"
+            r"|\.(?:inf|Inf|INF))|\.(?:nan|NaN|NAN)"
+        ),
+        list("-+.0123456789"),
+    ),
+)
+AST_GREP_RESOLVERS: dict[str, list[tuple[str, re.Pattern[str]]]] = {}
+for name, pattern, initials in AST_GREP_SCALARS:
+    resolver = (f"tag:yaml.org,2002:{name}", re.compile(rf"^(?:{pattern})$"))
+    for initial in initials:
+        AST_GREP_RESOLVERS.setdefault(initial, []).append(resolver)
+
+
+def construct_ast_grep_int(_: yaml.SafeLoader, node: yaml.Node) -> int:
+    return int(str(node.value).replace("_", ""), 0)
+
+
+AstGrepLoader = type(
+    "AstGrepLoader", (YamlLoader,), {"yaml_implicit_resolvers": AST_GREP_RESOLVERS}
+)
+yaml.add_constructor(
+    "tag:yaml.org,2002:int", construct_ast_grep_int, Loader=AstGrepLoader
+)
+# Writing with the same resolvers quotes every string ast-grep would retype.
+AstGrepDumper = type(
+    "AstGrepDumper", (YamlDumper,), {"yaml_implicit_resolvers": AST_GREP_RESOLVERS}
+)
 
 
 class YamlReadError(ConfigError):
@@ -44,8 +73,7 @@ def open_ast_grep_yaml(
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as error:
         raise YamlReadError(f"{path}: expected UTF-8 encoded YAML") from error
-    loader = YamlLoader(text)
-    loader.yaml_implicit_resolvers = AST_GREP_RESOLVERS
+    loader = AstGrepLoader(text)
     try:
         yield loader
     except yaml.YAMLError as error:
@@ -55,11 +83,11 @@ def open_ast_grep_yaml(
 
 
 def dump_yaml(data: object) -> str:
-    return yaml.dump(data, Dumper=YamlDumper)
+    return yaml.dump(data, Dumper=AstGrepDumper)
 
 
 def dump_yaml_all(documents: Iterable[object]) -> str:
-    return yaml.dump_all(documents, Dumper=YamlDumper)
+    return yaml.dump_all(documents, Dumper=AstGrepDumper)
 
 
 class RuleDocument(StrictModel):
