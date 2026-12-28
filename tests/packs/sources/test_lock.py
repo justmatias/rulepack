@@ -1,6 +1,9 @@
+import tempfile
 from pathlib import Path
 
 import pytest
+from hypothesis import example, given
+from hypothesis import strategies as st
 
 from rulepack.config import ConfigError, GitSource
 from rulepack.packs import Lock, LockEntry
@@ -22,6 +25,25 @@ def test_lock_reads_back_what_it_wrote_when_names_and_urls_are_not_ascii(
     write_lock(path, lock)
 
     assert Lock.read(path) == lock
+
+
+# Control characters, quotes and backslashes: what a TOML basic string must escape.
+TOML_TEXTS = st.text(st.characters(categories=["Cc"]) | st.sampled_from('a."\\'))
+
+
+@given(text=TOML_TEXTS)
+@example(text="\x7f")
+def test_lock_reads_back_what_it_wrote_when_values_hold_control_characters(
+    text: str,
+) -> None:
+    entry = LockEntry(git=f"g{text}", ref=f"r{text}", commit="0" * 40)
+    lock = Lock(sources={f"n{text}": entry})
+
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "rulepack.lock"
+        write_lock(path, lock)
+
+        assert Lock.read(path) == lock
 
 
 def test_lock_keeps_its_committed_format_when_names_need_quoting(
