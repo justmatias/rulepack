@@ -59,13 +59,24 @@ def parse_rulepack_command(command: str) -> RulepackCommand | None:
     return None
 
 
-# Text whose `;`, `&`, `|` and newlines do not join two commands.
+# Quoted, escaped and redirection text, whose operators do not join two commands.
 NOT_CHAINING = re.compile(r""""(?:\\.|[^"\\])*"|'[^']*'|\\.|&>|[<>]&|>\|""", re.DOTALL)
+# Escapes are matched first, so an escaped `$(` or backtick is not captured.
+QUOTED_SUBSTITUTION = re.compile(r"\\.|(\$\(|`)", re.DOTALL)
+CHAINING = re.compile(r"[;&|\n\r`]|\$\(")
+
+
+def keep_substitutions(span: re.Match[str]) -> str:
+    """The command substitutions the shell still runs inside a double-quoted span."""
+    if not span[0].startswith('"'):
+        return ""
+    return "".join(QUOTED_SUBSTITUTION.findall(span[0]))
 
 
 def chains_commands(command: str) -> bool:
     """Whether the shell command runs more than one command."""
-    return re.search(r"[;&|\n]", NOT_CHAINING.sub("", command.strip())) is not None
+    unquoted = NOT_CHAINING.sub(keep_substitutions, command.strip())
+    return CHAINING.search(unquoted) is not None
 
 
 class HookRegistration(StrictModel):
