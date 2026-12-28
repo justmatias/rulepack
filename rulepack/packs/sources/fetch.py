@@ -58,7 +58,6 @@ def run_git(
             cwd=cwd,
             timeout=effective_timeout,
             env=copy_environment_without(REPOSITORY_VARIABLES),
-            output_to_files=True,
         )
     except subprocess.TimeoutExpired as error:
         raise ConfigError(

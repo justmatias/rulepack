@@ -259,7 +259,8 @@ def _fail_line_diff(monkeypatch: pytest.MonkeyPatch) -> None:
 
     def run(command: list[str], **options: Any) -> subprocess.CompletedProcess[Any]:
         if "-U0" in command:
-            return subprocess.CompletedProcess(command, 128, b"", b"fatal: broken")
+            options["stderr"].write(b"fatal: broken")
+            return subprocess.CompletedProcess(command, 128)
         return real_run(command, **options)  # pylint: disable=subprocess-run-check
 
     monkeypatch.setattr(subprocess, "run", run)
