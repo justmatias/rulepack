@@ -453,3 +453,35 @@ def _write_shared_check(locked_consumer: Path, shared_check_file: Path) -> None:
         "message: Local rule\nrule: {pattern: never_called()}\n",
         encoding="utf-8",
     )
+
+
+@pytest.fixture(params=["1e3", "0o12"])
+def number_like_text(request: pytest.FixtureRequest) -> str:
+    """A string that YAML 1.2 reads as a number when it is left unquoted."""
+    return request.param
+
+
+@pytest.fixture
+def _write_number_like_rules(
+    *,
+    number_like_text: str,
+    source_work: Path,
+    path_consumer: Path,
+    user_home: Path,
+) -> None:
+    """A pack rule and a personal rule whose regex is a number-like string."""
+    user_rules = user_home / ".config" / "rulepack" / "lint" / "rules"
+    user_rules.mkdir(parents=True)
+    for rule_file in (
+        source_work / "lint" / "rules" / "sample-error.yml",
+        user_rules / "personal-error.yml",
+    ):
+        rule_file.write_text(
+            f"id: {rule_file.stem}\nlanguage: Python\nseverity: error\n"
+            f"message: Number\n"
+            f"rule: {{kind: string_content, regex: '{number_like_text}'}}\n",
+            encoding="utf-8",
+        )
+    (path_consumer / "target.py").write_text(
+        f'value = "{number_like_text}"\n', encoding="utf-8"
+    )
