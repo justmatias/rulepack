@@ -171,6 +171,24 @@ def test_post_edit_reports_finding_when_cursor_supplies_workspace_root(
     assert "sample-error" in result.stderr
 
 
+@pytest.mark.usefixtures("_lock_to_escaping_symlink_commit")
+def test_post_edit_warns_when_the_locked_commit_has_an_escaping_symlink(
+    *,
+    locked_consumer: Path,
+    escaping_symlink_commit: str,
+    run_hook: RunCommand,
+) -> None:
+    result = run_hook(
+        repository=locked_consumer,
+        event="post-edit",
+        tool_input={"file_path": "target.py"},
+    )
+
+    assert (result.returncode, result.stdout) == (0, "")
+    assert "rulepack hook: scan incomplete:" in result.stderr
+    assert escaping_symlink_commit in result.stderr
+
+
 def test_post_edit_is_silent_when_nested_repo_has_no_config(
     *, lint_sandbox: Path, run_post_edit: RunCommand, bare_except_source: str
 ) -> None:

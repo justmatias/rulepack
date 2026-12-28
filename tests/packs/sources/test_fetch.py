@@ -174,6 +174,21 @@ def test_fetch_commit_times_out_when_archive_stalls(
     assert not commit_directory.exists()
 
 
+def test_fetch_commit_fails_and_caches_nothing_when_a_symlink_escapes(
+    source_url: str, escaping_symlink_commit: str
+) -> None:
+    source_cache = fetch.locate_cache_directory(source_url)
+    assert not source_cache.exists()
+
+    with pytest.raises(ConfigError) as error_info:
+        fetch.fetch_commit(source_url, escaping_symlink_commit)
+
+    message = str(error_info.value)
+    assert source_url in message
+    assert escaping_symlink_commit in message
+    assert [path.name for path in source_cache.iterdir()] == ["clone.git"]
+
+
 @pytest.mark.usefixtures("_fail_process_launch")
 def test_packs_fetch_names_source_when_git_launch_fails() -> None:
     with pytest.raises(ConfigError, match=r"failed to run git ls-remote .* for demo"):

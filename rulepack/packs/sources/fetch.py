@@ -153,7 +153,12 @@ def fetch_commit(url: str, commit: str) -> Path:
     )
     with tempfile.TemporaryDirectory(dir=final.parent, prefix="commit-") as name:
         pending = Path(name)
-        with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-            tar.extractall(pending, filter="data")
+        try:
+            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+                tar.extractall(pending, filter="data")
+        except tarfile.TarError as error:
+            raise ConfigError(
+                f"cannot extract commit {commit} of {url}: {error}"
+            ) from error
         move_into_place(pending, final)
     return final

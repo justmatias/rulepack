@@ -258,6 +258,25 @@ def source_url(source_work: Path, published_source_template: Path) -> str:
 
 
 @pytest.fixture
+def escaping_symlink_commit(
+    *,
+    source_url: str,  # pylint: disable=unused-argument  # the source is published first
+    source_work: Path,
+) -> str:
+    """Publish a commit with a symlink that points outside it; return its ID."""
+    target = source_work / "link-target"
+    target.write_bytes(b"../outside")
+    blob = run_git(source_work, "hash-object", "-w", target.name).strip()
+    target.unlink()
+    # Written to the index directly, so no OS symlink privilege is needed.
+    entry = f"120000,{blob},escape"
+    run_git(source_work, "update-index", "--add", "--cacheinfo", entry)
+    run_git(source_work, "commit", "--quiet", "-m", "add an escaping symlink")
+    run_git(source_work, "push", "--quiet", "origin", "main")
+    return read_head_commit(source_work)
+
+
+@pytest.fixture
 def fresh_repository(tmp_path: Path) -> Path:
     repository = tmp_path / "fresh"
     repository.mkdir()

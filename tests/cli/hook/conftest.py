@@ -11,6 +11,8 @@ from pathlib import Path
 import pytest
 
 from rulepack.hook.state import SESSION_LOCK_NAME, locate_state_directory
+from rulepack.packs import Lock
+from rulepack.packs.sources import write_lock
 from tests.cli.helpers import RunCommand
 from tests.helpers import run_git, write_user_rule
 
@@ -127,6 +129,17 @@ def _write_repeated_warning_target(lint_sandbox: Path) -> None:
 def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> None:
     if not request.param:
         (lint_sandbox / ".rulepack.toml").unlink()
+
+
+@pytest.fixture
+def _lock_to_escaping_symlink_commit(
+    locked_consumer: Path,  # locked first, while main can still be extracted
+    escaping_symlink_commit: str,
+) -> None:
+    lock_path = locked_consumer / "rulepack.lock"
+    lock = Lock.read(lock_path)
+    entry = lock.sources["team"].model_copy(update={"commit": escaping_symlink_commit})
+    write_lock(lock_path, Lock(sources={"team": entry}))
 
 
 @pytest.fixture
