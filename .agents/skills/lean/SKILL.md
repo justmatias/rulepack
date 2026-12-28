@@ -1,6 +1,6 @@
 ---
 name: lean
-description: "Solve the task with the fewest lines that fully work: walk a reuse ladder before writing, compare the net line cost of candidate solutions, delete what the change makes unnecessary, shrink the diff before finishing, and report the net line count. Never cuts validation at trust boundaries, data-loss handling, security or tests. Use on any coding task (writing, fixing, refactoring, choosing or vetting a dependency), for /lean, lean, minimal solution, simplest solution, less code, yagni, or when the user complains about over-engineering or bloat."
+description: "Build the simplest solution or simplify an existing PR or work item against its requirements. Reuse first, implement and verify each cut, then revisit the whole diff until further cuts cost clarity, correctness or coverage. Use for /lean, minimal implementations, less code, YAGNI or over-engineering."
 license: MIT
 metadata:
   adapted-from: "skills/ponytail in DietrichGebert/ponytail (https://github.com/DietrichGebert/ponytail/tree/ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10/skills/ponytail). Thanks to DietrichGebert for the original."
@@ -16,7 +16,7 @@ metadata:
 
 # Lean
 
-The best code is the code never written. Solve the whole task with the fewest lines that fully work. The score is the net line change (lines added minus lines deleted); the limits are correctness, the repo's rules and the never-cut list below. Be lazy about the solution, never about the change: every caller, test and fixture the change breaks is part of it.
+Aim for the smallest change a maintainer can understand and verify. Use line counts to spot cost. Never trade clarity for a smaller number. Respect requests for review only.
 
 | Invocation | Push |
 | --- | --- |
@@ -26,7 +26,9 @@ The best code is the code never written. Solve the whole task with the fewest li
 
 ## 1. Read the scope
 
-Read the task and the code it touches, and trace the real flow. List every place the change must reach: callers, tests, fixtures, config, exports. For a bug fix, grep every caller of the function you touch and fix the root cause once, in the shared code. The smallest change in the wrong place is a second bug.
+Read the request, relevant discussion and acceptance criteria. Separate required outcomes from suggested designs. Trace the affected callers, tests, fixtures and public contracts. For a bug, fix the shared cause wherever it occurs.
+
+For an existing change, inspect the original behavior and the entire scoped diff. Record the starting additions and deletions for production and tests separately. Compare the working tree to the merge base with the target branch (HEAD only for uncommitted work) with `git diff --numstat <base>`. Include relevant untracked files separately and exclude unrelated edits. Keep that base fixed for the final comparison.
 
 ## 2. Size the risk
 
@@ -37,7 +39,7 @@ Ask what a wrong result costs, and who pays. Cheap and easy to undo: build the s
 Take the first rung that fully works:
 
 1. **Does it need to exist?** Skip features, options and flexibility nobody asked for, and name them in one line. A vague request gets the smallest version that does the core job.
-2. **Can existing code go instead?** Look for code the change makes unnecessary: a branch it covers, a helper it replaces, a workaround it obsoletes. A diff that deletes more than it adds is the best outcome.
+2. **Can existing code go instead?** Look for code the change makes unnecessary: a branch it covers, a helper it replaces, a workaround it obsoletes.
 3. **Is it already in the codebase?** A helper, component or pattern: use it the way the surrounding code does.
 4. **Standard library or platform?** Use it, unless the project has its own. A house component beats a native one.
 5. **An installed dependency?** Use it.
@@ -49,7 +51,7 @@ Take the first rung that fully works:
    - **Decide:** adopt it when all three hold. Either way, say in one line which package you weighed and why.
 8. **Otherwise**, the minimum code that works.
 
-When more than one candidate fully works, sketch each in a sentence with its estimated net lines, and take the smallest one that is correct on edge cases.
+Challenge the approach before polishing individual lines. If an experiment can settle a choice, prototype the alternatives on the same representative inputs. Compare observable behavior, relevant measurements and code cost. Implement the simplest option the evidence supports within scope. Leave unresolved product choices to the user.
 
 ## 4. Write it
 
@@ -59,12 +61,19 @@ When more than one candidate fully works, sketch each in a sentence with its est
 - Code you move or merge keeps its error handling and validation.
 - A shortcut with a known limit gets one comment: `shortcut: <the limit>, <when to upgrade>`.
 - New non-trivial logic (a branch, a loop, a parser, money or security) leaves one small test. Trivial changes need none.
+- Extend or parametrize an existing test before adding one. Reuse its fixtures and setup.
 
 **Short is not cryptic.** A line that needs decoding is not short. The repo's rules win over line count: when a rule asks for spelled-out names, a named local, a model instead of a tuple or a split function, follow it and count the lines it costs as necessary.
 
-## 5. Shrink before finishing
+## 5. Simplify until the next cut has a cost
 
-Mark new files with `git add -N <file>` so the diff includes them, then read your own diff (`git diff HEAD`) line by line, and ask of each added line: can it go without changing behavior or breaking a test? Delete each one that can, merge what repeats, and inline any wrapper with one caller you introduced, unless its name explains a concept. Then run the tests and linters the repo names (`AGENTS.md` and `.github/CONTRIBUTING.md`, which name `mise run lint` and `mise run test`). A failure means the deletion was wrong: restore it, never edit a test to fit.
+For each significant addition, identify the requirement, caller or concrete failure it serves. Remove speculative flexibility, duplicated decisions and needless intermediate forms. Collapse repeated test setup while keeping distinct cases and assertions visible.
+
+Apply one coherent cut at a time. Check the affected behavior against the requirements and baseline, including relevant boundaries. Investigate failures before keeping a cut. Never weaken an assertion to make it pass.
+
+Reread the full diff after each pass. Implement the next useful simplification yourself. Stop when further cuts would compromise a requirement, clarity, safety or meaningful coverage. Run the repo's relevant tests, lint and type checks on the final change.
+
+Before replying, compare added test lines with changed source lines using `git diff --numstat`. Past twice the source and 60 lines, do another pass on the tests: merge cases, drop duplicated setup and remove tests that pin nothing a caller would notice. Changes that only add tests are exempt.
 
 ## Never cut
 
@@ -72,10 +81,4 @@ Validation at trust boundaries, error handling that prevents data loss, security
 
 ## Reply
 
-End with at most three lines, added to the reply format of any other skill that is running:
-
-- **Net:** `+<added> −<deleted>` from `git diff HEAD --numstat`, new files included.
-- **Skipped:** what you chose not to build, and when it becomes worth adding.
-- **Risk:** what you did not check, if anything.
-
-To make code that already works smaller without changing what it does, use [lean-review](../lean-review/SKILL.md).
+Summarize what went away, what complexity remains and why. For an existing change, compare production and test additions and deletions before and after against the same base. For new work, give the final counts. Pair each acceptance criterion with observed evidence, including relevant measurements, gaps and trade-offs.

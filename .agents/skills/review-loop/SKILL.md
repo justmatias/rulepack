@@ -1,7 +1,6 @@
 ---
 name: review-loop
 description: "Use an independent reviewer to improve a change or challenge a consequential proposal. Run one fresh-context reviewer per round, check every finding, apply the smallest fix or push back with evidence, and track outcomes. Use for /review-loop, review loop, loop a reviewer over this change, challenge this decision with an independent reviewer, or when another skill asks for a review loop."
-disable-model-invocation: true
 license: MIT
 metadata:
   adapted-from: "skills/sol-loop in t3dotgg/tstack (https://github.com/t3dotgg/tstack/tree/11e37a74d0a6868c121cd0910ab2b3bd9873b92a/skills/sol-loop). Thanks to Theo Browne for the original."
@@ -14,7 +13,7 @@ metadata:
 
 # Review loop
 
-Have an independent reviewer check a change in rounds, and answer each finding with the smallest fix that works. Push back when a finding asks for more than the intent needs. For a read-only report against the repo's rules and the spec, use [diff-review](../diff-review/SKILL.md).
+Have an independent reviewer check a change in rounds, and answer each finding with the smallest fix that works. Push back when a finding asks for more than the intent needs.
 
 ## Budget
 
@@ -32,7 +31,7 @@ Have an independent reviewer check a change in rounds, and answer each finding w
 3. The change is the base against the working tree in those paths, untracked files included. Use the same diff command every round.
 4. Write the intent and what is out of scope in one or two sentences. Run the checks that cover the change, and do not send code the change breaks. Note missing or already failing checks in the brief.
 5. Collect the requirements from the linked issue, spec or acceptance criteria, or say there are none and use the user's stated intent.
-6. Read sections 3 and 4 of [diff-review](../diff-review/SKILL.md). Collect the standards and simplification guidance for the scoped working-tree diff, and paste them with the review criteria into the brief.
+6. Collect the standards that apply to the scoped diff (`AGENTS.md`, `.github/CONTRIBUTING.md`, and any rules the repo names), with the smell baseline if the repo has one, and paste them into the brief.
 
 ## 2. Start the reviewer
 
@@ -49,8 +48,8 @@ Review only. Do not edit, commit, push, comment on PRs or start subagents.
 Repo: <absolute path>  Base: <sha>  Intent: <intent>  Out of scope: <scope>
 Requirements: <requirements or "none written">
 Standards: <applicable rules with sources and smell baseline>
-Simplification: <lean-review signals and behavior-preservation guidance>
-Review criteria: <Standards and Spec criteria from diff-review>
+Simplification: <unnecessary code, tests or guards the change adds, and behavior-preservation limits from the lean skill>
+Review criteria: <standards violations; the intended case is wrong; broken callers; requirements not met>
 Checks: <results>
 See: git diff <base> [-- <paths>]; git status --short (read untracked files).
 Apply the review criteria. Read the surrounding code for bugs and broken
@@ -68,7 +67,7 @@ S1 [blocker|should|nit] <file>:<line> <claim>. Fix: <suggestion>   (stable ids)
 
 Recheck each finding and its severity yourself; another path, a rare case or a small cost is a nit whatever its label.
 
-- **Agree:** apply the smallest fix, preferring deletion or narrowing over a new lock, cache, helper or option. Add one focused failing-first test when the intent needs it. Verify and apply accepted behavior-preserving simplifications one at a time using section 4 of [lean-review](../lean-review/SKILL.md).
+- **Agree:** apply the smallest fix, preferring deletion or narrowing over a new lock, cache, helper or option. Add one focused failing-first test when the intent needs it. Verify and apply accepted behavior-preserving simplifications one at a time, as the [lean](../lean/SKILL.md) skill describes.
 - **Disagree:** say why with evidence (`file:line`, a test, command output).
 - **Out of scope or declined nit:** give the reason in one line and list it as a follow-up.
 
@@ -83,7 +82,7 @@ Run another round only when budget remains and a blocker or should is open, beha
 - **Agreed:** APPROVE on the current behavior diff, no blocker or should open, no concern of your own.
 - **Stuck:** a finding survives two replies, or the budget ran out. Show both sides in two or three lines each and let the user decide. Running out of budget is not approval.
 
-Do not push during the loop. After approval, push only if the user asked to push, ship or update the PR. When you push to a PR, add to its description: `Reviewed with review-loop: <N> rounds with <reviewer> <version>. Verdict: approved`, so a human reviewer can see which model reviewed the change.
+Do not push during the loop. After approval, push only if the user asked to push, ship or update the PR. Report the rounds, reviewer and verdict in the reply. Do not add that line to the PR description or the commit: `git-commits` forbids AI attribution there.
 
 **Report:** rounds, reviewer (and whether it shares the author's model family), what changed, initial and final diff size, fixed and declined findings with reasons, usage if returned, and whether anything was pushed.
 
