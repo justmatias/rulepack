@@ -339,6 +339,7 @@ exclude = ["tests/fixtures/"]
 
 [tool.pylint]
 ignore-paths = ["^tests/fixtures/.*$"]
+enable = ["useless-suppression"]
 disable = [
   "missing-docstring",
   "missing-module-docstring",
@@ -382,6 +383,18 @@ warn_unreachable = true
 strict_equality = true
 disallow_any_explicit = true
 disallow_any_generics = true
+enable_error_code = [
+  "exhaustive-match",
+  "possibly-undefined",
+  "redundant-expr",
+  "ignore-without-code",
+]
+no_implicit_reexport = true
+warn_unused_configs = true
+disallow_untyped_calls = true
+# types-pyyaml leaves some functions untyped.
+untyped_calls_exclude = ["yaml"]
+disallow_subclassing_any = true
 
 [[tool.mypy.overrides]]
 module = ["tests.*"]
@@ -390,6 +403,7 @@ disallow_any_explicit = false
 
 [tool.pydantic-mypy]
 init_typed = true
+init_forbid_extra = true
 
 ##################################
 # coverage configuration         #
