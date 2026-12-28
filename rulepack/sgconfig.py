@@ -8,7 +8,7 @@ from typing import Self
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from rulepack.config import ConfigError
+from rulepack.errors import ConfigError
 from rulepack.utils import StrictModel, describe_validation_error
 
 SGCONFIG_FILE_NAME = "sgconfig.yml"

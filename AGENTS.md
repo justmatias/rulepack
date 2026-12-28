@@ -16,7 +16,7 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup, the checks 
 
 ## Review rules
 
-A reviewer checks these in every pull request. The local checks `no-direct-build-pack` and `no-direct-environ-access` enforce the pack-builder and environment-access rules; no linter enforces the rest yet.
+A reviewer checks these in every pull request. The local checks `no-direct-build-pack` and `no-direct-environ-access` enforce the pack-builder and environment-access rules, and an import-linter contract enforces the `pydantic-settings` rule; no linter enforces the rest yet.
 
 - **Reuse test setup.** Before writing setup in a test, look for a fixture in `tests/conftest.py` or the `conftest.py` of the test's package, and use it. Why: a copied setup drifts from the original, and a reviewer found one copy in #252.
 - **Assert the state before and after a change.** A test that changes state asserts the state before the action and the state after it. Why: checking only the exit code passes even when nothing changed.
