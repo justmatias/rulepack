@@ -27,7 +27,7 @@ The GitHub settings that the release workflows, the branch rules and the [commun
   EOF
   ```
 
-- **Required status checks** on the `main` ruleset, with branches kept up to date before merging: `Lint (Python 3.12)`, `Lint (Python 3.13)`, `Lint (Python 3.14)`, `Rulepack lint`, `Tests (Python 3.12)`, `Tests (Python 3.13)`, `Tests (Python 3.14)`, `Documentation`, `Portability (windows-latest)`, `Dependency vulnerability scan`, `Conventional PR title`, `Upgrade rule sources` and `Autoupdate pre-commit hooks`. A job that CI adds or renames must be added here and in Settings → Rules → main, or it stops blocking merges.
+- **Required status checks** on the `main` ruleset, with branches kept up to date before merging: `Lint (Python 3.12)`, `Lint (Python 3.13)`, `Lint (Python 3.14)`, `Rulepack lint`, `Tests (Python 3.12)`, `Tests (Python 3.13)`, `Tests (Python 3.14)`, `Documentation`, `Portability (windows-latest)`, `Dependency vulnerability scan`, `Conventional PR title` and `Upgrade rule sources`. A job that CI adds or renames must be added here and in Settings → Rules → main, or it stops blocking merges.
 - **Private vulnerability reporting**, where [SECURITY.md](../.github/SECURITY.md) sends reporters:
 
   ```bash
@@ -35,4 +35,4 @@ The GitHub settings that the release workflows, the branch rules and the [commun
   ```
 
 - **Reported content** accepted from prior contributors, so the "Report content" route in the [Code of Conduct](../.github/CODE_OF_CONDUCT.md) reaches the maintainer: Settings → Moderation options → Reported content. The API doesn't expose it, so set it in the web UI.
-- **A `GH_TOKEN` secret**: a repository admin's fine-grained token with contents write access on this repo only. The `versioning` job in `ci.yml`, `pre-commit-autoupdate.yml` and `rulepack-upgrade.yml` push with it, because a push made with `GITHUB_TOKEN` does not start CI on the pushed commit. `rulepack-upgrade.yml` fails without it. For Dependabot pull requests, add it as a Dependabot secret too.
+- **A `GH_TOKEN` secret**: a repository admin's fine-grained token with contents write access on this repo only. The `versioning` job in `ci.yml` and `rulepack-upgrade.yml` push with it, because a push made with `GITHUB_TOKEN` does not start CI on the pushed commit. `rulepack-upgrade.yml` fails without it. For Dependabot pull requests, add it as a Dependabot secret too.

@@ -31,3 +31,25 @@ updates:
     # Dependabot raises every minimum whenever the description stops matching
     # the PyPI summary. uv does not accept `widen`.
     versioning-strategy: 'increase-if-necessary'
+
+  - package-ecosystem: 'pre-commit'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: 'chore'
+      include: 'scope'
+    # hookpin pins mypy and pylint's additional_dependencies to uv.lock;
+    # ignore them here until #786 drops those duplicated pins.
+    ignore:
+      - dependency-name: 'hypothesis'
+      - dependency-name: 'polyfactory'
+      - dependency-name: 'pydantic'
+      - dependency-name: 'pytest'
+      - dependency-name: 'pyyaml'
+      - dependency-name: 'tomlkit'
+      - dependency-name: 'typer'
+      - dependency-name: 'types-pyyaml'
+      - dependency-name: 'wcmatch'
