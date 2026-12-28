@@ -240,13 +240,6 @@ def _raise_key_error_from_config(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-@pytest.fixture(params=["0", "soon"], ids=["zero", "not-a-number"])
-def _set_invalid_git_timeout(
-    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("RULEPACK_GIT_TIMEOUT", request.param)
-
-
 @pytest.fixture
 def _set_cp1252_terminal_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PYTHONIOENCODING", "cp1252")

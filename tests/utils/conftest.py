@@ -45,10 +45,5 @@ def _hide_git_directories(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def _set_invalid_git_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("RULEPACK_GIT_TIMEOUT", "0")
-
-
-@pytest.fixture
 def _set_git_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RULEPACK_GIT_TIMEOUT", "12.5")

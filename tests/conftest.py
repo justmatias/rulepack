@@ -189,6 +189,13 @@ def _reread_settings() -> None:
     load_settings.cache_clear()
 
 
+@pytest.fixture(params=["0", "soon"], ids=["zero", "not-a-number"])
+def _set_invalid_git_timeout(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("RULEPACK_GIT_TIMEOUT", request.param)
+
+
 @pytest.fixture(autouse=True)
 def _isolate_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
