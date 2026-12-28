@@ -38,6 +38,19 @@ def test_lint_scans_with_a_path_source_when_the_folder_is_not_a_git_repo(
     assert not (path_consumer / "rulepack.lock").exists()
 
 
+@pytest.mark.usefixtures("_write_number_like_rules")
+def test_lint_reports_findings_when_a_rule_regex_looks_like_a_yaml_number(
+    *, path_consumer: Path, scan: RunScan
+) -> None:
+    exit_code, report = scan(path_consumer, "--personal-rules")
+
+    assert exit_code == 1
+    assert sorted(finding["rule"] for finding in report["scan"]["findings"]) == [
+        "personal-error",
+        "sample-error",
+    ]
+
+
 @pytest.mark.usefixtures("_write_local_check_with_pack_id")
 def test_lint_uses_the_repo_check_when_it_has_a_pack_check_id(
     locked_consumer: Path, run_rulepack: RunCommand

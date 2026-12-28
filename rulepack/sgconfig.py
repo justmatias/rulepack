@@ -53,12 +53,26 @@ def open_ast_grep_yaml(
         loader.dispose()
 
 
+# The base is libyaml's dumper when PyYAML has it, which mypy cannot follow.
+class AstGrepDumper(YamlDumper):  # type: ignore[valid-type, misc]  # pylint: disable=too-many-ancestors
+    """Quotes every string, so ast-grep never reads one as a YAML 1.2 number."""
+
+
+def represent_quoted_str(
+    dumper: yaml.representer.SafeRepresenter, text: str
+) -> yaml.ScalarNode:
+    return dumper.represent_scalar("tag:yaml.org,2002:str", text, style='"')
+
+
+AstGrepDumper.add_representer(str, represent_quoted_str)
+
+
 def dump_yaml(data: object) -> str:
-    return yaml.dump(data, Dumper=YamlDumper)
+    return yaml.dump(data, Dumper=AstGrepDumper)
 
 
 def dump_yaml_all(documents: Iterable[object]) -> str:
-    return yaml.dump_all(documents, Dumper=YamlDumper)
+    return yaml.dump_all(documents, Dumper=AstGrepDumper)
 
 
 class RuleDocument(StrictModel):
