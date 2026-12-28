@@ -19,7 +19,7 @@ def test_open_lint_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_
     read = MagicMock(wraps=sgconfig.read_rule_documents)
 
     with (
-        patch.object(sgconfig, "read_rule_documents", read),
+        patch("rulepack.sgconfig.config.read_rule_documents", read),
         patch.object(merged_sgconfig, "read_rule_documents", read),
         open_lint_sgconfig(config=config, user_rules=user_rules),
     ):

@@ -128,8 +128,8 @@ type = "forbidden"
 source_modules = ["rulepack.sgconfig"]
 forbidden_modules = ["rulepack.*"]
 ignored_imports = [
-    "rulepack.sgconfig -> rulepack.errors",
-    "rulepack.sgconfig -> rulepack.utils",
+    "rulepack.sgconfig.** -> rulepack.errors",
+    "rulepack.sgconfig.** -> rulepack.utils",
 ]
 unmatched_ignored_imports_alerting = "error"
 
@@ -238,6 +238,13 @@ name = "Rules internals are private"
 type = "protected"
 protected_modules = ["rulepack.rules.**"]
 allowed_importers = ["rulepack.rules", "rulepack.rules.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Sgconfig internals are private"
+type = "protected"
+protected_modules = ["rulepack.sgconfig.**"]
+allowed_importers = ["rulepack.sgconfig", "rulepack.sgconfig.**"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
