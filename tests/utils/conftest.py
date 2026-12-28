@@ -23,11 +23,6 @@ def aged_files(tmp_path: Path) -> list[Path]:
     return created
 
 
-@pytest.fixture(params=[False, True], ids=["pipes", "files"])
-def output_to_files(request: pytest.FixtureRequest) -> bool:
-    return request.param
-
-
 @pytest.fixture
 def _fail_replace_onto_existing_target(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Path, "replace", Mock(side_effect=OSError("already exists")))

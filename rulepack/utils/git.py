@@ -24,25 +24,14 @@ def run_git_process(
     timeout: float | None = None,
     stdin: bytes | None = None,
     env: Mapping[str, str] | None = None,
-    output_to_files: bool = False,
 ) -> subprocess.CompletedProcess[bytes]:
     """Run git and capture its output, within the active deadline.
 
-    Set `output_to_files` when git can spawn helpers that outlive a timeout:
-    they would hold the pipes open and block the caller.
+    Output goes through files: helpers that git spawns would hold pipes open
+    past a timeout and block the caller.
     """
     command = ["git", *arguments]
     timeout = limit_timeout(timeout)
-    if not output_to_files:
-        return subprocess.run(
-            command,
-            cwd=cwd,
-            env=env,
-            input=stdin,
-            capture_output=True,
-            timeout=timeout,
-            check=False,
-        )
     with (
         tempfile.TemporaryFile() as stdout_file,
         tempfile.TemporaryFile() as stderr_file,
