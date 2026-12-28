@@ -2,6 +2,35 @@
 
 <!-- version list -->
 
+## v0.58.9 (2026-12-28)
+
+### Bug Fixes
+
+- Accept bounded hook reports in the latency profiler
+  ([#838](https://github.com/justmatias/rulepack/pull/838),
+  [`2c70e6b`](https://github.com/justmatias/rulepack/commit/2c70e6b4710f8afaa5c0156a505a3f3c21f22b44))
+
+### Refactoring
+
+- **packs**: Build PackCheck entries in SourceCatalog
+  ([#839](https://github.com/justmatias/rulepack/pull/839),
+  [`1dbb478`](https://github.com/justmatias/rulepack/commit/1dbb478a24f10917f2821ba8a45b6a927fdc1e7b))
+
+- **packs**: Drop the unused commit on path sources
+  ([#839](https://github.com/justmatias/rulepack/pull/839),
+  [`1dbb478`](https://github.com/justmatias/rulepack/commit/1dbb478a24f10917f2821ba8a45b6a927fdc1e7b))
+
+- **utils**: Capture git output through temporary files
+  ([#840](https://github.com/justmatias/rulepack/pull/840),
+  [`053ae19`](https://github.com/justmatias/rulepack/commit/053ae19f79539ea64c19c11a3299156be1ad43aa))
+
+### Testing
+
+- Remove the latency profiler regression test
+  ([#838](https://github.com/justmatias/rulepack/pull/838),
+  [`2c70e6b`](https://github.com/justmatias/rulepack/commit/2c70e6b4710f8afaa5c0156a505a3f3c21f22b44))
+
+
 ## v0.58.8 (2026-12-28)
 
 ### Bug Fixes
