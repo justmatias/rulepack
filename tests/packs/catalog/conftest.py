@@ -20,6 +20,16 @@ def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
 
 
 @pytest.fixture
+def _link_manifest_outside(tmp_path: Path, source_work: Path) -> None:
+    manifest = source_work / "packs.toml"
+    outside = manifest.rename(tmp_path / "outside-packs.toml")
+    try:
+        manifest.symlink_to(outside)
+    except OSError:
+        pytest.skip(reason="this system cannot create symlinks")
+
+
+@pytest.fixture
 def load_cached_source(source_work: Path) -> Callable[..., SourceCatalog]:
     return partial(
         load_cached_source_catalog,
