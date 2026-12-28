@@ -267,10 +267,8 @@ BROKEN_CLAUDE_HOOKS = {
         failure=" PostToolUse: Claude Code runs `rulepack hook stop` on PostToolUse.",
     ),
     "missing executable": BrokenHookCase(
-        document=make_claude_hooks(
-            post_edit="missing-tool run rulepack hook post-edit"
-        ),
-        failure=" PostToolUse: 'missing-tool' is not on this shell's PATH.",
+        document=make_claude_hooks(post_edit="missing-tool/rulepack hook post-edit"),
+        failure=" PostToolUse: 'missing-tool/rulepack' is not on this shell's PATH.",
     ),
     "malformed table": BrokenHookCase(
         document={"hooks": {"Stop": {"command": "rulepack hook stop"}}},

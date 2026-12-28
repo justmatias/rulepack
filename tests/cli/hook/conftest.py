@@ -539,6 +539,13 @@ def _install_fake_rulepack(tool_directory: Path, _patch_tool_directories: None) 
 
 
 @pytest.fixture
+def _install_fake_ruff(tool_directory: Path, _patch_tool_directories: None) -> None:
+    """Put an empty `ruff` on PATH; doctor must resolve it without running it."""
+    for name in ("ruff", "ruff.exe"):
+        (tool_directory / name).touch(mode=0o755)
+
+
+@pytest.fixture
 def _write_empty_config(write_config: Callable[..., Path]) -> None:
     write_config("")
 

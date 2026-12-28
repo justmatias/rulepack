@@ -196,6 +196,48 @@ def test_doctor_shows_tilde_path_when_user_hook_file_is_invalid(
     assert "FAIL  Codex ~/.codex/hooks.json: Cannot read hooks:" in result.stdout
 
 
+@pytest.mark.usefixtures("_install_fake_ruff", "_write_empty_config")
+def test_doctor_fails_on_rulepack_when_chained_hook_first_tool_is_on_path(
+    *,
+    run_doctor: RunDoctor,
+    claude_settings_path: Path,
+    write_hook_file: Callable[..., None],
+) -> None:
+    write_hook_file(
+        claude_settings_path,
+        make_claude_hooks(post_edit="ruff format . && rulepack hook post-edit"),
+    )
+
+    result = run_doctor()
+
+    assert result.returncode == 1
+    assert (
+        "FAIL  Claude Code .claude/settings.json PostToolUse: 'rulepack' is not on"
+        " this shell's PATH." in result.stdout
+    )
+
+
+@pytest.mark.usefixtures(
+    "_install_fake_ruff", "_install_fake_rulepack", "_write_empty_config"
+)
+def test_doctor_passes_chained_hook_when_rulepack_is_on_path(
+    *,
+    run_doctor: RunDoctor,
+    claude_settings_path: Path,
+    write_hook_file: Callable[..., None],
+) -> None:
+    write_hook_file(
+        claude_settings_path,
+        make_claude_hooks(post_edit="ruff format . && rulepack hook post-edit"),
+    )
+
+    result = run_doctor()
+
+    assert result.returncode == 0, result.stdout
+    assert "FAIL" not in result.stdout
+    assert "ruff format . && rulepack hook post-edit" in result.stdout
+
+
 @pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
 def test_doctor_fails_when_no_command_hook_runs_rulepack(
     *,

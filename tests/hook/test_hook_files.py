@@ -1,6 +1,10 @@
 import pytest
 
-from rulepack.hook.hook_files import chains_commands
+from rulepack.hook.hook_files import (
+    RulepackCommand,
+    chains_commands,
+    parse_rulepack_command,
+)
 
 
 @pytest.mark.parametrize(
@@ -35,3 +39,59 @@ def test_chains_commands_when_the_shell_would_run_a_second_command(
     command: str, chains: bool
 ) -> None:
     assert chains_commands(command) is chains
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        pytest.param(
+            "rulepack hook post-edit",
+            RulepackCommand(executable="rulepack", event="post-edit"),
+            id="direct",
+        ),
+        pytest.param(
+            "ruff format . && rulepack hook post-edit",
+            RulepackCommand(executable="rulepack", event="post-edit"),
+            id="and-chain",
+        ),
+        pytest.param(
+            "ruff format .; rulepack hook post-edit --min-severity error",
+            RulepackCommand(executable="rulepack", event="post-edit"),
+            id="semicolon-chain-with-options",
+        ),
+        pytest.param(
+            "ruff || rulepack hook stop",
+            RulepackCommand(executable="rulepack", event="stop"),
+            id="or-chain",
+        ),
+        pytest.param(
+            "ruff | rulepack hook stop",
+            RulepackCommand(executable="rulepack", event="stop"),
+            id="pipe-chain",
+        ),
+        pytest.param(
+            "uv run rulepack hook stop",
+            RulepackCommand(executable="rulepack", event="stop"),
+            id="after-other-program",
+        ),
+        pytest.param(
+            "/usr/bin/rulepack hook stop",
+            RulepackCommand(executable="/usr/bin/rulepack", event="stop"),
+            id="absolute-posix-path",
+        ),
+        pytest.param(
+            r"C:\tools\rulepack.exe hook stop",
+            RulepackCommand(executable=r"C:\tools\rulepack.exe", event="stop"),
+            id="absolute-windows-path",
+        ),
+        pytest.param(
+            r'"C:\Program Files\rulepack.exe" hook stop',
+            RulepackCommand(executable=r"C:\Program Files\rulepack.exe", event="stop"),
+            id="quoted-windows-path",
+        ),
+    ],
+)
+def test_parse_rulepack_command_finds_rulepack_program_when_command_chains_or_has_path(
+    *, command: str, expected: RulepackCommand
+) -> None:
+    assert parse_rulepack_command(command) == expected

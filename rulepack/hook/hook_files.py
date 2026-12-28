@@ -44,7 +44,7 @@ EVENT_TABLE = TypeAdapter(dict[str, list[HookEntry]])
 
 
 class RulepackCommand(StrictModel):
-    executable: str = Field(description="First word of the command, never run.")
+    executable: str = Field(description="Rulepack program in the command, never run.")
     event: str = Field(description="Word after `rulepack hook`, empty when missing.")
 
 
@@ -55,9 +55,10 @@ def parse_rulepack_command(command: str) -> RulepackCommand | None:
     except ValueError:
         words = command.split()
     for index, word in enumerate(words[:-1]):
-        if Path(word).stem.lower() == "rulepack" and words[index + 1] == "hook":
+        program = Path(word.replace("\\", "/")).stem.lower()
+        if program == "rulepack" and words[index + 1] == "hook":
             event = words[index + 2] if index + 2 < len(words) else ""
-            return RulepackCommand(executable=words[0], event=event)
+            return RulepackCommand(executable=word, event=event)
     return None
 
 
