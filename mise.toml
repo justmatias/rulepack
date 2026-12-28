@@ -8,8 +8,8 @@ node = "24"
 python.uv_venv_auto = "create|source"
 
 [tasks.lint]
-description = "Run every pre-commit hook on every file"
-run = "uv run pre-commit run --all-files"
+description = "Run every pre-commit hook on every file and the duplication check"
+run = ["uv run pre-commit run --all-files", { task = "duplication" }]
 
 [tasks.test]
 description = "Run the checkout tests in parallel with coverage (100% minimum)"

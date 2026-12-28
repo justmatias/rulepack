@@ -7,8 +7,9 @@ from typing import Self
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from yaml.constructor import BaseConstructor
 
-from rulepack.config import ConfigError
+from rulepack.errors import ConfigError
 from rulepack.utils import StrictModel, describe_validation_error
 
 SGCONFIG_FILE_NAME = "sgconfig.yml"
@@ -38,7 +39,7 @@ class YamlReadError(ConfigError):
 @contextlib.contextmanager
 def open_ast_grep_yaml(
     path: Path,
-) -> Generator["yaml.SafeLoader | yaml.CSafeLoader", None, None]:
+) -> Generator[BaseConstructor, None, None]:
     try:
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as error:

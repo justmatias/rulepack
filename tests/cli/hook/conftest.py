@@ -334,7 +334,7 @@ def _write_all_severity_target(
     *,
     lint_sandbox: Path,
     bare_except_source: str,
-    _write_info_and_hint_rules: None,  # pylint: disable=unused-argument  # rules exist first
+    _write_info_and_hint_rules: None,
 ) -> None:
     (lint_sandbox / "target.py").write_text(
         bare_except_source + "print(1)\ninfo_call(1)\nhint_call(1)\n",
@@ -345,7 +345,7 @@ def _write_all_severity_target(
 @pytest.fixture
 def _write_low_severity_target(
     lint_sandbox: Path,
-    _write_info_and_hint_rules: None,  # pylint: disable=unused-argument  # rules exist first
+    _write_info_and_hint_rules: None,
 ) -> None:
     (lint_sandbox / "target.py").write_text(
         "info_call(1)\nhint_call(1)\n", encoding="utf-8"
@@ -495,7 +495,7 @@ def antigravity_tool(request: pytest.FixtureRequest) -> str:
 def antigravity_edit(
     *,
     violating_target: Path,
-    _write_violating_target: None,  # pylint: disable=unused-argument  # file exists first
+    _write_violating_target: None,
     run_hook: RunCommand,
     antigravity_tool: str,
 ) -> subprocess.CompletedProcess[str]:

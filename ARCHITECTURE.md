@@ -37,7 +37,7 @@ points one way. Config stays independent of features and the engine. The
 engine can depend only on [utils](rulepack/utils/) within Rulepack.
 [sgconfig](rulepack/sgconfig.py) is a single module at the package root because
 packs, rules and verify all read ast-grep files through it. It can depend only
-on config and utils, so any feature package can import it without a cycle.
+on errors and utils, so any feature package can import it without a cycle.
 See the [import-linter contracts](pyproject.toml#L55) for the exact boundaries.
 
 ## Name a function

@@ -3,11 +3,17 @@ language: python
 severity: error
 message: Use the YAML readers in rulepack.sgconfig to preserve ast-grep's YAML semantics.
 files:
-  - 'rulepack/lint/**/*.py'
-  - 'rulepack/packs/**/*.py'
-  - 'rulepack/rules/**/*.py'
-  - 'rulepack/verify/**/*.py'
+  - 'rulepack/**/*.py'
+ignores:
+  - 'rulepack/sgconfig.py'
 rule:
   any:
     - pattern: yaml.safe_load($$$ARGS)
     - pattern: yaml.safe_load_all($$$ARGS)
+    - pattern: yaml.load($$$ARGS)
+    - pattern: yaml.load_all($$$ARGS)
+    - pattern: yaml.full_load($$$ARGS)
+    - kind: import_from_statement
+      has:
+        field: module_name
+        regex: ^yaml$
