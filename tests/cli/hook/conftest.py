@@ -132,13 +132,14 @@ def _configure_project(request: pytest.FixtureRequest, lint_sandbox: Path) -> No
 
 @pytest.fixture
 def _lock_to_escaping_symlink_commit(
-    locked_consumer: Path,  # locked first, while main can still be extracted
+    *,
+    locked_consumer: Path,  # pylint: disable=unused-argument  # locked while main still extracts
+    lock_file: Path,
     escaping_symlink_commit: str,
 ) -> None:
-    lock_path = locked_consumer / "rulepack.lock"
-    lock = Lock.read(lock_path)
+    lock = Lock.read(lock_file)
     entry = lock.sources["team"].model_copy(update={"commit": escaping_symlink_commit})
-    write_lock(lock_path, Lock(sources={"team": entry}))
+    write_lock(lock_file, Lock(sources={"team": entry}))
 
 
 @pytest.fixture

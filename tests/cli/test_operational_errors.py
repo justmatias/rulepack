@@ -45,17 +45,16 @@ def test_lint_identifies_git_when_changed_files_cannot_be_listed(
 @pytest.mark.usefixtures("_set_invalid_git_timeout")
 @pytest.mark.parametrize("command", [("lint",), ("packs", "lock")], ids="-".join)
 def test_command_reports_one_line_when_a_setting_is_invalid(
-    command: tuple[str, ...], consumer: Path
+    *, command: tuple[str, ...], consumer: Path, lock_file: Path
 ) -> None:
-    lock = consumer / "rulepack.lock"
-    assert not lock.exists()
+    assert not lock_file.exists()
 
     result = run_command([sys.executable, "-m", "rulepack", *command], consumer)
 
     assert (result.returncode, result.stdout) == (2, "")
     assert result.stderr.startswith("rulepack: RULEPACK_GIT_TIMEOUT: ")
     assert len(result.stderr.splitlines()) == 1
-    assert not lock.exists()
+    assert not lock_file.exists()
 
 
 @pytest.mark.usefixtures("_set_invalid_git_timeout")

@@ -190,15 +190,14 @@ def test_post_edit_warns_when_the_locked_commit_has_an_escaping_symlink(
 
 
 @pytest.mark.usefixtures("_write_violating_target", "_set_invalid_git_timeout")
-@pytest.mark.parametrize("event", ["post-edit", "stop"])
 def test_hook_warns_and_stays_open_when_a_setting_is_invalid(
     *,
-    event: str,
+    hook_event: str,
     lint_sandbox: Path,
     run_hook_process: RunCommand,
 ) -> None:
     result = run_hook_process(
-        repository=lint_sandbox, event=event, tool_input={"file_path": "target.py"}
+        repository=lint_sandbox, event=hook_event, tool_input={"file_path": "target.py"}
     )
 
     assert (result.returncode, result.stdout) == (0, "")

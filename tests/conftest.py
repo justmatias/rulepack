@@ -185,7 +185,7 @@ def _patch_tool_directories(
 
 
 @pytest.fixture(autouse=True)
-def _reread_settings() -> None:
+def _clear_cached_settings() -> None:
     vars(Settings).clear()
 
 
