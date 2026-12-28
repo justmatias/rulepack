@@ -1,4 +1,4 @@
-from functools import cache
+from typing import cast
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
@@ -25,10 +25,20 @@ class RuntimeSettings(BaseModel):
         return {**read_environment(), **data}
 
 
-@cache
-def load_settings() -> RuntimeSettings:
-    """The process's settings, read on first use so an invalid one is catchable."""
-    try:
-        return RuntimeSettings()
-    except ValidationError as error:
-        raise SettingsError(describe_validation_error(error)) from error
+class DeferredSettings:
+    """Stands in for `RuntimeSettings` and reads it on first use.
+
+    Reading at import would raise before a command or hook can report the error.
+    """
+
+    def __getattr__(self, name: str) -> object:
+        # Python calls this only for a name the instance does not hold yet.
+        try:
+            settings = RuntimeSettings()
+        except ValidationError as error:
+            raise SettingsError(describe_validation_error(error)) from error
+        vars(self).update(settings)
+        return getattr(settings, name)
+
+
+Settings = cast("RuntimeSettings", DeferredSettings())  # pylint: disable=invalid-name
