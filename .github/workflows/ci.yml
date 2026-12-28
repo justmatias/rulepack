@@ -314,20 +314,6 @@ jobs:
           GIT_COMMIT_AUTHOR: "github-actions[bot] <github-actions[bot]@users.noreply.github.com>"
         run: uv run --frozen --only-group release semantic-release version
 
-      - name: Move the major version tag
-        if: steps.release.outputs.released == 'true'
-        env:
-          RELEASE_TAG: ${{ steps.release.outputs.tag }}
-        run: |
-          major="${RELEASE_TAG%%.*}"
-          if git rev-parse --verify --quiet "refs/tags/$major" > /dev/null &&
-            ! git merge-base --is-ancestor "refs/tags/$major" HEAD; then
-            echo "${major} already points beyond this release."
-            exit 0
-          fi
-          git tag --force "$major" "$RELEASE_TAG"
-          git push --force origin "refs/tags/$major"
-
   publish:
     name: Publish to PyPI
     runs-on: ubuntu-latest
