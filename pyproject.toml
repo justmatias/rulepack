@@ -247,6 +247,7 @@ include = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+strict = true
 # tests/fixtures/ holds a sample repo for the checks (some files break them on purpose).
 norecursedirs = [".hypothesis", "tests/fixtures"]
 markers = ["slow: builds and tests the installed wheel in a clean environment"]
