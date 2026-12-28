@@ -44,7 +44,7 @@ HOOK_FILE = TypeAdapter(dict[str, object])
 EVENT_TABLE = TypeAdapter(dict[str, list[HookEntry]])
 
 
-# Text whose `;`, `&`, `|` and newlines do not join two commands.
+# Quoted, escaped and redirection text, whose operators do not join two commands.
 NOT_CHAINING = re.compile(r""""(?:\\.|[^"\\])*"|'[^']*'|\\.|&>|[<>]&|>\|""", re.DOTALL)
 # Escapes are matched first, so an escaped `$(` or backtick is not captured.
 QUOTED_SUBSTITUTION = re.compile(r"\\.|(\$\(|`)", re.DOTALL)
@@ -142,6 +142,25 @@ class HookFile(StrictModel):
         default=None, description="Why the file could not be read."
     )
 
+    @classmethod
+    def read(cls, *, harness: HarnessSetup, path: Path) -> Self:
+        """One hook file, empty when missing, or the reason it is not safe to use."""
+        try:
+            content = b""
+            with contextlib.suppress(FileNotFoundError):
+                content = path.read_bytes()
+            json_bytes = content.removeprefix(BOM_UTF8)
+            document = HOOK_FILE.validate_json(json_bytes) if json_bytes.strip() else {}
+            return cls(
+                harness=harness,
+                path=path,
+                text=content.decode("utf-8"),
+                document=document,
+                registrations=list_registrations(harness=harness, document=document),
+            )
+        except (OSError, ValueError) as error:
+            return cls(harness=harness, path=path, error=error)
+
 
 def select_tables(
     *, harness: HarnessSetup, document: dict[str, object]
@@ -170,25 +189,6 @@ def list_registrations(
         for command in entry.list_commands()
         if (rulepack := RulepackCommand.parse(command))
     ]
-
-
-def read_hook_file(*, harness: HarnessSetup, path: Path) -> HookFile:
-    """One hook file, empty when missing, or the reason it is not safe to use."""
-    try:
-        content = b""
-        with contextlib.suppress(FileNotFoundError):
-            content = path.read_bytes()
-        json_bytes = content.removeprefix(BOM_UTF8)
-        document = HOOK_FILE.validate_json(json_bytes) if json_bytes.strip() else {}
-        return HookFile(
-            harness=harness,
-            path=path,
-            text=content.decode("utf-8"),
-            document=document,
-            registrations=list_registrations(harness=harness, document=document),
-        )
-    except (OSError, ValueError) as error:
-        return HookFile(harness=harness, path=path, error=error)
 
 
 def split_scope_paths(
@@ -240,7 +240,7 @@ def discover_hook_files(*, project: Path, home: Path) -> list[HookFile]:
             # Two names can reach one file, which is then read under the first.
             unique.setdefault(path.resolve(), path)
         hook_files.extend(
-            read_hook_file(harness=harness, path=path)
+            HookFile.read(harness=harness, path=path)
             for path in unique.values()
             if path.is_file()
         )

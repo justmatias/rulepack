@@ -21,7 +21,6 @@ from .hook_files import (
     chains_commands,
     collect_places,
     format_hook_location,
-    read_hook_file,
     select_tables,
     split_scope_paths,
 )
@@ -76,8 +75,8 @@ def read_scopes(
         harness=harness, user_scope=user_scope, project=project, home=home
     )
     return (
-        [read_hook_file(harness=harness, path=path) for path in paths],
-        [read_hook_file(harness=harness, path=path) for path in others],
+        [HookFile.read(harness=harness, path=path) for path in paths],
+        [HookFile.read(harness=harness, path=path) for path in others],
     )
 
 
