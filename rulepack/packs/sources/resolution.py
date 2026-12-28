@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import ClassVar, assert_never
+from typing import ClassVar
 
 from pydantic import Field
 
@@ -52,10 +52,8 @@ def resolve_source(
     match source:
         case GitSource():
             return resolve_git_source(name=name, source=source, lock=lock)
-        case PathSource():
+        case PathSource():  # pragma: no branch
             return ResolvedPathSource(root=source.path)
-        case _:  # pragma: no cover
-            assert_never(source)
 
 
 class GitSourceDescription(StrictModel):
@@ -66,12 +64,20 @@ class GitSourceDescription(StrictModel):
         description="Each pack's check ids, by pack name."
     )
 
+    @property
+    def location(self) -> str:
+        return f"{self.git}@{self.ref} ({self.commit})"
+
 
 class PathSourceDescription(StrictModel):
     path: str = Field(description="Source folder.")
     packs: dict[str, list[str]] = Field(
         description="Each pack's check ids, by pack name."
     )
+
+    @property
+    def location(self) -> str:
+        return self.path
 
 
 SourceDescription = GitSourceDescription | PathSourceDescription
@@ -82,24 +88,26 @@ def list_pack_check_ids(root: Path) -> dict[str, list[str]]:
     return {pack: list(manifest.packs[pack].checks) for pack in sorted(manifest.packs)}
 
 
+def describe_source(*, name: str, source: PackSource, lock: Lock) -> SourceDescription:
+    match source:
+        case GitSource():
+            resolved = resolve_git_source(name=name, source=source, lock=lock)
+            return GitSourceDescription(
+                git=source.git,
+                ref=source.ref,
+                commit=resolved.commit,
+                packs=list_pack_check_ids(resolved.root),
+            )
+        case PathSource():  # pragma: no branch
+            return PathSourceDescription(
+                path=str(source.path), packs=list_pack_check_ids(source.path)
+            )
+
+
 def describe_sources(
     config: ResolvedConfig, lock: Lock
 ) -> dict[str, SourceDescription]:
-    described: dict[str, SourceDescription] = {}
-    for name, source in sorted(config.values.sources.items()):
-        match source:
-            case GitSource():
-                resolved = resolve_git_source(name=name, source=source, lock=lock)
-                described[name] = GitSourceDescription(
-                    git=source.git,
-                    ref=source.ref,
-                    commit=resolved.commit,
-                    packs=list_pack_check_ids(resolved.root),
-                )
-            case PathSource():
-                described[name] = PathSourceDescription(
-                    path=str(source.path), packs=list_pack_check_ids(source.path)
-                )
-            case _:  # pragma: no cover
-                assert_never(source)
-    return described
+    return {
+        name: describe_source(name=name, source=source, lock=lock)
+        for name, source in sorted(config.values.sources.items())
+    }

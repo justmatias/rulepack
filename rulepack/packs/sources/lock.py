@@ -21,6 +21,10 @@ class LockEntry(GitSource):
         description="Full ID of the commit the ref is pinned to.",
     )
 
+    @property
+    def pinned_commit(self) -> str:
+        return self.commit
+
     def matches(self, source: GitSource) -> bool:
         """Whether this pin was made for the source's current git URL and ref."""
         return (self.git, self.ref) == (source.git, source.ref)

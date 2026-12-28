@@ -9,9 +9,7 @@ from rulepack.config import resolve_config
 from rulepack.errors import OPERATIONAL_ERRORS
 from rulepack.lint import StepResult
 from rulepack.packs import (
-    GitSourceDescription,
     Lock,
-    LockEntry,
     SourceDescription,
     SourceUpgrade,
     describe_sources,
@@ -44,12 +42,7 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
     for index, (name, source) in enumerate(described.items()):
         if index:
             write_output("\n")
-        match source:
-            case GitSourceDescription():
-                origin = f"{source.git}@{source.ref} ({source.commit})"
-            case _:
-                origin = source.path
-        write_output(f"{name}: {origin}\n")
+        write_output(f"{name}: {source.location}\n")
         width = max((len(pack) for pack in source.packs), default=0) + 1
         for pack, checks in source.packs.items():
             write_output(
@@ -58,11 +51,8 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
 
 
 def render_pin_heading(change: SourceUpgrade) -> str:
-    match change.previous:
-        case LockEntry(commit=commit):
-            old_label = old_commit = commit
-        case _:
-            old_label, old_commit = "(unlocked)", "unlocked"
+    commit = change.previous.pinned_commit
+    old_label, old_commit = commit or "(unlocked)", commit or "unlocked"
     new_label = change.current.commit
     if change.previous.ref != change.current.ref:
         old_label = f"{change.previous.ref} ({old_commit})"

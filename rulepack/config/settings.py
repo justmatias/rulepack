@@ -35,6 +35,11 @@ class GitSource(StrictModel):
     git: str = Field(description="The repo's URL or path, as `git clone` takes it.")
     ref: str = Field(description="Branch, tag or commit.")
 
+    @property
+    def pinned_commit(self) -> str | None:
+        """None: only a lock entry pins a commit."""
+        return None
+
     @field_validator("git", "ref")
     @classmethod
     def reject_leading_dash(cls, value: str) -> str:
