@@ -39,6 +39,7 @@ class HookEntry(HookHandler):
         return [command for handler in handlers if (command := handler.shell_command)]
 
 
+HOOK_SET = "rulepack"
 HOOK_FILE = TypeAdapter(dict[str, object])
 EVENT_TABLE = TypeAdapter(dict[str, list[HookEntry]])
 
@@ -140,7 +141,11 @@ def select_tables(
 ) -> dict[str, object]:
     """The document's event tables, each under the key that holds it."""
     if harness.named_sets:
-        return document
+        return {
+            key: value
+            for key, value in document.items()
+            if isinstance(value, dict) or key == HOOK_SET
+        }
     return {"hooks": document["hooks"]} if "hooks" in document else {}
 
 

@@ -77,8 +77,8 @@ INSTALL_CASES = {
         project_path=".agents/hooks.json",
         user_path=".gemini/config/hooks.json",
         installed=ANTIGRAVITY_DOCUMENT,
-        populated={"format": FORMAT_SET},
-        merged={"format": FORMAT_SET, **ANTIGRAVITY_DOCUMENT},
+        populated={"version": 1, "format": FORMAT_SET},
+        merged={"version": 1, "format": FORMAT_SET, **ANTIGRAVITY_DOCUMENT},
     ),
 }
 

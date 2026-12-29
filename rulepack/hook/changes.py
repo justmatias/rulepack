@@ -14,6 +14,7 @@ from rulepack.utils import (
 from .harnesses import HarnessSetup
 from .hook_files import (
     HOOK_FILE,
+    HOOK_SET,
     HookEntry,
     HookFile,
     HookRegistration,
@@ -26,7 +27,6 @@ from .hook_files import (
     split_scope_paths,
 )
 
-HOOK_SET = "rulepack"
 ENTRY_DICTS = TypeAdapter(list[dict[str, object]])
 
 
