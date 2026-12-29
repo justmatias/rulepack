@@ -5,11 +5,12 @@ import typer
 
 from rulepack.cli.output import write_json_output, write_output
 from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
-from rulepack.cli.wiring import build_source_vcs
 from rulepack.config import resolve_config
 from rulepack.core.errors import OPERATIONAL_ERRORS
 from rulepack.core.models.lint import StepFailedError
 from rulepack.core.models.packs import SourceDescription, SourceUpgrade
+from rulepack.core.ports import SourceVcs
+from rulepack.injections import build_container
 from rulepack.packs import SourceLocker, describe_sources, read_lock
 from rulepack.verify import check_source_packs
 
@@ -76,7 +77,9 @@ def print_upgrades(changes: list[SourceUpgrade]) -> None:
 def lock() -> None:
     """Pin every git source in rulepack.lock and fetch it."""
     config = resolve_config()
-    written = SourceLocker(config=config, sources=build_source_vcs()).lock()
+    written = SourceLocker(
+        config=config, sources=build_container().get(SourceVcs)
+    ).lock()
     logger.info(
         "packs: locked %d source(s) in %s", len(written.sources), config.lock_file
     )
@@ -107,7 +110,7 @@ def upgrade(
 ) -> None:
     """Move sources to their newest commits (default: all)."""
     config = resolve_config()
-    locker = SourceLocker(config=config, sources=build_source_vcs())
+    locker = SourceLocker(config=config, sources=build_container().get(SourceVcs))
     changes = locker.upgrade(names=sources or [], dry_run=dry_run)
     if dry_run:
         write_output("Dry run, nothing written:\n")
@@ -119,7 +122,9 @@ def listing(*, json_output: SourcesJsonOutput = False) -> None:
     """List every source's packs and checks."""
     config = resolve_config()
     described = describe_sources(
-        config=config, lock=read_lock(config.lock_file), vcs=build_source_vcs()
+        config=config,
+        lock=read_lock(config.lock_file),
+        vcs=build_container().get(SourceVcs),
     )
     if json_output:
         # Both kinds of source keep every key, in this order, with `packs` last.
