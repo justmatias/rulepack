@@ -1,6 +1,6 @@
 import subprocess
 from pathlib import Path
-from typing import Literal
+from typing import Literal, assert_never
 
 from pydantic import Field
 
@@ -8,8 +8,22 @@ from rulepack.utils import StrictModel, batch_paths_for_argv
 
 from .findings import accepts_scan_exit, parse_json_stream
 from .inspection import parse_file_inspection, strip_inspect_lines
-from .outcome import EngineError, JsonScanResult, TextScanResult
+from .outcome import EngineError, JsonScanFindings, JsonScanResult, TextScanResult
 from .process import describe_exit, locate_tool, run_tool
+
+
+class FullRootTarget(StrictModel):
+    """Scan the whole root."""
+
+    excludes: tuple[str, ...] = Field(
+        default=(), description="Glob patterns left out of the scan."
+    )
+
+
+class FileListTarget(StrictModel):
+    """Scan the listed files."""
+
+    files: list[str] = Field(min_length=1, description="Relative paths to scan.")
 
 
 class AstGrepScan(StrictModel):
@@ -17,14 +31,7 @@ class AstGrepScan(StrictModel):
 
     root: Path = Field(description="Working directory for the ast-grep process.")
     sgconfig: Path = Field(description="Merged ast-grep configuration file.")
-    files: list[str] | None = Field(
-        default=None,
-        description="Relative paths to scan, or None to scan the whole root.",
-    )
-    excludes: tuple[str, ...] = Field(
-        default=(),
-        description="Glob patterns excluded when scanning the whole root.",
-    )
+    target: FullRootTarget | FileListTarget = Field(description="What to scan.")
 
     @staticmethod
     def _merge_batches(
@@ -67,20 +74,24 @@ class AstGrepScan(StrictModel):
             command.extend(["--inspect", "entity"])
         if output == "json":
             command.append("--json=stream")
-        if self.files is None:
-            command.extend(["--no-ignore", "hidden"])
-            for glob in self.excludes:
-                command.extend(["--globs", f"!{glob}"])
-            command.append(".")
-            return [run_tool(command=command, root=self.root)]
-        return [
-            run_tool(command=[*command, "--", *batch], root=self.root)
-            for batch in batch_paths_for_argv(self.files)
-        ]
+        match self.target:
+            case FullRootTarget(excludes=excludes):
+                command.extend(["--no-ignore", "hidden"])
+                for glob in excludes:
+                    command.extend(["--globs", f"!{glob}"])
+                command.append(".")
+                return [run_tool(command=command, root=self.root)]
+            case FileListTarget(files=files):
+                return [
+                    run_tool(command=[*command, "--", *batch], root=self.root)
+                    for batch in batch_paths_for_argv(files)
+                ]
+            case _ as unreachable:
+                assert_never(unreachable)
 
     def run_text(self) -> TextScanResult:
         """ast-grep's own report, with the applicable files of a targeted scan."""
-        inspect = self.files is not None
+        inspect = isinstance(self.target, FileListTarget)
         batches = self._run(output="text", inspect=inspect)
         completed = self._merge_batches(batches)
         stderr = strip_inspect_lines(completed.stderr)
@@ -99,7 +110,7 @@ class AstGrepScan(StrictModel):
 
     def run_json(self) -> JsonScanResult:
         """The parsed findings, with the applicable files of a targeted scan."""
-        inspect = self.files is not None
+        inspect = isinstance(self.target, FileListTarget)
         batches = self._run(output="json", inspect=inspect)
         completed = self._merge_batches(batches)
         outcome = parse_json_stream(
@@ -110,6 +121,11 @@ class AstGrepScan(StrictModel):
                 stderr=strip_inspect_lines(completed.stderr),
             )
         )
-        if not inspect or isinstance(outcome, EngineError):
-            return JsonScanResult(outcome=outcome)
-        return JsonScanResult(outcome=outcome, files=self._parse_batch_files(batches))
+        match outcome:
+            case EngineError():
+                return outcome
+            case list():
+                files = self._parse_batch_files(batches) if inspect else None
+                return JsonScanFindings(findings=outcome, files=files)
+            case _ as unreachable:
+                assert_never(unreachable)

@@ -7,6 +7,13 @@ from unittest.mock import Mock
 import pytest
 
 from rulepack.engine import Finding
+from rulepack.lint.selection import (
+    ChangedSelection,
+    EmptySelection,
+    ExplicitFiles,
+    FullScan,
+    ScanSelection,
+)
 from rulepack.lint.selection.changed_lines import ChangedLines
 from tests.conftest import FindingFactory
 from tests.helpers import init_git_repository, run_git
@@ -64,16 +71,29 @@ def _change_nested_project(nested_project: Path) -> None:
     (nested_project.parent / "outside.py").write_text("x = 1\n", encoding="utf-8")
 
 
+@pytest.fixture(params=[False, True], ids=["nothing-changed", "all-excluded"])
+def _leave_no_changed_file_to_scan(
+    request: pytest.FixtureRequest, nested_project: Path
+) -> None:
+    """Leave the project unchanged, or change only files its config excludes."""
+    if request.param:
+        (nested_project / ".rulepack.toml").write_text(
+            '[scan]\nexclude = ["**"]\n', encoding="utf-8"
+        )
+
+
 @pytest.fixture(
     params=[
-        ({}, None),
-        ({"files": []}, []),
+        ({}, FullScan, []),
+        ({"files": []}, EmptySelection, []),
         (
             {"files": ["kept.py", "missing.py", "notes.txt"]},
+            ExplicitFiles,
             ["kept.py", "notes.txt"],
         ),
         (
             {"changed": True, "base_ref": "HEAD"},
+            ChangedSelection,
             ["notes.txt", "untracked.py"],
         ),
     ],
@@ -81,13 +101,13 @@ def _change_nested_project(nested_project: Path) -> None:
 )
 def scan_selection_case(
     request: pytest.FixtureRequest, nested_project: Path
-) -> tuple[dict[str, Any], list[str] | None]:
-    """select_scan arguments for nested_project and the file names they select."""
-    arguments, expected = request.param
+) -> tuple[dict[str, Any], type[ScanSelection], list[str]]:
+    """select_scan arguments for nested_project, and what they select."""
+    arguments, kind, expected = request.param
     if "files" in arguments:
         files = [nested_project / name for name in arguments["files"]]
         arguments = {**arguments, "files": files}
-    return arguments, expected
+    return arguments, kind, expected
 
 
 @pytest.fixture

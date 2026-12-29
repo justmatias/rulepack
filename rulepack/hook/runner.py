@@ -15,15 +15,17 @@ from rulepack.config import (
 )
 from rulepack.errors import OPERATIONAL_ERRORS
 from rulepack.lint import (
+    EmptySelection,
+    ExplicitFiles,
+    FindingsLintRun,
     LintError,
-    LintRun,
-    ScanSelection,
     StepFailedError,
     StepFailedFindings,
     StepFailedReport,
     StepPassed,
     StepSkipped,
     judge_findings,
+    list_selected_files,
     read_changed_lines,
     run_lint_scan,
     select_files,
@@ -135,16 +137,16 @@ class HookRunner(StrictModel):
             selection = (
                 select_scan(config=config, changed=True, uncommitted=True)
                 if files is None
-                else ScanSelection(files=files)
+                else ExplicitFiles(files=files)
             )
-            if selection.files == []:
+            if isinstance(selection, EmptySelection):
                 return ProjectScan(project=project, scan=StepPassed())
-            run = LintRun(config=config, selection=selection, json_output=True)
+            run = FindingsLintRun(config=config, selection=selection)
             result = run_lint_scan(run, user_rules=find_user_rules())
             scan = result.step
             scanned_files = {
                 normalize_file_key(path, root=config.root)
-                for path in result.selection.files or []
+                for path in list_selected_files(result.selection)
             }
             match scan:
                 case StepSkipped() | StepFailedError():

@@ -1,16 +1,22 @@
 import sys
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, assert_never
 
 import typer
 
 from rulepack.cli.output import write_output, write_to_stream
 from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
-from rulepack.config import find_user_rules, resolve_config
+from rulepack.config import ResolvedConfig, find_user_rules, resolve_config
 from rulepack.engine import Finding
 from rulepack.lint import (
     DEFAULT_BASE_REFS,
+    FindingsLintResult,
+    FindingsLintRun,
     LintRun,
+    ScanSelection,
+    TextLintResult,
+    TextLintRun,
+    find_diff_base,
     list_findings,
     run_lint_scan,
     select_scan,
@@ -69,6 +75,23 @@ def write_findings(findings: list[Finding]) -> None:
     write_output("".join(format_finding(finding) for finding in ordered))
 
 
+def build_lint_run(
+    *,
+    config: ResolvedConfig,
+    selection: ScanSelection,
+    json_output: bool,
+    changed_lines_only: bool,
+) -> LintRun:
+    """ast-grep's own report, unless the command needs the findings."""
+    if not json_output and not changed_lines_only:
+        return TextLintRun(config=config, selection=selection)
+    return FindingsLintRun(
+        config=config,
+        selection=selection,
+        changed_lines_base=find_diff_base(selection) if changed_lines_only else None,
+    )
+
+
 def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
     *,
     changed: Changed = False,
@@ -94,7 +117,7 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
         )
     with measure_phase("config"):
         config = resolve_config()
-    run = LintRun(
+    run = build_lint_run(
         config=config,
         selection=select_scan(
             config=config, files=files, changed=changed, base_ref=base_ref
@@ -104,12 +127,18 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
     )
     user_rules = find_user_rules() if personal_rules else None
     result = run_lint_scan(run, user_rules=user_rules)
-    if result.report:
-        write_output(result.report.stdout)
-        write_to_stream(sys.stderr, result.report.stderr)
-    if changed_lines_only and not json_output:
-        log_step_messages(result.step)
-        write_findings(list_findings(result.step))
+    match result:
+        case TextLintResult(report=report):
+            if report:
+                write_output(report.stdout)
+                write_to_stream(sys.stderr, report.stderr)
+        case FindingsLintResult(step=step):
+            # Without --json, only --changed-lines collects findings.
+            if not json_output:
+                log_step_messages(step)
+                write_findings(list_findings(step))
+        case _ as unreachable:
+            assert_never(unreachable)
     if not report_results(
         command="lint", results={"scan": result.step}, json_output=json_output
     ):

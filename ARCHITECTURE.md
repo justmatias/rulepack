@@ -79,8 +79,8 @@ uv run rulepack lint --json rulepack/cli/application.py
    fails if ast-grep printed findings or exited nonzero, and the CLI writes
    ast-grep's own report. With `--json`, ast-grep streams JSON.
    The [parser](rulepack/engine/findings.py) returns findings or an engine
-   error. [judge_scan](rulepack/lint/scan.py) returns a failed
-   step if there is an error or even one finding, regardless of severity.
+   error. [run_findings_step](rulepack/lint/scan.py) returns a
+   failed step if there is an error or even one finding, regardless of severity.
 4. [report_results](rulepack/cli/report.py) logs the step's status and, with
    `--json`, writes the step under `scan` on stdout. A clean scan has `ok: true`,
    `skipped: null` and `findings: []`.

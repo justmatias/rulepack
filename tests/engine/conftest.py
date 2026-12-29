@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.engine import AstGrepScan
+from rulepack.engine import AstGrepScan, FileListTarget
 
 
 @pytest.fixture
@@ -92,7 +92,18 @@ def patch_batched_run(
 @pytest.fixture
 def batched_scan(tmp_path: Path, long_file_selection: list[str]) -> AstGrepScan:
     return AstGrepScan(
-        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=long_file_selection
+        root=tmp_path,
+        sgconfig=tmp_path / "sgconfig.yml",
+        target=FileListTarget(files=long_file_selection),
+    )
+
+
+@pytest.fixture
+def single_file_scan(tmp_path: Path) -> AstGrepScan:
+    return AstGrepScan(
+        root=tmp_path,
+        sgconfig=tmp_path / "sgconfig.yml",
+        target=FileListTarget(files=["a.py"]),
     )
 
 

@@ -32,14 +32,17 @@ class EngineError(StrictModel):
 type ScanOutcome = list[Finding] | EngineError
 
 
-class JsonScanResult(StrictModel):
-    """The result of a JSON-mode ast-grep scan."""
+class JsonScanFindings(StrictModel):
+    """The result of a JSON-mode ast-grep scan that finished."""
 
-    outcome: ScanOutcome = Field(description="The findings, or why the scan failed.")
+    findings: list[Finding] = Field(description="Check matches in the scanned code.")
     files: set[Path] | None = Field(
         default=None,
         description="Files at least one rule applies to; None when ast-grep cannot say.",
     )
+
+
+type JsonScanResult = JsonScanFindings | EngineError
 
 
 class TextScanResult(StrictModel):

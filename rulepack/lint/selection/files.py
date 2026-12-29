@@ -1,6 +1,6 @@
 import re
 from pathlib import Path, PurePath
-from typing import Self
+from typing import Self, assert_never
 
 from pydantic import Field
 from wcmatch import glob
@@ -10,7 +10,13 @@ from rulepack.lint.models import LintError
 from rulepack.utils import StrictModel
 
 from .git import list_changed_files
-from .models import ScanSelection
+from .models import (
+    ChangedSelection,
+    EmptySelection,
+    ExplicitFiles,
+    FullScan,
+    ScanSelection,
+)
 
 GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.CASE
 
@@ -105,14 +111,21 @@ def select_scan(
     leaves out committed changes.
     """
     if files is not None:
-        return ScanSelection(files=select_files(config, files))
+        selected = select_files(config, files)
+        return ExplicitFiles(files=selected) if selected else EmptySelection()
     if not changed:
-        return ScanSelection()
+        return FullScan()
     if config.git_root is None:
         raise LintError("--changed needs a git repository")
     changes = list_changed_files(
         root=config.root, base_ref=base_ref, uncommitted=uncommitted
     )
-    return ScanSelection(
-        files=select_files(config, changes.files or []), diff_base=changes.diff_base
-    )
+    match changes:
+        case EmptySelection():
+            return changes
+        case ChangedSelection(files=paths, diff_base=diff_base):
+            if not (selected := select_files(config, paths)):
+                return EmptySelection()
+            return ChangedSelection(files=selected, diff_base=diff_base)
+        case _ as unreachable:
+            assert_never(unreachable)

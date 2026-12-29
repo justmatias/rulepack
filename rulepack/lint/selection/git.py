@@ -5,7 +5,7 @@ from pathlib import Path
 from rulepack.lint.models import LintError
 from rulepack.utils import run_git_process
 
-from .models import ScanSelection
+from .models import ChangedSelection, EmptySelection
 
 
 def run_git(
@@ -62,35 +62,53 @@ def find_default_base_ref(root: Path) -> str | None:
     )
 
 
-def resolve_base_ref(*, root: Path, explicit: str | None) -> str | None:
-    if explicit is None:
-        return find_default_base_ref(root)
-    if not ref_exists(root, explicit):
+def find_head(root: Path) -> str | None:
+    """HEAD, or None before the first commit."""
+    return "HEAD" if ref_exists(root, "HEAD") else None
+
+
+def find_merge_base(root: Path, base_ref: str) -> str | None:
+    completed = run_git(root, "merge-base", "--", base_ref, "HEAD")
+    if completed.returncode != 0:
+        return None
+    return completed.stdout.decode("ascii").strip()
+
+
+def resolve_explicit_base(root: Path, base_ref: str) -> str:
+    if not ref_exists(root, base_ref):
         raise LintError(
-            f"base ref {explicit!r} does not exist. Fetch it first "
+            f"base ref {base_ref!r} does not exist. Fetch it first "
             "(CI: actions/checkout with fetch-depth: 0)."
         )
-    return explicit
+    if (merge_base := find_merge_base(root, base_ref)) is None:
+        raise LintError(
+            f"no merge base between {base_ref!r} and HEAD (shallow clone?)."
+        )
+    return merge_base
+
+
+def resolve_default_base(root: Path) -> str | None:
+    """The merge base with the default base ref, else HEAD."""
+    base_ref = find_default_base_ref(root)
+    if base_ref is not None and (merge_base := find_merge_base(root, base_ref)):
+        return merge_base
+    return find_head(root)
 
 
 def resolve_diff_base(
-    *, root: Path, base_ref: str | None, explicit: bool
+    *, root: Path, base_ref: str | None, uncommitted: bool
 ) -> str | None:
     """The commit to compare with, or None before the first commit."""
+    if uncommitted:
+        return find_head(root)
     if base_ref is not None:
-        merge_base = run_git(root, "merge-base", "--", base_ref, "HEAD")
-        if merge_base.returncode == 0:
-            return merge_base.stdout.decode("ascii").strip()
-        if explicit:
-            raise LintError(
-                f"no merge base between {base_ref!r} and HEAD (shallow clone?)."
-            )
-    return "HEAD" if ref_exists(root, "HEAD") else None
+        return resolve_explicit_base(root, base_ref)
+    return resolve_default_base(root)
 
 
 def list_changed_files(
     *, root: Path, base_ref: str | None = None, uncommitted: bool = False
-) -> ScanSelection:
+) -> EmptySelection | ChangedSelection:
     """Changed files under `root`, and the commit they were compared with.
 
     Committed changes since the merge base with the base ref, uncommitted
@@ -100,10 +118,7 @@ def list_changed_files(
     An explicit base must resolve. With `uncommitted`, no base ref is compared:
     only uncommitted changes and untracked files are listed.
     """
-    resolved = None if uncommitted else resolve_base_ref(root=root, explicit=base_ref)
-    diff_base = resolve_diff_base(
-        root=root, base_ref=resolved, explicit=base_ref is not None
-    )
+    diff_base = resolve_diff_base(root=root, base_ref=base_ref, uncommitted=uncommitted)
     names = read_git_paths(
         root,
         "diff",
@@ -119,4 +134,6 @@ def list_changed_files(
         for name in names
         if not (path := root / name).is_symlink() and path.is_file()
     )
-    return ScanSelection(files=paths, diff_base=diff_base)
+    if not paths:
+        return EmptySelection()
+    return ChangedSelection(files=paths, diff_base=diff_base)

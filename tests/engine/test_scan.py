@@ -5,7 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.engine import AstGrepScan, EngineError
+from rulepack.engine import (
+    AstGrepScan,
+    EngineError,
+    FileListTarget,
+    FullRootTarget,
+    JsonScanFindings,
+)
 
 
 @pytest.mark.parametrize(
@@ -23,7 +29,7 @@ def test_run_json_cannot_say_which_files_apply_when_the_trace_is_incomplete(
     patch_batched_run: Callable[..., list[list[str]]],
     stream_match_json: Callable[[str], str],
     incomplete_trace: str,
-    tmp_path: Path,
+    single_file_scan: AstGrepScan,
 ) -> None:
     trace = (
         f"{incomplete_trace}\nsg: summary|file: scannedFileCount=1,skippedFileCount=0\n"
@@ -32,11 +38,9 @@ def test_run_json_cannot_say_which_files_apply_when_the_trace_is_incomplete(
         subprocess.CompletedProcess(["ast-grep"], 1, stream_match_json("a"), trace)
     )
 
-    result = AstGrepScan(
-        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=["a.py"]
-    ).run_json()
+    result = single_file_scan.run_json()
 
-    assert not isinstance(result.outcome, EngineError)
+    assert isinstance(result, JsonScanFindings)
     assert result.files is None
 
 
@@ -52,11 +56,11 @@ def test_run_json_scan_merges_findings_when_selection_exceeds_argv_budget(
         subprocess.CompletedProcess(["ast-grep"], 1, stream_match_json("b"), ""),
     )
 
-    outcome = batched_scan.run_json().outcome
+    result = batched_scan.run_json()
 
     assert batches == [long_file_selection[:2], long_file_selection[2:]]
-    assert not isinstance(outcome, EngineError)
-    assert [finding.rule for finding in outcome] == ["a", "b"]
+    assert isinstance(result, JsonScanFindings)
+    assert [finding.rule for finding in result.findings] == ["a", "b"]
 
 
 @pytest.mark.parametrize(
@@ -91,6 +95,7 @@ def test_run_json_unions_the_applicable_files_when_the_selection_is_batched(
 
     result = batched_scan.run_json()
 
+    assert isinstance(result, JsonScanFindings)
     assert result.files == files
 
 
@@ -110,9 +115,10 @@ def test_run_json_lists_files_when_their_names_look_like_trace_syntax(
     result = AstGrepScan(
         root=inspection_root,
         sgconfig=inspection_root / "sgconfig.yml",
-        files=[*names, "notes.md"],
+        target=FileListTarget(files=[*names, "notes.md"]),
     ).run_json()
 
+    assert isinstance(result, JsonScanFindings)
     assert result.files == {Path(name) for name in names}
 
 
@@ -127,9 +133,9 @@ def test_run_json_scan_returns_engine_error_when_a_batch_fails(
         subprocess.CompletedProcess(["ast-grep"], 2, "", "broken rule\n"),
     )
 
-    outcome = batched_scan.run_json().outcome
+    result = batched_scan.run_json()
 
-    assert outcome == EngineError(messages=["broken rule"])
+    assert result == EngineError(messages=["broken rule"])
 
 
 def test_run_json_returns_engine_error_when_a_batch_crashes_before_listing_files(
@@ -147,9 +153,9 @@ def test_run_json_returns_engine_error_when_a_batch_crashes_before_listing_files
         subprocess.CompletedProcess(["ast-grep"], 101, "", "thread main panicked\n"),
     )
 
-    outcome = batched_scan.run_json()
+    result = batched_scan.run_json()
 
-    assert outcome.outcome == EngineError(messages=["thread main panicked"])
+    assert result == EngineError(messages=["thread main panicked"])
 
 
 @pytest.mark.parametrize(
@@ -181,22 +187,25 @@ def test_run_json_lists_the_applicable_files_when_ast_grep_traces_them(
     patch_batched_run(subprocess.CompletedProcess(["ast-grep"], 0, "", trace))
 
     result = AstGrepScan(
-        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=["a.py", "b.js"]
+        root=tmp_path,
+        sgconfig=tmp_path / "sgconfig.yml",
+        target=FileListTarget(files=["a.py", "b.js"]),
     ).run_json()
 
-    assert result.outcome == []
-    assert result.files == files
+    assert result == JsonScanFindings(findings=[], files=files)
 
 
 def test_run_json_does_not_list_applicable_files_when_the_scan_is_full(
     inspection_root: Path,
 ) -> None:
     result = AstGrepScan(
-        root=inspection_root, sgconfig=inspection_root / "sgconfig.yml"
+        root=inspection_root,
+        sgconfig=inspection_root / "sgconfig.yml",
+        target=FullRootTarget(),
     ).run_json()
 
-    assert not isinstance(result.outcome, EngineError)
-    assert {finding.rule for finding in result.outcome} == {"no-debugger"}
+    assert isinstance(result, JsonScanFindings)
+    assert {finding.rule for finding in result.findings} == {"no-debugger"}
     assert result.files is None
 
 
@@ -206,7 +215,7 @@ def test_run_text_lists_only_the_files_a_rule_applies_to_when_ast_grep_traces_th
     result = AstGrepScan(
         root=inspection_root,
         sgconfig=inspection_root / "sgconfig.yml",
-        files=[path.name for path in inspection_files],
+        target=FileListTarget(files=[path.name for path in inspection_files]),
     ).run_text()
 
     assert result.files == {Path("app.js"), Path("page.html"), Path("rule.mdc")}
@@ -220,7 +229,7 @@ def test_run_text_cannot_say_which_files_apply_when_the_sgconfig_cannot_load(
     result = AstGrepScan(
         root=inspection_root,
         sgconfig=inspection_root / "missing.yml",
-        files=["app.js"],
+        target=FileListTarget(files=["app.js"]),
     ).run_text()
 
     assert not result.ok
@@ -235,7 +244,7 @@ def test_run_text_lists_a_file_when_its_name_starts_with_a_dash(
     result = AstGrepScan(
         root=inspection_root,
         sgconfig=inspection_root / "sgconfig.yml",
-        files=["-dashed.js", "notes.md"],
+        target=FileListTarget(files=["-dashed.js", "notes.md"]),
     ).run_text()
 
     assert result.files == {Path("-dashed.js")}
@@ -244,7 +253,7 @@ def test_run_text_lists_a_file_when_its_name_starts_with_a_dash(
 def test_run_text_reports_the_exit_code_when_ast_grep_writes_nothing(
     *,
     patch_batched_run: Callable[..., list[list[str]]],
-    tmp_path: Path,
+    single_file_scan: AstGrepScan,
 ) -> None:
     patch_batched_run(
         subprocess.CompletedProcess(
@@ -252,9 +261,7 @@ def test_run_text_reports_the_exit_code_when_ast_grep_writes_nothing(
         )
     )
 
-    result = AstGrepScan(
-        root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", files=["a.py"]
-    ).run_text()
+    result = single_file_scan.run_text()
 
     assert result.stderr == "ast-grep scan exited with code 3221225781\n"
 
@@ -273,6 +280,6 @@ def test_run_text_reports_the_exit_code_when_a_batch_is_killed(
 def test_run_json_returns_the_exit_code_when_a_batch_is_killed(
     batched_scan: AstGrepScan,
 ) -> None:
-    outcome = batched_scan.run_json().outcome
+    result = batched_scan.run_json()
 
-    assert outcome == EngineError(messages=["ast-grep scan exited with code -9"])
+    assert result == EngineError(messages=["ast-grep scan exited with code -9"])
