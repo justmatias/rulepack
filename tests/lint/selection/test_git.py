@@ -18,7 +18,8 @@ def test_lists_committed_uncommitted_and_untracked_files_when_each_kind_exists(
     (feature_repository / "b.py").write_text("x = 3\n", encoding="utf-8")
     (feature_repository / "new.py").write_text("y = 1\n", encoding="utf-8")
 
-    changed = list_changed_files(root=feature_repository).paths
+    changed = list_changed_files(root=feature_repository).files
+    assert changed is not None
 
     assert list_relative_names(changed, feature_repository) == [
         "a.py",
@@ -33,7 +34,7 @@ def test_leaves_out_files_when_they_were_deleted(
     (feature_repository / "b.py").unlink()
     commit(feature_repository)
 
-    assert list_changed_files(root=feature_repository).paths == []
+    assert list_changed_files(root=feature_repository).files == []
 
 
 def test_lists_new_name_when_file_was_renamed(
@@ -42,7 +43,8 @@ def test_lists_new_name_when_file_was_renamed(
     run_git(feature_repository, "mv", "a.py", "renamed.py")
     commit(feature_repository)
 
-    changed = list_changed_files(root=feature_repository).paths
+    changed = list_changed_files(root=feature_repository).files
+    assert changed is not None
 
     assert list_relative_names(changed, feature_repository) == ["renamed.py"]
 
@@ -62,7 +64,7 @@ def test_lists_non_ascii_paths_when_git_quotes_paths(
     if path_selection == "changed":
         run_git(feature_repository, "add", "--", path.name)
 
-    assert list_changed_files(root=feature_repository).paths == [path]
+    assert list_changed_files(root=feature_repository).files == [path]
 
 
 def test_fails_when_the_folder_is_not_a_git_repository(tmp_path: Path) -> None:
@@ -84,7 +86,8 @@ def test_compares_against_head_when_default_base_ref_has_no_merge_base(
 ) -> None:
     (feature_repository / "b.py").write_text("x = 3\n", encoding="utf-8")
 
-    changed = list_changed_files(root=feature_repository).paths
+    changed = list_changed_files(root=feature_repository).files
+    assert changed is not None
 
     assert list_relative_names(changed, feature_repository) == ["b.py"]
 
@@ -97,7 +100,7 @@ def test_lists_committed_changes_when_the_explicit_base_starts_with_a_dash(
     path.write_text("x = 2\n", encoding="utf-8")
     commit(feature_repository)
 
-    assert list_changed_files(root=feature_repository, base_ref="--base").paths == [
+    assert list_changed_files(root=feature_repository, base_ref="--base").files == [
         path
     ]
 
@@ -106,10 +109,12 @@ def test_lists_committed_changes_when_the_explicit_base_starts_with_a_dash(
 def test_compares_against_the_remote_default_branch_when_origin_head_is_set(
     feature_repository: Path,
 ) -> None:
-    before = list_changed_files(root=feature_repository).paths
+    before = list_changed_files(root=feature_repository).files
     point_origin_head_at(feature_repository, "develop")
 
-    after = list_changed_files(root=feature_repository).paths
+    after = list_changed_files(root=feature_repository).files
+    assert before is not None
+    assert after is not None
 
     assert list_relative_names(before, feature_repository) == ["a.py", "b.py"]
     assert list_relative_names(after, feature_repository) == ["a.py"]
