@@ -1,6 +1,6 @@
 import pytest
 
-from rulepack.hook.discovery import chains_commands
+from rulepack.hook.hook_files import chains_commands
 
 
 @pytest.mark.parametrize(

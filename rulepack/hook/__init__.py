@@ -1,10 +1,14 @@
+from .changes import (
+    SettingsChange,
+    SettingsPlan,
+    plan_install,
+    plan_uninstall,
+    write_settings_file,
+)
 from .doctor import DoctorCheck, diagnose_hooks
 from .events import HookEvent, HookResult
 from .harnesses import HARNESS_SETUPS, HarnessSetup
-from .install import InstallPlan, plan_install
 from .runner import run_hook_event
-from .settings_file import SettingsChange, write_settings_file
-from .uninstall import UninstallPlan, plan_uninstall
 
 __all__ = [
     "HARNESS_SETUPS",
@@ -12,9 +16,8 @@ __all__ = [
     "HarnessSetup",
     "HookEvent",
     "HookResult",
-    "InstallPlan",
     "SettingsChange",
-    "UninstallPlan",
+    "SettingsPlan",
     "diagnose_hooks",
     "plan_install",
     "plan_uninstall",

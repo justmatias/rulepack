@@ -3,7 +3,7 @@ import logging
 import sys
 import time
 from pathlib import Path
-from typing import Annotated, NoReturn
+from typing import Annotated
 
 import typer
 
@@ -13,8 +13,8 @@ from rulepack.hook import (
     HARNESS_SETUPS,
     HarnessSetup,
     HookEvent,
-    InstallPlan,
     SettingsChange,
+    SettingsPlan,
     diagnose_hooks,
     plan_install,
     plan_uninstall,
@@ -128,14 +128,6 @@ def select_setup(names: list[str] | None) -> HarnessSetup:
     return setups[names[0]]
 
 
-def fail_install(plan: InstallPlan, reason: str) -> NoReturn:
-    logger.error("rulepack: %s", reason)
-    logger.error("rulepack: %s was not changed.", plan.location)
-    if plan.manual_entry:
-        write_output(f"Add this to {plan.location} by hand:\n{plan.manual_entry}")
-    raise typer.Exit(1)
-
-
 def write_diff(change: SettingsChange) -> None:
     write_output(f"Would write {change.path}:\n")
     lines = difflib.unified_diff(
@@ -148,20 +140,48 @@ def write_diff(change: SettingsChange) -> None:
     write_output("".join(f"{line}\n" for line in lines))
 
 
-def apply_install_plan(*, plan: InstallPlan, dry_run: bool) -> None:
+def write_manual_entry(*, plan: SettingsPlan, location: str) -> None:
+    if plan.manual_entry:
+        write_output(f"Add this to {location} by hand:\n{plan.manual_entry}")
+
+
+def apply_plan(
+    *,
+    plan: SettingsPlan,
+    dry_run: bool,
+    done: str,
+    nothing: str,
+    unchanged: str,
+) -> None:
+    """Show the plan's messages, then write each change or show it on a dry run."""
+    for warning in plan.warnings:
+        logger.warning("rulepack: %s", warning)
+    for line in plan.notes:
+        write_output(f"{line}\n")
     if plan.error is not None:
-        fail_install(plan, plan.error)
-    if not plan.added:
-        write_output(f"Nothing to add to {plan.location}.\n")
+        logger.error("rulepack: %s", plan.error)
+        logger.error("rulepack: %s", unchanged)
+        write_manual_entry(plan=plan, location=plan.locations[0])
+        raise typer.Exit(1)
+    if not plan.changes:
+        write_output(f"Nothing to {nothing} {' or '.join(plan.locations)}.\n")
         return
-    if dry_run:
-        write_diff(plan)
-        return
-    try:
-        write_settings_file(path=plan.path, text=plan.after)
-    except OSError as error:
-        fail_install(plan, f"Cannot write {plan.location}: {error}")
-    write_output(f"Added {', '.join(plan.added)} to {plan.location}.\n")
+    failed = False
+    for change in plan.changes:
+        if dry_run:
+            write_diff(change)
+            continue
+        try:
+            write_settings_file(path=change.path, text=change.after)
+        except OSError as error:
+            logger.error("rulepack: Cannot write %s: %s", change.location, error)
+            logger.error("rulepack: %s was not changed.", change.location)
+            write_manual_entry(plan=plan, location=change.location)
+            failed = True
+            continue
+        write_output(done.format(", ".join(change.commands), change.location) + "\n")
+    if failed:
+        raise typer.Exit(1)
 
 
 @app.command("install")
@@ -176,11 +196,13 @@ def install(
     plan = plan_install(
         harness=setup, user_scope=user_scope, directory=Path.cwd(), home=Path.home()
     )
-    for warning in plan.warnings:
-        logger.warning("rulepack: %s", warning)
-    for line in plan.present:
-        write_output(f"{line}\n")
-    apply_install_plan(plan=plan, dry_run=dry_run)
+    apply_plan(
+        plan=plan,
+        dry_run=dry_run,
+        done="Added {} to {}.",
+        nothing="add to",
+        unchanged=f"{plan.locations[0]} was not changed.",
+    )
     write_output(f"Still to do for {setup.name}: {setup.manual_check}\n")
     write_output("Check the setup with `rulepack hook doctor`.\n")
 
@@ -197,29 +219,10 @@ def uninstall(
     plan = plan_uninstall(
         harness=setup, user_scope=user_scope, directory=Path.cwd(), home=Path.home()
     )
-    for warning in plan.warnings:
-        logger.warning("rulepack: %s", warning)
-    if plan.error is not None:
-        logger.error("rulepack: %s", plan.error)
-        logger.error("rulepack: No file was changed.")
-        raise typer.Exit(1)
-    for line in plan.kept:
-        write_output(f"{line}\n")
-    if not plan.changes:
-        write_output(f"Nothing to remove from {' or '.join(plan.locations)}.\n")
-        return
-    failed = False
-    for change in plan.changes:
-        if dry_run:
-            write_diff(change)
-            continue
-        try:
-            write_settings_file(path=change.path, text=change.after)
-        except OSError as error:
-            logger.error("rulepack: Cannot write %s: %s", change.location, error)
-            logger.error("rulepack: %s was not changed.", change.location)
-            failed = True
-            continue
-        write_output(f"Removed {', '.join(change.removed)} from {change.location}.\n")
-    if failed:
-        raise typer.Exit(1)
+    apply_plan(
+        plan=plan,
+        dry_run=dry_run,
+        done="Removed {} from {}.",
+        nothing="remove from",
+        unchanged="No file was changed.",
+    )

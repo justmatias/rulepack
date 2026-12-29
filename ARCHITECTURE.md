@@ -162,14 +162,14 @@ validation, previous-pin diffs and
    atomically under the lock. The adapter's `write` turns the lines into a
    `HookResult`, which holds the warnings, output and exit code the CLI prints.
 
-`rulepack hook install` plans its change in [install.py](rulepack/hook/install.py)
-from the same setups, and `rulepack hook uninstall` plans its removals in
-[uninstall.py](rulepack/hook/uninstall.py).
-[settings_file.py](rulepack/hook/settings_file.py) reads each scope's files, then
-renders and writes them without dropping what they hold.
+[hook_files.py](rulepack/hook/hook_files.py) reads each harness's project and
+user hook files into registrations and collects where each hook event is
+registered. From those files and the same setups,
+[changes.py](rulepack/hook/changes.py) plans what `rulepack hook install` adds
+and `rulepack hook uninstall` removes, then renders and writes them without
+dropping what they hold.
 
-`rulepack hook doctor` runs no hook. [Discovery](rulepack/hook/discovery.py)
-reads each harness's project and user hook files into registrations, and
+`rulepack hook doctor` runs no hook.
 [diagnose_hooks](rulepack/hook/doctor.py) checks them statically.
 
 ### Verification boundary

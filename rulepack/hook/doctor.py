@@ -10,13 +10,14 @@ from pydantic import Field
 from rulepack.config import ConfigError, find_user_rules, resolve_config
 from rulepack.utils import StrictModel, find_git_root
 
-from .discovery import (
+from .harnesses import HarnessSetup
+from .hook_files import (
     HookFile,
     HookRegistration,
+    collect_places,
     discover_hook_files,
     format_hook_location,
 )
-from .harnesses import HarnessSetup
 
 HOOKS_GUIDE = "https://rulepack.vercel.app/agent-hooks/"
 MATCH_ALL = {"", "*"}
@@ -116,28 +117,28 @@ def find_coverage_problems(
     *, harness: HarnessSetup, hook_files: list[HookFile], project: Path, home: Path
 ) -> Iterator[str]:
     """Rulepack events the harness's files register twice, or leave out."""
-    places: dict[str, list[tuple[str, str]]] = {event: [] for event in harness.events}
-    unreadable = False
-    for hook_file in hook_files:
-        if hook_file.harness.name != harness.name:
-            continue
-        unreadable = unreadable or hook_file.error is not None
-        location = format_hook_location(path=hook_file.path, project=project, home=home)
-        for registration in hook_file.registrations:
-            if registration.rulepack.event in places:
-                hook_set = registration.hook_set
-                words = (
-                    location,
-                    None if hook_set is None else f"set {hook_set!r}",
-                    registration.harness_event,
-                )
-                places[registration.rulepack.event].append((
-                    " ".join(word for word in words if word),
-                    registration.command,
-                ))
-    if not any(places.values()):
+    labelled: dict[str, list[tuple[str, str]]] = {}
+    for event, places in collect_places(
+        harness=harness, hook_files=hook_files, project=project, home=home
+    ).items():
+        labelled[event] = []
+        for location, registration in places:
+            hook_set = registration.hook_set
+            words = (
+                location,
+                None if hook_set is None else f"set {hook_set!r}",
+                registration.harness_event,
+            )
+            label = " ".join(word for word in words if word)
+            labelled[event].append((label, registration.command))
+    unreadable = any(
+        hook_file.error is not None
+        for hook_file in hook_files
+        if hook_file.harness.name == harness.name
+    )
+    if not any(labelled.values()):
         return
-    for event, found in places.items():
+    for event, found in labelled.items():
         # A file that cannot be read may be the one that registers the event.
         if not found and not unreadable:
             yield (

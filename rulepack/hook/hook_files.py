@@ -1,8 +1,9 @@
+import contextlib
 import re
 import shlex
 from pathlib import Path
 
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import BaseModel, Field, InstanceOf, TypeAdapter
 
 from rulepack.utils import StrictModel, format_relative_posix
 
@@ -92,33 +93,40 @@ class HookRegistration(StrictModel):
 class HookFile(StrictModel):
     harness: HarnessSetup = Field(description="Harness that reads this file.")
     path: Path = Field(description="Location of the hook file.")
+    text: str = Field(default="", description="File content, empty when missing.")
+    document: dict[str, object] = Field(
+        default_factory=dict, description="The parsed content."
+    )
     registrations: list[HookRegistration] = Field(
         default_factory=list, description="The rulepack hooks the file registers."
     )
-    error: str | None = Field(
+    error: InstanceOf[Exception] | None = Field(
         default=None, description="Why the file could not be read."
     )
 
 
-def parse_hook_document(content: bytes) -> dict[str, object]:
-    """The parsed hook file, empty when it holds only whitespace."""
-    return HOOK_FILE.validate_json(content) if content.strip() else {}
+def select_tables(
+    *, harness: HarnessSetup, document: dict[str, object]
+) -> dict[str, object]:
+    """The document's event tables, each under the key that holds it."""
+    if harness.named_sets:
+        return document
+    return {"hooks": document["hooks"]} if "hooks" in document else {}
 
 
 def list_registrations(
     *, harness: HarnessSetup, document: dict[str, object]
 ) -> list[HookRegistration]:
     """The rulepack hooks in a parsed hook file; raises ValueError on a bad shape."""
-    tables = document if harness.named_sets else {None: document.get("hooks", {})}
     return [
         HookRegistration(
             harness_event=event,
             matcher=entry.matcher,
             command=command,
-            hook_set=hook_set,
+            hook_set=key if harness.named_sets else None,
             rulepack=rulepack,
         )
-        for hook_set, table in tables.items()
+        for key, table in select_tables(harness=harness, document=document).items()
         for event, entries in EVENT_TABLE.validate_python(table).items()
         for entry in entries
         for command in entry.list_commands()
@@ -127,25 +135,35 @@ def list_registrations(
 
 
 def read_hook_file(*, harness: HarnessSetup, path: Path) -> HookFile:
-    """The rulepack registrations in one hook file, ignoring other commands."""
+    """One hook file, empty when missing, or the reason it is not safe to use."""
     try:
-        document = parse_hook_document(path.read_bytes())
-        registrations = list_registrations(harness=harness, document=document)
+        content = b""
+        with contextlib.suppress(FileNotFoundError):
+            content = path.read_bytes()
+        document = HOOK_FILE.validate_json(content) if content.strip() else {}
+        return HookFile(
+            harness=harness,
+            path=path,
+            text=content.decode("utf-8"),
+            document=document,
+            registrations=list_registrations(harness=harness, document=document),
+        )
     except (OSError, ValueError) as error:
-        return HookFile(harness=harness, path=path, error=str(error))
-    return HookFile(harness=harness, path=path, registrations=registrations)
+        return HookFile(harness=harness, path=path, error=error)
 
 
-def list_hook_paths(*, harness: HarnessSetup, project: Path, home: Path) -> list[Path]:
-    """The harness's hook paths, each file once under its first spelling."""
-    paths: dict[Path, Path] = {}
-    for path in (
-        *(project / name for name in harness.project_files),
-        *(home / name for name in harness.user_files),
-    ):
-        # A project that is the home directory reaches some files twice.
-        paths.setdefault(path.resolve(), path)
-    return list(paths.values())
+def split_scope_paths(
+    *, harness: HarnessSetup, user_scope: bool, project: Path, home: Path
+) -> tuple[list[Path], list[Path]]:
+    """The files of the chosen scope, then those only the other scope reaches."""
+    project_paths = [project / name for name in harness.project_files]
+    user_paths = [home / name for name in harness.user_files]
+    paths, others = (
+        (user_paths, project_paths) if user_scope else (project_paths, user_paths)
+    )
+    # A project that is the home directory reaches the same files in both scopes.
+    resolved = {path.resolve() for path in paths}
+    return paths, [path for path in others if path.resolve() not in resolved]
 
 
 def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
@@ -154,11 +172,37 @@ def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
     return f"~/{path.relative_to(home).as_posix()}"
 
 
+def collect_places(
+    *, harness: HarnessSetup, hook_files: list[HookFile], project: Path, home: Path
+) -> dict[str, list[tuple[str, HookRegistration]]]:
+    """Each hook event's (file location, registration) pairs in the harness's files."""
+    places: dict[str, list[tuple[str, HookRegistration]]] = {
+        event: [] for event in harness.events
+    }
+    for hook_file in hook_files:
+        if hook_file.harness.name != harness.name:
+            continue
+        location = format_hook_location(path=hook_file.path, project=project, home=home)
+        for registration in hook_file.registrations:
+            if registration.rulepack.event in places:
+                places[registration.rulepack.event].append((location, registration))
+    return places
+
+
 def discover_hook_files(*, project: Path, home: Path) -> list[HookFile]:
     """Every existing project and user hook file of each supported harness."""
-    return [
-        read_hook_file(harness=harness, path=path)
-        for harness in HARNESS_SETUPS
-        for path in list_hook_paths(harness=harness, project=project, home=home)
-        if path.is_file()
-    ]
+    hook_files: list[HookFile] = []
+    for harness in HARNESS_SETUPS:
+        paths, others = split_scope_paths(
+            harness=harness, user_scope=False, project=project, home=home
+        )
+        unique: dict[Path, Path] = {}
+        for path in (*paths, *others):
+            # Two names can reach one file, which is then read under the first.
+            unique.setdefault(path.resolve(), path)
+        hook_files.extend(
+            read_hook_file(harness=harness, path=path)
+            for path in unique.values()
+            if path.is_file()
+        )
+    return hook_files
