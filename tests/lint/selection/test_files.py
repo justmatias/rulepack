@@ -4,26 +4,30 @@ from typing import Any
 import pytest
 
 from rulepack.config import resolve_config
+from rulepack.core.errors import LintError
 from rulepack.core.models.lint import (
     EmptySelection,
     ExplicitFiles,
     ScanSelection,
     list_selected_files,
 )
-from rulepack.lint import LintError, select_scan
+from rulepack.core.ports import WorkspaceVcs
+from rulepack.lint import select_scan
 from rulepack.lint.selection.files import ExclusionPattern
 from tests.helpers import list_relative_names
 
 
 @pytest.mark.usefixtures("_change_nested_project")
 def test_each_mode_selects_only_its_files_when_the_project_is_nested(
+    *,
     nested_project: Path,
     scan_selection_case: tuple[dict[str, Any], type[ScanSelection], list[str]],
+    workspace_vcs: WorkspaceVcs,
 ) -> None:
     arguments, kind, expected = scan_selection_case
     config = resolve_config(start=nested_project)
 
-    selection = select_scan(config=config, **arguments)
+    selection = select_scan(config=config, vcs=workspace_vcs, **arguments)
 
     assert isinstance(selection, kind)
     files = list_selected_files(selection)
@@ -32,33 +36,37 @@ def test_each_mode_selects_only_its_files_when_the_project_is_nested(
 
 @pytest.mark.usefixtures("_leave_no_changed_file_to_scan")
 def test_changed_selection_is_empty_when_no_changed_file_is_left_to_scan(
-    nested_project: Path,
+    nested_project: Path, workspace_vcs: WorkspaceVcs
 ) -> None:
     config = resolve_config(start=nested_project)
 
-    selection = select_scan(config=config, changed=True, base_ref="HEAD")
+    selection = select_scan(
+        config=config, vcs=workspace_vcs, changed=True, base_ref="HEAD"
+    )
 
     assert selection == EmptySelection()
 
 
 def test_explicit_selection_works_when_the_project_has_no_git(
-    project_without_git: Path,
+    project_without_git: Path, workspace_vcs: WorkspaceVcs
 ) -> None:
     config = resolve_config(start=project_without_git)
     assert config.git_root is None
 
-    selection = select_scan(config=config, files=[project_without_git / "a.py"])
+    selection = select_scan(
+        config=config, vcs=workspace_vcs, files=[project_without_git / "a.py"]
+    )
 
     assert selection == ExplicitFiles(files=[(project_without_git / "a.py").resolve()])
 
 
 def test_changed_selection_fails_when_the_project_has_no_git(
-    project_without_git: Path,
+    project_without_git: Path, workspace_vcs: WorkspaceVcs
 ) -> None:
     config = resolve_config(start=project_without_git)
 
     with pytest.raises(LintError, match="needs a git repository"):
-        select_scan(config=config, changed=True)
+        select_scan(config=config, vcs=workspace_vcs, changed=True)
 
 
 def test_exclusion_strips_trailing_spaces_when_preceded_by_an_even_backslash_run() -> (

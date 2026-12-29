@@ -30,10 +30,9 @@ from rulepack.core.models.lint import (
     TextLintRun,
     judge_findings,
 )
+from rulepack.core.ports import SourceVcs, WorkspaceVcs
 from rulepack.engine import AstGrepScan, ToolNotFoundError
 from rulepack.rules import open_lint_sgconfig
-
-from .selection import read_changed_lines
 
 logger = logging.getLogger(__name__)
 
@@ -73,20 +72,22 @@ def narrow_selection(run: LintRun, applicable: set[Path] | None) -> ScanSelectio
 
 
 def keep_changed_lines(
-    run: FindingsLintRun, *, step: StepPassed | StepFailedFindings
+    *, run: FindingsLintRun, step: StepPassed | StepFailedFindings, vcs: WorkspaceVcs
 ) -> StepPassed | StepFailedFindings:
     """Drop the findings on unchanged lines, when the run has a base to compare."""
     base = run.changed_lines_base
     if base is None or isinstance(step, StepPassed):
         return step
     root = run.config.root
-    changed = read_changed_lines(
+    changed = vcs.read_changed_lines(
         root=root, files=step.list_finding_files(root=root), base=base
     )
     return judge_findings(changed.keep_touched(step.findings, root=root))
 
 
-def run_findings_step(run: FindingsLintRun, *, scan: AstGrepScan) -> FindingsLintResult:
+def run_findings_step(
+    *, run: FindingsLintRun, scan: AstGrepScan, vcs: WorkspaceVcs
+) -> FindingsLintResult:
     """Fail on an engine error or on any finding, at every severity."""
     result = scan.run_json()
     step: StepResult
@@ -98,7 +99,9 @@ def run_findings_step(run: FindingsLintRun, *, scan: AstGrepScan) -> FindingsLin
             if not findings and files == set():
                 step = StepSkipped(reason=NO_FILES_TO_SCAN)
             else:
-                step = keep_changed_lines(run, step=judge_findings(findings))
+                step = keep_changed_lines(
+                    run=run, step=judge_findings(findings), vcs=vcs
+                )
             selection = narrow_selection(run, files)
             return FindingsLintResult(step=step, selection=selection)
         case _ as unreachable:
@@ -132,7 +135,9 @@ def build_scan_target(
             assert_never(unreachable)
 
 
-def run_scan_step(run: LintRun, *, sgconfig: Path | None) -> LintScanResult:
+def run_scan_step(
+    *, run: LintRun, sgconfig: Path | None, vcs: WorkspaceVcs
+) -> LintScanResult:
     """Scan the run's selection with `sgconfig`; None means there are no checks."""
     selection = run.selection
     if isinstance(selection, EmptySelection):
@@ -148,20 +153,28 @@ def run_scan_step(run: LintRun, *, sgconfig: Path | None) -> LintScanResult:
             case TextLintRun():
                 return run_text_step(run, scan=scan)
             case FindingsLintRun():
-                return run_findings_step(run, scan=scan)
+                return run_findings_step(run=run, scan=scan, vcs=vcs)
             case _ as unreachable:
                 assert_never(unreachable)
 
 
-def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> LintScanResult:
+def run_lint_scan(
+    *,
+    run: LintRun,
+    workspace: WorkspaceVcs,
+    sources: SourceVcs,
+    user_rules: Path | None = None,
+) -> LintScanResult:
     """Open the merged ast-grep config for `run` and execute its scan step."""
-    merged = open_lint_sgconfig(config=run.config, user_rules=user_rules)
+    merged = open_lint_sgconfig(
+        config=run.config, sources=sources, user_rules=user_rules
+    )
     with merged as (sgconfig, selection):
         for check_id in sorted(selection.local_ids & selection.checks.keys()):
             logger.info("lint: the repo's check %s replaces the pack check", check_id)
         logger.info("lint: running scan")
         try:
-            return run_scan_step(run, sgconfig=sgconfig)
+            return run_scan_step(run=run, sgconfig=sgconfig, vcs=workspace)
         except ToolNotFoundError as error:
             logger.error("lint: scan: %s", error)
             step = StepFailedError(messages=[str(error)])

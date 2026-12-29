@@ -11,6 +11,7 @@ from rulepack.core.models.rules import (
     RuleDescription,
     RuleIdentity,
 )
+from rulepack.core.ports import SourceVcs
 from rulepack.core.shared import format_relative_posix
 from rulepack.engine import run_inspection
 
@@ -48,8 +49,10 @@ def settle_rule(
     return InactiveRule(**identity, reason=reason)
 
 
-def describe_rules(config: ResolvedConfig) -> list[RuleDescription]:
-    with open_lint_sgconfig(config=config) as (sgconfig, selection):
+def describe_rules(
+    config: ResolvedConfig, *, sources: SourceVcs
+) -> list[RuleDescription]:
+    with open_lint_sgconfig(config=config, sources=sources) as (sgconfig, selection):
         severities = (
             run_inspection(root=config.root, sgconfig=sgconfig, enable_all=False)
             if sgconfig

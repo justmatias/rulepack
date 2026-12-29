@@ -4,7 +4,12 @@ from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 
-from rulepack.config import ConfigError, find_user_rules, resolve_config
+from rulepack.config import (
+    ConfigError,
+    find_git_root,
+    find_user_rules,
+    resolve_config,
+)
 from rulepack.core.models.hook import (
     DoctorCheck,
     HarnessSetup,
@@ -14,7 +19,6 @@ from rulepack.core.models.hook import (
     HookRegistration,
     UnreadableHookFile,
 )
-from rulepack.utils import find_git_root
 
 from .hook_files import (
     collect_places,

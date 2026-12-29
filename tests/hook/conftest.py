@@ -13,6 +13,7 @@ from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.core.models.hook import SessionState
 from rulepack.core.models.lint import Finding
+from rulepack.core.ports import SourceVcs, WorkspaceVcs
 from rulepack.core.shared import apply_deadline, normalize_file_key
 from rulepack.hook.runner import HookRunner
 from rulepack.hook.state import (
@@ -155,14 +156,26 @@ def _remove_hook_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def post_edit_runner() -> HookRunner:
-    return HookRunner(event="post-edit", started=0.0)
+def post_edit_runner(workspace_vcs: WorkspaceVcs, source_vcs: SourceVcs) -> HookRunner:
+    return HookRunner(
+        event="post-edit",
+        started=0.0,
+        workspace=workspace_vcs,
+        sources=source_vcs,
+    )
 
 
 @pytest.fixture
-def frozen_hook_runner() -> HookRunner:
+def frozen_hook_runner(
+    workspace_vcs: WorkspaceVcs, source_vcs: SourceVcs
+) -> HookRunner:
     """A post-edit runner that starts later than any real monotonic reading."""
-    return HookRunner(event="post-edit", started=1e9)
+    return HookRunner(
+        event="post-edit",
+        started=1e9,
+        workspace=workspace_vcs,
+        sources=source_vcs,
+    )
 
 
 @pytest.fixture

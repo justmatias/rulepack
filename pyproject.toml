@@ -75,6 +75,7 @@ name = "Features cannot import cli"
 type = "forbidden"
 source_modules = [
     "rulepack.adapters.runtime",
+    "rulepack.adapters.vcs",
     "rulepack.config",
     "rulepack.core",
     "rulepack.engine",
@@ -84,7 +85,6 @@ source_modules = [
     "rulepack.packs",
     "rulepack.rules",
     "rulepack.sgconfig",
-    "rulepack.utils",
     "rulepack.verify",
 ]
 forbidden_modules = ["rulepack.cli", "typer", "rich"]
@@ -119,6 +119,37 @@ ignored_imports = [
 unmatched_ignored_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
+name = "Core ports can only depend on core.models and core.shared within rulepack"
+type = "forbidden"
+source_modules = ["rulepack.core.ports"]
+forbidden_modules = ["rulepack.*"]
+ignored_imports = [
+    "rulepack.core.ports.** -> rulepack.core.models.**",
+    "rulepack.core.ports.** -> rulepack.core.shared",
+]
+unmatched_ignored_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "VCS adapter can only depend on adapters.runtime and core within rulepack"
+type = "forbidden"
+source_modules = ["rulepack.adapters.vcs"]
+forbidden_modules = ["rulepack.*"]
+ignored_imports = [
+    "rulepack.adapters.vcs.** -> rulepack.adapters.runtime",
+    "rulepack.adapters.vcs.** -> rulepack.core.errors",
+    "rulepack.adapters.vcs.** -> rulepack.core.models.**",
+    "rulepack.adapters.vcs.** -> rulepack.core.ports",
+    "rulepack.adapters.vcs.** -> rulepack.core.shared",
+]
+unmatched_ignored_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Production code cannot import fake adapters"
+type = "forbidden"
+source_modules = ["rulepack"]
+forbidden_modules = ["rulepack.adapters.vcs.fake"]
+
+[[tool.importlinter.contracts]]
 name = "Runtime adapter can only depend on core within rulepack"
 type = "forbidden"
 source_modules = ["rulepack.adapters.runtime"]
@@ -142,17 +173,7 @@ ignored_imports = [
 unmatched_ignored_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
-name = "Utils sit at the bottom of the package"
-type = "forbidden"
-source_modules = ["rulepack.utils"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.utils.** -> rulepack.core.shared",
-]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
-name = "Config can only depend on core and utils within rulepack"
+name = "Config can only depend on core within rulepack"
 type = "forbidden"
 source_modules = ["rulepack.config"]
 forbidden_modules = ["rulepack.*"]
@@ -162,7 +183,6 @@ ignored_imports = [
     "rulepack.config.** -> rulepack.core.models.**",
     "rulepack.config -> rulepack.core.shared",
     "rulepack.config.** -> rulepack.core.shared",
-    "rulepack.config.** -> rulepack.utils",
 ]
 unmatched_ignored_imports_alerting = "error"
 
@@ -185,7 +205,7 @@ source_modules = ["rulepack.cli.commands.lint"]
 forbidden_modules = ["rulepack.hook"]
 
 [[tool.importlinter.contracts]]
-name = "Lint can only depend on adapters.runtime, core, engine, rules, and utils within rulepack"
+name = "Lint can only depend on adapters.runtime, core, engine, and rules within rulepack"
 type = "forbidden"
 source_modules = ["rulepack.lint"]
 forbidden_modules = ["rulepack.*"]
@@ -193,10 +213,10 @@ ignored_imports = [
     "rulepack.lint.** -> rulepack.adapters.runtime",
     "rulepack.lint.** -> rulepack.core.errors",
     "rulepack.lint.** -> rulepack.core.models.**",
+    "rulepack.lint.** -> rulepack.core.ports",
     "rulepack.lint.** -> rulepack.core.shared",
     "rulepack.lint.** -> rulepack.engine",
     "rulepack.lint.** -> rulepack.rules",
-    "rulepack.lint.** -> rulepack.utils",
 ]
 unmatched_ignored_imports_alerting = "error"
 
@@ -207,7 +227,7 @@ source_modules = ["rulepack.lint.selection"]
 forbidden_modules = ["rulepack.lint.scan"]
 
 [[tool.importlinter.contracts]]
-name = "Packs can only depend on adapters.runtime, config, core.models, core.shared, sgconfig, and utils within rulepack"
+name = "Packs can only depend on adapters.runtime, config, core.models, core.shared, and sgconfig within rulepack"
 type = "forbidden"
 source_modules = ["rulepack.packs"]
 forbidden_modules = ["rulepack.*"]
@@ -215,9 +235,9 @@ ignored_imports = [
     "rulepack.packs.** -> rulepack.adapters.runtime",
     "rulepack.packs.** -> rulepack.config",
     "rulepack.packs.** -> rulepack.core.models.**",
+    "rulepack.packs.** -> rulepack.core.ports",
     "rulepack.packs.** -> rulepack.core.shared",
     "rulepack.packs.** -> rulepack.sgconfig",
-    "rulepack.packs.** -> rulepack.utils",
 ]
 unmatched_ignored_imports_alerting = "error"
 
@@ -236,6 +256,7 @@ ignored_imports = [
     "rulepack.rules.** -> rulepack.adapters.runtime",
     "rulepack.rules.** -> rulepack.config",
     "rulepack.rules.** -> rulepack.core.models.**",
+    "rulepack.rules.** -> rulepack.core.ports",
     "rulepack.rules.** -> rulepack.core.shared",
     "rulepack.rules.** -> rulepack.engine",
     "rulepack.rules.** -> rulepack.packs",
@@ -248,6 +269,20 @@ name = "Core shared internals are private"
 type = "protected"
 protected_modules = ["rulepack.core.shared.**"]
 allowed_importers = ["rulepack.core.shared", "rulepack.core.shared.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Core ports internals are private"
+type = "protected"
+protected_modules = ["rulepack.core.ports.**"]
+allowed_importers = ["rulepack.core.ports", "rulepack.core.ports.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "VCS adapter internals are private"
+type = "protected"
+protected_modules = ["rulepack.adapters.vcs.**"]
+allowed_importers = ["rulepack.adapters.vcs", "rulepack.adapters.vcs.**"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
@@ -269,13 +304,6 @@ name = "Engine internals are private"
 type = "protected"
 protected_modules = ["rulepack.engine.**"]
 allowed_importers = ["rulepack.engine", "rulepack.engine.**"]
-as_packages = false
-
-[[tool.importlinter.contracts]]
-name = "Utils internals are private"
-type = "protected"
-protected_modules = ["rulepack.utils.**"]
-allowed_importers = ["rulepack.utils", "rulepack.utils.**"]
 as_packages = false
 
 [[tool.importlinter.contracts]]

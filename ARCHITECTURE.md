@@ -15,7 +15,8 @@
 | Project setup or agent feedback | [init](rulepack/init.py) or [hook](rulepack/hook/) |
 | Shared errors, models, path/text helpers and deadlines | [core](rulepack/core/) |
 | Process environment, runtime settings, atomic I/O, argv batching and timing | [adapters/runtime](rulepack/adapters/runtime/) |
-| Low-level Git helpers shared across packages | [utils](rulepack/utils/) |
+| What rulepack asks of version control | [core/ports](rulepack/core/ports/vcs.py) |
+| How Git is run and its output decoded | [adapters/vcs](rulepack/adapters/vcs/) |
 
 For a new command, add a module to [cli/commands](rulepack/cli/commands/) and
 register its typed handler or subapp in the [root app](rulepack/cli/application.py).
@@ -33,6 +34,11 @@ values and return domain results or raise domain errors. The
 core (`rulepack.core`), runtime adapters (`rulepack.adapters.runtime`), and
 `rulepack.sgconfig` cannot import `rulepack.cli`, `typer` or `rich`, directly
 or indirectly.
+
+Features reach Git through the [ports](rulepack/core/ports/vcs.py).
+[cli/wiring](rulepack/cli/wiring.py) builds the adapters behind them, and each
+command passes them down. Tests can pass the
+[fake adapters](rulepack/adapters/vcs/fake.py) instead.
 
 Import another package through its `__init__.py` exports. Dependencies run
 from CLI to features. For example, lint asks rules for a configuration, and the rules package loads packs. Each dependency
@@ -94,9 +100,10 @@ uv run rulepack lint --json rulepack/cli/application.py
    The command returns 0 for success, 1 for a failed step and 2 for errors
    such as invalid configuration.
 
-Lint's [selection](rulepack/lint/selection/) subpackage owns Git and the
-files a scan reads. Its [scan](rulepack/lint/scan.py) module runs ast-grep
-on that selection, and an import contract keeps the dependency one-way.
+Lint's [selection](rulepack/lint/selection/) subpackage owns the files a scan
+reads, and asks [WorkspaceVcs](rulepack/core/ports/vcs.py) which files changed.
+Its [scan](rulepack/lint/scan.py) module runs ast-grep on that selection, and
+an import contract keeps the dependency one-way.
 [Lint's models](rulepack/core/models/lint.py) hold the step results
 that the CLI and hooks read.
 
@@ -110,8 +117,8 @@ and runs the source's configured rule tests.
 [load_pack_checks](rulepack/packs/loading.py) groups selections by source. Local
 sources use their directories directly. For Git sources, the
 [lock](rulepack/packs/sources/lock.py) records the pinned commit for a configured
-source. [Fetch](rulepack/packs/sources/fetch.py) supplies that commit from the cache
-or fetches it on a miss. A cold cache never means choosing a newer revision.
+source. The [Git source adapter](rulepack/adapters/vcs/git/sources.py) supplies
+that commit from the cache or fetches it on a miss. A cold cache never means choosing a newer revision.
 The [catalog cache](rulepack/packs/catalog/cache.py) stores what was read from a
 locked commit; bump its `CATALOG_FORMAT` when loading changes. Path sources are
 read on every run.

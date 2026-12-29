@@ -6,18 +6,6 @@ from pathlib import Path
 from rulepack.core.shared import limit_timeout
 
 
-def find_git_root(start: Path) -> Path | None:
-    """Return the nearest ancestor directory containing `.git`, or None."""
-    return next(
-        (
-            directory
-            for directory in (start, *start.parents)
-            if (directory / ".git").exists()
-        ),
-        None,
-    )
-
-
 def run_git_process(
     *arguments: str,
     cwd: Path | None = None,

@@ -5,12 +5,13 @@ from unittest.mock import patch
 import pytest
 
 from rulepack.config import resolve_config
+from rulepack.core.ports import SourceVcs
 from rulepack.rules import describe_rules
 
 
 @pytest.mark.usefixtures("_write_local_check_with_pack_id")
 def test_config_resolves_pack_selection_once_when_project_replaces_pack_rule(
-    locked_consumer: Path, caplog: pytest.LogCaptureFixture
+    *, locked_consumer: Path, caplog: pytest.LogCaptureFixture, source_vcs: SourceVcs
 ) -> None:
     local_rule = (locked_consumer / "lint" / "rules" / "local.yml").resolve()
     lock_file = (locked_consumer / "rulepack.lock").resolve()
@@ -21,7 +22,9 @@ def test_config_resolves_pack_selection_once_when_project_replaces_pack_rule(
             Path, "read_text", autospec=True, side_effect=Path.read_text
         ) as read,
     ):
-        rules = describe_rules(resolve_config(start=locked_consumer))
+        rules = describe_rules(
+            resolve_config(start=locked_consumer), sources=source_vcs
+        )
 
     assert [(rule.id, rule.origin, rule.severity, rule.reason) for rule in rules] == [
         ("sample-error", "lint/rules/local.yml", "error", None),
@@ -35,8 +38,8 @@ def test_config_resolves_pack_selection_once_when_project_replaces_pack_rule(
 
 @pytest.mark.usefixtures("_write_local_check_outside_repository")
 def test_describe_rules_keeps_native_origin_when_rule_is_outside_repository(
-    locked_consumer: Path, outside_rule: Path
+    *, locked_consumer: Path, outside_rule: Path, source_vcs: SourceVcs
 ) -> None:
-    rules = describe_rules(resolve_config(start=locked_consumer))
+    rules = describe_rules(resolve_config(start=locked_consumer), sources=source_vcs)
 
     assert str(outside_rule) in [rule.origin for rule in rules]

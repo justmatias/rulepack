@@ -5,6 +5,7 @@ from typing import Self, assert_never
 from pydantic import Field
 from wcmatch import glob
 
+from rulepack.core.errors import LintError
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import (
     ChangedSelection,
@@ -13,10 +14,8 @@ from rulepack.core.models.lint import (
     FullScan,
     ScanSelection,
 )
+from rulepack.core.ports import WorkspaceVcs
 from rulepack.core.shared import StrictModel
-from rulepack.lint.models import LintError
-
-from .git import list_changed_files
 
 GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.CASE
 
@@ -97,9 +96,11 @@ def select_files(config: ResolvedConfig, paths: list[Path]) -> list[Path]:
     )
 
 
+# pylint: disable-next=too-many-arguments  # the ports are bundled in a later PR
 def select_scan(
     *,
     config: ResolvedConfig,
+    vcs: WorkspaceVcs,
     files: list[Path] | None = None,
     changed: bool = False,
     base_ref: str | None = None,
@@ -117,7 +118,7 @@ def select_scan(
         return FullScan()
     if config.git_root is None:
         raise LintError("--changed needs a git repository")
-    changes = list_changed_files(
+    changes = vcs.list_changed_files(
         root=config.root, base_ref=base_ref, uncommitted=uncommitted
     )
     match changes:

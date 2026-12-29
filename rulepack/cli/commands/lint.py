@@ -7,6 +7,7 @@ import typer
 from rulepack.adapters.runtime import measure_phase
 from rulepack.cli.output import write_output, write_to_stream
 from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
+from rulepack.cli.wiring import build_source_vcs, build_workspace_vcs
 from rulepack.config import find_user_rules, resolve_config
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import (
@@ -20,8 +21,9 @@ from rulepack.core.models.lint import (
     find_diff_base,
     list_findings,
 )
+from rulepack.core.ports import DEFAULT_BASE_REFS
 from rulepack.core.shared import collapse_text
-from rulepack.lint import DEFAULT_BASE_REFS, run_lint_scan, select_scan
+from rulepack.lint import run_lint_scan, select_scan
 
 Changed = Annotated[
     bool,
@@ -117,16 +119,23 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
         )
     with measure_phase("config"):
         config = resolve_config()
+    workspace = build_workspace_vcs()
     run = build_lint_run(
         config=config,
         selection=select_scan(
-            config=config, files=files, changed=changed, base_ref=base_ref
+            config=config,
+            vcs=workspace,
+            files=files,
+            changed=changed,
+            base_ref=base_ref,
         ),
         json_output=json_output,
         changed_lines_only=changed_lines_only,
     )
     user_rules = find_user_rules() if personal_rules else None
-    result = run_lint_scan(run, user_rules=user_rules)
+    result = run_lint_scan(
+        run=run, workspace=workspace, sources=build_source_vcs(), user_rules=user_rules
+    )
     match result:
         case TextLintResult(report=report):
             if report:

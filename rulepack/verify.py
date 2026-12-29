@@ -2,6 +2,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import assert_never
 
+from rulepack.core.errors import LintError
 from rulepack.core.models.config import PackReference, ResolvedConfig
 from rulepack.core.models.lint import (
     EngineError,
@@ -12,7 +13,6 @@ from rulepack.core.models.lint import (
 from rulepack.core.models.packs import ALL_PACKS
 from rulepack.core.models.rules import RuleTestDocument
 from rulepack.engine import run_rule_tests
-from rulepack.lint import LintError
 from rulepack.packs import (
     load_source_catalog,
     load_source_checks_root,
