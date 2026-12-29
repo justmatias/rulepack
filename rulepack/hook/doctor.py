@@ -14,7 +14,9 @@ from .events import HookEvent
 from .harnesses import HarnessSetup
 from .hook_files import (
     HookFile,
+    HookFileRead,
     HookRegistration,
+    UnreadableHookFile,
     collect_places,
     discover_hook_files,
     format_hook_location,
@@ -118,7 +120,7 @@ def format_duplicate_places(places: list[tuple[str, str]]) -> str:
 
 
 def find_coverage_problems(
-    *, harness: HarnessSetup, hook_files: list[HookFile], project: Path, home: Path
+    *, harness: HarnessSetup, hook_files: list[HookFileRead], project: Path, home: Path
 ) -> Iterator[str]:
     """Rulepack events the harness's files register twice, or leave out."""
     labelled: dict[HookEvent, list[tuple[str, str]]] = {}
@@ -136,7 +138,7 @@ def find_coverage_problems(
             label = " ".join(word for word in words if word)
             labelled[event].append((label, registration.command))
     unreadable = any(
-        hook_file.error is not None
+        isinstance(hook_file, UnreadableHookFile)
         for hook_file in hook_files
         if hook_file.harness.name == harness.name
     )
@@ -158,11 +160,11 @@ def find_coverage_problems(
 
 
 def diagnose_hook_file(
-    *, hook_file: HookFile, project: Path, home: Path
+    *, hook_file: HookFileRead, project: Path, home: Path
 ) -> Iterator[DoctorCheck]:
     harness = hook_file.harness
     location = format_hook_location(path=hook_file.path, project=project, home=home)
-    if hook_file.error is not None:
+    if isinstance(hook_file, UnreadableHookFile):
         yield DoctorCheck(
             status="fail",
             subject=f"{harness.name} {location}",
@@ -196,7 +198,7 @@ def diagnose_hooks(*, directory: Path, home: Path) -> list[DoctorCheck]:
     harnesses = {
         hook_file.harness.name: hook_file.harness
         for hook_file in hook_files
-        if hook_file.registrations
+        if isinstance(hook_file, HookFile) and hook_file.registrations
     }
     if not harnesses:
         checks.append(
