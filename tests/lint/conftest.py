@@ -8,10 +8,10 @@ from rulepack.adapters.engine.fake import (
     FakePreparedScanner,
     FakeRuleEngine,
 )
-from rulepack.config import resolve_config
 from rulepack.core.models.lint import Finding, FindingsLintRun, JsonScanResult
 from rulepack.core.ports import RuleEngine
 from tests.conftest import FindingFactory
+from tests.helpers import PROJECT_STORE
 
 from .helpers import BuildJsonEngine
 
@@ -42,4 +42,4 @@ def build_json_engine(
 @pytest.fixture
 def findings_run(lint_sandbox: Path) -> FindingsLintRun:
     """A full findings scan of the sandbox."""
-    return FindingsLintRun(config=resolve_config(start=lint_sandbox))
+    return FindingsLintRun(config=PROJECT_STORE.resolve_config(start=lint_sandbox))

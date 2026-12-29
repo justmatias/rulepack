@@ -4,23 +4,22 @@ from pathlib import Path
 import pytest
 
 from rulepack.adapters.runtime import measure_phase
-from rulepack.config import resolve_config
 from rulepack.core.models.rules import RuleDescription, RuleSelection
-from rulepack.core.ports import PreparedScanner, RuleEngine, SourceVcs
+from rulepack.core.packs import load_pack_checks
+from rulepack.core.ports import PackPorts, PreparedScanner, RuleEngine
 from rulepack.core.rules import describe_rules, open_lint_scanner
-from rulepack.packs import load_pack_checks
-from tests.helpers import write_source
+from tests.helpers import PROJECT_STORE, write_source
 
 from .helpers import DescribeProject, OpenScanner
 
 
 @pytest.fixture
-def describe_project(source_vcs: SourceVcs, rule_engine: RuleEngine) -> DescribeProject:
+def describe_project(pack_ports: PackPorts, rule_engine: RuleEngine) -> DescribeProject:
     """Load a project's packs and describe its rules, as `config --rules` does."""
 
     def describe(project: Path) -> list[RuleDescription]:
-        config = resolve_config(start=project)
-        checks = load_pack_checks(config=config, sources=source_vcs, engine=rule_engine)
+        config = PROJECT_STORE.resolve_config(start=project)
+        checks = load_pack_checks(config=config, ports=pack_ports)
         return describe_rules(
             config=config,
             checks=checks,
@@ -32,7 +31,7 @@ def describe_project(source_vcs: SourceVcs, rule_engine: RuleEngine) -> Describe
 
 
 @pytest.fixture
-def open_scanner(source_vcs: SourceVcs, rule_engine: RuleEngine) -> OpenScanner:
+def open_scanner(pack_ports: PackPorts, rule_engine: RuleEngine) -> OpenScanner:
     """Load a project's packs and open its scanner, as lint does."""
 
     def open_project(
@@ -40,12 +39,10 @@ def open_scanner(source_vcs: SourceVcs, rule_engine: RuleEngine) -> OpenScanner:
     ) -> contextlib.AbstractContextManager[
         tuple[PreparedScanner | None, RuleSelection]
     ]:
-        config = resolve_config(start=project)
+        config = PROJECT_STORE.resolve_config(start=project)
         return open_lint_scanner(
             config=config,
-            checks=load_pack_checks(
-                config=config, sources=source_vcs, engine=rule_engine
-            ),
+            checks=load_pack_checks(config=config, ports=pack_ports),
             user_rules=user_rules,
             engine=rule_engine,
             observe_phase=measure_phase,

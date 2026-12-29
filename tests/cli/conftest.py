@@ -227,7 +227,7 @@ def _deny_config_read(
     config_permission_error: PermissionError, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "rulepack.cli.commands.config.resolve_config",
+        "rulepack.adapters.storage.FilesystemProjectStore.resolve_config",
         Mock(side_effect=config_permission_error),
     )
 
@@ -235,7 +235,7 @@ def _deny_config_read(
 @pytest.fixture
 def _raise_key_error_from_config(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        "rulepack.cli.commands.config.resolve_config",
+        "rulepack.adapters.storage.FilesystemProjectStore.resolve_config",
         Mock(side_effect=KeyError("unexpected-bug")),
     )
 

@@ -5,18 +5,19 @@
 | If you want to change… | Start here |
 | --- | --- |
 | A command, flag or how results print | [cli](rulepack/cli/) |
-| Project discovery, TOML settings or path resolution | [config](rulepack/config/) |
-| Which packs a project selects and which commits supply them | [packs](rulepack/packs/) |
+| Project discovery, TOML settings, path resolution, `init` scaffolding, the lock and pack manifest files and the catalog cache | [adapters/storage](rulepack/adapters/storage/) |
+| Which packs a project selects and which commits supply them | [core/packs](rulepack/core/packs/) |
 | Which checks ast-grep sees after combining sources | [core/rules](rulepack/core/rules/) |
 | How ast-grep YAML and rule documents are read, and how `sgconfig.yml` is read and opened for ast-grep | [adapters/engine](rulepack/adapters/engine/) |
 | Which files to scan and whether findings fail lint | [lint](rulepack/lint/) |
 | How to run ast-grep or decode its output | [adapters/engine](rulepack/adapters/engine/) |
-| How to validate a pack source | [verify](rulepack/verify.py) |
-| Project setup or agent feedback | [init](rulepack/init.py) or [hook](rulepack/hook/) |
+| How to validate a pack source | [core/verify](rulepack/core/verify.py) |
+| Agent feedback | [hook](rulepack/hook/) |
 | Shared errors, models, path/text helpers and deadlines | [core](rulepack/core/) |
 | Process environment, runtime settings, atomic I/O, argv batching and timing | [adapters/runtime](rulepack/adapters/runtime/) |
 | What rulepack asks of version control | [core/ports](rulepack/core/ports/vcs.py) |
 | What rulepack asks of the rule engine | [core/ports](rulepack/core/ports/engine.py) |
+| What rulepack asks of the file system | [core/ports](rulepack/core/ports/storage.py) |
 | How Git is run and its output decoded | [adapters/vcs](rulepack/adapters/vcs/) |
 | Which adapter backs a port | [injections](rulepack/injections/) |
 
@@ -33,24 +34,26 @@ Typer contexts, Typer exit exceptions, Rich renderables and console writes
 belong to the CLI layer. Feature APIs accept ordinary Python or Pydantic
 values and return domain results or raise domain errors. The
 [import-linter contracts](pyproject.toml#L74) keep it that way: features,
-core (`rulepack.core`), and the runtime and engine adapters
-(`rulepack.adapters.runtime`, `rulepack.adapters.engine`) cannot import `rulepack.cli`, `typer` or `rich`, directly
+core (`rulepack.core`), and the non-CLI adapters
+(`rulepack.adapters`) cannot import `rulepack.cli`, `typer` or `rich`, directly
 or indirectly.
 
-Features reach Git and ast-grep through the [ports](rulepack/core/ports/).
+Features reach Git, ast-grep and project files through the [ports](rulepack/core/ports/).
 [injections](rulepack/injections/) assembles the program: it registers the
 adapters behind the ports in a dishka container, one provider module per kind of
 adapter. A CLI command that needs a port builds one container, gets the port from
 it and passes it down, so features and core never see the container. Import
-contracts let only `injections` import the Git and engine adapters, only `cli`
+contracts let only `injections` import the Git, engine and storage adapters, only `cli`
 import `injections`, and only `injections` import dishka. Tests can pass the
-[fake Git adapters](rulepack/adapters/vcs/fake.py) or the
-[fake engine](rulepack/adapters/engine/fake.py) instead.
+[fake Git adapters](rulepack/adapters/vcs/fake.py), the
+[fake engine](rulepack/adapters/engine/fake.py) or the
+[fake stores](rulepack/adapters/storage/fake.py) instead.
 
 Import another package through its `__init__.py` exports. Dependencies run
 from CLI to features. For example, lint loads the selected packs and asks
-core/rules for a scanner. Each dependency points one way. Config stays
-independent of features and the engine. The
+core/rules for a scanner. Each dependency points one way. The
+[storage adapter](rulepack/adapters/storage/) reads checks only through the
+engine port. The
 [engine adapter](rulepack/adapters/engine/) can depend only on
 [adapters/runtime](rulepack/adapters/runtime/) and [core](rulepack/core/) within
 Rulepack. [core/rules](rulepack/core/rules/) reaches it only through the port and
@@ -79,7 +82,7 @@ uv run rulepack lint --json rulepack/cli/application.py
 ```
 
 1. [The lint command](rulepack/cli/commands/lint.py) parses the flags, calls
-   [resolve_config](rulepack/config/resolve.py) and builds a `LintRun` with
+   [resolve_config](rulepack/adapters/storage/project.py) and builds a `LintRun` with
    [select_scan](rulepack/lint/selection/files.py), which keeps requested paths
    that exist and are not excluded. An empty selection skips the scan. Omitting
    file selection entirely requests a full scan.
@@ -114,35 +117,36 @@ an import contract keeps the dependency one-way.
 [Lint's models](rulepack/core/models/lint.py) hold the step results
 that the CLI and hooks read.
 
-[Pack validation](rulepack/verify.py) reads the local manifest directly,
+[Pack validation](rulepack/core/verify.py) reads the local manifest through the store,
 checks that exported checks have examples in the rule test documents that
 [read_source_rule_tests](rulepack/adapters/engine/ast_grep/discovery.py) reads from inside the source,
 and runs the source's configured rule tests.
 
 ## How packs reach the scan
 
-[load_pack_checks](rulepack/packs/loading.py) groups selections by source. Local
+[load_pack_checks](rulepack/core/packs/loading.py) groups selections by source. Local
 sources use their directories directly. For Git sources, the
-[lock](rulepack/packs/sources/lock.py) records the pinned commit for a configured
+[lock](rulepack/adapters/storage/project.py) records the pinned commit for a configured
 source. The [Git source adapter](rulepack/adapters/vcs/git/sources.py) supplies
 that commit from the cache or fetches it on a miss. A cold cache never means choosing a newer revision.
-The [catalog cache](rulepack/packs/catalog/cache.py) stores what was read from a
+The [catalog cache](rulepack/adapters/storage/catalog.py) stores what was read from a
 locked commit; bump its `CATALOG_FORMAT` when loading changes. Path sources are
 read on every run.
-[Lock and upgrade](rulepack/packs/locking.py) both fetch and validate proposed
+[Lock and upgrade](rulepack/core/packs/locking.py) both fetch and validate proposed
 pins before writing. Upgrades pick newer version tags first, then update
 `.rulepack.toml` and `rulepack.lock` once validation passes.
 
-Once a source is available, the packs package reads its catalog and builds the selected
+Once a source is available, core/packs reads its catalog through the store and builds the selected
 packs. Keep validation in [`SourceCatalog.build_packs`](rulepack/core/models/packs.py) so normal loading, proposed-lock
 validation, previous-pin diffs and
-[source checks](rulepack/verify.py) enforce the same rules.
+[source checks](rulepack/core/verify.py) enforce the same rules.
 
 ## Follow an init run
 
 1. [The init command](rulepack/cli/commands/init.py) picks the Git root, or the
    current directory outside Git, and calls
-   [init_project](rulepack/init.py).
+   [init_project](rulepack/adapters/storage/project.py) on the
+   [ProjectStore port](rulepack/core/ports/storage.py).
 2. When a `.rulepack.toml` already applies there, `init_project` writes
    nothing. Otherwise it writes the config and, with `--local-checks`, a
    placeholder in `lint/rules/`, skipping files that exist.
@@ -209,7 +213,8 @@ Test files under `tests/` use the `test_*.py` naming convention, and the
 rejects `*_test.py` files outside `tests/fixtures/`. Put each rule's edge
 cases in its owning package (for
 example, verdicts in [tests/lint](tests/lint/) and pack catalog or lock checks
-in [tests/packs](tests/packs/)). Keep CLI tests in [tests/cli](tests/cli/) for
+in [tests/core/packs](tests/core/packs/)), and file format cases in
+[tests/adapters/storage](tests/adapters/storage/). Keep CLI tests in [tests/cli](tests/cli/) for
 command arguments, output, exit codes and a few end-to-end flows, and put
 installed behavior in [tests/wheel](tests/wheel/). `run_rulepack` and `scan`
 live in [tests/cli/conftest.py](tests/cli/conftest.py), so those CLI helpers

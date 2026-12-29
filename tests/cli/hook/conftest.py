@@ -12,10 +12,8 @@ import pytest
 
 from rulepack.core.models.packs import Lock
 from rulepack.hook.state import SESSION_LOCK_NAME, locate_state_directory
-from rulepack.packs import read_lock
-from rulepack.packs.sources import write_lock
 from tests.cli.helpers import RunCommand
-from tests.helpers import run_git, write_user_rule
+from tests.helpers import PROJECT_STORE, run_git, write_user_rule
 
 from .helpers import (
     BROKEN_CLAUDE_HOOKS,
@@ -138,9 +136,9 @@ def _lock_to_escaping_symlink_commit(
     lock_file: Path,
     escaping_symlink_commit: str,
 ) -> None:
-    lock = read_lock(lock_file)
+    lock = PROJECT_STORE.read_lock(lock_file)
     entry = lock.sources["team"].model_copy(update={"commit": escaping_symlink_commit})
-    write_lock(lock_file, Lock(sources={"team": entry}))
+    PROJECT_STORE.write_lock(lock_file, Lock(sources={"team": entry}))
 
 
 @pytest.fixture

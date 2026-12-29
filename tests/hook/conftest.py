@@ -13,7 +13,7 @@ from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.core.models.hook import SessionState
 from rulepack.core.models.lint import Finding
-from rulepack.core.ports import RuleEngine, SourceVcs, WorkspaceVcs
+from rulepack.core.ports import PackPorts, RuleEngine, WorkspaceVcs
 from rulepack.core.shared import apply_deadline, normalize_file_key
 from rulepack.hook.runner import HookRunner
 from rulepack.hook.state import (
@@ -24,6 +24,7 @@ from rulepack.hook.state import (
     reconcile_session_state,
 )
 from tests.conftest import FindingFactory
+from tests.helpers import PROJECT_STORE
 
 from .helpers import LAYOUT_CASES, LayoutCase
 
@@ -68,6 +69,7 @@ def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
                 normalize_file_key(finding.file, root=tmp_path) for finding in findings
             },
             min_severity="hint",
+            projects=PROJECT_STORE,
         )
         state = result.finalize(omitted or [])
         return result
@@ -157,27 +159,27 @@ def _remove_hook_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def post_edit_runner(
-    *, workspace_vcs: WorkspaceVcs, source_vcs: SourceVcs, rule_engine: RuleEngine
+    *, workspace_vcs: WorkspaceVcs, pack_ports: PackPorts, rule_engine: RuleEngine
 ) -> HookRunner:
     return HookRunner(
         event="post-edit",
         started=0.0,
         workspace=workspace_vcs,
-        sources=source_vcs,
+        packs=pack_ports,
         engine=rule_engine,
     )
 
 
 @pytest.fixture
 def frozen_hook_runner(
-    *, workspace_vcs: WorkspaceVcs, source_vcs: SourceVcs, rule_engine: RuleEngine
+    *, workspace_vcs: WorkspaceVcs, pack_ports: PackPorts, rule_engine: RuleEngine
 ) -> HookRunner:
     """A post-edit runner that starts later than any real monotonic reading."""
     return HookRunner(
         event="post-edit",
         started=1e9,
         workspace=workspace_vcs,
-        sources=source_vcs,
+        packs=pack_ports,
         engine=rule_engine,
     )
 

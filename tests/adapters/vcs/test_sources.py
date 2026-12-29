@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.adapters.vcs import GitSourceAdapter
-from rulepack.config import ConfigError
+from rulepack.core.errors import ConfigError
 from rulepack.core.ports import SourceVcs
 from rulepack.core.shared import apply_deadline
 from tests.helpers import read_head_commit, run_git

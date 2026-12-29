@@ -5,13 +5,6 @@ from pathlib import Path
 from typing import assert_never
 
 from rulepack.adapters.runtime import measure_phase
-from rulepack.config import (
-    Severity,
-    find_git_root,
-    find_user_rules,
-    locate_project,
-    resolve_config,
-)
 from rulepack.core.errors import OPERATIONAL_ERRORS, DeadlineExceededError, LintError
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.hook import (
@@ -36,8 +29,9 @@ from rulepack.core.models.lint import (
     judge_findings,
     list_selected_files,
 )
-from rulepack.core.ports import RuleEngine, SourceVcs, WorkspaceVcs
+from rulepack.core.ports import PackPorts, ProjectStore, RuleEngine, WorkspaceVcs
 from rulepack.core.shared import (
+    Severity,
     apply_deadline,
     format_relative_posix,
     normalize_file_key,
@@ -61,30 +55,32 @@ HOOK_TIMEOUT = 10.0
 HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, ValueError)
 
 
-def resolve_hook_config(start: Path) -> ResolvedConfig | None:
+def resolve_hook_config(
+    start: Path, *, projects: ProjectStore
+) -> ResolvedConfig | None:
     with measure_phase("config"):
-        config = resolve_config(start=start)
-    if config.file or find_user_rules():
+        config = projects.resolve_config(start=start)
+    if config.file or projects.find_user_rules():
         return config
     return None
 
 
 def group_paths_by_project(
-    directory: Path, paths: list[Path]
+    *, directory: Path, paths: list[Path], projects: ProjectStore
 ) -> dict[Path, list[Path]]:
     """The edited paths inside the workspace, keyed by their project root."""
-    workspace = find_git_root(directory) or directory
-    projects: dict[Path, list[Path]] = {}
-    user_rules = find_user_rules()
+    workspace = projects.locate(directory).git_root or directory
+    grouped: dict[Path, list[Path]] = {}
+    user_rules = projects.find_user_rules()
     for path in paths:
         if not path.is_relative_to(workspace):
             continue
-        project = locate_project(path.parent)
+        project = projects.locate(path.parent)
         if project.git_root is None:
-            project = locate_project(directory)
+            project = projects.locate(directory)
         if project.config_file or user_rules:
-            projects.setdefault(project.root, []).append(path)
-    return projects
+            grouped.setdefault(project.root, []).append(path)
+    return grouped
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -98,7 +94,7 @@ class HookRunner:
     started: float
     event: HookEvent
     workspace: WorkspaceVcs
-    sources: SourceVcs
+    packs: PackPorts
     engine: RuleEngine
     min_severity: Severity | None = None
 
@@ -117,7 +113,7 @@ class HookRunner:
 
     def report(self, pending: list[ProjectScan]) -> list[str]:
         command = "rulepack lint --json"
-        if find_user_rules():
+        if self.packs.projects.find_user_rules():
             command += " --personal-rules"
         if self.event == "stop":
             command += " --changed"
@@ -132,7 +128,7 @@ class HookRunner:
             deadline=self.started + HOOK_TIMEOUT,
             formatter=formatter,
         )
-        return reporter.report(pending)
+        return reporter.report(pending, projects=self.packs.projects)
 
     def _scan_files(
         self,
@@ -151,6 +147,7 @@ class HookRunner:
                 select_scan(
                     config=config,
                     vcs=self.workspace,
+                    projects=self.packs.projects,
                     changed=True,
                     uncommitted=True,
                 )
@@ -163,9 +160,9 @@ class HookRunner:
             result = run_lint_scan(
                 run=run,
                 workspace=self.workspace,
-                sources=self.sources,
+                packs=self.packs,
                 engine=self.engine,
-                user_rules=find_user_rules(),
+                user_rules=self.packs.projects.find_user_rules(),
             )
             scan = result.step
             scanned_files = {
@@ -209,7 +206,7 @@ class HookRunner:
         session: str,
     ) -> ProjectScan:
         """The changed files' findings not yet reported in this session."""
-        config = resolve_hook_config(directory)
+        config = resolve_hook_config(directory, projects=self.packs.projects)
         if config is None or (config.git_root is None and config.file is None):
             return ProjectScan(scan=StepPassed())
         return self._scan_files(
@@ -223,15 +220,20 @@ class HookRunner:
         payload: PostEditInput,
     ) -> Iterator[ProjectScan]:
         directory = payload.directory
-        projects = group_paths_by_project(directory, payload.paths)
-        for root, paths in sorted(projects.items()):
-            config = resolve_hook_config(root)
-            if not config or not (files := select_files(config, paths)):
+        projects = self.packs.projects
+        grouped = group_paths_by_project(
+            directory=directory, paths=payload.paths, projects=projects
+        )
+        for root, paths in sorted(grouped.items()):
+            config = resolve_hook_config(root, projects=projects)
+            if not config or not (
+                files := select_files(config=config, paths=paths, projects=projects)
+            ):
                 continue
             label = ""
-            if len(projects) > 1:
+            if len(grouped) > 1:
                 label = format_relative_posix(
-                    path=root, root=find_git_root(directory) or directory
+                    path=root, root=projects.locate(directory).git_root or directory
                 )
             yield self._scan_files(
                 config=config,
@@ -249,7 +251,7 @@ def run_hook_event(
     min_severity: Severity | None,
     started: float,
     workspace: WorkspaceVcs,
-    sources: SourceVcs,
+    packs: PackPorts,
     engine: RuleEngine,
 ) -> HookResult:
     """Scan for one hook call, keeping finished scans when a later one fails."""
@@ -258,7 +260,7 @@ def run_hook_event(
         min_severity=min_severity,
         event=event,
         workspace=workspace,
-        sources=sources,
+        packs=packs,
         engine=engine,
     )
     warnings: list[str] = []

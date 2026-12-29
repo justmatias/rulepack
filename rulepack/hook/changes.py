@@ -5,7 +5,6 @@ from pathlib import Path
 from pydantic import TypeAdapter, ValidationError
 
 from rulepack.adapters.runtime import write_text_atomically
-from rulepack.config import find_git_root
 from rulepack.core.models.hook import (
     BlockedPlan,
     FlatHandler,
@@ -18,6 +17,7 @@ from rulepack.core.models.hook import (
     SettingsPlan,
     UnreadableHookFile,
 )
+from rulepack.core.ports import ProjectStore
 from rulepack.core.shared import describe_validation_error
 
 from .hook_files import (
@@ -136,10 +136,15 @@ def plan_addition(
 
 
 def plan_install(
-    *, harness: HarnessSetup, user_scope: bool, directory: Path, home: Path
+    *,
+    harness: HarnessSetup,
+    user_scope: bool,
+    directory: Path,
+    home: Path,
+    projects: ProjectStore,
 ) -> SettingsPlan | BlockedPlan:
     """What installing would change in the project's or the user's settings."""
-    project = find_git_root(directory) or directory
+    project = projects.locate(directory).git_root or directory
     chosen, other = read_scopes(
         harness=harness, user_scope=user_scope, project=project, home=home
     )
@@ -174,13 +179,12 @@ def plan_install(
             error="\n".join(errors),
             manual_entry=manual_entry,
         )
-    readable = [hook_file for hook_file in chosen if isinstance(hook_file, HookFile)]
     return SettingsPlan(
         locations=[location],
         changes=[
             plan_addition(
                 harness=harness,
-                hook_file=readable[0],
+                hook_file=next(file for file in chosen if isinstance(file, HookFile)),
                 location=location,
                 events=missing,
             )
@@ -324,10 +328,15 @@ def describe_remaining(
 
 
 def plan_uninstall(
-    *, harness: HarnessSetup, user_scope: bool, directory: Path, home: Path
+    *,
+    harness: HarnessSetup,
+    user_scope: bool,
+    directory: Path,
+    home: Path,
+    projects: ProjectStore,
 ) -> SettingsPlan | BlockedPlan:
     """What uninstalling would change in the project's or the user's settings."""
-    project = find_git_root(directory) or directory
+    project = projects.locate(directory).git_root or directory
     chosen, other = read_scopes(
         harness=harness, user_scope=user_scope, project=project, home=home
     )

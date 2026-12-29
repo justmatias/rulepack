@@ -10,7 +10,6 @@ from rulepack.adapters.engine.fake import (
     FakePreparedScanner,
     FakeRuleEngine,
 )
-from rulepack.config import resolve_config
 from rulepack.core.models.lint import (
     EmptySelection,
     EngineError,
@@ -26,8 +25,9 @@ from rulepack.core.models.lint import (
     TextLintRun,
     TextScanResult,
 )
-from rulepack.core.ports import RuleEngine, SourceVcs, WorkspaceVcs
+from rulepack.core.ports import PackPorts, RuleEngine, WorkspaceVcs
 from rulepack.lint import run_lint_scan
+from tests.helpers import PROJECT_STORE
 
 from .helpers import BuildJsonEngine
 
@@ -37,13 +37,13 @@ def test_lint_reports_a_failed_scan_when_ast_grep_is_missing(
     *,
     lint_sandbox: Path,
     workspace_vcs: WorkspaceVcs,
-    source_vcs: SourceVcs,
+    pack_ports: PackPorts,
     rule_engine: RuleEngine,
 ) -> None:
     result = run_lint_scan(
-        run=TextLintRun(config=resolve_config(start=lint_sandbox)),
+        run=TextLintRun(config=PROJECT_STORE.resolve_config(start=lint_sandbox)),
         workspace=workspace_vcs,
-        sources=source_vcs,
+        packs=pack_ports,
         engine=rule_engine,
     ).step
 
@@ -56,7 +56,7 @@ def test_scan_passes_when_it_found_nothing(
     findings_run: FindingsLintRun,
     build_json_engine: BuildJsonEngine,
     workspace_vcs: WorkspaceVcs,
-    source_vcs: SourceVcs,
+    pack_ports: PackPorts,
 ) -> None:
     engine = build_json_engine(JsonScanFindings(findings=[]))
 
@@ -64,7 +64,7 @@ def test_scan_passes_when_it_found_nothing(
         run_lint_scan(
             run=findings_run,
             workspace=workspace_vcs,
-            sources=source_vcs,
+            packs=pack_ports,
             engine=engine,
         ).step
         == StepPassed()
@@ -77,12 +77,12 @@ def test_scan_fails_when_it_found_a_finding_at_any_severity(
     build_json_engine: BuildJsonEngine,
     finding_at_each_severity: Finding,
     workspace_vcs: WorkspaceVcs,
-    source_vcs: SourceVcs,
+    pack_ports: PackPorts,
 ) -> None:
     engine = build_json_engine(JsonScanFindings(findings=[finding_at_each_severity]))
 
     result = run_lint_scan(
-        run=findings_run, workspace=workspace_vcs, sources=source_vcs, engine=engine
+        run=findings_run, workspace=workspace_vcs, packs=pack_ports, engine=engine
     )
 
     assert result.step == StepFailedFindings(findings=[finding_at_each_severity])
@@ -93,12 +93,12 @@ def test_scan_fails_with_the_engine_messages_when_ast_grep_errors(
     findings_run: FindingsLintRun,
     build_json_engine: BuildJsonEngine,
     workspace_vcs: WorkspaceVcs,
-    source_vcs: SourceVcs,
+    pack_ports: PackPorts,
 ) -> None:
     engine = build_json_engine(EngineError(messages=["error: bad rule"]))
 
     result = run_lint_scan(
-        run=findings_run, workspace=workspace_vcs, sources=source_vcs, engine=engine
+        run=findings_run, workspace=workspace_vcs, packs=pack_ports, engine=engine
     )
 
     assert result.step == StepFailedError(messages=["error: bad rule"])
@@ -110,7 +110,7 @@ def test_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
     build_json_engine: BuildJsonEngine,
     lint_sandbox: Path,
     workspace_vcs: WorkspaceVcs,
-    source_vcs: SourceVcs,
+    pack_ports: PackPorts,
 ) -> None:
     engine = build_json_engine(JsonScanFindings(findings=[], files=set()))
     selection = ExplicitFiles(files=[lint_sandbox / "notes.md"])
@@ -118,7 +118,7 @@ def test_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
     result = run_lint_scan(
         run=findings_run.model_copy(update={"selection": selection}),
         workspace=workspace_vcs,
-        sources=source_vcs,
+        packs=pack_ports,
         engine=engine,
     )
 
@@ -135,19 +135,19 @@ def test_text_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
     fake_project: FakeLoadedChecks,
     fake_scanner: FakePreparedScanner,
     workspace_vcs: WorkspaceVcs,
-    source_vcs: SourceVcs,
+    pack_ports: PackPorts,
 ) -> None:
     report = TextScanResult(ok=True, stdout="", stderr="", files=set())
     project = replace(fake_project, scanner=replace(fake_scanner, text=report))
     run = TextLintRun(
-        config=resolve_config(start=lint_sandbox),
+        config=PROJECT_STORE.resolve_config(start=lint_sandbox),
         selection=ExplicitFiles(files=[lint_sandbox / "notes.md"]),
     )
 
     result = run_lint_scan(
         run=run,
         workspace=workspace_vcs,
-        sources=source_vcs,
+        packs=pack_ports,
         engine=replace(fake_engine, project=project),
     )
 
@@ -159,16 +159,16 @@ def test_scan_loads_the_project_checks_config_once_when_rules_collide(
     *,
     locked_consumer: Path,
     workspace_vcs: WorkspaceVcs,
-    source_vcs: SourceVcs,
+    pack_ports: PackPorts,
     rule_engine: RuleEngine,
 ) -> None:
-    config = resolve_config(start=locked_consumer)
+    config = PROJECT_STORE.resolve_config(start=locked_consumer)
 
     with patch.object(ChecksRoot, "load", wraps=ChecksRoot.load) as load:
         run_lint_scan(
             run=TextLintRun(config=config),
             workspace=workspace_vcs,
-            sources=source_vcs,
+            packs=pack_ports,
             engine=rule_engine,
         )
 

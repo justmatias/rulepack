@@ -7,7 +7,6 @@ import typer
 from rulepack.adapters.runtime import measure_phase
 from rulepack.cli.output import write_output, write_to_stream
 from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
-from rulepack.config import find_user_rules, resolve_config
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import (
     Finding,
@@ -22,8 +21,8 @@ from rulepack.core.models.lint import (
 )
 from rulepack.core.ports import (
     DEFAULT_BASE_REFS,
+    PackPorts,
     RuleEngine,
-    SourceVcs,
     WorkspaceVcs,
 )
 from rulepack.core.shared import collapse_text
@@ -122,15 +121,17 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
         raise typer.BadParameter(
             "--changed-lines needs --changed", param_hint="--changed-lines"
         )
-    with measure_phase("config"):
-        config = resolve_config()
     container = build_container()
+    packs = container.get(PackPorts)
+    with measure_phase("config"):
+        config = packs.projects.resolve_config()
     workspace = container.get(WorkspaceVcs)
     run = build_lint_run(
         config=config,
         selection=select_scan(
             config=config,
             vcs=workspace,
+            projects=packs.projects,
             files=files,
             changed=changed,
             base_ref=base_ref,
@@ -138,13 +139,12 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
         json_output=json_output,
         changed_lines_only=changed_lines_only,
     )
-    user_rules = find_user_rules() if personal_rules else None
     result = run_lint_scan(
         run=run,
         workspace=workspace,
-        sources=container.get(SourceVcs),
+        packs=packs,
         engine=container.get(RuleEngine),
-        user_rules=user_rules,
+        user_rules=packs.projects.find_user_rules() if personal_rules else None,
     )
     match result:
         case TextLintResult(report=report):

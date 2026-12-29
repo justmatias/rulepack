@@ -2,8 +2,10 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from rulepack.adapters.storage import FilesystemProjectStore
 from rulepack.core.models.rules import RuleDocument
 
+PROJECT_STORE = FilesystemProjectStore()
 SAMPLE_REPOSITORY = Path(__file__).resolve().parent / "fixtures"
 SAMPLE_CHECKS = SAMPLE_REPOSITORY / "lint"
 SAMPLE_ERROR = SAMPLE_REPOSITORY / "invalid" / "sample_error.py"

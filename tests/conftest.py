@@ -20,8 +20,8 @@ from rulepack.adapters.engine.fake import (
     FakeRuleEngine,
 )
 from rulepack.adapters.runtime import load_settings
+from rulepack.adapters.storage import FilesystemCatalogStore
 from rulepack.adapters.vcs import GitSourceAdapter, GitWorkspaceAdapter
-from rulepack.config import resolve_config
 from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.models.lint import (
     Finding,
@@ -31,12 +31,19 @@ from rulepack.core.models.lint import (
 )
 from rulepack.core.models.packs import LockEntry, SourceChecks
 from rulepack.core.models.rules import PackCheck
-from rulepack.core.ports import RuleEngine, SourceVcs, WorkspaceVcs
-from rulepack.packs import SourceLocker
-from rulepack.verify import check_source_packs
-from tests.packs import UnbuildablePack
+from rulepack.core.packs import SourceLocker
+from rulepack.core.ports import (
+    PackPorts,
+    RuleEngine,
+    SourceCatalogStore,
+    SourceVcs,
+    WorkspaceVcs,
+)
+from rulepack.core.verify import check_source_packs
+from tests.core.packs import UnbuildablePack
 
 from .helpers import (
+    PROJECT_STORE,
     SAMPLE_REPOSITORY,
     build_rule_document,
     find_git_maintenance_locks_to_ignore,
@@ -378,6 +385,16 @@ def rule_engine() -> RuleEngine:
 
 
 @pytest.fixture
+def catalog_store(rule_engine: RuleEngine) -> SourceCatalogStore:
+    return FilesystemCatalogStore(load_engine=lambda: rule_engine)
+
+
+@pytest.fixture
+def pack_ports(source_vcs: SourceVcs, catalog_store: SourceCatalogStore) -> PackPorts:
+    return PackPorts(projects=PROJECT_STORE, sources=source_vcs, catalogs=catalog_store)
+
+
+@pytest.fixture
 def fake_scanner() -> FakePreparedScanner:
     """A scanner that finds nothing and loads no check."""
     return FakePreparedScanner(
@@ -409,14 +426,10 @@ def fake_engine(
 
 
 @pytest.fixture
-def lock_project(
-    source_vcs: SourceVcs, rule_engine: RuleEngine
-) -> Callable[[Path], None]:
+def lock_project(pack_ports: PackPorts) -> Callable[[Path], None]:
     def lock(project: Path) -> None:
         SourceLocker(
-            config=resolve_config(start=project),
-            sources=source_vcs,
-            engine=rule_engine,
+            config=PROJECT_STORE.resolve_config(start=project), ports=pack_ports
         ).lock()
 
     return lock
@@ -647,6 +660,7 @@ def read_rules(
     tmp_path: Path,
     invalid_rule_path: Path,
     rule_engine: RuleEngine,
+    catalog_store: SourceCatalogStore,
 ) -> Callable[[], object]:
     """Reads the rule folder the way one of rulepack's rule readers does."""
     rules = invalid_rule_path.parent
@@ -656,7 +670,9 @@ def read_rules(
         (rules.parent / "sgconfig.yml").write_text(
             "ruleDirs: []\ntestConfigs: [{testDir: rules}]\n", encoding="utf-8"
         )
-        return check_source_packs(tmp_path, engine=rule_engine)
+        return check_source_packs(
+            root=tmp_path, catalogs=catalog_store, engine=rule_engine
+        )
 
     readers = {
         "project": lambda: list(
