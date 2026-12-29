@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from rulepack.adapters.engine.ast_grep.sgconfig import ChecksRoot
+from rulepack.adapters.engine import ChecksRoot
 from rulepack.adapters.engine.fake import (
     FakeLoadedChecks,
     FakePreparedScanner,

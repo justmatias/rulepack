@@ -6,8 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.engine import locate_tool
-from rulepack.adapters.engine.ast_grep.process import run_tool
+from rulepack.adapters.engine import locate_tool, run_tool
 from rulepack.core.shared import apply_deadline
 
 

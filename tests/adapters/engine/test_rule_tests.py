@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.engine.ast_grep.rule_tests import run_rule_tests
+from rulepack.adapters.engine import run_rule_tests
 from rulepack.core.models.lint import EngineError
 
 

@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import yaml
 
-from rulepack.adapters.engine.ast_grep import discovery, engine, sgconfig
+from rulepack.adapters.engine import AstGrepPreparedScanner, read_rule_documents
 from rulepack.adapters.engine.fake import FakeLoadedChecks, FakeRuleEngine
 from rulepack.adapters.runtime import measure_phase
 from rulepack.config import resolve_config
@@ -22,12 +22,12 @@ def test_scanner_reads_each_rule_file_once_when_packs_and_user_rules_are_set(
     *, locked_consumer: Path, user_rules: Path, open_scanner: OpenScanner
 ) -> None:
     project_rule = (locked_consumer / "lint" / "rules" / "local.yml").resolve()
-    read = MagicMock(wraps=sgconfig.read_rule_documents)
+    read = MagicMock(wraps=read_rule_documents)
 
     with (
-        patch.object(sgconfig, "read_rule_documents", read),
-        patch.object(engine, "read_rule_documents", read),
-        patch.object(discovery, "read_rule_documents", read),
+        patch("rulepack.adapters.engine.ast_grep.sgconfig.read_rule_documents", read),
+        patch("rulepack.adapters.engine.ast_grep.engine.read_rule_documents", read),
+        patch("rulepack.adapters.engine.ast_grep.discovery.read_rule_documents", read),
         open_scanner(locked_consumer, user_rules=user_rules),
     ):
         reads = Counter(Path(call.args[0]).resolve() for call in read.call_args_list)
@@ -41,7 +41,7 @@ def test_scanner_writes_one_sorted_rule_file_when_two_checks_are_selected(
     path_consumer: Path, open_scanner: OpenScanner
 ) -> None:
     with open_scanner(path_consumer) as (scanner, _):
-        assert isinstance(scanner, engine.AstGrepPreparedScanner)
+        assert isinstance(scanner, AstGrepPreparedScanner)
         [rule_file] = (scanner.sgconfig.parent / "rules").iterdir()
         rules = list(yaml.safe_load_all(rule_file.read_text(encoding="utf-8")))
 
@@ -56,7 +56,7 @@ def test_scanner_leaves_the_rule_folder_empty_when_no_check_is_selected(
     path_consumer: Path, open_scanner: OpenScanner
 ) -> None:
     with open_scanner(path_consumer) as (scanner, _):
-        assert isinstance(scanner, engine.AstGrepPreparedScanner)
+        assert isinstance(scanner, AstGrepPreparedScanner)
         assert not list((scanner.sgconfig.parent / "rules").iterdir())
 
 
@@ -66,7 +66,7 @@ def test_scanner_reuses_the_repo_sgconfig_when_nothing_is_combined(
     sgconfig_text = standalone_sgconfig.read_text(encoding="utf-8")
 
     with open_scanner(standalone_sgconfig.parent.parent) as (scanner, _):
-        assert scanner == engine.AstGrepPreparedScanner(sgconfig=standalone_sgconfig)
+        assert scanner == AstGrepPreparedScanner(sgconfig=standalone_sgconfig)
 
     assert standalone_sgconfig.read_text(encoding="utf-8") == sgconfig_text
 
@@ -75,7 +75,7 @@ def test_scanner_removes_the_generated_files_when_the_scan_finishes(
     path_consumer: Path, open_scanner: OpenScanner
 ) -> None:
     with open_scanner(path_consumer) as (scanner, _):
-        assert isinstance(scanner, engine.AstGrepPreparedScanner)
+        assert isinstance(scanner, AstGrepPreparedScanner)
         generated = scanner.sgconfig.parent
         assert {path.name for path in generated.iterdir()} == {
             "rules",
@@ -92,7 +92,7 @@ def test_scanner_removes_the_generated_files_when_the_scan_fails(
 
     def scan_and_fail() -> None:
         with open_scanner(path_consumer) as (scanner, _):
-            assert isinstance(scanner, engine.AstGrepPreparedScanner)
+            assert isinstance(scanner, AstGrepPreparedScanner)
             assert scanner.sgconfig.is_file()
             generated.append(scanner.sgconfig.parent)
             raise LookupError

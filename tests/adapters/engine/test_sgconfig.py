@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from rulepack.adapters.engine.ast_grep.sgconfig import ChecksRoot, Sgconfig
+from rulepack.adapters.engine import ChecksRoot, Sgconfig
 from rulepack.core.errors import ConfigError
 from rulepack.core.ports import RuleEngine
 

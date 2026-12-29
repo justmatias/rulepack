@@ -12,8 +12,7 @@ from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.fields import PostGenerated
 from polyfactory.pytest_plugin import register_fixture
 
-from rulepack.adapters.engine import AstGrepEngine
-from rulepack.adapters.engine.ast_grep.sgconfig import Sgconfig
+from rulepack.adapters.engine import AstGrepEngine, Sgconfig
 from rulepack.adapters.engine.fake import (
     FakeLoadedChecks,
     FakeLoadedSourceChecks,

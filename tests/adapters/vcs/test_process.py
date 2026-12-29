@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from rulepack.adapters.vcs.git.process import run_git_process
+from rulepack.adapters.vcs import run_git_process
 
 
 def test_run_git_process_captures_stdout_when_command_succeeds(tmp_path: Path) -> None:

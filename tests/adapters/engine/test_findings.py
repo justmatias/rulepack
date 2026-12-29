@@ -1,11 +1,11 @@
 import subprocess
 from collections.abc import Callable
 
-from rulepack.adapters.engine.ast_grep.findings import (
+from rulepack.adapters.engine import (
     INVALID_STREAM_MESSAGE,
+    AstGrepScan,
     parse_stream_finding,
 )
-from rulepack.adapters.engine.ast_grep.scan import AstGrepScan
 from rulepack.core.models.lint import EngineError, Finding
 
 

@@ -56,14 +56,14 @@ def describe_rules(
     engine: RuleEngine,
     observe_phase: PhaseObserver,
 ) -> list[RuleDescription]:
-    merged = open_lint_scanner(
+    scanner_context = open_lint_scanner(
         config=config,
         checks=checks,
         user_rules=None,
         engine=engine,
         observe_phase=observe_phase,
     )
-    with merged as (scanner, selection):
+    with scanner_context as (scanner, selection):
         severities = (
             scanner.inspect(root=config.root, enable_all=False)
             if scanner is not None

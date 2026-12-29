@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
-from rulepack.adapters.engine.ast_grep import discovery, sgconfig
+from rulepack.adapters.engine import ChecksRoot, read_rule_test_documents
 from rulepack.adapters.engine.fake import FakeLoadedSourceChecks, FakeRuleEngine
 from rulepack.config import resolve_config
 from rulepack.core.errors import LintError
@@ -31,8 +31,9 @@ def test_source_lint_reads_a_rule_test_once_when_two_test_folders_reach_it(
 ) -> None:
     nested = source_work / "lint" / "rule-tests" / "nested" / "sample-error-test.yml"
 
-    with patch.object(
-        discovery, "read_rule_test_documents", wraps=sgconfig.read_rule_test_documents
+    with patch(
+        "rulepack.adapters.engine.ast_grep.discovery.read_rule_test_documents",
+        wraps=read_rule_test_documents,
     ) as read:
         result = check_source_packs(source_work, engine=rule_engine)
 
@@ -43,9 +44,7 @@ def test_source_lint_reads_a_rule_test_once_when_two_test_folders_reach_it(
 def test_source_checks_load_the_config_once_when_rule_tests_run(
     source_work: Path, rule_engine: RuleEngine
 ) -> None:
-    with patch.object(
-        sgconfig.ChecksRoot, "load", wraps=sgconfig.ChecksRoot.load
-    ) as load:
+    with patch.object(ChecksRoot, "load", wraps=ChecksRoot.load) as load:
         assert check_source_packs(source_work, engine=rule_engine) == StepPassed()
 
     load.assert_called_once()

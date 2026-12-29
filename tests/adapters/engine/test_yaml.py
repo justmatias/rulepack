@@ -8,8 +8,7 @@ from unittest.mock import Mock
 import pytest
 import yaml
 
-from rulepack.adapters.engine.ast_grep.sgconfig import read_rule_documents
-from rulepack.adapters.engine.ast_grep.yaml import dump_yaml, dump_yaml_all
+from rulepack.adapters.engine import dump_yaml, dump_yaml_all, read_rule_documents
 from rulepack.core.errors import ConfigError
 
 
