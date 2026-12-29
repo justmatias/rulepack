@@ -5,7 +5,7 @@ message: Use the YAML readers in rulepack.sgconfig to preserve ast-grep's YAML s
 files:
   - 'rulepack/**/*.py'
 ignores:
-  - 'rulepack/sgconfig.py'
+  - 'rulepack/sgconfig/yaml.py'
 rule:
   any:
     - pattern: yaml.safe_load($$$ARGS)
@@ -16,4 +16,4 @@ rule:
     - kind: import_from_statement
       has:
         field: module_name
-        regex: ^yaml$
+        regex: ^yaml(\.|$)
