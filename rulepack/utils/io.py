@@ -10,8 +10,10 @@ from .environment import read_environment
 
 def locate_cache_root() -> Path:
     """The user's own rulepack folder for pack sources and hook state."""
-    base = Path(read_environment().get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    return base / "rulepack"
+    cache_home = Path(read_environment().get("XDG_CACHE_HOME", ""))
+    if cache_home.is_absolute():
+        return cache_home / "rulepack"
+    return Path.home() / ".cache" / "rulepack"
 
 
 def write_text_atomically(*, path: Path, text: str) -> None:
