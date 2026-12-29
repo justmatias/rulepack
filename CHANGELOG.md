@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.58.18 (2026-12-29)
+
+### Bug Fixes
+
+- **hook**: Ignore non-table top-level keys in Antigravity hook files
+  ([#862](https://github.com/justmatias/rulepack/pull/862),
+  [`f41922a`](https://github.com/justmatias/rulepack/commit/f41922a6a8226c44cfe20d7295d2d64914a9ddcb))
+
+
 ## v0.58.17 (2026-12-29)
 
 ### Bug Fixes
