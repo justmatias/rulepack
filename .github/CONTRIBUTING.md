@@ -42,8 +42,9 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 4. Open the pull request and fill in the template.
 
 Run `uv run pytest -m slow` to build the wheel and test the installed CLI in a
-clean consumer project. CI runs this check on Python 3.12 on pull requests and
-pushes to `main`. The `versioning` job waits for it before creating a release tag.
+clean consumer project. CI runs this check on Ubuntu with Python 3.12 and on
+Windows, on pull requests and pushes to `main`. The `versioning` job waits for
+it before creating a release tag.
 
 ## Static analysis in CI
 

@@ -232,6 +232,11 @@ def _isolate_user_home(user_home: Path, monkeypatch: pytest.MonkeyPatch) -> None
         monkeypatch.setenv(name, str(user_home))
 
 
+@pytest.fixture(autouse=True)
+def _keep_git_off_the_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
+
+
 @pytest.fixture
 def cache_directory(cache_home: Path) -> Path:
     return cache_home / "rulepack" / "sources"

@@ -1,7 +1,9 @@
+import contextlib
 import json
 import math
+import sqlite3
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from functools import partial
 from pathlib import Path
 from unittest.mock import DEFAULT, Mock
@@ -15,6 +17,7 @@ from rulepack.hook.runner import HookRunner
 from rulepack.hook.state import (
     MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
+    SESSION_LOCK_NAME,
     ReconciledFindings,
     SessionState,
 )
@@ -68,6 +71,14 @@ def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
         return result
 
     return run
+
+
+@pytest.fixture
+def session_lock_holder(tmp_path: Path) -> Generator[sqlite3.Connection, None, None]:
+    """Another connection in the middle of writing, as a concurrent hook is."""
+    with contextlib.closing(sqlite3.connect(tmp_path / SESSION_LOCK_NAME)) as holder:
+        holder.execute("BEGIN IMMEDIATE")
+        yield holder
 
 
 @pytest.fixture

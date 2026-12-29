@@ -1,5 +1,8 @@
+import sqlite3
 from collections.abc import Callable
 from pathlib import Path
+
+import pytest
 
 from rulepack.engine import Finding
 from rulepack.hook.state import (
@@ -7,8 +10,10 @@ from rulepack.hook.state import (
     MAX_TRACKED_FILES,
     STATE_FILE_PREFIX,
     ReconciledFindings,
+    SessionLockError,
     SessionState,
     locate_session_state_path,
+    lock_session_states,
 )
 
 from .conftest import SessionStateFactory
@@ -53,6 +58,22 @@ def test_reconcile_distinguishes_matches_when_one_changes_on_the_same_line(
     assert scan_session(findings=[first, second]).new_findings == [first, second]
     source.write_text("b(); a()", encoding="utf-8")
     assert scan_session(findings=[first, second]).new_findings == [first]
+
+
+def test_reconcile_suppresses_finding_when_text_after_its_end_changes(
+    *,
+    tmp_path: Path,
+    base_finding: Finding,
+    scan_session: Callable[..., ReconciledFindings],
+) -> None:
+    source = tmp_path / "a.py"
+    source.write_text("a(); b(); c()", encoding="utf-8")
+    finding = base_finding.model_copy(
+        update={"file": "a.py", "column": 6, "end_column": 9}
+    )
+    assert scan_session(findings=[finding]).new_findings == [finding]
+    source.write_text("a(); b(); d()", encoding="utf-8")
+    assert scan_session(findings=[finding]).new_findings == []
 
 
 def test_reconcile_suppresses_finding_when_lines_shift(
@@ -238,6 +259,22 @@ def test_finalize_keeps_delivered_findings_when_one_of_their_rule_is_omitted(
     later = scan_session(findings=[base_finding, second])
 
     assert later.new_findings == [second]
+
+
+def test_lock_session_states_raises_when_another_connection_is_writing(
+    tmp_path: Path, session_lock_holder: sqlite3.Connection
+) -> None:
+    assert session_lock_holder.in_transaction
+
+    with (
+        pytest.raises(SessionLockError, match="database is locked"),
+        lock_session_states(tmp_path, timeout=0),
+    ):
+        pytest.fail("acquired a lock that another connection holds")
+
+    session_lock_holder.rollback()
+    with lock_session_states(tmp_path, timeout=0):
+        assert not session_lock_holder.in_transaction
 
 
 def test_locate_session_state_path_differs_when_project_or_session_differs(

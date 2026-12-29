@@ -8,6 +8,7 @@ import pytest
 from pydantic import TypeAdapter
 
 from rulepack.cli.report import StepReport
+from tests.cli.hook.helpers import make_claude_hooks
 from tests.helpers import run_command
 
 pytestmark = [
@@ -56,6 +57,35 @@ def test_config_lists_sample_rule_when_called_from_installed_wheel(
             "reason": None,
         }
     ]
+
+
+def test_packs_validate_passes_when_called_from_installed_wheel(
+    installed_wheel_executable: str, source_work: Path
+) -> None:
+    completed = run_command(
+        [installed_wheel_executable, "packs", "validate", "--json"], source_work
+    )
+    assert completed.returncode == 0, completed.stderr
+    report = TypeAdapter(dict[str, StepReport]).validate_json(completed.stdout)
+    assert report["packs"] == StepReport(ok=True)
+
+
+def test_hook_install_writes_hooks_when_called_from_installed_wheel(
+    installed_wheel_executable: str, fresh_repository: Path
+) -> None:
+    settings = fresh_repository / ".claude/settings.json"
+    assert not settings.exists()
+
+    completed = run_command(
+        [installed_wheel_executable, "hook", "install", "--harness", "claude"],
+        fresh_repository,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert ".claude/settings.json" in completed.stdout
+    assert json.loads(settings.read_text(encoding="utf-8")) == make_claude_hooks(
+        matcher="Edit|MultiEdit|Write"
+    )
 
 
 def test_hook_reports_violation_when_called_from_installed_wheel(

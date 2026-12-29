@@ -193,6 +193,10 @@ jobs:
       - name: Tests
         run: mise run test --no-cov
 
+      - name: Test installed wheel
+        if: runner.os == 'Windows'
+        run: uv run pytest -m slow
+
       - name: rulepack --version
         run: uv run rulepack --version
 
