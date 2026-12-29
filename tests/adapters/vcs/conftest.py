@@ -11,7 +11,7 @@ from unittest.mock import Mock
 import pytest
 
 from rulepack.adapters.vcs import GitSourceAdapter
-from tests.helpers import run_git
+from tests.helpers.integration import run_git
 
 from .helpers import StalledGitScripts
 

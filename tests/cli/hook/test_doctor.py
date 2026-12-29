@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers import run_command
+from tests.helpers.integration import run_command
 
 from .helpers import (
     ANTIGRAVITY_HOOKS,

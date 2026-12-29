@@ -5,7 +5,7 @@ import pytest
 
 from rulepack.core.models.config import PackOverrides
 from rulepack.core.models.rules import PackCheck, RuleSelection
-from tests.helpers import build_rule_document
+from tests.helpers.pure import build_rule_document
 
 
 def test_selection_excludes_a_pack_check_when_it_is_disabled(

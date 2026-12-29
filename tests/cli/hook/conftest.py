@@ -13,7 +13,7 @@ import pytest
 from rulepack.adapters.sessions import SqliteSessionStateStore
 from rulepack.core.models.packs import Lock
 from tests.cli.helpers import RunCommand
-from tests.helpers import PROJECT_STORE, run_git, write_user_rule
+from tests.helpers.integration import PROJECT_STORE, run_git, write_user_rule
 
 from .helpers import (
     BROKEN_CLAUDE_HOOKS,

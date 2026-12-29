@@ -8,7 +8,7 @@ from rulepack.core.errors import ConfigError
 from rulepack.core.models.packs import SourceCatalog
 from rulepack.core.packs import load_pack_checks
 from rulepack.core.ports import PackPorts, SourceCatalogStore
-from tests.helpers import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE
 
 
 def test_load_cached_source_catalog_does_not_reread_rules_when_the_entry_is_warm(

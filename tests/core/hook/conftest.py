@@ -30,7 +30,7 @@ from rulepack.core.models.lint import Finding
 from rulepack.core.ports import HookEventPorts, HookSetupPorts, LintPorts
 from rulepack.core.shared import normalize_file_key
 from tests.conftest import FindingFactory
-from tests.helpers import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE
 
 from .helpers import LAYOUT_CASES, RETRIEVAL_COMMAND, LayoutCase
 

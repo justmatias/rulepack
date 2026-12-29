@@ -12,7 +12,7 @@ from rulepack.core.hook.history import (
 )
 from rulepack.core.models.hook import SessionScope, SessionState, TrackedScan
 from rulepack.core.models.lint import Finding, judge_findings
-from tests.helpers import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE
 
 
 def test_reconcile_emits_only_new_findings_when_the_set_changes(

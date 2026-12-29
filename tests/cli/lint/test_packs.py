@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from tests.cli.helpers import RunCommand, RunScan
-from tests.helpers import publish_source, write_source
+from tests.helpers.integration import publish_source, write_source
 
 
 def test_lint_fails_when_a_git_pack_check_finds_a_violation(

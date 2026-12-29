@@ -9,7 +9,12 @@ import pytest
 
 from tests.cli.helpers import RunCommand
 from tests.core.packs import UnbuildablePack
-from tests.helpers import publish_source, read_head_commit, run_git, write_source
+from tests.helpers.integration import (
+    publish_source,
+    read_head_commit,
+    run_git,
+    write_source,
+)
 
 from .helpers import (
     add_unlisted_check,

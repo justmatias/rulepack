@@ -22,7 +22,7 @@ from rulepack.core.models.lint import (
 )
 from rulepack.core.ports import RuleEngine
 from tests.conftest import FindingFactory
-from tests.helpers import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE
 
 from .helpers import BuildJsonEngine
 

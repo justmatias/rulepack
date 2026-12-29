@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.adapters.cli import main
-from tests.helpers import run_command
+from tests.helpers.integration import run_command
 
 from .helpers import RunCommand, assert_operational_error
 

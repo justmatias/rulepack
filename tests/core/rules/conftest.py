@@ -8,7 +8,7 @@ from rulepack.core.models.rules import RuleDescription, RuleSelection
 from rulepack.core.packs import load_pack_checks
 from rulepack.core.ports import PackPorts, PreparedScanner, RuleEngine
 from rulepack.core.rules import describe_rules, open_lint_scanner
-from tests.helpers import PROJECT_STORE, write_source
+from tests.helpers.integration import PROJECT_STORE, write_source
 
 from .helpers import DescribeProject, OpenScanner
 

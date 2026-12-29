@@ -9,7 +9,7 @@ from rulepack.core.errors import DeadlineExceededError, LintError
 from rulepack.core.models.lint import ChangedLines
 from rulepack.core.ports import WorkspaceVcs
 from rulepack.core.shared import apply_deadline
-from tests.helpers import run_git
+from tests.helpers.integration import run_git
 
 
 def test_parse_diff_ranges_marks_changed_lines_when_hunks_add_delete_and_malformed(

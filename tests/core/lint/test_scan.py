@@ -30,7 +30,7 @@ from rulepack.core.models.lint import (
     TextScanResult,
 )
 from rulepack.core.ports import LintPorts
-from tests.helpers import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE
 
 from .helpers import BuildJsonEngine
 

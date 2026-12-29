@@ -7,7 +7,8 @@ from rulepack.core.errors import DeadlineExceededError, LintError
 from rulepack.core.models.lint import ChangedSelection, EmptySelection
 from rulepack.core.ports import WorkspaceVcs
 from rulepack.core.shared import apply_deadline
-from tests.helpers import list_relative_names, point_origin_head_at, run_git
+from tests.helpers.integration import point_origin_head_at, run_git
+from tests.helpers.pure import list_relative_names
 
 
 def test_lists_committed_uncommitted_and_untracked_files_when_each_kind_exists(

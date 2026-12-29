@@ -8,7 +8,7 @@ from hypothesis import given
 
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.config import PathSource, ProjectConfig
-from tests.helpers import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE
 
 from .helpers import PROJECT_CONFIGS
 

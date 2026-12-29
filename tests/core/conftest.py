@@ -8,7 +8,7 @@ from rulepack.core.models.packs import (
     SourceCatalog,
     SourceChecks,
 )
-from tests.helpers import build_rule_document
+from tests.helpers.pure import build_rule_document
 
 
 @pytest.fixture

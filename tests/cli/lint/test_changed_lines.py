@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from tests.cli.helpers import RunCommand, RunScan
-from tests.helpers import run_git
+from tests.helpers.integration import run_git
 
 from .helpers import list_locations
 

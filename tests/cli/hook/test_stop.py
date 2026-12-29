@@ -5,7 +5,7 @@ import pytest
 
 from rulepack.core.hook.history import MAX_TRACKED_FILES
 from tests.cli.helpers import RunCommand
-from tests.helpers import point_origin_head_at, run_git
+from tests.helpers.integration import point_origin_head_at, run_git
 
 from .helpers import QUIET
 

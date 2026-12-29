@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from tests.cli.helpers import RunCommand, RunScan, parse_findings
-from tests.helpers import init_git_repository, write_user_rule
+from tests.helpers.integration import init_git_repository, write_user_rule
 
 from .helpers import QUIET, ThresholdCase, format_hook_finding, read_stderr_report
 

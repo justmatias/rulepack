@@ -2,7 +2,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from rulepack.core.models.config import ConfigDescription
-from tests.helpers import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE
 
 
 def test_describe_config_reports_defaults_when_no_config_file_exists(

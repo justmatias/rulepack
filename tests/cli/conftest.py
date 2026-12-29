@@ -12,7 +12,8 @@ import pytest
 
 from rulepack.adapters.cli import main
 from rulepack.core.errors import ToolNotFoundError
-from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git, write_user_rule
+from tests.helpers.integration import run_git, write_user_rule
+from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
 
 from .helpers import RunCommand, RunScan, write_broken_rule
 

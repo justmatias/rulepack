@@ -11,7 +11,7 @@ from rulepack.adapters.vcs import GitSourceAdapter
 from rulepack.core.errors import ConfigError
 from rulepack.core.ports import SourceVcs
 from rulepack.core.shared import apply_deadline
-from tests.helpers import read_head_commit, run_git
+from tests.helpers.integration import read_head_commit, run_git
 
 from .helpers import StalledGitScripts
 

@@ -3,30 +3,11 @@ import subprocess
 from pathlib import Path
 
 from rulepack.adapters.storage import FilesystemProjectStore
-from rulepack.core.models.rules import RuleDocument
 
 PROJECT_STORE = FilesystemProjectStore()
-SAMPLE_REPOSITORY = Path(__file__).resolve().parent / "fixtures"
+SAMPLE_REPOSITORY = Path(__file__).resolve().parents[1] / "fixtures"
 SAMPLE_CHECKS = SAMPLE_REPOSITORY / "lint"
 SAMPLE_ERROR = SAMPLE_REPOSITORY / "invalid" / "sample_error.py"
-INVERTED_SAMPLE_ERROR_TEST = (
-    "id: sample-error\n"
-    "valid:\n"
-    "  - |\n"
-    "    try:\n"
-    "        run()\n"
-    "    except:\n"
-    "        pass\n"
-    "invalid:\n"
-    "  - 'x = 1'\n"
-)
-
-
-def find_git_maintenance_locks_to_ignore(directory: str, names: list[str]) -> set[str]:
-    is_git_objects_directory = Path(directory).parts[-2:] == (".git", "objects")
-    if not is_git_objects_directory:
-        return set()
-    return {"maintenance.lock"} & set(names)
 
 
 def run_command(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -67,10 +48,6 @@ def init_git_repository(repository: Path) -> Path:
     run_git(repository, "add", "--all")
     run_git(repository, "commit", "--quiet", "--allow-empty", "-m", "initial")
     return repository
-
-
-def list_relative_names(paths: list[Path], repository: Path) -> list[str]:
-    return [path.relative_to(repository).as_posix() for path in paths]
 
 
 def write_config_file(
@@ -162,7 +139,3 @@ def write_user_rule(
     (rules / f"{rule_id}.yml").write_text(
         rule.replace("id: sample-error", f"id: {rule_id}"), encoding="utf-8"
     )
-
-
-def build_rule_document(check_id: str) -> RuleDocument:
-    return RuleDocument(id=check_id, body={"id": check_id})

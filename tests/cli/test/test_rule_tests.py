@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 
 from tests.cli.helpers import RunCommand
-from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, write_local_rule_and_nested_test
+from tests.helpers.integration import write_local_rule_and_nested_test
+from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
 
 
 @pytest.mark.usefixtures("_invert_source_examples")

@@ -42,12 +42,9 @@ from rulepack.core.ports import (
 )
 from rulepack.core.verify import check_source_packs
 from tests.core.packs import UnbuildablePack
-
-from .helpers import (
+from tests.helpers.integration import (
     PROJECT_STORE,
     SAMPLE_REPOSITORY,
-    build_rule_document,
-    find_git_maintenance_locks_to_ignore,
     init_git_repository,
     make_git_repository,
     publish_source,
@@ -58,6 +55,7 @@ from .helpers import (
     write_source,
     write_user_rule,
 )
+from tests.helpers.pure import build_rule_document, find_git_maintenance_locks_to_ignore
 
 SAMPLE_PACKS = {"python-core": ["sample-error"]}
 

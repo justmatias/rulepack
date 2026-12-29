@@ -9,7 +9,7 @@ from pydantic import TypeAdapter
 
 from rulepack.adapters.cli import StepReport
 from tests.cli.hook.helpers import make_claude_hooks
-from tests.helpers import run_command
+from tests.helpers.integration import run_command
 
 pytestmark = [
     pytest.mark.slow,
