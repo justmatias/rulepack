@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.cli import main
+from rulepack.adapters.cli import main
 from tests.cli.helpers import RunCommand, RunScan
 from tests.helpers import run_command, run_git
 

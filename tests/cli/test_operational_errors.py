@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack import cli
+from rulepack.adapters.cli import main
 from tests.helpers import run_command
 
 from .helpers import RunCommand, assert_operational_error
@@ -91,7 +91,7 @@ def test_config_names_file_when_permission_is_denied(
 @pytest.mark.usefixtures("_raise_key_error_from_config")
 def test_cli_propagates_key_error_when_command_has_a_bug() -> None:
     with pytest.raises(KeyError, match="unexpected-bug"):
-        cli.main(["config"])
+        main(["config"])
 
 
 @pytest.mark.usefixtures("_feed_undecodable_payload")

@@ -1,9 +1,12 @@
 import typer
 
-from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
 from rulepack.core.ports import ProjectStore, RuleEngine
 from rulepack.core.verify import run_local_rule_tests
 from rulepack.injections import build_container
+
+# Intra-package import within adapters/cli (absolute import is a deep import).
+# ast-grep-ignore: no-parent-relative-import
+from ..report import StepJsonOutput, log_step_messages, report_results
 
 
 def run(*, json_output: StepJsonOutput = False) -> None:

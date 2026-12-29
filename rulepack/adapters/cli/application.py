@@ -3,13 +3,13 @@ from importlib import metadata
 from typing import Annotated
 
 import typer
-from typer._click import Command
+from typer._click import Command, HelpFormatter
 from typer.core import TyperGroup
 
 from rulepack.adapters.runtime import SettingsError
 from rulepack.core.errors import OPERATIONAL_ERRORS
 
-from .commands import COMMAND_NAMES, add_command
+from .commands import COMMANDS, add_command
 from .output import write_output
 
 logger = logging.getLogger(__name__)
@@ -19,14 +19,19 @@ class LazyCommandGroup(TyperGroup):
     """A group that imports a command's module only when that command is needed."""
 
     def list_commands(self, _ctx: object) -> list[str]:
-        return list(COMMAND_NAMES)
+        return list(COMMANDS)
+
+    def format_commands(self, ctx: object, formatter: HelpFormatter) -> None:
+        rows = [(name, COMMANDS[name]) for name in self.list_commands(ctx)]
+        with formatter.section("Commands"):
+            formatter.write_dl(rows)
 
     def get_command(self, _ctx: object, cmd_name: str) -> Command | None:
         registry = typer.Typer(rich_markup_mode=None)
         if add_command(registry, cmd_name):
             return typer.main.get_group(registry).commands[cmd_name]
         # Typer suggests a mistyped name from the registered commands only.
-        for name in COMMAND_NAMES:
+        for name in COMMANDS:
             add_command(registry, name)
         for name, command in typer.main.get_group(registry).commands.items():
             self.add_command(command, name)

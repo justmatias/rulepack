@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from rulepack.cli.report import StepReport
+from rulepack.adapters.cli import StepReport
 from tests.cli.helpers import RunCommand, RunScan, parse_findings
 from tests.helpers import init_git_repository, point_origin_head_at, run_git
 

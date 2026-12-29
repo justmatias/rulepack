@@ -63,7 +63,7 @@ class AstGrepLoadedChecks(LoadedChecks):
             return run_inspection(root=root, sgconfig=sgconfig, enable_all=enable_all)
 
     @contextlib.contextmanager
-    def open(
+    def open_scanner(
         self,
         *,
         pack_bodies: Sequence[dict[object, object]],

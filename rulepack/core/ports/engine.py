@@ -54,7 +54,7 @@ class LoadedChecks(Protocol):
         ...
 
     @abstractmethod
-    def open(
+    def open_scanner(
         self,
         *,
         pack_bodies: Sequence[dict[object, object]],

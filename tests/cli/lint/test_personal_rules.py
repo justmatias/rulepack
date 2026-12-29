@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter
 
-from rulepack.cli.report import StepReport
+from rulepack.adapters.cli import StepReport
 from tests.cli.helpers import RunCommand, parse_findings
 
 

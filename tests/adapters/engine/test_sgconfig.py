@@ -107,7 +107,7 @@ def test_loaded_checks_are_empty_when_the_project_has_none(
     )
 
     assert loaded.inspect_local(root=tmp_path, enable_all=True) == {}
-    with loaded.open(
+    with loaded.open_scanner(
         pack_bodies=[], user_groups=[], needs_temporary_config=False
     ) as scanner:
         assert scanner is None

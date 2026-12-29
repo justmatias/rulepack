@@ -1,0 +1,25 @@
+id: no-path-io-in-core
+language: python
+severity: error
+message: Do not perform file or Path I/O inside rulepack/core; call a port instead.
+note: |
+  rulepack/core stays pure and reaches the filesystem through ports in
+  rulepack/core/ports/. Keep Path manipulation pure (relative_to, is_relative_to,
+  as_posix) and move any disk access to an adapter.
+files:
+  - 'rulepack/core/**/*.py'
+rule:
+  any:
+    - kind: call
+      has:
+        field: function
+        kind: identifier
+        regex: ^open$
+    - pattern: $OBJ.replace($ARG)
+    - kind: call
+      has:
+        field: function
+        kind: attribute
+        has:
+          field: attribute
+          regex: ^(open|read_text|read_bytes|write_text|write_bytes|mkdir|unlink|rmdir|rename|exists|is_file|is_dir|is_symlink|stat|lstat|iterdir|glob|rglob|walk|readlink|samefile|symlink_to|hardlink_to|resolve|expanduser|absolute|touch|chmod|cwd|home)$

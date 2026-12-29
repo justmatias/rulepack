@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter
 
-from rulepack.cli.report import StepReport
+from rulepack.adapters.cli import StepReport
 from tests.cli.hook.helpers import make_claude_hooks
 from tests.helpers import run_command
 

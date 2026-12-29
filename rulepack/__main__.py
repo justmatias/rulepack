@@ -1,5 +1,5 @@
 import sys
 
-from .cli import main
+from rulepack.adapters.cli import main
 
 sys.exit(main())

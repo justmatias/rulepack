@@ -8,7 +8,6 @@ from typing import Annotated
 import typer
 
 from rulepack.adapters.harnesses import select_harness, write_settings_file
-from rulepack.cli.output import write_output
 from rulepack.core.hook import (
     HOOK_ERRORS,
     diagnose_hooks,
@@ -28,6 +27,10 @@ from rulepack.core.models.hook import (
 from rulepack.core.ports import HookEventPorts, HookSetupPorts
 from rulepack.core.shared import Severity
 from rulepack.injections import build_container
+
+# Intra-package import within adapters/cli (absolute import is a deep import).
+# ast-grep-ignore: no-parent-relative-import
+from ..output import write_output
 
 logger = logging.getLogger(__name__)
 
