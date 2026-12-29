@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from rulepack.utils import format_relative_posix, normalize_file_key
+from rulepack.core.shared import format_relative_posix, normalize_file_key
 
 
 def test_format_relative_posix_is_relative_when_inside_root(

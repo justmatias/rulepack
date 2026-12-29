@@ -3,7 +3,7 @@ from typing import assert_never
 
 from pydantic import Field
 
-from rulepack.utils import StrictModel
+from rulepack.core.shared import StrictModel
 
 
 class FullScan(StrictModel):

@@ -6,8 +6,9 @@ from typing import Self
 import tomlkit
 from pydantic import Field
 
+from rulepack.adapters.runtime import write_text_atomically
 from rulepack.config import CONFIG_FILE_NAME, ConfigError, GitSource, ResolvedConfig
-from rulepack.utils import StrictModel, write_text_atomically
+from rulepack.core.shared import StrictModel
 
 from .loading import load_pack_checks
 from .sources import (

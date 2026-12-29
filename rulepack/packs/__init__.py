@@ -1,6 +1,5 @@
 from .catalog import (
     ALL_PACKS,
-    CommitHash,
     PackCheck,
     SourceCatalog,
 )
@@ -15,7 +14,6 @@ from .sources import (
 
 __all__ = [
     "ALL_PACKS",
-    "CommitHash",
     "Lock",
     "LockEntry",
     "PackCheck",

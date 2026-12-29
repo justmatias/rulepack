@@ -8,7 +8,8 @@ from typing import Literal
 from pydantic import Field
 
 from rulepack.config import ConfigError, find_user_rules, resolve_config
-from rulepack.utils import StrictModel, find_git_root
+from rulepack.core.shared import StrictModel
+from rulepack.utils import find_git_root
 
 from .events import HookEvent
 from .harnesses import HarnessSetup

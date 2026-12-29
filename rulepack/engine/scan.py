@@ -4,7 +4,8 @@ from typing import Literal, assert_never
 
 from pydantic import Field
 
-from rulepack.utils import StrictModel, batch_paths_for_argv
+from rulepack.adapters.runtime import batch_paths_for_argv
+from rulepack.core.shared import StrictModel
 
 from .findings import accepts_scan_exit, parse_json_stream
 from .inspection import parse_file_inspection, strip_inspect_lines

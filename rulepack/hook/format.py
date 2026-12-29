@@ -5,6 +5,7 @@ from typing import assert_never
 
 from pydantic import Field
 
+from rulepack.core.shared import StrictModel, collapse_text, truncate_text
 from rulepack.engine import Finding
 from rulepack.lint import (
     StepFailedError,
@@ -15,7 +16,6 @@ from rulepack.lint import (
     StepSkipped,
     list_findings,
 )
-from rulepack.utils import StrictModel, collapse_text, truncate_text
 
 from .policy import rank_finding_severity
 

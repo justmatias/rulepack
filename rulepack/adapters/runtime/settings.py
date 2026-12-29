@@ -2,8 +2,9 @@ from functools import cache
 
 from pydantic import BaseModel, Field, ValidationError, model_validator
 
+from rulepack.core.shared import describe_validation_error
+
 from .environment import read_environment
-from .validation import describe_validation_error
 
 
 class SettingsError(ValueError):

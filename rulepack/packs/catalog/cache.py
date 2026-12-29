@@ -5,7 +5,7 @@ import os
 from importlib import metadata
 from pathlib import Path
 
-from rulepack.utils import (
+from rulepack.adapters.runtime import (
     locate_cache_root,
     prune_oldest_files,
     write_text_atomically,

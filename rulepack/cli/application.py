@@ -6,8 +6,8 @@ import typer
 from typer._click import Command
 from typer.core import TyperGroup
 
-from rulepack.errors import OPERATIONAL_ERRORS
-from rulepack.utils import SettingsError
+from rulepack.adapters.runtime import SettingsError
+from rulepack.core.errors import OPERATIONAL_ERRORS
 
 from .commands import COMMAND_NAMES, add_command
 from .output import write_output

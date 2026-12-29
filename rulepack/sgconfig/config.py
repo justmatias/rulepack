@@ -7,8 +7,8 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic.alias_generators import to_camel
 
-from rulepack.errors import ConfigError
-from rulepack.utils import StrictModel, describe_validation_error
+from rulepack.core.errors import ConfigError
+from rulepack.core.shared import StrictModel, describe_validation_error
 
 from .yaml import YamlReadError, dump_yaml, open_ast_grep_yaml
 

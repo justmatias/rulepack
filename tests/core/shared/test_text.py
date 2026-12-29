@@ -1,4 +1,4 @@
-from rulepack.utils import collapse_text, redact_credentials, truncate_text
+from rulepack.core.shared import collapse_text, redact_credentials, truncate_text
 
 
 def test_collapse_text_replaces_non_printable_when_text_has_control_chars() -> None:

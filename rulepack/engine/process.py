@@ -5,11 +5,11 @@ import sys
 import sysconfig
 from pathlib import Path
 
-from rulepack.utils import (
+from rulepack.adapters.runtime import (
     copy_environment_with_path_prefix,
-    limit_timeout,
     load_settings,
 )
+from rulepack.core.shared import limit_timeout
 
 logger = logging.getLogger(__name__)
 

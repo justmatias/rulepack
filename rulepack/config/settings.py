@@ -14,7 +14,7 @@ from pydantic import (
     model_validator,
 )
 
-from rulepack.utils import Severity, StrictModel, format_relative_posix
+from rulepack.core.shared import Severity, StrictModel, format_relative_posix
 
 from .project_paths import CHECKS_DIR_NAME
 

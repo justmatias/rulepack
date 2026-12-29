@@ -4,8 +4,8 @@ from typing import ClassVar, Self
 
 from pydantic import BaseModel, Field, StrictBool
 
+from rulepack.core.shared import StrictModel
 from rulepack.hook.events import HookEvent, HookResult
-from rulepack.utils import StrictModel
 
 from .payload import HookPayload
 from .setup import ANTIGRAVITY_SETUP, CURSOR_SETUP

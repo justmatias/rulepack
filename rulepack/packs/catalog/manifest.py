@@ -1,10 +1,10 @@
-import os
 from pathlib import Path
 
 from pydantic import Field, field_validator
 
+from rulepack.adapters.runtime import resolve_inside
 from rulepack.config import ConfigError, PackName, read_toml_model
-from rulepack.utils import StrictModel
+from rulepack.core.shared import StrictModel
 
 MANIFEST_FILE_NAME = "packs.toml"
 ALL_PACKS = "*"
@@ -33,15 +33,6 @@ class Manifest(StrictModel):
                 "which selects every pack of a source"
             )
         return packs
-
-
-def resolve_inside(*, root: Path, relative: Path, field_label: str) -> Path:
-    """`root / relative`, which must not leave `root`."""
-    # Path.resolve raises RuntimeError for a symlink loop on Python 3.12.
-    path = Path(os.path.realpath(root / relative))
-    if not path.is_relative_to(os.path.realpath(root)):
-        raise ConfigError(f"{root}: {field_label} escapes the source")
-    return path
 
 
 def read_manifest(root: Path) -> Manifest:

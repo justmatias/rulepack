@@ -12,13 +12,13 @@ from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.fields import PostGenerated
 from polyfactory.pytest_plugin import register_fixture
 
+from rulepack.adapters.runtime import load_settings
 from rulepack.config import resolve_config
 from rulepack.engine import Finding, ToolNotFoundError
 from rulepack.packs import SourceLocker
 from rulepack.packs.catalog import discovery
 from rulepack.rules import merged_sgconfig
 from rulepack.sgconfig import Sgconfig
-from rulepack.utils import load_settings
 from rulepack.verify import check_source_packs
 from tests.packs import UnbuildablePack
 

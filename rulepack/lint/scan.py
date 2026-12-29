@@ -5,7 +5,9 @@ from typing import assert_never
 
 from pydantic import Field
 
+from rulepack.adapters.runtime import measure_phase
 from rulepack.config import CHECKS_DIR_NAME, ResolvedConfig
+from rulepack.core.shared import StrictModel
 from rulepack.engine import (
     AstGrepScan,
     EngineError,
@@ -16,7 +18,6 @@ from rulepack.engine import (
     ToolNotFoundError,
 )
 from rulepack.rules import open_lint_sgconfig
-from rulepack.utils import StrictModel, measure_phase
 
 from .models import (
     StepFailedError,

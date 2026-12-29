@@ -1,5 +1,5 @@
-from rulepack.errors import ConfigError
-from rulepack.utils import SEVERITY_ORDER, Severity
+from rulepack.core.errors import ConfigError
+from rulepack.core.shared import SEVERITY_ORDER, Severity
 
 from .describe import ConfigDescription
 from .project_paths import (

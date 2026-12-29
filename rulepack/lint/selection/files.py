@@ -6,8 +6,8 @@ from pydantic import Field
 from wcmatch import glob
 
 from rulepack.config import ResolvedConfig
+from rulepack.core.shared import StrictModel
 from rulepack.lint.models import LintError
-from rulepack.utils import StrictModel
 
 from .git import list_changed_files
 from .models import (

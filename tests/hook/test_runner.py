@@ -1,3 +1,4 @@
+import json
 import math
 import subprocess
 from pathlib import Path
@@ -117,3 +118,30 @@ def test_run_keeps_finished_findings_when_a_later_project_fails(
     [warning] = result.warnings
     assert warning.startswith("rulepack hook: scan incomplete: ")
     assert "not_a_setting" in warning
+
+
+@pytest.mark.usefixtures(
+    "_write_violating_target",
+    "_time_out_subprocess",
+    "_remove_hook_timeout",
+)
+def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
+    lint_sandbox: Path, violating_target: Path
+) -> None:
+    payload = json.dumps({
+        "cwd": str(lint_sandbox),
+        "tool_input": {"file_path": str(violating_target)},
+    })
+
+    result = run_hook_event(
+        payload_text=payload,
+        event="post-edit",
+        min_severity=None,
+        started=0.0,
+    )
+
+    assert result.exit_code == 0
+    [warning] = result.warnings
+    assert (
+        warning == "rulepack hook: scan incomplete: ast-grep scan timed out after 300s"
+    )

@@ -4,7 +4,6 @@ import math
 import sqlite3
 import subprocess
 from collections.abc import Callable, Generator
-from functools import partial
 from pathlib import Path
 from unittest.mock import DEFAULT, Mock
 
@@ -12,6 +11,7 @@ import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.pytest_plugin import register_fixture
 
+from rulepack.core.shared import apply_deadline, normalize_file_key
 from rulepack.engine import Finding
 from rulepack.hook.runner import HookRunner
 from rulepack.hook.state import (
@@ -21,7 +21,6 @@ from rulepack.hook.state import (
     ReconciledFindings,
     SessionState,
 )
-from rulepack.utils import apply_deadline, normalize_file_key
 from tests.conftest import FindingFactory
 
 from .helpers import LAYOUT_CASES, LayoutCase
@@ -169,10 +168,13 @@ def _freeze_deadline_clock(
     monkeypatch: pytest.MonkeyPatch, frozen_hook_runner: HookRunner
 ) -> None:
     """Stop the deadline clock at the moment the runner starts."""
-    monkeypatch.setattr(
-        "rulepack.hook.runner.apply_deadline",
-        partial(apply_deadline, clock=lambda: frozen_hook_runner.started),
-    )
+
+    def apply_frozen_deadline(
+        deadline: float, **_kwargs: object
+    ) -> contextlib.AbstractContextManager[None]:
+        return apply_deadline(deadline, clock=lambda: frozen_hook_runner.started)
+
+    monkeypatch.setattr("rulepack.hook.runner.apply_deadline", apply_frozen_deadline)
 
 
 @pytest.fixture(params=list(LAYOUT_CASES.values()), ids=list(LAYOUT_CASES))

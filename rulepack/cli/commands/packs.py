@@ -6,7 +6,7 @@ import typer
 from rulepack.cli.output import write_json_output, write_output
 from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
 from rulepack.config import resolve_config
-from rulepack.errors import OPERATIONAL_ERRORS
+from rulepack.core.errors import OPERATIONAL_ERRORS
 from rulepack.lint import StepFailedError
 from rulepack.packs import (
     Lock,

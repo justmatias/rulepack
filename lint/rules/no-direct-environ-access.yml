@@ -1,14 +1,14 @@
 id: no-direct-environ-access
 language: python
 severity: error
-message: Read the environment through rulepack.utils; only utils/environment.py touches os.environ.
+message: Read the environment through rulepack.adapters.runtime; only adapters/runtime/environment.py touches os.environ.
 note: |
   Use read_environment() or one of the copy_environment helpers, and add a new
-  helper to rulepack/utils/environment.py when none fits.
+  helper to rulepack/adapters/runtime/environment.py when none fits.
 files:
   - 'rulepack/**/*.py'
 ignores:
-  - 'rulepack/utils/environment.py'
+  - 'rulepack/adapters/runtime/environment.py'
 rule:
   any:
     - pattern: os.environ

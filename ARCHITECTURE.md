@@ -13,7 +13,9 @@
 | How to run ast-grep or decode its output | [engine](rulepack/engine/) |
 | How to validate a pack source | [verify](rulepack/verify.py) |
 | Project setup or agent feedback | [init](rulepack/init.py) or [hook](rulepack/hook/) |
-| Low-level Git, path, text and file helpers shared across packages | [utils](rulepack/utils/) |
+| Shared errors, models, path/text helpers and deadlines | [core](rulepack/core/) |
+| Process environment, runtime settings, atomic I/O, argv batching and timing | [adapters/runtime](rulepack/adapters/runtime/) |
+| Low-level Git helpers shared across packages | [utils](rulepack/utils/) |
 
 For a new command, add a module to [cli/commands](rulepack/cli/commands/) and
 register its typed handler or subapp in the [root app](rulepack/cli/application.py).
@@ -27,18 +29,20 @@ as `PackReference.parse` and `SourceArgument.parse` — and render results.
 Typer contexts, Typer exit exceptions, Rich renderables and console writes
 belong to the CLI layer. Feature APIs accept ordinary Python or Pydantic
 values and return domain results or raise domain errors. The
-[import-linter contracts](pyproject.toml#L57) keep it that way: features and
-the shared modules (`rulepack.errors`, `rulepack.sgconfig`) cannot import
-`rulepack.cli`, `typer` or `rich`, directly or indirectly.
+[import-linter contracts](pyproject.toml#L73) keep it that way: features,
+core (`rulepack.core`), runtime adapters (`rulepack.adapters.runtime`), and
+`rulepack.sgconfig` cannot import `rulepack.cli`, `typer` or `rich`, directly
+or indirectly.
 
 Import another package through its `__init__.py` exports. Dependencies run
 from CLI to features. For example, lint asks rules for a configuration, and the rules package loads packs. Each dependency
 points one way. Config stays independent of features and the engine. The
-engine can depend only on [utils](rulepack/utils/) within Rulepack.
+engine can depend only on [adapters/runtime](rulepack/adapters/runtime/) and
+[core/shared](rulepack/core/shared/) within Rulepack.
 [sgconfig](rulepack/sgconfig/) sits at the package root because
 packs, rules and verify all read ast-grep files through it. It can depend only
-on errors and utils, so any feature package can import it without a cycle.
-See the [import-linter contracts](pyproject.toml#L55) for the exact boundaries.
+on [core](rulepack/core/), so any feature package can import it without a cycle.
+See the [import-linter contracts](pyproject.toml#L53) for the exact boundaries.
 
 ## Name a function
 
@@ -183,12 +187,10 @@ Cursor 3.34.23 reads.
 
 ## Tests and compatibility
 
-Every `tests/<path>/test_<name>.py` file mirrors `rulepack/<path>/<name>.py`,
-and the `test-layout` hook ([`lint/check_test_layout.py`](lint/check_test_layout.py))
-fails when a test file has no matching module. Modules without a dedicated test
-file are allowed. Two folders are exempt: [tests/cli](tests/cli/), which is
-organized by command and behavior, and [tests/wheel](tests/wheel/), which tests
-the installed package. Put each rule's edge cases in its owning package (for
+Test files under `tests/` use the `test_*.py` naming convention, and the
+`test-names` hook in [`.pre-commit-config.yaml`](.pre-commit-config.yaml)
+rejects `*_test.py` files outside `tests/fixtures/`. Put each rule's edge
+cases in its owning package (for
 example, verdicts in [tests/lint](tests/lint/) and pack catalog or lock checks
 in [tests/packs](tests/packs/)). Keep CLI tests in [tests/cli](tests/cli/) for
 command arguments, output, exit codes and a few end-to-end flows, and put

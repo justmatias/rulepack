@@ -210,7 +210,7 @@ def _time_out_git(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def _shrink_argv_budget(monkeypatch: pytest.MonkeyPatch) -> None:
     """Fit one short path in each git command."""
-    monkeypatch.setattr("rulepack.utils.argv.ARGV_CHAR_BUDGET", 20)
+    monkeypatch.setattr("rulepack.adapters.runtime.argv.ARGV_CHAR_BUDGET", 20)
 
 
 @pytest.fixture

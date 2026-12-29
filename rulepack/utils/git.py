@@ -3,7 +3,7 @@ import tempfile
 from collections.abc import Mapping
 from pathlib import Path
 
-from .deadline import limit_timeout
+from rulepack.core.shared import limit_timeout
 
 
 def find_git_root(start: Path) -> Path | None:

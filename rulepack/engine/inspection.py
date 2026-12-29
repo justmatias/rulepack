@@ -4,7 +4,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rulepack.utils import StrictModel
+from rulepack.core.shared import StrictModel
 
 from .outcome import EngineError, InspectionOutcome
 from .process import describe_exit, locate_tool, run_tool

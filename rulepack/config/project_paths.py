@@ -4,7 +4,8 @@ from typing import Self
 
 from pydantic import Field
 
-from rulepack.utils import StrictModel, find_git_root
+from rulepack.core.shared import StrictModel
+from rulepack.utils import find_git_root
 
 CONFIG_FILE_NAME = ".rulepack.toml"
 CHECKS_DIR_NAME = "lint"
