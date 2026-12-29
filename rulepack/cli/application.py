@@ -9,31 +9,27 @@ from typer.core import TyperGroup
 from rulepack.errors import OPERATIONAL_ERRORS
 from rulepack.utils import SettingsError
 
-from .commands import COMMAND_ADDERS
+from .commands import COMMAND_NAMES, add_command
 from .output import write_output
 
 logger = logging.getLogger(__name__)
-
-
-def load_command(name: str) -> Command:
-    """Import one command's module and build its command."""
-    registry = typer.Typer(rich_markup_mode=None)
-    COMMAND_ADDERS[name](registry, name)
-    return typer.main.get_group(registry).commands[name]
 
 
 class LazyCommandGroup(TyperGroup):
     """A group that imports a command's module only when that command is needed."""
 
     def list_commands(self, _ctx: object) -> list[str]:
-        return list(COMMAND_ADDERS)
+        return list(COMMAND_NAMES)
 
     def get_command(self, _ctx: object, cmd_name: str) -> Command | None:
-        if cmd_name in COMMAND_ADDERS:
-            return load_command(cmd_name)
+        registry = typer.Typer(rich_markup_mode=None)
+        if add_command(registry, cmd_name):
+            return typer.main.get_group(registry).commands[cmd_name]
         # Typer suggests a mistyped name from the registered commands only.
-        for name in COMMAND_ADDERS:
-            self.add_command(load_command(name), name)
+        for name in COMMAND_NAMES:
+            add_command(registry, name)
+        for name, command in typer.main.get_group(registry).commands.items():
+            self.add_command(command, name)
         return None
 
 

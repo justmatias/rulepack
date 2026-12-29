@@ -1,6 +1,7 @@
 import contextlib
 import re
 import shlex
+from codecs import BOM_UTF8
 from pathlib import Path
 
 from pydantic import BaseModel, Field, InstanceOf, TypeAdapter
@@ -140,7 +141,8 @@ def read_hook_file(*, harness: HarnessSetup, path: Path) -> HookFile:
         content = b""
         with contextlib.suppress(FileNotFoundError):
             content = path.read_bytes()
-        document = HOOK_FILE.validate_json(content) if content.strip() else {}
+        json_bytes = content.removeprefix(BOM_UTF8)
+        document = HOOK_FILE.validate_json(json_bytes) if json_bytes.strip() else {}
         return HookFile(
             harness=harness,
             path=path,

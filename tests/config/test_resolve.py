@@ -139,6 +139,14 @@ def test_config_fails_when_a_pack_name_has_no_source(
     )
 
 
+def test_config_reads_scan_settings_when_file_starts_with_a_utf8_bom(
+    git_repository: Path, write_config: Callable[..., Path]
+) -> None:
+    write_config('\ufeff[scan]\nexclude = ["generated/**"]\n')
+
+    assert resolve_config(start=git_repository).values.scan.exclude == ["generated/**"]
+
+
 def test_config_fails_when_the_file_is_not_valid_toml(
     git_repository: Path, write_config: Callable[..., Path]
 ) -> None:

@@ -50,27 +50,6 @@ PersonalRules = Annotated[
 ]
 
 
-def build_run(
-    *,
-    changed: bool,
-    files: list[Path] | None,
-    base_ref: str | None,
-    changed_lines_only: bool,
-    json_output: bool,
-) -> LintRun:
-    """Resolve the config and select the files the arguments ask to scan."""
-    with measure_phase("config"):
-        config = resolve_config()
-    return LintRun(
-        config=config,
-        selection=select_scan(
-            config=config, files=files, changed=changed, base_ref=base_ref
-        ),
-        json_output=json_output,
-        changed_lines_only=changed_lines_only,
-    )
-
-
 def format_finding(finding: Finding) -> str:
     """One line in the shape of ast-grep's `--report-style short`."""
     message = collapse_text(finding.message or "")
@@ -112,12 +91,15 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
         raise typer.BadParameter(
             "--changed-lines needs --changed", param_hint="--changed-lines"
         )
-    run = build_run(
-        changed=changed,
-        files=files,
-        base_ref=base_ref,
-        changed_lines_only=changed_lines_only,
+    with measure_phase("config"):
+        config = resolve_config()
+    run = LintRun(
+        config=config,
+        selection=select_scan(
+            config=config, files=files, changed=changed, base_ref=base_ref
+        ),
         json_output=json_output,
+        changed_lines_only=changed_lines_only,
     )
     user_rules = find_user_rules() if personal_rules else None
     result = run_lint_scan(run, user_rules=user_rules)

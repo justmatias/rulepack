@@ -5,14 +5,13 @@ from .changes import (
     plan_uninstall,
     write_settings_file,
 )
-from .doctor import DoctorCheck, diagnose_hooks
+from .doctor import diagnose_hooks
 from .events import HookEvent, HookResult
 from .harnesses import HARNESS_SETUPS, HarnessSetup
 from .runner import run_hook_event
 
 __all__ = [
     "HARNESS_SETUPS",
-    "DoctorCheck",
     "HarnessSetup",
     "HookEvent",
     "HookResult",

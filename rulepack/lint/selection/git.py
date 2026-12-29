@@ -5,7 +5,7 @@ from pathlib import Path
 from rulepack.lint.models import LintError
 from rulepack.utils import run_git_process
 
-from .models import ChangedFiles
+from .models import ScanSelection
 
 
 def run_git(
@@ -90,7 +90,7 @@ def resolve_diff_base(
 
 def list_changed_files(
     *, root: Path, base_ref: str | None = None, uncommitted: bool = False
-) -> ChangedFiles:
+) -> ScanSelection:
     """Changed files under `root`, and the commit they were compared with.
 
     Committed changes since the merge base with the base ref, uncommitted
@@ -119,4 +119,4 @@ def list_changed_files(
         for name in names
         if not (path := root / name).is_symlink() and path.is_file()
     )
-    return ChangedFiles(diff_base=diff_base, paths=paths)
+    return ScanSelection(files=paths, diff_base=diff_base)

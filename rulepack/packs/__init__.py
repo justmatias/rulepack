@@ -7,10 +7,8 @@ from .catalog import (
 from .loading import load_pack_checks
 from .locking import SourceLocker, SourceUpgrade
 from .sources import (
-    GitSourceDescription,
     Lock,
     LockEntry,
-    PathSourceDescription,
     SourceDescription,
     describe_sources,
 )
@@ -18,11 +16,9 @@ from .sources import (
 __all__ = [
     "ALL_PACKS",
     "CommitHash",
-    "GitSourceDescription",
     "Lock",
     "LockEntry",
     "PackCheck",
-    "PathSourceDescription",
     "SourceCatalog",
     "SourceDescription",
     "SourceLocker",

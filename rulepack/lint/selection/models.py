@@ -18,12 +18,3 @@ class ScanSelection(StrictModel):
             "are not the changed ones or there is no commit to compare with."
         ),
     )
-
-
-class ChangedFiles(StrictModel):
-    """The files that differ from a base commit."""
-
-    diff_base: str | None = Field(
-        description="The commit compared with; None before the first commit."
-    )
-    paths: list[Path] = Field(description="Absolute paths, sorted.")

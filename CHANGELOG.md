@@ -2,6 +2,35 @@
 
 <!-- version list -->
 
+## v0.58.12 (2026-12-29)
+
+### Bug Fixes
+
+- Accept a UTF-8 BOM in TOML and hook settings
+  ([#844](https://github.com/justmatias/rulepack/pull/844),
+  [`04c9594`](https://github.com/justmatias/rulepack/commit/04c959436867d0284b2838fb8e6ee4e78feffecb))
+
+### Refactoring
+
+- **hook**: Unify hook file reading and settings planning
+  ([#846](https://github.com/justmatias/rulepack/pull/846),
+  [`d476365`](https://github.com/justmatias/rulepack/commit/d476365edf267c0ec6793f306a3df92cf15cdd45))
+
+- **hooks**: Fold session reporting into hook state
+  ([#845](https://github.com/justmatias/rulepack/pull/845),
+  [`18830e4`](https://github.com/justmatias/rulepack/commit/18830e4c89f796c9ec1adf346ded9ea14ab7d913))
+
+### Testing
+
+- Assert the old ref and cover doctor with a BOM file
+  ([#844](https://github.com/justmatias/rulepack/pull/844),
+  [`04c9594`](https://github.com/justmatias/rulepack/commit/04c959436867d0284b2838fb8e6ee4e78feffecb))
+
+- **packs**: Read and write the BOM fixture as UTF-8 on Windows
+  ([#844](https://github.com/justmatias/rulepack/pull/844),
+  [`04c9594`](https://github.com/justmatias/rulepack/commit/04c959436867d0284b2838fb8e6ee4e78feffecb))
+
+
 ## v0.58.11 (2026-12-29)
 
 ### Bug Fixes

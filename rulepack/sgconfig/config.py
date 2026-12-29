@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic.alias_generators import to_camel
 
 from rulepack.errors import ConfigError
 from rulepack.utils import StrictModel, describe_validation_error
@@ -68,23 +69,19 @@ def list_rule_yaml(directory: Path) -> list[Path]:
     )
 
 
-class RuleTestConfig(BaseModel):
-    model_config = ConfigDict(extra="allow", validate_by_name=True)
-
-    test_dir: Path = Field(
-        validation_alias="testDir",
-        serialization_alias="testDir",
-        description="A rule test folder.",
+class SgconfigModel(BaseModel):
+    model_config = ConfigDict(
+        extra="allow", validate_by_name=True, alias_generator=to_camel
     )
 
 
-class CustomLanguage(BaseModel):
-    model_config = ConfigDict(extra="allow", validate_by_name=True)
+class RuleTestConfig(SgconfigModel):
+    test_dir: Path = Field(description="A rule test folder.")
 
+
+class CustomLanguage(SgconfigModel):
     library_path: Path | dict[str, Path] = Field(
-        validation_alias="libraryPath",
-        serialization_alias="libraryPath",
-        description="The tree-sitter parser library path or paths by target triple.",
+        description="The tree-sitter parser library path or paths by target triple."
     )
 
     def resolve_library_path(self, base: Path) -> Self:
@@ -97,33 +94,25 @@ class CustomLanguage(BaseModel):
         return self.model_copy(update={"library_path": resolved})
 
 
-class Sgconfig(BaseModel):
+class Sgconfig(SgconfigModel):
     """The ast-grep config keys rulepack reads; other keys pass through unchanged."""
-
-    model_config = ConfigDict(extra="allow", validate_by_name=True)
 
     rule_directories: list[Path] = Field(
         default_factory=list,
-        validation_alias="ruleDirs",
-        serialization_alias="ruleDirs",
+        alias="ruleDirs",
         description="Folders of checks.",
     )
     util_directories: list[Path] | None = Field(
         default=None,
-        validation_alias="utilDirs",
-        serialization_alias="utilDirs",
+        alias="utilDirs",
         description="Folders of utility rules.",
     )
     test_configs: list[RuleTestConfig] | None = Field(
         default=None,
-        validation_alias="testConfigs",
-        serialization_alias="testConfigs",
         description="Where the rule tests live.",
     )
     custom_languages: dict[str, CustomLanguage] | None = Field(
         default=None,
-        validation_alias="customLanguages",
-        serialization_alias="customLanguages",
         description="Languages loaded from parsers.",
     )
 

@@ -94,6 +94,8 @@ For the rule test format and where to save tests, see [Checks and rule tests](/l
 
 Every command reads an optional `.rulepack.toml`, found by walking up from the current directory to the git root. A flag wins over the file, and the file over the defaults. Paths are relative to the file. Unknown keys are an error.
 
+Rulepack accepts UTF-8 with or without a byte order mark (BOM) in `.rulepack.toml`, `rulepack.lock`, `packs.toml` and hook settings JSON. When updating a source ref or editing hook settings, it preserves an existing BOM.
+
 ```toml
 packs = []                       # "<source>/<pack>" names from [sources]; "<source>/*" for all
 

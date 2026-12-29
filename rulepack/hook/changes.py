@@ -50,10 +50,12 @@ class SettingsPlan(StrictModel):
 
 
 def render_settings(*, document: dict[str, object], like: str) -> str:
-    """JSON with the indentation, line endings and final newline of `like`."""
+    """Keep the original JSON byte order mark, indentation and line endings."""
+    prefix = "﻿" if like.startswith("﻿") else ""
+    like = like.removeprefix(prefix)
     indented = re.search(r"^[ \t]+(?=\S)", like, re.MULTILINE)
     indent = indented.group() if indented else 2
-    text = json.dumps(document, indent=indent, ensure_ascii=False)
+    text = prefix + json.dumps(document, indent=indent, ensure_ascii=False)
     if not like.strip() or like.endswith("\n"):
         text += "\n"
     return text.replace("\n", "\r\n") if "\r\n" in like else text

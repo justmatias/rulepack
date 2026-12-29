@@ -114,5 +114,5 @@ def select_scan(
         root=config.root, base_ref=base_ref, uncommitted=uncommitted
     )
     return ScanSelection(
-        files=select_files(config, changes.paths), diff_base=changes.diff_base
+        files=select_files(config, changes.files or []), diff_base=changes.diff_base
     )

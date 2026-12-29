@@ -196,7 +196,9 @@ class SourceLocker(StrictModel):
 
     def _update_config_refs(self, refs: dict[str, str]) -> None:
         path = self.config.file or self.config.root / CONFIG_FILE_NAME
-        document = tomlkit.parse(path.read_bytes().decode("utf-8"))
+        text = path.read_bytes().decode("utf-8")
+        prefix = "\ufeff" if text.startswith("\ufeff") else ""
+        document = tomlkit.parse(text.removeprefix(prefix))
         for name, ref in refs.items():
             document["sources"][name]["ref"] = ref
-        write_text_atomically(path=path, text=document.as_string())
+        write_text_atomically(path=path, text=prefix + document.as_string())

@@ -209,8 +209,10 @@ def test_upgrade_keeps_the_locked_commit_when_the_lock_already_has_the_newest_ta
     assert read_pin(consumer)["ref"] == "v2.0.0"
 
 
+@pytest.mark.parametrize("prefix", ["", "\ufeff"], ids=["utf8", "utf8-bom"])
 def test_upgrade_preserves_toml_comments_when_bumping_version_tag(
     *,
+    prefix: str,
     consumer: Path,
     publish_tag: Callable[[str], str],
     lock_at_ref: Callable[[str], None],
@@ -220,13 +222,17 @@ def test_upgrade_preserves_toml_comments_when_bumping_version_tag(
     publish_tag("v1.1.0")
     lock_at_ref("v1.0.0")
     config_file = consumer / ".rulepack.toml"
-    config_file.write_text("# keep this comment\n" + config_file.read_text())
+    config_file.write_text(
+        prefix + "# keep this comment\n" + config_file.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    assert 'ref = "v1.0.0"' in config_file.read_text(encoding="utf-8")
 
     completed = upgrade()
 
     assert completed.returncode == 0, completed.stderr
-    updated_text = config_file.read_text()
-    assert updated_text.startswith("# keep this comment\n")
+    updated_text = config_file.read_text(encoding="utf-8")
+    assert updated_text.startswith(prefix + "# keep this comment\n")
     assert 'ref = "v1.1.0"' in updated_text
 
 
