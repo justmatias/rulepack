@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
-      - run: uvx --from git+https://github.com/justmatias/rulepack@v0.58.12 rulepack lint
+      - run: uvx --from git+https://github.com/justmatias/rulepack@v0.58.13 rulepack lint
 ```
 
 To scan only files changed by a pull request, check out with `fetch-depth: 0` and pass `--changed --base-ref origin/${{ github.base_ref }}` ([`rulepack lint`](/reference/#rulepack-lint)).
