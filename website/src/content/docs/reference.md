@@ -66,7 +66,7 @@ Lint runs one step, `scan`: `ast-grep scan` with the repo's checks and the selec
 - **Exit codes.** 1 when the scan fails, 2 for a usage, config, lock, git, filesystem or process-launch error (reported to stderr without a Python traceback and without writing to stdout). `--json` prints `{"scan": {ok, skipped, findings}}` with match ranges and bounded notes on each finding ([Scanning and overrides](/learn/scanning-and-overrides/#scan)).
 - **ast-grep scan exits.** JSON-stream scans accept valid output from ast-grep exit 0, or exit 1 with findings. Any other exit or malformed output fails the scan as an engine error. Findings emitted before an engine failure are discarded.
 - `--personal-rules` also loads personal ast-grep rules from `~/.config/rulepack/lint/rules/`, matching what agent hooks scan. Project rules with the same ID take precedence. Default `rulepack lint`, pre-commit and CI do not load personal rules.
-- **Tools.** ast-grep comes from the environment rulepack runs in.
+- **Tools.** ast-grep comes from the environment rulepack runs in. Every ast-grep command that `lint`, `test`, `packs validate` and `config --rules` run times out after 300 seconds by default, and the command exits 2; set `RULEPACK_AST_GREP_TIMEOUT` to override the limit in seconds.
 
 ### `rulepack test`
 

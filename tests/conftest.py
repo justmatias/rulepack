@@ -89,6 +89,16 @@ def _spy_on_subprocess(monkeypatch: pytest.MonkeyPatch, subprocess_spy: Mock) ->
 
 
 @pytest.fixture
+def _time_out_subprocess(_spy_on_subprocess: None, subprocess_spy: Mock) -> None:
+    """Make every subprocess time out, reporting no time left as POSIX can."""
+
+    def time_out(command: list[str], **_kwargs: object) -> object:
+        raise subprocess.TimeoutExpired(command, 0)
+
+    subprocess_spy.side_effect = time_out
+
+
+@pytest.fixture
 def _fail_process_launch(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make every subprocess launch fail as if the executable were missing."""
 

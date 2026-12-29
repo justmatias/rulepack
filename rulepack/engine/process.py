@@ -5,7 +5,11 @@ import sys
 import sysconfig
 from pathlib import Path
 
-from rulepack.utils import copy_environment_with_path_prefix, limit_timeout
+from rulepack.utils import (
+    copy_environment_with_path_prefix,
+    limit_timeout,
+    load_settings,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +40,7 @@ def describe_exit(*, subcommand: str, returncode: int) -> str:
 
 def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[str]:
     logger.debug("run: %s", " ".join(command))
+    timeout = limit_timeout(load_settings().RULEPACK_AST_GREP_TIMEOUT)
     # Windows ast-grep needs the VC runtime DLL shipped in the Python base prefix.
     try:
         return subprocess.run(
@@ -46,8 +51,12 @@ def run_tool(*, command: list[str], root: Path) -> subprocess.CompletedProcess[s
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=limit_timeout(None),
+            timeout=timeout,
             check=False,
         )
+    except subprocess.TimeoutExpired as error:
+        # Not error.timeout: POSIX sets it to the time left, not the limit.
+        message = f"ast-grep {command[1]} timed out after {timeout:g}s"
+        raise TimeoutError(message) from error
     except OSError as error:
         raise OSError(f"failed to run {command[0]!r}: {error}") from error
