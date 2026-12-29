@@ -53,7 +53,7 @@ also imports [adapters/harnesses](rulepack/adapters/harnesses/) directly. Tests
 can pass the
 [fake Git adapters](rulepack/adapters/vcs/fake.py), the
 [fake engine](rulepack/adapters/engine/fake.py) or the
-[fake stores](rulepack/adapters/storage/fake.py) instead.
+[fake catalog store](rulepack/adapters/storage/fake.py) instead.
 
 Import another package through its `__init__.py` exports. Dependencies run
 from CLI to features. For example, lint loads the selected packs and asks

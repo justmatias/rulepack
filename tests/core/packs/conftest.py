@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.storage.fake import FakeProjectStore, FakeSourceCatalogStore
+from rulepack.adapters.storage.fake import FakeSourceCatalogStore
 from rulepack.adapters.vcs.fake import FakeSourceVcs
 from rulepack.core.models.config import (
     PackReference,
@@ -13,6 +13,7 @@ from rulepack.core.models.config import (
 )
 from rulepack.core.models.packs import SourceCatalog, SourceRefs
 from rulepack.core.ports import PackPorts
+from tests.helpers.integration import PROJECT_STORE
 
 
 @pytest.fixture
@@ -28,11 +29,6 @@ def rewrite_path_config(path_consumer: Path) -> Callable[..., None]:
 
 
 @pytest.fixture
-def fake_projects() -> FakeProjectStore:
-    return FakeProjectStore()
-
-
-@pytest.fixture
 def fake_sources(tmp_path: Path) -> FakeSourceVcs:
     """A source at `v1.0.0`, with a newer `v1.1.0` tag."""
     return FakeSourceVcs(
@@ -45,15 +41,25 @@ def fake_sources(tmp_path: Path) -> FakeSourceVcs:
 @pytest.fixture
 def fake_pack_ports(
     *,
-    fake_projects: FakeProjectStore,
     fake_sources: FakeSourceVcs,
     listed_catalog: SourceCatalog,
 ) -> PackPorts:
     return PackPorts(
-        projects=fake_projects,
+        projects=PROJECT_STORE,
         sources=fake_sources,
         catalogs=FakeSourceCatalogStore(listed_catalog),
     )
+
+
+@pytest.fixture
+def team_config(tmp_path: Path) -> ResolvedConfig:
+    """A project selecting team/core from a git source at `v1.0.0`."""
+    (tmp_path / ".rulepack.toml").write_text(
+        'packs = ["team/core"]\n\n[sources.team]\n'
+        'git = "https://example.invalid/team.git"\nref = "v1.0.0"\n',
+        encoding="utf-8",
+    )
+    return PROJECT_STORE.resolve_config(start=tmp_path)
 
 
 @pytest.fixture
