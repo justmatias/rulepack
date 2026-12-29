@@ -150,3 +150,53 @@ def test_changed_files_times_out_when_deadline_has_expired(
 ) -> None:
     with apply_deadline(0, clock=lambda: 1), pytest.raises(DeadlineExceededError):
         workspace_vcs.list_changed_files(root=feature_repository)
+
+
+def test_lists_a_tracked_edit_when_a_file_is_named_head(
+    feature_repository: Path, workspace_vcs: WorkspaceVcs
+) -> None:
+    (feature_repository / "HEAD").touch()
+    (feature_repository / "a.py").write_text("x = 2\n", encoding="utf-8")
+
+    changed = workspace_vcs.list_changed_files(
+        root=feature_repository, uncommitted=True
+    )
+
+    assert isinstance(changed, ChangedSelection)
+    assert sorted(list_relative_names(changed.files, feature_repository)) == [
+        "HEAD",
+        "a.py",
+    ]
+    lines = workspace_vcs.read_changed_lines(root=feature_repository, files={"a.py"})
+    assert lines.ranges == {"a.py": [(1, 1)]}
+
+
+def test_lists_each_uncommitted_file_when_the_root_is_in_a_subfolder(
+    nested_project: Path, workspace_vcs: WorkspaceVcs
+) -> None:
+    changed = workspace_vcs.list_changed_files(root=nested_project, uncommitted=True)
+
+    assert isinstance(changed, ChangedSelection)
+    assert list_relative_names(changed.files, nested_project) == [
+        "edited.py",
+        "renamed.py",
+        "staged.py",
+        "untracked.py",
+    ]
+
+
+def test_lists_staged_and_untracked_files_when_there_is_no_commit(
+    tmp_path: Path, workspace_vcs: WorkspaceVcs
+) -> None:
+    run_git(tmp_path, "init", "--quiet")
+    for name in ("staged.py", "untracked.py"):
+        (tmp_path / name).write_text("x = 1\n", encoding="utf-8")
+    run_git(tmp_path, "add", "staged.py")
+
+    changed = workspace_vcs.list_changed_files(root=tmp_path, uncommitted=True)
+
+    assert isinstance(changed, ChangedSelection)
+    assert list_relative_names(changed.files, tmp_path) == [
+        "staged.py",
+        "untracked.py",
+    ]

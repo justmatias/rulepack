@@ -255,3 +255,19 @@ def _clone_for_credential_url(
     """Put the source's clone in the credential URL's cache, so nothing connects."""
     clone = GitSourceAdapter.locate_cache_directory(credential_url) / "clone.git"
     run_git(Path.cwd(), "clone", "--quiet", "--bare", source_url, str(clone))
+
+
+@pytest.fixture
+def nested_project(fresh_repository: Path, commit: Callable[..., None]) -> Path:
+    """A svc/ folder with each kind of uncommitted file, and one outside it."""
+    project = fresh_repository / "svc"
+    project.mkdir()
+    for name in ("edited.py", "old_name.py", "removed.py"):
+        (project / name).write_text("a = 1\nb = 2\nc = 3\nd = 4\n", encoding="utf-8")
+    commit(fresh_repository)
+    for name in ("edited.py", "staged.py", "untracked.py", "../outside.py"):
+        (project / name).write_text("x = 1\n", encoding="utf-8")
+    run_git(project, "add", "staged.py")
+    run_git(project, "mv", "old_name.py", "renamed.py")
+    (project / "removed.py").unlink()
+    return project
