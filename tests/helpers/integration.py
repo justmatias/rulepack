@@ -139,3 +139,10 @@ def write_user_rule(
     (rules / f"{rule_id}.yml").write_text(
         rule.replace("id: sample-error", f"id: {rule_id}"), encoding="utf-8"
     )
+
+
+def write_broken_rule(repository: Path) -> None:
+    """Add a rule file that ast-grep cannot parse to the repo's checks."""
+    (repository / "lint" / "rules" / "broken.yml").write_text(
+        "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
+    )

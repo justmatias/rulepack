@@ -8,8 +8,8 @@ import pytest
 from pydantic import TypeAdapter
 
 from rulepack.adapters.cli import StepReport
-from tests.cli.hook.helpers import make_claude_hooks
 from tests.helpers.integration import run_command
+from tests.helpers.pure import make_claude_hooks
 
 pytestmark = [
     pytest.mark.slow,

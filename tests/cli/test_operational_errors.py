@@ -105,13 +105,15 @@ def test_hook_stays_fail_open_when_stdin_cannot_be_decoded(
     assert "rulepack hook: scan incomplete: 'utf-8' codec" in result.stderr
 
 
-@pytest.mark.usefixtures("_feed_empty_payload", "_fail_hook_scan")
-def test_hook_stays_fail_open_when_operational_error_occurs(
-    hook_operational_error: Exception, run_rulepack: RunCommand
+@pytest.mark.usefixtures(
+    "_write_violating_target", "_feed_post_edit_payload", "_fail_tool_launch"
+)
+def test_hook_stays_fail_open_when_ast_grep_cannot_launch(
+    *, lint_sandbox: Path, tool_launch_error: OSError, run_rulepack: RunCommand
 ) -> None:
-    result = run_rulepack("hook", "post-edit")
+    result = run_rulepack("hook", "post-edit", working_directory=lint_sandbox)
 
     assert result.returncode == 0
     assert result.stdout == ""
-    assert "Traceback" not in result.stderr
-    assert str(hook_operational_error) in result.stderr
+    assert "rulepack hook: scan incomplete:" in result.stderr
+    assert str(tool_launch_error) in result.stderr

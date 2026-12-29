@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 import sys
@@ -735,3 +736,15 @@ def pack_checks() -> Callable[..., dict[str, PackCheck]]:
         }
 
     return build
+
+
+@pytest.fixture
+def write_hook_file() -> Callable[[Path, object], None]:
+    """Write a document as JSON, or a string as-is, creating parent folders."""
+
+    def write(path: Path, document: object) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = document if isinstance(document, str) else json.dumps(document)
+        path.write_text(text, encoding="utf-8")
+
+    return write
