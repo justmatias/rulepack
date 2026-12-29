@@ -14,7 +14,7 @@ requires-python = ">=3.12"
 # rulepack parses its `--inspect` trace text.
 dependencies = [
     "ast-grep-cli>=0.51.4,<0.52",
-    "pydantic>=2",
+    "pydantic>=2.11",  # sgconfig uses validate_by_name and model_validate(by_name=...)
     "pyyaml>=6",
     "tomlkit>=0.15.2",
     "typer>=0.29.5",
