@@ -1,6 +1,5 @@
 from typing import assert_never
 
-from rulepack.config import SEVERITY_ORDER, Severity
 from rulepack.core.models.lint import (
     Finding,
     StepFailedError,
@@ -11,6 +10,7 @@ from rulepack.core.models.lint import (
     StepSkipped,
     judge_findings,
 )
+from rulepack.core.shared import SEVERITY_ORDER, Severity
 
 SEVERITY_RANK: dict[Severity, int] = {
     severity: rank for rank, severity in enumerate(SEVERITY_ORDER)

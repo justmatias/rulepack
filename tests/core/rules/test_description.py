@@ -12,9 +12,9 @@ from rulepack.adapters.engine.fake import (
     FakeRuleEngine,
 )
 from rulepack.adapters.runtime import measure_phase
-from rulepack.config import resolve_config
 from rulepack.core.models.rules import PackCheck
 from rulepack.core.rules import describe_rules
+from tests.helpers import PROJECT_STORE
 
 from .helpers import DescribeProject
 
@@ -68,7 +68,7 @@ def test_describe_rules_reports_a_rule_inactive_when_the_scanner_lacks_it(
     engine = replace(fake_engine, project=replace(fake_project, scanner=scanner))
 
     rules = describe_rules(
-        config=resolve_config(start=tmp_path),
+        config=PROJECT_STORE.resolve_config(start=tmp_path),
         checks=pack_checks("loaded", "skipped"),
         engine=engine,
         observe_phase=measure_phase,

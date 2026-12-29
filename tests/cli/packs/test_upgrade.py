@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from tests.cli.helpers import RunCommand
-from tests.packs import UnbuildablePack
+from tests.core.packs import UnbuildablePack
 
 from .helpers import read_pin
 

@@ -14,7 +14,7 @@ from rulepack.core.models.lint import (
     FullScan,
     ScanSelection,
 )
-from rulepack.core.ports import WorkspaceVcs
+from rulepack.core.ports import ProjectStore, WorkspaceVcs
 from rulepack.core.shared import StrictModel
 
 GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.CASE
@@ -79,7 +79,9 @@ def is_excluded(*, path: Path, root: Path, exclusions: list[ExclusionPattern]) -
     return any(exclusion.hides(relative) for exclusion in exclusions)
 
 
-def select_files(config: ResolvedConfig, paths: list[Path]) -> list[Path]:
+def select_files(
+    *, config: ResolvedConfig, paths: list[Path], projects: ProjectStore
+) -> list[Path]:
     """The given files that exist and are not excluded."""
     root = config.root.resolve()
     exclusions = [
@@ -87,12 +89,10 @@ def select_files(config: ResolvedConfig, paths: list[Path]) -> list[Path]:
         for raw in config.values.scan.exclude
         if (parsed := ExclusionPattern.parse(raw)) is not None
     ]
-    files = {path.resolve() for path in paths}
     return sorted(
         path
-        for path in files
-        if path.is_file()
-        and not is_excluded(path=path, root=root, exclusions=exclusions)
+        for path in projects.filter_existing_files(paths)
+        if not is_excluded(path=path, root=root, exclusions=exclusions)
     )
 
 
@@ -101,6 +101,7 @@ def select_scan(
     *,
     config: ResolvedConfig,
     vcs: WorkspaceVcs,
+    projects: ProjectStore,
     files: list[Path] | None = None,
     changed: bool = False,
     base_ref: str | None = None,
@@ -112,7 +113,7 @@ def select_scan(
     leaves out committed changes.
     """
     if files is not None:
-        selected = select_files(config, files)
+        selected = select_files(config=config, paths=files, projects=projects)
         return ExplicitFiles(files=selected) if selected else EmptySelection()
     if not changed:
         return FullScan()
@@ -125,7 +126,9 @@ def select_scan(
         case EmptySelection():
             return changes
         case ChangedSelection(files=paths, diff_base=diff_base):
-            if not (selected := select_files(config, paths)):
+            if not (
+                selected := select_files(config=config, paths=paths, projects=projects)
+            ):
                 return EmptySelection()
             return ChangedSelection(files=selected, diff_base=diff_base)
         case _ as unreachable:

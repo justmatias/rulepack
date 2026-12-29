@@ -8,8 +8,8 @@ from unittest.mock import MagicMock, create_autospec
 import pytest
 
 from tests.cli.helpers import RunCommand
+from tests.core.packs import UnbuildablePack
 from tests.helpers import publish_source, read_head_commit, run_git, write_source
-from tests.packs import UnbuildablePack
 
 from .helpers import (
     add_unlisted_check,

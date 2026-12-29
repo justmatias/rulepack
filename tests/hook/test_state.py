@@ -18,6 +18,7 @@ from rulepack.hook.state import (
     reconcile_session_state,
     save_session_state,
 )
+from tests.helpers import PROJECT_STORE
 
 from .conftest import SessionStateFactory
 
@@ -169,6 +170,7 @@ def test_finalize_preserves_original_key_when_source_changes_before_saving(
         root=tmp_path,
         scanned_files={"a.py"},
         min_severity="hint",
+        projects=PROJECT_STORE,
     )
     assert reconciled.new_findings == [finding]
     source.write_text("changed()\n", encoding="utf-8")
@@ -180,6 +182,7 @@ def test_finalize_preserves_original_key_when_source_changes_before_saving(
         root=tmp_path,
         scanned_files={"a.py"},
         min_severity="hint",
+        projects=PROJECT_STORE,
     ).new_findings == [finding]
     source.write_text("first()\n", encoding="utf-8")
     assert (
@@ -189,6 +192,7 @@ def test_finalize_preserves_original_key_when_source_changes_before_saving(
             root=tmp_path,
             scanned_files={"a.py"},
             min_severity="hint",
+            projects=PROJECT_STORE,
         ).new_findings
         == []
     )

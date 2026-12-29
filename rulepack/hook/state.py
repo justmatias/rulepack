@@ -14,7 +14,6 @@ from rulepack.adapters.runtime import (
     prune_oldest_files,
     write_text_atomically,
 )
-from rulepack.config import Severity
 from rulepack.core.errors import OperationalError
 from rulepack.core.models.hook import (
     ProjectScan,
@@ -23,7 +22,8 @@ from rulepack.core.models.hook import (
     TrackedScan,
 )
 from rulepack.core.models.lint import Finding, judge_findings, list_findings
-from rulepack.core.shared import StrictModel, normalize_file_key
+from rulepack.core.ports import ProjectStore
+from rulepack.core.shared import Severity, StrictModel, normalize_file_key
 
 from .format import FindingsFormatter, build_group_key
 from .policy import filter_scan_result, meets_severity
@@ -61,6 +61,7 @@ def save_session_state(*, state: SessionState, path: Path) -> None:
     )
 
 
+# pylint: disable-next=too-many-arguments  # the ports are bundled in a later PR
 def reconcile_session_state(
     *,
     state: SessionState,
@@ -68,6 +69,7 @@ def reconcile_session_state(
     root: Path,
     scanned_files: set[str],
     min_severity: Severity,
+    projects: ProjectStore,
 ) -> "ReconciledFindings":
     """Match findings against the session's history, keeping unscanned files."""
     grouped: dict[str, list[Finding]] = defaultdict(list)
@@ -85,7 +87,9 @@ def reconcile_session_state(
     occurrences: dict[str, list[Occurrence]] = defaultdict(list)
     for path, matches in sorted(grouped.items()):
         for occurrence in match_occurrences(
-            path=root / path, findings=matches, previous=state.files.get(path, {})
+            lines=projects.read_source_lines(root / path),
+            findings=matches,
+            previous=state.files.get(path, {}),
         ):
             if occurrence.reported or meets_severity(
                 occurrence.finding, min_severity=min_severity
@@ -159,12 +163,9 @@ def compute_finding_key(finding: Finding, lines: list[str]) -> str:
 
 
 def match_occurrences(
-    *, path: Path, findings: list[Finding], previous: dict[str, int]
+    *, lines: list[str], findings: list[Finding], previous: dict[str, int]
 ) -> Iterator[Occurrence]:
     """Match unchanged locations first, then allow remaining copies to shift."""
-    lines: list[str] = []
-    with contextlib.suppress(OSError):
-        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     remaining: Counter[str] = Counter()
     for key, count in previous.items():
         remaining[key.partition(":")[0]] += count
@@ -219,7 +220,7 @@ class FindingsReporter(StrictModel):
     )
     formatter: FindingsFormatter = Field(description="Renders the report lines.")
 
-    def report(self, scans: list[ProjectScan]) -> list[str]:
+    def report(self, scans: list[ProjectScan], *, projects: ProjectStore) -> list[str]:
         """The report's lines; history is saved for delivered findings only."""
         tracked = any(isinstance(item, TrackedScan) for item in scans)
         lock = (
@@ -246,6 +247,7 @@ class FindingsReporter(StrictModel):
                         root=item.scope.root,
                         scanned_files=item.scope.scanned_files,
                         min_severity=self.min_severity,
+                        projects=projects,
                     )
                     histories.append((item.project, path, reconciled))
                     scan = judge_findings(reconciled.new_findings)

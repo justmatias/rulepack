@@ -8,7 +8,6 @@ from typing import Annotated
 import typer
 
 from rulepack.cli.output import write_output
-from rulepack.config import Severity
 from rulepack.core.models.hook import (
     HARNESS_SETUPS,
     BlockedPlan,
@@ -18,7 +17,8 @@ from rulepack.core.models.hook import (
     SettingsChange,
     SettingsPlan,
 )
-from rulepack.core.ports import RuleEngine, SourceVcs, WorkspaceVcs
+from rulepack.core.ports import PackPorts, ProjectStore, RuleEngine, WorkspaceVcs
+from rulepack.core.shared import Severity
 from rulepack.hook import (
     diagnose_hooks,
     plan_install,
@@ -91,7 +91,7 @@ def deliver(
         min_severity=min_severity,
         started=started,
         workspace=container.get(WorkspaceVcs),
-        sources=container.get(SourceVcs),
+        packs=container.get(PackPorts),
         engine=container.get(RuleEngine),
     )
     for warning in result.warnings:
@@ -123,7 +123,11 @@ def stop(
 @app.command("doctor")
 def doctor() -> None:
     """Check the agent hook setup without running any hook."""
-    checks = diagnose_hooks(directory=Path.cwd(), home=Path.home())
+    checks = diagnose_hooks(
+        directory=Path.cwd(),
+        home=Path.home(),
+        projects=build_container().get(ProjectStore),
+    )
     for check in checks:
         write_output(f"{CHECK_LABELS[check.status]} {check.subject}: {check.message}\n")
     failures = sum(check.status == "fail" for check in checks)
@@ -208,7 +212,11 @@ def install(
     """Register the post-edit and stop hooks in an agent's settings file."""
     setup = select_setup(harness)
     plan = plan_install(
-        harness=setup, user_scope=user_scope, directory=Path.cwd(), home=Path.home()
+        harness=setup,
+        user_scope=user_scope,
+        directory=Path.cwd(),
+        home=Path.home(),
+        projects=build_container().get(ProjectStore),
     )
     apply_plan(
         plan=plan,
@@ -231,7 +239,11 @@ def uninstall(
     """Remove the rulepack hooks from an agent's settings file."""
     setup = select_setup(harness)
     plan = plan_uninstall(
-        harness=setup, user_scope=user_scope, directory=Path.cwd(), home=Path.home()
+        harness=setup,
+        user_scope=user_scope,
+        directory=Path.cwd(),
+        home=Path.home(),
+        projects=build_container().get(ProjectStore),
     )
     apply_plan(
         plan=plan,

@@ -4,12 +4,7 @@ from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
 
-from rulepack.config import (
-    ConfigError,
-    find_git_root,
-    find_user_rules,
-    resolve_config,
-)
+from rulepack.core.errors import ConfigError
 from rulepack.core.models.hook import (
     DoctorCheck,
     HarnessSetup,
@@ -19,6 +14,7 @@ from rulepack.core.models.hook import (
     HookRegistration,
     UnreadableHookFile,
 )
+from rulepack.core.ports import ProjectStore
 
 from .hook_files import (
     collect_places,
@@ -30,14 +26,14 @@ HOOKS_GUIDE = "https://rulepack.vercel.app/agent-hooks/"
 MATCH_ALL = {"", "*"}
 
 
-def diagnose_project(directory: Path) -> DoctorCheck:
+def diagnose_project(directory: Path, *, projects: ProjectStore) -> DoctorCheck:
     """Whether hooks scan anything when the agent works in this directory."""
     subject = "project"
     try:
-        config = resolve_config(start=directory)
+        config = projects.resolve_config(start=directory)
     except ConfigError as error:
         return DoctorCheck(status="fail", subject=subject, message=str(error))
-    user_rules = find_user_rules()
+    user_rules = projects.find_user_rules()
     if config.file is None and user_rules is None:
         return DoctorCheck(
             status="fail",
@@ -179,11 +175,13 @@ def diagnose_hook_file(
             )
 
 
-def diagnose_hooks(*, directory: Path, home: Path) -> list[DoctorCheck]:
+def diagnose_hooks(
+    *, directory: Path, home: Path, projects: ProjectStore
+) -> list[DoctorCheck]:
     """Check hook setup for an agent working in `directory`, without running it."""
-    project = find_git_root(directory) or directory
+    project = projects.locate(directory).git_root or directory
     hook_files = discover_hook_files(project=project, home=home)
-    checks = [diagnose_project(directory)]
+    checks = [diagnose_project(directory, projects=projects)]
     for hook_file in hook_files:
         checks.extend(
             diagnose_hook_file(hook_file=hook_file, project=project, home=home)

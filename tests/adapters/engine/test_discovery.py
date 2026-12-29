@@ -1,8 +1,10 @@
 import shutil
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
+from rulepack.adapters.engine import read_rule_test_documents
 from rulepack.core.errors import ConfigError
 from rulepack.core.ports import RuleEngine
 
@@ -65,3 +67,20 @@ def test_discover_source_checks_fails_when_sgconfig_is_invalid(
 
     assert "sgconfig.yml" in str(error.value)
     assert "ruleDirs" in str(error.value)
+
+
+@pytest.mark.usefixtures("_nest_rule_test_folders")
+def test_read_rule_test_documents_reads_a_file_once_when_two_test_folders_reach_it(
+    source_work: Path, rule_engine: RuleEngine
+) -> None:
+    nested = source_work / "lint" / "rule-tests" / "nested" / "sample-error-test.yml"
+    source = rule_engine.discover_source_checks(root=source_work)
+
+    with patch(
+        "rulepack.adapters.engine.ast_grep.discovery.read_rule_test_documents",
+        wraps=read_rule_test_documents,
+    ) as read:
+        documents = list(source.read_rule_test_documents())
+
+    assert [document.id for document in documents] == ["sample-error"]
+    assert [call.args[0] for call in read.call_args_list].count(nested.resolve()) == 1

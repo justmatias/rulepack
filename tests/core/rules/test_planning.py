@@ -10,9 +10,9 @@ import yaml
 from rulepack.adapters.engine import AstGrepPreparedScanner, read_rule_documents
 from rulepack.adapters.engine.fake import FakeLoadedChecks, FakeRuleEngine
 from rulepack.adapters.runtime import measure_phase
-from rulepack.config import resolve_config
 from rulepack.core.models.rules import PackCheck, RuleDocument
 from rulepack.core.rules import open_lint_scanner
+from tests.helpers import PROJECT_STORE
 
 from .helpers import OpenScanner
 
@@ -129,7 +129,7 @@ def test_scanner_gets_only_the_running_checks_when_some_are_left_out(
     )
 
     with open_lint_scanner(
-        config=resolve_config(start=tmp_path),
+        config=PROJECT_STORE.resolve_config(start=tmp_path),
         checks=pack_checks("kept", "disabled", "replaced", "ignored"),
         user_rules=tmp_path,
         engine=replace(

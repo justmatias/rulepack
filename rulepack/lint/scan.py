@@ -31,14 +31,14 @@ from rulepack.core.models.lint import (
     TextLintRun,
     judge_findings,
 )
+from rulepack.core.packs import load_pack_checks
 from rulepack.core.ports import (
+    PackPorts,
     PreparedScanner,
     RuleEngine,
-    SourceVcs,
     WorkspaceVcs,
 )
 from rulepack.core.rules import open_lint_scanner
-from rulepack.packs import load_pack_checks
 
 logger = logging.getLogger(__name__)
 
@@ -175,13 +175,13 @@ def run_lint_scan(
     *,
     run: LintRun,
     workspace: WorkspaceVcs,
-    sources: SourceVcs,
+    packs: PackPorts,
     engine: RuleEngine,
     user_rules: Path | None = None,
 ) -> LintScanResult:
     """Open a scanner for `run`'s checks and execute its scan step."""
     with measure_phase("packs"):
-        checks = load_pack_checks(config=run.config, sources=sources, engine=engine)
+        checks = load_pack_checks(config=run.config, ports=packs)
     merged = open_lint_scanner(
         config=run.config,
         checks=checks,

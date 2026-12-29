@@ -5,15 +5,18 @@ import typer
 
 from rulepack.cli.output import write_json_output, write_output
 from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
-from rulepack.config import resolve_config
 from rulepack.core.errors import OPERATIONAL_ERRORS
-from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import StepFailedError
 from rulepack.core.models.packs import SourceDescription, SourceUpgrade
-from rulepack.core.ports import RuleEngine, SourceVcs
+from rulepack.core.packs import SourceLocker, describe_sources
+from rulepack.core.ports import (
+    PackPorts,
+    ProjectStore,
+    RuleEngine,
+    SourceCatalogStore,
+)
+from rulepack.core.verify import check_source_packs
 from rulepack.injections import build_container
-from rulepack.packs import SourceLocker, describe_sources, read_lock
-from rulepack.verify import check_source_packs
 
 logger = logging.getLogger(__name__)
 
@@ -74,32 +77,35 @@ def print_upgrades(changes: list[SourceUpgrade]) -> None:
     write_output("".join(lines) or "Nothing to upgrade.\n")
 
 
-def build_locker(config: ResolvedConfig) -> SourceLocker:
+def build_locker() -> SourceLocker:
     container = build_container()
     return SourceLocker(
-        config=config,
-        sources=container.get(SourceVcs),
-        engine=container.get(RuleEngine),
+        config=container.get(ProjectStore).resolve_config(),
+        ports=container.get(PackPorts),
     )
 
 
 @app.command()
 def lock() -> None:
     """Pin every git source in rulepack.lock and fetch it."""
-    config = resolve_config()
-    written = build_locker(config).lock()
+    locker = build_locker()
+    written = locker.lock()
     logger.info(
-        "packs: locked %d source(s) in %s", len(written.sources), config.lock_file
+        "packs: locked %d source(s) in %s",
+        len(written.sources),
+        locker.config.lock_file,
     )
 
 
 @app.command()
 def validate(*, json_output: StepJsonOutput = False) -> None:
     """Validate this repository's packs.toml."""
-    config = resolve_config()
-    engine = build_container().get(RuleEngine)
+    container = build_container()
+    config = container.get(ProjectStore).resolve_config()
+    engine = container.get(RuleEngine)
+    catalogs = container.get(SourceCatalogStore)
     try:
-        result = check_source_packs(config.root, engine=engine)
+        result = check_source_packs(root=config.root, catalogs=catalogs, engine=engine)
     except OPERATIONAL_ERRORS as error:
         result = StepFailedError(messages=[str(error)])
     log_step_messages(result)
@@ -118,8 +124,7 @@ def upgrade(
     dry_run: DryRun = False,
 ) -> None:
     """Move sources to their newest commits (default: all)."""
-    config = resolve_config()
-    changes = build_locker(config).upgrade(names=sources or [], dry_run=dry_run)
+    changes = build_locker().upgrade(names=sources or [], dry_run=dry_run)
     if dry_run:
         write_output("Dry run, nothing written:\n")
     print_upgrades(changes)
@@ -128,11 +133,11 @@ def upgrade(
 @app.command(name="list")
 def listing(*, json_output: SourcesJsonOutput = False) -> None:
     """List every source's packs and checks."""
-    config = resolve_config()
+    container = build_container()
+    config = container.get(ProjectStore).resolve_config()
+    ports = container.get(PackPorts)
     described = describe_sources(
-        config=config,
-        lock=read_lock(config.lock_file),
-        vcs=build_container().get(SourceVcs),
+        config=config, lock=ports.projects.read_lock(config.lock_file), ports=ports
     )
     if json_output:
         # Both kinds of source keep every key, in this order, with `packs` last.
