@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -14,6 +15,8 @@ from rulepack.core.hook.history import (
 from rulepack.core.models.hook import SessionScope, SessionState, TrackedScan
 from rulepack.core.models.lint import Finding, judge_findings
 from tests.helpers.integration import PROJECT_STORE
+
+from .helpers import RecordingStateStore
 
 
 def test_reconcile_emits_only_new_findings_when_the_set_changes(
@@ -298,3 +301,15 @@ def test_reporter_delivers_omitted_findings_later_when_two_projects_overflow(
     assert not set(first) & set(second)
     omitted_first = int(first_footer.split()[1])
     assert len(second) + int(second_footer.split()[1]) == omitted_first
+
+
+def test_reporter_holds_one_transaction_when_it_loads_and_saves_history(
+    findings_reporter: FindingsReporter, two_project_scans: list[TrackedScan]
+) -> None:
+    """A second hook must not read history between this one's load and save."""
+    store = RecordingStateStore()
+    reporter = replace(findings_reporter, state_store=store)
+
+    reporter.report(list(two_project_scans), projects=PROJECT_STORE)
+
+    assert store.events == ["open", "load", "load", "save", "save", "close"]

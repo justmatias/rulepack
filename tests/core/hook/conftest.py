@@ -1,19 +1,18 @@
 import json
 import math
 import shutil
-import subprocess
 import time
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from unittest.mock import DEFAULT, Mock
 
 import pytest
 from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.adapters.harnesses import FileHookSettingsReader
 from rulepack.adapters.sessions import SqliteSessionStateStore
+from rulepack.core.errors import DeadlineExceededError, LintError
 from rulepack.core.hook import diagnose_hooks, plan_install, plan_uninstall
 from rulepack.core.hook.format import STOP_CHAR_BUDGET, FindingsFormatter
 from rulepack.core.hook.history import (
@@ -38,7 +37,7 @@ from rulepack.core.models.hook import (
     TrackedScan,
 )
 from rulepack.core.models.lint import Finding, judge_findings
-from rulepack.core.ports import HookEventPorts, HookSetupPorts, LintPorts
+from rulepack.core.ports import HookEventPorts, HookSetupPorts, LintPorts, WorkspaceVcs
 from rulepack.core.shared import Severity, normalize_file_key
 from tests.conftest import FindingFactory
 from tests.helpers.integration import PROJECT_STORE, run_git
@@ -63,6 +62,7 @@ from .helpers import (
     LayoutCase,
     OtherScope,
     PostEditUnderStopCase,
+    RecordingWorkspaceVcs,
     RemovalCase,
     make_file_state,
     render,
@@ -167,27 +167,6 @@ def _commit_violating_target(
     commit(lint_sandbox)
 
 
-@pytest.fixture(params=[False, True], ids=["git-fails", "timeout"])
-def _fail_changed_lines(
-    *, request: pytest.FixtureRequest, _spy_on_subprocess: None, subprocess_spy: Mock
-) -> None:
-    """Fail or time out the changed-lines diff and leave other commands alone."""
-
-    def fail_diff(command: list[str], **_kwargs: object) -> object:
-        if "-U0" not in command:
-            return DEFAULT
-        if request.param:
-            raise subprocess.TimeoutExpired(command, 0)
-        return subprocess.CompletedProcess(command, 128, stdout=b"", stderr=b"fatal")
-
-    subprocess_spy.side_effect = fail_diff
-
-
-@pytest.fixture
-def _remove_hook_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("rulepack.core.hook.runner.HOOK_TIMEOUT", math.inf)
-
-
 @pytest.fixture
 def sqlite_state_store() -> SqliteSessionStateStore:
     return SqliteSessionStateStore()
@@ -217,16 +196,40 @@ def findings_reporter(sqlite_state_store: SqliteSessionStateStore) -> FindingsRe
 
 @pytest.fixture
 def post_edit_runner(hook_event_ports: HookEventPorts) -> HookRunner:
-    return HookRunner(event="post-edit", started=0.0, ports=hook_event_ports)
+    return HookRunner(event="post-edit", started=math.inf, ports=hook_event_ports)
 
 
 @pytest.fixture
-def frozen_hook_runner(hook_event_ports: HookEventPorts) -> HookRunner:
+def recording_vcs(workspace_vcs: WorkspaceVcs) -> RecordingWorkspaceVcs:
+    return RecordingWorkspaceVcs(inner=workspace_vcs)
+
+
+@pytest.fixture(
+    params=[
+        LintError("git diff failed"),
+        DeadlineExceededError("git diff timed out"),
+    ],
+    ids=["git-fails", "timeout"],
+)
+def _fail_changed_lines(
+    request: pytest.FixtureRequest, recording_vcs: RecordingWorkspaceVcs
+) -> None:
+    recording_vcs.errors.append(request.param)
+
+
+@pytest.fixture
+def frozen_hook_runner(
+    hook_event_ports: HookEventPorts, recording_vcs: RecordingWorkspaceVcs
+) -> HookRunner:
     """A post-edit runner that starts later than any real monotonic reading, on a
-    clock stopped at that moment.
+    clock stopped at that moment, recording what it asks the VCS.
     """
     started = 1e9
-    ports = replace(hook_event_ports, clock=lambda: started)
+    ports = replace(
+        hook_event_ports,
+        clock=lambda: started,
+        lint=replace(hook_event_ports.lint, vcs=recording_vcs),
+    )
     return HookRunner(event="post-edit", started=started, ports=ports)
 
 
@@ -644,17 +647,14 @@ def severity_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
 
 
 @pytest.fixture
-def make_runner(
-    hook_event_ports: HookEventPorts, frozen_clock: Callable[[], float]
-) -> Callable[..., HookRunner]:
-    """A runner that starts now on a stopped clock, so its budget never runs out."""
-    ports = replace(hook_event_ports, clock=frozen_clock)
+def make_runner(hook_event_ports: HookEventPorts) -> Callable[..., HookRunner]:
+    """A runner with an infinite start, so its time budget never runs out."""
 
     def make(*, event: HookEvent, min_severity: Severity | None = None) -> HookRunner:
         return HookRunner(
             event=event,
-            started=frozen_clock(),
-            ports=ports,
+            started=math.inf,
+            ports=hook_event_ports,
             min_severity=min_severity,
         )
 

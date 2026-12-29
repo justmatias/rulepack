@@ -1,10 +1,29 @@
+import contextlib
 import json
+from collections.abc import Generator
+from dataclasses import dataclass, field
+from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from rulepack.adapters.sessions import SqliteSessionStateStore
 from rulepack.core.hook.format import STOP_CHAR_BUDGET, FindingsFormatter
-from rulepack.core.models.hook import DoctorCheck, FindingsReport, ProjectScan
-from rulepack.core.models.lint import Finding, StepFailedError, judge_findings
+from rulepack.core.models.hook import (
+    DoctorCheck,
+    FindingsReport,
+    ProjectScan,
+    SessionState,
+)
+from rulepack.core.models.lint import (
+    ChangedLines,
+    ChangedSelection,
+    EmptySelection,
+    Finding,
+    StepFailedError,
+    judge_findings,
+)
+from rulepack.core.ports import SessionStateStore, SessionStateTransaction, WorkspaceVcs
+from rulepack.core.shared import limit_timeout
 from tests.helpers.pure import (
     ANTIGRAVITY_HOOKS,
     DOCUMENTED_HOOK_FILES,
@@ -290,3 +309,62 @@ def render_checks(checks: list[DoctorCheck]) -> str:
     return "".join(
         f"{check.status} {check.subject}: {check.message}\n" for check in checks
     )
+
+
+class RecordingStateStore(SessionStateStore):
+    """The SQLite store, noting when transactions open, load, save and close."""
+
+    def __init__(self) -> None:
+        self.events: list[str] = []
+        self._store = SqliteSessionStateStore()
+
+    @contextlib.contextmanager
+    def transaction(
+        self, *, timeout: float
+    ) -> Generator[SessionStateTransaction, None, None]:
+        with self._store.transaction(timeout=timeout) as states:
+            self.events.append("open")
+            try:
+                yield RecordingTransaction(states=states, events=self.events)
+            finally:
+                self.events.append("close")
+
+
+@dataclass(frozen=True, slots=True)
+class RecordingTransaction(SessionStateTransaction):
+    states: SessionStateTransaction
+    events: list[str]
+
+    def load(self, *, root: Path, session: str) -> SessionState:
+        self.events.append("load")
+        return self.states.load(root=root, session=session)
+
+    def save(self, *, root: Path, session: str, state: SessionState) -> None:
+        self.events.append("save")
+        self.states.save(root=root, session=session, state=state)
+
+
+@dataclass(frozen=True, slots=True)
+class RecordingWorkspaceVcs(WorkspaceVcs):
+    """Another VCS's answers, noting each changed-lines call."""
+
+    inner: WorkspaceVcs
+    asked_files: list[set[str]] = field(default_factory=list)
+    time_limits: list[float | None] = field(default_factory=list)
+    errors: list[Exception] = field(default_factory=list)
+
+    def list_changed_files(
+        self, *, root: Path, base_ref: str | None = None, uncommitted: bool = False
+    ) -> EmptySelection | ChangedSelection:
+        return self.inner.list_changed_files(
+            root=root, base_ref=base_ref, uncommitted=uncommitted
+        )
+
+    def read_changed_lines(
+        self, *, root: Path, files: set[str], base: str = "HEAD"
+    ) -> ChangedLines:
+        self.asked_files.append(files)
+        self.time_limits.append(limit_timeout(None))
+        for error in self.errors:
+            raise error
+        return self.inner.read_changed_lines(root=root, files=files, base=base)

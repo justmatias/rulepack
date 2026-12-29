@@ -362,3 +362,9 @@ def populated_settings_text(claude_settings_path: Path) -> str:
     claude_settings_path.parent.mkdir(parents=True)
     claude_settings_path.write_bytes(text.encode())
     return text
+
+
+@pytest.fixture
+def _write_two_warning_files(lint_sandbox: Path) -> None:
+    (lint_sandbox / "a.py").write_text("print(1)\n", encoding="utf-8")
+    (lint_sandbox / "b.py").write_text("print(2)\n", encoding="utf-8")

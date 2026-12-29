@@ -4,7 +4,6 @@ from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 
@@ -34,6 +33,8 @@ from rulepack.core.shared import Severity
 from tests.conftest import FindingFactory
 from tests.helpers.integration import write_broken_rule, write_user_rule
 
+from .helpers import RecordingWorkspaceVcs
+
 
 def test_lint_does_not_start_when_the_time_budget_is_already_spent(
     *,
@@ -51,7 +52,6 @@ def test_lint_does_not_start_when_the_time_budget_is_already_spent(
         list(runner.scan(request))
 
 
-@pytest.mark.usefixtures("_remove_hook_timeout")
 def test_post_edit_reports_a_finding_when_an_edited_file_breaks_a_rule(
     *, lint_sandbox: Path, post_edit_runner: HookRunner
 ) -> None:
@@ -64,7 +64,6 @@ def test_post_edit_reports_a_finding_when_an_edited_file_breaks_a_rule(
     assert any("sample-error" in line for line in report)
 
 
-@pytest.mark.usefixtures("_remove_hook_timeout")
 def test_post_edit_reports_nothing_when_no_rule_applies_to_the_edited_file(
     *, lint_sandbox: Path, post_edit_runner: HookRunner
 ) -> None:
@@ -75,24 +74,24 @@ def test_post_edit_reports_nothing_when_no_rule_applies_to_the_edited_file(
     assert not post_edit_runner.report(list(post_edit_runner.scan(request)))
 
 
-@pytest.mark.usefixtures(
-    "_commit_violating_target", "_fail_changed_lines", "_remove_hook_timeout"
-)
+@pytest.mark.usefixtures("_commit_violating_target", "_fail_changed_lines")
 def test_post_edit_keeps_every_finding_when_git_cannot_answer(
-    *, lint_sandbox: Path, violating_target: Path, post_edit_runner: HookRunner
+    *, lint_sandbox: Path, violating_target: Path, frozen_hook_runner: HookRunner
 ) -> None:
     request = PostEditInput(
         directory=lint_sandbox, paths=[violating_target], session_id=""
     )
 
-    report = post_edit_runner.report(list(post_edit_runner.scan(request)))
+    report = frozen_hook_runner.report(list(frozen_hook_runner.scan(request)))
 
     assert any("sample-error" in line for line in report)
 
 
-@pytest.mark.usefixtures("_spy_on_subprocess")
 def test_post_edit_caps_attribution_when_an_edited_file_has_a_finding(
-    *, lint_sandbox: Path, frozen_hook_runner: HookRunner, subprocess_spy: Mock
+    *,
+    lint_sandbox: Path,
+    frozen_hook_runner: HookRunner,
+    recording_vcs: RecordingWorkspaceVcs,
 ) -> None:
     target = lint_sandbox / "target.py"
     target.write_text("try:\n    pass\nexcept:\n    pass\n", encoding="utf-8")
@@ -100,17 +99,14 @@ def test_post_edit_caps_attribution_when_an_edited_file_has_a_finding(
 
     list(frozen_hook_runner.scan(request))
 
-    [timeout] = [
-        call.kwargs["timeout"]
-        for call in subprocess_spy.call_args_list
-        if "-U0" in call.args[0]
-    ]
-    assert timeout == HOOK_TIMEOUT
+    assert recording_vcs.time_limits == [HOOK_TIMEOUT]
 
 
-@pytest.mark.usefixtures("_spy_on_subprocess", "_remove_hook_timeout")
 def test_post_edit_asks_git_only_about_files_when_they_have_findings(
-    *, lint_sandbox: Path, post_edit_runner: HookRunner, subprocess_spy: Mock
+    *,
+    lint_sandbox: Path,
+    frozen_hook_runner: HookRunner,
+    recording_vcs: RecordingWorkspaceVcs,
 ) -> None:
     broken = lint_sandbox / "broken.py"
     broken.write_text("try:\n    pass\nexcept:\n    pass\n", encoding="utf-8")
@@ -120,19 +116,12 @@ def test_post_edit_asks_git_only_about_files_when_they_have_findings(
         directory=lint_sandbox, paths=[broken, clean], session_id=""
     )
 
-    list(post_edit_runner.scan(request))
+    list(frozen_hook_runner.scan(request))
 
-    [command] = [
-        call.args[0] for call in subprocess_spy.call_args_list if "-U0" in call.args[0]
-    ]
-    assert command[command.index("--") + 1 :] == ["broken.py"]
+    assert recording_vcs.asked_files == [{"broken.py"}]
 
 
-@pytest.mark.usefixtures(
-    "_write_violating_target",
-    "_write_broken_nested_config",
-    "_remove_hook_timeout",
-)
+@pytest.mark.usefixtures("_write_violating_target", "_write_broken_nested_config")
 def test_run_reports_finished_findings_once_when_a_later_project_keeps_failing(
     *,
     two_project_payload: str,
@@ -144,7 +133,7 @@ def test_run_reports_finished_findings_once_when_a_later_project_keeps_failing(
         event="post-edit",
         report_errors=True,
         min_severity=None,
-        started=0.0,
+        started=math.inf,
         ports=hook_event_ports,
     )
 
@@ -158,11 +147,7 @@ def test_run_reports_finished_findings_once_when_a_later_project_keeps_failing(
         assert "not_a_setting" in warning
 
 
-@pytest.mark.usefixtures(
-    "_write_violating_target",
-    "_time_out_subprocess",
-    "_remove_hook_timeout",
-)
+@pytest.mark.usefixtures("_write_violating_target", "_time_out_subprocess")
 def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
     *,
     lint_sandbox: Path,
@@ -179,7 +164,7 @@ def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
         event="post-edit",
         report_errors=True,
         min_severity=None,
-        started=0.0,
+        started=math.inf,
         ports=hook_event_ports,
     )
 
@@ -190,7 +175,7 @@ def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
     )
 
 
-@pytest.mark.usefixtures("_write_violating_target", "_remove_hook_timeout")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
     *,
     lint_sandbox: Path,
@@ -203,7 +188,7 @@ def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
     )
     runner = HookRunner(
         event="stop",
-        started=0.0,
+        started=math.inf,
         ports=replace(
             hook_event_ports, lint=replace(hook_event_ports.lint, vcs=workspace)
         ),
@@ -223,7 +208,6 @@ def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
     assert not report
 
 
-@pytest.mark.usefixtures("_remove_hook_timeout")
 def test_post_edit_scans_nothing_when_no_project_claims_the_edited_file(
     *, lint_sandbox: Path, unscannable_edit: Path, post_edit_runner: HookRunner
 ) -> None:
@@ -234,7 +218,7 @@ def test_post_edit_scans_nothing_when_no_project_claims_the_edited_file(
     assert not list(post_edit_runner.scan(request))
 
 
-@pytest.mark.usefixtures("_write_violating_target", "_remove_hook_timeout")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_scans_only_the_edited_file_when_another_file_breaks_a_rule(
     *, lint_sandbox: Path, post_edit_runner: HookRunner
 ) -> None:
@@ -245,7 +229,7 @@ def test_post_edit_scans_only_the_edited_file_when_another_file_breaks_a_rule(
     assert not post_edit_runner.report(list(post_edit_runner.scan(request)))
 
 
-@pytest.mark.usefixtures("_add_violating_subproject", "_remove_hook_timeout")
+@pytest.mark.usefixtures("_add_violating_subproject")
 def test_post_edit_labels_each_project_when_a_patch_edits_two_of_them(
     *, lint_sandbox: Path, post_edit_runner: HookRunner
 ) -> None:
@@ -260,7 +244,7 @@ def test_post_edit_labels_each_project_when_a_patch_edits_two_of_them(
     ]
 
 
-@pytest.mark.usefixtures("_write_violating_target", "_remove_hook_timeout")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_stop_scans_nothing_when_it_continues_an_earlier_stop(
     *, lint_sandbox: Path, make_runner: Callable[..., HookRunner]
 ) -> None:
@@ -269,7 +253,6 @@ def test_stop_scans_nothing_when_it_continues_an_earlier_stop(
     assert not list(make_runner(event="stop").scan(request))
 
 
-@pytest.mark.usefixtures("_remove_hook_timeout")
 def test_stop_skips_pack_loading_when_nothing_is_uncommitted(
     consumer: Path, make_runner: Callable[..., HookRunner]
 ) -> None:
@@ -281,7 +264,7 @@ def test_stop_skips_pack_loading_when_nothing_is_uncommitted(
     assert scans == [ProjectScan(scan=StepPassed())]
 
 
-@pytest.mark.usefixtures("_write_javascript_violation", "_remove_hook_timeout")
+@pytest.mark.usefixtures("_write_javascript_violation")
 def test_stop_marks_a_file_unscanned_when_no_rule_applies_to_it(
     *,
     lint_sandbox: Path,
@@ -366,7 +349,7 @@ def test_hook_config_resolves_when_only_personal_rules_exist(
     assert resolve_hook_config(tmp_path, ports=lint_ports) is not None
 
 
-@pytest.mark.usefixtures("_write_violating_target", "_remove_hook_timeout")
+@pytest.mark.usefixtures("_write_violating_target")
 def test_run_repeats_findings_when_the_session_has_no_id(
     *, lint_sandbox: Path, violating_target: Path, hook_event_ports: HookEventPorts
 ) -> None:
@@ -378,7 +361,7 @@ def test_run_repeats_findings_when_the_session_has_no_id(
         event="post-edit",
         report_errors=True,
         min_severity=None,
-        started=0.0,
+        started=math.inf,
         ports=hook_event_ports,
     )
 
@@ -419,7 +402,7 @@ def test_run_leaves_history_alone_when_the_time_budget_is_spent(
         assert states.load(root=lint_sandbox, session="s") == history
 
 
-@pytest.mark.usefixtures("_add_violating_subproject", "_remove_hook_timeout")
+@pytest.mark.usefixtures("_add_violating_subproject")
 def test_post_edit_reports_both_projects_when_one_has_an_engine_error(
     *, lint_sandbox: Path, make_runner: Callable[..., HookRunner]
 ) -> None:
@@ -435,7 +418,6 @@ def test_post_edit_reports_both_projects_when_one_has_an_engine_error(
     assert any(line.startswith("app.py:3 sample-error") for line in report)
 
 
-@pytest.mark.usefixtures("_remove_hook_timeout")
 def test_post_edit_scans_from_the_working_directory_when_there_is_no_repository(
     path_consumer: Path, post_edit_runner: HookRunner
 ) -> None:
