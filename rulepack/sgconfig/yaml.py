@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 from yaml.constructor import BaseConstructor
 
-from rulepack.errors import ConfigError
+from rulepack.core.errors import ConfigError
 
 from .scalars import AST_GREP_RESOLVERS
 

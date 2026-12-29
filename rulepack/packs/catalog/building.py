@@ -1,22 +1,21 @@
 from collections.abc import Generator
 from pathlib import Path
-from typing import Annotated, Self
+from typing import Self
 
 from pydantic import Field
 
+from rulepack.adapters.runtime import resolve_inside
 from rulepack.config import ConfigError, PackReference
+from rulepack.core.shared import CommitHash, StrictModel
 from rulepack.sgconfig import (
     RuleDocument,
     RuleTestDocument,
     list_rule_yaml,
     read_rule_test_documents,
 )
-from rulepack.utils import StrictModel
 
 from .discovery import SourceChecks, discover_source_checks
-from .manifest import ALL_PACKS, Manifest, read_manifest, resolve_inside
-
-CommitHash = Annotated[str, Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")]
+from .manifest import ALL_PACKS, Manifest, read_manifest
 
 
 class PackCheck(StrictModel):

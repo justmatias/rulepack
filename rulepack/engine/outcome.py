@@ -2,7 +2,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rulepack.utils import Severity, StrictModel
+from rulepack.core.shared import Severity, StrictModel
 
 
 class Finding(StrictModel):

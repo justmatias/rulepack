@@ -3,9 +3,8 @@ from collections import Counter
 from pydantic import Field
 
 from rulepack.config import ConfigError, ResolvedConfig
+from rulepack.core.shared import CommitHash, StrictModel, format_relative_posix
 from rulepack.engine import EngineError, run_inspection
-from rulepack.packs import CommitHash
-from rulepack.utils import StrictModel, format_relative_posix
 
 from .merged_sgconfig import open_lint_sgconfig
 

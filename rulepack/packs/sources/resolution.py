@@ -3,13 +3,12 @@ from pathlib import Path
 from pydantic import Field
 
 from rulepack.config import GitSource, PackSource, PathSource, ResolvedConfig
+from rulepack.core.shared import CommitHash, StrictModel, redact_credentials
 from rulepack.packs.catalog import (
-    CommitHash,
     SourceCatalog,
     load_cached_source_catalog,
     read_manifest,
 )
-from rulepack.utils import StrictModel, redact_credentials
 
 from .fetch import fetch_commit
 from .lock import Lock

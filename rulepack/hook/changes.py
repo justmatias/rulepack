@@ -4,12 +4,9 @@ from pathlib import Path
 
 from pydantic import Field, TypeAdapter, ValidationError
 
-from rulepack.utils import (
-    StrictModel,
-    describe_validation_error,
-    find_git_root,
-    write_text_atomically,
-)
+from rulepack.adapters.runtime import write_text_atomically
+from rulepack.core.shared import StrictModel, describe_validation_error
+from rulepack.utils import find_git_root
 
 from .events import HookEvent
 from .harnesses import HarnessSetup

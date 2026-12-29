@@ -2,7 +2,7 @@ from typing import Self
 
 from pydantic import Field
 
-from rulepack.utils import StrictModel
+from rulepack.core.shared import StrictModel
 
 from .settings import ResolvedConfig
 

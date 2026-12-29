@@ -5,6 +5,7 @@ import typer
 from pydantic import Field
 
 from rulepack.cli.output import write_json_output
+from rulepack.core.shared import StrictModel
 from rulepack.engine import Finding
 from rulepack.lint import (
     StepFailedError,
@@ -14,7 +15,6 @@ from rulepack.lint import (
     StepResult,
     StepSkipped,
 )
-from rulepack.utils import StrictModel
 
 logger = logging.getLogger(__name__)
 

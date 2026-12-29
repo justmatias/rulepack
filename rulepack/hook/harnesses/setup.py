@@ -1,7 +1,7 @@
 from pydantic import Field
 
+from rulepack.core.shared import StrictModel
 from rulepack.hook.events import HookEvent
-from rulepack.utils import StrictModel
 
 
 class HarnessSetup(StrictModel):

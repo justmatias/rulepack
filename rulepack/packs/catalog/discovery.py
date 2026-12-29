@@ -2,7 +2,9 @@ from pathlib import Path
 
 from pydantic import Field
 
+from rulepack.adapters.runtime import resolve_inside
 from rulepack.config import CHECKS_DIR_NAME, ConfigError
+from rulepack.core.shared import StrictModel
 from rulepack.sgconfig import (
     ChecksRoot,
     RuleDocument,
@@ -10,9 +12,6 @@ from rulepack.sgconfig import (
     list_rule_yaml,
     read_rule_documents,
 )
-from rulepack.utils import StrictModel
-
-from .manifest import resolve_inside
 
 
 class SourceChecks(StrictModel):

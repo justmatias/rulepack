@@ -3,8 +3,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
 
-from rulepack.errors import ConfigError
-from rulepack.utils import describe_validation_error
+from rulepack.core.errors import ConfigError
+from rulepack.core.shared import describe_validation_error
 
 from .project_paths import ProjectLocation
 from .settings import ProjectConfig, ResolvedConfig

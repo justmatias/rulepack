@@ -2,6 +2,7 @@ import contextlib
 from collections.abc import Generator
 from pathlib import Path
 
+from rulepack.adapters.runtime import measure_phase
 from rulepack.config import ResolvedConfig
 from rulepack.engine import EngineError, ToolNotFoundError, run_inspection
 from rulepack.packs import PackCheck, load_pack_checks
@@ -13,7 +14,6 @@ from rulepack.sgconfig import (
     list_rule_yaml,
     read_rule_documents,
 )
-from rulepack.utils import measure_phase
 
 from .selection import RuleSelection
 

@@ -10,17 +10,16 @@ from typing import Self
 
 from pydantic import BaseModel, Field, PositiveInt, ValidationError
 
-from rulepack.config import Severity
-from rulepack.engine import Finding
-from rulepack.errors import OperationalError
-from rulepack.lint import judge_findings, list_findings
-from rulepack.utils import (
-    StrictModel,
+from rulepack.adapters.runtime import (
     locate_cache_root,
-    normalize_file_key,
     prune_oldest_files,
     write_text_atomically,
 )
+from rulepack.config import Severity
+from rulepack.core.errors import OperationalError
+from rulepack.core.shared import StrictModel, normalize_file_key
+from rulepack.engine import Finding
+from rulepack.lint import judge_findings, list_findings
 
 from .format import FindingsFormatter, ProjectScan, TrackedScan, build_group_key
 from .policy import filter_scan_result, meets_severity

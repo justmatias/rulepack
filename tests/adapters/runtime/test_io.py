@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.utils import (
+from rulepack.adapters.runtime import (
     locate_cache_root,
     move_into_place,
     prune_oldest_files,

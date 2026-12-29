@@ -5,6 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from rulepack.core.shared import apply_deadline
 from rulepack.engine import Finding
 from rulepack.lint import LintError
 from rulepack.lint.selection.changed_lines import (
@@ -12,7 +13,6 @@ from rulepack.lint.selection.changed_lines import (
     parse_diff_ranges,
     read_changed_lines,
 )
-from rulepack.utils import apply_deadline
 from tests.helpers import run_git
 
 

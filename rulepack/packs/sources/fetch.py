@@ -6,16 +6,15 @@ import tempfile
 from pathlib import Path
 from typing import Literal, cast
 
-from rulepack.config import ConfigError, GitSource
-from rulepack.utils import (
+from rulepack.adapters.runtime import (
     copy_environment_without,
-    limit_timeout,
     load_settings,
     locate_cache_root,
     move_into_place,
-    redact_credentials,
-    run_git_process,
 )
+from rulepack.config import ConfigError, GitSource
+from rulepack.core.shared import limit_timeout, redact_credentials
+from rulepack.utils import run_git_process
 
 from .lock import LockEntry
 

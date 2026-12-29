@@ -1,6 +1,6 @@
 import pytest
 
-from rulepack.utils import SettingsError, load_settings
+from rulepack.adapters.runtime import SettingsError, load_settings
 
 
 @pytest.mark.usefixtures("_set_git_timeout")

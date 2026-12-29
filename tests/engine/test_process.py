@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.core.shared import apply_deadline
 from rulepack.engine import locate_tool
 from rulepack.engine.process import run_tool
-from rulepack.utils import apply_deadline
 
 
 def test_locate_tool_returns_bundled_ast_grep_when_it_is_installed() -> None:

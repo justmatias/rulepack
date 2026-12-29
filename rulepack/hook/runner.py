@@ -6,6 +6,7 @@ from typing import assert_never
 
 from pydantic import Field
 
+from rulepack.adapters.runtime import measure_phase
 from rulepack.config import (
     ProjectLocation,
     ResolvedConfig,
@@ -13,7 +14,13 @@ from rulepack.config import (
     find_user_rules,
     resolve_config,
 )
-from rulepack.errors import OPERATIONAL_ERRORS
+from rulepack.core.errors import OPERATIONAL_ERRORS
+from rulepack.core.shared import (
+    StrictModel,
+    apply_deadline,
+    format_relative_posix,
+    normalize_file_key,
+)
 from rulepack.lint import (
     EmptySelection,
     ExplicitFiles,
@@ -31,14 +38,7 @@ from rulepack.lint import (
     select_files,
     select_scan,
 )
-from rulepack.utils import (
-    StrictModel,
-    apply_deadline,
-    find_git_root,
-    format_relative_posix,
-    measure_phase,
-    normalize_file_key,
-)
+from rulepack.utils import find_git_root
 
 from .events import HookEvent, HookResult
 from .format import (
@@ -139,7 +139,7 @@ class HookRunner(StrictModel):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise subprocess.TimeoutExpired("rulepack lint", HOOK_TIMEOUT)
-        with apply_deadline(deadline):
+        with apply_deadline(deadline, clock=time.monotonic):
             selection = (
                 select_scan(config=config, changed=True, uncommitted=True)
                 if files is None

@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from rulepack.config import ConfigError
+from rulepack.core.shared import apply_deadline
 from rulepack.packs.sources import fetch
-from rulepack.utils import apply_deadline
 from tests.helpers import read_head_commit, run_git
 
 from .helpers import StalledGitScripts

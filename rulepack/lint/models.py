@@ -3,9 +3,9 @@ from typing import assert_never
 
 from pydantic import Field
 
+from rulepack.core.errors import OperationalError
+from rulepack.core.shared import StrictModel, normalize_file_key
 from rulepack.engine import Finding
-from rulepack.errors import OperationalError
-from rulepack.utils import StrictModel, normalize_file_key
 
 
 class LintError(OperationalError):

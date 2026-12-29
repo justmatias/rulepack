@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from rulepack.utils import StrictModel
+from rulepack.core.shared import StrictModel
 
 HookEvent = Literal["post-edit", "stop"]
 

@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, InstanceOf, TypeAdapter
 
-from rulepack.utils import StrictModel, format_relative_posix
+from rulepack.core.shared import StrictModel, format_relative_posix
 
 from .events import HookEvent
 from .harnesses import HARNESS_SETUPS, HarnessSetup
