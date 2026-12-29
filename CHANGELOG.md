@@ -2,6 +2,30 @@
 
 <!-- version list -->
 
+## v0.58.13 (2026-12-29)
+
+### Bug Fixes
+
+- **deps**: Require pydantic>=2.11 for sgconfig validation
+  ([#853](https://github.com/justmatias/rulepack/pull/853),
+  [`f284f9f`](https://github.com/justmatias/rulepack/commit/f284f9f0650b64c0795b5f0eda6e542867dd2d52))
+
+- **lint**: Catch YAML submodule imports in the YAML loader check
+  ([#851](https://github.com/justmatias/rulepack/pull/851),
+  [`9f381a1`](https://github.com/justmatias/rulepack/commit/9f381a1f6e349c8ee380883f80ed8ab3f3c1c80c))
+
+### Chores
+
+- Drop redundant pydantic version comment ([#853](https://github.com/justmatias/rulepack/pull/853),
+  [`f284f9f`](https://github.com/justmatias/rulepack/commit/f284f9f0650b64c0795b5f0eda6e542867dd2d52))
+
+### Refactoring
+
+- Remove small wrappers, duplicate models, and unused exports
+  ([#847](https://github.com/justmatias/rulepack/pull/847),
+  [`36e22e1`](https://github.com/justmatias/rulepack/commit/36e22e1716fa518bad41b5c10c5b7fa30d5d6b55))
+
+
 ## v0.58.12 (2026-12-29)
 
 ### Bug Fixes
