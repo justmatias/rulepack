@@ -1,0 +1,37 @@
+id: no-loose-function-beside-adapter
+valid:
+  - |
+    class GitAdapter:
+        def run(self):
+            def inner():
+                pass
+
+        @staticmethod
+        def decode(path):
+            return path
+  # A module of shared functions has no adapter class.
+  - |
+    def run_process(command):
+        return command
+  # A model and its loader are not an adapter.
+  - |
+    class Settings:
+        pass
+
+    def load_settings():
+        return Settings()
+invalid:
+  - |
+    def decode(path):
+        return path
+
+    class GitAdapter:
+        def run(self, path):
+            return decode(path)
+  - |
+    class FileStore:
+        pass
+
+    @cache
+    def locate(url):
+        return url

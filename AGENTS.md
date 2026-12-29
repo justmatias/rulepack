@@ -16,7 +16,7 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup, the checks 
 
 ## Review rules
 
-A reviewer checks these in every pull request. The local checks `no-direct-build-pack` and `no-direct-environ-access` enforce the pack-builder and environment-access rules, and an import-linter contract enforces the `pydantic-settings` rule; no linter enforces the rest yet.
+A reviewer checks these in every pull request. The local checks `no-direct-build-pack`, `no-direct-environ-access` and `no-loose-function-beside-adapter` enforce the pack-builder, environment-access and adapter-function rules, and an import-linter contract enforces the `pydantic-settings` rule; no linter enforces the rest yet.
 
 - **Reuse test setup.** Before writing setup in a test, look for a fixture in `tests/conftest.py` or the `conftest.py` of the test's package, and use it. Why: a copied setup drifts from the original, and a reviewer found one copy in #252.
 - **Assert the state before and after a change.** A test that changes state asserts the state before the action and the state after it. Why: checking only the exit code passes even when nothing changed.
@@ -24,5 +24,6 @@ A reviewer checks these in every pull request. The local checks `no-direct-build
 - **Model data with pydantic.** Use `pydantic.BaseModel` for data models. Why: a model validates its fields and gives them a JSON schema.
 - **Keep environment settings off `pydantic-settings`.** `rulepack/adapters/runtime/settings.py` reads the environment into a `BaseModel`; add new settings there. Why: importing `pydantic-settings` slowed every command and agent hook.
 - **Read the environment in one place.** The local check `no-direct-environ-access` fails `os.environ` and `os.getenv` in `rulepack/` outside `rulepack/adapters/runtime/environment.py`; use its helpers or add one there. Why: scattered reads hide what the environment changes.
+- **Keep adapter helpers on the adapter.** The local check `no-loose-function-beside-adapter` fails a module-level function beside an adapter class. Make it a method, or give a function that adapters share its own module. Why: loose helpers hide what belongs to the adapter.
 - **Keep unit tests off the network.** Use a fake or a local fixture instead. Why: network tests flake and slow the suite.
 - **Delete a test that cannot fail.** A test that only asserts a mock it configured proves nothing. Why: it gives false confidence in the code.
