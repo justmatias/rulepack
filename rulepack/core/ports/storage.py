@@ -28,7 +28,11 @@ class ProjectStore(Protocol):
 
     @abstractmethod
     def filter_existing_files(self, paths: Iterable[Path]) -> list[Path]:
-        """The existing regular files among `paths`, resolved and without repeats."""
+        """The existing regular files among `paths`, resolved and without repeats.
+
+        Callers rely on every returned path being resolved: they compare it with
+        the resolved config root without touching the file system.
+        """
         ...
 
     @abstractmethod

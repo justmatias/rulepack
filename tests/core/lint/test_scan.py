@@ -1,3 +1,4 @@
+import contextlib
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
@@ -10,10 +11,13 @@ from rulepack.adapters.engine.fake import (
     FakePreparedScanner,
     FakeRuleEngine,
 )
+from rulepack.core.lint import run_lint_scan
+from rulepack.core.lint.scan import build_scan_target
 from rulepack.core.models.lint import (
     EmptySelection,
     EngineError,
     ExplicitFiles,
+    FileListTarget,
     Finding,
     FindingsLintResult,
     FindingsLintRun,
@@ -25,8 +29,7 @@ from rulepack.core.models.lint import (
     TextLintRun,
     TextScanResult,
 )
-from rulepack.core.ports import PackPorts, RuleEngine, WorkspaceVcs
-from rulepack.lint import run_lint_scan
+from rulepack.core.ports import LintPorts
 from tests.helpers import PROJECT_STORE
 
 from .helpers import BuildJsonEngine
@@ -36,15 +39,11 @@ from .helpers import BuildJsonEngine
 def test_lint_reports_a_failed_scan_when_ast_grep_is_missing(
     *,
     lint_sandbox: Path,
-    workspace_vcs: WorkspaceVcs,
-    pack_ports: PackPorts,
-    rule_engine: RuleEngine,
+    lint_ports: LintPorts,
 ) -> None:
     result = run_lint_scan(
         run=TextLintRun(config=PROJECT_STORE.resolve_config(start=lint_sandbox)),
-        workspace=workspace_vcs,
-        packs=pack_ports,
-        engine=rule_engine,
+        ports=lint_ports,
     ).step
 
     assert isinstance(result, StepFailedError)
@@ -55,17 +54,14 @@ def test_scan_passes_when_it_found_nothing(
     *,
     findings_run: FindingsLintRun,
     build_json_engine: BuildJsonEngine,
-    workspace_vcs: WorkspaceVcs,
-    pack_ports: PackPorts,
+    lint_ports: LintPorts,
 ) -> None:
     engine = build_json_engine(JsonScanFindings(findings=[]))
 
     assert (
         run_lint_scan(
             run=findings_run,
-            workspace=workspace_vcs,
-            packs=pack_ports,
-            engine=engine,
+            ports=replace(lint_ports, engine=engine),
         ).step
         == StepPassed()
     )
@@ -76,14 +72,11 @@ def test_scan_fails_when_it_found_a_finding_at_any_severity(
     findings_run: FindingsLintRun,
     build_json_engine: BuildJsonEngine,
     finding_at_each_severity: Finding,
-    workspace_vcs: WorkspaceVcs,
-    pack_ports: PackPorts,
+    lint_ports: LintPorts,
 ) -> None:
     engine = build_json_engine(JsonScanFindings(findings=[finding_at_each_severity]))
 
-    result = run_lint_scan(
-        run=findings_run, workspace=workspace_vcs, packs=pack_ports, engine=engine
-    )
+    result = run_lint_scan(run=findings_run, ports=replace(lint_ports, engine=engine))
 
     assert result.step == StepFailedFindings(findings=[finding_at_each_severity])
 
@@ -92,14 +85,11 @@ def test_scan_fails_with_the_engine_messages_when_ast_grep_errors(
     *,
     findings_run: FindingsLintRun,
     build_json_engine: BuildJsonEngine,
-    workspace_vcs: WorkspaceVcs,
-    pack_ports: PackPorts,
+    lint_ports: LintPorts,
 ) -> None:
     engine = build_json_engine(EngineError(messages=["error: bad rule"]))
 
-    result = run_lint_scan(
-        run=findings_run, workspace=workspace_vcs, packs=pack_ports, engine=engine
-    )
+    result = run_lint_scan(run=findings_run, ports=replace(lint_ports, engine=engine))
 
     assert result.step == StepFailedError(messages=["error: bad rule"])
 
@@ -109,17 +99,14 @@ def test_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
     findings_run: FindingsLintRun,
     build_json_engine: BuildJsonEngine,
     lint_sandbox: Path,
-    workspace_vcs: WorkspaceVcs,
-    pack_ports: PackPorts,
+    lint_ports: LintPorts,
 ) -> None:
     engine = build_json_engine(JsonScanFindings(findings=[], files=set()))
     selection = ExplicitFiles(files=[lint_sandbox / "notes.md"])
 
     result = run_lint_scan(
         run=findings_run.model_copy(update={"selection": selection}),
-        workspace=workspace_vcs,
-        packs=pack_ports,
-        engine=engine,
+        ports=replace(lint_ports, engine=engine),
     )
 
     assert result == FindingsLintResult(
@@ -127,15 +114,13 @@ def test_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
     )
 
 
-# pylint: disable-next=too-many-arguments  # the fakes and the ports
 def test_text_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
     *,
     lint_sandbox: Path,
     fake_engine: FakeRuleEngine,
     fake_project: FakeLoadedChecks,
     fake_scanner: FakePreparedScanner,
-    workspace_vcs: WorkspaceVcs,
-    pack_ports: PackPorts,
+    lint_ports: LintPorts,
 ) -> None:
     report = TextScanResult(ok=True, stdout="", stderr="", files=set())
     project = replace(fake_project, scanner=replace(fake_scanner, text=report))
@@ -146,9 +131,7 @@ def test_text_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
 
     result = run_lint_scan(
         run=run,
-        workspace=workspace_vcs,
-        packs=pack_ports,
-        engine=replace(fake_engine, project=project),
+        ports=replace(lint_ports, engine=replace(fake_engine, project=project)),
     )
 
     assert result.step == StepSkipped(reason="no files to scan")
@@ -158,19 +141,49 @@ def test_text_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
 def test_scan_loads_the_project_checks_config_once_when_rules_collide(
     *,
     locked_consumer: Path,
-    workspace_vcs: WorkspaceVcs,
-    pack_ports: PackPorts,
-    rule_engine: RuleEngine,
+    lint_ports: LintPorts,
 ) -> None:
     config = PROJECT_STORE.resolve_config(start=locked_consumer)
 
     with patch.object(ChecksRoot, "load", wraps=ChecksRoot.load) as load:
         run_lint_scan(
             run=TextLintRun(config=config),
-            workspace=workspace_vcs,
-            packs=pack_ports,
-            engine=rule_engine,
+            ports=lint_ports,
         )
 
     loaded = [call.kwargs["checks_dir"] for call in load.call_args_list]
     assert loaded.count(config.checks_dir) == 1
+
+
+def test_scan_observes_each_phase_when_it_runs(
+    *,
+    findings_run: FindingsLintRun,
+    build_json_engine: BuildJsonEngine,
+    lint_ports: LintPorts,
+) -> None:
+    phases: list[str] = []
+
+    def observe(name: str) -> contextlib.AbstractContextManager[None]:
+        phases.append(name)
+        return contextlib.nullcontext()
+
+    engine = build_json_engine(JsonScanFindings(findings=[]))
+    assert not phases
+
+    run_lint_scan(
+        run=findings_run,
+        ports=replace(lint_ports, engine=engine, observe_phase=observe),
+    )
+
+    assert phases == ["packs", "merged_config", "engine"]
+
+
+def test_scan_target_climbs_out_of_the_root_when_a_file_is_outside_it(
+    lint_sandbox: Path,
+) -> None:
+    config = PROJECT_STORE.resolve_config(start=lint_sandbox)
+    outside = config.root.parent / "outside.py"
+
+    target = build_scan_target(config, selection=ExplicitFiles(files=[outside]))
+
+    assert target == FileListTarget(files=[str(Path("..", "outside.py"))])

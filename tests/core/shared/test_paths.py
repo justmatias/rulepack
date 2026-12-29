@@ -34,7 +34,7 @@ def test_format_relative_posix_keeps_native_form_when_requested_outside_root(
     assert formatted == str(outside)
 
 
-def test_normalize_file_key_resolves_paths_when_relative_or_absolute(
+def test_normalize_file_key_is_lexical_when_relative_or_absolute(
     tmp_path: Path,
 ) -> None:
     repo_root = tmp_path / "repo"
@@ -43,4 +43,6 @@ def test_normalize_file_key_resolves_paths_when_relative_or_absolute(
 
     assert normalize_file_key("src\\app.py", root=repo_root) == "src/app.py"
     assert normalize_file_key(inside, root=repo_root) == "src/app.py"
-    assert normalize_file_key(outside, root=repo_root) == outside.resolve().as_posix()
+    assert normalize_file_key(outside, root=repo_root) == outside.as_posix()
+    unresolved = repo_root / "src" / ".." / "app.py"
+    assert normalize_file_key(unresolved, root=repo_root) == "src/../app.py"

@@ -4,6 +4,8 @@ from typing import Any
 import pytest
 
 from rulepack.core.errors import LintError
+from rulepack.core.lint import select_scan
+from rulepack.core.lint.selection import ExclusionPattern
 from rulepack.core.models.lint import (
     EmptySelection,
     ExplicitFiles,
@@ -11,8 +13,7 @@ from rulepack.core.models.lint import (
     list_selected_files,
 )
 from rulepack.core.ports import WorkspaceVcs
-from rulepack.lint import select_scan
-from rulepack.lint.selection.files import ExclusionPattern
+from rulepack.core.shared import normalize_file_key
 from tests.helpers import PROJECT_STORE, list_relative_names
 
 
@@ -77,6 +78,40 @@ def test_changed_selection_fails_when_the_project_has_no_git(
         select_scan(
             config=config, vcs=workspace_vcs, projects=PROJECT_STORE, changed=True
         )
+
+
+@pytest.mark.usefixtures("_change_nested_project")
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [("explicit", ["untracked.py"]), ("changed", ["notes.txt", "untracked.py"])],
+    ids=["explicit", "changed"],
+)
+def test_selected_files_have_relative_keys_when_the_project_root_is_a_symlink(
+    *,
+    linked_project: Path,
+    mode: str,
+    expected: list[str],
+    workspace_vcs: WorkspaceVcs,
+) -> None:
+    config = PROJECT_STORE.resolve_config(start=linked_project)
+    through_link = linked_project / "untracked.py"
+    # Keys are lexical, so only a path resolved on the way in is relative.
+    assert normalize_file_key(through_link, root=config.root) != "untracked.py"
+
+    selection = select_scan(
+        config=config,
+        vcs=workspace_vcs,
+        projects=PROJECT_STORE,
+        files=[through_link] if mode == "explicit" else None,
+        changed=mode == "changed",
+        base_ref="HEAD",
+    )
+
+    keys = [
+        normalize_file_key(path, root=config.root)
+        for path in list_selected_files(selection)
+    ]
+    assert keys == expected
 
 
 def test_exclusion_strips_trailing_spaces_when_preceded_by_an_even_backslash_run() -> (

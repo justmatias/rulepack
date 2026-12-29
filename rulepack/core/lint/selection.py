@@ -83,7 +83,6 @@ def select_files(
     *, config: ResolvedConfig, paths: list[Path], projects: ProjectStore
 ) -> list[Path]:
     """The given files that exist and are not excluded."""
-    root = config.root.resolve()
     exclusions = [
         parsed
         for raw in config.values.scan.exclude
@@ -92,11 +91,11 @@ def select_files(
     return sorted(
         path
         for path in projects.filter_existing_files(paths)
-        if not is_excluded(path=path, root=root, exclusions=exclusions)
+        if not is_excluded(path=path, root=config.root, exclusions=exclusions)
     )
 
 
-# pylint: disable-next=too-many-arguments  # the ports are bundled in a later PR
+# pylint: disable-next=too-many-arguments  # one parameter per selection option
 def select_scan(
     *,
     config: ResolvedConfig,

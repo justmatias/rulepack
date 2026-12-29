@@ -82,7 +82,6 @@ source_modules = [
     "rulepack.core",
     "rulepack.hook",
     "rulepack.injections",
-    "rulepack.lint",
 ]
 forbidden_modules = ["rulepack.cli", "typer", "rich"]
 
@@ -92,6 +91,7 @@ type = "forbidden"
 source_modules = ["rulepack.core"]
 forbidden_modules = [
     "rulepack.adapters",
+    "os",
     "time",
     "tempfile",
     "tarfile",
@@ -271,32 +271,38 @@ source_modules = ["rulepack.cli.commands.lint"]
 forbidden_modules = ["rulepack.hook"]
 
 [[tool.importlinter.contracts]]
-name = "Lint can only depend on adapters.runtime and core within rulepack"
+name = "Core lint can only depend on core.errors, core.models, core.packs, core.ports, core.rules, and core.shared within rulepack"
 type = "forbidden"
-source_modules = ["rulepack.lint"]
+source_modules = ["rulepack.core.lint"]
 forbidden_modules = ["rulepack.*"]
 ignored_imports = [
-    "rulepack.lint.** -> rulepack.adapters.runtime",
-    "rulepack.lint.** -> rulepack.core.errors",
-    "rulepack.lint.** -> rulepack.core.models.**",
-    "rulepack.lint.** -> rulepack.core.packs",
-    "rulepack.lint.** -> rulepack.core.ports",
-    "rulepack.lint.** -> rulepack.core.rules",
-    "rulepack.lint.** -> rulepack.core.shared",
+    "rulepack.core.lint.** -> rulepack.core.errors",
+    "rulepack.core.lint.** -> rulepack.core.models.**",
+    "rulepack.core.lint.** -> rulepack.core.packs",
+    "rulepack.core.lint.** -> rulepack.core.ports",
+    "rulepack.core.lint.** -> rulepack.core.rules",
+    "rulepack.core.lint.** -> rulepack.core.shared",
 ]
 unmatched_ignored_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
-name = "Lint file selection cannot import the scan"
+name = "Core lint file selection cannot import the scan"
 type = "forbidden"
-source_modules = ["rulepack.lint.selection"]
-forbidden_modules = ["rulepack.lint.scan"]
+source_modules = ["rulepack.core.lint.selection"]
+forbidden_modules = ["rulepack.core.lint.scan"]
 
 [[tool.importlinter.contracts]]
 name = "Core shared internals are private"
 type = "protected"
 protected_modules = ["rulepack.core.shared.**"]
 allowed_importers = ["rulepack.core.shared", "rulepack.core.shared.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Core lint internals are private"
+type = "protected"
+protected_modules = ["rulepack.core.lint.**"]
+allowed_importers = ["rulepack.core.lint", "rulepack.core.lint.**"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
@@ -360,20 +366,6 @@ name = "Injections internals are private"
 type = "protected"
 protected_modules = ["rulepack.injections.**"]
 allowed_importers = ["rulepack.injections", "rulepack.injections.**"]
-as_packages = false
-
-[[tool.importlinter.contracts]]
-name = "Lint internals are private"
-type = "protected"
-protected_modules = ["rulepack.lint.**"]
-allowed_importers = ["rulepack.lint", "rulepack.lint.**"]
-as_packages = false
-
-[[tool.importlinter.contracts]]
-name = "Lint selection internals are private"
-type = "protected"
-protected_modules = ["rulepack.lint.selection.**"]
-allowed_importers = ["rulepack.lint.selection", "rulepack.lint.selection.**"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
