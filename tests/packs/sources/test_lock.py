@@ -5,11 +5,10 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from rulepack.config import ConfigError, GitSource
-from rulepack.packs import Lock, LockEntry
-from rulepack.packs.sources import write_lock
-
-from .conftest import LockEntryFactory
+from rulepack.config import ConfigError
+from rulepack.core.models.packs import Lock, LockEntry
+from rulepack.packs.sources import read_lock, write_lock
+from tests.conftest import LockEntryFactory
 
 
 def test_lock_reads_back_what_it_wrote_when_names_and_urls_are_not_ascii(
@@ -24,7 +23,7 @@ def test_lock_reads_back_what_it_wrote_when_names_and_urls_are_not_ascii(
 
     write_lock(path, lock)
 
-    assert Lock.read(path) == lock
+    assert read_lock(path) == lock
 
 
 # Control characters, quotes and backslashes: what a TOML basic string must escape.
@@ -43,7 +42,7 @@ def test_lock_reads_back_what_it_wrote_when_values_hold_control_characters(
         path = Path(directory) / "rulepack.lock"
         write_lock(path, lock)
 
-        assert Lock.read(path) == lock
+        assert read_lock(path) == lock
 
 
 def test_lock_keeps_its_committed_format_when_names_need_quoting(
@@ -89,45 +88,4 @@ def test_read_lock_fails_when_a_source_value_starts_with_a_dash(
     invalid_source_lock: Path,
 ) -> None:
     with pytest.raises(ConfigError, match="must not start with"):
-        Lock.read(invalid_source_lock)
-
-
-def test_pin_for_fails_with_the_lock_message_when_the_lock_is_missing() -> None:
-    source = GitSource(git="https://example.invalid/team.git", ref="main")
-
-    with pytest.raises(ConfigError) as error:
-        Lock().pin_for("team", source)
-
-    assert str(error.value) == (
-        "source 'team' is not in the lock; run `rulepack packs lock`"
-    )
-
-
-def test_pin_for_fails_with_the_lock_message_when_the_ref_changed(
-    lock_entry_factory: type[LockEntryFactory],
-) -> None:
-    entry = lock_entry_factory.build(git="https://example.invalid/team.git", ref="main")
-
-    with pytest.raises(ConfigError) as error:
-        Lock(sources={"team": entry}).pin_for(
-            "team", GitSource(git="https://example.invalid/team.git", ref="other")
-        )
-
-    assert str(error.value) == (
-        "source 'team' changed since it was locked "
-        "(https://example.invalid/team.git@main); run `rulepack packs lock`"
-    )
-
-
-def test_pin_for_hides_credentials_when_the_url_has_no_path(
-    lock_entry_factory: type[LockEntryFactory],
-) -> None:
-    entry = lock_entry_factory.build(git="https://TOKEN@example.invalid", ref="main")
-
-    with pytest.raises(ConfigError) as error:
-        Lock(sources={"team": entry}).pin_for(
-            "team", GitSource(git=entry.git, ref="other")
-        )
-
-    assert "TOKEN" not in str(error.value)
-    assert "(https://example.invalid@main)" in str(error.value)
+        read_lock(invalid_source_lock)

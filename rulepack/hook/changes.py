@@ -2,23 +2,28 @@ import json
 import re
 from pathlib import Path
 
-from pydantic import Field, TypeAdapter, ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from rulepack.adapters.runtime import write_text_atomically
-from rulepack.core.shared import StrictModel, describe_validation_error
-from rulepack.utils import find_git_root
-
-from .events import HookEvent
-from .harnesses import HarnessSetup
-from .hook_files import (
-    HOOK_FILE,
-    HOOK_SET,
+from rulepack.core.models.hook import (
+    BlockedPlan,
     FlatHandler,
+    HarnessSetup,
+    HookEvent,
     HookFile,
     HookFileRead,
     HookRegistration,
-    ParsedEntry,
+    SettingsChange,
+    SettingsPlan,
     UnreadableHookFile,
+)
+from rulepack.core.shared import describe_validation_error
+from rulepack.utils import find_git_root
+
+from .hook_files import (
+    HOOK_FILE,
+    HOOK_SET,
+    ParsedEntry,
     chains_commands,
     collect_places,
     format_hook_location,
@@ -29,31 +34,6 @@ from .hook_files import (
 )
 
 ENTRY_DICTS = TypeAdapter(list[dict[str, object]])
-
-
-class SettingsChange(StrictModel):
-    path: Path = Field(description="Settings file to change.")
-    location: str = Field(description="The path as shown to the user.")
-    before: str = Field(description="Current content, empty when missing.")
-    after: str = Field(description="Content after the change.")
-    commands: list[str] = Field(description="Hook commands the change adds or removes.")
-
-
-class PlanReport(StrictModel):
-    locations: list[str] = Field(description="The files the plan may change.")
-    notes: list[str] = Field(description="Notes on hooks the plan leaves as they are.")
-    warnings: list[str] = Field(description="Problems that do not stop the change.")
-    manual_entry: str = Field(
-        default="", description="JSON to add by hand, empty when none."
-    )
-
-
-class SettingsPlan(PlanReport):
-    changes: list[SettingsChange] = Field(description="One change per file to rewrite.")
-
-
-class BlockedPlan(PlanReport):
-    error: str = Field(description="Why no file must be changed.")
 
 
 def render_settings(*, document: dict[str, object], like: str) -> str:

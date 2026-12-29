@@ -8,19 +8,11 @@ from pathlib import Path
 from typing import IO, Any
 
 import pytest
-from polyfactory.factories.pydantic_factory import ModelFactory
-from polyfactory.pytest_plugin import register_fixture
 
-from rulepack.packs import LockEntry
 from rulepack.packs.sources.fetch import locate_cache_directory
 from tests.helpers import run_git
 
 from .helpers import StalledGitScripts
-
-
-@register_fixture
-class LockEntryFactory(ModelFactory[LockEntry]):
-    ref = "main"
 
 
 @pytest.fixture

@@ -16,7 +16,9 @@ from pydantic import (
 
 from rulepack.core.shared import Severity, StrictModel, format_relative_posix
 
-from .project_paths import CHECKS_DIR_NAME
+CONFIG_FILE_NAME = ".rulepack.toml"
+CHECKS_DIR_NAME = "lint"
+LOCK_FILE_NAME = "rulepack.lock"
 
 
 class ScanSettings(StrictModel):
@@ -60,7 +62,7 @@ class PathSource(StrictModel):
 
     def resolve_paths(self, base: Path) -> Self:
         """A copy whose relative path starts from `base`."""
-        return self.model_copy(update={"path": base / self.path.expanduser()})
+        return self.model_copy(update={"path": base / self.path})
 
     @field_serializer("path")
     def serialize_path(
@@ -182,3 +184,39 @@ class ResolvedConfig(StrictModel):
     @property
     def checks_dir(self) -> Path:
         return self.root / CHECKS_DIR_NAME
+
+
+class ProjectLocation(StrictModel):
+    root: Path = Field(description="Folder of the config, else Git root or start.")
+    config_file: Path | None = Field(description="Nearest config inside the Git root.")
+    git_root: Path | None = Field(description="Git root above the start folder.")
+
+
+class ConfigDescription(StrictModel):
+    file: str | None = Field(description="Config file in use; None when there is none.")
+    root: str = Field(description="Project root folder.")
+    settings: dict[str, object] = Field(
+        description="Each setting's value, by dotted name."
+    )
+
+    @classmethod
+    def from_config(cls, config: ResolvedConfig) -> Self:
+        return cls(
+            file=str(config.file) if config.file else None,
+            root=str(config.root),
+            settings=flatten_settings(config),
+        )
+
+
+def flatten_settings(config: ResolvedConfig) -> dict[str, object]:
+    """Each setting by dotted name, with source paths shown from the root."""
+    values = config.values.model_dump(context={"root": config.root})
+    return {
+        "packs": values["packs"],
+        "sources": values["sources"],
+        **{
+            f"{section}.{name}": value
+            for section in ("pack_overrides", "scan")
+            for name, value in values[section].items()
+        },
+    }

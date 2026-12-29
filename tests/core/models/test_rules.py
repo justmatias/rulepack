@@ -1,0 +1,70 @@
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from rulepack.core.models.config import PackOverrides
+from rulepack.core.models.rules import PackCheck, RuleSelection
+from tests.helpers import build_rule_document
+
+
+def test_selection_excludes_a_pack_check_when_it_is_disabled(
+    pack_checks: Callable[..., dict[str, PackCheck]],
+) -> None:
+    selected = RuleSelection.select(
+        project_checks=[],
+        local_ids=set(),
+        checks=pack_checks("kept", "disabled"),
+        user_checks=[],
+        overrides=PackOverrides(disable=["disabled"]),
+    )
+
+    assert selected.selected == {"kept"}
+    assert selected.exclusions == {"disabled": "disabled by pack_overrides.disable"}
+
+
+def test_selection_replaces_a_pack_check_when_a_loaded_project_check_shares_its_id(
+    *, tmp_path: Path, pack_checks: Callable[..., dict[str, PackCheck]]
+) -> None:
+    selected = RuleSelection.select(
+        project_checks=[(tmp_path / "local.yml", build_rule_document("shared"))],
+        local_ids={"shared"},
+        checks=pack_checks("shared", "other"),
+        user_checks=[],
+        overrides=PackOverrides(),
+    )
+
+    assert selected.selected == {"other"}
+    assert selected.exclusions == {"shared": "replaced by a project rule"}
+
+
+@pytest.mark.parametrize(
+    ("local_ids", "disable", "expected"),
+    [
+        (set(), [], [["personal"]]),
+        ({"personal"}, [], []),
+        (set(), ["pack-check"], [["pack-check", "personal"]]),
+        ({"pack-check"}, ["pack-check"], [["personal"]]),
+    ],
+    ids=["pack-wins", "project-wins", "disabled-pack-yields", "project-beats-all"],
+)
+def test_selection_drops_a_personal_rule_when_a_running_check_shares_its_id(
+    *,
+    pack_checks: Callable[..., dict[str, PackCheck]],
+    local_ids: set[str],
+    disable: list[str],
+    expected: list[list[str]],
+) -> None:
+    selected = RuleSelection.select(
+        project_checks=[],
+        local_ids=local_ids,
+        checks=pack_checks("pack-check"),
+        user_checks=[
+            [build_rule_document("pack-check"), build_rule_document("personal")]
+        ],
+        overrides=PackOverrides(disable=disable),
+    )
+
+    assert [
+        [document.id for document in documents] for documents in selected.user_checks
+    ] == expected

@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.engine import EngineError, run_inspection
+from rulepack.core.models.lint import EngineError
+from rulepack.engine import run_inspection
 
 
 @pytest.mark.parametrize(

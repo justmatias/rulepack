@@ -11,15 +11,16 @@ import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.pytest_plugin import register_fixture
 
+from rulepack.core.models.hook import SessionState
+from rulepack.core.models.lint import Finding
 from rulepack.core.shared import apply_deadline, normalize_file_key
-from rulepack.engine import Finding
 from rulepack.hook.runner import HookRunner
 from rulepack.hook.state import (
     MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
     SESSION_LOCK_NAME,
     ReconciledFindings,
-    SessionState,
+    reconcile_session_state,
 )
 from tests.conftest import FindingFactory
 
@@ -56,7 +57,8 @@ def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
         omitted: list[Finding] | None = None,
     ) -> ReconciledFindings:
         nonlocal state
-        result = state.reconcile(
+        result = reconcile_session_state(
+            state=state,
             root=tmp_path,
             findings=findings,
             scanned_files=files

@@ -3,19 +3,18 @@ from collections.abc import Generator
 from pathlib import Path
 
 from rulepack.adapters.runtime import measure_phase
-from rulepack.config import ResolvedConfig
-from rulepack.engine import EngineError, ToolNotFoundError, run_inspection
-from rulepack.packs import PackCheck, load_pack_checks
+from rulepack.core.models.config import ResolvedConfig
+from rulepack.core.models.lint import EngineError
+from rulepack.core.models.rules import PackCheck, RuleDocument, RuleSelection
+from rulepack.engine import ToolNotFoundError, run_inspection
+from rulepack.packs import load_pack_checks
 from rulepack.sgconfig import (
     ChecksRoot,
-    RuleDocument,
     Sgconfig,
     dump_yaml_all,
     list_rule_yaml,
     read_rule_documents,
 )
-
-from .selection import RuleSelection
 
 
 def render_pack_checks(selection: RuleSelection) -> list[str]:

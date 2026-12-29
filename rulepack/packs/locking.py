@@ -7,17 +7,18 @@ import tomlkit
 from pydantic import Field
 
 from rulepack.adapters.runtime import write_text_atomically
-from rulepack.config import CONFIG_FILE_NAME, ConfigError, GitSource, ResolvedConfig
+from rulepack.config import ConfigError
+from rulepack.core.models.config import CONFIG_FILE_NAME, GitSource, ResolvedConfig
+from rulepack.core.models.packs import Lock, LockEntry, SourceUpgrade
 from rulepack.core.shared import StrictModel
 
 from .loading import load_pack_checks
 from .sources import (
-    Lock,
-    LockEntry,
     fetch_clone,
     fetch_commit,
     list_ref_names,
     pin_source,
+    read_lock,
     write_lock,
 )
 
@@ -66,17 +67,6 @@ class Version(StrictModel):
         return max(newer, key=newer.__getitem__, default=ref)
 
 
-class SourceUpgrade(StrictModel):
-    name: str = Field(description="Source name.")
-    previous: LockEntry | GitSource = Field(
-        description="Old lock entry, or the config's source if unlocked."
-    )
-    current: LockEntry = Field(description="New lock entry.")
-    previous_config_ref: str | None = Field(
-        default=None, description="Old configured ref, if the config changed."
-    )
-
-
 class SourceLocker(StrictModel):
     """Pins a project's git sources in its lock file."""
 
@@ -84,7 +74,7 @@ class SourceLocker(StrictModel):
 
     def lock(self) -> Lock:
         """Resolve, validate, and write the lock file; return the written lock."""
-        previous = Lock.read(self.config.lock_file)
+        previous = read_lock(self.config.lock_file)
         refresh = cache(fetch_clone)
         lock = Lock()
         for name, source in sorted(self._select_git_sources([]).items()):
@@ -101,7 +91,7 @@ class SourceLocker(StrictModel):
     def upgrade(self, *, names: list[str], dry_run: bool) -> list[SourceUpgrade]:
         """Move the named git sources to their newest versions; return the changes."""
         git_sources = self._select_git_sources(names)
-        previous = Lock.read(self.config.lock_file)
+        previous = read_lock(self.config.lock_file)
         pins = self._resolve_newest_pins(git_sources=git_sources, previous=previous)
         # A ref can move in the config while the lock already pins the new one.
         moved_refs = {

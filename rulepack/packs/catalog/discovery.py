@@ -1,29 +1,21 @@
+from collections.abc import Generator
 from pathlib import Path
 
-from pydantic import Field
-
 from rulepack.adapters.runtime import resolve_inside
-from rulepack.config import CHECKS_DIR_NAME, ConfigError
-from rulepack.core.shared import StrictModel
+from rulepack.config import ConfigError
+from rulepack.core.models.config import CHECKS_DIR_NAME
+from rulepack.core.models.packs import SourceCatalog, SourceChecks
+from rulepack.core.models.rules import RuleDocument, RuleTestDocument
+from rulepack.core.shared import CommitHash
 from rulepack.sgconfig import (
     ChecksRoot,
-    RuleDocument,
     Sgconfig,
     list_rule_yaml,
     read_rule_documents,
+    read_rule_test_documents,
 )
 
-
-class SourceChecks(StrictModel):
-    checks: dict[str, RuleDocument] = Field(
-        description="Every check in the source's rule folders, by ID."
-    )
-    test_directories: tuple[Path, ...] = Field(
-        description="The source's rule test folders, resolved."
-    )
-    checks_root: ChecksRoot | None = Field(
-        description="The source's ast-grep config and where it was read from, if any."
-    )
+from .manifest import read_manifest
 
 
 def load_source_checks_root(root: Path) -> ChecksRoot | None:
@@ -62,6 +54,28 @@ def discover_source_checks(root: Path) -> SourceChecks:
             if check_id in checks:
                 raise ConfigError(f"{path}: duplicate check id {check_id!r}")
             checks[check_id] = document
-    return SourceChecks(
-        checks=checks, test_directories=test_directories, checks_root=checks_root
+    return SourceChecks(checks=checks, test_directories=test_directories)
+
+
+def load_source_catalog(root: Path, commit: CommitHash | None = None) -> SourceCatalog:
+    """The packs.toml and discovered checks of the source checked out at `root`."""
+    return SourceCatalog(
+        root=root,
+        manifest=read_manifest(root),
+        discovered=discover_source_checks(root),
+        commit=commit,
     )
+
+
+def read_source_rule_tests(
+    catalog: SourceCatalog,
+) -> Generator[RuleTestDocument, None, None]:
+    """Each document of the source's rule tests, read from inside the source."""
+    # A file under several test folders is read once.
+    paths = dict.fromkeys(
+        resolve_inside(root=catalog.root, relative=path, field_label="rule test")
+        for directory in sorted(catalog.discovered.test_directories)
+        for path in list_rule_yaml(directory)
+    )
+    for path in paths:
+        yield from read_rule_test_documents(path)

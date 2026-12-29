@@ -1,8 +1,8 @@
 from copy import deepcopy
 from pathlib import Path
 
+from rulepack.core.models.hook import ANTIGRAVITY_SETUP, CLAUDE_SETUP
 from rulepack.hook.changes import remove_hooks, render_settings, write_settings_file
-from rulepack.hook.harnesses.setup import ANTIGRAVITY_SETUP, CLAUDE_SETUP
 from rulepack.hook.hook_files import list_registrations
 
 from .helpers import LayoutCase

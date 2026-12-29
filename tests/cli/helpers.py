@@ -6,7 +6,7 @@ from typing import Any
 from pydantic import TypeAdapter
 
 from rulepack.cli.report import StepReport
-from rulepack.engine import Finding
+from rulepack.core.models.lint import Finding
 
 type RunCommand = Callable[..., subprocess.CompletedProcess[str]]
 type RunScan = Callable[..., tuple[int, dict[str, Any]]]

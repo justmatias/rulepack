@@ -3,9 +3,8 @@ from pathlib import Path
 import pytest
 
 from rulepack.config import resolve_config
-from rulepack.engine import AstGrepScan, Finding
-from rulepack.engine.outcome import JsonScanResult
-from rulepack.lint import FindingsLintRun
+from rulepack.core.models.lint import Finding, FindingsLintRun, JsonScanResult
+from rulepack.engine import AstGrepScan
 from tests.conftest import FindingFactory
 
 from .helpers import PatchJsonScan

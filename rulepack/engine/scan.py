@@ -5,24 +5,20 @@ from typing import Literal, assert_never
 from pydantic import Field
 
 from rulepack.adapters.runtime import batch_paths_for_argv
+from rulepack.core.models.lint import (
+    EngineError,
+    FileListTarget,
+    FullRootTarget,
+    JsonScanFindings,
+    JsonScanResult,
+    ScanTarget,
+    TextScanResult,
+)
 from rulepack.core.shared import StrictModel
 
 from .findings import accepts_scan_exit, parse_json_stream
 from .inspection import parse_file_inspection, strip_inspect_lines
-from .outcome import EngineError, JsonScanFindings, JsonScanResult, TextScanResult
 from .process import describe_exit, locate_tool, run_tool
-
-
-class FullRootTarget(StrictModel):
-    """Scan the whole root."""
-
-    excludes: tuple[str, ...] = Field(description="Glob patterns left out of the scan.")
-
-
-class FileListTarget(StrictModel):
-    """Scan the listed files."""
-
-    files: list[str] = Field(min_length=1, description="Relative paths to scan.")
 
 
 class AstGrepScan(StrictModel):
@@ -30,7 +26,7 @@ class AstGrepScan(StrictModel):
 
     root: Path = Field(description="Working directory for the ast-grep process.")
     sgconfig: Path = Field(description="Merged ast-grep configuration file.")
-    target: FullRootTarget | FileListTarget = Field(description="What to scan.")
+    target: ScanTarget = Field(description="What to scan.")
 
     @staticmethod
     def _merge_batches(

@@ -8,28 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic.alias_generators import to_camel
 
 from rulepack.core.errors import ConfigError
+from rulepack.core.models.rules import RuleDocument, RuleTestDocument
 from rulepack.core.shared import StrictModel, describe_validation_error
 
 from .yaml import YamlReadError, dump_yaml, open_ast_grep_yaml
 
 SGCONFIG_FILE_NAME = "sgconfig.yml"
-
-
-class RuleDocument(StrictModel):
-    id: str = Field(strict=True, min_length=1, description="The ast-grep rule ID.")
-    body: dict[object, object] = Field(description="The original YAML mapping.")
-
-
-class RuleTestDocument(BaseModel):
-    """The keys of a rule test document that rulepack reads."""
-
-    id: str = Field(description="The tested rule ID.")
-    valid: list[str] | None = Field(
-        default=None, description="Code the rule must not match."
-    )
-    invalid: list[str] | None = Field(
-        default=None, description="Code the rule must match."
-    )
 
 
 def read_rule_documents(path: Path) -> Generator[RuleDocument, None, None]:

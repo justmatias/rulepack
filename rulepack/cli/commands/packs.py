@@ -7,14 +7,9 @@ from rulepack.cli.output import write_json_output, write_output
 from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
 from rulepack.config import resolve_config
 from rulepack.core.errors import OPERATIONAL_ERRORS
-from rulepack.lint import StepFailedError
-from rulepack.packs import (
-    Lock,
-    SourceDescription,
-    SourceLocker,
-    SourceUpgrade,
-    describe_sources,
-)
+from rulepack.core.models.lint import StepFailedError
+from rulepack.core.models.packs import SourceDescription, SourceUpgrade
+from rulepack.packs import SourceLocker, describe_sources, read_lock
 from rulepack.verify import check_source_packs
 
 logger = logging.getLogger(__name__)
@@ -121,7 +116,7 @@ def upgrade(
 def listing(*, json_output: SourcesJsonOutput = False) -> None:
     """List every source's packs and checks."""
     config = resolve_config()
-    described = describe_sources(config, Lock.read(config.lock_file))
+    described = describe_sources(config, read_lock(config.lock_file))
     if json_output:
         # Both kinds of source keep every key, in this order, with `packs` last.
         nulls = {"git": None, "ref": None, "path": None, "commit": None}

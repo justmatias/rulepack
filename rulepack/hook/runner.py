@@ -8,24 +8,27 @@ from pydantic import Field
 
 from rulepack.adapters.runtime import measure_phase
 from rulepack.config import (
-    ProjectLocation,
-    ResolvedConfig,
     Severity,
     find_user_rules,
+    locate_project,
     resolve_config,
 )
 from rulepack.core.errors import OPERATIONAL_ERRORS
-from rulepack.core.shared import (
-    StrictModel,
-    apply_deadline,
-    format_relative_posix,
-    normalize_file_key,
+from rulepack.core.models.config import ResolvedConfig
+from rulepack.core.models.hook import (
+    HookEvent,
+    HookInput,
+    HookResult,
+    PostEditInput,
+    ProjectScan,
+    SessionScope,
+    StopInput,
+    TrackedScan,
 )
-from rulepack.lint import (
+from rulepack.core.models.lint import (
     EmptySelection,
     ExplicitFiles,
     FindingsLintRun,
-    LintError,
     StepFailedError,
     StepFailedFindings,
     StepFailedReport,
@@ -33,6 +36,15 @@ from rulepack.lint import (
     StepSkipped,
     judge_findings,
     list_selected_files,
+)
+from rulepack.core.shared import (
+    StrictModel,
+    apply_deadline,
+    format_relative_posix,
+    normalize_file_key,
+)
+from rulepack.lint import (
+    LintError,
     read_changed_lines,
     run_lint_scan,
     select_files,
@@ -40,16 +52,8 @@ from rulepack.lint import (
 )
 from rulepack.utils import find_git_root
 
-from .events import HookEvent, HookResult
-from .format import (
-    POST_EDIT_CHAR_BUDGET,
-    STOP_CHAR_BUDGET,
-    FindingsFormatter,
-    ProjectScan,
-    SessionScope,
-    TrackedScan,
-)
-from .harnesses import HookInput, PostEditInput, StopInput, select_harness
+from .format import POST_EDIT_CHAR_BUDGET, STOP_CHAR_BUDGET, FindingsFormatter
+from .harnesses import select_harness
 from .state import FindingsReporter
 
 DEFAULT_MIN_SEVERITY: dict[HookEvent, Severity] = {
@@ -79,9 +83,9 @@ def group_paths_by_project(
     for path in paths:
         if not path.is_relative_to(workspace):
             continue
-        project = ProjectLocation.locate(path.parent)
+        project = locate_project(path.parent)
         if project.git_root is None:
-            project = ProjectLocation.locate(directory)
+            project = locate_project(directory)
         if project.config_file or user_rules:
             projects.setdefault(project.root, []).append(path)
     return projects

@@ -1,12 +1,8 @@
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from rulepack.packs import PackCheck
 from tests.helpers import write_source
-
-from .helpers import build_rule_document
 
 
 @pytest.fixture
@@ -37,23 +33,6 @@ def _write_local_check_outside_repository(
         "message: Shared rule\nrule: {pattern: never_called()}\n",
         encoding="utf-8",
     )
-
-
-@pytest.fixture
-def pack_checks() -> Callable[..., dict[str, PackCheck]]:
-    """Builds pack checks with the given IDs, all from one source."""
-
-    def build(*check_ids: str) -> dict[str, PackCheck]:
-        return {
-            check_id: PackCheck(
-                pack="team/core",
-                document=build_rule_document(check_id),
-                commit=None,
-            )
-            for check_id in check_ids
-        }
-
-    return build
 
 
 @pytest.fixture

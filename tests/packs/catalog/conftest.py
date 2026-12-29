@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.core.models.packs import SourceCatalog
 from rulepack.packs.catalog import cache, load_cached_source_catalog
-from rulepack.packs.catalog.building import SourceCatalog
 
 
 @pytest.fixture

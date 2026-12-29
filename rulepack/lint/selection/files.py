@@ -5,18 +5,18 @@ from typing import Self, assert_never
 from pydantic import Field
 from wcmatch import glob
 
-from rulepack.config import ResolvedConfig
-from rulepack.core.shared import StrictModel
-from rulepack.lint.models import LintError
-
-from .git import list_changed_files
-from .models import (
+from rulepack.core.models.config import ResolvedConfig
+from rulepack.core.models.lint import (
     ChangedSelection,
     EmptySelection,
     ExplicitFiles,
     FullScan,
     ScanSelection,
 )
+from rulepack.core.shared import StrictModel
+from rulepack.lint.models import LintError
+
+from .git import list_changed_files
 
 GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.CASE
 

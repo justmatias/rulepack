@@ -6,16 +6,13 @@ from unittest.mock import Mock
 
 import pytest
 
-from rulepack.engine import Finding
-from rulepack.lint.selection import (
+from rulepack.core.models.lint import (
     ChangedSelection,
     EmptySelection,
     ExplicitFiles,
     FullScan,
     ScanSelection,
 )
-from rulepack.lint.selection.changed_lines import ChangedLines
-from tests.conftest import FindingFactory
 from tests.helpers import init_git_repository, run_git
 
 
@@ -126,40 +123,6 @@ def tracked_file(fresh_repository: Path, commit: Callable[..., None]) -> Path:
     tracked.write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
     commit(fresh_repository, "tracked")
     return tracked
-
-
-@pytest.fixture
-def changed_lines() -> ChangedLines:
-    return ChangedLines(
-        untracked={"new.py"},
-        ranges={"edited.py": [(10, 12)]},
-    )
-
-
-@pytest.fixture(
-    params=[
-        {"file": "new.py", "line": 5},
-        {"file": "edited.py", "line": 9, "end_line": 10},
-    ],
-    ids=["untracked", "overlapping"],
-)
-def attributable_finding(
-    request: pytest.FixtureRequest, finding_factory: type[FindingFactory]
-) -> Finding:
-    return finding_factory.build(**request.param)
-
-
-@pytest.fixture(
-    params=[
-        {"file": "edited.py", "line": 1, "end_line": 5},
-        {"file": "other.py", "line": 1},
-    ],
-    ids=["untouched-lines", "unchanged-file"],
-)
-def unattributable_finding(
-    request: pytest.FixtureRequest, finding_factory: type[FindingFactory]
-) -> Finding:
-    return finding_factory.build(**request.param)
 
 
 @pytest.fixture(

@@ -6,9 +6,8 @@ import time
 from collections import Counter, defaultdict
 from collections.abc import Generator, Iterator
 from pathlib import Path
-from typing import Self
 
-from pydantic import BaseModel, Field, PositiveInt, ValidationError
+from pydantic import Field, ValidationError
 
 from rulepack.adapters.runtime import (
     locate_cache_root,
@@ -17,11 +16,16 @@ from rulepack.adapters.runtime import (
 )
 from rulepack.config import Severity
 from rulepack.core.errors import OperationalError
+from rulepack.core.models.hook import (
+    ProjectScan,
+    ReportedCounts,
+    SessionState,
+    TrackedScan,
+)
+from rulepack.core.models.lint import Finding, judge_findings, list_findings
 from rulepack.core.shared import StrictModel, normalize_file_key
-from rulepack.engine import Finding
-from rulepack.lint import judge_findings, list_findings
 
-from .format import FindingsFormatter, ProjectScan, TrackedScan, build_group_key
+from .format import FindingsFormatter, build_group_key
 from .policy import filter_scan_result, meets_severity
 
 STATE_FILE_PREFIX = "rulepack-hook-state-"
@@ -30,78 +34,68 @@ SESSION_LOCK_NAME = "rulepack-hook.lock"
 MAX_DISPLAY_GROUPS_PER_FILE = 256
 MAX_STATE_FILES = 128
 
-# Reported finding-key counts by normalized relative file path.
-ReportedCounts = dict[str, dict[str, PositiveInt]]
-
 
 class SessionLockError(OperationalError):
     """The session lock file cannot be opened or locked."""
 
 
-class SessionState(BaseModel):
-    """Reported finding counts per scanned file for one project and session."""
+def load_session_state(path: Path) -> SessionState:
+    """Load persisted session state, returning empty state if missing or invalid."""
+    try:
+        # Bytes, not text: invalid UTF-8 must fail validation like malformed JSON.
+        return SessionState.model_validate_json(path.read_bytes())
+    except (OSError, ValidationError):
+        return SessionState()
 
-    files: ReportedCounts = Field(
-        default_factory=dict,
-        description="Map of normalized relative file path to reported finding-key counts.",
+
+def save_session_state(*, state: SessionState, path: Path) -> None:
+    """Persist session state atomically, or remove the file when empty."""
+    if not state.files:
+        path.unlink(missing_ok=True)
+        return
+    write_text_atomically(path=path, text=state.model_dump_json())
+    prune_oldest_files(
+        directory=path.parent,
+        pattern=f"{STATE_FILE_PREFIX}*.json",
+        keep=MAX_STATE_FILES,
     )
 
-    @classmethod
-    def load(cls, path: Path) -> Self:
-        """Load persisted session state, returning empty state if missing or invalid."""
-        try:
-            # Bytes, not text: invalid UTF-8 must fail validation like malformed JSON.
-            return cls.model_validate_json(path.read_bytes())
-        except (OSError, ValidationError):
-            return cls()
 
-    def save(self, path: Path) -> None:
-        """Persist session state atomically, or remove the file when empty."""
-        if not self.files:
-            path.unlink(missing_ok=True)
-            return
-        write_text_atomically(path=path, text=self.model_dump_json())
-        prune_oldest_files(
-            directory=path.parent,
-            pattern=f"{STATE_FILE_PREFIX}*.json",
-            keep=MAX_STATE_FILES,
-        )
+def reconcile_session_state(
+    *,
+    state: SessionState,
+    findings: list[Finding],
+    root: Path,
+    scanned_files: set[str],
+    min_severity: Severity,
+) -> "ReconciledFindings":
+    """Match findings against the session's history, keeping unscanned files."""
+    grouped: dict[str, list[Finding]] = defaultdict(list)
+    for finding in sorted(
+        findings,
+        key=lambda f: (f.rule, f.message, f.line, f.column),
+    ):
+        grouped[normalize_file_key(finding.file, root=root)].append(finding)
 
-    def reconcile(
-        self,
-        *,
-        findings: list[Finding],
-        root: Path,
-        scanned_files: set[str],
-        min_severity: Severity,
-    ) -> "ReconciledFindings":
-        """Match findings against this session's history, keeping unscanned files."""
-        grouped: dict[str, list[Finding]] = defaultdict(list)
-        for finding in sorted(
-            findings,
-            key=lambda f: (f.rule, f.message, f.line, f.column),
+    unscanned_files = {
+        path: counts
+        for path, counts in state.files.items()
+        if path not in scanned_files
+    }
+    occurrences: dict[str, list[Occurrence]] = defaultdict(list)
+    for path, matches in sorted(grouped.items()):
+        for occurrence in match_occurrences(
+            path=root / path, findings=matches, previous=state.files.get(path, {})
         ):
-            grouped[normalize_file_key(finding.file, root=root)].append(finding)
-
-        unscanned_files = {
-            path: counts
-            for path, counts in self.files.items()
-            if path not in scanned_files
-        }
-        occurrences: dict[str, list[Occurrence]] = defaultdict(list)
-        for path, matches in sorted(grouped.items()):
-            for occurrence in match_occurrences(
-                path=root / path, findings=matches, previous=self.files.get(path, {})
+            if occurrence.reported or meets_severity(
+                occurrence.finding, min_severity=min_severity
             ):
-                if occurrence.reported or meets_severity(
-                    occurrence.finding, min_severity=min_severity
-                ):
-                    occurrences[path].append(occurrence)
+                occurrences[path].append(occurrence)
 
-        return ReconciledFindings(
-            unscanned_files=unscanned_files,
-            occurrences=occurrences,
-        )
+    return ReconciledFindings(
+        unscanned_files=unscanned_files,
+        occurrences=occurrences,
+    )
 
 
 class Occurrence(StrictModel):
@@ -246,7 +240,8 @@ class FindingsReporter(StrictModel):
                     path = locate_session_state_path(
                         root=item.scope.root, session=item.scope.session
                     )
-                    reconciled = SessionState.load(path).reconcile(
+                    reconciled = reconcile_session_state(
+                        state=load_session_state(path),
                         findings=list_findings(item.scan),
                         root=item.scope.root,
                         scanned_files=item.scope.scanned_files,
@@ -258,5 +253,5 @@ class FindingsReporter(StrictModel):
             report = self.formatter.format(visible)
             for project, path, reconciled in histories:
                 omitted = report.omitted.get(project, [])
-                reconciled.finalize(omitted).save(path)
+                save_session_state(state=reconciled.finalize(omitted), path=path)
             return report.lines

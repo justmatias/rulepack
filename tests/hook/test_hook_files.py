@@ -1,10 +1,12 @@
 import pytest
 from pydantic import ValidationError
 
-from rulepack.hook.harnesses.setup import ANTIGRAVITY_SETUP
-from rulepack.hook.hook_files import (
+from rulepack.core.models.hook import (
+    ANTIGRAVITY_SETUP,
     HookRegistration,
     RulepackCommand,
+)
+from rulepack.hook.hook_files import (
     chains_commands,
     list_registrations,
     parse_rulepack_command,

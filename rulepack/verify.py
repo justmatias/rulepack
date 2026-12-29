@@ -2,11 +2,23 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import assert_never
 
-from rulepack.config import PackReference, ResolvedConfig
-from rulepack.engine import EngineError, run_rule_tests
-from rulepack.lint import LintError, StepFailedError, StepPassed, StepSkipped
-from rulepack.packs import ALL_PACKS, SourceCatalog
-from rulepack.sgconfig import ChecksRoot, RuleTestDocument, list_rule_yaml
+from rulepack.core.models.config import PackReference, ResolvedConfig
+from rulepack.core.models.lint import (
+    EngineError,
+    StepFailedError,
+    StepPassed,
+    StepSkipped,
+)
+from rulepack.core.models.packs import ALL_PACKS
+from rulepack.core.models.rules import RuleTestDocument
+from rulepack.engine import run_rule_tests
+from rulepack.lint import LintError
+from rulepack.packs import (
+    load_source_catalog,
+    load_source_checks_root,
+    read_source_rule_tests,
+)
+from rulepack.sgconfig import ChecksRoot, list_rule_yaml
 
 __all__ = ["check_source_packs", "run_local_rule_tests"]
 
@@ -60,7 +72,7 @@ def find_missing_examples(
 
 def check_source_packs(root: Path) -> StepPassed | StepFailedError:
     """Load the repo's own packs.toml the way a consumer would, and report problems."""
-    catalog = SourceCatalog.load(root)
+    catalog = load_source_catalog(root)
     built = catalog.build_packs(
         references=[PackReference(source=root.name, name=ALL_PACKS)]
     )
@@ -76,14 +88,12 @@ def check_source_packs(root: Path) -> StepPassed | StepFailedError:
             for check in sorted(unlisted)
         ),
         *find_missing_examples(
-            cases=catalog.read_rule_test_documents(), exported=exported
+            cases=read_source_rule_tests(catalog), exported=exported
         ),
     ]
     if errors:
         return StepFailedError(messages=errors)
-    tested = run_checks_rule_tests(
-        checks_root=catalog.discovered.checks_root, root=root
-    )
+    tested = run_checks_rule_tests(checks_root=load_source_checks_root(root), root=root)
     match tested:
         case StepFailedError():
             return tested

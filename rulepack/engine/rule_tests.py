@@ -1,6 +1,7 @@
 from pathlib import Path
 
-from .outcome import EngineError
+from rulepack.core.models.lint import EngineError
+
 from .process import describe_exit, locate_tool, run_tool
 
 AST_GREP_TEST_FAILURE_EXIT = 4

@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from rulepack.hook.harnesses import PostEditInput, select_harness
+from rulepack.core.models.hook import PostEditInput
+from rulepack.hook.harnesses import select_harness
 
 
 @pytest.mark.parametrize(

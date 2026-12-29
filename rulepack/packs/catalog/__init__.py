@@ -1,11 +1,15 @@
-from .building import PackCheck, SourceCatalog
 from .cache import load_cached_source_catalog
-from .manifest import ALL_PACKS, read_manifest
+from .discovery import (
+    load_source_catalog,
+    load_source_checks_root,
+    read_source_rule_tests,
+)
+from .manifest import read_manifest
 
 __all__ = [
-    "ALL_PACKS",
-    "PackCheck",
-    "SourceCatalog",
     "load_cached_source_catalog",
+    "load_source_catalog",
+    "load_source_checks_root",
     "read_manifest",
+    "read_source_rule_tests",
 ]

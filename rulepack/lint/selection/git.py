@@ -2,10 +2,9 @@ import os
 import subprocess
 from pathlib import Path
 
+from rulepack.core.models.lint import ChangedSelection, EmptySelection
 from rulepack.lint.models import LintError
 from rulepack.utils import run_git_process
-
-from .models import ChangedSelection, EmptySelection
 
 
 def run_git(

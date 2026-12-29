@@ -4,7 +4,7 @@ from functools import partial
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
-from rulepack.engine import Finding
+from rulepack.core.models.lint import Finding
 
 QUIET = (0, "", "")
 

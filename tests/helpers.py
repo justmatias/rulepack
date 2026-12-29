@@ -2,6 +2,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from rulepack.core.models.rules import RuleDocument
+
 SAMPLE_REPOSITORY = Path(__file__).resolve().parent / "fixtures"
 SAMPLE_CHECKS = SAMPLE_REPOSITORY / "lint"
 SAMPLE_ERROR = SAMPLE_REPOSITORY / "invalid" / "sample_error.py"
@@ -158,3 +160,7 @@ def write_user_rule(
     (rules / f"{rule_id}.yml").write_text(
         rule.replace("id: sample-error", f"id: {rule_id}"), encoding="utf-8"
     )
+
+
+def build_rule_document(check_id: str) -> RuleDocument:
+    return RuleDocument(id=check_id, body={"id": check_id})

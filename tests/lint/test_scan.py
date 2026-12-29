@@ -3,19 +3,21 @@ from pathlib import Path
 import pytest
 
 from rulepack.config import resolve_config
-from rulepack.engine import EngineError, Finding, JsonScanFindings
-from rulepack.lint import (
+from rulepack.core.models.lint import (
     EmptySelection,
+    EngineError,
     ExplicitFiles,
+    Finding,
     FindingsLintResult,
     FindingsLintRun,
+    JsonScanFindings,
     StepFailedError,
     StepFailedFindings,
     StepPassed,
     StepSkipped,
     TextLintRun,
-    run_lint_scan,
 )
+from rulepack.lint import run_lint_scan
 
 from .helpers import PatchJsonScan
 

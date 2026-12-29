@@ -6,8 +6,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from rulepack.core.models.hook import PostEditInput, StopInput
 from rulepack.hook import run_hook_event
-from rulepack.hook.harnesses import PostEditInput, StopInput
 from rulepack.hook.runner import HOOK_TIMEOUT, HookRunner
 
 

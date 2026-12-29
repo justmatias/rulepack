@@ -1,10 +1,8 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from rulepack.config import (
-    ConfigDescription,
-    resolve_config,
-)
+from rulepack.config import resolve_config
+from rulepack.core.models.config import ConfigDescription
 
 
 def test_describe_config_reports_defaults_when_no_config_file_exists(

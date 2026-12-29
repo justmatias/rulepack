@@ -37,8 +37,11 @@ or indirectly.
 Import another package through its `__init__.py` exports. Dependencies run
 from CLI to features. For example, lint asks rules for a configuration, and the rules package loads packs. Each dependency
 points one way. Config stays independent of features and the engine. The
-engine can depend only on [adapters/runtime](rulepack/adapters/runtime/) and
-[core/shared](rulepack/core/shared/) within Rulepack.
+engine can depend only on [adapters/runtime](rulepack/adapters/runtime/),
+[core/models](rulepack/core/models/) and
+[core/shared](rulepack/core/shared/) within Rulepack. Models that several
+packages share live in [core/models](rulepack/core/models/), which has no
+exports: import its submodules.
 [sgconfig](rulepack/sgconfig/) sits at the package root because
 packs, rules and verify all read ast-grep files through it. It can depend only
 on [core](rulepack/core/), so any feature package can import it without a cycle.
@@ -70,7 +73,7 @@ uv run rulepack lint --json rulepack/cli/application.py
    file selection entirely requests a full scan.
 2. [run_lint_scan](rulepack/lint/scan.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
    The rules package loads the selected packs and reads the local and personal checks.
-   [RuleSelection.select](rulepack/rules/selection.py) decides which of them run: a project
+   [RuleSelection.select](rulepack/core/models/rules.py) decides which of them run: a project
    check that ast-grep loads replaces a pack check with its ID, and a personal rule
    runs only when no running check has its ID. The rule files are rendered
    from that one selection. The configuration can reuse a standalone project
@@ -94,12 +97,12 @@ uv run rulepack lint --json rulepack/cli/application.py
 Lint's [selection](rulepack/lint/selection/) subpackage owns Git and the
 files a scan reads. Its [scan](rulepack/lint/scan.py) module runs ast-grep
 on that selection, and an import contract keeps the dependency one-way.
-[Lint's models](rulepack/lint/models.py) hold the lint error and step result
+[Lint's models](rulepack/core/models/lint.py) hold the step results
 that the CLI and hooks read.
 
 [Pack validation](rulepack/verify.py) reads the local manifest directly,
 checks that exported checks have examples in the rule test documents that
-[`SourceCatalog`](rulepack/packs/catalog/building.py) reads from inside the source,
+[read_source_rule_tests](rulepack/packs/catalog/discovery.py) reads from inside the source,
 and runs the source's configured rule tests.
 
 ## How packs reach the scan
@@ -117,7 +120,7 @@ pins before writing. Upgrades pick newer version tags first, then update
 `.rulepack.toml` and `rulepack.lock` once validation passes.
 
 Once a source is available, the packs package reads its catalog and builds the selected
-packs. Keep validation in [`SourceCatalog.build_packs`](rulepack/packs/catalog/building.py) so normal loading, proposed-lock
+packs. Keep validation in [`SourceCatalog.build_packs`](rulepack/core/models/packs.py) so normal loading, proposed-lock
 validation, previous-pin diffs and
 [source checks](rulepack/verify.py) enforce the same rules.
 
@@ -141,7 +144,7 @@ validation, previous-pin diffs and
    [select_harness](rulepack/hook/harnesses/harness.py). The adapter decodes
    the working directory and session identity into a `HookInput`: a
    `PostEditInput` adds the edited paths, a `StopInput` the continuation flag.
-   [setup.py](rulepack/hook/harnesses/setup.py) declares each agent's hook
+   [HARNESS_SETUPS](rulepack/core/models/hook.py) declares each agent's hook
    files, events, edit tools and matcher. An agent with the standard
    payload and response needs only that setup, and `Harness` handles it, as it
    does for Claude Code and Codex, whose stop payloads can be indistinguishable.

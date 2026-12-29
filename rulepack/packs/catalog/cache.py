@@ -10,16 +10,17 @@ from rulepack.adapters.runtime import (
     prune_oldest_files,
     write_text_atomically,
 )
+from rulepack.core.models.packs import SourceCatalog
 
-from .building import SourceCatalog
+from .discovery import load_source_catalog
 
 # Bump when a change to loading or to the models makes stored catalogs wrong.
-CATALOG_FORMAT = 2
+CATALOG_FORMAT = 3
 MAX_CATALOG_ENTRIES = 32
 
 
 def load_cached_source_catalog(*, root: Path, url: str, commit: str) -> SourceCatalog:
-    """`SourceCatalog.load` of the git source `url` at `commit`, stored for later runs.
+    """`load_source_catalog` of the git source `url` at `commit`, stored for later runs.
 
     A missing or damaged entry is rebuilt, and the cache never fails the caller.
     """
@@ -29,7 +30,7 @@ def load_cached_source_catalog(*, root: Path, url: str, commit: str) -> SourceCa
         with contextlib.suppress(OSError):
             os.utime(path)
         return cached
-    catalog = SourceCatalog.load(root, commit=commit)
+    catalog = load_source_catalog(root, commit=commit)
     with contextlib.suppress(OSError, ValueError):
         payload = catalog.model_dump_json(exclude_unset=True)
         # YAML holds values JSON changes, such as non-string keys and NaN.

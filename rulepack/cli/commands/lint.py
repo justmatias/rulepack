@@ -7,11 +7,10 @@ import typer
 from rulepack.adapters.runtime import measure_phase
 from rulepack.cli.output import write_output, write_to_stream
 from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
-from rulepack.config import ResolvedConfig, find_user_rules, resolve_config
-from rulepack.core.shared import collapse_text
-from rulepack.engine import Finding
-from rulepack.lint import (
-    DEFAULT_BASE_REFS,
+from rulepack.config import find_user_rules, resolve_config
+from rulepack.core.models.config import ResolvedConfig
+from rulepack.core.models.lint import (
+    Finding,
     FindingsLintResult,
     FindingsLintRun,
     LintRun,
@@ -20,9 +19,9 @@ from rulepack.lint import (
     TextLintRun,
     find_diff_base,
     list_findings,
-    run_lint_scan,
-    select_scan,
 )
+from rulepack.core.shared import collapse_text
+from rulepack.lint import DEFAULT_BASE_REFS, run_lint_scan, select_scan
 
 Changed = Annotated[
     bool,

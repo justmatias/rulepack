@@ -4,31 +4,20 @@ from typing import ClassVar, Self
 
 from pydantic import BaseModel, Field, StrictBool
 
+from rulepack.core.models.hook import (
+    ANTIGRAVITY_SETUP,
+    CURSOR_SETUP,
+    HookEvent,
+    HookInput,
+    HookResult,
+    PostEditInput,
+    StopInput,
+)
 from rulepack.core.shared import StrictModel
-from rulepack.hook.events import HookEvent, HookResult
 
 from .payload import HookPayload
-from .setup import ANTIGRAVITY_SETUP, CURSOR_SETUP
 
 EVENT_NAME_KEY = "hookEventName"
-
-
-class SessionInput(StrictModel):
-    """What every hook event's input carries."""
-
-    directory: Path = Field(description="Resolved working directory.")
-    session_id: str = Field(description="History key, empty for an anonymous scan.")
-
-
-class PostEditInput(SessionInput):
-    paths: list[Path] = Field(description="Edited paths for this invocation.")
-
-
-class StopInput(SessionInput):
-    continuation: bool = Field(description="Whether a stop already triggered a retry.")
-
-
-type HookInput = PostEditInput | StopInput
 
 
 class Harness(StrictModel):

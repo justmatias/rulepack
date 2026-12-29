@@ -9,7 +9,7 @@ import typer
 
 from rulepack.cli.output import write_output
 from rulepack.config import Severity
-from rulepack.hook import (
+from rulepack.core.models.hook import (
     HARNESS_SETUPS,
     BlockedPlan,
     DoctorStatus,
@@ -17,6 +17,8 @@ from rulepack.hook import (
     HookEvent,
     SettingsChange,
     SettingsPlan,
+)
+from rulepack.hook import (
     diagnose_hooks,
     plan_install,
     plan_uninstall,
