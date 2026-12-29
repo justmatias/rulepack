@@ -123,7 +123,7 @@ The repo's own checks live in `lint/`, next to `.rulepack.toml`, and come from t
 
 ## Pack sources
 
-A source is a git repo or a folder with a `packs.toml` at its root:
+A source is a git repo or a folder with a `packs.toml` at its root. No pack in it can be named `*`, which selects every pack of a source:
 
 ```toml
 private = []                     # check IDs that no pack ships on purpose

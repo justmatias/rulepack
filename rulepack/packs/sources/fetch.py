@@ -4,7 +4,7 @@ import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 
 from rulepack.config import ConfigError, GitSource
 from rulepack.utils import (
@@ -124,8 +124,10 @@ def pin_source(clone: Path, source: GitSource) -> LockEntry:
     )
 
 
-def list_ref_names(clone: Path, namespace: str) -> set[str]:
-    """The short names of the refs in `namespace`: `refs/heads` or `refs/tags`."""
+def list_ref_names(
+    clone: Path, namespace: Literal["refs/heads", "refs/tags"]
+) -> set[str]:
+    """The short names of the refs in `namespace`."""
     listing = run_git("for-each-ref", "--format=%(refname)", namespace, cwd=clone)
     return {
         line.removeprefix(f"{namespace}/") for line in listing.decode().splitlines()

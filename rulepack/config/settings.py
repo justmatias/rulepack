@@ -29,8 +29,10 @@ class ScanSettings(StrictModel):
 class GitSource(StrictModel):
     """Packs from a git repo at a branch, tag or commit."""
 
-    git: str = Field(description="The repo's URL or path, as `git clone` takes it.")
-    ref: str = Field(description="Branch, tag or commit.")
+    git: str = Field(
+        min_length=1, description="The repo's URL or path, as `git clone` takes it."
+    )
+    ref: str = Field(min_length=1, description="Branch, tag or commit.")
 
     @property
     def pinned_commit(self) -> str | None:

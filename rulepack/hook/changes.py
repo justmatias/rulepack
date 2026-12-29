@@ -11,6 +11,7 @@ from rulepack.utils import (
     write_text_atomically,
 )
 
+from .events import HookEvent
 from .harnesses import HarnessSetup
 from .hook_files import (
     HOOK_FILE,
@@ -100,7 +101,7 @@ def describe_errors(
     return messages
 
 
-def build_entry(*, harness: HarnessSetup, event: str) -> dict[str, object]:
+def build_entry(*, harness: HarnessSetup, event: HookEvent) -> dict[str, object]:
     command = {"command": f"rulepack hook {event}"}
     matcher = {"matcher": harness.matcher} if event == "post-edit" else {}
     if event in harness.flat_events:
@@ -109,7 +110,7 @@ def build_entry(*, harness: HarnessSetup, event: str) -> dict[str, object]:
 
 
 def add_hooks(
-    *, harness: HarnessSetup, document: dict[str, object], events: list[str]
+    *, harness: HarnessSetup, document: dict[str, object], events: list[HookEvent]
 ) -> dict[str, object]:
     """A copy of the document with each event's entry appended."""
     document = document or dict(harness.new_file_fields)

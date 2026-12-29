@@ -8,7 +8,7 @@ from collections.abc import Generator, Iterator
 from pathlib import Path
 from typing import Self
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, PositiveInt, ValidationError
 
 from rulepack.config import Severity
 from rulepack.engine import Finding
@@ -31,6 +31,9 @@ SESSION_LOCK_NAME = "rulepack-hook.lock"
 MAX_DISPLAY_GROUPS_PER_FILE = 256
 MAX_STATE_FILES = 128
 
+# Reported finding-key counts by normalized relative file path.
+ReportedCounts = dict[str, dict[str, PositiveInt]]
+
 
 class SessionLockError(OperationalError):
     """The session lock file cannot be opened or locked."""
@@ -39,7 +42,7 @@ class SessionLockError(OperationalError):
 class SessionState(BaseModel):
     """Reported finding counts per scanned file for one project and session."""
 
-    files: dict[str, dict[str, int]] = Field(
+    files: ReportedCounts = Field(
         default_factory=dict,
         description="Map of normalized relative file path to reported finding-key counts.",
     )
@@ -113,7 +116,7 @@ class Occurrence(StrictModel):
 class ReconciledFindings(StrictModel):
     """Matched occurrences and undelivered findings awaiting formatting."""
 
-    unscanned_files: dict[str, dict[str, int]] = Field(
+    unscanned_files: ReportedCounts = Field(
         description="Reported finding counts for files outside this scan.",
     )
     occurrences: dict[str, list[Occurrence]] = Field(

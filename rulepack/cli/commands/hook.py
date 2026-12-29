@@ -11,6 +11,7 @@ from rulepack.cli.output import write_output
 from rulepack.config import Severity
 from rulepack.hook import (
     HARNESS_SETUPS,
+    DoctorStatus,
     HarnessSetup,
     HookEvent,
     SettingsChange,
@@ -24,7 +25,11 @@ from rulepack.hook import (
 
 logger = logging.getLogger(__name__)
 
-CHECK_LABELS = {"pass": "PASS ", "fail": "FAIL ", "manual": "CHECK"}
+CHECK_LABELS: dict[DoctorStatus, str] = {
+    "pass": "PASS ",
+    "fail": "FAIL ",
+    "manual": "CHECK",
+}
 HARNESS_SLUGS = ", ".join(setup.slug for setup in HARNESS_SETUPS)
 
 app = typer.Typer(

@@ -29,6 +29,8 @@ def property_write_config(property_git_repository: Path) -> Callable[[str], Path
         'git = "https://example.invalid/team.git"\nref = "--no-such-flag-probe"\n',
         'git = "https://example.invalid/team.git"\n',
         'path = "team"\nref = "main"\n',
+        'git = ""\nref = "main"\n',
+        'git = "https://example.invalid/team.git"\nref = ""\n',
     ],
     ids=[
         "git-and-path",
@@ -37,6 +39,8 @@ def property_write_config(property_git_repository: Path) -> Callable[[str], Path
         "option-ref",
         "git-without-ref",
         "path-with-ref",
+        "empty-url",
+        "empty-ref",
     ],
 )
 def invalid_source(request: pytest.FixtureRequest) -> str:

@@ -10,6 +10,7 @@ from pydantic import Field
 from rulepack.config import ConfigError, find_user_rules, resolve_config
 from rulepack.utils import StrictModel, find_git_root
 
+from .events import HookEvent
 from .harnesses import HarnessSetup
 from .hook_files import (
     HookFile,
@@ -23,8 +24,11 @@ HOOKS_GUIDE = "https://rulepack.vercel.app/agent-hooks/"
 MATCH_ALL = {"", "*"}
 
 
+DoctorStatus = Literal["pass", "fail", "manual"]
+
+
 class DoctorCheck(StrictModel):
-    status: Literal["pass", "fail", "manual"] = Field(
+    status: DoctorStatus = Field(
         description="pass and fail are verified; manual needs the user to confirm."
     )
     subject: str = Field(description="What the check is about.")
@@ -82,7 +86,10 @@ def find_registration_problems(
             f"{rulepack.executable!r} is not on this shell's PATH. Install rulepack"
             " where the agent can run it, or use an absolute path."
         )
-    expected = harness.events.get(rulepack.event)
+    expected = next(
+        (name for event, name in harness.events.items() if event == rulepack.event),
+        None,
+    )
     if expected is None:
         yield (
             f"`rulepack hook {rulepack.event}` is not a hook event."
@@ -117,7 +124,7 @@ def find_coverage_problems(
     *, harness: HarnessSetup, hook_files: list[HookFile], project: Path, home: Path
 ) -> Iterator[str]:
     """Rulepack events the harness's files register twice, or leave out."""
-    labelled: dict[str, list[tuple[str, str]]] = {}
+    labelled: dict[HookEvent, list[tuple[str, str]]] = {}
     for event, places in collect_places(
         harness=harness, hook_files=hook_files, project=project, home=home
     ).items():

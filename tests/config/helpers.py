@@ -14,7 +14,7 @@ NAMES = st.lists(
     max_size=2,
 ).map(".".join)
 TEXT = st.text(st.characters(exclude_categories=["Cc", "Cs"]), max_size=10)
-GIT_VALUE = TEXT.filter(lambda value: not value.startswith("-"))
+GIT_VALUE = TEXT.filter(lambda value: value != "" and not value.startswith("-"))
 TEXTS = st.lists(TEXT, max_size=3)
 PACK_PART = st.text(
     st.characters(exclude_categories=["Cc", "Cs"], exclude_characters="/"),

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, InstanceOf, TypeAdapter
 
 from rulepack.utils import StrictModel, format_relative_posix
 
+from .events import HookEvent
 from .harnesses import HARNESS_SETUPS, HarnessSetup
 
 
@@ -210,18 +211,21 @@ def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
 
 def collect_places(
     *, harness: HarnessSetup, hook_files: list[HookFile], project: Path, home: Path
-) -> dict[str, list[tuple[str, HookRegistration]]]:
+) -> dict[HookEvent, list[tuple[str, HookRegistration]]]:
     """Each hook event's (file location, registration) pairs in the harness's files."""
-    places: dict[str, list[tuple[str, HookRegistration]]] = {
+    places: dict[HookEvent, list[tuple[str, HookRegistration]]] = {
         event: [] for event in harness.events
     }
     for hook_file in hook_files:
         if hook_file.harness.name != harness.name:
             continue
         location = format_hook_location(path=hook_file.path, project=project, home=home)
-        for registration in hook_file.registrations:
-            if registration.rulepack.event in places:
-                places[registration.rulepack.event].append((location, registration))
+        for event, found in places.items():
+            found.extend(
+                (location, registration)
+                for registration in hook_file.registrations
+                if registration.rulepack.event == event
+            )
     return places
 
 

@@ -14,9 +14,8 @@ from rulepack.sgconfig import (
 from rulepack.utils import StrictModel
 
 from .discovery import SourceChecks, discover_source_checks
-from .manifest import Manifest, read_manifest, resolve_inside
+from .manifest import ALL_PACKS, Manifest, read_manifest, resolve_inside
 
-ALL_PACKS = "*"
 CommitHash = Annotated[str, Field(pattern=r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")]
 
 

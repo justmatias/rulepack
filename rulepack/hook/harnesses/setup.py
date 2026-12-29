@@ -1,5 +1,6 @@
 from pydantic import Field
 
+from rulepack.hook.events import HookEvent
 from rulepack.utils import StrictModel
 
 
@@ -14,7 +15,7 @@ class HarnessSetup(StrictModel):
     user_files: tuple[str, ...] = Field(
         description="Hook files relative to the home directory."
     )
-    events: dict[str, str] = Field(
+    events: dict[HookEvent, str] = Field(
         description="Harness event that should run each rulepack hook event."
     )
     edit_tools: tuple[str, ...] = Field(
@@ -28,7 +29,7 @@ class HarnessSetup(StrictModel):
     manual_check: str = Field(
         description="A step that static configuration cannot verify."
     )
-    flat_events: dict[str, dict[str, str]] = Field(
+    flat_events: dict[HookEvent, dict[str, str]] = Field(
         default_factory=dict,
         description="Hook events registered as a bare handler instead of a matcher"
         " group, with the fields it carries beside its command and matcher.",
