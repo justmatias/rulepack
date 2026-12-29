@@ -4,9 +4,10 @@ from typing import Annotated
 import typer
 
 from rulepack.cli.output import write_json_output, write_output
-from rulepack.cli.wiring import build_source_vcs
 from rulepack.config import resolve_config
 from rulepack.core.models.config import ConfigDescription
+from rulepack.core.ports import SourceVcs
+from rulepack.injections import build_container
 from rulepack.rules import describe_rules
 
 Rules = Annotated[
@@ -23,7 +24,9 @@ def describe(*, rules: Rules = False, json_output: ConfigJsonOutput = False) -> 
     config = resolve_config()
     description = ConfigDescription.from_config(config)
     described_rules = (
-        describe_rules(config, sources=build_source_vcs()) if rules else None
+        describe_rules(config, sources=build_container().get(SourceVcs))
+        if rules
+        else None
     )
     if json_output:
         payload = description.model_dump()

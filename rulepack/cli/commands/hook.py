@@ -8,7 +8,6 @@ from typing import Annotated
 import typer
 
 from rulepack.cli.output import write_output
-from rulepack.cli.wiring import build_source_vcs, build_workspace_vcs
 from rulepack.config import Severity
 from rulepack.core.models.hook import (
     HARNESS_SETUPS,
@@ -19,6 +18,7 @@ from rulepack.core.models.hook import (
     SettingsChange,
     SettingsPlan,
 )
+from rulepack.core.ports import SourceVcs, WorkspaceVcs
 from rulepack.hook import (
     diagnose_hooks,
     plan_install,
@@ -26,6 +26,7 @@ from rulepack.hook import (
     run_hook_event,
     write_settings_file,
 )
+from rulepack.injections import build_container
 
 logger = logging.getLogger(__name__)
 
@@ -83,13 +84,14 @@ def deliver(
     except (OSError, ValueError) as error:
         logger.warning("rulepack hook: scan incomplete: %s", error)
         return
+    container = build_container()
     result = run_hook_event(
         payload_text=payload_text,
         event=event,
         min_severity=min_severity,
         started=started,
-        workspace=build_workspace_vcs(),
-        sources=build_source_vcs(),
+        workspace=container.get(WorkspaceVcs),
+        sources=container.get(SourceVcs),
     )
     for warning in result.warnings:
         logger.warning("%s", warning)

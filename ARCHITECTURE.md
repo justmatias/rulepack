@@ -17,6 +17,7 @@
 | Process environment, runtime settings, atomic I/O, argv batching and timing | [adapters/runtime](rulepack/adapters/runtime/) |
 | What rulepack asks of version control | [core/ports](rulepack/core/ports/vcs.py) |
 | How Git is run and its output decoded | [adapters/vcs](rulepack/adapters/vcs/) |
+| Which adapter backs a port | [injections](rulepack/injections/) |
 
 For a new command, add a module to [cli/commands](rulepack/cli/commands/) and
 register its typed handler or subapp in the [root app](rulepack/cli/application.py).
@@ -30,14 +31,18 @@ as `PackReference.parse` and `SourceArgument.parse` — and render results.
 Typer contexts, Typer exit exceptions, Rich renderables and console writes
 belong to the CLI layer. Feature APIs accept ordinary Python or Pydantic
 values and return domain results or raise domain errors. The
-[import-linter contracts](pyproject.toml#L73) keep it that way: features,
+[import-linter contracts](pyproject.toml#L74) keep it that way: features,
 core (`rulepack.core`), runtime adapters (`rulepack.adapters.runtime`), and
 `rulepack.sgconfig` cannot import `rulepack.cli`, `typer` or `rich`, directly
 or indirectly.
 
 Features reach Git through the [ports](rulepack/core/ports/vcs.py).
-[cli/wiring](rulepack/cli/wiring.py) builds the adapters behind them, and each
-command passes them down. Tests can pass the
+[injections](rulepack/injections/) assembles the program: it registers the
+adapters behind the ports in a dishka container, one provider module per kind of
+adapter. A CLI command that needs a port builds one container, gets the port from
+it and passes it down, so features and core never see the container. Import
+contracts let only `injections` import the Git adapters, only `cli` import
+`injections`, and only `injections` import dishka. Tests can pass the
 [fake adapters](rulepack/adapters/vcs/fake.py) instead.
 
 Import another package through its `__init__.py` exports. Dependencies run
@@ -51,7 +56,7 @@ exports: import its submodules.
 [sgconfig](rulepack/sgconfig/) sits at the package root because
 packs, rules and verify all read ast-grep files through it. It can depend only
 on [core](rulepack/core/), so any feature package can import it without a cycle.
-See the [import-linter contracts](pyproject.toml#L53) for the exact boundaries.
+See the [import-linter contracts](pyproject.toml#L54) for the exact boundaries.
 
 ## Name a function
 

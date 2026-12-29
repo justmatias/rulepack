@@ -14,6 +14,7 @@ requires-python = ">=3.12"
 # rulepack parses its `--inspect` trace text.
 dependencies = [
     "ast-grep-cli>=0.51.4,<0.52",
+    "dishka>=1.10,<2",
     "pydantic>=2.11",
     "pyyaml>=6",
     "tomlkit>=0.15.2",
@@ -81,6 +82,7 @@ source_modules = [
     "rulepack.engine",
     "rulepack.hook",
     "rulepack.init",
+    "rulepack.injections",
     "rulepack.lint",
     "rulepack.packs",
     "rulepack.rules",
@@ -141,6 +143,26 @@ ignored_imports = [
     "rulepack.adapters.vcs.** -> rulepack.core.ports",
     "rulepack.adapters.vcs.** -> rulepack.core.shared",
 ]
+unmatched_ignored_imports_alerting = "error"
+
+[[tool.importlinter.contracts]]
+name = "Only injections import the VCS adapter"
+type = "protected"
+protected_modules = ["rulepack.adapters.vcs"]
+allowed_importers = ["rulepack.injections"]
+
+[[tool.importlinter.contracts]]
+name = "Only cli imports injections"
+type = "protected"
+protected_modules = ["rulepack.injections"]
+allowed_importers = ["rulepack.cli"]
+
+[[tool.importlinter.contracts]]
+name = "Only injections import dishka"
+type = "forbidden"
+source_modules = ["rulepack"]
+forbidden_modules = ["dishka"]
+ignored_imports = ["rulepack.injections.** -> dishka"]
 unmatched_ignored_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
@@ -311,6 +333,13 @@ name = "Hook internals are private"
 type = "protected"
 protected_modules = ["rulepack.hook.**"]
 allowed_importers = ["rulepack.hook", "rulepack.hook.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Injections internals are private"
+type = "protected"
+protected_modules = ["rulepack.injections.**"]
+allowed_importers = ["rulepack.injections", "rulepack.injections.**"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
