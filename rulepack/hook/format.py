@@ -64,7 +64,7 @@ class FindingsReport(StrictModel):
 
 
 class ReportEntry(StrictModel):
-    """One report line, such as an engine error."""
+    """One report line; on its own, an engine error."""
 
     text: str = Field(description="Rendered line.")
     truncated: bool = Field(description="Whether the line lost text to its cap.")

@@ -23,17 +23,15 @@ class RuleIdentity(StrictModel):
 
 
 class ActiveRule(RuleIdentity):
-    severity: str = Field(description="The severity it runs at; None when inactive.")
-    reason: None = Field(
-        default=None, description="Why the rule is inactive; None when it runs."
-    )
+    severity: str = Field(description="The severity it runs at.")
+    reason: None = Field(default=None, description="Always None for an active rule.")
 
 
 class InactiveRule(RuleIdentity):
     severity: None = Field(
-        default=None, description="The severity it runs at; None when inactive."
+        default=None, description="Always None for an inactive rule."
     )
-    reason: str = Field(description="Why the rule is inactive; None when it runs.")
+    reason: str = Field(description="Why the rule is inactive.")
 
 
 type RuleDescription = ActiveRule | InactiveRule

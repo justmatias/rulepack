@@ -145,7 +145,7 @@ class AntigravityEvent(BaseModel):
 class Antigravity(Harness):
     report_errors = False
     result: str = Field(
-        description="Original tool output; empty for Stop or an event without one."
+        description="Original tool output; empty when the event has none."
     )
 
     @classmethod
@@ -185,8 +185,7 @@ class Antigravity(Harness):
                 continuation=incoming.continuation,
             )
         )
-        result = (incoming.result or "") if editing else ""
-        return cls(event=event, request=request, result=result)
+        return cls(event=event, request=request, result=incoming.result or "")
 
     def write(self, text: str) -> HookResult:
         response = (
