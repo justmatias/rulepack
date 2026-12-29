@@ -2,13 +2,17 @@ from rulepack.config import ConfigError
 from rulepack.core.models.config import PackOverrides, PackReference, ResolvedConfig
 from rulepack.core.models.packs import Lock
 from rulepack.core.models.rules import PackCheck
-from rulepack.core.ports import SourceVcs
+from rulepack.core.ports import RuleEngine, SourceVcs
 
 from .sources import read_lock, resolve_source
 
 
 def load_pack_checks(
-    *, config: ResolvedConfig, sources: SourceVcs, lock: Lock | None = None
+    *,
+    config: ResolvedConfig,
+    sources: SourceVcs,
+    engine: RuleEngine,
+    lock: Lock | None = None,
 ) -> dict[str, PackCheck]:
     """Every check of the selected packs, by ID, validated as one set.
 
@@ -34,7 +38,10 @@ def load_pack_checks(
             vcs=sources,
         )
         checks.extend(
-            resolved.load_catalog().build_packs(references=references).require_valid()
+            resolved
+            .load_catalog(engine=engine)
+            .build_packs(references=references)
+            .require_valid()
         )
     return collect_pack_checks(checks, config.values.pack_overrides)
 

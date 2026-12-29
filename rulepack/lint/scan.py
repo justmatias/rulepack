@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import assert_never
 
 from rulepack.adapters.runtime import measure_phase
+from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.models.config import CHECKS_DIR_NAME, ResolvedConfig
 from rulepack.core.models.lint import (
     ChangedSelection,
@@ -30,9 +31,14 @@ from rulepack.core.models.lint import (
     TextLintRun,
     judge_findings,
 )
-from rulepack.core.ports import SourceVcs, WorkspaceVcs
-from rulepack.engine import AstGrepScan, ToolNotFoundError
-from rulepack.rules import open_lint_sgconfig
+from rulepack.core.ports import (
+    PreparedScanner,
+    RuleEngine,
+    SourceVcs,
+    WorkspaceVcs,
+)
+from rulepack.core.rules import open_lint_scanner
+from rulepack.packs import load_pack_checks
 
 logger = logging.getLogger(__name__)
 
@@ -86,10 +92,14 @@ def keep_changed_lines(
 
 
 def run_findings_step(
-    *, run: FindingsLintRun, scan: AstGrepScan, vcs: WorkspaceVcs
+    *,
+    run: FindingsLintRun,
+    scanner: PreparedScanner,
+    target: ScanTarget,
+    vcs: WorkspaceVcs,
 ) -> FindingsLintResult:
     """Fail on an engine error or on any finding, at every severity."""
-    result = scan.run_json()
+    result = scanner.scan_json(root=run.config.root, target=target)
     step: StepResult
     match result:
         case EngineError(messages=messages):
@@ -108,8 +118,10 @@ def run_findings_step(
             assert_never(unreachable)
 
 
-def run_text_step(run: TextLintRun, *, scan: AstGrepScan) -> TextLintResult:
-    report = scan.run_text()
+def run_text_step(
+    *, run: TextLintRun, scanner: PreparedScanner, target: ScanTarget
+) -> TextLintResult:
+    report = scanner.scan_text(root=run.config.root, target=target)
     selection = narrow_selection(run, report.files)
     step: StepResult
     if report.ok and report.files == set():
@@ -136,24 +148,25 @@ def build_scan_target(
 
 
 def run_scan_step(
-    *, run: LintRun, sgconfig: Path | None, vcs: WorkspaceVcs
+    *, run: LintRun, scanner: PreparedScanner | None, vcs: WorkspaceVcs
 ) -> LintScanResult:
-    """Scan the run's selection with `sgconfig`; None means there are no checks."""
+    """Scan the run's selection with `scanner`; None means there are no checks."""
     selection = run.selection
     if isinstance(selection, EmptySelection):
         step = StepSkipped(reason=NO_FILES_TO_SCAN)
         return finish_without_scan(run, step=step)
-    if sgconfig is None:
+    if scanner is None:
         step = StepSkipped(reason=f"no local checks in {CHECKS_DIR_NAME}/")
         return finish_without_scan(run, step=step)
     target = build_scan_target(run.config, selection=selection)
-    scan = AstGrepScan(root=run.config.root, sgconfig=sgconfig, target=target)
     with measure_phase("engine"):
         match run:
             case TextLintRun():
-                return run_text_step(run, scan=scan)
+                return run_text_step(run=run, scanner=scanner, target=target)
             case FindingsLintRun():
-                return run_findings_step(run=run, scan=scan, vcs=vcs)
+                return run_findings_step(
+                    run=run, scanner=scanner, target=target, vcs=vcs
+                )
             case _ as unreachable:
                 assert_never(unreachable)
 
@@ -163,18 +176,25 @@ def run_lint_scan(
     run: LintRun,
     workspace: WorkspaceVcs,
     sources: SourceVcs,
+    engine: RuleEngine,
     user_rules: Path | None = None,
 ) -> LintScanResult:
-    """Open the merged ast-grep config for `run` and execute its scan step."""
-    merged = open_lint_sgconfig(
-        config=run.config, sources=sources, user_rules=user_rules
+    """Open a scanner for `run`'s checks and execute its scan step."""
+    with measure_phase("packs"):
+        checks = load_pack_checks(config=run.config, sources=sources, engine=engine)
+    merged = open_lint_scanner(
+        config=run.config,
+        checks=checks,
+        user_rules=user_rules,
+        engine=engine,
+        observe_phase=measure_phase,
     )
-    with merged as (sgconfig, selection):
+    with merged as (scanner, selection):
         for check_id in sorted(selection.local_ids & selection.checks.keys()):
             logger.info("lint: the repo's check %s replaces the pack check", check_id)
         logger.info("lint: running scan")
         try:
-            return run_scan_step(run=run, sgconfig=sgconfig, vcs=workspace)
+            return run_scan_step(run=run, scanner=scanner, vcs=workspace)
         except ToolNotFoundError as error:
             logger.error("lint: scan: %s", error)
             step = StepFailedError(messages=[str(error)])

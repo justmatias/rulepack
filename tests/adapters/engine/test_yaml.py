@@ -1,13 +1,21 @@
 import json
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
+from unittest.mock import Mock
 
-from rulepack.sgconfig import dump_yaml, read_rule_documents
+import pytest
+import yaml
+
+from rulepack.adapters.engine.ast_grep.sgconfig import read_rule_documents
+from rulepack.adapters.engine.ast_grep.yaml import dump_yaml, dump_yaml_all
+from rulepack.core.errors import ConfigError
 
 
 def test_sgconfig_imports_when_pyyaml_has_no_libyaml() -> None:
-    script = "import sys; sys.modules['yaml._yaml'] = None; import rulepack.sgconfig"
+    module = "rulepack.adapters.engine.ast_grep.yaml"
+    script = f"import sys; sys.modules['yaml._yaml'] = None; import {module}"
 
     completed = subprocess.run(
         [sys.executable, "-c", script],
@@ -68,3 +76,32 @@ def test_ast_grep_reads_the_same_values_when_rulepack_rewrites_a_rule(
     rule_path.write_text(dump_yaml(document.body), encoding="utf-8")
 
     assert read_metadata() == original
+
+
+def test_reading_reports_the_path_when_the_loader_rejects_the_text_up_front(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The pure Python loader checks the characters as it is built."""
+    path = tmp_path / "rule.yml"
+    path.write_text("id: sample\n", encoding="utf-8")
+    monkeypatch.setattr(
+        "rulepack.adapters.engine.ast_grep.yaml.AstGrepLoader",
+        Mock(side_effect=yaml.YAMLError("unacceptable character")),
+    )
+
+    with pytest.raises(ConfigError) as error:
+        next(read_rule_documents(path))
+
+    assert str(error.value) == f"{path}: unacceptable character"
+
+
+@pytest.mark.parametrize(
+    "dump",
+    [dump_yaml, lambda value: dump_yaml_all([value])],
+    ids=["one-document", "documents"],
+)
+def test_dumping_fails_as_a_config_error_when_yaml_cannot_hold_the_value(
+    dump: Callable[[object], str],
+) -> None:
+    with pytest.raises(ConfigError, match="cannot represent an object"):
+        dump(object())

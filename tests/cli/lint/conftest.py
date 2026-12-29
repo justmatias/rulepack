@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from rulepack.engine.findings import INVALID_STREAM_MESSAGE
+from rulepack.adapters.engine.ast_grep.findings import INVALID_STREAM_MESSAGE
 from tests.cli.helpers import RunScan, parse_findings
 from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git
 

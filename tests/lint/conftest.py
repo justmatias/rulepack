@@ -1,13 +1,19 @@
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
+from rulepack.adapters.engine.fake import (
+    FakeLoadedChecks,
+    FakePreparedScanner,
+    FakeRuleEngine,
+)
 from rulepack.config import resolve_config
 from rulepack.core.models.lint import Finding, FindingsLintRun, JsonScanResult
-from rulepack.engine import AstGrepScan
+from rulepack.core.ports import RuleEngine
 from tests.conftest import FindingFactory
 
-from .helpers import PatchJsonScan
+from .helpers import BuildJsonEngine
 
 
 @pytest.fixture(params=["error", "warning", "info", "hint"])
@@ -18,15 +24,19 @@ def finding_at_each_severity(
 
 
 @pytest.fixture
-def patch_json_scan(
-    monkeypatch: pytest.MonkeyPatch,
-) -> PatchJsonScan:
-    """Replace the ast-grep JSON scan with a given result."""
+def build_json_engine(
+    *,
+    fake_engine: FakeRuleEngine,
+    fake_project: FakeLoadedChecks,
+    fake_scanner: FakePreparedScanner,
+) -> BuildJsonEngine:
+    """A fake engine whose JSON scan has the given result."""
 
-    def patch(result: JsonScanResult) -> None:
-        monkeypatch.setattr(AstGrepScan, "run_json", lambda _scan: result)
+    def build(result: JsonScanResult) -> RuleEngine:
+        scanner = replace(fake_scanner, json=result)
+        return replace(fake_engine, project=replace(fake_project, scanner=scanner))
 
-    return patch
+    return build
 
 
 @pytest.fixture

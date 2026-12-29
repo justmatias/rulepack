@@ -20,7 +20,12 @@ from rulepack.core.models.lint import (
     find_diff_base,
     list_findings,
 )
-from rulepack.core.ports import DEFAULT_BASE_REFS, SourceVcs, WorkspaceVcs
+from rulepack.core.ports import (
+    DEFAULT_BASE_REFS,
+    RuleEngine,
+    SourceVcs,
+    WorkspaceVcs,
+)
 from rulepack.core.shared import collapse_text
 from rulepack.injections import build_container
 from rulepack.lint import run_lint_scan, select_scan
@@ -138,6 +143,7 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
         run=run,
         workspace=workspace,
         sources=container.get(SourceVcs),
+        engine=container.get(RuleEngine),
         user_rules=user_rules,
     )
     match result:

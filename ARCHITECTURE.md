@@ -7,15 +7,16 @@
 | A command, flag or how results print | [cli](rulepack/cli/) |
 | Project discovery, TOML settings or path resolution | [config](rulepack/config/) |
 | Which packs a project selects and which commits supply them | [packs](rulepack/packs/) |
-| Which checks ast-grep sees after combining sources | [rules](rulepack/rules/) |
-| How ast-grep YAML and rule documents are read, and how `sgconfig.yml` is read and opened for ast-grep | [sgconfig](rulepack/sgconfig/) |
+| Which checks ast-grep sees after combining sources | [core/rules](rulepack/core/rules/) |
+| How ast-grep YAML and rule documents are read, and how `sgconfig.yml` is read and opened for ast-grep | [adapters/engine](rulepack/adapters/engine/) |
 | Which files to scan and whether findings fail lint | [lint](rulepack/lint/) |
-| How to run ast-grep or decode its output | [engine](rulepack/engine/) |
+| How to run ast-grep or decode its output | [adapters/engine](rulepack/adapters/engine/) |
 | How to validate a pack source | [verify](rulepack/verify.py) |
 | Project setup or agent feedback | [init](rulepack/init.py) or [hook](rulepack/hook/) |
 | Shared errors, models, path/text helpers and deadlines | [core](rulepack/core/) |
 | Process environment, runtime settings, atomic I/O, argv batching and timing | [adapters/runtime](rulepack/adapters/runtime/) |
 | What rulepack asks of version control | [core/ports](rulepack/core/ports/vcs.py) |
+| What rulepack asks of the rule engine | [core/ports](rulepack/core/ports/engine.py) |
 | How Git is run and its output decoded | [adapters/vcs](rulepack/adapters/vcs/) |
 | Which adapter backs a port | [injections](rulepack/injections/) |
 
@@ -32,30 +33,30 @@ Typer contexts, Typer exit exceptions, Rich renderables and console writes
 belong to the CLI layer. Feature APIs accept ordinary Python or Pydantic
 values and return domain results or raise domain errors. The
 [import-linter contracts](pyproject.toml#L74) keep it that way: features,
-core (`rulepack.core`), runtime adapters (`rulepack.adapters.runtime`), and
-`rulepack.sgconfig` cannot import `rulepack.cli`, `typer` or `rich`, directly
+core (`rulepack.core`), and the runtime and engine adapters
+(`rulepack.adapters.runtime`, `rulepack.adapters.engine`) cannot import `rulepack.cli`, `typer` or `rich`, directly
 or indirectly.
 
-Features reach Git through the [ports](rulepack/core/ports/vcs.py).
+Features reach Git and ast-grep through the [ports](rulepack/core/ports/).
 [injections](rulepack/injections/) assembles the program: it registers the
 adapters behind the ports in a dishka container, one provider module per kind of
 adapter. A CLI command that needs a port builds one container, gets the port from
 it and passes it down, so features and core never see the container. Import
-contracts let only `injections` import the Git adapters, only `cli` import
-`injections`, and only `injections` import dishka. Tests can pass the
-[fake adapters](rulepack/adapters/vcs/fake.py) instead.
+contracts let only `injections` import the Git and engine adapters, only `cli`
+import `injections`, and only `injections` import dishka. Tests can pass the
+[fake Git adapters](rulepack/adapters/vcs/fake.py) or the
+[fake engine](rulepack/adapters/engine/fake.py) instead.
 
 Import another package through its `__init__.py` exports. Dependencies run
-from CLI to features. For example, lint asks rules for a configuration, and the rules package loads packs. Each dependency
-points one way. Config stays independent of features and the engine. The
-engine can depend only on [adapters/runtime](rulepack/adapters/runtime/),
-[core/models](rulepack/core/models/) and
-[core/shared](rulepack/core/shared/) within Rulepack. Models that several
-packages share live in [core/models](rulepack/core/models/), which has no
+from CLI to features. For example, lint loads the selected packs and asks
+core/rules for a scanner. Each dependency points one way. Config stays
+independent of features and the engine. The
+[engine adapter](rulepack/adapters/engine/) can depend only on
+[adapters/runtime](rulepack/adapters/runtime/) and [core](rulepack/core/) within
+Rulepack. [core/rules](rulepack/core/rules/) reaches it only through the port and
+takes the pack checks already loaded, so it does not depend on packs. Models that
+several packages share live in [core/models](rulepack/core/models/), which has no
 exports: import its submodules.
-[sgconfig](rulepack/sgconfig/) sits at the package root because
-packs, rules and verify all read ast-grep files through it. It can depend only
-on [core](rulepack/core/), so any feature package can import it without a cycle.
 See the [import-linter contracts](pyproject.toml#L54) for the exact boundaries.
 
 ## Name a function
@@ -82,21 +83,22 @@ uv run rulepack lint --json rulepack/cli/application.py
    [select_scan](rulepack/lint/selection/files.py), which keeps requested paths
    that exist and are not excluded. An empty selection skips the scan. Omitting
    file selection entirely requests a full scan.
-2. [run_lint_scan](rulepack/lint/scan.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
-   The rules package loads the selected packs and reads the local and personal checks.
+2. [run_lint_scan](rulepack/lint/scan.py) loads the selected packs and opens a
+   [scanner](rulepack/core/rules/planning.py), which reads the local and personal
+   checks through the [RuleEngine port](rulepack/core/ports/engine.py).
    [RuleSelection.select](rulepack/core/models/rules.py) decides which of them run: a project
    check that ast-grep loads replaces a pack check with its ID, and a personal rule
    runs only when no running check has its ID. The rule files are rendered
-   from that one selection. The configuration can reuse a standalone project
-   configuration or keep a generated one alive in a temporary directory for the
-   duration of the scan.
-3. `run_scan_step` takes that configuration's path and asks the engine to run
-   ast-grep once. A targeted scan adds
+   from that one selection. The
+   [ast-grep adapter](rulepack/adapters/engine/ast_grep/engine.py) can reuse a
+   standalone project configuration or keep a generated one alive in a temporary
+   directory for the duration of the scan.
+3. `run_scan_step` takes that scanner and asks it to run ast-grep once. A targeted scan adds
    `--inspect entity` to that run, is skipped when no rule applies to any of its
    files, and returns the files a rule did apply to. Without `--json`, the step
    fails if ast-grep printed findings or exited nonzero, and the CLI writes
    ast-grep's own report. With `--json`, ast-grep streams JSON.
-   The [parser](rulepack/engine/findings.py) returns findings or an engine
+   The [parser](rulepack/adapters/engine/ast_grep/findings.py) returns findings or an engine
    error. [run_findings_step](rulepack/lint/scan.py) returns a
    failed step if there is an error or even one finding, regardless of severity.
 4. [report_results](rulepack/cli/report.py) logs the step's status and, with
@@ -114,7 +116,7 @@ that the CLI and hooks read.
 
 [Pack validation](rulepack/verify.py) reads the local manifest directly,
 checks that exported checks have examples in the rule test documents that
-[read_source_rule_tests](rulepack/packs/catalog/discovery.py) reads from inside the source,
+[read_source_rule_tests](rulepack/adapters/engine/ast_grep/discovery.py) reads from inside the source,
 and runs the source's configured rule tests.
 
 ## How packs reach the scan

@@ -2,20 +2,20 @@ from collections import Counter
 
 from pydantic import Field
 
-from rulepack.config import ConfigError
+from rulepack.core.errors import ConfigError
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import EngineError
 from rulepack.core.models.rules import (
     ActiveRule,
     InactiveRule,
+    PackCheck,
     RuleDescription,
     RuleIdentity,
 )
-from rulepack.core.ports import SourceVcs
+from rulepack.core.ports import PhaseObserver, RuleEngine
 from rulepack.core.shared import format_relative_posix
-from rulepack.engine import run_inspection
 
-from .merged_sgconfig import open_lint_sgconfig
+from .planning import open_lint_scanner
 
 SKIPPED_DURING_DISCOVERY = "skipped during ast-grep rule discovery"
 
@@ -50,12 +50,23 @@ def settle_rule(
 
 
 def describe_rules(
-    config: ResolvedConfig, *, sources: SourceVcs
+    *,
+    config: ResolvedConfig,
+    checks: dict[str, PackCheck],
+    engine: RuleEngine,
+    observe_phase: PhaseObserver,
 ) -> list[RuleDescription]:
-    with open_lint_sgconfig(config=config, sources=sources) as (sgconfig, selection):
+    merged = open_lint_scanner(
+        config=config,
+        checks=checks,
+        user_rules=None,
+        engine=engine,
+        observe_phase=observe_phase,
+    )
+    with merged as (scanner, selection):
         severities = (
-            run_inspection(root=config.root, sgconfig=sgconfig, enable_all=False)
-            if sgconfig
+            scanner.inspect(root=config.root, enable_all=False)
+            if scanner is not None
             else {}
         )
     if isinstance(severities, EngineError):

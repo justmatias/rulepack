@@ -1,8 +1,57 @@
+import contextlib
 from pathlib import Path
 
 import pytest
 
+from rulepack.adapters.runtime import measure_phase
+from rulepack.config import resolve_config
+from rulepack.core.models.rules import RuleDescription, RuleSelection
+from rulepack.core.ports import PreparedScanner, RuleEngine, SourceVcs
+from rulepack.core.rules import describe_rules, open_lint_scanner
+from rulepack.packs import load_pack_checks
 from tests.helpers import write_source
+
+from .helpers import DescribeProject, OpenScanner
+
+
+@pytest.fixture
+def describe_project(source_vcs: SourceVcs, rule_engine: RuleEngine) -> DescribeProject:
+    """Load a project's packs and describe its rules, as `config --rules` does."""
+
+    def describe(project: Path) -> list[RuleDescription]:
+        config = resolve_config(start=project)
+        checks = load_pack_checks(config=config, sources=source_vcs, engine=rule_engine)
+        return describe_rules(
+            config=config,
+            checks=checks,
+            engine=rule_engine,
+            observe_phase=measure_phase,
+        )
+
+    return describe
+
+
+@pytest.fixture
+def open_scanner(source_vcs: SourceVcs, rule_engine: RuleEngine) -> OpenScanner:
+    """Load a project's packs and open its scanner, as lint does."""
+
+    def open_project(
+        project: Path, *, user_rules: Path | None = None
+    ) -> contextlib.AbstractContextManager[
+        tuple[PreparedScanner | None, RuleSelection]
+    ]:
+        config = resolve_config(start=project)
+        return open_lint_scanner(
+            config=config,
+            checks=load_pack_checks(
+                config=config, sources=source_vcs, engine=rule_engine
+            ),
+            user_rules=user_rules,
+            engine=rule_engine,
+            observe_phase=measure_phase,
+        )
+
+    return open_project
 
 
 @pytest.fixture

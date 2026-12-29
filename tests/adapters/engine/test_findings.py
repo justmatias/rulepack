@@ -1,9 +1,12 @@
 import subprocess
 from collections.abc import Callable
 
+from rulepack.adapters.engine.ast_grep.findings import (
+    INVALID_STREAM_MESSAGE,
+    parse_stream_finding,
+)
+from rulepack.adapters.engine.ast_grep.scan import AstGrepScan
 from rulepack.core.models.lint import EngineError, Finding
-from rulepack.engine import AstGrepScan
-from rulepack.engine.findings import INVALID_STREAM_MESSAGE, parse_stream_finding
 
 
 def test_json_stream_names_the_field_when_a_match_is_invalid(

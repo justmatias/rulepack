@@ -10,7 +10,7 @@ from rulepack.adapters.runtime import write_text_atomically
 from rulepack.config import ConfigError
 from rulepack.core.models.config import CONFIG_FILE_NAME, GitSource, ResolvedConfig
 from rulepack.core.models.packs import Lock, LockEntry, SourceUpgrade
-from rulepack.core.ports import SourceVcs
+from rulepack.core.ports import RuleEngine, SourceVcs
 from rulepack.core.shared import StrictModel
 
 from .loading import load_pack_checks
@@ -67,6 +67,7 @@ class SourceLocker:
 
     config: ResolvedConfig
     sources: SourceVcs
+    engine: RuleEngine
 
     def lock(self) -> Lock:
         """Resolve, validate, and write the lock file; return the written lock."""
@@ -173,7 +174,9 @@ class SourceLocker:
         """Fetch `entries` into the cache and validate selected packs against `lock`."""
         for entry in entries:
             self.sources.fetch_commit(entry.git, entry.commit)
-        load_pack_checks(config=config, sources=self.sources, lock=lock)
+        load_pack_checks(
+            config=config, sources=self.sources, engine=self.engine, lock=lock
+        )
 
     def _update_config_refs(self, refs: dict[str, str]) -> None:
         path = self.config.file or self.config.root / CONFIG_FILE_NAME

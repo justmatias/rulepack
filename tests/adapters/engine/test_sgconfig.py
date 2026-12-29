@@ -4,8 +4,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from rulepack.config import ConfigError
-from rulepack.sgconfig import ChecksRoot, Sgconfig
+from rulepack.adapters.engine.ast_grep.sgconfig import ChecksRoot, Sgconfig
+from rulepack.core.errors import ConfigError
+from rulepack.core.ports import RuleEngine
 
 
 @pytest.mark.usefixtures("_write_invalid_rule")
@@ -96,3 +97,17 @@ def test_checks_root_open_config_removes_temporary_config_when_using_rules_layou
         temporary_dir = opened.parent
 
     assert not temporary_dir.exists()
+
+
+def test_loaded_checks_are_empty_when_the_project_has_none(
+    tmp_path: Path, rule_engine: RuleEngine
+) -> None:
+    loaded = rule_engine.load_project_checks(
+        checks_dir=tmp_path / "lint", skip_unreadable=False
+    )
+
+    assert loaded.inspect_local(root=tmp_path, enable_all=True) == {}
+    with loaded.open(
+        pack_bodies=[], user_groups=[], needs_temporary_config=False
+    ) as scanner:
+        assert scanner is None

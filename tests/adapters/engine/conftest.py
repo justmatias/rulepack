@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.adapters.engine.ast_grep.scan import AstGrepScan
 from rulepack.core.models.lint import FileListTarget
-from rulepack.engine import AstGrepScan
 
 
 @pytest.fixture
@@ -84,7 +84,9 @@ def patch_batched_run(
             seen_batches.append(command[command.index("--") + 1 :])
             return next(iterator)
 
-        monkeypatch.setattr("rulepack.engine.scan.run_tool", fake_run_tool)
+        monkeypatch.setattr(
+            "rulepack.adapters.engine.ast_grep.scan.run_tool", fake_run_tool
+        )
         return seen_batches
 
     return patch
@@ -137,7 +139,10 @@ def patch_inspection_run(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Callable[[subprocess.CompletedProcess[str]], None]:
     def patch(response: subprocess.CompletedProcess[str]) -> None:
-        monkeypatch.setattr("rulepack.engine.inspection.run_tool", lambda **_: response)
+        monkeypatch.setattr(
+            "rulepack.adapters.engine.ast_grep.inspection.run_tool",
+            lambda **_: response,
+        )
 
     return patch
 
@@ -147,7 +152,10 @@ def patch_rule_tests_run(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Callable[[subprocess.CompletedProcess[str]], None]:
     def patch(response: subprocess.CompletedProcess[str]) -> None:
-        monkeypatch.setattr("rulepack.engine.rule_tests.run_tool", lambda **_: response)
+        monkeypatch.setattr(
+            "rulepack.adapters.engine.ast_grep.rule_tests.run_tool",
+            lambda **_: response,
+        )
 
     return patch
 
@@ -198,3 +206,13 @@ def _set_ast_grep_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
 def print_path_command() -> list[str]:
     """A child process that prints the PATH it was started with."""
     return [sys.executable, "-c", "import os; print(os.environ['PATH'])"]
+
+
+@pytest.fixture
+def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
+    outside = tmp_path / "outside.yml"
+    outside.write_text("ruleDirs: [rules]", encoding="utf-8")
+    try:
+        (source_work / "lint" / "sgconfig.yml").symlink_to(outside)
+    except OSError:
+        pytest.skip(reason="this system cannot create symlinks")

@@ -41,18 +41,25 @@ def open_ast_grep_yaml(
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError as error:
         raise YamlReadError(f"{path}: expected UTF-8 encoded YAML") from error
-    loader = AstGrepLoader(text)
     try:
-        yield loader
+        loader = AstGrepLoader(text)
+        try:
+            yield loader
+        finally:
+            loader.dispose()
     except yaml.YAMLError as error:
         raise YamlReadError(f"{path}: {error}") from error
-    finally:
-        loader.dispose()
 
 
 def dump_yaml(data: object) -> str:
-    return yaml.dump(data, Dumper=AstGrepDumper)
+    try:
+        return yaml.dump(data, Dumper=AstGrepDumper)
+    except yaml.YAMLError as error:
+        raise ConfigError(str(error)) from error
 
 
 def dump_yaml_all(documents: Iterable[object]) -> str:
-    return yaml.dump_all(documents, Dumper=AstGrepDumper)
+    try:
+        return yaml.dump_all(documents, Dumper=AstGrepDumper)
+    except yaml.YAMLError as error:
+        raise ConfigError(str(error)) from error

@@ -2,20 +2,18 @@ from collections.abc import Generator
 from pathlib import Path
 
 from rulepack.adapters.runtime import resolve_inside
-from rulepack.config import ConfigError
+from rulepack.core.errors import ConfigError
 from rulepack.core.models.config import CHECKS_DIR_NAME
-from rulepack.core.models.packs import SourceCatalog, SourceChecks
+from rulepack.core.models.packs import SourceChecks
 from rulepack.core.models.rules import RuleDocument, RuleTestDocument
-from rulepack.core.shared import CommitHash
-from rulepack.sgconfig import (
+
+from .sgconfig import (
     ChecksRoot,
     Sgconfig,
     list_rule_yaml,
     read_rule_documents,
     read_rule_test_documents,
 )
-
-from .manifest import read_manifest
 
 
 def load_source_checks_root(root: Path) -> ChecksRoot | None:
@@ -31,8 +29,8 @@ def load_source_checks_root(root: Path) -> ChecksRoot | None:
     )
 
 
-def discover_source_checks(root: Path) -> SourceChecks:
-    checks_root = load_source_checks_root(root)
+def discover_checks(*, root: Path, checks_root: ChecksRoot | None) -> SourceChecks:
+    """The source's checks and rule test folders."""
     sgconfig = checks_root.sgconfig if checks_root is not None else Sgconfig()
     test_directories = tuple(
         dict.fromkeys(
@@ -57,24 +55,14 @@ def discover_source_checks(root: Path) -> SourceChecks:
     return SourceChecks(checks=checks, test_directories=test_directories)
 
 
-def load_source_catalog(root: Path, commit: CommitHash | None = None) -> SourceCatalog:
-    """The packs.toml and discovered checks of the source checked out at `root`."""
-    return SourceCatalog(
-        root=root,
-        manifest=read_manifest(root),
-        discovered=discover_source_checks(root),
-        commit=commit,
-    )
-
-
 def read_source_rule_tests(
-    catalog: SourceCatalog,
+    *, root: Path, test_directories: tuple[Path, ...]
 ) -> Generator[RuleTestDocument, None, None]:
     """Each document of the source's rule tests, read from inside the source."""
     # A file under several test folders is read once.
     paths = dict.fromkeys(
-        resolve_inside(root=catalog.root, relative=path, field_label="rule test")
-        for directory in sorted(catalog.discovered.test_directories)
+        resolve_inside(root=root, relative=path, field_label="rule test")
+        for directory in sorted(test_directories)
         for path in list_rule_yaml(directory)
     )
     for path in paths:

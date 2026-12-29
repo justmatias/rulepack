@@ -1,7 +1,15 @@
+from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 
+from rulepack.adapters.engine.ast_grep.sgconfig import ChecksRoot
+from rulepack.adapters.engine.fake import (
+    FakeLoadedChecks,
+    FakePreparedScanner,
+    FakeRuleEngine,
+)
 from rulepack.config import resolve_config
 from rulepack.core.models.lint import (
     EmptySelection,
@@ -16,21 +24,27 @@ from rulepack.core.models.lint import (
     StepPassed,
     StepSkipped,
     TextLintRun,
+    TextScanResult,
 )
-from rulepack.core.ports import SourceVcs, WorkspaceVcs
+from rulepack.core.ports import RuleEngine, SourceVcs, WorkspaceVcs
 from rulepack.lint import run_lint_scan
 
-from .helpers import PatchJsonScan
+from .helpers import BuildJsonEngine
 
 
 @pytest.mark.usefixtures("_patch_tool_directories")
 def test_lint_reports_a_failed_scan_when_ast_grep_is_missing(
-    *, lint_sandbox: Path, workspace_vcs: WorkspaceVcs, source_vcs: SourceVcs
+    *,
+    lint_sandbox: Path,
+    workspace_vcs: WorkspaceVcs,
+    source_vcs: SourceVcs,
+    rule_engine: RuleEngine,
 ) -> None:
     result = run_lint_scan(
         run=TextLintRun(config=resolve_config(start=lint_sandbox)),
         workspace=workspace_vcs,
         sources=source_vcs,
+        engine=rule_engine,
     ).step
 
     assert isinstance(result, StepFailedError)
@@ -40,17 +54,18 @@ def test_lint_reports_a_failed_scan_when_ast_grep_is_missing(
 def test_scan_passes_when_it_found_nothing(
     *,
     findings_run: FindingsLintRun,
-    patch_json_scan: PatchJsonScan,
+    build_json_engine: BuildJsonEngine,
     workspace_vcs: WorkspaceVcs,
     source_vcs: SourceVcs,
 ) -> None:
-    patch_json_scan(JsonScanFindings(findings=[]))
+    engine = build_json_engine(JsonScanFindings(findings=[]))
 
     assert (
         run_lint_scan(
             run=findings_run,
             workspace=workspace_vcs,
             sources=source_vcs,
+            engine=engine,
         ).step
         == StepPassed()
     )
@@ -59,15 +74,15 @@ def test_scan_passes_when_it_found_nothing(
 def test_scan_fails_when_it_found_a_finding_at_any_severity(
     *,
     findings_run: FindingsLintRun,
-    patch_json_scan: PatchJsonScan,
+    build_json_engine: BuildJsonEngine,
     finding_at_each_severity: Finding,
     workspace_vcs: WorkspaceVcs,
     source_vcs: SourceVcs,
 ) -> None:
-    patch_json_scan(JsonScanFindings(findings=[finding_at_each_severity]))
+    engine = build_json_engine(JsonScanFindings(findings=[finding_at_each_severity]))
 
     result = run_lint_scan(
-        run=findings_run, workspace=workspace_vcs, sources=source_vcs
+        run=findings_run, workspace=workspace_vcs, sources=source_vcs, engine=engine
     )
 
     assert result.step == StepFailedFindings(findings=[finding_at_each_severity])
@@ -76,14 +91,14 @@ def test_scan_fails_when_it_found_a_finding_at_any_severity(
 def test_scan_fails_with_the_engine_messages_when_ast_grep_errors(
     *,
     findings_run: FindingsLintRun,
-    patch_json_scan: PatchJsonScan,
+    build_json_engine: BuildJsonEngine,
     workspace_vcs: WorkspaceVcs,
     source_vcs: SourceVcs,
 ) -> None:
-    patch_json_scan(EngineError(messages=["error: bad rule"]))
+    engine = build_json_engine(EngineError(messages=["error: bad rule"]))
 
     result = run_lint_scan(
-        run=findings_run, workspace=workspace_vcs, sources=source_vcs
+        run=findings_run, workspace=workspace_vcs, sources=source_vcs, engine=engine
     )
 
     assert result.step == StepFailedError(messages=["error: bad rule"])
@@ -92,20 +107,70 @@ def test_scan_fails_with_the_engine_messages_when_ast_grep_errors(
 def test_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
     *,
     findings_run: FindingsLintRun,
-    patch_json_scan: PatchJsonScan,
+    build_json_engine: BuildJsonEngine,
     lint_sandbox: Path,
     workspace_vcs: WorkspaceVcs,
     source_vcs: SourceVcs,
 ) -> None:
-    patch_json_scan(JsonScanFindings(findings=[], files=set()))
+    engine = build_json_engine(JsonScanFindings(findings=[], files=set()))
     selection = ExplicitFiles(files=[lint_sandbox / "notes.md"])
 
     result = run_lint_scan(
         run=findings_run.model_copy(update={"selection": selection}),
         workspace=workspace_vcs,
         sources=source_vcs,
+        engine=engine,
     )
 
     assert result == FindingsLintResult(
         step=StepSkipped(reason="no files to scan"), selection=EmptySelection()
     )
+
+
+# pylint: disable-next=too-many-arguments  # the fakes and the ports
+def test_text_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
+    *,
+    lint_sandbox: Path,
+    fake_engine: FakeRuleEngine,
+    fake_project: FakeLoadedChecks,
+    fake_scanner: FakePreparedScanner,
+    workspace_vcs: WorkspaceVcs,
+    source_vcs: SourceVcs,
+) -> None:
+    report = TextScanResult(ok=True, stdout="", stderr="", files=set())
+    project = replace(fake_project, scanner=replace(fake_scanner, text=report))
+    run = TextLintRun(
+        config=resolve_config(start=lint_sandbox),
+        selection=ExplicitFiles(files=[lint_sandbox / "notes.md"]),
+    )
+
+    result = run_lint_scan(
+        run=run,
+        workspace=workspace_vcs,
+        sources=source_vcs,
+        engine=replace(fake_engine, project=project),
+    )
+
+    assert result.step == StepSkipped(reason="no files to scan")
+
+
+@pytest.mark.usefixtures("_write_local_check_with_pack_id")
+def test_scan_loads_the_project_checks_config_once_when_rules_collide(
+    *,
+    locked_consumer: Path,
+    workspace_vcs: WorkspaceVcs,
+    source_vcs: SourceVcs,
+    rule_engine: RuleEngine,
+) -> None:
+    config = resolve_config(start=locked_consumer)
+
+    with patch.object(ChecksRoot, "load", wraps=ChecksRoot.load) as load:
+        run_lint_scan(
+            run=TextLintRun(config=config),
+            workspace=workspace_vcs,
+            sources=source_vcs,
+            engine=rule_engine,
+        )
+
+    loaded = [call.kwargs["checks_dir"] for call in load.call_args_list]
+    assert loaded.count(config.checks_dir) == 1

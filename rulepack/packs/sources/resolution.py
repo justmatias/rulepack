@@ -15,7 +15,7 @@ from rulepack.core.models.packs import (
     SourceCatalog,
     SourceDescription,
 )
-from rulepack.core.ports import SourceVcs
+from rulepack.core.ports import RuleEngine, SourceVcs
 from rulepack.core.shared import CommitHash, StrictModel, redact_credentials
 from rulepack.packs.catalog import (
     load_cached_source_catalog,
@@ -29,17 +29,17 @@ class ResolvedGitSource(StrictModel):
     url: str = Field(description="Git URL or path.")
     commit: CommitHash = Field(description="The locked commit.")
 
-    def load_catalog(self) -> SourceCatalog:
+    def load_catalog(self, *, engine: RuleEngine) -> SourceCatalog:
         return load_cached_source_catalog(
-            root=self.root, url=self.url, commit=self.commit
+            root=self.root, url=self.url, commit=self.commit, engine=engine
         )
 
 
 class ResolvedPathSource(StrictModel):
     root: Path = Field(description="Folder holding the source's files.")
 
-    def load_catalog(self) -> SourceCatalog:
-        return load_source_catalog(self.root)
+    def load_catalog(self, *, engine: RuleEngine) -> SourceCatalog:
+        return load_source_catalog(root=self.root, engine=engine)
 
 
 def resolve_git_source(

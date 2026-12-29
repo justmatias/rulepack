@@ -10,19 +10,24 @@ from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
 from rulepack.core.errors import DeadlineExceededError
 from rulepack.core.models.hook import PostEditInput, StopInput
 from rulepack.core.models.lint import ChangedLines, ChangedSelection
-from rulepack.core.ports import SourceVcs, WorkspaceVcs
+from rulepack.core.ports import RuleEngine, SourceVcs, WorkspaceVcs
 from rulepack.hook import run_hook_event
 from rulepack.hook.runner import HOOK_TIMEOUT, HookRunner
 
 
 def test_lint_does_not_start_when_the_time_budget_is_already_spent(
-    *, lint_sandbox: Path, workspace_vcs: WorkspaceVcs, source_vcs: SourceVcs
+    *,
+    lint_sandbox: Path,
+    workspace_vcs: WorkspaceVcs,
+    source_vcs: SourceVcs,
+    rule_engine: RuleEngine,
 ) -> None:
     runner = HookRunner(
         event="stop",
         started=-math.inf,
         workspace=workspace_vcs,
         sources=source_vcs,
+        engine=rule_engine,
     )
     request = StopInput(directory=lint_sandbox, session_id="", continuation=False)
 
@@ -113,7 +118,11 @@ def test_post_edit_asks_git_only_about_files_when_they_have_findings(
     "_remove_hook_timeout",
 )
 def test_run_keeps_finished_findings_when_a_later_project_fails(
-    *, two_project_payload: str, workspace_vcs: WorkspaceVcs, source_vcs: SourceVcs
+    *,
+    two_project_payload: str,
+    workspace_vcs: WorkspaceVcs,
+    source_vcs: SourceVcs,
+    rule_engine: RuleEngine,
 ) -> None:
     result = run_hook_event(
         payload_text=two_project_payload,
@@ -122,6 +131,7 @@ def test_run_keeps_finished_findings_when_a_later_project_fails(
         started=0.0,
         workspace=workspace_vcs,
         sources=source_vcs,
+        engine=rule_engine,
     )
 
     assert result.exit_code == 2
@@ -142,6 +152,7 @@ def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
     violating_target: Path,
     workspace_vcs: WorkspaceVcs,
     source_vcs: SourceVcs,
+    rule_engine: RuleEngine,
 ) -> None:
     payload = json.dumps({
         "cwd": str(lint_sandbox),
@@ -155,6 +166,7 @@ def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
         started=0.0,
         workspace=workspace_vcs,
         sources=source_vcs,
+        engine=rule_engine,
     )
 
     assert result.exit_code == 0
@@ -166,14 +178,22 @@ def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
 
 @pytest.mark.usefixtures("_write_violating_target", "_remove_hook_timeout")
 def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
-    *, lint_sandbox: Path, violating_target: Path, source_vcs: SourceVcs
+    *,
+    lint_sandbox: Path,
+    violating_target: Path,
+    source_vcs: SourceVcs,
+    rule_engine: RuleEngine,
 ) -> None:
     workspace = FakeWorkspaceVcs(
         changes=ChangedSelection(files=[violating_target], diff_base=None),
         changed_lines=ChangedLines(untracked={violating_target.name}),
     )
     runner = HookRunner(
-        event="stop", started=0.0, workspace=workspace, sources=source_vcs
+        event="stop",
+        started=0.0,
+        workspace=workspace,
+        sources=source_vcs,
+        engine=rule_engine,
     )
     request = StopInput(directory=lint_sandbox, session_id="", continuation=False)
     touched = runner.report(list(runner.scan(request)))

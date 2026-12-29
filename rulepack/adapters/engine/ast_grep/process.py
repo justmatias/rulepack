@@ -9,13 +9,10 @@ from rulepack.adapters.runtime import (
     copy_environment_with_path_prefix,
     load_settings,
 )
+from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.shared import limit_timeout
 
 logger = logging.getLogger(__name__)
-
-
-class ToolNotFoundError(OSError):
-    pass
 
 
 def locate_tool(name: str) -> str:

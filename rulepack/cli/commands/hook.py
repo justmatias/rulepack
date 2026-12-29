@@ -18,7 +18,7 @@ from rulepack.core.models.hook import (
     SettingsChange,
     SettingsPlan,
 )
-from rulepack.core.ports import SourceVcs, WorkspaceVcs
+from rulepack.core.ports import RuleEngine, SourceVcs, WorkspaceVcs
 from rulepack.hook import (
     diagnose_hooks,
     plan_install,
@@ -92,6 +92,7 @@ def deliver(
         started=started,
         workspace=container.get(WorkspaceVcs),
         sources=container.get(SourceVcs),
+        engine=container.get(RuleEngine),
     )
     for warning in result.warnings:
         logger.warning("%s", warning)
