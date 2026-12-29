@@ -134,14 +134,15 @@ validation, previous-pin diffs and
 1. The [CLI](rulepack/cli/commands/hook.py) parses arguments, sets the log level,
    starts the clock, reads stdin and calls
    [run_hook_event](rulepack/hook/runner.py), which passes the payload to
-   [select_harness](rulepack/hook/harnesses/). The adapter normalizes
+   [select_harness](rulepack/hook/harnesses/harness.py). The adapter decodes
    the working directory, edited paths, session identity and continuation flag
    into a `HookInput`. [setup.py](rulepack/hook/harnesses/setup.py) declares each
    agent's hook files, events, edit tools and matcher. An agent with the standard
    payload and response needs only that setup, and `Harness` handles it, as it
    does for Claude Code and Codex, whose stop payloads can be indistinguishable.
-   An agent with its own format also gets a
-   [provider](rulepack/hook/harnesses/providers/) and a place in `select_harness`.
+   An agent with its own format also gets a `Harness` subclass in
+   [harness.py](rulepack/hook/harnesses/harness.py) and a place in
+   `select_harness`.
    Cursor reports through `additional_context` after a tool and
    `followup_message` on stop, and uses `conversation_id` when `session_id`
    is absent. It skips the scan on `afterFileEdit`, whose response the agent

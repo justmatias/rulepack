@@ -91,6 +91,6 @@ def test_reads_edited_path_when_payload_has_unknown_fields(tmp_path: Path) -> No
         "tool_input": {"file_path": str(tmp_path / "a.py"), "added_by_agent": True},
     }
 
-    request = select_harness(json.dumps(data), "post-edit").normalize()
+    request = select_harness(json.dumps(data), "post-edit").request
 
     assert request.paths == [(tmp_path / "a.py").resolve()]
