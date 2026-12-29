@@ -6,24 +6,25 @@ from unittest.mock import Mock
 
 import pytest
 
+from rulepack.adapters.harnesses import select_harness
 from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
 from rulepack.core.errors import DeadlineExceededError
+from rulepack.core.hook import run_hook_event
+from rulepack.core.hook.runner import HOOK_TIMEOUT, HookRunner
 from rulepack.core.models.hook import PostEditInput, StopInput
 from rulepack.core.models.lint import ChangedLines, ChangedSelection
-from rulepack.core.ports import LintPorts
-from rulepack.hook import run_hook_event
-from rulepack.hook.runner import HOOK_TIMEOUT, HookRunner
+from rulepack.core.ports import HookEventPorts
 
 
 def test_lint_does_not_start_when_the_time_budget_is_already_spent(
     *,
     lint_sandbox: Path,
-    lint_ports: LintPorts,
+    hook_event_ports: HookEventPorts,
 ) -> None:
     runner = HookRunner(
         event="stop",
         started=-math.inf,
-        ports=lint_ports,
+        ports=hook_event_ports,
     )
     request = StopInput(directory=lint_sandbox, session_id="", continuation=False)
 
@@ -70,7 +71,7 @@ def test_post_edit_keeps_every_finding_when_git_cannot_answer(
     assert any("sample-error" in line for line in report)
 
 
-@pytest.mark.usefixtures("_spy_on_subprocess", "_freeze_deadline_clock")
+@pytest.mark.usefixtures("_spy_on_subprocess")
 def test_post_edit_caps_attribution_when_an_edited_file_has_a_finding(
     *, lint_sandbox: Path, frozen_hook_runner: HookRunner, subprocess_spy: Mock
 ) -> None:
@@ -116,19 +117,19 @@ def test_post_edit_asks_git_only_about_files_when_they_have_findings(
 def test_run_keeps_finished_findings_when_a_later_project_fails(
     *,
     two_project_payload: str,
-    lint_ports: LintPorts,
+    hook_event_ports: HookEventPorts,
 ) -> None:
-    result = run_hook_event(
-        payload_text=two_project_payload,
+    outcome = run_hook_event(
+        request=select_harness(two_project_payload, "post-edit").request,
         event="post-edit",
+        report_errors=True,
         min_severity=None,
         started=0.0,
-        ports=lint_ports,
+        ports=hook_event_ports,
     )
 
-    assert result.exit_code == 2
-    assert "sample-error" in result.stderr
-    [warning] = result.warnings
+    assert any("sample-error" in line for line in outcome.lines)
+    [warning] = outcome.warnings
     assert warning.startswith("rulepack hook: scan incomplete: ")
     assert "not_a_setting" in warning
 
@@ -142,23 +143,24 @@ def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
     *,
     lint_sandbox: Path,
     violating_target: Path,
-    lint_ports: LintPorts,
+    hook_event_ports: HookEventPorts,
 ) -> None:
     payload = json.dumps({
         "cwd": str(lint_sandbox),
         "tool_input": {"file_path": str(violating_target)},
     })
 
-    result = run_hook_event(
-        payload_text=payload,
+    outcome = run_hook_event(
+        request=select_harness(payload, "post-edit").request,
         event="post-edit",
+        report_errors=True,
         min_severity=None,
         started=0.0,
-        ports=lint_ports,
+        ports=hook_event_ports,
     )
 
-    assert result.exit_code == 0
-    [warning] = result.warnings
+    assert not outcome.lines
+    [warning] = outcome.warnings
     assert (
         warning == "rulepack hook: scan incomplete: ast-grep scan timed out after 300s"
     )
@@ -169,7 +171,7 @@ def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
     *,
     lint_sandbox: Path,
     violating_target: Path,
-    lint_ports: LintPorts,
+    hook_event_ports: HookEventPorts,
 ) -> None:
     workspace = FakeWorkspaceVcs(
         changes=ChangedSelection(files=[violating_target], diff_base=None),
@@ -178,7 +180,9 @@ def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
     runner = HookRunner(
         event="stop",
         started=0.0,
-        ports=replace(lint_ports, vcs=workspace),
+        ports=replace(
+            hook_event_ports, lint=replace(hook_event_ports.lint, vcs=workspace)
+        ),
     )
     request = StopInput(directory=lint_sandbox, session_id="", continuation=False)
     touched = runner.report(list(runner.scan(request)))
@@ -187,7 +191,8 @@ def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
         changes=ChangedSelection(files=[violating_target], diff_base=None),
         changed_lines=ChangedLines(),
     )
-    runner = replace(runner, ports=replace(lint_ports, vcs=workspace))
+    lint = replace(hook_event_ports.lint, vcs=workspace)
+    runner = replace(runner, ports=replace(hook_event_ports, lint=lint))
 
     report = runner.report(list(runner.scan(request)))
 

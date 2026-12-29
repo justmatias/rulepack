@@ -14,6 +14,10 @@ class ToolNotFoundError(OperationalError):
     """A tool rulepack runs is not installed."""
 
 
+class SessionLockError(OperationalError):
+    """The session lock file cannot be opened or locked."""
+
+
 class DeadlineExceededError(TimeoutError):
     """The time budget of the active deadline ran out."""
 

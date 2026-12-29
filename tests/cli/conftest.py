@@ -189,7 +189,7 @@ def _fail_hook_scan(
     hook_operational_error: Exception, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(
-        "rulepack.hook.runner.HookRunner.scan",
+        "rulepack.core.hook.runner.HookRunner.scan",
         Mock(side_effect=hook_operational_error),
     )
 

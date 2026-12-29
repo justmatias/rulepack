@@ -1,4 +1,3 @@
-import contextlib
 import re
 import shlex
 from codecs import BOM_UTF8
@@ -7,7 +6,6 @@ from pathlib import Path
 from pydantic import Field, TypeAdapter
 
 from rulepack.core.models.hook import (
-    HARNESS_SETUPS,
     FlatHandler,
     HarnessSetup,
     HookEntry,
@@ -17,8 +15,10 @@ from rulepack.core.models.hook import (
     HookHandler,
     HookRegistration,
     MatcherGroup,
+    RawHookFileRead,
     RulepackCommand,
     UnreadableHookFile,
+    UnreadableRawHookFile,
 )
 from rulepack.core.shared import format_relative_posix
 
@@ -140,37 +140,23 @@ def list_registrations(
     ]
 
 
-def read_hook_file(*, harness: HarnessSetup, path: Path) -> HookFileRead:
-    """One hook file, empty when missing, or the reason it is not safe to use."""
+def parse_hook_file(raw: RawHookFileRead) -> HookFileRead:
+    """The parsed hook file, or the reason it is not safe to use."""
+    harness, path = raw.harness, raw.path
+    if isinstance(raw, UnreadableRawHookFile):
+        return UnreadableHookFile(harness=harness, path=path, error=raw.error)
     try:
-        content = b""
-        with contextlib.suppress(FileNotFoundError):
-            content = path.read_bytes()
-        json_bytes = content.removeprefix(BOM_UTF8)
+        json_bytes = raw.content.removeprefix(BOM_UTF8)
         document = HOOK_FILE.validate_json(json_bytes) if json_bytes.strip() else {}
         return HookFile(
             harness=harness,
             path=path,
-            text=content.decode("utf-8"),
+            text=raw.content.decode("utf-8"),
             document=document,
             registrations=list_registrations(harness=harness, document=document),
         )
-    except (OSError, ValueError) as error:
+    except ValueError as error:
         return UnreadableHookFile(harness=harness, path=path, error=error)
-
-
-def split_scope_paths(
-    *, harness: HarnessSetup, user_scope: bool, project: Path, home: Path
-) -> tuple[list[Path], list[Path]]:
-    """The files of the chosen scope, then those only the other scope reaches."""
-    project_paths = [project / name for name in harness.project_files]
-    user_paths = [home / name for name in harness.user_files]
-    paths, others = (
-        (user_paths, project_paths) if user_scope else (project_paths, user_paths)
-    )
-    # A project that is the home directory reaches the same files in both scopes.
-    resolved = {path.resolve() for path in paths}
-    return paths, [path for path in others if path.resolve() not in resolved]
 
 
 def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
@@ -197,22 +183,3 @@ def collect_places(
             if registration.rulepack.event in places:
                 places[registration.rulepack.event].append((location, registration))
     return places
-
-
-def discover_hook_files(*, project: Path, home: Path) -> list[HookFileRead]:
-    """Every existing project and user hook file of each supported harness."""
-    hook_files: list[HookFileRead] = []
-    for harness in HARNESS_SETUPS:
-        paths, others = split_scope_paths(
-            harness=harness, user_scope=False, project=project, home=home
-        )
-        unique: dict[Path, Path] = {}
-        for path in (*paths, *others):
-            # Two names can reach one file, which is then read under the first.
-            unique.setdefault(path.resolve(), path)
-        hook_files.extend(
-            read_hook_file(harness=harness, path=path)
-            for path in unique.values()
-            if path.is_file()
-        )
-    return hook_files

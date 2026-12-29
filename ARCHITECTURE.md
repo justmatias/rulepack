@@ -12,12 +12,15 @@
 | Which files to scan and whether findings fail lint | [core/lint](rulepack/core/lint/) |
 | How to run ast-grep or decode its output | [adapters/engine](rulepack/adapters/engine/) |
 | How to validate a pack source | [core/verify](rulepack/core/verify.py) |
-| Agent feedback | [hook](rulepack/hook/) |
+| Agent feedback | [core/hook](rulepack/core/hook/) |
+| Each agent's hook payload, response and settings files | [adapters/harnesses](rulepack/adapters/harnesses/) |
+| The history of findings reported in a session, and its lock | [adapters/sessions](rulepack/adapters/sessions/) |
 | Shared errors, models, path/text helpers and deadlines | [core](rulepack/core/) |
 | Process environment, runtime settings, atomic I/O, argv batching and timing | [adapters/runtime](rulepack/adapters/runtime/) |
 | What rulepack asks of version control | [core/ports](rulepack/core/ports/vcs.py) |
 | What rulepack asks of the rule engine | [core/ports](rulepack/core/ports/engine.py) |
 | What rulepack asks of the file system | [core/ports](rulepack/core/ports/storage.py) |
+| What hooks ask of hook files and session histories | [core/ports](rulepack/core/ports/hook.py) |
 | How Git is run and its output decoded | [adapters/vcs](rulepack/adapters/vcs/) |
 | Which adapter backs a port | [injections](rulepack/injections/) |
 
@@ -43,11 +46,15 @@ Features reach Git, ast-grep and project files through the [ports](rulepack/core
 adapters behind the ports in a dishka container, one provider module per kind of
 adapter. A CLI command that needs a port builds one container, gets the port from
 it and passes it down, so features and core never see the container. Import
-contracts let only `injections` import the Git, engine and storage adapters, only `cli`
-import `injections`, and only `injections` import dishka. Tests can pass the
+contracts let only `injections` import the Git, engine, storage and sessions
+adapters, only `cli` import `injections`, and only `injections` import dishka. The
+harness codecs drive the program and have no port, so `cli` also imports
+[adapters/harnesses](rulepack/adapters/harnesses/) directly. Tests can pass the
 [fake Git adapters](rulepack/adapters/vcs/fake.py), the
-[fake engine](rulepack/adapters/engine/fake.py) or the
-[fake stores](rulepack/adapters/storage/fake.py) instead.
+[fake engine](rulepack/adapters/engine/fake.py), the
+[fake stores](rulepack/adapters/storage/fake.py), the
+[fake session store](rulepack/adapters/sessions/fake.py) or the
+[fake hook settings reader](rulepack/adapters/harnesses/fake.py) instead.
 
 Import another package through its `__init__.py` exports. Dependencies run
 from CLI to features. For example, lint loads the selected packs and asks
@@ -157,47 +164,51 @@ validation, previous-pin diffs and
 ## Follow an agent hook
 
 1. The [CLI](rulepack/cli/commands/hook.py) parses arguments, sets the log level,
-   starts the clock, reads stdin and calls
-   [run_hook_event](rulepack/hook/runner.py), which passes the payload to
-   [select_harness](rulepack/hook/harnesses/harness.py). The adapter decodes
+   starts the clock, reads stdin and passes the payload to
+   [select_harness](rulepack/adapters/harnesses/harness.py). The adapter decodes
    the working directory and session identity into a `HookInput`: a
    `PostEditInput` adds the edited paths, a `StopInput` the continuation flag.
+   The CLI passes it to [run_hook_event](rulepack/core/hook/runner.py).
    [HARNESS_SETUPS](rulepack/core/models/hook.py) declares each agent's hook
    files, events, edit tools and matcher. An agent with the standard
    payload and response needs only that setup, and `Harness` handles it, as it
    does for Claude Code and Codex, whose stop payloads can be indistinguishable.
    An agent with its own format also gets a `Harness` subclass in
-   [harness.py](rulepack/hook/harnesses/harness.py) and a place in
+   [harness.py](rulepack/adapters/harnesses/harness.py) and a place in
    `select_harness`.
    Cursor reports through `additional_context` after a tool and
    `followup_message` on stop, and uses `conversation_id` when `session_id`
    is absent. It skips the scan on `afterFileEdit`, whose response the agent
    never reads, and leaves the findings to stop.
-2. [HookRunner.scan](rulepack/hook/runner.py) yields one scan per edited project
+2. [HookRunner.scan](rulepack/core/hook/runner.py) yields one scan per edited project
    or scans changed files on a fresh stop. Each timeout counts from the same
    start. `run_hook_event` keeps completed scans if a later one fails.
 3. `HookRunner.report` chooses the budget and recovery command.
-   [FindingsReporter.report](rulepack/hook/state.py) takes one lock across the
+   [FindingsReporter.report](rulepack/core/hook/history.py) takes one lock across the
    `TrackedScan`s, which carry a `SessionScope`, within the hook's deadline. It
    reduces each of those to new occurrences using history matching in the same module,
-   and filters the rest with the [severity policy](rulepack/hook/policy.py).
-   The lock and histories live in the user's cache folder, never in the shared
+   and filters the rest with the [severity policy](rulepack/core/hook/policy.py).
+   The [session store](rulepack/adapters/sessions/sqlite.py) keeps the lock and
+   histories in the user's cache folder, never in the shared
    temp directory, where one account's lock would block another's.
-4. [FindingsFormatter.format](rulepack/hook/format.py) fits one line per error
+4. [FindingsFormatter.format](rulepack/core/hook/format.py) fits one line per error
    and finding into the report. The reporter uses
    the omitted occurrences to exclude unseen findings before saving history
-   atomically under the lock. The adapter's `write` turns the lines into a
-   `HookResult`, which holds the warnings, output and exit code the CLI prints.
+   atomically under the lock. `run_hook_event` returns the lines and warnings,
+   and the harness's `write` turns the lines into a `HookResult`, which holds the
+   output and exit code the CLI prints.
 
-[hook_files.py](rulepack/hook/hook_files.py) reads each harness's project and
-user hook files into registrations and collects where each hook event is
-registered. From those files and the same setups,
-[changes.py](rulepack/hook/changes.py) plans what `rulepack hook install` adds
-and `rulepack hook uninstall` removes, then renders and writes them without
-dropping what they hold.
+[The hook settings reader](rulepack/adapters/harnesses/files.py) reads each
+harness's project and user hook files, and
+[hook_files.py](rulepack/core/hook/hook_files.py) parses them into registrations
+and collects where each hook event is registered. From those files and the same
+setups, [changes.py](rulepack/core/hook/changes.py) plans what
+`rulepack hook install` adds and `rulepack hook uninstall` removes, and renders
+the result without dropping what the files hold.
+[write_settings_file](rulepack/adapters/harnesses/settings_file.py) writes it.
 
 `rulepack hook doctor` runs no hook.
-[diagnose_hooks](rulepack/hook/doctor.py) checks them statically.
+[diagnose_hooks](rulepack/core/hook/doctor.py) checks them statically.
 
 ### Verification boundary
 

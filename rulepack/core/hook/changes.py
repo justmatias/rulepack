@@ -4,7 +4,6 @@ from pathlib import Path
 
 from pydantic import TypeAdapter, ValidationError
 
-from rulepack.adapters.runtime import write_text_atomically
 from rulepack.core.models.hook import (
     BlockedPlan,
     FlatHandler,
@@ -17,7 +16,7 @@ from rulepack.core.models.hook import (
     SettingsPlan,
     UnreadableHookFile,
 )
-from rulepack.core.ports import ProjectStore
+from rulepack.core.ports import HookSetupPorts
 from rulepack.core.shared import describe_validation_error
 
 from .hook_files import (
@@ -27,10 +26,9 @@ from .hook_files import (
     chains_commands,
     collect_places,
     format_hook_location,
+    parse_hook_file,
     parse_rulepack_command,
-    read_hook_file,
     select_tables,
-    split_scope_paths,
 )
 
 ENTRY_DICTS = TypeAdapter(list[dict[str, object]])
@@ -48,23 +46,21 @@ def render_settings(*, document: dict[str, object], like: str) -> str:
     return text.replace("\n", "\r\n") if "\r\n" in like else text
 
 
-def write_settings_file(*, path: Path, text: str) -> None:
-    # A symlinked settings file, as in dotfiles setups, keeps its link.
-    target = path.resolve()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    write_text_atomically(path=target, text=text)
-
-
 def read_scopes(
-    *, harness: HarnessSetup, user_scope: bool, project: Path, home: Path
+    *,
+    harness: HarnessSetup,
+    user_scope: bool,
+    project: Path,
+    home: Path,
+    ports: HookSetupPorts,
 ) -> tuple[list[HookFileRead], list[HookFileRead]]:
     """The hook files of the chosen scope, then those of the other scope."""
-    paths, others = split_scope_paths(
+    chosen, other = ports.hook_files.read_raw_scopes(
         harness=harness, user_scope=user_scope, project=project, home=home
     )
     return (
-        [read_hook_file(harness=harness, path=path) for path in paths],
-        [read_hook_file(harness=harness, path=path) for path in others],
+        [parse_hook_file(raw) for raw in chosen],
+        [parse_hook_file(raw) for raw in other],
     )
 
 
@@ -141,12 +137,16 @@ def plan_install(
     user_scope: bool,
     directory: Path,
     home: Path,
-    projects: ProjectStore,
+    ports: HookSetupPorts,
 ) -> SettingsPlan | BlockedPlan:
     """What installing would change in the project's or the user's settings."""
-    project = projects.locate(directory).git_root or directory
+    project = ports.projects.locate(directory).git_root or directory
     chosen, other = read_scopes(
-        harness=harness, user_scope=user_scope, project=project, home=home
+        harness=harness,
+        user_scope=user_scope,
+        project=project,
+        home=home,
+        ports=ports,
     )
     errors = describe_errors(hook_files=chosen, project=project, home=home)
     places = collect_places(
@@ -333,12 +333,16 @@ def plan_uninstall(
     user_scope: bool,
     directory: Path,
     home: Path,
-    projects: ProjectStore,
+    ports: HookSetupPorts,
 ) -> SettingsPlan | BlockedPlan:
     """What uninstalling would change in the project's or the user's settings."""
-    project = projects.locate(directory).git_root or directory
+    project = ports.projects.locate(directory).git_root or directory
     chosen, other = read_scopes(
-        harness=harness, user_scope=user_scope, project=project, home=home
+        harness=harness,
+        user_scope=user_scope,
+        project=project,
+        home=home,
+        ports=ports,
     )
     errors = describe_errors(hook_files=chosen, project=project, home=home)
     locations = [

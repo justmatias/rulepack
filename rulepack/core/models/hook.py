@@ -12,7 +12,6 @@ HookEvent = Literal["post-edit", "stop"]
 class HookResult(StrictModel):
     """What the CLI has to print after a hook run, and how to exit."""
 
-    warnings: list[str] = Field(default_factory=list, description="Lines to log.")
     stdout: str = Field(default="", description="Text for stdout, written as is.")
     stderr: str = Field(default="", description="Text for stderr, written as is.")
     exit_code: int = Field(default=0, description="Exit code of the hook command.")
@@ -34,6 +33,15 @@ class StopInput(SessionInput):
 
 
 type HookInput = PostEditInput | StopInput
+
+
+class HookRunOutcome(StrictModel):
+    """What one hook call found, before a harness renders it."""
+
+    warnings: list[str] = Field(default_factory=list, description="Lines to log.")
+    lines: list[str] = Field(
+        default_factory=list, description="Report lines; empty for nothing to say."
+    )
 
 
 class HarnessSetup(StrictModel):
@@ -197,10 +205,23 @@ class HookFile(StrictModel):
     )
 
 
-class UnreadableHookFile(StrictModel):
+class RawHookFile(StrictModel):
+    harness: HarnessSetup = Field(description="Harness that reads this file.")
+    path: Path = Field(description="Location of the hook file.")
+    content: bytes = Field(description="File content, empty when missing.")
+
+
+class UnreadableRawHookFile(StrictModel):
     harness: HarnessSetup = Field(description="Harness that reads this file.")
     path: Path = Field(description="Location of the hook file.")
     error: InstanceOf[Exception] = Field(description="Why the file could not be read.")
+
+
+RawHookFileRead = RawHookFile | UnreadableRawHookFile
+
+
+class UnreadableHookFile(UnreadableRawHookFile):
+    """A hook file that could not be read or parsed."""
 
 
 HookFileRead = HookFile | UnreadableHookFile

@@ -1,26 +1,19 @@
-import sqlite3
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
-import pytest
-
-from rulepack.core.models.hook import SessionState
-from rulepack.core.models.lint import Finding
-from rulepack.hook.state import (
+from rulepack.adapters.sessions.fake import FakeSessionStateStore
+from rulepack.core.hook.history import (
     MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
-    STATE_FILE_PREFIX,
+    FindingsReporter,
     ReconciledFindings,
-    SessionLockError,
-    load_session_state,
-    locate_session_state_path,
-    lock_session_states,
+    finalize_session_state,
     reconcile_session_state,
-    save_session_state,
 )
+from rulepack.core.models.hook import SessionScope, SessionState, TrackedScan
+from rulepack.core.models.lint import Finding, judge_findings
 from tests.helpers import PROJECT_STORE
-
-from .conftest import SessionStateFactory
 
 
 def test_reconcile_emits_only_new_findings_when_the_set_changes(
@@ -106,9 +99,9 @@ def test_reconcile_preserves_unscanned_files_when_scan_is_partial(
     a, b = two_file_findings
     assert scan_session(findings=[a], files={"a.py"}).new_findings == [a]
     assert scan_session(findings=[b], files={"b.py"}).new_findings == [b]
-    assert scan_session(findings=[], files={"b.py"}).finalize([]).files.keys() == {
-        "a.py"
-    }
+    assert finalize_session_state(
+        scan_session(findings=[], files={"b.py"}), omitted=[]
+    ).files.keys() == {"a.py"}
     assert scan_session(findings=[a, b]).new_findings == [b]
 
 
@@ -130,9 +123,16 @@ def test_reconcile_bounds_state_when_limits_are_exceeded(
     excess_session_findings: list[Finding],
 ) -> None:
     per_file = scan_session(findings=excess_file_findings)
-    assert len(per_file.finalize([]).files["big.py"]) == MAX_DISPLAY_GROUPS_PER_FILE
     assert (
-        len(scan_session(findings=excess_session_findings).finalize([]).files)
+        len(finalize_session_state(per_file, omitted=[]).files["big.py"])
+        == MAX_DISPLAY_GROUPS_PER_FILE
+    )
+    assert (
+        len(
+            finalize_session_state(
+                scan_session(findings=excess_session_findings), omitted=[]
+            ).files
+        )
         == MAX_TRACKED_FILES
     )
 
@@ -143,16 +143,16 @@ def test_finalize_retains_reported_copy_when_identical_new_copy_is_omitted(
     path = base_finding.file
     copies = [base_finding, base_finding]
     initial = scan_session(findings=[base_finding])
-    assert list(initial.finalize([]).files[path].values()) == [1]
+    assert list(finalize_session_state(initial, omitted=[]).files[path].values()) == [1]
 
     with_duplicate = scan_session(findings=copies, omitted=[base_finding])
     assert with_duplicate.new_findings == [base_finding]
-    after_omission = with_duplicate.finalize([base_finding])
+    after_omission = finalize_session_state(with_duplicate, omitted=[base_finding])
     assert list(after_omission.files[path].values()) == [1]
 
     shown = scan_session(findings=copies)
     assert shown.new_findings == [base_finding]
-    assert list(shown.finalize([]).files[path].values()) == [2]
+    assert list(finalize_session_state(shown, omitted=[]).files[path].values()) == [2]
 
 
 def test_finalize_preserves_original_key_when_source_changes_before_saving(
@@ -163,36 +163,34 @@ def test_finalize_preserves_original_key_when_source_changes_before_saving(
     finding = base_finding.model_copy(
         update={"file": "a.py", "line": 1, "column": 1, "end_line": 1, "end_column": 8}
     )
+    scope = SessionScope(session="s", root=tmp_path, scanned_files={"a.py"})
 
     reconciled = reconcile_session_state(
         state=SessionState(),
         findings=[finding],
-        root=tmp_path,
-        scanned_files={"a.py"},
+        scope=scope,
         min_severity="hint",
-        projects=PROJECT_STORE,
+        read_lines=PROJECT_STORE.read_source_lines,
     )
     assert reconciled.new_findings == [finding]
     source.write_text("changed()\n", encoding="utf-8")
-    state = reconciled.finalize([])
+    state = finalize_session_state(reconciled, omitted=[])
 
     assert reconcile_session_state(
         state=state,
         findings=[finding],
-        root=tmp_path,
-        scanned_files={"a.py"},
+        scope=scope,
         min_severity="hint",
-        projects=PROJECT_STORE,
+        read_lines=PROJECT_STORE.read_source_lines,
     ).new_findings == [finding]
     source.write_text("first()\n", encoding="utf-8")
     assert (
         reconcile_session_state(
             state=state,
             findings=[finding],
-            root=tmp_path,
-            scanned_files={"a.py"},
+            scope=scope,
             min_severity="hint",
-            projects=PROJECT_STORE,
+            read_lines=PROJECT_STORE.read_source_lines,
         ).new_findings
         == []
     )
@@ -208,7 +206,9 @@ def test_finalize_preserves_shifted_line_when_new_finding_is_omitted(
 
     reconciled = scan_session(findings=[shifted, extra], omitted=[extra])
     assert reconciled.new_findings == [extra]
-    stored_keys = list(reconciled.finalize([extra]).files[base_finding.file])
+    stored_keys = list(
+        finalize_session_state(reconciled, omitted=[extra]).files[base_finding.file]
+    )
     assert len(stored_keys) == 1
     assert stored_keys[0].endswith(":15")
     assert scan_session(findings=[shifted, extra]).new_findings == [extra]
@@ -221,51 +221,9 @@ def test_finalize_applies_capacity_limits_when_omitted_findings_are_excluded(
     omitted = excess_file_findings[MAX_DISPLAY_GROUPS_PER_FILE:]
     reconciled = scan_session(findings=excess_file_findings, omitted=omitted)
     assert reconciled.new_findings == excess_file_findings
-    stored = reconciled.finalize(omitted).files["big.py"]
+    stored = finalize_session_state(reconciled, omitted=omitted).files["big.py"]
     assert len(stored) == MAX_DISPLAY_GROUPS_PER_FILE
     assert scan_session(findings=excess_file_findings).new_findings == omitted
-
-
-def test_load_session_state_returns_empty_when_file_is_missing_or_invalid(
-    tmp_path: Path,
-) -> None:
-    state_path = tmp_path / f"{STATE_FILE_PREFIX}one.json"
-    assert load_session_state(state_path) == SessionState()
-
-    state_path.write_text("{not-valid-json", encoding="utf-8")
-    assert load_session_state(state_path) == SessionState()
-
-    state_path.write_bytes(b'{"files": {"a.py": {}}}\xff')
-    assert load_session_state(state_path) == SessionState()
-
-    state_path.write_text('{"files": {"a.py": {"key:1": 0}}}', encoding="utf-8")
-    assert load_session_state(state_path) == SessionState()
-
-
-def test_save_session_state_persists_and_unlinks_when_empty(
-    tmp_path: Path, session_state_factory: type[SessionStateFactory]
-) -> None:
-    state_path = tmp_path / f"{STATE_FILE_PREFIX}one.json"
-    state = session_state_factory.build()
-    assert state.files
-
-    save_session_state(state=state, path=state_path)
-    assert state_path.is_file()
-    assert load_session_state(state_path) == state
-
-    save_session_state(state=SessionState(), path=state_path)
-    assert not state_path.exists()
-
-
-def test_load_session_state_keeps_history_when_file_has_edited_files(
-    tmp_path: Path,
-) -> None:
-    state_path = tmp_path / "state.json"
-    state_path.write_text(
-        '{"files":{"a.py":{"key:1":1}},"edited_files":["a.py"]}', encoding="utf-8"
-    )
-
-    assert load_session_state(state_path).files == {"a.py": {"key:1": 1}}
 
 
 def test_finalize_keeps_delivered_findings_when_one_of_their_rule_is_omitted(
@@ -280,30 +238,19 @@ def test_finalize_keeps_delivered_findings_when_one_of_their_rule_is_omitted(
     assert later.new_findings == [second]
 
 
-def test_lock_session_states_raises_when_another_connection_is_writing(
-    tmp_path: Path, session_lock_holder: sqlite3.Connection
+def test_reporter_reports_a_finding_once_when_the_session_repeats_it(
+    *, tmp_path: Path, base_finding: Finding, findings_reporter: FindingsReporter
 ) -> None:
-    assert session_lock_holder.in_transaction
+    store = FakeSessionStateStore()
+    reporter = replace(findings_reporter, state_store=store)
+    scan = TrackedScan(
+        scan=judge_findings([base_finding]),
+        scope=SessionScope(session="s", root=tmp_path, scanned_files=set()),
+    )
+    assert not store.states
 
-    with (
-        pytest.raises(SessionLockError, match="database is locked"),
-        lock_session_states(tmp_path, timeout=0),
-    ):
-        pytest.fail("acquired a lock that another connection holds")
+    first = reporter.report([scan], projects=PROJECT_STORE)
 
-    session_lock_holder.rollback()
-    with lock_session_states(tmp_path, timeout=0):
-        assert not session_lock_holder.in_transaction
-
-
-def test_locate_session_state_path_differs_when_project_or_session_differs(
-    tmp_path: Path,
-) -> None:
-    project_a = tmp_path / "a"
-    project_b = tmp_path / "b"
-    assert locate_session_state_path(
-        root=project_a, session="s1"
-    ) != locate_session_state_path(root=project_a, session="s2")
-    assert locate_session_state_path(
-        root=project_a, session="s1"
-    ) != locate_session_state_path(root=project_b, session="s1")
+    assert first
+    assert list(store.states) == [(tmp_path, "s")]
+    assert not reporter.report([scan], projects=PROJECT_STORE)

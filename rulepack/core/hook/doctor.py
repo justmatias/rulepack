@@ -1,5 +1,4 @@
 import re
-import shutil
 from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
@@ -14,12 +13,12 @@ from rulepack.core.models.hook import (
     HookRegistration,
     UnreadableHookFile,
 )
-from rulepack.core.ports import ProjectStore
+from rulepack.core.ports import HookSetupPorts, ProjectStore
 
 from .hook_files import (
     collect_places,
-    discover_hook_files,
     format_hook_location,
+    parse_hook_file,
 )
 
 HOOKS_GUIDE = "https://rulepack.vercel.app/agent-hooks/"
@@ -69,10 +68,10 @@ def find_matcher_problem(
 
 
 def find_registration_problems(
-    *, harness: HarnessSetup, registration: HookRegistration
+    *, harness: HarnessSetup, registration: HookRegistration, ports: HookSetupPorts
 ) -> Iterator[str]:
     rulepack = registration.rulepack
-    if shutil.which(rulepack.executable) is None:
+    if not ports.is_executable_available(rulepack.executable):
         yield (
             f"{rulepack.executable!r} is not on this shell's PATH. Install rulepack"
             " where the agent can run it, or use an absolute path."
@@ -149,7 +148,7 @@ def find_coverage_problems(
 
 
 def diagnose_hook_file(
-    *, hook_file: HookFileRead, project: Path, home: Path
+    *, hook_file: HookFileRead, project: Path, home: Path, ports: HookSetupPorts
 ) -> Iterator[DoctorCheck]:
     harness = hook_file.harness
     location = format_hook_location(path=hook_file.path, project=project, home=home)
@@ -163,7 +162,9 @@ def diagnose_hook_file(
     for registration in hook_file.registrations:
         subject = f"{harness.name} {location} {registration.harness_event}"
         problems = list(
-            find_registration_problems(harness=harness, registration=registration)
+            find_registration_problems(
+                harness=harness, registration=registration, ports=ports
+            )
         )
         yield from (
             DoctorCheck(status="fail", subject=subject, message=problem)
@@ -176,15 +177,20 @@ def diagnose_hook_file(
 
 
 def diagnose_hooks(
-    *, directory: Path, home: Path, projects: ProjectStore
+    *, directory: Path, home: Path, ports: HookSetupPorts
 ) -> list[DoctorCheck]:
     """Check hook setup for an agent working in `directory`, without running it."""
-    project = projects.locate(directory).git_root or directory
-    hook_files = discover_hook_files(project=project, home=home)
-    checks = [diagnose_project(directory, projects=projects)]
+    project = ports.projects.locate(directory).git_root or directory
+    hook_files = [
+        parse_hook_file(raw)
+        for raw in ports.hook_files.discover_raw_hook_files(project=project, home=home)
+    ]
+    checks = [diagnose_project(directory, projects=ports.projects)]
     for hook_file in hook_files:
         checks.extend(
-            diagnose_hook_file(hook_file=hook_file, project=project, home=home)
+            diagnose_hook_file(
+                hook_file=hook_file, project=project, home=home, ports=ports
+            )
         )
     harnesses = {
         hook_file.harness.name: hook_file.harness

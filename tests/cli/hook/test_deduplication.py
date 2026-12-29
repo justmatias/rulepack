@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.hook.state import load_session_state, locate_session_state_path
+from rulepack.adapters.sessions import SqliteSessionStateStore
 from tests.cli.helpers import RunCommand
 
 from .helpers import QUIET
@@ -228,7 +228,8 @@ def test_post_edit_recovers_findings_when_session_state_holds_invalid_utf8(
     *, lint_sandbox: Path, run_session_post_edit: RunCommand
 ) -> None:
     """An unreadable state file is replaced, not repeated forever."""
-    state_path = locate_session_state_path(root=lint_sandbox, session="corrupt")
+    store = SqliteSessionStateStore()
+    state_path = store.locate_state_path(root=lint_sandbox, session="corrupt")
     state_path.parent.mkdir(parents=True)
     state_path.write_bytes(b"\xff")
 
@@ -236,7 +237,8 @@ def test_post_edit_recovers_findings_when_session_state_holds_invalid_utf8(
     assert recovered.returncode == 2
     assert "sample-error" in recovered.stderr
 
-    assert load_session_state(state_path).files
+    with store.transaction(timeout=0) as states:
+        assert states.load(root=lint_sandbox, session="corrupt").files
 
     repeated = run_session_post_edit(session_id="corrupt")
     assert (repeated.returncode, repeated.stdout, repeated.stderr) == QUIET

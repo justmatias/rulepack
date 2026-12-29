@@ -7,7 +7,15 @@ from typing import Annotated
 
 import typer
 
+from rulepack.adapters.harnesses import select_harness, write_settings_file
 from rulepack.cli.output import write_output
+from rulepack.core.hook import (
+    HOOK_ERRORS,
+    diagnose_hooks,
+    plan_install,
+    plan_uninstall,
+    run_hook_event,
+)
 from rulepack.core.models.hook import (
     HARNESS_SETUPS,
     BlockedPlan,
@@ -17,15 +25,8 @@ from rulepack.core.models.hook import (
     SettingsChange,
     SettingsPlan,
 )
-from rulepack.core.ports import LintPorts, ProjectStore
+from rulepack.core.ports import HookEventPorts, HookSetupPorts
 from rulepack.core.shared import Severity
-from rulepack.hook import (
-    diagnose_hooks,
-    plan_install,
-    plan_uninstall,
-    run_hook_event,
-    write_settings_file,
-)
 from rulepack.injections import build_container
 
 logger = logging.getLogger(__name__)
@@ -80,19 +81,23 @@ def deliver(
     logging.getLogger("rulepack").setLevel(logging.WARNING)
     started = time.monotonic()
     try:
-        payload_text = sys.stdin.read()
-    except (OSError, ValueError) as error:
+        harness = select_harness(sys.stdin.read(), event)
+    except HOOK_ERRORS as error:
         logger.warning("rulepack hook: scan incomplete: %s", error)
         return
-    result = run_hook_event(
-        payload_text=payload_text,
+    outcome = run_hook_event(
+        request=harness.request,
         event=event,
+        report_errors=harness.report_errors,
         min_severity=min_severity,
         started=started,
-        ports=build_container().get(LintPorts),
+        ports=build_container().get(HookEventPorts),
     )
-    for warning in result.warnings:
+    for warning in outcome.warnings:
         logger.warning("%s", warning)
+    if not outcome.lines:
+        return
+    result = harness.write("\n".join(outcome.lines))
     sys.stdout.write(result.stdout)
     sys.stderr.write(result.stderr)
     if result.exit_code:
@@ -123,7 +128,7 @@ def doctor() -> None:
     checks = diagnose_hooks(
         directory=Path.cwd(),
         home=Path.home(),
-        projects=build_container().get(ProjectStore),
+        ports=build_container().get(HookSetupPorts),
     )
     for check in checks:
         write_output(f"{CHECK_LABELS[check.status]} {check.subject}: {check.message}\n")
@@ -213,7 +218,7 @@ def install(
         user_scope=user_scope,
         directory=Path.cwd(),
         home=Path.home(),
-        projects=build_container().get(ProjectStore),
+        ports=build_container().get(HookSetupPorts),
     )
     apply_plan(
         plan=plan,
@@ -240,7 +245,7 @@ def uninstall(
         user_scope=user_scope,
         directory=Path.cwd(),
         home=Path.home(),
-        projects=build_container().get(ProjectStore),
+        ports=build_container().get(HookSetupPorts),
     )
     apply_plan(
         plan=plan,
