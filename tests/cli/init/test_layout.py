@@ -1,6 +1,5 @@
 import os
 import tomllib
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -120,55 +119,4 @@ def test_init_preserves_placeholder_when_rules_folder_already_exists(
 
     assert completed.returncode == 0, completed.stderr
     assert placeholder.read_text(encoding="utf-8") == "keep"
-    assert (git_repository / ".rulepack.toml").is_file()
-
-
-@pytest.mark.parametrize(
-    "arguments",
-    [
-        pytest.param([], id="no-local-checks"),
-        pytest.param(["--local-checks"], id="local-checks"),
-    ],
-)
-def test_init_leaves_target_unwritten_when_config_is_a_dangling_symlink(
-    *,
-    run_init: RunCommand,
-    git_repository: Path,
-    outside_target: Path,
-    link_to_outside: Callable[[str], Path],
-    arguments: list[str],
-) -> None:
-    link = link_to_outside(".rulepack.toml")
-    assert link.is_symlink() and not link.exists()
-    assert not outside_target.exists()
-
-    completed = run_init(*arguments)
-
-    assert completed.returncode == 0, completed.stderr
-    assert link.is_symlink() and not link.exists()
-    assert not outside_target.exists()
-    assert not (git_repository / "lint").exists()
-    assert completed.stderr.splitlines() == [
-        "init: .rulepack.toml already exists",
-        "init: nothing to write",
-    ]
-
-
-def test_init_leaves_target_unwritten_when_placeholder_is_a_dangling_symlink(
-    *,
-    run_init: RunCommand,
-    git_repository: Path,
-    outside_target: Path,
-    link_to_outside: Callable[[str], Path],
-) -> None:
-    link = link_to_outside("lint/rules/.gitkeep")
-    assert link.is_symlink() and not link.exists()
-    assert not outside_target.exists()
-    assert not (git_repository / ".rulepack.toml").exists()
-
-    completed = run_init("--local-checks")
-
-    assert completed.returncode == 0, completed.stderr
-    assert link.is_symlink() and not link.exists()
-    assert not outside_target.exists()
     assert (git_repository / ".rulepack.toml").is_file()

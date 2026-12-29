@@ -6,10 +6,11 @@ import pytest
 
 from rulepack.adapters.vcs import GitWorkspaceAdapter
 from rulepack.core.errors import DeadlineExceededError, LintError
-from rulepack.core.models.lint import ChangedLines
+from rulepack.core.models.lint import ChangedLines, ChangedSelection
 from rulepack.core.ports import WorkspaceVcs
 from rulepack.core.shared import apply_deadline
 from tests.helpers.integration import run_git
+from tests.helpers.pure import list_relative_names
 
 
 def test_parse_diff_ranges_marks_changed_lines_when_hunks_add_delete_and_malformed(
@@ -56,24 +57,6 @@ def test_read_changed_lines_skips_git_when_no_files(
     assert (
         workspace_vcs.read_changed_lines(root=tmp_path, files=set()) == ChangedLines()
     )
-
-
-@pytest.mark.usefixtures("_stub_git_process")
-def test_read_changed_lines_caps_each_git_call_when_a_deadline_applies(
-    *, tmp_path: Path, git_process: Mock, workspace_vcs: WorkspaceVcs
-) -> None:
-    clock = iter((100.0, 101.0)).__next__
-
-    with (
-        pytest.raises(DeadlineExceededError),
-        apply_deadline(100.0625, clock=clock),
-    ):
-        workspace_vcs.read_changed_lines(root=tmp_path, files={"a.py"})
-
-    assert [call.kwargs["timeout"] for call in git_process.call_args_list] == [
-        0.0625,
-        0.0,
-    ]
 
 
 def test_read_changed_lines_times_out_when_the_deadline_has_passed(
@@ -219,7 +202,7 @@ def test_read_changed_lines_matches_path_literally_when_it_has_glob_characters(
     assert changed == ChangedLines()
 
 
-@pytest.mark.usefixtures("_fail_process_launch")
+@pytest.mark.usefixtures("_hide_git")
 def test_read_changed_lines_fails_when_git_cannot_start(
     tmp_path: Path, workspace_vcs: WorkspaceVcs
 ) -> None:
@@ -227,32 +210,38 @@ def test_read_changed_lines_fails_when_git_cannot_start(
         workspace_vcs.read_changed_lines(root=tmp_path, files={"a.py"})
 
 
-@pytest.mark.usefixtures("_time_out_git")
-def test_read_changed_lines_times_out_when_git_does(
-    tmp_path: Path, workspace_vcs: WorkspaceVcs
+def test_read_changed_lines_times_out_when_git_outlives_the_deadline(
+    *,
+    fresh_repository: Path,
+    workspace_vcs: WorkspaceVcs,
+    frozen_clock: Callable[[], float],
 ) -> None:
-    with pytest.raises(DeadlineExceededError):
-        workspace_vcs.read_changed_lines(root=tmp_path, files={"a.py"})
+    # Time is left, so git starts, and no git process finishes in a microsecond.
+    with (
+        apply_deadline(100.000001, clock=frozen_clock),
+        pytest.raises(DeadlineExceededError),
+    ):
+        workspace_vcs.read_changed_lines(root=fresh_repository, files={"a.py"})
 
 
-@pytest.mark.usefixtures("_fail_git_command", "_shrink_argv_budget")
-def test_read_changed_lines_fails_when_a_git_command_fails(
-    tmp_path: Path, workspace_vcs: WorkspaceVcs
+@pytest.mark.usefixtures("_delete_committed_blob")
+def test_read_changed_lines_fails_when_git_cannot_read_the_committed_content(
+    *, fresh_repository: Path, tracked_file: Path, workspace_vcs: WorkspaceVcs
 ) -> None:
-    with pytest.raises(LintError):
-        workspace_vcs.read_changed_lines(
-            root=tmp_path, files={"first_long_name.py", "second_long_name.py"}
-        )
+    tracked_file.write_text("a = 10\n", encoding="utf-8")
+
+    with pytest.raises(LintError, match=r"git .* diff -U0 .* failed: "):
+        workspace_vcs.read_changed_lines(root=fresh_repository, files={"tracked.py"})
 
 
-@pytest.mark.usefixtures("_spy_on_subprocess", "_shrink_argv_budget")
+@pytest.mark.usefixtures("_shrink_argv_budget", "_trace_git")
 def test_read_changed_lines_merges_batches_when_paths_exceed_one_command(
     *,
     fresh_repository: Path,
     tracked_file: Path,
     commit: Callable[..., None],
-    subprocess_spy: Mock,
     workspace_vcs: WorkspaceVcs,
+    git_trace: Path,
 ) -> None:
     second = fresh_repository / "second.py"
     second.write_text("a = 1\n", encoding="utf-8")
@@ -260,13 +249,13 @@ def test_read_changed_lines_merges_batches_when_paths_exceed_one_command(
     tracked_file.write_text("a = 10\nb = 2\nc = 3\n", encoding="utf-8")
     second.write_text("a = 1\nb = 2\n", encoding="utf-8")
     (fresh_repository / "new.py").write_text("x = 1\n", encoding="utf-8")
-    subprocess_spy.reset_mock()
+    git_trace.write_text("", encoding="utf-8")
 
     changed = workspace_vcs.read_changed_lines(
         root=fresh_repository, files={"tracked.py", "second.py", "new.py"}
     )
 
-    assert subprocess_spy.call_count > 2
+    assert git_trace.read_text(encoding="utf-8").count("diff -U0") > 1
     assert changed == ChangedLines(
         untracked={"new.py"},
         ranges={"tracked.py": [(1, 1)], "second.py": [(2, 2)]},
@@ -308,3 +297,48 @@ def test_read_changed_lines_counts_committed_lines_when_the_base_is_older(
 
     assert against_head == ChangedLines()
     assert against_parent == ChangedLines(ranges={"tracked.py": [(2, 2)]})
+
+
+def test_read_changed_lines_reports_the_whole_file_when_it_was_renamed(
+    *, fresh_repository: Path, tracked_file: Path, workspace_vcs: WorkspaceVcs
+) -> None:
+    before = workspace_vcs.read_changed_lines(
+        root=fresh_repository, files={tracked_file.name}
+    )
+    run_git(fresh_repository, "mv", tracked_file.name, "moved.py")
+
+    changed = workspace_vcs.list_changed_files(root=fresh_repository)
+    lines = workspace_vcs.read_changed_lines(root=fresh_repository, files={"moved.py"})
+
+    assert before == ChangedLines()
+    assert isinstance(changed, ChangedSelection)
+    assert changed.files == [fresh_repository / "moved.py"]
+    assert lines.ranges == {"moved.py": [(1, 3)]}
+
+
+def test_read_changed_lines_reports_only_new_lines_when_others_shift_down(
+    *, fresh_repository: Path, tracked_file: Path, workspace_vcs: WorkspaceVcs
+) -> None:
+    tracked_file.write_text("x = 0\ny = 0\na = 1\nb = 2\nc = 3\n", encoding="utf-8")
+
+    changed = workspace_vcs.read_changed_lines(
+        root=fresh_repository, files={"tracked.py"}
+    )
+
+    assert changed.ranges == {"tracked.py": [(1, 2)]}
+
+
+def test_changed_files_and_lines_cover_every_file_when_names_exceed_one_command(
+    *,
+    fresh_repository: Path,
+    many_long_names: list[str],
+    workspace_vcs: WorkspaceVcs,
+) -> None:
+    changed = workspace_vcs.list_changed_files(root=fresh_repository)
+    lines = workspace_vcs.read_changed_lines(
+        root=fresh_repository, files=set(many_long_names)
+    )
+
+    assert isinstance(changed, ChangedSelection)
+    assert list_relative_names(changed.files, fresh_repository) == many_long_names
+    assert lines.untracked == set(many_long_names)

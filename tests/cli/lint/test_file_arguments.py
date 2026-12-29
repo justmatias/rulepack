@@ -47,16 +47,6 @@ def test_scan_rejects_paths_when_changed_is_set(run_rulepack: RunCommand) -> Non
     assert "--changed can't be combined with file paths" in completed.stderr
 
 
-def test_scan_launches_ast_grep_once_for_a_file_when_the_scan_is_targeted_json(
-    *, run_lint: RunScan, launched_commands: list[list[str]], lint_sandbox: Path
-) -> None:
-    [path] = write_target_files(lint_sandbox, "target.py")
-
-    run_lint(path)
-
-    assert len([command for command in launched_commands if path in command]) == 1
-
-
 def test_files_skips_scan_when_extension_is_not_scanned(
     run_lint: RunScan, lint_sandbox: Path
 ) -> None:

@@ -5,8 +5,6 @@ import sys
 from collections.abc import Callable
 from os import devnull
 from pathlib import Path
-from typing import Any
-from unittest.mock import Mock
 
 import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
@@ -46,6 +44,7 @@ from tests.core.packs import UnbuildablePack
 from tests.helpers.integration import (
     PROJECT_STORE,
     SAMPLE_REPOSITORY,
+    add_unlisted_check,
     init_git_repository,
     make_git_repository,
     publish_source,
@@ -106,33 +105,13 @@ def write_config(git_repository: Path) -> Callable[..., Path]:
 
 
 @pytest.fixture
-def subprocess_spy() -> Mock:
-    return Mock(wraps=subprocess.run)
-
-
-@pytest.fixture
-def _spy_on_subprocess(monkeypatch: pytest.MonkeyPatch, subprocess_spy: Mock) -> None:
-    monkeypatch.setattr(subprocess, "run", subprocess_spy)
-
-
-@pytest.fixture
-def _time_out_subprocess(_spy_on_subprocess: None, subprocess_spy: Mock) -> None:
+def _time_out_subprocess(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make every subprocess time out, reporting no time left as POSIX can."""
 
     def time_out(command: list[str], **_kwargs: object) -> object:
         raise subprocess.TimeoutExpired(command, 0)
 
-    subprocess_spy.side_effect = time_out
-
-
-@pytest.fixture
-def _fail_process_launch(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make every subprocess launch fail as if the executable were missing."""
-
-    def raise_missing_executable(*_args: object, **_kwargs: object) -> object:
-        raise FileNotFoundError("missing executable")
-
-    monkeypatch.setattr(subprocess, "run", raise_missing_executable)
+    monkeypatch.setattr(subprocess, "run", time_out)
 
 
 @pytest.fixture
@@ -563,18 +542,6 @@ def git_trace(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def _link_rule_test_outside(tmp_path: Path, source_work: Path) -> None:
-    outside = tmp_path / "outside-test.yml"
-    outside.write_bytes(
-        (source_work / "lint" / "rule-tests" / "sample-error-test.yml").read_bytes()
-    )
-    try:
-        (source_work / "lint" / "rule-tests" / "linked.yml").symlink_to(outside)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
-
-
-@pytest.fixture
 def frozen_clock() -> Callable[[], float]:
     """A monotonic clock fixed at 100 seconds."""
     return lambda: 100.0
@@ -598,33 +565,6 @@ def _write_user_rules(user_home: Path) -> None:
     """A personal rule and one that reuses the pack's sample-error id."""
     for rule_id in ("personal-error", "sample-error"):
         write_user_rule(user_home=user_home, rule_id=rule_id)
-
-
-@pytest.fixture
-def install_stalled_git(
-    monkeypatch: pytest.MonkeyPatch,
-) -> Callable[[], list[float]]:
-    """Replace timed `git` calls with a synchronous fake that raises TimeoutExpired."""
-
-    def install() -> list[float]:
-        timeouts: list[float] = []
-        real_run = subprocess.run
-
-        def run_with_fake(
-            command: list[str], *args: Any, check: bool = False, **kwargs: Any
-        ) -> subprocess.CompletedProcess[bytes]:
-            timeout = kwargs.get("timeout")
-            if command[:1] == ["git"] and isinstance(timeout, float):
-                timeouts.append(timeout)
-                raise subprocess.TimeoutExpired(command, timeout)
-            return real_run(command, *args, check=check, **kwargs)
-
-        monkeypatch.setattr(subprocess, "run", run_with_fake)
-        settings = load_settings()
-        monkeypatch.setattr(settings, "RULEPACK_GIT_TIMEOUT", 0.05)
-        return timeouts
-
-    return install
 
 
 @pytest.fixture
@@ -746,5 +686,44 @@ def write_hook_file() -> Callable[[Path, object], None]:
         path.parent.mkdir(parents=True, exist_ok=True)
         text = document if isinstance(document, str) else json.dumps(document)
         path.write_text(text, encoding="utf-8")
+
+    return write
+
+
+@pytest.fixture
+def _hide_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Leave no `git` on PATH, so launching it fails."""
+    empty = tmp_path / "no-git"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
+
+
+@pytest.fixture
+def _make_ast_grep_unlaunchable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Resolve ast-grep to a folder, which the operating system refuses to run."""
+    unlaunchable = tmp_path / "unlaunchable-ast-grep"
+    unlaunchable.mkdir()
+    for module in ("inspection", "rule_tests", "scan"):
+        monkeypatch.setattr(
+            f"rulepack.adapters.engine.ast_grep.{module}.locate_tool",
+            lambda _name: str(unlaunchable),
+        )
+
+
+@pytest.fixture
+def _add_unlisted_check(source_work: Path) -> None:
+    add_unlisted_check(source_work)
+
+
+@pytest.fixture
+def write_rule(git_repository: Path) -> Callable[..., None]:
+    """Write one file to the repo's lint/rules folder."""
+
+    def write(content: str, name: str = "sample.yml") -> None:
+        rules = git_repository / "lint" / "rules"
+        rules.mkdir(parents=True, exist_ok=True)
+        (rules / name).write_text(content, encoding="utf-8")
 
     return write

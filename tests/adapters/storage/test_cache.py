@@ -1,9 +1,11 @@
 import os
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
+from rulepack.adapters.vcs import GitSourceAdapter
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.packs import SourceCatalog
 from rulepack.core.packs import load_pack_checks
@@ -109,3 +111,53 @@ def test_load_pack_checks_reads_a_path_source_again_when_it_is_edited(
     assert str(before["message"]).startswith("Sample error")
     assert str(after["message"]).startswith("Edited")
     assert not list_catalog_entries()
+
+
+def test_load_cached_source_catalog_rebuilds_the_entry_when_it_is_damaged(
+    *,
+    load_cached_source: Callable[..., SourceCatalog],
+    list_catalog_entries: Callable[[], list[Path]],
+    damage_entry: Callable[[Path], None],
+) -> None:
+    built = load_cached_source()
+    [entry] = list_catalog_entries()
+    stored = entry.read_bytes()
+
+    damage_entry(entry)
+
+    assert not entry.exists() or entry.read_bytes() != stored
+    assert load_cached_source() == built
+    assert entry.read_bytes() == stored
+
+
+@pytest.mark.usefixtures("_write_file_at_catalog_directory")
+def test_load_cached_source_catalog_returns_checks_when_the_cache_cannot_be_written(
+    *,
+    load_cached_source: Callable[..., SourceCatalog],
+    list_catalog_entries: Callable[[], list[Path]],
+) -> None:
+    catalog = load_cached_source()
+
+    assert list(catalog.discovered.checks) == ["sample-error"]
+    assert not list_catalog_entries()
+
+
+def test_load_pack_checks_fetches_the_locked_commits_when_the_cache_is_cold(
+    *,
+    tmp_path: Path,
+    two_source_consumer: Path,
+    cache_directory: Path,
+    pack_ports: PackPorts,
+) -> None:
+    config = PROJECT_STORE.resolve_config(start=two_source_consumer)
+    cache_directory.rename(tmp_path / "evicted-cache")
+    assert not cache_directory.exists()
+
+    checks = load_pack_checks(
+        config=config,
+        # A new adapter, as the next command has: the locking one remembers its clones.
+        ports=replace(pack_ports, sources=GitSourceAdapter()),
+    )
+
+    assert set(checks) == {"sample-error", "sample-warning"}
+    assert len(list(cache_directory.iterdir())) == 2

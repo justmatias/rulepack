@@ -10,7 +10,10 @@ from unittest.mock import Mock
 
 import pytest
 
+from rulepack.adapters.runtime import load_settings
 from rulepack.adapters.vcs import GitSourceAdapter
+from rulepack.core.models.lint import ChangedSelection, EmptySelection
+from rulepack.core.ports import WorkspaceVcs
 from tests.helpers.integration import run_git
 
 from .helpers import StalledGitScripts
@@ -44,51 +47,6 @@ def tracked_file(fresh_repository: Path, commit: Callable[..., None]) -> Path:
     tracked.write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
     commit(fresh_repository, "tracked")
     return tracked
-
-
-@pytest.fixture(
-    params=[0, 1, 2, 3],
-    ids=["diff", "ls-files", "later-diff", "later-ls-files"],
-)
-def _fail_git_command(
-    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Make the n-th git call, counted from zero, exit with status 1."""
-    succeeded = [subprocess.CompletedProcess(["git"], 0, b"", b"")] * request.param
-    calls = iter([*succeeded, subprocess.CompletedProcess(["git"], 1, b"", b"err")])
-
-    def return_next_result(
-        *_args: object, **_kwargs: object
-    ) -> subprocess.CompletedProcess[bytes]:
-        return next(calls)
-
-    monkeypatch.setattr(subprocess, "run", return_next_result)
-
-
-@pytest.fixture
-def git_process() -> Mock:
-    """A git whose first call succeeds and whose second one times out."""
-    return Mock(
-        side_effect=[
-            subprocess.CompletedProcess(["git"], 0, b"", b""),
-            subprocess.TimeoutExpired(["git"], 0),
-        ]
-    )
-
-
-@pytest.fixture
-def _stub_git_process(monkeypatch: pytest.MonkeyPatch, git_process: Mock) -> None:
-    monkeypatch.setattr(subprocess, "run", git_process)
-
-
-@pytest.fixture
-def _time_out_git(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make every git call exceed its timeout."""
-
-    def raise_timeout(*_args: object, **_kwargs: object) -> object:
-        raise subprocess.TimeoutExpired(["git"], 0.1)
-
-    monkeypatch.setattr(subprocess, "run", raise_timeout)
 
 
 @pytest.fixture
@@ -271,3 +229,89 @@ def nested_project(fresh_repository: Path, commit: Callable[..., None]) -> Path:
     run_git(project, "mv", "old_name.py", "renamed.py")
     (project / "removed.py").unlink()
     return project
+
+
+@pytest.fixture(params=[None, "HEAD~1"], ids=["staged", "committed"])
+def list_after_type_change(
+    *,
+    request: pytest.FixtureRequest,
+    fresh_repository: Path,
+    commit: Callable[..., None],
+    workspace_vcs: WorkspaceVcs,
+) -> Callable[[], EmptySelection | ChangedSelection]:
+    """Stage or commit the working tree, then list what changed."""
+
+    def list_changes() -> EmptySelection | ChangedSelection:
+        if request.param:
+            commit(fresh_repository)
+        else:
+            run_git(fresh_repository, "add", "--all")
+        return workspace_vcs.list_changed_files(
+            root=fresh_repository, base_ref=request.param
+        )
+
+    return list_changes
+
+
+@pytest.fixture
+def tracked_symlink(fresh_repository: Path) -> Path:
+    """link.py, committed as a symlink without needing the OS privilege."""
+    run_git(fresh_repository, "config", "core.symlinks", "true")
+    link = fresh_repository / "link.py"
+    link.write_text("other.py", encoding="utf-8")
+    blob = run_git(fresh_repository, "hash-object", "-w", link.name).strip()
+    entry = f"120000,{blob},{link.name}"
+    run_git(fresh_repository, "update-index", "--add", "--cacheinfo", entry)
+    run_git(fresh_repository, "commit", "--quiet", "-m", "track symlink")
+    return link
+
+
+@pytest.fixture
+def _delete_committed_blob(fresh_repository: Path, tracked_file: Path) -> None:
+    """Delete the committed content of tracked.py, which only a line diff reads."""
+    blob = run_git(fresh_repository, "rev-parse", f"HEAD:{tracked_file.name}").strip()
+    blob_file = fresh_repository / ".git" / "objects" / blob[:2] / blob[2:]
+    blob_file.chmod(0o644)
+    blob_file.unlink()
+
+
+@pytest.fixture
+def many_long_names(fresh_repository: Path) -> list[str]:
+    """500 untracked files whose names together exceed one Windows command line."""
+    names = [f"many_{index:03d}_{'a' * 70}.py" for index in range(500)]
+    for name in names:
+        (fresh_repository / name).write_text("x = 1\n", encoding="utf-8")
+    return names
+
+
+@pytest.fixture
+def _trace_git(git_trace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Record every git command line in `git_trace`."""
+    monkeypatch.setenv("GIT_TRACE", str(git_trace))
+
+
+@pytest.fixture
+def install_stalled_git(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[[], list[float]]:
+    """Replace timed `git` calls with a synchronous fake that raises TimeoutExpired."""
+
+    def install() -> list[float]:
+        timeouts: list[float] = []
+        real_run = subprocess.run
+
+        def run_with_fake(
+            command: list[str], *args: Any, check: bool = False, **kwargs: Any
+        ) -> subprocess.CompletedProcess[bytes]:
+            timeout = kwargs.get("timeout")
+            if command[:1] == ["git"] and isinstance(timeout, float):
+                timeouts.append(timeout)
+                raise subprocess.TimeoutExpired(command, timeout)
+            return real_run(command, *args, check=check, **kwargs)
+
+        monkeypatch.setattr(subprocess, "run", run_with_fake)
+        settings = load_settings()
+        monkeypatch.setattr(settings, "RULEPACK_GIT_TIMEOUT", 0.05)
+        return timeouts
+
+    return install

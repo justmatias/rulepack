@@ -146,3 +146,9 @@ def write_broken_rule(repository: Path) -> None:
     (repository / "lint" / "rules" / "broken.yml").write_text(
         "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
     )
+
+
+def add_unlisted_check(source_work: Path) -> None:
+    shutil.copy(
+        SAMPLE_CHECKS / "rules" / "sample-warning.yml", source_work / "lint" / "rules"
+    )

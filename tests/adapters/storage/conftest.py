@@ -7,7 +7,12 @@ import pytest
 
 from rulepack.core.models.packs import SourceCatalog
 from rulepack.core.ports import SourceCatalogStore
-from tests.helpers.integration import make_git_repository, write_config_file
+from tests.helpers.integration import (
+    make_git_repository,
+    publish_source,
+    write_config_file,
+    write_source,
+)
 
 
 @pytest.fixture(scope="session")
@@ -155,3 +160,71 @@ def invalid_source_lock(tmp_path: Path, request: pytest.FixtureRequest) -> Path:
         encoding="utf-8",
     )
     return path
+
+
+@pytest.fixture(
+    params=[
+        lambda _entry: None,
+        lambda _entry: b"",
+        lambda entry: entry[: len(entry) // 2],
+        lambda _entry: b"{}",
+    ],
+    ids=["deleted", "emptied", "truncated", "invalid-model"],
+)
+def damage_entry(request: pytest.FixtureRequest) -> Callable[[Path], None]:
+    def damage(path: Path) -> None:
+        content = request.param(path.read_bytes())
+        if content is None:
+            path.unlink()
+        else:
+            path.write_bytes(content)
+
+    return damage
+
+
+@pytest.fixture
+def _write_file_at_catalog_directory(catalog_directory: Path) -> None:
+    """A file where the catalog cache wants its folder, so nothing can be stored."""
+    catalog_directory.parent.mkdir(parents=True, exist_ok=True)
+    catalog_directory.touch()
+
+
+@pytest.fixture
+def two_source_consumer(
+    *, tmp_path: Path, consumer: Path, lock_project: Callable[[Path], None]
+) -> Path:
+    """A consumer locked to a pack from each of two git sources."""
+    second = tmp_path / "second"
+    write_source(root=second, packs={"errors": ["sample-warning"]})
+    url = publish_source(second, tmp_path / "second.git")
+    config = consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace(
+            '"team/python-core"', '"team/python-core", "second/errors"'
+        )
+        + f'\n[sources.second]\ngit = "{url}"\nref = "main"\n',
+        encoding="utf-8",
+    )
+    lock_project(consumer)
+    return consumer
+
+
+@pytest.fixture
+def outside_target(tmp_path: Path) -> Path:
+    return tmp_path / "outside-target"
+
+
+@pytest.fixture
+def link_to_outside(
+    git_repository: Path, outside_target: Path
+) -> Callable[[str], Path]:
+    def create(relative_path: str) -> Path:
+        link = git_repository / relative_path
+        link.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            link.symlink_to(outside_target)
+        except OSError:
+            pytest.skip(reason="this system cannot create symlinks")
+        return link
+
+    return create

@@ -10,6 +10,7 @@ from rulepack.adapters.engine.fake import (
     FakePreparedScanner,
     FakeRuleEngine,
 )
+from rulepack.core.lint import run_lint_scan, select_scan
 from rulepack.core.models.lint import (
     ChangedSelection,
     EmptySelection,
@@ -19,10 +20,12 @@ from rulepack.core.models.lint import (
     FullScan,
     JsonScanResult,
     ScanSelection,
+    find_diff_base,
+    list_findings,
 )
-from rulepack.core.ports import RuleEngine
+from rulepack.core.ports import LintPorts, RuleEngine
 from tests.conftest import FindingFactory
-from tests.helpers.integration import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE, run_git
 
 from .helpers import BuildJsonEngine
 
@@ -132,3 +135,35 @@ def linked_project(nested_project: Path, tmp_path: Path) -> Path:
     except OSError:
         pytest.skip(reason="this system cannot create symlinks")
     return link
+
+
+@pytest.fixture
+def unborn_file(lint_sandbox: Path) -> Path:
+    """A staged, clean target.py in a repository with no commits."""
+    run_git(lint_sandbox, "update-ref", "-d", "HEAD")
+    target = lint_sandbox / "target.py"
+    target.write_text("x = 1\n", encoding="utf-8")
+    run_git(lint_sandbox, "add", target.name)
+    return target
+
+
+@pytest.fixture
+def find_changed_line_locations(
+    lint_sandbox: Path, lint_ports: LintPorts
+) -> Callable[[], list[tuple[str, int]]]:
+    """Lint the sandbox's changed lines, as `lint --changed --changed-lines` does."""
+
+    def find() -> list[tuple[str, int]]:
+        config = PROJECT_STORE.resolve_config(start=lint_sandbox)
+        selection = select_scan(
+            config=config, vcs=lint_ports.vcs, projects=PROJECT_STORE, changed=True
+        )
+        run = FindingsLintRun(
+            config=config,
+            selection=selection,
+            changed_lines_base=find_diff_base(selection),
+        )
+        step = run_lint_scan(run=run, ports=lint_ports).step
+        return [(finding.file, finding.line) for finding in list_findings(step)]
+
+    return find

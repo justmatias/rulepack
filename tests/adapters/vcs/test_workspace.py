@@ -196,7 +196,42 @@ def test_lists_staged_and_untracked_files_when_there_is_no_commit(
     changed = workspace_vcs.list_changed_files(root=tmp_path, uncommitted=True)
 
     assert isinstance(changed, ChangedSelection)
+    assert changed.diff_base is None
     assert list_relative_names(changed.files, tmp_path) == [
         "staged.py",
         "untracked.py",
     ]
+
+
+def test_lists_a_file_when_a_regular_file_replaces_a_symlink(
+    *,
+    tracked_symlink: Path,
+    list_after_type_change: Callable[[], EmptySelection | ChangedSelection],
+) -> None:
+    tracked_symlink.write_text("x = 1\n", encoding="utf-8")
+
+    changed = list_after_type_change()
+
+    assert isinstance(changed, ChangedSelection)
+    assert changed.files == [tracked_symlink]
+
+
+def test_lists_nothing_when_a_symlink_replaces_a_regular_file(
+    *,
+    fresh_repository: Path,
+    commit: Callable[..., None],
+    list_after_type_change: Callable[[], EmptySelection | ChangedSelection],
+) -> None:
+    target = fresh_repository / "target.py"
+    target.write_text("x = 1", encoding="utf-8")
+    (fresh_repository / "other.py").write_text("y = 1", encoding="utf-8")
+    commit(fresh_repository)
+    assert target.is_file() and not target.is_symlink()
+
+    target.unlink()
+    try:
+        target.symlink_to("other.py")
+    except OSError as error:
+        pytest.skip(f"Cannot create symlinks: {error}")
+
+    assert list_after_type_change() == EmptySelection()

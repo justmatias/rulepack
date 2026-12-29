@@ -305,3 +305,30 @@ def test_run_json_excludes_by_glob_when_a_pattern_has_a_globstar_or_one_star(
         "page.html",
         "src/sub/bad.js",
     }
+
+
+def test_run_json_returns_engine_error_when_the_output_is_unusable(
+    *,
+    patch_batched_run: Callable[..., list[list[str]]],
+    single_file_scan: AstGrepScan,
+    unusable_scan: tuple[subprocess.CompletedProcess[str], str],
+) -> None:
+    completed, message = unusable_scan
+    patch_batched_run(completed)
+
+    assert single_file_scan.run_json() == EngineError(messages=[message])
+
+
+def test_run_json_scans_every_file_when_names_exceed_one_command_line(
+    *, inspection_root: Path, many_long_javascript_files: list[str]
+) -> None:
+    result = AstGrepScan(
+        root=inspection_root,
+        sgconfig=inspection_root / "sgconfig.yml",
+        target=FileListTarget(files=many_long_javascript_files),
+    ).run_json()
+
+    assert isinstance(result, JsonScanFindings)
+    assert sorted(finding.file for finding in result.findings) == (
+        many_long_javascript_files
+    )

@@ -1,4 +1,6 @@
 import contextlib
+import logging
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
@@ -187,3 +189,60 @@ def test_scan_target_climbs_out_of_the_root_when_a_file_is_outside_it(
     target = build_scan_target(config, selection=ExplicitFiles(files=[outside]))
 
     assert target == FileListTarget(files=[str(Path("..", "outside.py"))])
+
+
+@pytest.mark.usefixtures("_write_local_check_with_pack_id")
+def test_scan_says_so_when_the_repo_check_replaces_a_pack_check(
+    *,
+    locked_consumer: Path,
+    lint_ports: LintPorts,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    config = PROJECT_STORE.resolve_config(start=locked_consumer)
+
+    with caplog.at_level(logging.INFO):
+        result = run_lint_scan(run=TextLintRun(config=config), ports=lint_ports)
+
+    assert result.step == StepPassed()
+    assert "the repo's check sample-error replaces the pack check" in caplog.text
+
+
+def test_scan_launches_ast_grep_once_for_a_file_when_it_collects_findings(
+    *,
+    findings_run: FindingsLintRun,
+    lint_sandbox: Path,
+    lint_ports: LintPorts,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    target = lint_sandbox / "target.py"
+    target.write_text("print(1)\n", encoding="utf-8")
+    run = findings_run.model_copy(update={"selection": ExplicitFiles(files=[target])})
+
+    # The engine logs each command it runs.
+    with caplog.at_level(logging.DEBUG, logger="rulepack.adapters.engine"):
+        run_lint_scan(run=run, ports=lint_ports)
+
+    launches = [
+        message
+        for message in caplog.messages
+        if message.startswith("run: ") and message.endswith(" target.py")
+    ]
+    assert len(launches) == 1
+
+
+def test_changed_lines_scan_finds_nothing_when_nothing_changed(
+    find_changed_line_locations: Callable[[], list[tuple[str, int]]],
+) -> None:
+    assert find_changed_line_locations() == []
+
+
+def test_changed_lines_scan_keeps_every_finding_when_there_is_no_commit(
+    *,
+    unborn_file: Path,
+    find_changed_line_locations: Callable[[], list[tuple[str, int]]],
+) -> None:
+    assert ("target.py", 2) not in find_changed_line_locations()
+
+    unborn_file.write_text("x = 1\nprint(1)\n", encoding="utf-8")
+
+    assert ("target.py", 2) in find_changed_line_locations()

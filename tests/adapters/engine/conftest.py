@@ -6,8 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.engine import AstGrepScan
+from rulepack.adapters.engine import INVALID_STREAM_MESSAGE, AstGrepScan
 from rulepack.core.models.lint import FileListTarget
+from rulepack.core.ports import RuleEngine
+from tests.helpers.integration import SAMPLE_ERROR
 
 
 @pytest.fixture
@@ -216,3 +218,131 @@ def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
         (source_work / "lint" / "sgconfig.yml").symlink_to(outside)
     except OSError:
         pytest.skip(reason="this system cannot create symlinks")
+
+
+@pytest.fixture(
+    params=[
+        (
+            subprocess.CompletedProcess(
+                ["ast-grep"],
+                2,
+                '{"file":"a.py","ruleId":"no-print","severity":"warning",'
+                '"message":"msg","range":{"start":{"line":0,"column":0},'
+                '"end":{"line":0,"column":1}}}\n',
+                "ast-grep: scan interrupted\n",
+            ),
+            "ast-grep: scan interrupted",
+        ),
+        (
+            subprocess.CompletedProcess(["ast-grep"], 0, "{\n", ""),
+            (
+                f"{INVALID_STREAM_MESSAGE}: Invalid JSON: "
+                "EOF while parsing an object at line 1 column 1"
+            ),
+        ),
+        (
+            subprocess.CompletedProcess(["ast-grep"], 1, "", ""),
+            "ast-grep scan exited with code 1",
+        ),
+    ],
+    ids=["failure-after-finding", "invalid-json", "silent-failure"],
+)
+def unusable_scan(
+    request: pytest.FixtureRequest,
+) -> tuple[subprocess.CompletedProcess[str], str]:
+    """A scan whose output cannot be used, and the message to report."""
+    return request.param
+
+
+@pytest.fixture
+def many_long_javascript_files(inspection_root: Path) -> list[str]:
+    """500 files whose names together exceed one Windows command line."""
+    names = [f"many_{index:03d}_{'a' * 70}.js" for index in range(500)]
+    for name in names:
+        (inspection_root / name).write_text("debugger\n", encoding="utf-8")
+    return names
+
+
+@pytest.fixture
+def _ignore_rule_files(tmp_path: Path) -> None:
+    """A checks folder whose `.ignore` hides two unreadable files and a rule."""
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / ".ignore").write_text("ignored*.yml\n", encoding="utf-8")
+    (rules / "ignored-invalid.yml").write_text("id: [unclosed\n", encoding="utf-8")
+    (rules / "ignored-encoding.yml").write_bytes(b"\xff")
+    (rules / "ignored.yml").write_text(
+        "id: ignored\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture(params=["1e3", "0o12"])
+def number_like_text(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture
+def number_like_rules(
+    *, number_like_text: str, source_work: Path, user_home: Path
+) -> Path:
+    """A source rule and a personal rule that match `number_like_text`."""
+    user_rules = user_home / ".config" / "rulepack" / "lint" / "rules"
+    user_rules.mkdir(parents=True)
+    for rule_file in (
+        source_work / "lint" / "rules" / "sample-error.yml",
+        user_rules / "personal-error.yml",
+    ):
+        rule_file.write_text(
+            f"id: {rule_file.stem}\nlanguage: Python\nseverity: error\n"
+            "message: Number\n"
+            f"rule: {{kind: string_content, regex: '{number_like_text}'}}\n",
+            encoding="utf-8",
+        )
+    (source_work / "target.py").write_text(
+        f'value = "{number_like_text}"\n', encoding="utf-8"
+    )
+    return user_rules
+
+
+@pytest.fixture(params=[("on", "on"), ('"0123"', "0123"), ('"false"', "false")])
+def scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
+    """Rename the source's check to an ID that YAML could read as another type."""
+    yaml_id, check_id = request.param
+    check = source_work / "lint" / "rules" / "sample-error.yml"
+    check.write_text(
+        check.read_text(encoding="utf-8").replace("id: sample-error", f"id: {yaml_id}"),
+        encoding="utf-8",
+    )
+    (source_work / "target.py").write_bytes(SAMPLE_ERROR.read_bytes())
+    return check_id
+
+
+@pytest.fixture(params=["consumer", "source"])
+def read_sgconfig_without_test_directory(
+    *, request: pytest.FixtureRequest, source_work: Path, rule_engine: RuleEngine
+) -> Callable[[], object]:
+    """Read a test config with no testDir as a project's checks or a source's."""
+    checks = source_work / "lint"
+    (checks / "sgconfig.yml").write_text(
+        "ruleDirs: []\ntestConfigs: [{}]\n", encoding="utf-8"
+    )
+    if request.param == "source":
+        return lambda: rule_engine.discover_source_checks(root=source_work)
+    return lambda: rule_engine.load_project_checks(
+        checks_dir=checks, skip_unreadable=False
+    )
+
+
+@pytest.fixture(
+    params=[
+        ("ruleDirs: [unclosed\n", "while parsing a flow sequence"),
+        ("- rules\n", "the ast-grep config must be a mapping"),
+    ],
+    ids=["not-yaml", "not-a-mapping"],
+)
+def bad_sgconfig(request: pytest.FixtureRequest, tmp_path: Path) -> str:
+    """Write a project sgconfig that cannot load; return the reason to report."""
+    content, reason = request.param
+    (tmp_path / "sgconfig.yml").write_text(content, encoding="utf-8")
+    return reason
