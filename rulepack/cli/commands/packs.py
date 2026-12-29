@@ -11,10 +11,9 @@ from rulepack.lint import StepResult
 from rulepack.packs import (
     Lock,
     SourceDescription,
+    SourceLocker,
     SourceUpgrade,
     describe_sources,
-    lock_project_sources,
-    upgrade_sources,
 )
 from rulepack.verify import check_source_packs
 
@@ -69,7 +68,7 @@ def print_upgrades(changes: list[SourceUpgrade]) -> None:
 def lock() -> None:
     """Pin every git source in rulepack.lock and fetch it."""
     config = resolve_config()
-    written = lock_project_sources(config=config)
+    written = SourceLocker(config=config).lock()
     logger.info(
         "packs: locked %d source(s) in %s", len(written.sources), config.lock_file
     )
@@ -101,7 +100,7 @@ def upgrade(
 ) -> None:
     """Move sources to their newest commits (default: all)."""
     config = resolve_config()
-    changes = upgrade_sources(config=config, names=sources or [], dry_run=dry_run)
+    changes = SourceLocker(config=config).upgrade(names=sources or [], dry_run=dry_run)
     if dry_run:
         write_output("Dry run, nothing written:\n")
     print_upgrades(changes)

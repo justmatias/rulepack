@@ -13,7 +13,7 @@ from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.config import resolve_config
 from rulepack.engine import Finding, ToolNotFoundError
-from rulepack.packs import lock_project_sources
+from rulepack.packs import SourceLocker
 from rulepack.packs.catalog import discovery
 from rulepack.rules import merged_sgconfig
 from rulepack.sgconfig import Sgconfig
@@ -305,7 +305,7 @@ def consumer(tmp_path: Path, source_url: str) -> Path:
 
 @pytest.fixture
 def locked_consumer(consumer: Path) -> Path:
-    lock_project_sources(config=resolve_config(start=consumer))
+    SourceLocker(config=resolve_config(start=consumer)).lock()
     return consumer
 
 

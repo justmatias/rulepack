@@ -1,7 +1,7 @@
 import re
 from collections.abc import Iterable
 from functools import cache
-from typing import NamedTuple, Self
+from typing import Self
 
 import tomlkit
 from pydantic import Field
@@ -20,21 +20,21 @@ from .sources import (
     write_lock,
 )
 
-__all__ = ["SourceUpgrade", "lock_project_sources", "upgrade_sources"]
-
 _VERSION_PATTERN = re.compile(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?")
 
 
-class _Version(NamedTuple):
-    """A version tag, in comparison order.
+class Version(StrictModel):
+    """A version tag, such as `v1.2.3` or `1.2.3-rc.1`."""
 
-    `is_stable` is last, so a prerelease sorts below its stable version.
-    """
+    major: int = Field(description="Major version number.")
+    minor: int = Field(description="Minor version number.")
+    patch: int = Field(description="Patch version number.")
+    is_stable: bool = Field(description="False for a prerelease.")
 
-    major: int
-    minor: int
-    patch: int
-    is_stable: bool
+    @property
+    def sort_key(self) -> tuple[int, int, int, bool]:
+        """Comparison order, where a prerelease sorts below its stable version."""
+        return self.major, self.minor, self.patch, self.is_stable
 
     @classmethod
     def parse(cls, tag: str) -> Self | None:
@@ -42,7 +42,27 @@ class _Version(NamedTuple):
         if match is None:
             return None
         major, minor, patch, prerelease = match.groups()
-        return cls(int(major), int(minor), int(patch), prerelease is None)
+        return cls(
+            major=int(major),
+            minor=int(minor),
+            patch=int(patch),
+            is_stable=prerelease is None,
+        )
+
+    @classmethod
+    def find_newest_tag(cls, *, ref: str, tags: set[str]) -> str | None:
+        """The newest stable tag for `ref`, or `None` when `ref` is not a version."""
+        current = cls.parse(ref)
+        if current is None:
+            return None
+        newer = {
+            tag: version.sort_key
+            for tag in sorted(tags)
+            if (version := cls.parse(tag))
+            and version.is_stable
+            and version.sort_key > current.sort_key
+        }
+        return max(newer, key=newer.__getitem__, default=ref)
 
 
 class SourceUpgrade(StrictModel):
@@ -53,131 +73,124 @@ class SourceUpgrade(StrictModel):
     current: LockEntry = Field(description="New lock entry.")
 
 
-def _select_git_sources(
-    config: ResolvedConfig, names: list[str]
-) -> dict[str, GitSource]:
-    """The named git sources, or every git source when none is named."""
-    git_sources = {
-        name: source
-        for name, source in config.values.sources.items()
-        if isinstance(source, GitSource)
-    }
-    if unknown := sorted(set(names) - git_sources.keys()):
-        raise ConfigError(f"no git source named {', '.join(unknown)}")
-    return {name: git_sources[name] for name in names or git_sources}
+class SourceLocker(StrictModel):
+    """Pins a project's git sources in its lock file."""
 
+    config: ResolvedConfig = Field(description="The project whose sources are pinned.")
 
-def _validate_lock(
-    *, config: ResolvedConfig, lock: Lock, entries: Iterable[LockEntry]
-) -> None:
-    """Fetch `entries` into the cache and validate selected packs against `lock`."""
-    for entry in entries:
-        fetch_commit(entry.git, entry.commit)
-    load_pack_checks(config, lock)
-
-
-def _choose_newest_tag(ref: str, tags: set[str]) -> str | None:
-    """The newest stable version tag for `ref`, or `None` when `ref` is not a version."""
-    current = _Version.parse(ref)
-    if current is None:
-        return None
-    newer = {
-        tag: version
-        for tag in sorted(tags)
-        if (version := _Version.parse(tag)) and version.is_stable and version > current
-    }
-    return max(newer, key=newer.__getitem__, default=ref)
-
-
-def _resolve_newest_pins(
-    git_sources: dict[str, GitSource], previous: Lock
-) -> dict[str, LockEntry]:
-    """The pin each branch or version source should have after an upgrade."""
-    pins: dict[str, LockEntry] = {}
-    refresh = cache(fetch_clone)
-    list_refs = cache(list_ref_names)
-    for name, source in sorted(git_sources.items()):
-        clone = refresh(source.git)
-        tags = list_refs(clone, "refs/tags")
-        # git prefers a tag over a branch of the same name.
-        if source.ref in list_refs(clone, "refs/heads") - tags:
-            pins[name] = pin_source(clone, source)
-            continue
-        newest = _choose_newest_tag(source.ref, tags)
-        if newest is None:
-            continue
-        upgraded = source.model_copy(update={"ref": newest})
-        locked = previous.sources.get(name)
-        # A tag keeps its locked commit, even if the tag has moved since.
-        if locked is not None and locked.matches(upgraded):
-            pins[name] = locked
-        else:
-            pins[name] = pin_source(clone, upgraded)
-    return pins
-
-
-def _update_config_refs(config: ResolvedConfig, refs: dict[str, str]) -> None:
-    path = config.file or config.root / CONFIG_FILE_NAME
-    document = tomlkit.parse(path.read_bytes().decode("utf-8"))
-    for name, ref in refs.items():
-        document["sources"][name]["ref"] = ref
-    write_text_atomically(path=path, text=document.as_string())
-
-
-def lock_project_sources(*, config: ResolvedConfig) -> Lock:
-    """Resolve, validate, and write the lock file; return the written lock."""
-    previous = Lock.read(config.lock_file)
-    refresh = cache(fetch_clone)
-    lock = Lock()
-    for name, source in sorted(_select_git_sources(config, []).items()):
-        entry = previous.sources.get(name)
-        if entry is None or not entry.matches(source):
-            entry = pin_source(refresh(source.git), source)
-        lock.sources[name] = entry
-    _validate_lock(config=config, lock=lock, entries=lock.sources.values())
-    write_lock(config.lock_file, lock)
-    return lock
-
-
-def upgrade_sources(
-    *, config: ResolvedConfig, names: list[str], dry_run: bool
-) -> list[SourceUpgrade]:
-    """Move the named git sources to their newest versions; return the changed ones."""
-    git_sources = _select_git_sources(config, names)
-    previous = Lock.read(config.lock_file)
-    pins = _resolve_newest_pins(git_sources, previous)
-    # A ref can move in the config while the lock already pins the new one.
-    moved_refs = {
-        name: entry.ref
-        for name, entry in pins.items()
-        if entry.ref != git_sources[name].ref
-    }
-    changed = {
-        name: entry
-        for name, entry in pins.items()
-        if previous.sources.get(name) != entry
-    }
-    upgraded_sources = config.values.sources | {
-        name: git_sources[name].model_copy(update={"ref": ref})
-        for name, ref in moved_refs.items()
-    }
-    upgraded_values = config.values.model_copy(update={"sources": upgraded_sources})
-    upgraded_config = config.model_copy(update={"values": upgraded_values})
-    lock = Lock(sources=previous.sources | changed)
-    _validate_lock(config=upgraded_config, lock=lock, entries=changed.values())
-    upgrades = [
-        SourceUpgrade(
-            name=name,
-            previous=previous.sources.get(name, git_sources[name]),
-            current=entry,
+    def lock(self) -> Lock:
+        """Resolve, validate, and write the lock file; return the written lock."""
+        previous = Lock.read(self.config.lock_file)
+        refresh = cache(fetch_clone)
+        lock = Lock()
+        for name, source in sorted(self._select_git_sources([]).items()):
+            entry = previous.sources.get(name)
+            if entry is None or not entry.matches(source):
+                entry = pin_source(refresh(source.git), source)
+            lock.sources[name] = entry
+        self._validate_lock(
+            config=self.config, lock=lock, entries=lock.sources.values()
         )
-        for name, entry in changed.items()
-    ]
-    if dry_run:
+        write_lock(self.config.lock_file, lock)
+        return lock
+
+    def upgrade(self, *, names: list[str], dry_run: bool) -> list[SourceUpgrade]:
+        """Move the named git sources to their newest versions; return the changes."""
+        git_sources = self._select_git_sources(names)
+        previous = Lock.read(self.config.lock_file)
+        pins = self._resolve_newest_pins(git_sources=git_sources, previous=previous)
+        # A ref can move in the config while the lock already pins the new one.
+        moved_refs = {
+            name: entry.ref
+            for name, entry in pins.items()
+            if entry.ref != git_sources[name].ref
+        }
+        changed = {
+            name: entry
+            for name, entry in pins.items()
+            if previous.sources.get(name) != entry
+        }
+        lock = Lock(sources=previous.sources | changed)
+        self._validate_lock(
+            config=self._build_config_with_refs(moved_refs),
+            lock=lock,
+            entries=changed.values(),
+        )
+        upgrades = [
+            SourceUpgrade(
+                name=name,
+                previous=previous.sources.get(name, git_sources[name]),
+                current=entry,
+            )
+            for name, entry in changed.items()
+        ]
+        if dry_run:
+            return upgrades
+        # Config first: after a crash, a rerun sees the old lock and reports
+        # every change.
+        if moved_refs:
+            self._update_config_refs(moved_refs)
+        if upgrades:
+            write_lock(self.config.lock_file, lock)
         return upgrades
-    # Config first: after a crash, a rerun sees the old lock and reports every change.
-    if moved_refs:
-        _update_config_refs(config, moved_refs)
-    if upgrades:
-        write_lock(config.lock_file, lock)
-    return upgrades
+
+    def _select_git_sources(self, names: list[str]) -> dict[str, GitSource]:
+        """The named git sources, or every git source when none is named."""
+        git_sources = {
+            name: source
+            for name, source in self.config.values.sources.items()
+            if isinstance(source, GitSource)
+        }
+        if unknown := sorted(set(names) - git_sources.keys()):
+            raise ConfigError(f"no git source named {', '.join(unknown)}")
+        return {name: git_sources[name] for name in names or git_sources}
+
+    @staticmethod
+    def _resolve_newest_pins(
+        *, git_sources: dict[str, GitSource], previous: Lock
+    ) -> dict[str, LockEntry]:
+        """The pin each branch or version source should have after an upgrade."""
+        pins: dict[str, LockEntry] = {}
+        refresh = cache(fetch_clone)
+        list_refs = cache(list_ref_names)
+        for name, source in sorted(git_sources.items()):
+            clone = refresh(source.git)
+            tags = list_refs(clone, "refs/tags")
+            # git prefers a tag over a branch of the same name.
+            if source.ref in list_refs(clone, "refs/heads") - tags:
+                pins[name] = pin_source(clone, source)
+                continue
+            newest = Version.find_newest_tag(ref=source.ref, tags=tags)
+            if newest is None:
+                continue
+            upgraded = source.model_copy(update={"ref": newest})
+            locked = previous.sources.get(name)
+            # A tag keeps its locked commit, even if the tag has moved since.
+            if locked is not None and locked.matches(upgraded):
+                pins[name] = locked
+            else:
+                pins[name] = pin_source(clone, upgraded)
+        return pins
+
+    def _build_config_with_refs(self, refs: dict[str, str]) -> ResolvedConfig:
+        sources = self.config.values.sources.copy()
+        for name, ref in refs.items():
+            sources[name] = sources[name].model_copy(update={"ref": ref})
+        values = self.config.values.model_copy(update={"sources": sources})
+        return self.config.model_copy(update={"values": values})
+
+    @staticmethod
+    def _validate_lock(
+        *, config: ResolvedConfig, lock: Lock, entries: Iterable[LockEntry]
+    ) -> None:
+        """Fetch `entries` into the cache and validate selected packs against `lock`."""
+        for entry in entries:
+            fetch_commit(entry.git, entry.commit)
+        load_pack_checks(config, lock)
+
+    def _update_config_refs(self, refs: dict[str, str]) -> None:
+        path = self.config.file or self.config.root / CONFIG_FILE_NAME
+        document = tomlkit.parse(path.read_bytes().decode("utf-8"))
+        for name, ref in refs.items():
+            document["sources"][name]["ref"] = ref
+        write_text_atomically(path=path, text=document.as_string())
