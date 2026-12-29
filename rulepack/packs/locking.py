@@ -89,10 +89,11 @@ def _choose_newest_tag(ref: str, tags: set[str]) -> str | None:
     return max(newer, key=newer.__getitem__, default=ref)
 
 
-def _pin_upgraded_sources(
+def _resolve_newest_pins(
     git_sources: dict[str, GitSource], previous: Lock
 ) -> dict[str, LockEntry]:
-    updates: dict[str, LockEntry] = {}
+    """The pin each branch or version source should have after an upgrade."""
+    pins: dict[str, LockEntry] = {}
     refresh = cache(fetch_clone)
     list_refs = cache(list_ref_names)
     for name, source in sorted(git_sources.items()):
@@ -100,16 +101,19 @@ def _pin_upgraded_sources(
         tags = list_refs(clone, "refs/tags")
         # git prefers a tag over a branch of the same name.
         if source.ref in list_refs(clone, "refs/heads") - tags:
-            updates[name] = pin_source(clone, source)
+            pins[name] = pin_source(clone, source)
             continue
         newest = _choose_newest_tag(source.ref, tags)
         if newest is None:
             continue
+        upgraded = source.model_copy(update={"ref": newest})
         locked = previous.sources.get(name)
-        if newest == source.ref and locked is not None and locked.matches(source):
-            continue
-        updates[name] = pin_source(clone, source.model_copy(update={"ref": newest}))
-    return updates
+        # A tag keeps its locked commit, even if the tag has moved since.
+        if locked is not None and locked.matches(upgraded):
+            pins[name] = locked
+        else:
+            pins[name] = pin_source(clone, upgraded)
+    return pins
 
 
 def _update_config_refs(config: ResolvedConfig, refs: dict[str, str]) -> None:
@@ -141,11 +145,17 @@ def upgrade_sources(
     """Move the named git sources to their newest versions; return the changed ones."""
     git_sources = _select_git_sources(config, names)
     previous = Lock.read(config.lock_file)
-    updates = _pin_upgraded_sources(git_sources, previous)
+    pins = _resolve_newest_pins(git_sources, previous)
+    # A ref can move in the config while the lock already pins the new one.
     moved_refs = {
         name: entry.ref
-        for name, entry in updates.items()
+        for name, entry in pins.items()
         if entry.ref != git_sources[name].ref
+    }
+    changed = {
+        name: entry
+        for name, entry in pins.items()
+        if previous.sources.get(name) != entry
     }
     upgraded_sources = config.values.sources | {
         name: git_sources[name].model_copy(update={"ref": ref})
@@ -153,16 +163,15 @@ def upgrade_sources(
     }
     upgraded_values = config.values.model_copy(update={"sources": upgraded_sources})
     upgraded_config = config.model_copy(update={"values": upgraded_values})
-    lock = Lock(sources=previous.sources | updates)
-    _validate_lock(config=upgraded_config, lock=lock, entries=updates.values())
+    lock = Lock(sources=previous.sources | changed)
+    _validate_lock(config=upgraded_config, lock=lock, entries=changed.values())
     upgrades = [
         SourceUpgrade(
             name=name,
             previous=previous.sources.get(name, git_sources[name]),
             current=entry,
         )
-        for name, entry in updates.items()
-        if previous.sources.get(name) != entry
+        for name, entry in changed.items()
     ]
     if dry_run:
         return upgrades

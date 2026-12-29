@@ -147,6 +147,31 @@ def test_upgrade_moves_to_the_stable_version_when_ref_is_its_prerelease(
     assert read_pin(consumer)["ref"] == "v2.0.0"
 
 
+def test_upgrade_keeps_the_locked_commit_when_the_lock_already_has_the_newest_tag(
+    *,
+    consumer: Path,
+    lock_file: Path,
+    publish_tag: Callable[[str], str],
+    lock_at_ref: Callable[[str], None],
+    upgrade: RunCommand,
+) -> None:
+    publish_tag("v1.0.0")
+    locked = publish_tag("v1.1.0")
+    lock_at_ref("v1.1.0")
+    assert read_pin(consumer)["commit"] == locked
+    before = lock_file.read_bytes()
+    config_file = consumer / ".rulepack.toml"
+    config_file.write_text(config_file.read_text().replace("v1.1.0", "v1.0.0"))
+    publish_tag("v1.1.0")
+
+    completed = upgrade()
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout == "Nothing to upgrade.\n"
+    assert lock_file.read_bytes() == before
+    assert read_pin(consumer)["ref"] == "v1.1.0"
+
+
 def test_upgrade_preserves_toml_comments_when_bumping_version_tag(
     *,
     consumer: Path,

@@ -26,13 +26,15 @@ def publish_tag(
     source_work: Path,
     source_url: str,  # pylint: disable=unused-argument  # the remote exists first
 ) -> Callable[[str], str]:
-    """Publish a new source commit under a tag; return the commit."""
+    """Publish a new source commit under a new or moved tag; return the commit."""
 
     def publish(tag: str) -> str:
-        (source_work / "notes.md").write_text(f"{tag}\n", encoding="utf-8")
+        # Appended, so moving a tag still has a change to commit.
+        with (source_work / "notes.md").open("a", encoding="utf-8") as notes:
+            notes.write(f"{tag}\n")
         publish_source(source_work, tmp_path / "source.git")
-        run_git(source_work, "tag", tag)
-        run_git(source_work, "push", "--quiet", "origin", tag)
+        run_git(source_work, "tag", "--force", tag)
+        run_git(source_work, "push", "--quiet", "--force", "origin", tag)
         return read_head_commit(source_work)
 
     return publish
