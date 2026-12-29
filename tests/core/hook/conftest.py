@@ -1,32 +1,38 @@
-import contextlib
 import json
 import math
-import sqlite3
 import subprocess
-from collections.abc import Callable, Generator
+import time
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import DEFAULT, Mock
 
 import pytest
-from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.pytest_plugin import register_fixture
 
-from rulepack.core.models.hook import SessionState
-from rulepack.core.models.lint import Finding
-from rulepack.core.ports import LintPorts
-from rulepack.core.shared import apply_deadline, normalize_file_key
-from rulepack.hook.runner import HookRunner
-from rulepack.hook.state import (
+from rulepack.adapters.harnesses import FileHookSettingsReader
+from rulepack.adapters.sessions import SqliteSessionStateStore
+from rulepack.core.hook.format import STOP_CHAR_BUDGET, FindingsFormatter
+from rulepack.core.hook.history import (
     MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
-    SESSION_LOCK_NAME,
+    FindingsReporter,
     ReconciledFindings,
+    finalize_session_state,
     reconcile_session_state,
 )
+from rulepack.core.hook.runner import HookRunner
+from rulepack.core.models.hook import (
+    SessionScope,
+    SessionState,
+)
+from rulepack.core.models.lint import Finding
+from rulepack.core.ports import HookEventPorts, HookSetupPorts, LintPorts
+from rulepack.core.shared import normalize_file_key
 from tests.conftest import FindingFactory
 from tests.helpers import PROJECT_STORE
 
-from .helpers import LAYOUT_CASES, LayoutCase
+from .helpers import LAYOUT_CASES, RETRIEVAL_COMMAND, LayoutCase
 
 
 @register_fixture
@@ -36,11 +42,6 @@ class PrintFindingFactory(FindingFactory):
     rule = "no-print"
     message = "Use logging instead of print."
     note = None
-
-
-@register_fixture
-class SessionStateFactory(ModelFactory[SessionState]):
-    pass
 
 
 @pytest.fixture(params=range(90, 420, 7))
@@ -59,30 +60,26 @@ def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
         omitted: list[Finding] | None = None,
     ) -> ReconciledFindings:
         nonlocal state
-        result = reconcile_session_state(
-            state=state,
+        scope = SessionScope(
+            session="s",
             root=tmp_path,
-            findings=findings,
             scanned_files=files
             if files is not None
             else {
                 normalize_file_key(finding.file, root=tmp_path) for finding in findings
             },
-            min_severity="hint",
-            projects=PROJECT_STORE,
         )
-        state = result.finalize(omitted or [])
+        result = reconcile_session_state(
+            state=state,
+            findings=findings,
+            scope=scope,
+            min_severity="hint",
+            read_lines=PROJECT_STORE.read_source_lines,
+        )
+        state = finalize_session_state(result, omitted=omitted or [])
         return result
 
     return run
-
-
-@pytest.fixture
-def session_lock_holder(tmp_path: Path) -> Generator[sqlite3.Connection, None, None]:
-    """Another connection in the middle of writing, as a concurrent hook is."""
-    with contextlib.closing(sqlite3.connect(tmp_path / SESSION_LOCK_NAME)) as holder:
-        holder.execute("BEGIN IMMEDIATE")
-        yield holder
 
 
 @pytest.fixture
@@ -154,44 +151,49 @@ def _fail_changed_lines(
 
 @pytest.fixture
 def _remove_hook_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("rulepack.hook.runner.HOOK_TIMEOUT", math.inf)
+    monkeypatch.setattr("rulepack.core.hook.runner.HOOK_TIMEOUT", math.inf)
 
 
 @pytest.fixture
-def post_edit_runner(
-    lint_ports: LintPorts,
-) -> HookRunner:
-    return HookRunner(
-        event="post-edit",
-        started=0.0,
-        ports=lint_ports,
+def sqlite_state_store() -> SqliteSessionStateStore:
+    return SqliteSessionStateStore()
+
+
+@pytest.fixture
+def hook_event_ports(
+    lint_ports: LintPorts, sqlite_state_store: SqliteSessionStateStore
+) -> HookEventPorts:
+    return HookEventPorts(
+        lint=lint_ports, state_store=sqlite_state_store, clock=time.monotonic
     )
 
 
 @pytest.fixture
-def frozen_hook_runner(
-    lint_ports: LintPorts,
-) -> HookRunner:
-    """A post-edit runner that starts later than any real monotonic reading."""
-    return HookRunner(
-        event="post-edit",
-        started=1e9,
-        ports=lint_ports,
+def findings_reporter(sqlite_state_store: SqliteSessionStateStore) -> FindingsReporter:
+    return FindingsReporter(
+        state_store=sqlite_state_store,
+        clock=time.monotonic,
+        min_severity="hint",
+        deadline=math.inf,
+        formatter=FindingsFormatter(
+            char_budget=STOP_CHAR_BUDGET, retrieval_command=RETRIEVAL_COMMAND
+        ),
     )
 
 
 @pytest.fixture
-def _freeze_deadline_clock(
-    monkeypatch: pytest.MonkeyPatch, frozen_hook_runner: HookRunner
-) -> None:
-    """Stop the deadline clock at the moment the runner starts."""
+def post_edit_runner(hook_event_ports: HookEventPorts) -> HookRunner:
+    return HookRunner(event="post-edit", started=0.0, ports=hook_event_ports)
 
-    def apply_frozen_deadline(
-        deadline: float, **_kwargs: object
-    ) -> contextlib.AbstractContextManager[None]:
-        return apply_deadline(deadline, clock=lambda: frozen_hook_runner.started)
 
-    monkeypatch.setattr("rulepack.hook.runner.apply_deadline", apply_frozen_deadline)
+@pytest.fixture
+def frozen_hook_runner(hook_event_ports: HookEventPorts) -> HookRunner:
+    """A post-edit runner that starts later than any real monotonic reading, on a
+    clock stopped at that moment.
+    """
+    started = 1e9
+    ports = replace(hook_event_ports, clock=lambda: started)
+    return HookRunner(event="post-edit", started=started, ports=ports)
 
 
 @pytest.fixture(params=list(LAYOUT_CASES.values()), ids=list(LAYOUT_CASES))
@@ -219,3 +221,23 @@ def two_project_payload(lint_sandbox: Path) -> str:
         "tool_name": "apply_patch",
         "tool_input": {"command": patch},
     })
+
+
+@pytest.fixture
+def _write_stop_hook_settings(tmp_path: Path) -> None:
+    """Claude Code settings that register only the stop hook."""
+    settings = tmp_path / ".claude/settings.json"
+    settings.parent.mkdir()
+    settings.write_text(
+        '{"hooks": {"Stop": [{"command": "rulepack hook stop"}]}}', encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def hook_setup_ports() -> HookSetupPorts:
+    """A machine without rulepack on its PATH."""
+    return HookSetupPorts(
+        projects=PROJECT_STORE,
+        hook_files=FileHookSettingsReader(),
+        is_executable_available=lambda _: False,
+    )

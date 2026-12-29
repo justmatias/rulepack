@@ -1,8 +1,8 @@
 from pydantic import BaseModel, Field
 
+from rulepack.core.hook.format import STOP_CHAR_BUDGET, FindingsFormatter
 from rulepack.core.models.hook import FindingsReport, ProjectScan
 from rulepack.core.models.lint import Finding, StepFailedError, judge_findings
-from rulepack.hook.format import STOP_CHAR_BUDGET, FindingsFormatter
 
 RETRIEVAL_COMMAND = "rulepack lint --json"
 

@@ -1,5 +1,6 @@
 from typing import assert_never
 
+from rulepack.core.models.hook import HookEvent
 from rulepack.core.models.lint import (
     Finding,
     StepFailedError,
@@ -12,6 +13,10 @@ from rulepack.core.models.lint import (
 )
 from rulepack.core.shared import SEVERITY_ORDER, Severity
 
+DEFAULT_MIN_SEVERITY: dict[HookEvent, Severity] = {
+    "post-edit": "error",
+    "stop": "warning",
+}
 SEVERITY_RANK: dict[Severity, int] = {
     severity: rank for rank, severity in enumerate(SEVERITY_ORDER)
 }

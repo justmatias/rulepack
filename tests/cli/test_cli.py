@@ -100,3 +100,26 @@ def test_root_suggests_the_closest_command_when_a_name_is_mistyped(
 
     assert completed.returncode == 2
     assert "Did you mean 'lint'?" in completed.stderr
+
+
+def test_lint_leaves_hook_code_unloaded_when_it_builds_its_ports() -> None:
+    script = (
+        "import sys;"
+        "from rulepack.core.ports import LintPorts;"
+        "from rulepack.injections import build_container;"
+        "build_container().get(LintPorts);"
+        "print([m for m in sys.modules if 'hook' in m.split('.')[-1]"
+        " and m.startswith(('rulepack.core.models', 'rulepack.core.hook',"
+        " 'rulepack.adapters'))])"
+    )
+
+    completed = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        check=False,
+        text=True,
+        timeout=60,
+    )
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.splitlines()[-1] == "[]"

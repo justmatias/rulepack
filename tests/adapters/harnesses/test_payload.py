@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 from hypothesis import given
 
+from rulepack.adapters.harnesses import HookPayload, select_harness
 from rulepack.core.models.hook import PostEditInput
-from rulepack.hook.harnesses import HookPayload, select_harness
 
 from .helpers import GeneratedPatch, generate_patches
 

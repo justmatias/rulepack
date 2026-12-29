@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.adapters.sessions import SqliteSessionStateStore
 from rulepack.core.models.packs import Lock
-from rulepack.hook.state import SESSION_LOCK_NAME, locate_state_directory
 from tests.cli.helpers import RunCommand
 from tests.helpers import PROJECT_STORE, run_git, write_user_rule
 
@@ -200,7 +200,7 @@ def run_hook_with_short_budget(
         **payload: object,
     ) -> subprocess.CompletedProcess[str]:
         with monkeypatch.context() as budget:
-            budget.setattr("rulepack.hook.runner.HOOK_TIMEOUT", 0.000001)
+            budget.setattr("rulepack.core.hook.runner.HOOK_TIMEOUT", 0.000001)
             return run_hook(
                 repository=repository,
                 event="post-edit",
@@ -433,14 +433,17 @@ def run_two_project_patch(lint_sandbox: Path, run_hook: RunCommand) -> RunComman
 
 @pytest.fixture
 def _block_session_lock() -> None:
-    (locate_state_directory() / SESSION_LOCK_NAME).mkdir(parents=True)
+    (
+        SqliteSessionStateStore.locate_state_directory()
+        / SqliteSessionStateStore.LOCK_NAME
+    ).mkdir(parents=True)
 
 
 @pytest.fixture
 def _write_damaged_session_lock() -> None:
-    directory = locate_state_directory()
+    directory = SqliteSessionStateStore.locate_state_directory()
     directory.mkdir(parents=True)
-    (directory / SESSION_LOCK_NAME).write_text(
+    (directory / SqliteSessionStateStore.LOCK_NAME).write_text(
         "not a database " * 100, encoding="utf-8"
     )
 
@@ -451,7 +454,7 @@ def _block_shared_temp_lock(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     for name in ("TMPDIR", "TEMP", "TMP"):
         monkeypatch.setenv(name, str(tmp_path))
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    (tmp_path / SESSION_LOCK_NAME).mkdir()
+    (tmp_path / SqliteSessionStateStore.LOCK_NAME).mkdir()
 
 
 @pytest.fixture(

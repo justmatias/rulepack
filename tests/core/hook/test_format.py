@@ -1,16 +1,16 @@
+from rulepack.core.hook.format import (
+    MAX_ERROR_CHARS,
+    MAX_MESSAGE_CHARS,
+    POST_EDIT_CHAR_BUDGET,
+    STOP_CHAR_BUDGET,
+    FindingsFormatter,
+)
 from rulepack.core.models.hook import ProjectScan
 from rulepack.core.models.lint import (
     StepFailedError,
     StepFailedFindings,
     StepFailedReport,
     list_findings,
-)
-from rulepack.hook.format import (
-    MAX_ERROR_CHARS,
-    MAX_MESSAGE_CHARS,
-    POST_EDIT_CHAR_BUDGET,
-    STOP_CHAR_BUDGET,
-    FindingsFormatter,
 )
 
 from .conftest import PrintFindingFactory
