@@ -55,7 +55,11 @@ def run_lint(scan: RunScan, lint_sandbox: Path) -> RunScan:
     params=[
         (
             2,
-            '{"range":{"start":{"line":0,"column":0},"end":{"line":0,"column":1}}}\n',
+            (
+                '{"file":"a.py","ruleId":"no-print","severity":"warning",'
+                '"message":"msg","range":{"start":{"line":0,"column":0},'
+                '"end":{"line":0,"column":1}}}\n'
+            ),
             "ast-grep: scan interrupted",
         ),
         (

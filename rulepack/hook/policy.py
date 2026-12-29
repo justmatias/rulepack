@@ -13,7 +13,7 @@ def rank_finding_severity(finding: Finding) -> int:
 
 
 def meets_severity(finding: Finding, *, min_severity: Severity) -> bool:
-    return SEVERITY_RANK[finding.severity] <= SEVERITY_RANK[min_severity]
+    return rank_finding_severity(finding) <= SEVERITY_RANK[min_severity]
 
 
 def filter_scan_result(scan: StepResult, *, min_severity: Severity) -> StepResult:
