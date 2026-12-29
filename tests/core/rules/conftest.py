@@ -11,7 +11,6 @@ from rulepack.core.ports import PackPorts, PreparedScanner, RuleEngine
 from rulepack.core.rules import describe_rules, open_lint_scanner
 from tests.helpers.integration import (
     PROJECT_STORE,
-    write_broken_rule,
     write_source,
 )
 
@@ -166,25 +165,3 @@ def scan_project(open_scanner: OpenScanner) -> ScanProject:
         return {(finding.rule, finding.message) for finding in result.findings}
 
     return scan
-
-
-@pytest.fixture(
-    params=["broken.yml", "'ast-grep' was not found"],
-    ids=["broken-rule", "missing-ast-grep"],
-)
-def ast_grep_error(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
-@pytest.fixture
-def _cause_ast_grep_error(
-    *,
-    request: pytest.FixtureRequest,
-    ast_grep_error: str,
-    locked_consumer: Path,
-    _write_local_check_with_pack_id: None,
-) -> None:
-    if ast_grep_error == "broken.yml":
-        write_broken_rule(locked_consumer)
-    else:
-        request.getfixturevalue("_hide_ast_grep")

@@ -243,25 +243,9 @@ def _write_uncommitted_file(shared_id_repository: Path) -> None:
     (shared_id_repository / "edited.py").write_text("print(1)\n", encoding="utf-8")
 
 
-@pytest.fixture(
-    params=["broken.yml", "'ast-grep' was not found"],
-    ids=["broken-rule", "missing-ast-grep"],
-)
-def ast_grep_error(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
 @pytest.fixture
-def _cause_ast_grep_error(
-    *,
-    request: pytest.FixtureRequest,
-    ast_grep_error: str,
-    shared_id_repository: Path,
-) -> None:
-    if ast_grep_error == "broken.yml":
-        write_broken_rule(shared_id_repository)
-    else:
-        request.getfixturevalue("_hide_ast_grep")
+def repository_with_shared_id(shared_id_repository: Path) -> Path:
+    return shared_id_repository
 
 
 @pytest.fixture

@@ -151,7 +151,6 @@ SOURCE_FAULTS = {
     "_add_unlisted_check": (
         "check 'sample-warning' is in no pack; list it in a pack or in `private`"
     ),
-    "_link_rule_test_outside": "rule test escapes the source",
     "_invert_sgconfig_tests": "sample-error",
     "_invert_disabled_rule_examples": "sample-error",
 }

@@ -57,3 +57,13 @@ def test_validate_fails_on_inverted_examples_and_passes_when_fixed(
     passed = run_rulepack("packs", "validate", working_directory=source_work)
 
     assert passed.returncode == 0, passed.stderr
+
+
+@pytest.mark.usefixtures("_make_ast_grep_unlaunchable")
+def test_validate_reports_a_finding_when_ast_grep_fails_to_start(
+    lint_source_packs: Callable[[], tuple[int, dict[str, Any]]],
+) -> None:
+    code, result = lint_source_packs()
+
+    assert (code, result["ok"]) == (1, False)
+    assert "unlaunchable-ast-grep" in result["findings"][0]

@@ -241,7 +241,7 @@ def test_changed_lines_scan_keeps_every_finding_when_there_is_no_commit(
     unborn_file: Path,
     find_changed_line_locations: Callable[[], list[tuple[str, int]]],
 ) -> None:
-    assert ("target.py", 2) not in find_changed_line_locations()
+    assert find_changed_line_locations() == []
 
     unborn_file.write_text("x = 1\nprint(1)\n", encoding="utf-8")
 

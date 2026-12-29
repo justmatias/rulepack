@@ -106,6 +106,14 @@ def test_source_checks_name_the_fault_when_the_source_is_broken(
     assert source_fault in result.messages[0]
 
 
+@pytest.mark.usefixtures("_link_rule_test_outside")
+def test_source_checks_fail_when_a_rule_test_links_outside_the_source(
+    verify_source: Callable[[], StepPassed | StepFailedError],
+) -> None:
+    with pytest.raises(ConfigError, match="rule test escapes the source"):
+        verify_source()
+
+
 @pytest.mark.usefixtures("_export_check_without_tests")
 def test_source_checks_name_both_sides_when_a_check_has_no_tests(
     verify_source: Callable[[], StepPassed | StepFailedError],
