@@ -178,6 +178,11 @@ def _unset_path(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
+def _set_ast_grep_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RULEPACK_AST_GREP_TIMEOUT", "12.5")
+
+
+@pytest.fixture
 def print_path_command() -> list[str]:
     """A child process that prints the PATH it was started with."""
     return [sys.executable, "-c", "import os; print(os.environ['PATH'])"]

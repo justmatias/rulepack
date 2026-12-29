@@ -8,6 +8,7 @@ import pytest
 from tests.helpers import run_command
 
 from .helpers import (
+    ANTIGRAVITY_HOOKS,
     CoverageCase,
     HookFileCase,
     PostEditUnderStopCase,
@@ -33,6 +34,26 @@ def test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs(
     assert documented_hook_file.manual_check in result.stdout
     assert "CHECK delivery: Static checks cannot prove" in result.stdout
     assert result.stdout.endswith("0 failed, 2 to check by hand.\n")
+
+
+@pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
+def test_doctor_passes_when_antigravity_file_has_non_table_top_level_keys(
+    *,
+    run_doctor: RunDoctor,
+    git_repository: Path,
+    write_hook_file: Callable[..., None],
+) -> None:
+    write_hook_file(
+        git_repository / ".agents" / "hooks.json",
+        {"version": 1, **ANTIGRAVITY_HOOKS},
+    )
+
+    result = run_doctor()
+
+    assert result.returncode == 0, result.stdout
+    assert "FAIL" not in result.stdout
+    assert "PASS  Antigravity .agents/hooks.json PostToolUse:" in result.stdout
+    assert "PASS  Antigravity .agents/hooks.json Stop:" in result.stdout
 
 
 @pytest.mark.usefixtures(

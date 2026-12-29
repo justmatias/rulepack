@@ -1,6 +1,14 @@
 import pytest
+from pydantic import ValidationError
 
-from rulepack.hook.hook_files import chains_commands, parse_rulepack_command
+from rulepack.hook.harnesses.setup import ANTIGRAVITY_SETUP
+from rulepack.hook.hook_files import (
+    HookRegistration,
+    RulepackCommand,
+    chains_commands,
+    list_registrations,
+    parse_rulepack_command,
+)
 
 
 @pytest.mark.parametrize(
@@ -55,3 +63,30 @@ def test_parse_rulepack_command_finds_the_program_when_words_precede_rulepack(
 
     assert parsed is not None
     assert (parsed.executable, parsed.event) == (executable, event)
+
+
+def test_list_registrations_ignores_non_table_keys_when_named_set_file_has_metadata() -> (
+    None
+):
+    document: dict[str, object] = {
+        "version": 1,
+        "tags": ["lint"],
+        "rulepack": {"Stop": [{"type": "command", "command": "rulepack hook stop"}]},
+    }
+
+    registrations = list_registrations(harness=ANTIGRAVITY_SETUP, document=document)
+
+    assert registrations == [
+        HookRegistration(
+            harness_event="Stop",
+            matcher=None,
+            command="rulepack hook stop",
+            hook_set="rulepack",
+            rulepack=RulepackCommand(executable="rulepack", event="stop"),
+        )
+    ]
+
+
+def test_list_registrations_fails_when_rulepack_hook_set_is_not_a_table() -> None:
+    with pytest.raises(ValidationError):
+        list_registrations(harness=ANTIGRAVITY_SETUP, document={"rulepack": 1})

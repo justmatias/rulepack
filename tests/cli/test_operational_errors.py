@@ -8,8 +8,7 @@ from tests.helpers import run_command
 
 from .helpers import RunCommand, assert_operational_error
 
-
-@pytest.mark.parametrize(
+parametrize_inspection_commands = pytest.mark.parametrize(
     "inspection_arguments",
     [
         ("lint", "--json"),
@@ -18,6 +17,9 @@ from .helpers import RunCommand, assert_operational_error
     ],
     ids=["lint-json", "config-rules-text", "config-rules-json"],
 )
+
+
+@parametrize_inspection_commands
 @pytest.mark.usefixtures("_fail_tool_launch")
 def test_inspection_identifies_tool_when_launch_fails(
     *,
@@ -30,6 +32,19 @@ def test_inspection_identifies_tool_when_launch_fails(
 
     assert_operational_error(result, "ast-grep")
     assert str(tool_launch_error) in result.stderr
+
+
+@parametrize_inspection_commands
+@pytest.mark.usefixtures("_time_out_subprocess")
+def test_inspection_reports_the_timeout_when_ast_grep_outlives_it(
+    *,
+    inspection_arguments: tuple[str, ...],
+    lint_sandbox: Path,
+    run_rulepack: RunCommand,
+) -> None:
+    result = run_rulepack(*inspection_arguments, working_directory=lint_sandbox)
+
+    assert_operational_error(result, "ast-grep scan timed out after 300s")
 
 
 @pytest.mark.usefixtures("_fail_process_launch")

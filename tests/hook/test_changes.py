@@ -33,3 +33,17 @@ def test_remove_hooks_drops_the_hook_set_when_removal_empties_it() -> None:
 
     assert stripped == {"empty": {}, "format": {"Stop": [{"command": "fmt"}]}}
     assert list(document) == ["empty", "rulepack", "format"]
+
+
+def test_remove_hooks_preserves_metadata_when_named_set_file_has_non_table_keys() -> (
+    None
+):
+    document: dict[str, object] = {
+        "version": 1,
+        "rulepack": {"Stop": [{"type": "command", "command": "rulepack hook stop"}]},
+    }
+
+    stripped = remove_hooks(harness=ANTIGRAVITY_SETUP, document=document)
+
+    assert stripped == {"version": 1}
+    assert list(document) == ["version", "rulepack"]
