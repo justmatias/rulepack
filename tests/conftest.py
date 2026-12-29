@@ -19,7 +19,7 @@ from rulepack.adapters.engine.fake import (
     FakePreparedScanner,
     FakeRuleEngine,
 )
-from rulepack.adapters.runtime import load_settings
+from rulepack.adapters.runtime import load_settings, measure_phase
 from rulepack.adapters.storage import FilesystemCatalogStore
 from rulepack.adapters.vcs import GitSourceAdapter, GitWorkspaceAdapter
 from rulepack.core.errors import ToolNotFoundError
@@ -33,6 +33,7 @@ from rulepack.core.models.packs import LockEntry, SourceChecks
 from rulepack.core.models.rules import PackCheck
 from rulepack.core.packs import SourceLocker
 from rulepack.core.ports import (
+    LintPorts,
     PackPorts,
     RuleEngine,
     SourceCatalogStore,
@@ -392,6 +393,18 @@ def catalog_store(rule_engine: RuleEngine) -> SourceCatalogStore:
 @pytest.fixture
 def pack_ports(source_vcs: SourceVcs, catalog_store: SourceCatalogStore) -> PackPorts:
     return PackPorts(projects=PROJECT_STORE, sources=source_vcs, catalogs=catalog_store)
+
+
+@pytest.fixture
+def lint_ports(
+    *, pack_ports: PackPorts, workspace_vcs: WorkspaceVcs, rule_engine: RuleEngine
+) -> LintPorts:
+    return LintPorts(
+        packs=pack_ports,
+        vcs=workspace_vcs,
+        engine=rule_engine,
+        observe_phase=measure_phase,
+    )
 
 
 @pytest.fixture

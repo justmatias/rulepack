@@ -17,7 +17,7 @@ from rulepack.core.models.hook import (
     SettingsChange,
     SettingsPlan,
 )
-from rulepack.core.ports import PackPorts, ProjectStore, RuleEngine, WorkspaceVcs
+from rulepack.core.ports import LintPorts, ProjectStore
 from rulepack.core.shared import Severity
 from rulepack.hook import (
     diagnose_hooks,
@@ -84,15 +84,12 @@ def deliver(
     except (OSError, ValueError) as error:
         logger.warning("rulepack hook: scan incomplete: %s", error)
         return
-    container = build_container()
     result = run_hook_event(
         payload_text=payload_text,
         event=event,
         min_severity=min_severity,
         started=started,
-        workspace=container.get(WorkspaceVcs),
-        packs=container.get(PackPorts),
-        engine=container.get(RuleEngine),
+        ports=build_container().get(LintPorts),
     )
     for warning in result.warnings:
         logger.warning("%s", warning)

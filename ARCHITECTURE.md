@@ -9,7 +9,7 @@
 | Which packs a project selects and which commits supply them | [core/packs](rulepack/core/packs/) |
 | Which checks ast-grep sees after combining sources | [core/rules](rulepack/core/rules/) |
 | How ast-grep YAML and rule documents are read, and how `sgconfig.yml` is read and opened for ast-grep | [adapters/engine](rulepack/adapters/engine/) |
-| Which files to scan and whether findings fail lint | [lint](rulepack/lint/) |
+| Which files to scan and whether findings fail lint | [core/lint](rulepack/core/lint/) |
 | How to run ast-grep or decode its output | [adapters/engine](rulepack/adapters/engine/) |
 | How to validate a pack source | [core/verify](rulepack/core/verify.py) |
 | Agent feedback | [hook](rulepack/hook/) |
@@ -83,10 +83,10 @@ uv run rulepack lint --json rulepack/cli/application.py
 
 1. [The lint command](rulepack/cli/commands/lint.py) parses the flags, calls
    [resolve_config](rulepack/adapters/storage/project.py) and builds a `LintRun` with
-   [select_scan](rulepack/lint/selection/files.py), which keeps requested paths
+   [select_scan](rulepack/core/lint/selection.py), which keeps requested paths
    that exist and are not excluded. An empty selection skips the scan. Omitting
    file selection entirely requests a full scan.
-2. [run_lint_scan](rulepack/lint/scan.py) loads the selected packs and opens a
+2. [run_lint_scan](rulepack/core/lint/scan.py) loads the selected packs and opens a
    [scanner](rulepack/core/rules/planning.py), which reads the local and personal
    checks through the [RuleEngine port](rulepack/core/ports/engine.py).
    [RuleSelection.select](rulepack/core/models/rules.py) decides which of them run: a project
@@ -102,7 +102,7 @@ uv run rulepack lint --json rulepack/cli/application.py
    fails if ast-grep printed findings or exited nonzero, and the CLI writes
    ast-grep's own report. With `--json`, ast-grep streams JSON.
    The [parser](rulepack/adapters/engine/ast_grep/findings.py) returns findings or an engine
-   error. [run_findings_step](rulepack/lint/scan.py) returns a
+   error. [run_findings_step](rulepack/core/lint/scan.py) returns a
    failed step if there is an error or even one finding, regardless of severity.
 4. [report_results](rulepack/cli/report.py) logs the step's status and, with
    `--json`, writes the step under `scan` on stdout. A clean scan has `ok: true`,
@@ -110,9 +110,9 @@ uv run rulepack lint --json rulepack/cli/application.py
    The command returns 0 for success, 1 for a failed step and 2 for errors
    such as invalid configuration.
 
-Lint's [selection](rulepack/lint/selection/) subpackage owns the files a scan
+Lint's [selection](rulepack/core/lint/selection.py) module owns the files a scan
 reads, and asks [WorkspaceVcs](rulepack/core/ports/vcs.py) which files changed.
-Its [scan](rulepack/lint/scan.py) module runs ast-grep on that selection, and
+Its [scan](rulepack/core/lint/scan.py) module runs ast-grep on that selection, and
 an import contract keeps the dependency one-way.
 [Lint's models](rulepack/core/models/lint.py) hold the step results
 that the CLI and hooks read.
@@ -212,7 +212,7 @@ Test files under `tests/` use the `test_*.py` naming convention, and the
 `test-names` hook in [`.pre-commit-config.yaml`](.pre-commit-config.yaml)
 rejects `*_test.py` files outside `tests/fixtures/`. Put each rule's edge
 cases in its owning package (for
-example, verdicts in [tests/lint](tests/lint/) and pack catalog or lock checks
+example, verdicts in [tests/core/lint](tests/core/lint/) and pack catalog or lock checks
 in [tests/core/packs](tests/core/packs/)), and file format cases in
 [tests/adapters/storage](tests/adapters/storage/). Keep CLI tests in [tests/cli](tests/cli/) for
 command arguments, output, exit codes and a few end-to-end flows, and put

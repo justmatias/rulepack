@@ -1,9 +1,7 @@
 import logging
-import os
 from pathlib import Path
 from typing import assert_never
 
-from rulepack.adapters.runtime import measure_phase
 from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.models.config import CHECKS_DIR_NAME, ResolvedConfig
 from rulepack.core.models.lint import (
@@ -33,9 +31,8 @@ from rulepack.core.models.lint import (
 )
 from rulepack.core.packs import load_pack_checks
 from rulepack.core.ports import (
-    PackPorts,
+    LintPorts,
     PreparedScanner,
-    RuleEngine,
     WorkspaceVcs,
 )
 from rulepack.core.rules import open_lint_scanner
@@ -66,7 +63,7 @@ def narrow_selection(run: LintRun, applicable: set[Path] | None) -> ScanSelectio
             kept = [
                 path
                 for path in files
-                if Path(os.path.relpath(path, run.config.root)) in applicable
+                if path.relative_to(run.config.root, walk_up=True) in applicable
             ]
             if not kept:
                 return EmptySelection()
@@ -141,14 +138,16 @@ def build_scan_target(
             return FullRootTarget(excludes=("/.git", *config.values.scan.exclude))
         case ExplicitFiles(files=files) | ChangedSelection(files=files):
             return FileListTarget(
-                files=[os.path.relpath(path, config.root) for path in files]
+                files=[
+                    str(path.relative_to(config.root, walk_up=True)) for path in files
+                ]
             )
         case _ as unreachable:
             assert_never(unreachable)
 
 
 def run_scan_step(
-    *, run: LintRun, scanner: PreparedScanner | None, vcs: WorkspaceVcs
+    *, run: LintRun, scanner: PreparedScanner | None, ports: LintPorts
 ) -> LintScanResult:
     """Scan the run's selection with `scanner`; None means there are no checks."""
     selection = run.selection
@@ -159,42 +158,37 @@ def run_scan_step(
         step = StepSkipped(reason=f"no local checks in {CHECKS_DIR_NAME}/")
         return finish_without_scan(run, step=step)
     target = build_scan_target(run.config, selection=selection)
-    with measure_phase("engine"):
+    with ports.observe_phase("engine"):
         match run:
             case TextLintRun():
                 return run_text_step(run=run, scanner=scanner, target=target)
             case FindingsLintRun():
                 return run_findings_step(
-                    run=run, scanner=scanner, target=target, vcs=vcs
+                    run=run, scanner=scanner, target=target, vcs=ports.vcs
                 )
             case _ as unreachable:
                 assert_never(unreachable)
 
 
 def run_lint_scan(
-    *,
-    run: LintRun,
-    workspace: WorkspaceVcs,
-    packs: PackPorts,
-    engine: RuleEngine,
-    user_rules: Path | None = None,
+    *, run: LintRun, ports: LintPorts, user_rules: Path | None = None
 ) -> LintScanResult:
     """Open a scanner for `run`'s checks and execute its scan step."""
-    with measure_phase("packs"):
-        checks = load_pack_checks(config=run.config, ports=packs)
+    with ports.observe_phase("packs"):
+        checks = load_pack_checks(config=run.config, ports=ports.packs)
     merged = open_lint_scanner(
         config=run.config,
         checks=checks,
         user_rules=user_rules,
-        engine=engine,
-        observe_phase=measure_phase,
+        engine=ports.engine,
+        observe_phase=ports.observe_phase,
     )
     with merged as (scanner, selection):
         for check_id in sorted(selection.local_ids & selection.checks.keys()):
             logger.info("lint: the repo's check %s replaces the pack check", check_id)
         logger.info("lint: running scan")
         try:
-            return run_scan_step(run=run, scanner=scanner, vcs=workspace)
+            return run_scan_step(run=run, scanner=scanner, ports=ports)
         except ToolNotFoundError as error:
             logger.error("lint: scan: %s", error)
             step = StepFailedError(messages=[str(error)])

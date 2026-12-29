@@ -7,6 +7,7 @@ import typer
 from rulepack.adapters.runtime import measure_phase
 from rulepack.cli.output import write_output, write_to_stream
 from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
+from rulepack.core.lint import run_lint_scan, select_scan
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import (
     Finding,
@@ -19,15 +20,9 @@ from rulepack.core.models.lint import (
     find_diff_base,
     list_findings,
 )
-from rulepack.core.ports import (
-    DEFAULT_BASE_REFS,
-    PackPorts,
-    RuleEngine,
-    WorkspaceVcs,
-)
+from rulepack.core.ports import DEFAULT_BASE_REFS, LintPorts
 from rulepack.core.shared import collapse_text
 from rulepack.injections import build_container
-from rulepack.lint import run_lint_scan, select_scan
 
 Changed = Annotated[
     bool,
@@ -121,16 +116,15 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
         raise typer.BadParameter(
             "--changed-lines needs --changed", param_hint="--changed-lines"
         )
-    container = build_container()
-    packs = container.get(PackPorts)
+    ports = build_container().get(LintPorts)
+    packs = ports.packs
     with measure_phase("config"):
         config = packs.projects.resolve_config()
-    workspace = container.get(WorkspaceVcs)
     run = build_lint_run(
         config=config,
         selection=select_scan(
             config=config,
-            vcs=workspace,
+            vcs=ports.vcs,
             projects=packs.projects,
             files=files,
             changed=changed,
@@ -141,9 +135,7 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
     )
     result = run_lint_scan(
         run=run,
-        workspace=workspace,
-        packs=packs,
-        engine=container.get(RuleEngine),
+        ports=ports,
         user_rules=packs.projects.find_user_rules() if personal_rules else None,
     )
     match result:
