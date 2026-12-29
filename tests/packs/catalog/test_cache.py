@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.vcs import GitSourceAdapter
 from rulepack.config import ConfigError, resolve_config
 from rulepack.core.models.packs import SourceCatalog
+from rulepack.core.ports import SourceVcs
 from rulepack.packs import load_pack_checks
 from rulepack.packs.catalog import load_source_catalog
 
@@ -89,9 +89,10 @@ def test_load_pack_checks_reads_a_path_source_again_when_it_is_edited(
     path_consumer: Path,
     source_work: Path,
     list_catalog_entries: Callable[[], list[Path]],
+    source_vcs: SourceVcs,
 ) -> None:
     config = resolve_config(start=path_consumer)
-    before = load_pack_checks(config=config, sources=GitSourceAdapter())[
+    before = load_pack_checks(config=config, sources=source_vcs)[
         "sample-error"
     ].document.body
     rule = source_work / "lint" / "rules" / "sample-error.yml"
@@ -101,7 +102,7 @@ def test_load_pack_checks_reads_a_path_source_again_when_it_is_edited(
         encoding="utf-8",
     )
 
-    after = load_pack_checks(config=config, sources=GitSourceAdapter())[
+    after = load_pack_checks(config=config, sources=source_vcs)[
         "sample-error"
     ].document.body
     assert str(before["message"]).startswith("Sample error")

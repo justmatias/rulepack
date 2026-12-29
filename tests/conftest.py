@@ -13,11 +13,12 @@ from polyfactory.fields import PostGenerated
 from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.adapters.runtime import load_settings
-from rulepack.adapters.vcs import GitSourceAdapter
+from rulepack.adapters.vcs import GitSourceAdapter, GitWorkspaceAdapter
 from rulepack.config import resolve_config
 from rulepack.core.models.lint import Finding
 from rulepack.core.models.packs import LockEntry
 from rulepack.core.models.rules import PackCheck
+from rulepack.core.ports import SourceVcs, WorkspaceVcs
 from rulepack.engine import ToolNotFoundError
 from rulepack.packs import SourceLocker
 from rulepack.packs.catalog import discovery
@@ -351,10 +352,18 @@ def consumer(tmp_path: Path, source_url: str) -> Path:
 
 
 @pytest.fixture
-def locked_consumer(consumer: Path) -> Path:
-    SourceLocker(
-        config=resolve_config(start=consumer), sources=GitSourceAdapter()
-    ).lock()
+def workspace_vcs() -> WorkspaceVcs:
+    return GitWorkspaceAdapter()
+
+
+@pytest.fixture
+def source_vcs() -> SourceVcs:
+    return GitSourceAdapter()
+
+
+@pytest.fixture
+def locked_consumer(consumer: Path, source_vcs: SourceVcs) -> Path:
+    SourceLocker(config=resolve_config(start=consumer), sources=source_vcs).lock()
     return consumer
 
 

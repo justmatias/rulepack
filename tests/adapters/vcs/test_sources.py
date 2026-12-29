@@ -9,6 +9,7 @@ import pytest
 
 from rulepack.adapters.vcs import GitSourceAdapter
 from rulepack.config import ConfigError
+from rulepack.core.ports import SourceVcs
 from rulepack.core.shared import apply_deadline
 from tests.helpers import read_head_commit, run_git
 
@@ -157,6 +158,7 @@ def test_fetch_commit_times_out_when_archive_stalls(
     source_url: str,
     source_work: Path,
     install_stalled_git: Callable[[], list[float]],
+    source_vcs: SourceVcs,
 ) -> None:
     GitSourceAdapter.fetch_clone(source_url)
     commit = read_head_commit(source_work)
@@ -165,7 +167,7 @@ def test_fetch_commit_times_out_when_archive_stalls(
     timeouts = install_stalled_git()
 
     with pytest.raises(ConfigError, match="timed out") as error_info:
-        GitSourceAdapter().fetch_commit(source_url, commit)
+        source_vcs.fetch_commit(source_url, commit)
 
     message = str(error_info.value)
     assert message.startswith("git archive ")
@@ -175,13 +177,13 @@ def test_fetch_commit_times_out_when_archive_stalls(
 
 
 def test_fetch_commit_fails_and_caches_nothing_when_a_symlink_escapes(
-    source_url: str, escaping_symlink_commit: str
+    *, source_url: str, escaping_symlink_commit: str, source_vcs: SourceVcs
 ) -> None:
     source_cache = GitSourceAdapter.locate_cache_directory(source_url)
     assert not source_cache.exists()
 
     with pytest.raises(ConfigError) as error_info:
-        GitSourceAdapter().fetch_commit(source_url, escaping_symlink_commit)
+        source_vcs.fetch_commit(source_url, escaping_symlink_commit)
 
     message = str(error_info.value)
     assert source_url in message
@@ -256,18 +258,18 @@ def test_run_git_hides_credentials_when_git_launch_fails(credential_url: str) ->
 
 @pytest.mark.usefixtures("_clone_for_credential_url")
 def test_fetch_commit_hides_credentials_when_extraction_fails(
-    credential_url: str, escaping_symlink_commit: str
+    *, credential_url: str, escaping_symlink_commit: str, source_vcs: SourceVcs
 ) -> None:
     with pytest.raises(ConfigError, match="cannot extract") as error_info:
-        GitSourceAdapter().fetch_commit(credential_url, escaping_symlink_commit)
+        source_vcs.fetch_commit(credential_url, escaping_symlink_commit)
 
     assert "TOKEN" not in str(error_info.value)
 
 
 def test_read_refs_refreshes_the_source_once_when_the_adapter_is_reused(
-    source_url: str, source_work: Path
+    *, source_url: str, source_work: Path, source_vcs: SourceVcs
 ) -> None:
-    adapter = GitSourceAdapter()
+    adapter = source_vcs
     before = adapter.read_refs(source_url)
     run_git(source_work, "push", "--quiet", "origin", "HEAD:refs/heads/later")
 

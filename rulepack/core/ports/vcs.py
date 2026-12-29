@@ -26,6 +26,10 @@ class WorkspaceVcs(Protocol):
         compare against HEAD (or include staged files before the first commit).
         An explicit base must resolve. With `uncommitted`, no base ref is
         compared: only uncommitted changes and untracked files are listed.
+
+        Raises `LintError` when version control fails, including an explicit
+        base that does not resolve, and `DeadlineExceededError` when it times
+        out.
         """
         ...
 

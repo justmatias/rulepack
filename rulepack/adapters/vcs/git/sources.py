@@ -57,26 +57,24 @@ class GitSourceAdapter(SourceVcs):
         return self._refs[url]
 
     def pin(self, source: GitSource) -> LockEntry:
-        commit = GitSourceAdapter.read_commit_id(
-            self._refresh_clone(source.git), source.ref
-        )
+        commit = self.read_commit_id(self._refresh_clone(source.git), source.ref)
         return LockEntry(git=source.git, ref=source.ref, commit=commit)
 
     def fetch_commit(self, url: str, commit: CommitHash) -> Path:
         """The commit's files in the cache, extracted through a temporary folder."""
-        final = GitSourceAdapter.locate_cache_directory(url) / commit
+        final = self.locate_cache_directory(url) / commit
         if final.is_dir():
             return final
         clone = final.parent / "clone.git"
         try:
-            resolved = GitSourceAdapter.read_commit_id(clone, commit)
+            resolved = self.read_commit_id(clone, commit)
         except (ConfigError, OSError):
             clone = self._refresh_clone(url)
-            resolved = GitSourceAdapter.read_commit_id(clone, commit)
+            resolved = self.read_commit_id(clone, commit)
         if resolved != commit:
             raise ConfigError(f"locked object {commit} does not name its own commit")
         settings = load_settings()
-        archive = GitSourceAdapter.run_git(
+        archive = self.run_git(
             "archive",
             "--format=tar",
             commit,
@@ -98,7 +96,7 @@ class GitSourceAdapter(SourceVcs):
 
     def _refresh_clone(self, url: str) -> Path:
         if url not in self._clones:
-            self._clones[url] = GitSourceAdapter.fetch_clone(url)
+            self._clones[url] = self.fetch_clone(url)
         return self._clones[url]
 
     @staticmethod
@@ -138,16 +136,16 @@ class GitSourceAdapter(SourceVcs):
             raise ConfigError(redact_credentials(message))
         return completed.stdout
 
-    @staticmethod
-    def fetch_clone(url: str) -> Path:
+    @classmethod
+    def fetch_clone(cls, url: str) -> Path:
         """A blob-less bare clone of the source with every branch and tag, up to date."""
         settings = load_settings()
-        clone = GitSourceAdapter.locate_cache_directory(url) / "clone.git"
+        clone = cls.locate_cache_directory(url) / "clone.git"
         if not clone.is_dir():
             clone.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(dir=clone.parent, prefix="clone-") as name:
                 pending = Path(name)
-                GitSourceAdapter.run_git(
+                cls.run_git(
                     "clone",
                     "--quiet",
                     "--bare",
@@ -160,7 +158,7 @@ class GitSourceAdapter(SourceVcs):
                 )
                 move_into_place(pending, clone)
             return clone
-        GitSourceAdapter.run_git(
+        cls.run_git(
             "fetch", "--quiet", "--prune", "--filter=blob:none", "origin",
             "+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*",
             cwd=clone,
@@ -169,10 +167,10 @@ class GitSourceAdapter(SourceVcs):
         )  # fmt: skip
         return clone
 
-    @staticmethod
-    def read_commit_id(clone: Path, ref: str) -> str:
+    @classmethod
+    def read_commit_id(cls, clone: Path, ref: str) -> str:
         return (
-            GitSourceAdapter
+            cls
             .run_git(
                 "rev-parse",
                 "--verify",
@@ -184,12 +182,12 @@ class GitSourceAdapter(SourceVcs):
             .strip()
         )
 
-    @staticmethod
+    @classmethod
     def _list_ref_names(
-        clone: Path, namespace: Literal["refs/heads", "refs/tags"]
+        cls, clone: Path, namespace: Literal["refs/heads", "refs/tags"]
     ) -> set[str]:
         """The short names of the refs in `namespace`."""
-        listing = GitSourceAdapter.run_git(
+        listing = cls.run_git(
             "for-each-ref", "--format=%(refname)", namespace, cwd=clone
         )
         return {
