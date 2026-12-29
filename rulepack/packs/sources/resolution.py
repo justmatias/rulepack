@@ -9,7 +9,7 @@ from rulepack.packs.catalog import (
     load_cached_source_catalog,
     read_manifest,
 )
-from rulepack.utils import StrictModel
+from rulepack.utils import StrictModel, redact_credentials
 
 from .fetch import fetch_commit
 from .lock import Lock
@@ -91,7 +91,7 @@ def describe_source(*, name: str, source: PackSource, lock: Lock) -> SourceDescr
         case GitSource():
             resolved = resolve_git_source(name=name, source=source, lock=lock)
             return GitSourceDescription(
-                git=source.git,
+                git=redact_credentials(source.git),
                 ref=source.ref,
                 commit=resolved.commit,
                 packs=list_pack_check_ids(resolved.root),

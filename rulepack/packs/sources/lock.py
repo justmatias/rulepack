@@ -6,7 +6,7 @@ from pydantic import Field
 
 from rulepack.config import ConfigError, GitSource, read_toml_model
 from rulepack.packs.catalog import CommitHash
-from rulepack.utils import StrictModel, write_text_atomically
+from rulepack.utils import StrictModel, redact_credentials, write_text_atomically
 
 LOCK_HEADER = "# Written by `rulepack packs lock`. Commit this file.\n\n"
 LOCK_COMMAND = "run `rulepack packs lock`"
@@ -39,7 +39,7 @@ class Lock(StrictModel):
         if not entry.matches(source):
             raise ConfigError(
                 f"source {name!r} changed since it was locked "
-                f"({entry.git}@{entry.ref}); {LOCK_COMMAND}"
+                f"({redact_credentials(entry.git)}@{entry.ref}); {LOCK_COMMAND}"
             )
         return entry
 

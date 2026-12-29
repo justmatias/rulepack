@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.58.14 (2026-12-29)
+
+### Bug Fixes
+
+- **packs**: Redact credentials from git source URLs
+  ([#852](https://github.com/justmatias/rulepack/pull/852),
+  [`1365256`](https://github.com/justmatias/rulepack/commit/13652568d53b20b686e8f9110f8b664c835170d8))
+
+
 ## v0.58.13 (2026-12-29)
 
 ### Bug Fixes

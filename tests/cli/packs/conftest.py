@@ -7,6 +7,8 @@ from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
+from rulepack.config import resolve_config
+from rulepack.packs import SourceLocker
 from tests.cli.helpers import RunCommand
 from tests.helpers import publish_source, read_head_commit, run_git, write_source
 from tests.packs import UnbuildablePack
@@ -377,3 +379,20 @@ def _trace_git_after_advancing_aliases(
 ) -> None:
     git_trace.write_text("", encoding="utf-8")
     monkeypatch.setenv("GIT_TRACE", str(git_trace))
+
+
+@pytest.fixture
+def credential_consumer(
+    *, consumer: Path, source_url: str, monkeypatch: pytest.MonkeyPatch
+) -> Path:
+    """A consumer locked to a URL with credentials, which git reads locally."""
+    url = "https://user:TOKEN@example.invalid/repo.git"
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", f"url.{source_url}.insteadOf")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", url)
+    config = consumer / ".rulepack.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8").replace(source_url, url), encoding="utf-8"
+    )
+    SourceLocker(config=resolve_config(start=consumer)).lock()
+    return consumer

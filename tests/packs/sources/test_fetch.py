@@ -221,3 +221,42 @@ def test_run_git_timeout_interrupts_stub_when_child_holds_output_handles(
 
     assert child_ready.is_file()
     assert not stalled_git_scripts.stub_finished.exists()
+
+
+@pytest.mark.usefixtures("_fail_git_naming_the_url")
+def test_fetch_clone_hides_credentials_when_git_exits_with_an_error(
+    credential_url: str,
+) -> None:
+    with pytest.raises(ConfigError, match="unable to access") as error_info:
+        fetch.fetch_clone(credential_url)
+
+    assert "TOKEN" not in str(error_info.value)
+
+
+def test_fetch_clone_hides_credentials_when_git_times_out(
+    credential_url: str, install_stalled_git: Callable[[], list[float]]
+) -> None:
+    install_stalled_git()
+
+    with pytest.raises(ConfigError, match="timed out") as error_info:
+        fetch.fetch_clone(credential_url)
+
+    assert "TOKEN" not in str(error_info.value)
+
+
+@pytest.mark.usefixtures("_fail_process_launch")
+def test_run_git_hides_credentials_when_git_launch_fails(credential_url: str) -> None:
+    with pytest.raises(ConfigError, match="failed to run git") as error_info:
+        fetch.run_git("ls-remote", credential_url, source=credential_url)
+
+    assert "TOKEN" not in str(error_info.value)
+
+
+@pytest.mark.usefixtures("_clone_for_credential_url")
+def test_fetch_commit_hides_credentials_when_extraction_fails(
+    credential_url: str, escaping_symlink_commit: str
+) -> None:
+    with pytest.raises(ConfigError, match="cannot extract") as error_info:
+        fetch.fetch_commit(credential_url, escaping_symlink_commit)
+
+    assert "TOKEN" not in str(error_info.value)

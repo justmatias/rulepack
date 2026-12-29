@@ -15,7 +15,7 @@ from .io import (
 from .models import StrictModel
 from .paths import format_relative_posix, normalize_file_key
 from .settings import SettingsError, load_settings
-from .text import collapse_text, truncate_text
+from .text import collapse_text, redact_credentials, truncate_text
 from .timing import TIMING_PREFIX, measure_phase
 from .validation import describe_validation_error
 
@@ -39,6 +39,7 @@ __all__ = [
     "normalize_file_key",
     "prune_oldest_files",
     "read_environment",
+    "redact_credentials",
     "run_git_process",
     "truncate_text",
     "write_text_atomically",
