@@ -171,8 +171,7 @@ def plan_install(
         harness=harness, hook_files=chosen, project=project, home=home
     )
     missing = [event for event, found in places.items() if not found]
-    target = chosen[0]
-    location = format_hook_location(path=target.path, project=project, home=home)
+    location = format_hook_location(path=chosen[0].path, project=project, home=home)
     present = [
         f"`rulepack hook {event}` is already registered in "
         + join_places(found)
@@ -198,14 +197,18 @@ def plan_install(
             error="\n".join(errors),
             manual_entry=manual_entry,
         )
+    readable = [hook_file for hook_file in chosen if isinstance(hook_file, HookFile)]
     return SettingsPlan(
         locations=[location],
         changes=[
             plan_addition(
-                harness=harness, hook_file=target, location=location, events=missing
+                harness=harness,
+                hook_file=readable[0],
+                location=location,
+                events=missing,
             )
         ]
-        if missing and isinstance(target, HookFile)
+        if missing
         else [],
         notes=present,
         warnings=warnings,

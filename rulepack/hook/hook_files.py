@@ -30,7 +30,7 @@ class FlatHandler(HookHandler):
     matcher: str | None = Field(description="Tool matcher, None to match every tool.")
 
     def list_commands(self) -> list[str]:
-        return [self.shell_command] if self.shell_command else []
+        return [command] if (command := self.shell_command) else []
 
 
 class MatcherGroup(BaseModel):
@@ -193,8 +193,8 @@ def list_registrations(
         )
         for key, table in select_tables(harness=harness, document=document).items()
         for event, entries in EVENT_TABLE.validate_python(table).items()
-        for entry in entries
-        for command in entry.to_hook_entry().list_commands()
+        for entry in (parsed.to_hook_entry() for parsed in entries)
+        for command in entry.list_commands()
         if (rulepack := parse_rulepack_command(command))
     ]
 
