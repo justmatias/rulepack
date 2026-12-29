@@ -14,9 +14,11 @@ from rulepack.config import (
 )
 from rulepack.errors import OPERATIONAL_ERRORS
 from rulepack.lint import (
+    LintError,
     LintRun,
     ScanSelection,
     StepResult,
+    read_changed_lines,
     run_lint_scan,
     select_files,
     select_scan,
@@ -30,7 +32,6 @@ from rulepack.utils import (
     normalize_file_key,
 )
 
-from .attribution import omit_preexisting_findings
 from .events import HookEvent, HookResult
 from .format import (
     POST_EDIT_CHAR_BUDGET,
@@ -141,11 +142,16 @@ class HookRunner(StrictModel):
             }
             can_process_scan = not scan.skipped and not scan.has_engine_error()
             if can_process_scan and scan.findings:
-                scan = omit_preexisting_findings(
-                    scan=scan,
-                    root=config.root,
-                    files=scan.list_finding_files(root=config.root),
-                )
+                # Keep the findings on uncommitted changes, or all when Git can't say.
+                try:
+                    changed = read_changed_lines(
+                        root=config.root,
+                        files=scan.list_finding_files(root=config.root),
+                    )
+                except (LintError, subprocess.TimeoutExpired):
+                    pass
+                else:
+                    scan = changed.keep_touched(scan, root=config.root)
         if not can_process_scan or not session.strip():
             return ProjectScan(project=project, scan=scan)
         return ProjectScan(
@@ -208,13 +214,12 @@ def run_hook_event(
     scans: list[ProjectScan] = []
     try:
         harness = select_harness(payload_text, event)
-        payload = harness.normalize()
     except HOOK_ERRORS as error:
         return HookResult(warnings=[f"rulepack hook: scan incomplete: {error}"])
     try:
         scans.extend(
             item
-            for item in runner.scan(payload)
+            for item in runner.scan(harness.request)
             if harness.report_errors or not item.scan.has_engine_error()
         )
     except subprocess.TimeoutExpired:

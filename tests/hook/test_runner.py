@@ -50,6 +50,24 @@ def test_post_edit_reports_nothing_when_no_rule_applies_to_the_edited_file(
     assert not post_edit_runner.report(list(post_edit_runner.scan(request)))
 
 
+@pytest.mark.usefixtures(
+    "_commit_violating_target", "_fail_changed_lines", "_remove_hook_timeout"
+)
+def test_post_edit_keeps_every_finding_when_git_cannot_answer(
+    *, lint_sandbox: Path, violating_target: Path, post_edit_runner: HookRunner
+) -> None:
+    request = HookInput(
+        directory=lint_sandbox,
+        paths=[violating_target],
+        session_id="",
+        continuation=False,
+    )
+
+    report = post_edit_runner.report(list(post_edit_runner.scan(request)))
+
+    assert any("sample-error" in line for line in report)
+
+
 @pytest.mark.usefixtures("_spy_on_subprocess", "_freeze_deadline_clock")
 def test_post_edit_caps_attribution_when_an_edited_file_has_a_finding(
     *, lint_sandbox: Path, frozen_hook_runner: HookRunner, subprocess_spy: Mock

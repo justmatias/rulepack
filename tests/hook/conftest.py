@@ -1,8 +1,10 @@
 import json
 import math
+import subprocess
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
+from unittest.mock import DEFAULT, Mock
 
 import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
@@ -108,10 +110,31 @@ def excess_session_findings(finding_factory: type[FindingFactory]) -> list[Findi
     ]
 
 
-@pytest.fixture(params=[math.inf, 0], ids=["git-fails", "timeout"])
-def git_failure_deadline(request: pytest.FixtureRequest) -> float:
-    """A deadline that lets Git fail on its own, or one that has already passed."""
-    return float(request.param)
+@pytest.fixture
+def _commit_violating_target(
+    *,
+    _write_violating_target: None,
+    lint_sandbox: Path,
+    commit: Callable[..., None],
+) -> None:
+    """A violation that a working Git would report as pre-existing."""
+    commit(lint_sandbox)
+
+
+@pytest.fixture(params=[False, True], ids=["git-fails", "timeout"])
+def _fail_changed_lines(
+    *, request: pytest.FixtureRequest, _spy_on_subprocess: None, subprocess_spy: Mock
+) -> None:
+    """Fail or time out the changed-lines diff and leave other commands alone."""
+
+    def fail_diff(command: list[str], **_kwargs: object) -> object:
+        if "-U0" not in command:
+            return DEFAULT
+        if request.param:
+            raise subprocess.TimeoutExpired(command, 0)
+        return subprocess.CompletedProcess(command, 128, stdout=b"", stderr=b"fatal")
+
+    subprocess_spy.side_effect = fail_diff
 
 
 @pytest.fixture

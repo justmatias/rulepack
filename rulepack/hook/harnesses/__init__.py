@@ -1,6 +1,5 @@
-from .harness import Harness, HookInput
+from .harness import Harness, HookInput, select_harness
 from .payload import HookPayload
-from .selection import select_harness
 from .setup import HARNESS_SETUPS, HarnessSetup
 
 __all__ = [
