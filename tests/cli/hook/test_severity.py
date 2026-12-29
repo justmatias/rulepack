@@ -3,8 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.lint import StepResult
-from tests.cli.helpers import RunCommand, RunScan
+from tests.cli.helpers import RunCommand, RunScan, parse_findings
 from tests.helpers import init_git_repository, write_user_rule
 
 from .helpers import QUIET, ThresholdCase, format_hook_finding, read_stderr_report
@@ -168,7 +167,7 @@ def test_hook_reports_the_lint_json_findings_when_the_file_is_new(
         tool_input={"file_path": "target.py"},
     )
     _, report = scan(lint_sandbox, "--personal-rules", "target.py")
-    findings = StepResult.model_validate(report["scan"]).findings
+    findings = parse_findings(report["scan"])
 
     expected = sorted(
         format_hook_finding(finding)
@@ -192,8 +191,8 @@ def test_hook_reports_the_changed_lines_findings_when_the_file_already_had_one(
         tool_input={"file_path": "target.py"},
     )
     _, report = scan(lint_sandbox, *changed, "--changed-lines")
-    whole_file_findings = StepResult.model_validate(whole_file["scan"]).findings
-    changed_findings = StepResult.model_validate(report["scan"]).findings
+    whole_file_findings = parse_findings(whole_file["scan"])
+    changed_findings = parse_findings(report["scan"])
 
     assert [finding.line for finding in whole_file_findings] == [3, 8]
     assert [finding.line for finding in changed_findings] == [8]

@@ -5,7 +5,7 @@ import pytest
 
 from rulepack import sgconfig
 from rulepack.config import resolve_config
-from rulepack.lint import LintError
+from rulepack.lint import LintError, StepPassed
 from rulepack.packs.catalog import building
 from rulepack.verify import check_source_packs, run_local_rule_tests
 
@@ -31,5 +31,5 @@ def test_source_lint_reads_a_rule_test_once_when_two_test_folders_reach_it(
     ) as read:
         result = check_source_packs(source_work)
 
-    assert result.messages == []
+    assert result == StepPassed()
     assert [call.args[0] for call in read.call_args_list].count(nested.resolve()) == 1

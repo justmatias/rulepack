@@ -7,7 +7,6 @@ from pathlib import Path
 from pydantic import Field
 
 from rulepack.engine import Finding
-from rulepack.lint.models import StepResult
 from rulepack.utils import StrictModel, batch_paths_for_argv, normalize_file_key
 
 from .git import read_git_output
@@ -37,12 +36,9 @@ class ChangedLines(StrictModel):
             for range_start, range_end in self.ranges.get(path, [])
         )
 
-    def keep_touched[Scan: StepResult](self, scan: Scan, *, root: Path) -> Scan:
-        """Return the scan without the findings that no change touches."""
-        findings = [
-            finding for finding in scan.findings if self.touches(finding, root=root)
-        ]
-        return scan.model_copy(update={"ok": not findings, "findings": findings})
+    def keep_touched(self, findings: list[Finding], *, root: Path) -> list[Finding]:
+        """Return the findings that a change touches."""
+        return [finding for finding in findings if self.touches(finding, root=root)]
 
 
 def read_changed_lines(

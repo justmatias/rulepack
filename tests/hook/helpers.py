@@ -7,7 +7,7 @@ from rulepack.hook.format import (
     FindingsReport,
     ProjectScan,
 )
-from rulepack.lint import StepResult
+from rulepack.lint import StepFailedError, judge_findings
 
 RETRIEVAL_COMMAND = "rulepack lint --json"
 
@@ -19,11 +19,13 @@ def render_findings(
     budget: int = STOP_CHAR_BUDGET,
     command: str = RETRIEVAL_COMMAND,
 ) -> FindingsReport:
-    scan = StepResult(ok=False, findings=findings or [], messages=messages or [])
+    scans = [ProjectScan(scan=judge_findings(findings or []))]
+    if messages:
+        scans.append(ProjectScan(scan=StepFailedError(messages=messages)))
     return FindingsFormatter(
         char_budget=budget,
         retrieval_command=command,
-    ).format([ProjectScan(scan=scan)])
+    ).format(scans)
 
 
 class LayoutCase(BaseModel):

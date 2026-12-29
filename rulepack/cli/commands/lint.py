@@ -11,6 +11,7 @@ from rulepack.engine import Finding
 from rulepack.lint import (
     DEFAULT_BASE_REFS,
     LintRun,
+    list_findings,
     run_lint_scan,
     select_scan,
 )
@@ -108,9 +109,8 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
         write_to_stream(sys.stderr, result.report.stderr)
     if changed_lines_only and not json_output:
         log_step_messages(result.step)
-        write_findings(result.step.findings)
-    report_results(
+        write_findings(list_findings(result.step))
+    if not report_results(
         command="lint", results={"scan": result.step}, json_output=json_output
-    )
-    if not result.step.ok:
+    ):
         raise typer.Exit(1)

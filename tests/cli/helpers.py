@@ -3,6 +3,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from pydantic import TypeAdapter
+
+from rulepack.cli.report import StepReport
+from rulepack.engine import Finding
+
 type RunCommand = Callable[..., subprocess.CompletedProcess[str]]
 type RunScan = Callable[..., tuple[int, dict[str, Any]]]
 
@@ -12,6 +17,12 @@ def write_broken_rule(repository: Path) -> None:
     (repository / "lint" / "rules" / "broken.yml").write_text(
         "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
     )
+
+
+def parse_findings(step: object) -> list[Finding]:
+    """The findings of a step's `--json` form that lists no diagnostics."""
+    report = StepReport.model_validate(step)
+    return TypeAdapter(list[Finding]).validate_python(report.findings)
 
 
 def assert_operational_error(

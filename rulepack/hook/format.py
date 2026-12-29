@@ -1,11 +1,20 @@
 from collections import defaultdict
 from collections.abc import Iterable
 from pathlib import Path
+from typing import assert_never
 
 from pydantic import Field
 
 from rulepack.engine import Finding
-from rulepack.lint import StepResult
+from rulepack.lint import (
+    StepFailedError,
+    StepFailedFindings,
+    StepFailedReport,
+    StepPassed,
+    StepResult,
+    StepSkipped,
+    list_findings,
+)
 from rulepack.utils import StrictModel, collapse_text, truncate_text
 
 from .policy import rank_finding_severity
@@ -67,12 +76,23 @@ def build_group_key(finding: Finding) -> tuple[str, str]:
     return finding.rule, collapse_text(finding.message)
 
 
-def collect_error_entries(failed_scans: list[ProjectScan]) -> list[ReportEntry]:
+def list_error_messages(scan: StepResult) -> list[str]:
+    """What a failed scan says besides its findings."""
+    match scan:
+        case StepFailedError(messages=messages):
+            return messages
+        case StepFailedReport():
+            return ["scan failed"]
+        case StepPassed() | StepSkipped() | StepFailedFindings():
+            return []
+        case _ as unreachable:
+            assert_never(unreachable)
+
+
+def collect_error_entries(scans: list[ProjectScan]) -> list[ReportEntry]:
     entries: list[ReportEntry] = []
-    for entry in sorted(failed_scans, key=lambda item: item.project):
-        raw_messages = entry.scan.messages or (
-            [] if entry.scan.findings else ["scan failed"]
-        )
+    for entry in sorted(scans, key=lambda item: item.project):
+        raw_messages = list_error_messages(entry.scan)
         normalized = sorted({
             collapse_text(message) or "scan failed" for message in raw_messages
         })
@@ -114,15 +134,15 @@ def rank_finding(pair: tuple[str, Finding]) -> tuple[int, str, str, int, int, st
     )
 
 
-def collect_finding_entries(failed_scans: list[ProjectScan]) -> list[ReportEntry]:
+def collect_finding_entries(scans: list[ProjectScan]) -> list[ReportEntry]:
     """One entry per finding, by severity, then path and line.
 
     Only the first finding of each rule and message carries the message.
     """
     findings = [
         (entry.project, finding)
-        for entry in failed_scans
-        for finding in entry.scan.findings
+        for entry in scans
+        for finding in list_findings(entry.scan)
     ]
     explained: set[tuple[str, str]] = set()
     entries: list[ReportEntry] = []
@@ -143,13 +163,8 @@ class FindingsFormatter(StrictModel):
 
     def format(self, scans: Iterable[ProjectScan]) -> FindingsReport:
         """One line per engine error and finding, bounded to `self.char_budget`."""
-        failed_scans = [entry for entry in scans if not entry.scan.ok]
-        if not failed_scans:
-            return FindingsReport()
-        entries = [
-            *collect_error_entries(failed_scans),
-            *collect_finding_entries(failed_scans),
-        ]
+        scans = list(scans)
+        entries = [*collect_error_entries(scans), *collect_finding_entries(scans)]
         lines = [entry.text for entry in entries]
         truncated = any(entry.truncated for entry in entries)
         if not truncated and len("\n".join(lines)) <= self.char_budget:

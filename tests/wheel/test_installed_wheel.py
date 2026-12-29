@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter
 
-from rulepack.lint import StepResult
+from rulepack.cli.report import StepReport
 from tests.helpers import run_command
 
 pytestmark = [
@@ -34,8 +34,8 @@ def test_consumer_project_works_when_cli_is_installed_from_wheel(
         [installed_wheel_executable, "lint", "--json"], initialized_consumer
     )
     assert completed.returncode == 0, completed.stderr
-    report = TypeAdapter(dict[str, StepResult]).validate_json(completed.stdout)
-    assert report["scan"] == StepResult(ok=True)
+    report = TypeAdapter(dict[str, StepReport]).validate_json(completed.stdout)
+    assert report["scan"] == StepReport(ok=True)
 
 
 def test_config_lists_sample_rule_when_called_from_installed_wheel(

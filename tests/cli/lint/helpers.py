@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Any
 
-from rulepack.lint import StepResult
+from tests.cli.helpers import parse_findings
 
 SAMPLE_WARNING_FIELDS = {
     "file": "target.py",
@@ -26,5 +26,5 @@ def write_target_files(sandbox: Path, *names: str) -> list[str]:
 
 
 def list_locations(report: dict[str, Any]) -> list[tuple[str, int]]:
-    scan = StepResult.model_validate(report["scan"])
-    return sorted((finding.file, finding.line) for finding in scan.findings)
+    findings = parse_findings(report["scan"])
+    return sorted((finding.file, finding.line) for finding in findings)

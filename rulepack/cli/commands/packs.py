@@ -7,7 +7,7 @@ from rulepack.cli.output import write_json_output, write_output
 from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
 from rulepack.config import resolve_config
 from rulepack.errors import OPERATIONAL_ERRORS
-from rulepack.lint import StepResult
+from rulepack.lint import StepFailedError
 from rulepack.packs import (
     Lock,
     SourceDescription,
@@ -93,14 +93,13 @@ def validate(*, json_output: StepJsonOutput = False) -> None:
     try:
         result = check_source_packs(config.root)
     except OPERATIONAL_ERRORS as error:
-        result = StepResult(ok=False, messages=[str(error)])
+        result = StepFailedError(messages=[str(error)])
     log_step_messages(result)
-    report_results(
+    if not report_results(
         command="packs validate",
         results={"packs": result},
         json_output=json_output,
-    )
-    if not result.ok:
+    ):
         raise typer.Exit(1)
 
 

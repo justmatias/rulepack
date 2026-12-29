@@ -1,9 +1,10 @@
 from collections.abc import Iterable
 from pathlib import Path
+from typing import assert_never
 
 from rulepack.config import PackReference, ResolvedConfig
 from rulepack.engine import EngineError, run_rule_tests
-from rulepack.lint import LintError, StepResult
+from rulepack.lint import LintError, StepFailedError, StepPassed, StepSkipped
 from rulepack.packs import ALL_PACKS, SourceCatalog
 from rulepack.sgconfig import ChecksRoot, RuleTestDocument, list_rule_yaml
 
@@ -12,22 +13,26 @@ __all__ = ["check_source_packs", "run_local_rule_tests"]
 EXAMPLE_SIDES = ("valid", "invalid")
 
 
-def run_checks_rule_tests(*, checks_root: ChecksRoot | None, root: Path) -> StepResult:
+def run_checks_rule_tests(
+    *, checks_root: ChecksRoot | None, root: Path
+) -> StepPassed | StepSkipped | StepFailedError:
     """Run ast-grep rule tests for `checks_root`."""
     # A missing configured `testDir` still runs so ast-grep reports the error.
     if checks_root is None or not any(
         not directory.is_dir() or list_rule_yaml(directory)
         for directory in checks_root.sgconfig.list_test_directories()
     ):
-        return StepResult(ok=True, skipped="no local rule tests found")
+        return StepSkipped(reason="no local rule tests found")
     with checks_root.open_config() as sgconfig_path:
         outcome = run_rule_tests(sgconfig=sgconfig_path, root=root)
     if isinstance(outcome, EngineError):
         raise LintError("\n".join(outcome.messages))
-    return StepResult(ok=not outcome, messages=outcome)
+    return StepFailedError(messages=outcome) if outcome else StepPassed()
 
 
-def run_local_rule_tests(config: ResolvedConfig) -> StepResult:
+def run_local_rule_tests(
+    config: ResolvedConfig,
+) -> StepPassed | StepSkipped | StepFailedError:
     """Run only the project's local rule tests, never falling back to dependencies."""
     return run_checks_rule_tests(
         checks_root=ChecksRoot.load(checks_dir=config.checks_dir),
@@ -53,7 +58,7 @@ def find_missing_examples(
     ]
 
 
-def check_source_packs(root: Path) -> StepResult:
+def check_source_packs(root: Path) -> StepPassed | StepFailedError:
     """Load the repo's own packs.toml the way a consumer would, and report problems."""
     catalog = SourceCatalog.load(root)
     built = catalog.build_packs(
@@ -74,8 +79,15 @@ def check_source_packs(root: Path) -> StepResult:
             cases=catalog.read_rule_test_documents(), exported=exported
         ),
     ]
-    if not errors:
-        errors = run_checks_rule_tests(
-            checks_root=catalog.discovered.checks_root, root=root
-        ).messages
-    return StepResult(ok=not errors, messages=errors)
+    if errors:
+        return StepFailedError(messages=errors)
+    tested = run_checks_rule_tests(
+        checks_root=catalog.discovered.checks_root, root=root
+    )
+    match tested:
+        case StepFailedError():
+            return tested
+        case StepPassed() | StepSkipped():
+            return StepPassed()
+        case _ as unreachable:
+            assert_never(unreachable)

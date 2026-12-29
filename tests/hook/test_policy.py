@@ -2,7 +2,14 @@ import pytest
 
 from rulepack.config import Severity
 from rulepack.hook.policy import filter_scan_result
-from rulepack.lint import StepResult
+from rulepack.lint import (
+    StepFailedError,
+    StepFailedFindings,
+    StepFailedReport,
+    StepPassed,
+    StepResult,
+    StepSkipped,
+)
 from tests.conftest import FindingFactory
 
 
@@ -19,40 +26,31 @@ def test_filter_keeps_findings_at_or_above_the_threshold_when_severities_are_mix
         finding_factory.build(severity=value)
         for value in ("error", "warning", "info", "hint")
     ]
-    scan = StepResult(ok=False, findings=findings)
+    scan = StepFailedFindings(findings=findings)
 
     result = filter_scan_result(scan, min_severity=threshold)
 
-    assert result == StepResult(ok=False, findings=findings[:visible])
+    assert result == StepFailedFindings(findings=findings[:visible])
 
 
 @pytest.mark.parametrize(
-    ("ok", "messages", "severities", "expected_ok"),
+    "scan",
     [
-        pytest.param(True, [], [], True, id="scan-is-clean"),
-        pytest.param(
-            False, ["error: broken rule"], [], False, id="engine-errors-are-kept"
-        ),
-        pytest.param(False, [], ["warning", "hint"], True, id="findings-filtered-out"),
-        pytest.param(
-            False, ["engine error"], ["hint"], False, id="messages-kept-with-filtering"
-        ),
+        pytest.param(StepPassed(), id="passed"),
+        pytest.param(StepSkipped(reason="no files to scan"), id="skipped"),
+        pytest.param(StepFailedError(messages=["error: broken rule"]), id="error"),
+        pytest.param(StepFailedReport(), id="report"),
     ],
 )
-def test_filter_fails_only_on_messages_when_no_finding_meets_the_threshold(
-    *,
+def test_filter_keeps_the_scan_when_it_has_no_findings(scan: StepResult) -> None:
+    assert filter_scan_result(scan, min_severity="error") == scan
+
+
+def test_filter_passes_the_scan_when_no_finding_meets_the_threshold(
     finding_factory: type[FindingFactory],
-    ok: bool,
-    messages: list[str],
-    severities: list[str],
-    expected_ok: bool,
 ) -> None:
-    scan = StepResult(
-        ok=ok,
-        messages=messages,
-        findings=[finding_factory.build(severity=s) for s in severities],
+    scan = StepFailedFindings(
+        findings=[finding_factory.build(severity=s) for s in ("warning", "hint")]
     )
 
-    assert filter_scan_result(scan, min_severity="error") == StepResult(
-        ok=expected_ok, messages=messages, findings=[]
-    )
+    assert filter_scan_result(scan, min_severity="error") == StepPassed()

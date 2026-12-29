@@ -3,8 +3,8 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter
 
-from rulepack.lint import StepResult
-from tests.cli.helpers import RunCommand
+from rulepack.cli.report import StepReport
+from tests.cli.helpers import RunCommand, parse_findings
 
 
 @pytest.mark.usefixtures("_write_violating_target", "_write_personal_rule")
@@ -35,5 +35,7 @@ def test_lint_scans_personal_rules_only_when_the_flag_is_passed(
     )
 
     assert result.returncode == 1
-    report = TypeAdapter(dict[str, StepResult]).validate_json(result.stdout)
-    assert {finding.rule for finding in report["scan"].findings} == expected_rules
+    report = TypeAdapter(dict[str, StepReport]).validate_json(result.stdout)
+    assert {
+        finding.rule for finding in parse_findings(report["scan"])
+    } == expected_rules

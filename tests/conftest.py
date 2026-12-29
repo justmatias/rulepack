@@ -538,12 +538,12 @@ def read_rules(
     """Reads the rule folder the way one of rulepack's rule readers does."""
     rules = invalid_rule_path.parent
 
-    def check_pack_tests() -> list[str]:
+    def check_pack_tests() -> object:
         (tmp_path / "packs.toml").touch()
         (rules.parent / "sgconfig.yml").write_text(
             "ruleDirs: []\ntestConfigs: [{testDir: rules}]\n", encoding="utf-8"
         )
-        return check_source_packs(tmp_path).messages
+        return check_source_packs(tmp_path)
 
     readers = {
         "project": lambda: list(

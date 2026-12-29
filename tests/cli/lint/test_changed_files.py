@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from rulepack.lint import StepResult
-from tests.cli.helpers import RunCommand, RunScan
+from rulepack.cli.report import StepReport
+from tests.cli.helpers import RunCommand, RunScan, parse_findings
 from tests.helpers import init_git_repository, point_origin_head_at, run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
@@ -134,8 +134,8 @@ def test_nested_project_scans_sibling_only_when_explicit(
 
     completed = run_rulepack("lint", "--json", *arguments, working_directory=project)
 
-    scan = StepResult.model_validate(json.loads(completed.stdout)["scan"])
-    assert [finding.file for finding in scan.findings] == expected
+    scan = StepReport.model_validate(json.loads(completed.stdout)["scan"])
+    assert [finding.file for finding in parse_findings(scan)] == expected
     if not expected:
         assert scan.skipped == "no files to scan"
 
@@ -159,9 +159,8 @@ def test_scan_reports_the_same_paths_when_only_the_mode_changes(
     for arguments in scan_mode_argument_sets:
         exit_code, report = run_lint(*arguments)
         assert exit_code == 1
-        scan = StepResult.model_validate(report["scan"])
         assert {
-            Path(finding.file).as_posix() for finding in scan.findings
+            Path(finding.file).as_posix() for finding in parse_findings(report["scan"])
         } == scan_finding_paths, arguments
 
 
@@ -192,9 +191,7 @@ def test_changed_scans_every_file_when_the_selection_exceeds_the_argv_limit(
 
     exit_code, report = run_lint("--changed", "--base-ref", "main")
 
-    files = [
-        finding.file for finding in StepResult.model_validate(report["scan"]).findings
-    ]
+    files = [finding.file for finding in parse_findings(report["scan"])]
     assert exit_code == 1, report
     assert any(path.endswith(names[0]) for path in files)
     assert any(path.endswith(names[-1]) for path in files)

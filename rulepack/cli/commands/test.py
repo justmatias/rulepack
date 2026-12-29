@@ -10,8 +10,7 @@ def run(*, json_output: StepJsonOutput = False) -> None:
     config = resolve_config()
     result = run_local_rule_tests(config)
     log_step_messages(result)
-    report_results(
+    if not report_results(
         command="test", results={"rule-tests": result}, json_output=json_output
-    )
-    if not result.ok:
+    ):
         raise typer.Exit(1)

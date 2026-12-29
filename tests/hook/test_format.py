@@ -6,7 +6,12 @@ from rulepack.hook.format import (
     FindingsFormatter,
     ProjectScan,
 )
-from rulepack.lint import StepResult
+from rulepack.lint import (
+    StepFailedError,
+    StepFailedFindings,
+    StepFailedReport,
+    list_findings,
+)
 
 from .conftest import PrintFindingFactory
 from .helpers import RETRIEVAL_COMMAND, render_findings
@@ -149,22 +154,24 @@ def test_separates_projects_when_file_paths_collide(
     scans = [
         ProjectScan(
             project="service-b",
-            scan=StepResult(
-                ok=False, findings=[print_finding_factory.build(file="app.py", line=2)]
+            scan=StepFailedFindings(
+                findings=[print_finding_factory.build(file="app.py", line=2)]
             ),
         ),
         ProjectScan(
             project="service-a",
-            scan=StepResult(
-                ok=False,
-                messages=["engine failed"],
-                findings=[print_finding_factory.build(file="app.py", line=1)],
+            scan=StepFailedFindings(
+                findings=[print_finding_factory.build(file="app.py", line=1)]
             ),
         ),
         ProjectScan(
+            project="service-c",
+            scan=StepFailedError(messages=["engine failed"]),
+        ),
+        ProjectScan(
             project=".",
-            scan=StepResult(
-                ok=False, findings=[print_finding_factory.build(file="root.py", line=3)]
+            scan=StepFailedFindings(
+                findings=[print_finding_factory.build(file="root.py", line=3)]
             ),
         ),
     ]
@@ -179,7 +186,7 @@ def test_separates_projects_when_file_paths_collide(
     )
 
     assert lines == [
-        "[service-a] engine failed",
+        "[service-c] engine failed",
         "root.py:3 no-print: Use logging instead of print.",
         "service-a/app.py:1 no-print",
         "service-b/app.py:2 no-print",
@@ -192,9 +199,8 @@ def test_recovery_names_each_project_root_when_a_project_is_omitted(
     scans = [
         ProjectScan(
             project=name,
-            scan=StepResult(
-                ok=False,
-                findings=[print_finding_factory.build(message=f"Use {name} logging.")],
+            scan=StepFailedFindings(
+                findings=[print_finding_factory.build(message=f"Use {name} logging.")]
             ),
         )
         for name in ("api", "web", "worker")
@@ -205,14 +211,21 @@ def test_recovery_names_each_project_root_when_a_project_is_omitted(
     ).format(scans)
     assert report.lines[0].startswith("api/")
     assert report.omitted == {
-        "web": scans[1].scan.findings,
-        "worker": scans[2].scan.findings,
+        "web": list_findings(scans[1].scan),
+        "worker": list_findings(scans[2].scan),
     }
     assert "`rulepack lint --json` at each project root." in report.lines[-1]
 
 
 def test_falls_back_to_scan_failed_when_empty_failure() -> None:
-    lines = render_findings().lines
+    lines = (
+        FindingsFormatter(
+            char_budget=STOP_CHAR_BUDGET,
+            retrieval_command=RETRIEVAL_COMMAND,
+        )
+        .format([ProjectScan(scan=StepFailedReport())])
+        .lines
+    )
     assert lines == ["scan failed"]
 
 

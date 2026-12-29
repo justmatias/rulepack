@@ -2,6 +2,7 @@ import subprocess
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import assert_never
 
 from pydantic import Field
 
@@ -17,7 +18,12 @@ from rulepack.lint import (
     LintError,
     LintRun,
     ScanSelection,
-    StepResult,
+    StepFailedError,
+    StepFailedFindings,
+    StepFailedReport,
+    StepPassed,
+    StepSkipped,
+    judge_findings,
     read_changed_lines,
     run_lint_scan,
     select_files,
@@ -132,7 +138,7 @@ class HookRunner(StrictModel):
                 else ScanSelection(files=files)
             )
             if selection.files == []:
-                return ProjectScan(project=project, scan=StepResult(ok=True))
+                return ProjectScan(project=project, scan=StepPassed())
             run = LintRun(config=config, selection=selection, json_output=True)
             result = run_lint_scan(run, user_rules=find_user_rules())
             scan = result.step
@@ -140,19 +146,27 @@ class HookRunner(StrictModel):
                 normalize_file_key(path, root=config.root)
                 for path in result.selection.files or []
             }
-            can_process_scan = not scan.skipped and not scan.has_engine_error()
-            if can_process_scan and scan.findings:
-                # Keep the findings on uncommitted changes, or all when Git can't say.
-                try:
-                    changed = read_changed_lines(
-                        root=config.root,
-                        files=scan.list_finding_files(root=config.root),
-                    )
-                except (LintError, subprocess.TimeoutExpired):
+            match scan:
+                case StepSkipped() | StepFailedError():
+                    return ProjectScan(project=project, scan=scan)
+                case StepFailedFindings(findings=findings):
+                    # Keep the findings on uncommitted changes, or all when Git can't say.
+                    try:
+                        changed = read_changed_lines(
+                            root=config.root,
+                            files=scan.list_finding_files(root=config.root),
+                        )
+                    except (LintError, subprocess.TimeoutExpired):
+                        pass
+                    else:
+                        scan = judge_findings(
+                            changed.keep_touched(findings, root=config.root)
+                        )
+                case StepPassed() | StepFailedReport():
                     pass
-                else:
-                    scan = changed.keep_touched(scan, root=config.root)
-        if not can_process_scan or not session.strip():
+                case _ as unreachable:
+                    assert_never(unreachable)
+        if not session.strip():
             return ProjectScan(project=project, scan=scan)
         return ProjectScan(
             project=project,
@@ -171,7 +185,7 @@ class HookRunner(StrictModel):
         """The changed files' findings not yet reported in this session."""
         config = resolve_hook_config(directory)
         if config is None or (config.git_root is None and config.file is None):
-            return ProjectScan(scan=StepResult(ok=True))
+            return ProjectScan(scan=StepPassed())
         return self._scan_files(
             config=config,
             files=None,
@@ -220,7 +234,7 @@ def run_hook_event(
         scans.extend(
             item
             for item in runner.scan(harness.request)
-            if harness.report_errors or not item.scan.has_engine_error()
+            if harness.report_errors or not isinstance(item.scan, StepFailedError)
         )
     except subprocess.TimeoutExpired:
         warnings.append(

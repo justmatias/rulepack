@@ -413,6 +413,8 @@ patch = ["subprocess"]
 
 [tool.coverage.report]
 fail_under = 100
+# mypy proves these `assert_never` clauses cannot run.
+exclude_also = ["case _ as unreachable:"]
 
 ##################################
 # semantic release configuration #

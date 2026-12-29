@@ -5,8 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.lint import StepResult
-from tests.cli.helpers import RunCommand, RunScan
+from tests.cli.helpers import RunCommand, RunScan, parse_findings
 
 from .helpers import write_target_files
 
@@ -118,9 +117,7 @@ def test_explicit_scan_hides_the_same_files_as_a_full_scan_when_a_pattern_exclud
     reported = [
         {
             Path(finding.file).as_posix()
-            for finding in StepResult.model_validate(
-                scan(git_repository, *arguments)[1]["scan"]
-            ).findings
+            for finding in parse_findings(scan(git_repository, *arguments)[1]["scan"])
         }
         for arguments in ((), tuple(exclusion_files))
     ]

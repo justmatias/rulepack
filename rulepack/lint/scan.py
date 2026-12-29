@@ -1,6 +1,7 @@
 import logging
 import os
 from pathlib import Path
+from typing import assert_never
 
 from pydantic import Field
 
@@ -15,7 +16,15 @@ from rulepack.engine import (
 from rulepack.rules import open_lint_sgconfig
 from rulepack.utils import StrictModel, measure_phase
 
-from .models import StepResult
+from .models import (
+    StepFailedError,
+    StepFailedFindings,
+    StepFailedReport,
+    StepPassed,
+    StepResult,
+    StepSkipped,
+    judge_findings,
+)
 from .selection import ScanSelection, read_changed_lines
 
 logger = logging.getLogger(__name__)
@@ -56,8 +65,8 @@ class LintScanResult(StrictModel):
 def judge_scan(outcome: ScanOutcome) -> StepResult:
     """Fail on an engine error or on any finding, at every severity."""
     if isinstance(outcome, EngineError):
-        return StepResult(ok=False, messages=outcome.messages)
-    return StepResult(ok=not outcome, findings=outcome)
+        return StepFailedError(messages=outcome.messages)
+    return judge_findings(outcome)
 
 
 def narrow_selection(run: LintRun, files: set[Path] | None) -> ScanSelection:
@@ -75,20 +84,26 @@ def narrow_selection(run: LintRun, files: set[Path] | None) -> ScanSelection:
 def keep_changed_lines(run: LintRun, *, step: StepResult) -> StepResult:
     """Drop the findings on unchanged lines, when the run asks and Git can say."""
     diff_base = run.selection.diff_base
-    # An engine error has no findings; filtering would turn its `ok` back on.
-    if not run.changed_lines_only or diff_base is None or not step.findings:
+    if not run.changed_lines_only or diff_base is None:
         return step
     root = run.config.root
-    changed = read_changed_lines(
-        root=root, files=step.list_finding_files(root=root), base=diff_base
-    )
-    return changed.keep_touched(step, root=root)
+    match step:
+        case StepFailedFindings(findings=findings):
+            changed = read_changed_lines(
+                root=root, files=step.list_finding_files(root=root), base=diff_base
+            )
+            return judge_findings(changed.keep_touched(findings, root=root))
+        case StepPassed() | StepSkipped() | StepFailedError() | StepFailedReport():
+            return step
+        case _ as unreachable:
+            assert_never(unreachable)
 
 
 def run_json_step(run: LintRun, *, scan: AstGrepScan) -> LintScanResult:
     result = scan.run_json()
+    step: StepResult
     if result.outcome == [] and result.files == set():
-        step = StepResult(ok=True, skipped=NO_FILES_TO_SCAN)
+        step = StepSkipped(reason=NO_FILES_TO_SCAN)
     else:
         step = keep_changed_lines(run, step=judge_scan(result.outcome))
     selection = narrow_selection(run, result.files)
@@ -98,20 +113,21 @@ def run_json_step(run: LintRun, *, scan: AstGrepScan) -> LintScanResult:
 def run_text_step(run: LintRun, *, scan: AstGrepScan) -> LintScanResult:
     report = scan.run_text()
     selection = narrow_selection(run, report.files)
+    step: StepResult
     if report.ok and report.files == set():
-        step = StepResult(ok=True, skipped=NO_FILES_TO_SCAN)
+        step = StepSkipped(reason=NO_FILES_TO_SCAN)
         return LintScanResult(step=step, selection=selection)
-    step = StepResult(ok=report.ok)
+    step = StepPassed() if report.ok else StepFailedReport()
     return LintScanResult(step=step, selection=selection, report=report)
 
 
 def run_scan_step(run: LintRun, *, sgconfig: Path | None) -> LintScanResult:
     """Scan the run's selection with `sgconfig`; None means there are no checks."""
     if run.selection.files is not None and not run.selection.files:
-        step = StepResult(ok=True, skipped=NO_FILES_TO_SCAN)
+        step = StepSkipped(reason=NO_FILES_TO_SCAN)
         return LintScanResult(step=step, selection=run.selection)
     if sgconfig is None:
-        step = StepResult(ok=True, skipped=f"no local checks in {CHECKS_DIR_NAME}/")
+        step = StepSkipped(reason=f"no local checks in {CHECKS_DIR_NAME}/")
         return LintScanResult(step=step, selection=run.selection)
     files = run.selection.files
     relative_files = (
@@ -143,5 +159,5 @@ def run_lint_scan(run: LintRun, *, user_rules: Path | None = None) -> LintScanRe
             return run_scan_step(run, sgconfig=sgconfig)
         except ToolNotFoundError as error:
             logger.error("lint: scan: %s", error)
-            step = StepResult(ok=False, messages=[str(error)])
+            step = StepFailedError(messages=[str(error)])
             return LintScanResult(step=step, selection=run.selection)

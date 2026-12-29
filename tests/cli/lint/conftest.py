@@ -8,8 +8,7 @@ from typing import Any
 import pytest
 
 from rulepack.engine.findings import INVALID_STREAM_MESSAGE
-from rulepack.lint import StepResult
-from tests.cli.helpers import RunScan
+from tests.cli.helpers import RunScan, parse_findings
 from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git
 
 from .helpers import write_target_files
@@ -411,9 +410,9 @@ def report_rules_per_mode(
         return [
             {
                 (finding.rule, finding.severity)
-                for finding in StepResult.model_validate(
+                for finding in parse_findings(
                     scan(locked_consumer, *arguments)[1]["scan"]
-                ).findings
+                )
                 if Path(finding.file).name == "new.py"
             }
             for arguments in ((), ("new.py",), ("--changed", "--base-ref", "HEAD"))

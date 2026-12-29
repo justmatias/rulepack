@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, ValidationError
 from rulepack.config import Severity
 from rulepack.engine import Finding
 from rulepack.errors import OperationalError
-from rulepack.lint import StepResult
+from rulepack.lint import judge_findings, list_findings
 from rulepack.utils import (
     StrictModel,
     locate_cache_root,
@@ -245,14 +245,13 @@ class FindingsReporter(StrictModel):
                         root=item.scope.root, session=item.scope.session
                     )
                     reconciled = SessionState.load(path).reconcile(
-                        findings=item.scan.findings,
+                        findings=list_findings(item.scan),
                         root=item.scope.root,
                         scanned_files=item.scope.scanned_files,
                         min_severity=self.min_severity,
                     )
                     histories.append((item.project, path, reconciled))
-                    findings = reconciled.new_findings
-                    scan = StepResult(ok=not findings, findings=findings)
+                    scan = judge_findings(reconciled.new_findings)
                 visible.append(ProjectScan(project=item.project, scan=scan))
             report = self.formatter.format(visible)
             for project, path, reconciled in histories:
