@@ -1,12 +1,14 @@
 import os
 import sys
 import sysconfig
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from rulepack.engine import locate_tool
 from rulepack.engine.process import run_tool
+from rulepack.utils import apply_deadline
 
 
 def test_locate_tool_returns_bundled_ast_grep_when_it_is_installed() -> None:
@@ -43,3 +45,22 @@ def test_run_tool_passes_only_the_base_prefix_when_path_is_unset(
     completed = run_tool(command=print_path_command, root=tmp_path)
 
     assert completed.stdout.strip() == sys.base_prefix
+
+
+@pytest.mark.usefixtures("_set_ast_grep_timeout", "_time_out_subprocess")
+def test_run_tool_raises_timeout_error_when_the_tool_outlives_the_setting(
+    print_path_command: list[str], tmp_path: Path
+) -> None:
+    with pytest.raises(TimeoutError, match=r"^ast-grep -c timed out after 12.5s$"):
+        run_tool(command=print_path_command, root=tmp_path)
+
+
+@pytest.mark.usefixtures("_time_out_subprocess")
+def test_run_tool_shortens_the_timeout_when_a_deadline_is_active(
+    *, print_path_command: list[str], tmp_path: Path, frozen_clock: Callable[[], float]
+) -> None:
+    with (
+        apply_deadline(103.0, clock=frozen_clock),
+        pytest.raises(TimeoutError, match=r"^ast-grep -c timed out after 3s$"),
+    ):
+        run_tool(command=print_path_command, root=tmp_path)
