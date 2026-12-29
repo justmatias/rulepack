@@ -1,0 +1,24 @@
+id: require-abstract-port-method
+language: python
+severity: error
+message: Decorate this port method with @abstractmethod.
+note: |
+  Adapters subclass their port. Without @abstractmethod, an adapter that misses
+  a method inherits the `...` body and returns None, and pylint reports that
+  every call to the port assigns None.
+files:
+  - 'rulepack/core/ports/**/*.py'
+rule:
+  kind: function_definition
+  inside:
+    stopBy: end
+    kind: class_definition
+    has:
+      field: superclasses
+      regex: \bProtocol\b
+  not:
+    inside:
+      kind: decorated_definition
+      has:
+        kind: decorator
+        regex: abstractmethod

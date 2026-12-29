@@ -1,0 +1,23 @@
+id: require-abstract-port-method
+valid:
+  - |
+    class Vcs(Protocol):
+        @abstractmethod
+        def pin(self, source): ...
+
+        @property
+        @abstractmethod
+        def checks(self): ...
+  - |
+    class Plain:
+        def pin(self, source): ...
+  - |
+    def pin(source): ...
+invalid:
+  - |
+    class Vcs(Protocol):
+        def pin(self, source): ...
+  - |
+    class Checks(Protocol):
+        @property
+        def checks(self): ...
