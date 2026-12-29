@@ -3,10 +3,22 @@ from pathlib import Path
 import pytest
 
 from rulepack.utils import (
+    locate_cache_root,
     move_into_place,
     prune_oldest_files,
     write_text_atomically,
 )
+
+
+def test_cache_root_uses_xdg_cache_home_when_absolute(cache_home: Path) -> None:
+    assert locate_cache_root() == cache_home / "rulepack"
+
+
+@pytest.mark.usefixtures("_set_unusable_cache_home")
+def test_cache_root_defaults_to_home_when_xdg_cache_home_is_unusable(
+    user_home: Path,
+) -> None:
+    assert locate_cache_root() == user_home / ".cache" / "rulepack"
 
 
 @pytest.mark.usefixtures("_patch_rename_to_fail")

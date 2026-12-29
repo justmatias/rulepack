@@ -201,9 +201,14 @@ def _set_invalid_git_timeout(
     monkeypatch.setenv("RULEPACK_GIT_TIMEOUT", request.param)
 
 
+@pytest.fixture
+def cache_home(tmp_path: Path) -> Path:
+    return tmp_path / "cache"
+
+
 @pytest.fixture(autouse=True)
-def _isolate_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+def _isolate_cache(cache_home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_CACHE_HOME", str(cache_home))
 
 
 @pytest.fixture
@@ -218,8 +223,8 @@ def _isolate_user_home(user_home: Path, monkeypatch: pytest.MonkeyPatch) -> None
 
 
 @pytest.fixture
-def cache_directory(tmp_path: Path) -> Path:
-    return tmp_path / "cache" / "rulepack" / "sources"
+def cache_directory(cache_home: Path) -> Path:
+    return cache_home / "rulepack" / "sources"
 
 
 @pytest.fixture
