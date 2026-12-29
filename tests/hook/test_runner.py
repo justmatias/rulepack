@@ -51,7 +51,7 @@ def test_post_edit_reports_nothing_when_no_rule_applies_to_the_edited_file(
 
 
 @pytest.mark.usefixtures(
-    "_write_violating_target", "_fail_changed_lines", "_remove_hook_timeout"
+    "_commit_violating_target", "_fail_changed_lines", "_remove_hook_timeout"
 )
 def test_post_edit_keeps_every_finding_when_git_cannot_answer(
     *, lint_sandbox: Path, violating_target: Path, post_edit_runner: HookRunner

@@ -116,6 +116,17 @@ def excess_session_findings(finding_factory: type[FindingFactory]) -> list[Findi
     ]
 
 
+@pytest.fixture
+def _commit_violating_target(
+    *,
+    _write_violating_target: None,
+    lint_sandbox: Path,
+    commit: Callable[..., None],
+) -> None:
+    """A violation that a working Git would report as pre-existing."""
+    commit(lint_sandbox)
+
+
 @pytest.fixture(params=[False, True], ids=["git-fails", "timeout"])
 def _fail_changed_lines(
     *, request: pytest.FixtureRequest, _spy_on_subprocess: None, subprocess_spy: Mock
