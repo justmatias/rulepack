@@ -14,7 +14,7 @@ An **agent hook** runs rulepack inside a coding agent's lifecycle so the agent f
 - [`rulepack hook post-edit`](/reference/#agent-hooks) scans the files the agent just edited. By default it reports `error` findings and defers `warning` findings to `stop`.
 - [`rulepack hook stop`](/reference/#agent-hooks) scans the files with uncommitted changes, including untracked ones, when the agent finishes its turn. By default it reports `error` and `warning` findings.
 
-Engine errors and findings with unrecognized severities are always reported. Pass `--min-severity hint` to include `info` and `hint` findings.
+Engine errors (including malformed ast-grep output) are always reported. Pass `--min-severity hint` to include `info` and `hint` findings.
 
 Each finding is one line, `path:line rule: message`, after any engine errors and ordered by severity, path and line. A report prints each rule and message once: later findings with the same rule and message print as `path:line rule`. The report is bounded to 600 characters for `post-edit` and 1600 characters for `stop`. It stops at the first line that does not fit and ends with how many lines it left out and the exact `rulepack lint --json` command that retrieves full details.
 

@@ -1,6 +1,6 @@
 import pytest
 
-from rulepack.hook.hook_files import chains_commands
+from rulepack.hook.hook_files import chains_commands, parse_rulepack_command
 
 
 @pytest.mark.parametrize(
@@ -35,3 +35,23 @@ def test_chains_commands_when_the_shell_would_run_a_second_command(
     command: str, chains: bool
 ) -> None:
     assert chains_commands(command) is chains
+
+
+@pytest.mark.parametrize(
+    ("command", "executable", "event"),
+    [
+        ("ruff format . && rulepack hook post-edit", "rulepack", "post-edit"),
+        ("ruff||rulepack hook stop;", "rulepack", "stop"),
+        ("ruff\nuv run \\\nrulepack hook stop", "uv", "stop"),
+        ("cd src; LEVEL=1 rulepack hook stop", "rulepack", "stop"),
+        ("uv run --with 'a;b' rulepack hook stop", "uv", "stop"),
+        ("rulepack hook; notify", "rulepack", ""),
+    ],
+)
+def test_parse_rulepack_command_finds_the_program_when_words_precede_rulepack(
+    *, command: str, executable: str, event: str
+) -> None:
+    parsed = parse_rulepack_command(command)
+
+    assert parsed is not None
+    assert (parsed.executable, parsed.event) == (executable, event)

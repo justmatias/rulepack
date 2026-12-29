@@ -2,6 +2,37 @@
 
 <!-- version list -->
 
+## v0.58.15 (2026-12-29)
+
+### Bug Fixes
+
+- **hook**: Check the rulepack program in chained hook commands
+  ([#858](https://github.com/justmatias/rulepack/pull/858),
+  [`e501679`](https://github.com/justmatias/rulepack/commit/e501679d90bf0286e3378477e917c08c570b1f4d))
+
+### Documentation
+
+- **hook**: Align severity docs and follow up finding validation
+  ([#857](https://github.com/justmatias/rulepack/pull/857),
+  [`0c9a7c1`](https://github.com/justmatias/rulepack/commit/0c9a7c1befb6e0dd535941beef6f88a9c2f4df17))
+
+### Refactoring
+
+- **engine**: Tighten Finding validation at the stream boundary
+  ([#856](https://github.com/justmatias/rulepack/pull/856),
+  [`3ba6ead`](https://github.com/justmatias/rulepack/commit/3ba6eadfe99f4980266f9cfb4b2904cadabb0f7c))
+
+- **hook**: Decode harness payloads straight into HookInput
+  ([#854](https://github.com/justmatias/rulepack/pull/854),
+  [`23a9096`](https://github.com/justmatias/rulepack/commit/23a9096cd134f96a276e8ece738183fc3f9fcd52))
+
+### Testing
+
+- **hook**: Commit the violation so only fail-open can keep it
+  ([#854](https://github.com/justmatias/rulepack/pull/854),
+  [`23a9096`](https://github.com/justmatias/rulepack/commit/23a9096cd134f96a276e8ece738183fc3f9fcd52))
+
+
 ## v0.58.14 (2026-12-29)
 
 ### Bug Fixes

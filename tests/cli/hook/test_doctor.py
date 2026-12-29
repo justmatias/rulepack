@@ -196,6 +196,24 @@ def test_doctor_shows_tilde_path_when_user_hook_file_is_invalid(
     assert "FAIL  Codex ~/.codex/hooks.json: Cannot read hooks:" in result.stdout
 
 
+@pytest.mark.usefixtures("_patch_tool_directories", "_write_empty_config")
+def test_doctor_checks_rulepack_when_the_hook_command_is_chained(
+    *,
+    run_doctor: RunDoctor,
+    claude_settings_path: Path,
+    write_hook_file: Callable[..., None],
+) -> None:
+    write_hook_file(
+        claude_settings_path,
+        make_claude_hooks(post_edit="ruff format . && rulepack hook post-edit"),
+    )
+
+    result = run_doctor()
+
+    assert result.returncode == 1
+    assert "PostToolUse: 'rulepack' is not on this shell's PATH." in result.stdout
+
+
 @pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
 def test_doctor_fails_when_no_command_hook_runs_rulepack(
     *,

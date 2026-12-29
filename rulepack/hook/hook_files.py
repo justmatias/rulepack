@@ -43,21 +43,50 @@ HOOK_FILE = TypeAdapter(dict[str, object])
 EVENT_TABLE = TypeAdapter(dict[str, list[HookEntry]])
 
 
+# A word made only of these ends one command of a chain.
+SEPARATORS = ";&|\n"
+# A leading `NAME=value` word, which sets a variable and starts no program.
+ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
+
+
 class RulepackCommand(StrictModel):
-    executable: str = Field(description="First word of the command, never run.")
+    executable: str = Field(
+        description="Program the shell starts to run rulepack, never run."
+    )
     event: str = Field(description="Word after `rulepack hook`, empty when missing.")
+
+
+def split_commands(command: str) -> list[list[str]]:
+    """The words of each chained command, without their surrounding quotes."""
+    # A trailing backslash continues the command on the next line.
+    joined = command.replace("\\\n", " ")
+    lexer = shlex.shlex(joined, posix=False, punctuation_chars=SEPARATORS)
+    lexer.whitespace = " \t\r"
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    try:
+        words = list(lexer)
+    except ValueError:
+        return [joined.split()]
+    commands: list[list[str]] = [[]]
+    for word in words:
+        if word.strip(SEPARATORS):
+            commands[-1].append(word.strip("\"'"))
+        else:
+            commands.append([])
+    return commands
 
 
 def parse_rulepack_command(command: str) -> RulepackCommand | None:
     """The executable and hook event of a `rulepack hook` command, else None."""
-    try:
-        words = [word.strip("\"'") for word in shlex.split(command, posix=False)]
-    except ValueError:
-        words = command.split()
-    for index, word in enumerate(words[:-1]):
-        if Path(word).stem.lower() == "rulepack" and words[index + 1] == "hook":
-            event = words[index + 2] if index + 2 < len(words) else ""
-            return RulepackCommand(executable=words[0], event=event)
+    for words in split_commands(command):
+        for index, word in enumerate(words[:-1]):
+            if Path(word).stem.lower() == "rulepack" and words[index + 1] == "hook":
+                executable = next(
+                    started for started in words if not ASSIGNMENT.match(started)
+                )
+                event = words[index + 2] if index + 2 < len(words) else ""
+                return RulepackCommand(executable=executable, event=event)
     return None
 
 
