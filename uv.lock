@@ -1586,7 +1586,7 @@ release = [
 [package.metadata]
 requires-dist = [
     { name = "ast-grep-cli", specifier = ">=0.51.4,<0.52" },
-    { name = "dishka", specifier = ">=1.10" },
+    { name = "dishka", specifier = ">=1.10,<2" },
     { name = "pydantic", specifier = ">=2.11" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "tomlkit", specifier = ">=0.15.2" },
