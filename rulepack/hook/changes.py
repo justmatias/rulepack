@@ -5,6 +5,7 @@ from pathlib import Path
 from pydantic import TypeAdapter, ValidationError
 
 from rulepack.adapters.runtime import write_text_atomically
+from rulepack.config import find_git_root
 from rulepack.core.models.hook import (
     BlockedPlan,
     FlatHandler,
@@ -18,7 +19,6 @@ from rulepack.core.models.hook import (
     UnreadableHookFile,
 )
 from rulepack.core.shared import describe_validation_error
-from rulepack.utils import find_git_root
 
 from .hook_files import (
     HOOK_FILE,

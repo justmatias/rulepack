@@ -1,13 +1,12 @@
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from rulepack.adapters.vcs import GitWorkspaceAdapter
+from rulepack.core.errors import DeadlineExceededError, LintError
 from rulepack.core.models.lint import ChangedSelection, EmptySelection
 from rulepack.core.shared import apply_deadline
-from rulepack.lint import LintError
-from rulepack.lint.selection.git import list_changed_files
 from tests.helpers import list_relative_names, point_origin_head_at, run_git
 
 
@@ -19,7 +18,7 @@ def test_lists_committed_uncommitted_and_untracked_files_when_each_kind_exists(
     (feature_repository / "b.py").write_text("x = 3\n", encoding="utf-8")
     (feature_repository / "new.py").write_text("y = 1\n", encoding="utf-8")
 
-    changed = list_changed_files(root=feature_repository)
+    changed = GitWorkspaceAdapter().list_changed_files(root=feature_repository)
 
     assert isinstance(changed, ChangedSelection)
     assert list_relative_names(changed.files, feature_repository) == [
@@ -35,7 +34,10 @@ def test_leaves_out_files_when_they_were_deleted(
     (feature_repository / "b.py").unlink()
     commit(feature_repository)
 
-    assert list_changed_files(root=feature_repository) == EmptySelection()
+    assert (
+        GitWorkspaceAdapter().list_changed_files(root=feature_repository)
+        == EmptySelection()
+    )
 
 
 def test_lists_new_name_when_file_was_renamed(
@@ -44,7 +46,7 @@ def test_lists_new_name_when_file_was_renamed(
     run_git(feature_repository, "mv", "a.py", "renamed.py")
     commit(feature_repository)
 
-    changed = list_changed_files(root=feature_repository)
+    changed = GitWorkspaceAdapter().list_changed_files(root=feature_repository)
 
     assert isinstance(changed, ChangedSelection)
     assert list_relative_names(changed.files, feature_repository) == ["renamed.py"]
@@ -52,7 +54,9 @@ def test_lists_new_name_when_file_was_renamed(
 
 def test_fails_when_explicit_base_ref_is_missing(feature_repository: Path) -> None:
     with pytest.raises(LintError, match="does not exist"):
-        list_changed_files(root=feature_repository, base_ref="origin/missing")
+        GitWorkspaceAdapter().list_changed_files(
+            root=feature_repository, base_ref="origin/missing"
+        )
 
 
 @pytest.mark.parametrize("path_selection", ["untracked", "changed"])
@@ -65,7 +69,7 @@ def test_lists_non_ascii_paths_when_git_quotes_paths(
     if path_selection == "changed":
         run_git(feature_repository, "add", "--", path.name)
 
-    changed = list_changed_files(root=feature_repository)
+    changed = GitWorkspaceAdapter().list_changed_files(root=feature_repository)
 
     assert isinstance(changed, ChangedSelection)
     assert changed.files == [path]
@@ -73,7 +77,7 @@ def test_lists_non_ascii_paths_when_git_quotes_paths(
 
 def test_fails_when_the_folder_is_not_a_git_repository(tmp_path: Path) -> None:
     with pytest.raises(LintError, match=r"git diff .* failed"):
-        list_changed_files(root=tmp_path)
+        GitWorkspaceAdapter().list_changed_files(root=tmp_path)
 
 
 @pytest.mark.usefixtures("_commit_unrelated_history")
@@ -81,7 +85,9 @@ def test_fails_when_explicit_base_ref_has_no_merge_base(
     feature_repository: Path,
 ) -> None:
     with pytest.raises(LintError, match="no merge base between 'main'"):
-        list_changed_files(root=feature_repository, base_ref="main")
+        GitWorkspaceAdapter().list_changed_files(
+            root=feature_repository, base_ref="main"
+        )
 
 
 @pytest.mark.usefixtures("_commit_unrelated_history")
@@ -90,7 +96,7 @@ def test_compares_against_head_when_default_base_ref_has_no_merge_base(
 ) -> None:
     (feature_repository / "b.py").write_text("x = 3\n", encoding="utf-8")
 
-    changed = list_changed_files(root=feature_repository)
+    changed = GitWorkspaceAdapter().list_changed_files(root=feature_repository)
 
     assert isinstance(changed, ChangedSelection)
     assert list_relative_names(changed.files, feature_repository) == ["b.py"]
@@ -104,7 +110,9 @@ def test_lists_committed_changes_when_the_explicit_base_starts_with_a_dash(
     path.write_text("x = 2\n", encoding="utf-8")
     commit(feature_repository)
 
-    changed = list_changed_files(root=feature_repository, base_ref="--base")
+    changed = GitWorkspaceAdapter().list_changed_files(
+        root=feature_repository, base_ref="--base"
+    )
 
     assert isinstance(changed, ChangedSelection)
     assert changed.files == [path]
@@ -114,10 +122,10 @@ def test_lists_committed_changes_when_the_explicit_base_starts_with_a_dash(
 def test_compares_against_the_remote_default_branch_when_origin_head_is_set(
     feature_repository: Path,
 ) -> None:
-    before = list_changed_files(root=feature_repository)
+    before = GitWorkspaceAdapter().list_changed_files(root=feature_repository)
     point_origin_head_at(feature_repository, "develop")
 
-    after = list_changed_files(root=feature_repository)
+    after = GitWorkspaceAdapter().list_changed_files(root=feature_repository)
 
     assert isinstance(before, ChangedSelection)
     assert isinstance(after, ChangedSelection)
@@ -128,5 +136,5 @@ def test_compares_against_the_remote_default_branch_when_origin_head_is_set(
 def test_changed_files_times_out_when_deadline_has_expired(
     feature_repository: Path,
 ) -> None:
-    with apply_deadline(0, clock=lambda: 1), pytest.raises(subprocess.TimeoutExpired):
-        list_changed_files(root=feature_repository)
+    with apply_deadline(0, clock=lambda: 1), pytest.raises(DeadlineExceededError):
+        GitWorkspaceAdapter().list_changed_files(root=feature_repository)

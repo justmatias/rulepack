@@ -1,6 +1,6 @@
 import re
 from collections.abc import Iterable
-from functools import cache
+from dataclasses import dataclass
 from typing import Self
 
 import tomlkit
@@ -10,17 +10,11 @@ from rulepack.adapters.runtime import write_text_atomically
 from rulepack.config import ConfigError
 from rulepack.core.models.config import CONFIG_FILE_NAME, GitSource, ResolvedConfig
 from rulepack.core.models.packs import Lock, LockEntry, SourceUpgrade
+from rulepack.core.ports import SourceVcs
 from rulepack.core.shared import StrictModel
 
 from .loading import load_pack_checks
-from .sources import (
-    fetch_clone,
-    fetch_commit,
-    list_ref_names,
-    pin_source,
-    read_lock,
-    write_lock,
-)
+from .sources import read_lock, write_lock
 
 _VERSION_PATTERN = re.compile(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?")
 
@@ -67,20 +61,21 @@ class Version(StrictModel):
         return max(newer, key=newer.__getitem__, default=ref)
 
 
-class SourceLocker(StrictModel):
+@dataclass(frozen=True, slots=True)
+class SourceLocker:
     """Pins a project's git sources in its lock file."""
 
-    config: ResolvedConfig = Field(description="The project whose sources are pinned.")
+    config: ResolvedConfig
+    sources: SourceVcs
 
     def lock(self) -> Lock:
         """Resolve, validate, and write the lock file; return the written lock."""
         previous = read_lock(self.config.lock_file)
-        refresh = cache(fetch_clone)
         lock = Lock()
         for name, source in sorted(self._select_git_sources([]).items()):
             entry = previous.sources.get(name)
             if entry is None or not entry.matches(source):
-                entry = pin_source(refresh(source.git), source)
+                entry = self.sources.pin(source)
             lock.sources[name] = entry
         self._validate_lock(
             config=self.config, lock=lock, entries=lock.sources.values()
@@ -142,22 +137,18 @@ class SourceLocker(StrictModel):
             raise ConfigError(f"no git source named {', '.join(unknown)}")
         return {name: git_sources[name] for name in names or git_sources}
 
-    @staticmethod
     def _resolve_newest_pins(
-        *, git_sources: dict[str, GitSource], previous: Lock
+        self, *, git_sources: dict[str, GitSource], previous: Lock
     ) -> dict[str, LockEntry]:
         """The pin each branch or version source should have after an upgrade."""
         pins: dict[str, LockEntry] = {}
-        refresh = cache(fetch_clone)
-        list_refs = cache(list_ref_names)
         for name, source in sorted(git_sources.items()):
-            clone = refresh(source.git)
-            tags = list_refs(clone, "refs/tags")
+            refs = self.sources.read_refs(source.git)
             # git prefers a tag over a branch of the same name.
-            if source.ref in list_refs(clone, "refs/heads") - tags:
-                pins[name] = pin_source(clone, source)
+            if source.ref in refs.branches - refs.tags:
+                pins[name] = self.sources.pin(source)
                 continue
-            newest = Version.find_newest_tag(ref=source.ref, tags=tags)
+            newest = Version.find_newest_tag(ref=source.ref, tags=refs.tags)
             if newest is None:
                 continue
             upgraded = source.model_copy(update={"ref": newest})
@@ -166,7 +157,7 @@ class SourceLocker(StrictModel):
             if locked is not None and locked.matches(upgraded):
                 pins[name] = locked
             else:
-                pins[name] = pin_source(clone, upgraded)
+                pins[name] = self.sources.pin(upgraded)
         return pins
 
     def _build_config_with_refs(self, refs: dict[str, str]) -> ResolvedConfig:
@@ -176,14 +167,13 @@ class SourceLocker(StrictModel):
         values = self.config.values.model_copy(update={"sources": sources})
         return self.config.model_copy(update={"values": values})
 
-    @staticmethod
     def _validate_lock(
-        *, config: ResolvedConfig, lock: Lock, entries: Iterable[LockEntry]
+        self, *, config: ResolvedConfig, lock: Lock, entries: Iterable[LockEntry]
     ) -> None:
         """Fetch `entries` into the cache and validate selected packs against `lock`."""
         for entry in entries:
-            fetch_commit(entry.git, entry.commit)
-        load_pack_checks(config, lock)
+            self.sources.fetch_commit(entry.git, entry.commit)
+        load_pack_checks(config=config, sources=self.sources, lock=lock)
 
     def _update_config_refs(self, refs: dict[str, str]) -> None:
         path = self.config.file or self.config.root / CONFIG_FILE_NAME

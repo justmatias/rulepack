@@ -6,7 +6,18 @@ from rulepack.core.models.config import (
     CONFIG_FILE_NAME,
     ProjectLocation,
 )
-from rulepack.utils import find_git_root
+
+
+def find_git_root(start: Path) -> Path | None:
+    """Return the nearest ancestor directory containing `.git`, or None."""
+    return next(
+        (
+            directory
+            for directory in (start, *start.parents)
+            if (directory / ".git").exists()
+        ),
+        None,
+    )
 
 
 def locate_project(start: Path) -> ProjectLocation:

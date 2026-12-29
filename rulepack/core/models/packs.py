@@ -152,6 +152,11 @@ class Lock(StrictModel):
         return entry
 
 
+class SourceRefs(StrictModel):
+    branches: set[str] = Field(description="Short names of the source's branches.")
+    tags: set[str] = Field(description="Short names of the source's tags.")
+
+
 class SourceUpgrade(StrictModel):
     name: str = Field(description="Source name.")
     previous: LockEntry | GitSource = Field(

@@ -1,12 +1,15 @@
 import json
 import math
-import subprocess
 from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
 
+from rulepack.adapters.vcs import GitSourceAdapter, GitWorkspaceAdapter
+from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
+from rulepack.core.errors import DeadlineExceededError
 from rulepack.core.models.hook import PostEditInput, StopInput
+from rulepack.core.models.lint import ChangedLines, ChangedSelection
 from rulepack.hook import run_hook_event
 from rulepack.hook.runner import HOOK_TIMEOUT, HookRunner
 
@@ -14,10 +17,15 @@ from rulepack.hook.runner import HOOK_TIMEOUT, HookRunner
 def test_lint_does_not_start_when_the_time_budget_is_already_spent(
     lint_sandbox: Path,
 ) -> None:
-    runner = HookRunner(event="stop", started=-math.inf)
+    runner = HookRunner(
+        event="stop",
+        started=-math.inf,
+        workspace=GitWorkspaceAdapter(),
+        sources=GitSourceAdapter(),
+    )
     request = StopInput(directory=lint_sandbox, session_id="", continuation=False)
 
-    with pytest.raises(subprocess.TimeoutExpired, match="'rulepack lint' timed out"):
+    with pytest.raises(DeadlineExceededError, match="time budget exhausted"):
         list(runner.scan(request))
 
 
@@ -111,6 +119,8 @@ def test_run_keeps_finished_findings_when_a_later_project_fails(
         event="post-edit",
         min_severity=None,
         started=0.0,
+        workspace=GitWorkspaceAdapter(),
+        sources=GitSourceAdapter(),
     )
 
     assert result.exit_code == 2
@@ -138,6 +148,8 @@ def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
         event="post-edit",
         min_severity=None,
         started=0.0,
+        workspace=GitWorkspaceAdapter(),
+        sources=GitSourceAdapter(),
     )
 
     assert result.exit_code == 0
@@ -145,3 +157,23 @@ def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
     assert (
         warning == "rulepack hook: scan incomplete: ast-grep scan timed out after 300s"
     )
+
+
+@pytest.mark.usefixtures("_write_violating_target", "_remove_hook_timeout")
+def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
+    *, lint_sandbox: Path, violating_target: Path
+) -> None:
+    runner = HookRunner(
+        event="stop",
+        started=0.0,
+        workspace=FakeWorkspaceVcs(
+            changes=ChangedSelection(files=[violating_target], diff_base=None),
+            changed_lines=ChangedLines(),
+        ),
+        sources=GitSourceAdapter(),
+    )
+    request = StopInput(directory=lint_sandbox, session_id="", continuation=False)
+
+    report = runner.report(list(runner.scan(request)))
+
+    assert not report

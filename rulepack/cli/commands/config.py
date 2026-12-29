@@ -4,6 +4,7 @@ from typing import Annotated
 import typer
 
 from rulepack.cli.output import write_json_output, write_output
+from rulepack.cli.wiring import build_source_vcs
 from rulepack.config import resolve_config
 from rulepack.core.models.config import ConfigDescription
 from rulepack.rules import describe_rules
@@ -21,7 +22,9 @@ def describe(*, rules: Rules = False, json_output: ConfigJsonOutput = False) -> 
     """Print the resolved project config (.rulepack.toml)."""
     config = resolve_config()
     description = ConfigDescription.from_config(config)
-    described_rules = describe_rules(config) if rules else None
+    described_rules = (
+        describe_rules(config, sources=build_source_vcs()) if rules else None
+    )
     if json_output:
         payload = description.model_dump()
         if described_rules is not None:

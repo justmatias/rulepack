@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.adapters.vcs import GitSourceAdapter, GitWorkspaceAdapter
 from rulepack.config import resolve_config
 from rulepack.core.models.lint import (
     EmptySelection,
@@ -26,7 +27,11 @@ from .helpers import PatchJsonScan
 def test_lint_reports_a_failed_scan_when_ast_grep_is_missing(
     lint_sandbox: Path,
 ) -> None:
-    result = run_lint_scan(TextLintRun(config=resolve_config(start=lint_sandbox))).step
+    result = run_lint_scan(
+        run=TextLintRun(config=resolve_config(start=lint_sandbox)),
+        workspace=GitWorkspaceAdapter(),
+        sources=GitSourceAdapter(),
+    ).step
 
     assert isinstance(result, StepFailedError)
     assert "'ast-grep' was not found" in result.messages[0]
@@ -38,7 +43,14 @@ def test_scan_passes_when_it_found_nothing(
 ) -> None:
     patch_json_scan(JsonScanFindings(findings=[]))
 
-    assert run_lint_scan(findings_run).step == StepPassed()
+    assert (
+        run_lint_scan(
+            run=findings_run,
+            workspace=GitWorkspaceAdapter(),
+            sources=GitSourceAdapter(),
+        ).step
+        == StepPassed()
+    )
 
 
 def test_scan_fails_when_it_found_a_finding_at_any_severity(
@@ -49,7 +61,9 @@ def test_scan_fails_when_it_found_a_finding_at_any_severity(
 ) -> None:
     patch_json_scan(JsonScanFindings(findings=[finding_at_each_severity]))
 
-    result = run_lint_scan(findings_run)
+    result = run_lint_scan(
+        run=findings_run, workspace=GitWorkspaceAdapter(), sources=GitSourceAdapter()
+    )
 
     assert result.step == StepFailedFindings(findings=[finding_at_each_severity])
 
@@ -60,7 +74,9 @@ def test_scan_fails_with_the_engine_messages_when_ast_grep_errors(
 ) -> None:
     patch_json_scan(EngineError(messages=["error: bad rule"]))
 
-    result = run_lint_scan(findings_run)
+    result = run_lint_scan(
+        run=findings_run, workspace=GitWorkspaceAdapter(), sources=GitSourceAdapter()
+    )
 
     assert result.step == StepFailedError(messages=["error: bad rule"])
 
@@ -74,7 +90,11 @@ def test_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
     patch_json_scan(JsonScanFindings(findings=[], files=set()))
     selection = ExplicitFiles(files=[lint_sandbox / "notes.md"])
 
-    result = run_lint_scan(findings_run.model_copy(update={"selection": selection}))
+    result = run_lint_scan(
+        run=findings_run.model_copy(update={"selection": selection}),
+        workspace=GitWorkspaceAdapter(),
+        sources=GitSourceAdapter(),
+    )
 
     assert result == FindingsLintResult(
         step=StepSkipped(reason="no files to scan"), selection=EmptySelection()

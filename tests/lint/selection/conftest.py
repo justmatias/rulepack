@@ -1,8 +1,6 @@
-import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from unittest.mock import Mock
 
 import pytest
 
@@ -13,40 +11,6 @@ from rulepack.core.models.lint import (
     FullScan,
     ScanSelection,
 )
-from tests.helpers import init_git_repository, run_git
-
-
-@pytest.fixture
-def feature_repository(tmp_path: Path) -> Path:
-    """A real git repo with a.py, b.py and notes.txt on main, checked out on feature."""
-    repository = tmp_path / "feature"
-    repository.mkdir()
-    for name in ("a.py", "b.py", "notes.txt"):
-        (repository / name).write_text("x = 1\n", encoding="utf-8")
-    init_git_repository(repository)
-    run_git(repository, "checkout", "--quiet", "-b", "feature")
-    return repository
-
-
-@pytest.fixture
-def _commit_unrelated_history(feature_repository: Path) -> None:
-    """Commit the feature branch's files again, with no history shared with main."""
-    run_git(feature_repository, "checkout", "--quiet", "--orphan", "unrelated")
-    run_git(feature_repository, "commit", "--quiet", "-m", "unrelated")
-
-
-@pytest.fixture
-def _branch_from_origin_develop(
-    feature_repository: Path, commit: Callable[..., None]
-) -> None:
-    """Change b.py on origin/develop, then a.py on a feature branch from it."""
-    run_git(feature_repository, "checkout", "--quiet", "-b", "develop")
-    (feature_repository / "b.py").write_text("x = 2\n", encoding="utf-8")
-    commit(feature_repository)
-    run_git(feature_repository, "update-ref", "refs/remotes/origin/develop", "HEAD")
-    run_git(feature_repository, "checkout", "--quiet", "-B", "feature")
-    (feature_repository / "a.py").write_text("x = 2\n", encoding="utf-8")
-    commit(feature_repository)
 
 
 @pytest.fixture
@@ -114,82 +78,3 @@ def project_without_git(tmp_path: Path) -> Path:
     (project / ".rulepack.toml").write_text("", encoding="utf-8")
     (project / "a.py").write_text("x = 1\n", encoding="utf-8")
     return project
-
-
-@pytest.fixture
-def tracked_file(fresh_repository: Path, commit: Callable[..., None]) -> Path:
-    """Commit tracked.py with three single-line assignments."""
-    tracked = fresh_repository / "tracked.py"
-    tracked.write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
-    commit(fresh_repository, "tracked")
-    return tracked
-
-
-@pytest.fixture(
-    params=[0, 1, 2, 3],
-    ids=["diff", "ls-files", "later-diff", "later-ls-files"],
-)
-def _fail_git_command(
-    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Make the n-th git call, counted from zero, exit with status 1."""
-    succeeded = [subprocess.CompletedProcess(["git"], 0, b"", b"")] * request.param
-    calls = iter([*succeeded, subprocess.CompletedProcess(["git"], 1, b"", b"err")])
-
-    def return_next_result(
-        *_args: object, **_kwargs: object
-    ) -> subprocess.CompletedProcess[bytes]:
-        return next(calls)
-
-    monkeypatch.setattr(subprocess, "run", return_next_result)
-
-
-@pytest.fixture
-def git_process() -> Mock:
-    """A git whose first call succeeds and whose second one times out."""
-    return Mock(
-        side_effect=[
-            subprocess.CompletedProcess(["git"], 0, b"", b""),
-            subprocess.TimeoutExpired(["git"], 0),
-        ]
-    )
-
-
-@pytest.fixture
-def _stub_git_process(monkeypatch: pytest.MonkeyPatch, git_process: Mock) -> None:
-    monkeypatch.setattr(subprocess, "run", git_process)
-
-
-@pytest.fixture
-def _time_out_git(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make every git call exceed its timeout."""
-
-    def raise_timeout(*_args: object, **_kwargs: object) -> object:
-        raise subprocess.TimeoutExpired(["git"], 0.1)
-
-    monkeypatch.setattr(subprocess, "run", raise_timeout)
-
-
-@pytest.fixture
-def _shrink_argv_budget(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fit one short path in each git command."""
-    monkeypatch.setattr("rulepack.adapters.runtime.argv.ARGV_CHAR_BUDGET", 20)
-
-
-@pytest.fixture
-def git_process_past_its_deadline() -> Mock:
-    """A git that succeeds until it is started with no time left."""
-
-    def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
-        if kwargs["timeout"] == 0:
-            raise subprocess.TimeoutExpired(command, 0)
-        return subprocess.CompletedProcess(command, 0, b"", b"")
-
-    return Mock(side_effect=run)
-
-
-@pytest.fixture
-def _stub_git_process_past_its_deadline(
-    monkeypatch: pytest.MonkeyPatch, git_process_past_its_deadline: Mock
-) -> None:
-    monkeypatch.setattr(subprocess, "run", git_process_past_its_deadline)

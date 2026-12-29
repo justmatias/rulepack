@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import pytest
 
+from rulepack.adapters.vcs import GitSourceAdapter
 from rulepack.config import resolve_config
 from rulepack.rules import describe_rules
 
@@ -21,7 +22,9 @@ def test_config_resolves_pack_selection_once_when_project_replaces_pack_rule(
             Path, "read_text", autospec=True, side_effect=Path.read_text
         ) as read,
     ):
-        rules = describe_rules(resolve_config(start=locked_consumer))
+        rules = describe_rules(
+            resolve_config(start=locked_consumer), sources=GitSourceAdapter()
+        )
 
     assert [(rule.id, rule.origin, rule.severity, rule.reason) for rule in rules] == [
         ("sample-error", "lint/rules/local.yml", "error", None),
@@ -37,6 +40,8 @@ def test_config_resolves_pack_selection_once_when_project_replaces_pack_rule(
 def test_describe_rules_keeps_native_origin_when_rule_is_outside_repository(
     locked_consumer: Path, outside_rule: Path
 ) -> None:
-    rules = describe_rules(resolve_config(start=locked_consumer))
+    rules = describe_rules(
+        resolve_config(start=locked_consumer), sources=GitSourceAdapter()
+    )
 
     assert str(outside_rule) in [rule.origin for rule in rules]

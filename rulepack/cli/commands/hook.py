@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from rulepack.cli.output import write_output
+from rulepack.cli.wiring import build_source_vcs, build_workspace_vcs
 from rulepack.config import Severity
 from rulepack.core.models.hook import (
     HARNESS_SETUPS,
@@ -87,6 +88,8 @@ def deliver(
         event=event,
         min_severity=min_severity,
         started=started,
+        workspace=build_workspace_vcs(),
+        sources=build_source_vcs(),
     )
     for warning in result.warnings:
         logger.warning("%s", warning)

@@ -1,19 +1,18 @@
-import subprocess
 import time
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from typing import assert_never
-
-from pydantic import Field
 
 from rulepack.adapters.runtime import measure_phase
 from rulepack.config import (
     Severity,
+    find_git_root,
     find_user_rules,
     locate_project,
     resolve_config,
 )
-from rulepack.core.errors import OPERATIONAL_ERRORS
+from rulepack.core.errors import OPERATIONAL_ERRORS, DeadlineExceededError, LintError
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.hook import (
     HookEvent,
@@ -37,20 +36,17 @@ from rulepack.core.models.lint import (
     judge_findings,
     list_selected_files,
 )
+from rulepack.core.ports import SourceVcs, WorkspaceVcs
 from rulepack.core.shared import (
-    StrictModel,
     apply_deadline,
     format_relative_posix,
     normalize_file_key,
 )
 from rulepack.lint import (
-    LintError,
-    read_changed_lines,
     run_lint_scan,
     select_files,
     select_scan,
 )
-from rulepack.utils import find_git_root
 
 from .format import POST_EDIT_CHAR_BUDGET, STOP_CHAR_BUDGET, FindingsFormatter
 from .harnesses import select_harness
@@ -91,13 +87,19 @@ def group_paths_by_project(
     return projects
 
 
-class HookRunner(StrictModel):
-    started: float = Field(description="Monotonic start shared by all project scans.")
-    min_severity: Severity | None = Field(
-        default=None,
-        description="The --min-severity flag; unset uses the event's default.",
-    )
-    event: HookEvent = Field(description="Hook operation requested by the CLI.")
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HookRunner:
+    """One hook call's scans.
+
+    `started` is the monotonic start shared by all project scans. `min_severity`
+    is the --min-severity flag; unset uses the event's default.
+    """
+
+    started: float
+    event: HookEvent
+    workspace: WorkspaceVcs
+    sources: SourceVcs
+    min_severity: Severity | None = None
 
     def scan(self, payload: HookInput) -> Iterator[ProjectScan]:
         match payload:
@@ -142,17 +144,27 @@ class HookRunner(StrictModel):
         deadline = self.started + HOOK_TIMEOUT
         remaining = deadline - time.monotonic()
         if remaining <= 0:
-            raise subprocess.TimeoutExpired("rulepack lint", HOOK_TIMEOUT)
+            raise DeadlineExceededError("timed out (time budget exhausted)")
         with apply_deadline(deadline, clock=time.monotonic):
             selection = (
-                select_scan(config=config, changed=True, uncommitted=True)
+                select_scan(
+                    config=config,
+                    vcs=self.workspace,
+                    changed=True,
+                    uncommitted=True,
+                )
                 if files is None
                 else ExplicitFiles(files=files)
             )
             if isinstance(selection, EmptySelection):
                 return ProjectScan(project=project, scan=StepPassed())
             run = FindingsLintRun(config=config, selection=selection)
-            result = run_lint_scan(run, user_rules=find_user_rules())
+            result = run_lint_scan(
+                run=run,
+                workspace=self.workspace,
+                sources=self.sources,
+                user_rules=find_user_rules(),
+            )
             scan = result.step
             scanned_files = {
                 normalize_file_key(path, root=config.root)
@@ -164,11 +176,11 @@ class HookRunner(StrictModel):
                 case StepFailedFindings(findings=findings):
                     # Keep the findings on uncommitted changes, or all when Git can't say.
                     try:
-                        changed = read_changed_lines(
+                        changed = self.workspace.read_changed_lines(
                             root=config.root,
                             files=scan.list_finding_files(root=config.root),
                         )
-                    except (LintError, subprocess.TimeoutExpired):
+                    except (LintError, DeadlineExceededError):
                         pass
                     else:
                         scan = judge_findings(
@@ -227,15 +239,24 @@ class HookRunner(StrictModel):
             )
 
 
+# pylint: disable-next=too-many-arguments  # the ports are bundled in a later PR
 def run_hook_event(
     *,
     payload_text: str,
     event: HookEvent,
     min_severity: Severity | None,
     started: float,
+    workspace: WorkspaceVcs,
+    sources: SourceVcs,
 ) -> HookResult:
     """Scan for one hook call, keeping finished scans when a later one fails."""
-    runner = HookRunner(started=started, min_severity=min_severity, event=event)
+    runner = HookRunner(
+        started=started,
+        min_severity=min_severity,
+        event=event,
+        workspace=workspace,
+        sources=sources,
+    )
     warnings: list[str] = []
     scans: list[ProjectScan] = []
     try:
@@ -248,7 +269,7 @@ def run_hook_event(
             for item in runner.scan(harness.request)
             if harness.report_errors or not isinstance(item.scan, StepFailedError)
         )
-    except subprocess.TimeoutExpired:
+    except DeadlineExceededError:
         warnings.append(
             "rulepack hook: scan incomplete: timed out (time budget exhausted)"
         )

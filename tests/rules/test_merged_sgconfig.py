@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 from rulepack import sgconfig
+from rulepack.adapters.vcs import GitSourceAdapter
 from rulepack.config import resolve_config
 from rulepack.rules import merged_sgconfig, open_lint_sgconfig
 
@@ -21,7 +22,9 @@ def test_open_lint_sgconfig_reads_each_rule_file_once_when_packs_and_user_rules_
     with (
         patch("rulepack.sgconfig.config.read_rule_documents", read),
         patch.object(merged_sgconfig, "read_rule_documents", read),
-        open_lint_sgconfig(config=config, user_rules=user_rules),
+        open_lint_sgconfig(
+            config=config, sources=GitSourceAdapter(), user_rules=user_rules
+        ),
     ):
         reads = Counter(Path(call.args[0]).resolve() for call in read.call_args_list)
 
@@ -35,7 +38,10 @@ def test_open_lint_sgconfig_writes_one_sorted_rule_file_when_two_checks_are_sele
 ) -> None:
     config = resolve_config(start=path_consumer)
 
-    with open_lint_sgconfig(config=config) as (sgconfig_path, _):
+    with open_lint_sgconfig(config=config, sources=GitSourceAdapter()) as (
+        sgconfig_path,
+        _,
+    ):
         assert sgconfig_path is not None
         [rule_file] = (sgconfig_path.parent / "rules").iterdir()
         rules = list(yaml.safe_load_all(rule_file.read_text(encoding="utf-8")))
@@ -52,7 +58,10 @@ def test_open_lint_sgconfig_leaves_the_rule_folder_empty_when_no_check_is_select
 ) -> None:
     config = resolve_config(start=path_consumer)
 
-    with open_lint_sgconfig(config=config) as (sgconfig_path, _):
+    with open_lint_sgconfig(config=config, sources=GitSourceAdapter()) as (
+        sgconfig_path,
+        _,
+    ):
         assert sgconfig_path is not None
         assert not list((sgconfig_path.parent / "rules").iterdir())
 
@@ -63,7 +72,10 @@ def test_open_lint_sgconfig_reuses_the_repo_sgconfig_when_nothing_is_combined(
     config = resolve_config(start=standalone_sgconfig.parent.parent)
     sgconfig_text = standalone_sgconfig.read_text(encoding="utf-8")
 
-    with open_lint_sgconfig(config=config) as (sgconfig_path, _):
+    with open_lint_sgconfig(config=config, sources=GitSourceAdapter()) as (
+        sgconfig_path,
+        _,
+    ):
         assert sgconfig_path == standalone_sgconfig
 
     assert standalone_sgconfig.read_text(encoding="utf-8") == sgconfig_text
@@ -74,7 +86,10 @@ def test_open_lint_sgconfig_removes_the_generated_files_when_the_scan_finishes(
 ) -> None:
     config = resolve_config(start=path_consumer)
 
-    with open_lint_sgconfig(config=config) as (sgconfig_path, _):
+    with open_lint_sgconfig(config=config, sources=GitSourceAdapter()) as (
+        sgconfig_path,
+        _,
+    ):
         assert sgconfig_path is not None
         generated = sgconfig_path.parent
         assert {path.name for path in generated.iterdir()} == {
@@ -92,7 +107,10 @@ def test_open_lint_sgconfig_removes_the_generated_files_when_the_scan_fails(
     generated: list[Path] = []
 
     def scan_and_fail() -> None:
-        with open_lint_sgconfig(config=config) as (sgconfig_path, _):
+        with open_lint_sgconfig(config=config, sources=GitSourceAdapter()) as (
+            sgconfig_path,
+            _,
+        ):
             assert sgconfig_path is not None
             assert sgconfig_path.is_file()
             generated.append(sgconfig_path.parent)

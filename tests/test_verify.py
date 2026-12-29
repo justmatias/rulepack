@@ -5,8 +5,8 @@ import pytest
 
 from rulepack import sgconfig
 from rulepack.config import resolve_config
+from rulepack.core.errors import LintError
 from rulepack.core.models.lint import StepPassed
-from rulepack.lint import LintError
 from rulepack.packs.catalog import discovery
 from rulepack.verify import check_source_packs, run_local_rule_tests
 

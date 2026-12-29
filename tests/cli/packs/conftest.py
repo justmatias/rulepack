@@ -7,6 +7,7 @@ from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
+from rulepack.adapters.vcs import GitSourceAdapter
 from rulepack.config import resolve_config
 from rulepack.packs import SourceLocker
 from tests.cli.helpers import RunCommand
@@ -394,5 +395,7 @@ def credential_consumer(
     config.write_text(
         config.read_text(encoding="utf-8").replace(source_url, url), encoding="utf-8"
     )
-    SourceLocker(config=resolve_config(start=consumer)).lock()
+    SourceLocker(
+        config=resolve_config(start=consumer), sources=GitSourceAdapter()
+    ).lock()
     return consumer

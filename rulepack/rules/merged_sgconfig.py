@@ -6,6 +6,7 @@ from rulepack.adapters.runtime import measure_phase
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import EngineError
 from rulepack.core.models.rules import PackCheck, RuleDocument, RuleSelection
+from rulepack.core.ports import SourceVcs
 from rulepack.engine import ToolNotFoundError, run_inspection
 from rulepack.packs import load_pack_checks
 from rulepack.sgconfig import (
@@ -101,7 +102,7 @@ def plan_sgconfig(
 
 @contextlib.contextmanager
 def open_lint_sgconfig(
-    *, config: ResolvedConfig, user_rules: Path | None = None
+    *, config: ResolvedConfig, sources: SourceVcs, user_rules: Path | None = None
 ) -> Generator[tuple[Path | None, RuleSelection], None, None]:
     """Open the ast-grep config alongside the rule selection used to build it.
 
@@ -110,7 +111,7 @@ def open_lint_sgconfig(
     when the caller is done. The path is None when there are no checks.
     """
     with measure_phase("packs"):
-        checks = load_pack_checks(config)
+        checks = load_pack_checks(config=config, sources=sources)
     with contextlib.ExitStack() as stack:
         with measure_phase("merged_config"):
             source, selection = plan_sgconfig(
