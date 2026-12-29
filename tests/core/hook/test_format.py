@@ -193,6 +193,30 @@ def test_separates_projects_when_file_paths_collide(
     ]
 
 
+def test_omits_root_prefix_from_errors_when_projects_mix() -> None:
+    scans = [
+        ProjectScan(
+            project=".",
+            scan=StepFailedError(messages=["root engine failed"]),
+        ),
+        ProjectScan(
+            project="service",
+            scan=StepFailedError(messages=["service engine failed"]),
+        ),
+    ]
+
+    lines = (
+        FindingsFormatter(
+            char_budget=STOP_CHAR_BUDGET,
+            retrieval_command=RETRIEVAL_COMMAND,
+        )
+        .format(scans)
+        .lines
+    )
+
+    assert lines == ["root engine failed", "[service] service engine failed"]
+
+
 def test_recovery_names_each_project_root_when_a_project_is_omitted(
     print_finding_factory: type[PrintFindingFactory],
 ) -> None:
