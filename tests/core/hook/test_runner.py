@@ -31,7 +31,7 @@ from rulepack.core.models.lint import (
 from rulepack.core.ports import HookEventPorts, LintPorts
 from rulepack.core.shared import Severity
 from tests.conftest import FindingFactory
-from tests.helpers.integration import write_broken_rule, write_user_rule
+from tests.helpers.integration import run_git, write_broken_rule, write_user_rule
 
 from .helpers import RecordingWorkspaceVcs
 
@@ -257,6 +257,7 @@ def test_stop_skips_pack_loading_when_nothing_is_uncommitted(
     consumer: Path, make_runner: Callable[..., HookRunner]
 ) -> None:
     """The consumer is unlocked, so loading its packs would fail."""
+    assert run_git(consumer, "status", "--porcelain") == ""
     request = StopInput(directory=consumer, session_id="", continuation=False)
 
     scans = list(make_runner(event="stop").scan(request))

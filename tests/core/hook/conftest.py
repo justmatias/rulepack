@@ -195,8 +195,8 @@ def findings_reporter(sqlite_state_store: SqliteSessionStateStore) -> FindingsRe
 
 
 @pytest.fixture
-def post_edit_runner(hook_event_ports: HookEventPorts) -> HookRunner:
-    return HookRunner(event="post-edit", started=math.inf, ports=hook_event_ports)
+def post_edit_runner(make_runner: Callable[..., HookRunner]) -> HookRunner:
+    return make_runner(event="post-edit")
 
 
 @pytest.fixture
