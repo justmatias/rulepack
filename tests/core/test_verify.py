@@ -13,7 +13,7 @@ from rulepack.core.models.packs import SourceCatalog
 from rulepack.core.models.rules import RuleTestDocument
 from rulepack.core.ports import RuleEngine, SourceCatalogStore
 from rulepack.core.verify import check_source_packs, run_local_rule_tests
-from tests.helpers import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE
 
 
 @pytest.mark.usefixtures("_stub_silent_rule_test_crash")

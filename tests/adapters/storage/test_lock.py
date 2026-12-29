@@ -8,7 +8,7 @@ from hypothesis import strategies as st
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.packs import Lock, LockEntry
 from tests.conftest import LockEntryFactory
-from tests.helpers import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE
 
 
 def test_lock_reads_back_what_it_wrote_when_names_and_urls_are_not_ascii(

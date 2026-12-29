@@ -1,4 +1,6 @@
 from collections.abc import Callable
+from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 from rulepack.adapters.sessions import SqliteSessionStateStore
@@ -12,7 +14,9 @@ from rulepack.core.hook.history import (
 )
 from rulepack.core.models.hook import SessionScope, SessionState, TrackedScan
 from rulepack.core.models.lint import Finding, judge_findings
-from tests.helpers import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE
+
+from .helpers import RecordingStateStore
 
 
 def test_reconcile_emits_only_new_findings_when_the_set_changes(
@@ -257,3 +261,55 @@ def test_reporter_reports_a_finding_once_when_the_session_repeats_it(
     with sqlite_state_store.transaction(timeout=0) as states:
         assert states.load(root=tmp_path, session="s").files
     assert not findings_reporter.report([scan], projects=PROJECT_STORE)
+
+
+def test_reconcile_records_a_filtered_finding_only_when_it_was_already_reported(
+    tmp_path: Path, base_finding: Finding
+) -> None:
+    reconcile = partial(
+        reconcile_session_state,
+        findings=[base_finding],
+        scope=SessionScope(
+            session="s", root=tmp_path, scanned_files={base_finding.file}
+        ),
+        read_lines=PROJECT_STORE.read_source_lines,
+    )
+    never_reported = reconcile(state=SessionState(), min_severity="error")
+    assert never_reported.new_findings == []
+    assert finalize_session_state(never_reported, omitted=[]).files == {}
+
+    reported = finalize_session_state(
+        reconcile(state=SessionState(), min_severity="hint"), omitted=[]
+    )
+    filtered = finalize_session_state(
+        reconcile(state=reported, min_severity="error"), omitted=[]
+    )
+
+    assert filtered == reported
+
+
+def test_reporter_delivers_omitted_findings_later_when_two_projects_overflow(
+    findings_reporter: FindingsReporter, two_project_scans: list[TrackedScan]
+) -> None:
+    *first, first_footer = findings_reporter.report(
+        list(two_project_scans), projects=PROJECT_STORE
+    )
+    *second, second_footer = findings_reporter.report(
+        list(two_project_scans), projects=PROJECT_STORE
+    )
+
+    assert not set(first) & set(second)
+    omitted_first = int(first_footer.split()[1])
+    assert len(second) + int(second_footer.split()[1]) == omitted_first
+
+
+def test_reporter_holds_one_transaction_when_it_loads_and_saves_history(
+    findings_reporter: FindingsReporter, two_project_scans: list[TrackedScan]
+) -> None:
+    """A second hook must not read history between this one's load and save."""
+    store = RecordingStateStore()
+    reporter = replace(findings_reporter, state_store=store)
+
+    reporter.report(list(two_project_scans), projects=PROJECT_STORE)
+
+    assert store.events == ["open", "load", "load", "save", "save", "close"]

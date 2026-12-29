@@ -11,10 +11,10 @@ from unittest.mock import Mock
 import pytest
 
 from rulepack.adapters.cli import main
-from rulepack.core.errors import ToolNotFoundError
-from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git, write_user_rule
+from tests.helpers.integration import run_git, write_broken_rule, write_user_rule
+from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
 
-from .helpers import RunCommand, RunScan, write_broken_rule
+from .helpers import RunCommand, RunScan
 
 
 @pytest.fixture
@@ -173,30 +173,10 @@ def write_rule(git_repository: Path) -> Callable[..., None]:
     return write
 
 
-@pytest.fixture(
-    params=[
-        OSError("failed to run 'ast-grep': too long"),
-        ToolNotFoundError("'ast-grep' was not found"),
-    ],
-    ids=["tool-launch-error", "missing-tool"],
-)
-def hook_operational_error(request: pytest.FixtureRequest) -> Exception:
-    return request.param
-
-
 @pytest.fixture
-def _fail_hook_scan(
-    hook_operational_error: Exception, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(
-        "rulepack.core.hook.runner.HookRunner.scan",
-        Mock(side_effect=hook_operational_error),
-    )
-
-
-@pytest.fixture
-def _feed_empty_payload(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sys, "stdin", io.StringIO("{}"))
+def _feed_post_edit_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+    payload = json.dumps({"tool_input": {"file_path": "target.py"}})
+    monkeypatch.setattr(sys, "stdin", io.StringIO(payload))
 
 
 @pytest.fixture

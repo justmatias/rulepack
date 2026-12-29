@@ -7,7 +7,7 @@ import pytest
 
 from rulepack.core.models.packs import SourceCatalog
 from rulepack.core.ports import SourceCatalogStore
-from tests.helpers import make_git_repository, write_config_file
+from tests.helpers.integration import make_git_repository, write_config_file
 
 
 @pytest.fixture(scope="session")

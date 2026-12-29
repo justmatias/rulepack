@@ -14,7 +14,8 @@ from rulepack.core.models.lint import (
 )
 from rulepack.core.ports import WorkspaceVcs
 from rulepack.core.shared import normalize_file_key
-from tests.helpers import PROJECT_STORE, list_relative_names
+from tests.helpers.integration import PROJECT_STORE
+from tests.helpers.pure import list_relative_names
 
 
 @pytest.mark.usefixtures("_change_nested_project")

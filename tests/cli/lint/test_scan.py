@@ -8,7 +8,7 @@ import pytest
 
 from rulepack.adapters.cli import main
 from tests.cli.helpers import RunCommand, RunScan
-from tests.helpers import run_command, run_git
+from tests.helpers.integration import run_command, run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
 

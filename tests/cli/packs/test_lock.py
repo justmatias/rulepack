@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from tests.cli.helpers import RunCommand
-from tests.helpers import PROJECT_STORE, read_head_commit
+from tests.helpers.integration import PROJECT_STORE, read_head_commit
 
 
 def test_lock_pins_the_branch_head_when_a_git_source_is_declared(

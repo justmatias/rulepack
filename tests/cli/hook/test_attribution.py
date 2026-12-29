@@ -1,69 +1,31 @@
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from tests.cli.helpers import RunCommand
+from tests.helpers.integration import point_origin_head_at
+
+from .helpers import QUIET
 
 
-@pytest.mark.usefixtures("_append_new_violation")
-def test_post_edit_omits_preexisting_finding_when_edit_adds_another(
-    *, lint_sandbox: Path, edit_payload: dict[str, object], run_hook: RunCommand
+@pytest.mark.usefixtures("_commit_warning_on_origin_develop")
+def test_stop_reports_an_uncommitted_edit_when_it_restores_the_base_branch(
+    *,
+    lint_sandbox: Path,
+    violating_target: Path,
+    run_hook: RunCommand,
+    commit: Callable[..., None],
 ) -> None:
-    result = run_hook(repository=lint_sandbox, event="post-edit", **edit_payload)
+    point_origin_head_at(lint_sandbox, "develop")
+    warning_source = violating_target.read_text(encoding="utf-8")
+    violating_target.write_text("value = 1\n", encoding="utf-8")
+    commit(lint_sandbox, "fix warning on feature")
+    before = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+    violating_target.write_text(warning_source, encoding="utf-8")
 
+    result = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+
+    assert (before.returncode, before.stdout, before.stderr) == QUIET
     assert result.returncode == 2
-    assert "target.py:8 " in result.stderr
-    assert "target.py:3 " not in result.stderr
-
-
-@pytest.mark.usefixtures("_write_violating_target")
-def test_post_edit_reports_every_finding_when_file_is_new(
-    *, lint_sandbox: Path, edit_payload: dict[str, object], run_hook: RunCommand
-) -> None:
-    result = run_hook(repository=lint_sandbox, event="post-edit", **edit_payload)
-
-    assert result.returncode == 2
-    assert "target.py:3 " in result.stderr
-
-
-@pytest.mark.usefixtures("_commit_on_earlier_branch", "_write_uncommitted_print")
-def test_stop_omits_earlier_branch_commit_when_reporting_uncommitted_edit(
-    lint_sandbox: Path, run_hook: RunCommand
-) -> None:
-    result = run_hook(repository=lint_sandbox, event="stop", session_id="branch")
-
-    assert result.returncode == 2
-    assert "current.py" in result.stderr
-    assert "earlier.py" not in result.stderr
-
-
-@pytest.mark.usefixtures("_write_uncommitted_print")
-def test_stop_reports_shell_edit_when_post_edit_never_saw_it(
-    lint_sandbox: Path, run_hook: RunCommand
-) -> None:
-    result = run_hook(repository=lint_sandbox, event="stop", session_id="shell-only")
-
-    assert result.returncode == 2
-    assert "current.py" in result.stderr
-
-
-def test_stop_reports_only_shell_edit_when_gemini_write_was_already_reported(
-    *, lint_sandbox: Path, bare_except_source: str, run_hook: RunCommand
-) -> None:
-    created = lint_sandbox / "created.py"
-    created.write_text(bare_except_source, encoding="utf-8")
-    write_result = run_hook(
-        repository=lint_sandbox,
-        event="post-edit",
-        session_id="gemini",
-        tool_name="write_file",
-        tool_input={"file_path": str(created)},
-    )
-    assert "created.py" in write_result.stderr
-    (lint_sandbox / "shell.py").write_text("print('missed')\n", encoding="utf-8")
-
-    result = run_hook(repository=lint_sandbox, event="stop", session_id="gemini")
-
-    assert result.returncode == 2
-    assert "shell.py" in result.stderr
-    assert "created.py" not in result.stderr
+    assert "sample-warning" in result.stderr

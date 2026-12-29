@@ -9,7 +9,8 @@ import pytest
 
 from rulepack.adapters.engine import INVALID_STREAM_MESSAGE
 from tests.cli.helpers import RunScan, parse_findings
-from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git
+from tests.helpers.integration import run_git
+from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
 
 from .helpers import write_target_files
 

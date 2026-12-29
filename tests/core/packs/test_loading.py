@@ -7,7 +7,7 @@ from rulepack.core.errors import ConfigError
 from rulepack.core.models.config import PackSource, PathSource, ResolvedConfig
 from rulepack.core.packs import load_pack_checks
 from rulepack.core.ports import PackPorts
-from tests.helpers import PROJECT_STORE, write_source
+from tests.helpers.integration import PROJECT_STORE, write_source
 
 
 def test_load_pack_checks_runs_every_pack_of_the_source_when_selection_is_a_wildcard(

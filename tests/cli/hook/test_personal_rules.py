@@ -17,27 +17,3 @@ def test_hook_reports_personal_rule_when_user_rules_exist(
 
     assert result.returncode == 2
     assert "target.py:3 personal-error: Personal rule finding" in result.stderr
-
-
-@pytest.mark.usefixtures("_write_violating_target", "_write_conflicting_personal_rule")
-def test_hook_uses_project_rule_when_personal_rule_shares_id(
-    run_post_edit: RunCommand,
-) -> None:
-    result = run_post_edit()
-
-    assert result.returncode == 2
-    assert "target.py:3 sample-error: Sample error check" in result.stderr
-    assert "Personal rule finding" not in result.stderr
-
-
-@pytest.mark.usefixtures("_write_violating_target", "_write_personal_rule")
-def test_post_edit_ignores_an_empty_document_when_it_is_in_a_personal_rule_file(
-    run_post_edit: RunCommand, user_home: Path
-) -> None:
-    rule = user_home / ".config/rulepack/lint/rules/personal-error.yml"
-    rule.write_text(rule.read_text(encoding="utf-8") + "\n---\n", encoding="utf-8")
-
-    result = run_post_edit()
-
-    assert result.returncode == 2
-    assert "personal-error" in result.stderr

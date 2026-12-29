@@ -14,7 +14,7 @@ from rulepack.adapters.engine.fake import (
 from rulepack.adapters.runtime import measure_phase
 from rulepack.core.models.rules import PackCheck
 from rulepack.core.rules import describe_rules
-from tests.helpers import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE
 
 from .helpers import DescribeProject
 

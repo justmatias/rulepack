@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from tests.cli.helpers import RunCommand
-from tests.helpers import INVERTED_SAMPLE_ERROR_TEST
+from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
 
 
 @pytest.mark.usefixtures("_keep_source_valid")

@@ -283,3 +283,25 @@ def test_run_json_returns_the_exit_code_when_a_batch_is_killed(
     result = batched_scan.run_json()
 
     assert result == EngineError(messages=["ast-grep scan exited with code -9"])
+
+
+def test_run_json_excludes_by_glob_when_a_pattern_has_a_globstar_or_one_star(
+    inspection_root: Path,
+) -> None:
+    for name in ("generated.js", "sub/generated.js", "src/bad.js", "src/sub/bad.js"):
+        path = inspection_root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("debugger\n", encoding="utf-8")
+
+    result = AstGrepScan(
+        root=inspection_root,
+        sgconfig=inspection_root / "sgconfig.yml",
+        target=FullRootTarget(excludes=("**/generated.js", "src/*.js", "*.mdc")),
+    ).run_json()
+
+    assert isinstance(result, JsonScanFindings)
+    assert {Path(finding.file).as_posix() for finding in result.findings} == {
+        "app.js",
+        "page.html",
+        "src/sub/bad.js",
+    }

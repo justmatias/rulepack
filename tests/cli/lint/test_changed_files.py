@@ -8,7 +8,7 @@ import pytest
 
 from rulepack.adapters.cli import StepReport
 from tests.cli.helpers import RunCommand, RunScan, parse_findings
-from tests.helpers import init_git_repository, point_origin_head_at, run_git
+from tests.helpers.integration import init_git_repository, point_origin_head_at, run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
 

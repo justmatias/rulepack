@@ -12,7 +12,7 @@ from rulepack.adapters.engine.fake import FakeLoadedChecks, FakeRuleEngine
 from rulepack.adapters.runtime import measure_phase
 from rulepack.core.models.rules import PackCheck, RuleDocument
 from rulepack.core.rules import open_lint_scanner
-from tests.helpers import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE
 
 from .helpers import OpenScanner
 

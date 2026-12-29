@@ -2,7 +2,7 @@ import shutil
 import tomllib
 from pathlib import Path
 
-from tests.helpers import SAMPLE_CHECKS, write_source
+from tests.helpers.integration import SAMPLE_CHECKS, write_source
 
 
 def add_unlisted_check(source_work: Path) -> None:

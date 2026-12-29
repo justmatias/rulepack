@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 import sys
@@ -42,12 +43,9 @@ from rulepack.core.ports import (
 )
 from rulepack.core.verify import check_source_packs
 from tests.core.packs import UnbuildablePack
-
-from .helpers import (
+from tests.helpers.integration import (
     PROJECT_STORE,
     SAMPLE_REPOSITORY,
-    build_rule_document,
-    find_git_maintenance_locks_to_ignore,
     init_git_repository,
     make_git_repository,
     publish_source,
@@ -58,6 +56,7 @@ from .helpers import (
     write_source,
     write_user_rule,
 )
+from tests.helpers.pure import build_rule_document, find_git_maintenance_locks_to_ignore
 
 SAMPLE_PACKS = {"python-core": ["sample-error"]}
 
@@ -737,3 +736,15 @@ def pack_checks() -> Callable[..., dict[str, PackCheck]]:
         }
 
     return build
+
+
+@pytest.fixture
+def write_hook_file() -> Callable[[Path, object], None]:
+    """Write a document as JSON, or a string as-is, creating parent folders."""
+
+    def write(path: Path, document: object) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = document if isinstance(document, str) else json.dumps(document)
+        path.write_text(text, encoding="utf-8")
+
+    return write
