@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from rulepack.adapters.sessions.fake import FakeSessionStateStore
+from rulepack.adapters.sessions import SqliteSessionStateStore
 from rulepack.core.hook.history import (
     MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
@@ -241,17 +241,19 @@ def test_reporter_reports_a_finding_once_when_the_session_repeats_it(
     *,
     tmp_path: Path,
     base_finding: Finding,
-    fake_state_store: FakeSessionStateStore,
+    sqlite_state_store: SqliteSessionStateStore,
     findings_reporter: FindingsReporter,
 ) -> None:
     scan = TrackedScan(
         scan=judge_findings([base_finding]),
         scope=SessionScope(session="s", root=tmp_path, scanned_files=set()),
     )
-    assert not fake_state_store.states
+    with sqlite_state_store.transaction(timeout=0) as states:
+        assert not states.load(root=tmp_path, session="s").files
 
     first = findings_reporter.report([scan], projects=PROJECT_STORE)
 
     assert first
-    assert list(fake_state_store.states) == [(tmp_path, "s")]
+    with sqlite_state_store.transaction(timeout=0) as states:
+        assert states.load(root=tmp_path, session="s").files
     assert not findings_reporter.report([scan], projects=PROJECT_STORE)

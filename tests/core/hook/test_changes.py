@@ -1,6 +1,8 @@
 from copy import deepcopy
 from pathlib import Path
 
+import pytest
+
 from rulepack.core.hook import plan_install
 from rulepack.core.hook.changes import remove_hooks, render_settings
 from rulepack.core.hook.hook_files import list_registrations
@@ -68,7 +70,8 @@ def test_remove_hooks_ignores_the_group_command_when_an_entry_has_nested_hooks()
     assert document == original
 
 
-def test_install_adds_only_the_missing_event_when_the_reader_returns_one_hook(
+@pytest.mark.usefixtures("_write_stop_hook_settings")
+def test_install_adds_only_the_missing_event_when_one_hook_is_registered(
     tmp_path: Path, hook_setup_ports: HookSetupPorts
 ) -> None:
     plan = plan_install(

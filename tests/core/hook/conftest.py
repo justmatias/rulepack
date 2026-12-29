@@ -10,9 +10,8 @@ from unittest.mock import DEFAULT, Mock
 import pytest
 from polyfactory.pytest_plugin import register_fixture
 
-from rulepack.adapters.harnesses.fake import FakeHookSettingsReader
+from rulepack.adapters.harnesses import FileHookSettingsReader
 from rulepack.adapters.sessions import SqliteSessionStateStore
-from rulepack.adapters.sessions.fake import FakeSessionStateStore
 from rulepack.core.hook.format import STOP_CHAR_BUDGET, FindingsFormatter
 from rulepack.core.hook.history import (
     MAX_DISPLAY_GROUPS_PER_FILE,
@@ -24,8 +23,6 @@ from rulepack.core.hook.history import (
 )
 from rulepack.core.hook.runner import HookRunner
 from rulepack.core.models.hook import (
-    CLAUDE_SETUP,
-    RawHookFile,
     SessionScope,
     SessionState,
 )
@@ -158,21 +155,23 @@ def _remove_hook_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def hook_event_ports(lint_ports: LintPorts) -> HookEventPorts:
+def sqlite_state_store() -> SqliteSessionStateStore:
+    return SqliteSessionStateStore()
+
+
+@pytest.fixture
+def hook_event_ports(
+    lint_ports: LintPorts, sqlite_state_store: SqliteSessionStateStore
+) -> HookEventPorts:
     return HookEventPorts(
-        lint=lint_ports, state_store=SqliteSessionStateStore(), clock=time.monotonic
+        lint=lint_ports, state_store=sqlite_state_store, clock=time.monotonic
     )
 
 
 @pytest.fixture
-def fake_state_store() -> FakeSessionStateStore:
-    return FakeSessionStateStore()
-
-
-@pytest.fixture
-def findings_reporter(fake_state_store: FakeSessionStateStore) -> FindingsReporter:
+def findings_reporter(sqlite_state_store: SqliteSessionStateStore) -> FindingsReporter:
     return FindingsReporter(
-        state_store=fake_state_store,
+        state_store=sqlite_state_store,
         clock=time.monotonic,
         min_severity="hint",
         deadline=math.inf,
@@ -225,17 +224,20 @@ def two_project_payload(lint_sandbox: Path) -> str:
 
 
 @pytest.fixture
-def hook_setup_ports(tmp_path: Path) -> HookSetupPorts:
-    """A project whose Claude Code settings register only the stop hook, on a
-    machine without rulepack on its PATH.
-    """
-    stop_hook = RawHookFile(
-        harness=CLAUDE_SETUP,
-        path=tmp_path / ".claude/settings.json",
-        content=b'{"hooks": {"Stop": [{"command": "rulepack hook stop"}]}}',
+def _write_stop_hook_settings(tmp_path: Path) -> None:
+    """Claude Code settings that register only the stop hook."""
+    settings = tmp_path / ".claude/settings.json"
+    settings.parent.mkdir()
+    settings.write_text(
+        '{"hooks": {"Stop": [{"command": "rulepack hook stop"}]}}', encoding="utf-8"
     )
+
+
+@pytest.fixture
+def hook_setup_ports() -> HookSetupPorts:
+    """A machine without rulepack on its PATH."""
     return HookSetupPorts(
         projects=PROJECT_STORE,
-        hook_files=FakeHookSettingsReader([stop_hook]),
+        hook_files=FileHookSettingsReader(),
         is_executable_available=lambda _: False,
     )

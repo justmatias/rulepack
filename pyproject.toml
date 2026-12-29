@@ -310,8 +310,6 @@ type = "forbidden"
 source_modules = ["rulepack"]
 forbidden_modules = [
     "rulepack.adapters.engine.fake",
-    "rulepack.adapters.harnesses.fake",
-    "rulepack.adapters.sessions.fake",
     "rulepack.adapters.storage.fake",
     "rulepack.adapters.vcs.fake",
 ]
