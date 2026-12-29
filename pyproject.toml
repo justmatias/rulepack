@@ -23,7 +23,7 @@ dependencies = [
 ]
 
 [project.scripts]
-rulepack = "rulepack.cli:main"
+rulepack = "rulepack.adapters.cli:main"
 
 [project.urls]
 Documentation = "https://rulepack.vercel.app/"
@@ -53,26 +53,75 @@ per_rule_ignores = { DEP002 = ["ast-grep-cli"] }
 
 [tool.importlinter]
 root_package = "rulepack"
-# The `Features cannot import cli` contract names `typer` and `rich`, so the
-# external packages have to be part of the import graph.
+# Contracts name external packages such as `typer`, `rich`, `dishka`, and stdlib I/O
+# modules, so external packages have to be part of the import graph.
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Feature CLI imports are limited to their entry point callers"
-type = "protected"
-protected_modules = ["rulepack.cli.commands.*"]
-allowed_importers = ["rulepack.cli.application", "rulepack.cli.commands"]
-as_packages = false
+name = "Core cannot import adapters or I/O and framework packages"
+type = "forbidden"
+source_modules = ["rulepack.core"]
+forbidden_modules = [
+    "rulepack.adapters",
+    "typer",
+    "rich",
+    "os",
+    "sys",
+    "time",
+    "io",
+    "glob",
+    "socket",
+    "urllib",
+    "importlib",
+    "subprocess",
+    "sqlite3",
+    "tomllib",
+    "tomlkit",
+    "yaml",
+    "tempfile",
+    "tarfile",
+    "shutil",
+    "pydantic_settings",
+]
 
 [[tool.importlinter.contracts]]
-name = "CLI internals are private"
-type = "protected"
-protected_modules = ["rulepack.cli.**"]
-allowed_importers = ["rulepack.cli", "rulepack.cli.**"]
-as_packages = false
+name = "Rulepack cannot import pydantic-settings"
+type = "forbidden"
+source_modules = ["rulepack"]
+forbidden_modules = ["pydantic_settings"]
 
 [[tool.importlinter.contracts]]
-name = "Features cannot import cli"
+name = "Core packages follow strict top-down layers"
+type = "layers"
+containers = ["rulepack.core"]
+layers = [
+    "hook | verify",
+    "lint",
+    "rules | packs",
+    "ports",
+    "models",
+    "shared",
+    "errors",
+]
+
+[[tool.importlinter.contracts]]
+name = "Lint file selection cannot import the scan"
+type = "forbidden"
+source_modules = ["rulepack.core.lint.selection"]
+forbidden_modules = ["rulepack.core.lint.scan"]
+
+[[tool.importlinter.contracts]]
+name = "Adapter layers flow strictly downward"
+type = "layers"
+containers = ["rulepack.adapters"]
+layers = [
+    "cli",
+    "engine | vcs | storage | sessions | harnesses",
+    "runtime",
+]
+
+[[tool.importlinter.contracts]]
+name = "Non-CLI adapters, runtime, and injections cannot import CLI or core feature slices"
 type = "forbidden"
 source_modules = [
     "rulepack.adapters.engine",
@@ -81,220 +130,41 @@ source_modules = [
     "rulepack.adapters.sessions",
     "rulepack.adapters.storage",
     "rulepack.adapters.vcs",
-    "rulepack.core",
     "rulepack.injections",
 ]
-forbidden_modules = ["rulepack.cli", "typer", "rich"]
-
-[[tool.importlinter.contracts]]
-name = "Core cannot import adapters, I/O, time, file formats, or CLI frameworks"
-type = "forbidden"
-source_modules = ["rulepack.core"]
 forbidden_modules = [
-    "rulepack.adapters",
-    "os",
-    "sys",
-    "time",
-    "io",
-    "glob",
-    "socket",
-    "urllib",
-    "subprocess",
-    "sqlite3",
-    "shutil",
-    "tempfile",
-    "tarfile",
-    "importlib",
-    "tomllib",
-    "tomlkit",
-    "yaml",
+    "rulepack.adapters.cli",
     "typer",
     "rich",
-    "pydantic_settings",
+    "rulepack.core.hook",
+    "rulepack.core.lint",
+    "rulepack.core.packs",
+    "rulepack.core.rules",
+    "rulepack.core.verify",
 ]
 
 [[tool.importlinter.contracts]]
-name = "Core errors and shared sit at the bottom"
-type = "forbidden"
-source_modules = ["rulepack.core.errors", "rulepack.core.shared"]
-forbidden_modules = ["rulepack.*"]
-
-[[tool.importlinter.contracts]]
-name = "Core models can only depend on core.errors and core.shared within rulepack"
-type = "forbidden"
-source_modules = ["rulepack.core.models"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.core.models.** -> rulepack.core.errors",
-    "rulepack.core.models.** -> rulepack.core.shared",
-]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
-name = "Core ports can only depend on core.models and core.shared within rulepack"
-type = "forbidden"
-source_modules = ["rulepack.core.ports"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.core.ports.** -> rulepack.core.models.**",
-    "rulepack.core.ports.** -> rulepack.core.shared",
-]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
-name = "Core rules can only depend on core.errors, core.models, core.ports, and core.shared within rulepack"
-type = "forbidden"
-source_modules = ["rulepack.core.rules"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.core.rules.** -> rulepack.core.errors",
-    "rulepack.core.rules.** -> rulepack.core.models.**",
-    "rulepack.core.rules.** -> rulepack.core.ports",
-    "rulepack.core.rules.** -> rulepack.core.shared",
-]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
-name = "Core packs can only depend on core.errors, core.models, core.ports, and core.shared within rulepack"
-type = "forbidden"
-source_modules = ["rulepack.core.packs"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.core.packs.** -> rulepack.core.errors",
-    "rulepack.core.packs.** -> rulepack.core.models.**",
-    "rulepack.core.packs.** -> rulepack.core.ports",
-    "rulepack.core.packs.** -> rulepack.core.shared",
-]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
-name = "Core verify can only depend on core.models and core.ports within rulepack"
-type = "forbidden"
-source_modules = ["rulepack.core.verify"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.core.verify -> rulepack.core.models.**",
-    "rulepack.core.verify -> rulepack.core.ports",
-]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
-name = "Engine adapter can only depend on adapters.runtime and core within rulepack"
-type = "forbidden"
-source_modules = ["rulepack.adapters.engine"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.adapters.engine.** -> rulepack.adapters.runtime",
-    "rulepack.adapters.engine.** -> rulepack.core.errors",
-    "rulepack.adapters.engine.** -> rulepack.core.models.**",
-    "rulepack.adapters.engine.** -> rulepack.core.ports",
-    "rulepack.adapters.engine.** -> rulepack.core.shared",
-]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
-name = "Only injections import the engine adapter"
+name = "Only injections import driven adapters"
 type = "protected"
-protected_modules = ["rulepack.adapters.engine"]
+protected_modules = [
+    "rulepack.adapters.engine",
+    "rulepack.adapters.vcs",
+    "rulepack.adapters.storage",
+    "rulepack.adapters.sessions",
+]
 allowed_importers = ["rulepack.injections"]
 
 [[tool.importlinter.contracts]]
-name = "VCS adapter can only depend on adapters.runtime and core within rulepack"
-type = "forbidden"
-source_modules = ["rulepack.adapters.vcs"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.adapters.vcs.** -> rulepack.adapters.runtime",
-    "rulepack.adapters.vcs.** -> rulepack.core.errors",
-    "rulepack.adapters.vcs.** -> rulepack.core.models.**",
-    "rulepack.adapters.vcs.** -> rulepack.core.ports",
-    "rulepack.adapters.vcs.** -> rulepack.core.shared",
-]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
-name = "Only injections import the VCS adapter"
-type = "protected"
-protected_modules = ["rulepack.adapters.vcs"]
-allowed_importers = ["rulepack.injections"]
-
-[[tool.importlinter.contracts]]
-name = "Storage adapter can only depend on adapters.runtime and core within rulepack"
-type = "forbidden"
-source_modules = ["rulepack.adapters.storage"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.adapters.storage.** -> rulepack.adapters.runtime",
-    "rulepack.adapters.storage.** -> rulepack.core.errors",
-    "rulepack.adapters.storage.** -> rulepack.core.models.**",
-    "rulepack.adapters.storage.** -> rulepack.core.ports",
-    "rulepack.adapters.storage.** -> rulepack.core.shared",
-]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
-name = "Only injections import the storage adapter"
-type = "protected"
-protected_modules = ["rulepack.adapters.storage"]
-allowed_importers = ["rulepack.injections"]
-
-[[tool.importlinter.contracts]]
-name = "Core hook can only depend on core.errors, core.lint, core.models, core.ports, and core.shared within rulepack"
-type = "forbidden"
-source_modules = ["rulepack.core.hook"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.core.hook.** -> rulepack.core.errors",
-    "rulepack.core.hook.** -> rulepack.core.lint",
-    "rulepack.core.hook.** -> rulepack.core.models.**",
-    "rulepack.core.hook.** -> rulepack.core.ports",
-    "rulepack.core.hook.** -> rulepack.core.shared",
-]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
-name = "Sessions adapter can only depend on adapters.runtime and core within rulepack"
-type = "forbidden"
-source_modules = ["rulepack.adapters.sessions"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.adapters.sessions.** -> rulepack.adapters.runtime",
-    "rulepack.adapters.sessions.** -> rulepack.core.errors",
-    "rulepack.adapters.sessions.** -> rulepack.core.models.**",
-    "rulepack.adapters.sessions.** -> rulepack.core.ports",
-]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
-name = "Only injections import the sessions adapter"
-type = "protected"
-protected_modules = ["rulepack.adapters.sessions"]
-allowed_importers = ["rulepack.injections"]
-
-[[tool.importlinter.contracts]]
-name = "Harnesses adapter can only depend on adapters.runtime and core within rulepack"
-type = "forbidden"
-source_modules = ["rulepack.adapters.harnesses"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.adapters.harnesses.** -> rulepack.adapters.runtime",
-    "rulepack.adapters.harnesses.** -> rulepack.core.models.**",
-    "rulepack.adapters.harnesses.** -> rulepack.core.ports",
-    "rulepack.adapters.harnesses.** -> rulepack.core.shared",
-]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
-name = "Only cli and injections import the harnesses adapter"
+name = "Only CLI and injections import the harnesses adapter"
 type = "protected"
 protected_modules = ["rulepack.adapters.harnesses"]
-allowed_importers = ["rulepack.cli", "rulepack.injections"]
+allowed_importers = ["rulepack.adapters.cli", "rulepack.injections"]
 
 [[tool.importlinter.contracts]]
-name = "Only cli imports injections"
+name = "Only CLI imports injections"
 type = "protected"
 protected_modules = ["rulepack.injections"]
-allowed_importers = ["rulepack.cli"]
+allowed_importers = ["rulepack.adapters.cli"]
 
 [[tool.importlinter.contracts]]
 name = "Only injections import dishka"
@@ -305,30 +175,9 @@ ignored_imports = ["rulepack.injections.** -> dishka"]
 unmatched_ignored_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
-name = "Production code cannot import fake adapters"
-type = "forbidden"
-source_modules = ["rulepack"]
-forbidden_modules = [
-    "rulepack.adapters.engine.fake",
-    "rulepack.adapters.storage.fake",
-    "rulepack.adapters.vcs.fake",
-]
-
-[[tool.importlinter.contracts]]
-name = "Runtime adapter can only depend on core within rulepack"
-type = "forbidden"
-source_modules = ["rulepack.adapters.runtime"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.adapters.runtime.** -> rulepack.core.errors",
-    "rulepack.adapters.runtime.** -> rulepack.core.shared",
-]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
 name = "Lint CLI cannot import hook"
 type = "forbidden"
-source_modules = ["rulepack.cli.commands.lint"]
+source_modules = ["rulepack.adapters.cli.commands.lint"]
 forbidden_modules = [
     "rulepack.core.hook",
     "rulepack.adapters.harnesses",
@@ -342,52 +191,37 @@ ignored_imports = [
 unmatched_ignored_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
-name = "Core lint can only depend on core.errors, core.models, core.packs, core.ports, core.rules, and core.shared within rulepack"
+name = "Production code cannot import fake adapters"
 type = "forbidden"
-source_modules = ["rulepack.core.lint"]
-forbidden_modules = ["rulepack.*"]
-ignored_imports = [
-    "rulepack.core.lint.** -> rulepack.core.errors",
-    "rulepack.core.lint.** -> rulepack.core.models.**",
-    "rulepack.core.lint.** -> rulepack.core.packs",
-    "rulepack.core.lint.** -> rulepack.core.ports",
-    "rulepack.core.lint.** -> rulepack.core.rules",
-    "rulepack.core.lint.** -> rulepack.core.shared",
+source_modules = ["rulepack"]
+forbidden_modules = [
+    "rulepack.adapters.engine.fake",
+    "rulepack.adapters.storage.fake",
+    "rulepack.adapters.vcs.fake",
 ]
-unmatched_ignored_imports_alerting = "error"
 
 [[tool.importlinter.contracts]]
-name = "Core lint file selection cannot import the scan"
-type = "forbidden"
-source_modules = ["rulepack.core.lint.selection"]
-forbidden_modules = ["rulepack.core.lint.scan"]
+name = "Feature CLI imports are limited to their entry point callers"
+type = "protected"
+protected_modules = ["rulepack.adapters.cli.commands.*"]
+allowed_importers = [
+    "rulepack.adapters.cli.application",
+    "rulepack.adapters.cli.commands",
+]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "CLI adapter internals are private"
+type = "protected"
+protected_modules = ["rulepack.adapters.cli.**"]
+allowed_importers = ["rulepack.adapters.cli", "rulepack.adapters.cli.**"]
+as_packages = false
 
 [[tool.importlinter.contracts]]
 name = "Core shared internals are private"
 type = "protected"
 protected_modules = ["rulepack.core.shared.**"]
 allowed_importers = ["rulepack.core.shared", "rulepack.core.shared.**"]
-as_packages = false
-
-[[tool.importlinter.contracts]]
-name = "Core hook internals are private"
-type = "protected"
-protected_modules = ["rulepack.core.hook.**"]
-allowed_importers = ["rulepack.core.hook", "rulepack.core.hook.**"]
-as_packages = false
-
-[[tool.importlinter.contracts]]
-name = "Core lint internals are private"
-type = "protected"
-protected_modules = ["rulepack.core.lint.**"]
-allowed_importers = ["rulepack.core.lint", "rulepack.core.lint.**"]
-as_packages = false
-
-[[tool.importlinter.contracts]]
-name = "Core packs internals are private"
-type = "protected"
-protected_modules = ["rulepack.core.packs.**"]
-allowed_importers = ["rulepack.core.packs", "rulepack.core.packs.**"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
@@ -398,10 +232,31 @@ allowed_importers = ["rulepack.core.ports", "rulepack.core.ports.**"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
+name = "Core packs internals are private"
+type = "protected"
+protected_modules = ["rulepack.core.packs.**"]
+allowed_importers = ["rulepack.core.packs", "rulepack.core.packs.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
 name = "Core rules internals are private"
 type = "protected"
 protected_modules = ["rulepack.core.rules.**"]
 allowed_importers = ["rulepack.core.rules", "rulepack.core.rules.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Core lint internals are private"
+type = "protected"
+protected_modules = ["rulepack.core.lint.**"]
+allowed_importers = ["rulepack.core.lint", "rulepack.core.lint.**"]
+as_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Core hook internals are private"
+type = "protected"
+protected_modules = ["rulepack.core.hook.**"]
+allowed_importers = ["rulepack.core.hook", "rulepack.core.hook.**"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
@@ -452,12 +307,6 @@ type = "protected"
 protected_modules = ["rulepack.injections.**"]
 allowed_importers = ["rulepack.injections", "rulepack.injections.**"]
 as_packages = false
-
-[[tool.importlinter.contracts]]
-name = "Rulepack cannot import pydantic-settings"
-type = "forbidden"
-source_modules = ["rulepack"]
-forbidden_modules = ["pydantic_settings"]
 
 [build-system]
 requires = ["hatchling>=1.27,<2"]

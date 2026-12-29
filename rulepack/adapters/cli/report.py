@@ -4,7 +4,6 @@ from typing import Annotated, assert_never
 import typer
 from pydantic import Field
 
-from rulepack.cli.output import write_json_output
 from rulepack.core.models.lint import (
     Finding,
     StepFailedError,
@@ -15,6 +14,8 @@ from rulepack.core.models.lint import (
     StepSkipped,
 )
 from rulepack.core.shared import StrictModel
+
+from .output import write_json_output
 
 logger = logging.getLogger(__name__)
 

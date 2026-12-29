@@ -1,0 +1,19 @@
+id: no-path-io-in-core
+valid:
+  - 'text.replace("\n", "\r\n")'
+  - 'text.replace("a", "b", 1)'
+  - "path.is_relative_to(root)"
+  - "path.relative_to(root)"
+  - "path.as_posix()"
+  - "local.open_scanner(pack_bodies=[])"
+  - "def open(self): pass"
+invalid:
+  - "path.replace(target)"
+  - 'path.open("x")'
+  - "open(path)"
+  - "path.expanduser()"
+  - "path.read_text()"
+  - "path.exists()"
+  - "path.resolve()"
+  - "Path.cwd()"
+  - "Path.home()"

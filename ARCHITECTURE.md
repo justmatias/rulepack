@@ -4,7 +4,7 @@
 
 | If you want to change… | Start here |
 | --- | --- |
-| A command, flag or how results print | [cli](rulepack/cli/) |
+| A command, flag or how results print | [adapters/cli](rulepack/adapters/cli/) |
 | Project discovery, TOML settings, path resolution, `init` scaffolding, the lock and pack manifest files and the catalog cache | [adapters/storage](rulepack/adapters/storage/) |
 | Which packs a project selects and which commits supply them | [core/packs](rulepack/core/packs/) |
 | Which checks ast-grep sees after combining sources | [core/rules](rulepack/core/rules/) |
@@ -24,11 +24,11 @@
 | How Git is run and its output decoded | [adapters/vcs](rulepack/adapters/vcs/) |
 | Which adapter backs a port | [injections](rulepack/injections/) |
 
-For a new command, add a module to [cli/commands](rulepack/cli/commands/) and
-register its typed handler or subapp in the [root app](rulepack/cli/application.py).
+For a new command, add a module to [adapters/cli/commands](rulepack/adapters/cli/commands/) and
+register its typed handler or subapp in the [root app](rulepack/adapters/cli/application.py).
 Typer owns command registration, input parsing, help and usage errors.
-Flags and output shared by several commands live in [cli](rulepack/cli/).
-The console entry point calls `rulepack.cli:main`.
+Flags and output shared by several commands live in [adapters/cli](rulepack/adapters/cli/).
+The console entry point calls `rulepack.adapters.cli:main`.
 
 The CLI is a boundary, not a feature. CLI handlers translate typed arguments
 into domain values — reusing the feature packages' Pydantic validation, such
@@ -36,10 +36,10 @@ as `PackReference.parse` and `SourceArgument.parse` — and render results.
 Typer contexts, Typer exit exceptions, Rich renderables and console writes
 belong to the CLI layer. Feature APIs accept ordinary Python or Pydantic
 values and return domain results or raise domain errors. The
-[import-linter contracts](pyproject.toml#L74) keep it that way: features,
-core (`rulepack.core`), and the non-CLI adapters
-(`rulepack.adapters`) cannot import `rulepack.cli`, `typer` or `rich`, directly
-or indirectly.
+[import-linter contracts](pyproject.toml#L123) keep it that way: features,
+core (`rulepack.core`), the non-CLI adapters (`rulepack.adapters`), and
+`rulepack.injections` cannot import `rulepack.adapters.cli`, `typer` or `rich`,
+directly or indirectly.
 
 Features reach Git, ast-grep and project files through the [ports](rulepack/core/ports/).
 [injections](rulepack/injections/) assembles the program: it registers the
@@ -47,9 +47,10 @@ adapters behind the ports in a dishka container, one provider module per kind of
 adapter. A CLI command that needs a port builds one container, gets the port from
 it and passes it down, so features and core never see the container. Import
 contracts let only `injections` import the Git, engine, storage and sessions
-adapters, only `cli` import `injections`, and only `injections` import dishka. The
-harness codecs drive the program and have no port, so `cli` also imports
-[adapters/harnesses](rulepack/adapters/harnesses/) directly. Tests can pass the
+adapters, only `adapters/cli` import `injections`, and only `injections` import
+dishka. The harness codecs drive the program and have no port, so `adapters/cli`
+also imports [adapters/harnesses](rulepack/adapters/harnesses/) directly. Tests
+can pass the
 [fake Git adapters](rulepack/adapters/vcs/fake.py), the
 [fake engine](rulepack/adapters/engine/fake.py) or the
 [fake stores](rulepack/adapters/storage/fake.py) instead.
@@ -83,10 +84,10 @@ A module-level function that starts with one of these verbs keeps its meaning:
 From this checkout, after [setup](.github/CONTRIBUTING.md#set-up), run
 
 ```bash
-uv run rulepack lint --json rulepack/cli/application.py
+uv run rulepack lint --json rulepack/adapters/cli/application.py
 ```
 
-1. [The lint command](rulepack/cli/commands/lint.py) parses the flags, calls
+1. [The lint command](rulepack/adapters/cli/commands/lint.py) parses the flags, calls
    [resolve_config](rulepack/adapters/storage/project.py) and builds a `LintRun` with
    [select_scan](rulepack/core/lint/selection.py), which keeps requested paths
    that exist and are not excluded. An empty selection skips the scan. Omitting
@@ -109,7 +110,7 @@ uv run rulepack lint --json rulepack/cli/application.py
    The [parser](rulepack/adapters/engine/ast_grep/findings.py) returns findings or an engine
    error. [run_findings_step](rulepack/core/lint/scan.py) returns a
    failed step if there is an error or even one finding, regardless of severity.
-4. [report_results](rulepack/cli/report.py) logs the step's status and, with
+4. [report_results](rulepack/adapters/cli/report.py) logs the step's status and, with
    `--json`, writes the step under `scan` on stdout. A clean scan has `ok: true`,
    `skipped: null` and `findings: []`.
    The command returns 0 for success, 1 for a failed step and 2 for errors
@@ -148,7 +149,7 @@ validation, previous-pin diffs and
 
 ## Follow an init run
 
-1. [The init command](rulepack/cli/commands/init.py) picks the Git root, or the
+1. [The init command](rulepack/adapters/cli/commands/init.py) picks the Git root, or the
    current directory outside Git, and calls
    [init_project](rulepack/adapters/storage/project.py) on the
    [ProjectStore port](rulepack/core/ports/storage.py).
@@ -161,7 +162,7 @@ validation, previous-pin diffs and
 
 ## Follow an agent hook
 
-1. The [CLI](rulepack/cli/commands/hook.py) parses arguments, sets the log level,
+1. The [CLI](rulepack/adapters/cli/commands/hook.py) parses arguments, sets the log level,
    starts the clock, reads stdin and passes the payload to
    [select_harness](rulepack/adapters/harnesses/harness.py). The adapter decodes
    the working directory and session identity into a `HookInput`: a

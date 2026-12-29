@@ -5,8 +5,6 @@ from typing import Annotated, assert_never
 import typer
 
 from rulepack.adapters.runtime import measure_phase
-from rulepack.cli.output import write_output, write_to_stream
-from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
 from rulepack.core.lint import run_lint_scan, select_scan
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import (
@@ -23,6 +21,13 @@ from rulepack.core.models.lint import (
 from rulepack.core.ports import DEFAULT_BASE_REFS, LintPorts
 from rulepack.core.shared import collapse_text
 from rulepack.injections import build_container
+
+# Intra-package imports within adapters/cli (absolute imports are deep imports).
+# ast-grep-ignore: no-parent-relative-import
+from ..output import write_output, write_to_stream
+
+# ast-grep-ignore: no-parent-relative-import
+from ..report import StepJsonOutput, log_step_messages, report_results
 
 Changed = Annotated[
     bool,

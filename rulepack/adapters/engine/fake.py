@@ -59,7 +59,7 @@ class FakeLoadedChecks(LoadedChecks):
     def inspect_local(self, *, root: Path, enable_all: bool) -> InspectionOutcome:
         return self.loaded
 
-    def open(
+    def open_scanner(
         self,
         *,
         pack_bodies: Sequence[dict[object, object]],

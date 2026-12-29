@@ -5,7 +5,16 @@
 from typer import Typer
 
 # The only list of commands, in the order `rulepack --help` shows them.
-COMMAND_NAMES = ("config", "init", "lint", "test", "hook", "packs")
+COMMANDS: dict[str, str] = {
+    "config": "Print the resolved project config (.rulepack.toml).",
+    "init": (
+        "Scaffold .rulepack.toml, and with --local-checks an empty lint/rules/ folder."
+    ),
+    "lint": "Scan the repo with its own checks and the selected packs' checks.",
+    "test": "Run the project's local ast-grep rule tests.",
+    "hook": "Run checks for agent edits and stops.",
+    "packs": "Manage pack sources and validate the local pack manifest.",
+}
 
 
 def add_command(registry: Typer, name: str) -> bool:

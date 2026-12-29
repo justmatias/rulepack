@@ -4,13 +4,16 @@ from typing import Annotated
 import typer
 
 from rulepack.adapters.runtime import measure_phase
-from rulepack.cli.output import write_json_output, write_output
 from rulepack.core.models.config import ConfigDescription, ResolvedConfig
 from rulepack.core.models.rules import RuleDescription
 from rulepack.core.packs import load_pack_checks
 from rulepack.core.ports import PackPorts, ProjectStore, RuleEngine
 from rulepack.core.rules import describe_rules
 from rulepack.injections import build_container
+
+# Intra-package import within adapters/cli (absolute import is a deep import).
+# ast-grep-ignore: no-parent-relative-import
+from ..output import write_json_output, write_output
 
 Rules = Annotated[
     bool,

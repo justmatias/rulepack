@@ -10,7 +10,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from rulepack import cli
+from rulepack.adapters.cli import main
 from rulepack.core.errors import ToolNotFoundError
 from tests.helpers import INVERTED_SAMPLE_ERROR_TEST, run_git, write_user_rule
 
@@ -37,7 +37,7 @@ def run_rulepack(
             with monkeypatch.context() as invocation:
                 invocation.chdir(working_directory)
                 invocation.setattr(root_logger, "handlers", [])
-                return_code = cli.main(cli_arguments)
+                return_code = main(cli_arguments)
         finally:
             root_logger.setLevel(previous_level)
             package_logger.setLevel(previous_package_level)

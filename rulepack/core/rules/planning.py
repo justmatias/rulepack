@@ -64,7 +64,7 @@ def plan_scanner(
         user_checks=user_checks,
         overrides=config.values.pack_overrides,
     )
-    scanner = local.open(
+    scanner = local.open_scanner(
         pack_bodies=[
             selection.build_pack_check_body(check_id)
             for check_id in sorted(selection.selected)

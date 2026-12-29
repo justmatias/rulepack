@@ -3,8 +3,6 @@ from typing import Annotated
 
 import typer
 
-from rulepack.cli.output import write_json_output, write_output
-from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
 from rulepack.core.errors import OPERATIONAL_ERRORS
 from rulepack.core.models.lint import StepFailedError
 from rulepack.core.models.packs import SourceDescription, SourceUpgrade
@@ -17,6 +15,13 @@ from rulepack.core.ports import (
 )
 from rulepack.core.verify import check_source_packs
 from rulepack.injections import build_container
+
+# Intra-package imports within adapters/cli (absolute imports are deep imports).
+# ast-grep-ignore: no-parent-relative-import
+from ..output import write_json_output, write_output
+
+# ast-grep-ignore: no-parent-relative-import
+from ..report import StepJsonOutput, log_step_messages, report_results
 
 logger = logging.getLogger(__name__)
 
