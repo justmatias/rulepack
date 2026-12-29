@@ -6,17 +6,8 @@ from pathlib import Path
 import pytest
 
 from rulepack.core.models.packs import SourceCatalog
+from rulepack.core.ports import RuleEngine
 from rulepack.packs.catalog import cache, load_cached_source_catalog
-
-
-@pytest.fixture
-def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
-    outside = tmp_path / "outside.yml"
-    outside.write_text("ruleDirs: [rules]", encoding="utf-8")
-    try:
-        (source_work / "lint" / "sgconfig.yml").symlink_to(outside)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
 
 
 @pytest.fixture
@@ -40,12 +31,15 @@ def _link_manifest_to_itself(source_work: Path) -> None:
 
 
 @pytest.fixture
-def load_cached_source(source_work: Path) -> Callable[..., SourceCatalog]:
+def load_cached_source(
+    source_work: Path, rule_engine: RuleEngine
+) -> Callable[..., SourceCatalog]:
     return partial(
         load_cached_source_catalog,
         root=source_work,
         url="https://example.invalid/source.git",
         commit="a" * 40,
+        engine=rule_engine,
     )
 
 

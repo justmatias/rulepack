@@ -1,0 +1,218 @@
+import json
+import subprocess
+import sys
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from rulepack.adapters.engine import AstGrepScan
+from rulepack.core.models.lint import FileListTarget
+
+
+@pytest.fixture
+def long_file_selection() -> list[str]:
+    return ["a" * 10_000, "b" * 10_000, "c" * 10_000]
+
+
+@pytest.fixture
+def stream_match_json() -> Callable[[str], str]:
+    def build(rule: str) -> str:
+        return (
+            f'{{"file": "a.py", "ruleId": "{rule}", "severity": "error", '
+            '"message": "msg", "range": {"start": {"line": 0, "column": 0}, '
+            '"end": {"line": 0, "column": 1}}}\n'
+        )
+
+    return build
+
+
+@pytest.fixture(
+    params=[
+        ("file", ..., "Field required"),
+        ("ruleId", ..., "Field required"),
+        ("severity", ..., "Field required"),
+        ("message", ..., "Field required"),
+        ("range", ..., "Field required"),
+        ("range.end", ..., "Field required"),
+        ("range.end.column", ..., "Field required"),
+        ("file", "", "String should have at least 1 character"),
+        ("ruleId", "", "String should have at least 1 character"),
+        ("range.start.line", -1, "Input should be greater than or equal to 0"),
+        ("range.start.column", -1, "Input should be greater than or equal to 0"),
+        ("severity", "off", "Input should be 'error', 'warning', 'info' or 'hint'"),
+        ("severity", None, "Input should be 'error', 'warning', 'info' or 'hint'"),
+        ("message", None, "Input should be a valid string"),
+    ],
+    ids=lambda param: f"{param[0]}={param[1]!r}",
+)
+def invalid_stream_match(
+    request: pytest.FixtureRequest, stream_match_json: Callable[[str], str]
+) -> tuple[subprocess.CompletedProcess[str], str]:
+    """A scan whose one stream match has a bad field, and the reason to report.
+
+    A value of `...` removes the field.
+    """
+    path, value, reason = request.param
+    match = json.loads(stream_match_json("no-print"))
+    *parents, field = path.split(".")
+    target = match
+    for parent in parents:
+        target = target[parent]
+    if value is ...:
+        del target[field]
+    else:
+        target[field] = value
+    completed = subprocess.CompletedProcess(["ast-grep"], 0, json.dumps(match), "")
+    return completed, f"{path}: {reason}"
+
+
+@pytest.fixture
+def patch_batched_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[..., list[list[str]]]:
+    def patch(
+        *responses: subprocess.CompletedProcess[str],
+    ) -> list[list[str]]:
+        seen_batches: list[list[str]] = []
+        iterator = iter(responses)
+
+        def fake_run_tool(
+            *, command: list[str], root: Path
+        ) -> subprocess.CompletedProcess[str]:
+            del root
+            seen_batches.append(command[command.index("--") + 1 :])
+            return next(iterator)
+
+        monkeypatch.setattr(
+            "rulepack.adapters.engine.ast_grep.scan.run_tool", fake_run_tool
+        )
+        return seen_batches
+
+    return patch
+
+
+@pytest.fixture
+def batched_scan(tmp_path: Path, long_file_selection: list[str]) -> AstGrepScan:
+    return AstGrepScan(
+        root=tmp_path,
+        sgconfig=tmp_path / "sgconfig.yml",
+        target=FileListTarget(files=long_file_selection),
+    )
+
+
+@pytest.fixture
+def single_file_scan(tmp_path: Path) -> AstGrepScan:
+    return AstGrepScan(
+        root=tmp_path,
+        sgconfig=tmp_path / "sgconfig.yml",
+        target=FileListTarget(files=["a.py"]),
+    )
+
+
+@pytest.fixture(params=["warnings", "findings"])
+def surviving_batch(
+    request: pytest.FixtureRequest, stream_match_json: Callable[[str], str]
+) -> subprocess.CompletedProcess[str]:
+    """A batch that succeeds, with warnings on stderr or findings on stdout."""
+    if request.param == "warnings":
+        return subprocess.CompletedProcess(["ast-grep"], 0, "", "warning: slow\n")
+    return subprocess.CompletedProcess(["ast-grep"], 1, stream_match_json("a"), "")
+
+
+@pytest.fixture(params=[True, False], ids=["killed-first", "killed-last"])
+def _patch_run_with_killed_batch(
+    *,
+    request: pytest.FixtureRequest,
+    patch_batched_run: Callable[..., list[list[str]]],
+    surviving_batch: subprocess.CompletedProcess[str],
+) -> None:
+    killed = subprocess.CompletedProcess(["ast-grep"], -9, "", "")
+    batches = [killed, surviving_batch]
+    if not request.param:
+        batches.reverse()
+    patch_batched_run(*batches)
+
+
+@pytest.fixture
+def patch_inspection_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[[subprocess.CompletedProcess[str]], None]:
+    def patch(response: subprocess.CompletedProcess[str]) -> None:
+        monkeypatch.setattr(
+            "rulepack.adapters.engine.ast_grep.inspection.run_tool",
+            lambda **_: response,
+        )
+
+    return patch
+
+
+@pytest.fixture
+def patch_rule_tests_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[[subprocess.CompletedProcess[str]], None]:
+    def patch(response: subprocess.CompletedProcess[str]) -> None:
+        monkeypatch.setattr(
+            "rulepack.adapters.engine.ast_grep.rule_tests.run_tool",
+            lambda **_: response,
+        )
+
+    return patch
+
+
+@pytest.fixture
+def inspection_root(tmp_path: Path) -> Path:
+    """A project whose JavaScript rule also reaches HTML and globbed .mdc files."""
+    rules = tmp_path / "rules"
+    rules.mkdir()
+    (rules / "no-debugger.yml").write_text(
+        "id: no-debugger\nlanguage: JavaScript\nseverity: error\n"
+        "rule: {pattern: debugger}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "sgconfig.yml").write_text(
+        'ruleDirs: [rules]\nlanguageGlobs: {javascript: ["*.mdc"]}\n',
+        encoding="utf-8",
+    )
+    for name, text in {
+        "app.js": "debugger\n",
+        "notes.md": "# notes\n",
+        "page.html": "<script>debugger</script>\n",
+        "rule.mdc": "debugger\n",
+    }.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+    return tmp_path
+
+
+@pytest.fixture
+def inspection_files(inspection_root: Path) -> list[Path]:
+    return [
+        inspection_root / name
+        for name in ("app.js", "notes.md", "page.html", "rule.mdc")
+    ]
+
+
+@pytest.fixture
+def _unset_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PATH", raising=False)
+
+
+@pytest.fixture
+def _set_ast_grep_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("RULEPACK_AST_GREP_TIMEOUT", "12.5")
+
+
+@pytest.fixture
+def print_path_command() -> list[str]:
+    """A child process that prints the PATH it was started with."""
+    return [sys.executable, "-c", "import os; print(os.environ['PATH'])"]
+
+
+@pytest.fixture
+def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
+    outside = tmp_path / "outside.yml"
+    outside.write_text("ruleDirs: [rules]", encoding="utf-8")
+    try:
+        (source_work / "lint" / "sgconfig.yml").symlink_to(outside)
+    except OSError:
+        pytest.skip(reason="this system cannot create symlinks")

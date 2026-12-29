@@ -6,7 +6,7 @@ import pytest
 
 from rulepack.config import ConfigError, resolve_config
 from rulepack.core.models.packs import SourceCatalog
-from rulepack.core.ports import SourceVcs
+from rulepack.core.ports import RuleEngine, SourceVcs
 from rulepack.packs import load_pack_checks
 from rulepack.packs.catalog import load_source_catalog
 
@@ -17,6 +17,7 @@ def test_load_cached_source_catalog_does_not_reread_rules_when_the_entry_is_warm
     load_cached_source: Callable[..., SourceCatalog],
     write_broken_source_rule: Callable[[], None],
     list_catalog_entries: Callable[[], list[Path]],
+    rule_engine: RuleEngine,
 ) -> None:
     assert not list_catalog_entries()
     built = load_cached_source()
@@ -26,7 +27,7 @@ def test_load_cached_source_catalog_does_not_reread_rules_when_the_entry_is_warm
 
     assert load_cached_source() == built
     with pytest.raises(ConfigError):
-        load_source_catalog(source_work)
+        load_source_catalog(root=source_work, engine=rule_engine)
 
 
 def test_load_cached_source_catalog_rebuilds_when_the_key_changes(
@@ -90,9 +91,10 @@ def test_load_pack_checks_reads_a_path_source_again_when_it_is_edited(
     source_work: Path,
     list_catalog_entries: Callable[[], list[Path]],
     source_vcs: SourceVcs,
+    rule_engine: RuleEngine,
 ) -> None:
     config = resolve_config(start=path_consumer)
-    before = load_pack_checks(config=config, sources=source_vcs)[
+    before = load_pack_checks(config=config, sources=source_vcs, engine=rule_engine)[
         "sample-error"
     ].document.body
     rule = source_work / "lint" / "rules" / "sample-error.yml"
@@ -102,7 +104,7 @@ def test_load_pack_checks_reads_a_path_source_again_when_it_is_edited(
         encoding="utf-8",
     )
 
-    after = load_pack_checks(config=config, sources=source_vcs)[
+    after = load_pack_checks(config=config, sources=source_vcs, engine=rule_engine)[
         "sample-error"
     ].document.body
     assert str(before["message"]).startswith("Sample error")

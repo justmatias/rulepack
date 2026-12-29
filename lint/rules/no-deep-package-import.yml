@@ -1,0 +1,54 @@
+id: no-deep-package-import
+language: python
+severity: error
+message: Import the name from its package, not from a module inside it.
+note: |
+  Each adapter, injections, core.ports, core.rules and core.shared export their
+  public names from the package: `from rulepack.adapters.engine import Sgconfig`. Add
+  the name to the package's `__init__.py` when it is missing. core.models keeps an
+  empty `__init__.py`, so its modules are imported directly, and a fake adapter is
+  imported from its `fake` module. Modules inside a package use relative imports.
+files:
+  - 'rulepack/**/*.py'
+  - 'scripts/**/*.py'
+  - 'tests/**/*.py'
+ignores:
+  - 'tests/fixtures/**'
+utils:
+  module-name:
+    kind: dotted_name
+    regex: '^(argv|ast_grep|container|deadline|description|discovery|engine|environment|findings|git|inspection|io|models|paths|planning|process|rule_tests|runtime|scalars|scan|settings|sgconfig|sources|text|timing|validation|vcs|workspace|yaml)$'
+  deep-module:
+    kind: dotted_name
+    regex: '^rulepack\.(adapters\.\w+|core\.(ports|rules|shared)|injections)\.'
+    not:
+      regex: '^rulepack\.adapters\.\w+\.fake$'
+rule:
+  any:
+    # A module imported by name from its package is just as deep.
+    - kind: import_from_statement
+      all:
+        - has:
+            field: module_name
+            regex: '^rulepack\.(adapters\.\w+|core\.(ports|rules|shared)|injections)$'
+        - has:
+            field: name
+            any:
+              - matches: module-name
+              - kind: aliased_import
+                has:
+                  field: name
+                  matches: module-name
+    - kind: import_from_statement
+      has:
+        field: module_name
+        matches: deep-module
+    - kind: import_statement
+      has:
+        field: name
+        any:
+          - matches: deep-module
+          - kind: aliased_import
+            has:
+              field: name
+              matches: deep-module

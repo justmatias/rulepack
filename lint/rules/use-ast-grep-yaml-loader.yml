@@ -1,11 +1,11 @@
 id: use-ast-grep-yaml-loader
 language: python
 severity: error
-message: Use the YAML readers in rulepack.sgconfig to preserve ast-grep's YAML semantics.
+message: Use the YAML readers in rulepack.adapters.engine.ast_grep to preserve ast-grep's YAML semantics.
 files:
   - 'rulepack/**/*.py'
 ignores:
-  - 'rulepack/sgconfig/yaml.py'
+  - 'rulepack/adapters/engine/ast_grep/yaml.py'
 rule:
   any:
     - pattern: yaml.safe_load($$$ARGS)

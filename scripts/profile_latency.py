@@ -12,8 +12,8 @@ from operator import itemgetter
 from pathlib import Path
 from time import perf_counter
 
+from rulepack.adapters.engine import locate_tool
 from rulepack.adapters.runtime import TIMING_PREFIX
-from rulepack.engine import locate_tool
 
 SAMPLES = 30
 CLI = [sys.executable, "-B", "-m", "rulepack"]

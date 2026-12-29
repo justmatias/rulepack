@@ -9,7 +9,7 @@ invalid:
   - builtins.__import__("rulepack.lint")
   - importlib.import_module("rulepack.lint")
   - import_module("rulepack.lint")
-  - loader.import_module("..lint", package="rulepack.engine")
+  - loader.import_module("..lint", package="rulepack.adapters.engine")
   - importlib.import_module(f"rulepack.{name}")
   - importlib.import_module(f"{package}.lint")
   - importlib.import_module("rulepack." + "lint")

@@ -36,7 +36,7 @@ from rulepack.core.models.lint import (
     judge_findings,
     list_selected_files,
 )
-from rulepack.core.ports import SourceVcs, WorkspaceVcs
+from rulepack.core.ports import RuleEngine, SourceVcs, WorkspaceVcs
 from rulepack.core.shared import (
     apply_deadline,
     format_relative_posix,
@@ -99,6 +99,7 @@ class HookRunner:
     event: HookEvent
     workspace: WorkspaceVcs
     sources: SourceVcs
+    engine: RuleEngine
     min_severity: Severity | None = None
 
     def scan(self, payload: HookInput) -> Iterator[ProjectScan]:
@@ -163,6 +164,7 @@ class HookRunner:
                 run=run,
                 workspace=self.workspace,
                 sources=self.sources,
+                engine=self.engine,
                 user_rules=find_user_rules(),
             )
             scan = result.step
@@ -248,6 +250,7 @@ def run_hook_event(
     started: float,
     workspace: WorkspaceVcs,
     sources: SourceVcs,
+    engine: RuleEngine,
 ) -> HookResult:
     """Scan for one hook call, keeping finished scans when a later one fails."""
     runner = HookRunner(
@@ -256,6 +259,7 @@ def run_hook_event(
         event=event,
         workspace=workspace,
         sources=sources,
+        engine=engine,
     )
     warnings: list[str] = []
     scans: list[ProjectScan] = []

@@ -7,9 +7,10 @@ from rulepack.cli.output import write_json_output, write_output
 from rulepack.cli.report import StepJsonOutput, log_step_messages, report_results
 from rulepack.config import resolve_config
 from rulepack.core.errors import OPERATIONAL_ERRORS
+from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import StepFailedError
 from rulepack.core.models.packs import SourceDescription, SourceUpgrade
-from rulepack.core.ports import SourceVcs
+from rulepack.core.ports import RuleEngine, SourceVcs
 from rulepack.injections import build_container
 from rulepack.packs import SourceLocker, describe_sources, read_lock
 from rulepack.verify import check_source_packs
@@ -73,13 +74,20 @@ def print_upgrades(changes: list[SourceUpgrade]) -> None:
     write_output("".join(lines) or "Nothing to upgrade.\n")
 
 
+def build_locker(config: ResolvedConfig) -> SourceLocker:
+    container = build_container()
+    return SourceLocker(
+        config=config,
+        sources=container.get(SourceVcs),
+        engine=container.get(RuleEngine),
+    )
+
+
 @app.command()
 def lock() -> None:
     """Pin every git source in rulepack.lock and fetch it."""
     config = resolve_config()
-    written = SourceLocker(
-        config=config, sources=build_container().get(SourceVcs)
-    ).lock()
+    written = build_locker(config).lock()
     logger.info(
         "packs: locked %d source(s) in %s", len(written.sources), config.lock_file
     )
@@ -89,8 +97,9 @@ def lock() -> None:
 def validate(*, json_output: StepJsonOutput = False) -> None:
     """Validate this repository's packs.toml."""
     config = resolve_config()
+    engine = build_container().get(RuleEngine)
     try:
-        result = check_source_packs(config.root)
+        result = check_source_packs(config.root, engine=engine)
     except OPERATIONAL_ERRORS as error:
         result = StepFailedError(messages=[str(error)])
     log_step_messages(result)
@@ -110,8 +119,7 @@ def upgrade(
 ) -> None:
     """Move sources to their newest commits (default: all)."""
     config = resolve_config()
-    locker = SourceLocker(config=config, sources=build_container().get(SourceVcs))
-    changes = locker.upgrade(names=sources or [], dry_run=dry_run)
+    changes = build_locker(config).upgrade(names=sources or [], dry_run=dry_run)
     if dry_run:
         write_output("Dry run, nothing written:\n")
     print_upgrades(changes)

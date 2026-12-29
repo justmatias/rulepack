@@ -12,18 +12,27 @@ from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.fields import PostGenerated
 from polyfactory.pytest_plugin import register_fixture
 
+from rulepack.adapters.engine import AstGrepEngine, Sgconfig
+from rulepack.adapters.engine.fake import (
+    FakeLoadedChecks,
+    FakeLoadedSourceChecks,
+    FakePreparedScanner,
+    FakeRuleEngine,
+)
 from rulepack.adapters.runtime import load_settings
 from rulepack.adapters.vcs import GitSourceAdapter, GitWorkspaceAdapter
 from rulepack.config import resolve_config
-from rulepack.core.models.lint import Finding
-from rulepack.core.models.packs import LockEntry
+from rulepack.core.errors import ToolNotFoundError
+from rulepack.core.models.lint import (
+    Finding,
+    JsonScanFindings,
+    StepPassed,
+    TextScanResult,
+)
+from rulepack.core.models.packs import LockEntry, SourceChecks
 from rulepack.core.models.rules import PackCheck
-from rulepack.core.ports import SourceVcs, WorkspaceVcs
-from rulepack.engine import ToolNotFoundError
+from rulepack.core.ports import RuleEngine, SourceVcs, WorkspaceVcs
 from rulepack.packs import SourceLocker
-from rulepack.packs.catalog import discovery
-from rulepack.rules import merged_sgconfig
-from rulepack.sgconfig import Sgconfig
 from rulepack.verify import check_source_packs
 from tests.packs import UnbuildablePack
 
@@ -133,7 +142,9 @@ def _hide_ast_grep(monkeypatch: pytest.MonkeyPatch) -> None:
         raise ToolNotFoundError(f"'{name}' was not found")
 
     for module in ("inspection", "rule_tests", "scan"):
-        monkeypatch.setattr(f"rulepack.engine.{module}.locate_tool", raise_not_found)
+        monkeypatch.setattr(
+            f"rulepack.adapters.engine.ast_grep.{module}.locate_tool", raise_not_found
+        )
 
 
 @pytest.fixture
@@ -362,8 +373,58 @@ def source_vcs() -> SourceVcs:
 
 
 @pytest.fixture
-def locked_consumer(consumer: Path, source_vcs: SourceVcs) -> Path:
-    SourceLocker(config=resolve_config(start=consumer), sources=source_vcs).lock()
+def rule_engine() -> RuleEngine:
+    return AstGrepEngine()
+
+
+@pytest.fixture
+def fake_scanner() -> FakePreparedScanner:
+    """A scanner that finds nothing and loads no check."""
+    return FakePreparedScanner(
+        text=TextScanResult(ok=True, stdout="", stderr=""),
+        json=JsonScanFindings(findings=[]),
+        severities={},
+    )
+
+
+@pytest.fixture
+def fake_project(fake_scanner: FakePreparedScanner) -> FakeLoadedChecks:
+    return FakeLoadedChecks(documents=(), loaded={}, scanner=fake_scanner)
+
+
+@pytest.fixture
+def fake_source() -> FakeLoadedSourceChecks:
+    return FakeLoadedSourceChecks(
+        discovered=SourceChecks(checks={}, test_directories=()),
+        rule_tests=[],
+        tested=StepPassed(),
+    )
+
+
+@pytest.fixture
+def fake_engine(
+    fake_project: FakeLoadedChecks, fake_source: FakeLoadedSourceChecks
+) -> FakeRuleEngine:
+    return FakeRuleEngine(project=fake_project, source=fake_source)
+
+
+@pytest.fixture
+def lock_project(
+    source_vcs: SourceVcs, rule_engine: RuleEngine
+) -> Callable[[Path], None]:
+    def lock(project: Path) -> None:
+        SourceLocker(
+            config=resolve_config(start=project),
+            sources=source_vcs,
+            engine=rule_engine,
+        ).lock()
+
+    return lock
+
+
+@pytest.fixture
+def locked_consumer(consumer: Path, lock_project: Callable[[Path], None]) -> Path:
+    lock_project(consumer)
     return consumer
 
 
@@ -581,7 +642,11 @@ def _write_non_utf8_rule(invalid_rule_path: Path) -> None:
 
 @pytest.fixture(params=["project", "pack", "pack-test", "user"])
 def read_rules(
-    *, request: pytest.FixtureRequest, tmp_path: Path, invalid_rule_path: Path
+    *,
+    request: pytest.FixtureRequest,
+    tmp_path: Path,
+    invalid_rule_path: Path,
+    rule_engine: RuleEngine,
 ) -> Callable[[], object]:
     """Reads the rule folder the way one of rulepack's rule readers does."""
     rules = invalid_rule_path.parent
@@ -591,15 +656,15 @@ def read_rules(
         (rules.parent / "sgconfig.yml").write_text(
             "ruleDirs: []\ntestConfigs: [{testDir: rules}]\n", encoding="utf-8"
         )
-        return check_source_packs(tmp_path)
+        return check_source_packs(tmp_path, engine=rule_engine)
 
     readers = {
         "project": lambda: list(
             Sgconfig(rule_directories=[rules]).iter_rule_documents()
         ),
-        "pack": lambda: discovery.discover_source_checks(tmp_path),
+        "pack": lambda: rule_engine.discover_source_checks(root=tmp_path),
         "pack-test": check_pack_tests,
-        "user": lambda: merged_sgconfig.load_user_checks(rules),
+        "user": lambda: rule_engine.read_user_checks(rules),
     }
     return readers[request.param]
 
@@ -623,7 +688,9 @@ def _nest_rule_test_folders(source_work: Path) -> None:
 @pytest.fixture
 def _stub_silent_rule_test_crash(monkeypatch: pytest.MonkeyPatch) -> None:
     completed = subprocess.CompletedProcess(["ast-grep"], 3221225781, "", "")
-    monkeypatch.setattr("rulepack.engine.rule_tests.run_tool", lambda **_: completed)
+    monkeypatch.setattr(
+        "rulepack.adapters.engine.ast_grep.rule_tests.run_tool", lambda **_: completed
+    )
 
 
 @pytest.fixture
