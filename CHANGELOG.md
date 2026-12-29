@@ -2,6 +2,23 @@
 
 <!-- version list -->
 
+## v0.58.16 (2026-12-29)
+
+### Bug Fixes
+
+- Ignore relative XDG_CACHE_HOME paths ([#855](https://github.com/justmatias/rulepack/pull/855),
+  [`a204897`](https://github.com/justmatias/rulepack/commit/a2048975b3445df41913b3fd717714338b44ebe0))
+
+- **init**: Skip dangling symlinks instead of writing through them
+  ([#859](https://github.com/justmatias/rulepack/pull/859),
+  [`3d7dc43`](https://github.com/justmatias/rulepack/commit/3d7dc435336201499ea9dc274aeed9f55dd4b400))
+
+### Testing
+
+- Cover empty and unset XDG_CACHE_HOME ([#855](https://github.com/justmatias/rulepack/pull/855),
+  [`a204897`](https://github.com/justmatias/rulepack/commit/a2048975b3445df41913b3fd717714338b44ebe0))
+
+
 ## v0.58.15 (2026-12-29)
 
 ### Bug Fixes
