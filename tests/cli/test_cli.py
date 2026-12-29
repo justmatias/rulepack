@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from importlib import metadata
@@ -132,7 +133,6 @@ def test_cli_imports_only_needed_command_and_adapters_when_invoked(
 ) -> None:
     script = (
         "import json, sys;"
-        "before = set(sys.modules);"
         "from rulepack.adapters.cli import main;"
         f"exit_code = main({list(arguments)!r});"
         "commands = sorted("
@@ -140,17 +140,23 @@ def test_cli_imports_only_needed_command_and_adapters_when_invoked(
         ");"
         f"prefixes = {forbidden_prefixes!r};"
         "forbidden = sorted("
-        "m for m in sys.modules.keys() - before"
+        "m for m in sys.modules"
         " if any(m == p or m.startswith(p + '.') for p in prefixes)"
         ");"
         "print(json.dumps({"
         "'exit_code': exit_code, 'commands': commands, 'forbidden': forbidden"
         "}))"
     )
+    environment = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("COVERAGE_")
+    }
 
     completed = subprocess.run(
         [sys.executable, "-c", script],
         cwd=tmp_path,
+        env=environment,
         capture_output=True,
         check=False,
         text=True,

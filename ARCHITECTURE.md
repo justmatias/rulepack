@@ -36,7 +36,7 @@ as `PackReference.parse` and `SourceArgument.parse` — and render results.
 Typer contexts, Typer exit exceptions, Rich renderables and console writes
 belong to the CLI layer. Feature APIs accept ordinary Python or Pydantic
 values and return domain results or raise domain errors. The
-[import-linter contracts](pyproject.toml#L117) keep it that way: features,
+[import-linter contracts](pyproject.toml#L123) keep it that way: features,
 core (`rulepack.core`), the non-CLI adapters (`rulepack.adapters`), and
 `rulepack.injections` cannot import `rulepack.adapters.cli`, `typer` or `rich`,
 directly or indirectly.
