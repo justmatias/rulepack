@@ -201,7 +201,7 @@ def test_run_json_does_not_list_applicable_files_when_the_scan_is_full(
     result = AstGrepScan(
         root=inspection_root,
         sgconfig=inspection_root / "sgconfig.yml",
-        target=FullRootTarget(),
+        target=FullRootTarget(excludes=()),
     ).run_json()
 
     assert isinstance(result, JsonScanFindings)

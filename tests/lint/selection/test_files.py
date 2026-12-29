@@ -6,10 +6,10 @@ import pytest
 from rulepack.config import resolve_config
 from rulepack.lint import LintError, select_scan
 from rulepack.lint.selection import (
-    ChangedSelection,
     EmptySelection,
     ExplicitFiles,
     ScanSelection,
+    list_selected_files,
 )
 from rulepack.lint.selection.files import ExclusionPattern
 from tests.helpers import list_relative_names
@@ -26,11 +26,7 @@ def test_each_mode_selects_only_its_files_when_the_project_is_nested(
     selection = select_scan(config=config, **arguments)
 
     assert isinstance(selection, kind)
-    files = (
-        selection.files
-        if isinstance(selection, ExplicitFiles | ChangedSelection)
-        else []
-    )
+    files = list_selected_files(selection)
     assert list_relative_names(files, nested_project) == expected
 
 

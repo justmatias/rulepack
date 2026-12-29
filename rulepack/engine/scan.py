@@ -15,9 +15,7 @@ from .process import describe_exit, locate_tool, run_tool
 class FullRootTarget(StrictModel):
     """Scan the whole root."""
 
-    excludes: tuple[str, ...] = Field(
-        default=(), description="Glob patterns left out of the scan."
-    )
+    excludes: tuple[str, ...] = Field(description="Glob patterns left out of the scan.")
 
 
 class FileListTarget(StrictModel):
