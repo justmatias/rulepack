@@ -81,9 +81,17 @@ def test_changed_selection_fails_when_the_project_has_no_git(
 
 
 @pytest.mark.usefixtures("_change_nested_project")
-@pytest.mark.parametrize("mode", ["explicit", "changed"])
+@pytest.mark.parametrize(
+    ("mode", "expected"),
+    [("explicit", ["untracked.py"]), ("changed", ["notes.txt", "untracked.py"])],
+    ids=["explicit", "changed"],
+)
 def test_selected_files_have_relative_keys_when_the_project_root_is_a_symlink(
-    *, linked_project: Path, mode: str, workspace_vcs: WorkspaceVcs
+    *,
+    linked_project: Path,
+    mode: str,
+    expected: list[str],
+    workspace_vcs: WorkspaceVcs,
 ) -> None:
     config = PROJECT_STORE.resolve_config(start=linked_project)
     through_link = linked_project / "untracked.py"
@@ -103,8 +111,7 @@ def test_selected_files_have_relative_keys_when_the_project_root_is_a_symlink(
         normalize_file_key(path, root=config.root)
         for path in list_selected_files(selection)
     ]
-    assert "untracked.py" in keys
-    assert all("/" not in key for key in keys)
+    assert keys == expected
 
 
 def test_exclusion_strips_trailing_spaces_when_preceded_by_an_even_backslash_run() -> (
