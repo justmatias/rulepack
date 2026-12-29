@@ -188,7 +188,7 @@ Cursor 3.34.23 reads.
 ## Tests and compatibility
 
 Test files under `tests/` use the `test_*.py` naming convention, and the
-`test-names` hook ([`lint/check_test_names.py`](lint/check_test_names.py))
+`test-names` hook in [`.pre-commit-config.yaml`](.pre-commit-config.yaml)
 rejects `*_test.py` files outside `tests/fixtures/`. Put each rule's edge
 cases in its owning package (for
 example, verdicts in [tests/lint](tests/lint/) and pack catalog or lock checks

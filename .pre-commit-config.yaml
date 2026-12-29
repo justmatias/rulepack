@@ -100,10 +100,10 @@ repos:
         files: ^(tests/.*\.py|pyproject\.toml|uv\.lock)$
       - id: test-names
         name: Check test files are named test_*.py
-        entry: uv run --locked python lint/check_test_names.py
-        language: system
-        pass_filenames: false
-        always_run: true
+        entry: Test files under tests/ must be named test_*.py, not *_test.py
+        language: fail
+        files: ^tests/.*_test\.py$
+        exclude: ^tests/fixtures/
       - id: import-linter
         name: Check package import boundaries
         entry: uv run --locked lint-imports
