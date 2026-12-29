@@ -10,3 +10,5 @@ invalid:
   - documents = yaml.load_all(stream, Loader=yaml.SafeLoader)
   - data = yaml.full_load(stream)
   - from yaml import safe_load
+  - from yaml.main import safe_load
+  - from yaml.constructor import BaseConstructor
