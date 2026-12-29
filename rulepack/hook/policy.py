@@ -1,8 +1,8 @@
 from typing import assert_never
 
 from rulepack.config import SEVERITY_ORDER, Severity
-from rulepack.engine import Finding
-from rulepack.lint import (
+from rulepack.core.models.lint import (
+    Finding,
     StepFailedError,
     StepFailedFindings,
     StepFailedReport,

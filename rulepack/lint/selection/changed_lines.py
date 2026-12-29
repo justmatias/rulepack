@@ -4,42 +4,13 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from pydantic import Field
-
 from rulepack.adapters.runtime import batch_paths_for_argv
-from rulepack.core.shared import StrictModel, normalize_file_key
-from rulepack.engine import Finding
+from rulepack.core.models.lint import ChangedLines
+from rulepack.core.shared import normalize_file_key
 
 from .git import read_git_output
 
 HUNK_HEADER_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
-
-
-class ChangedLines(StrictModel):
-    """Changed line ranges of a project relative to a base commit."""
-
-    untracked: set[str] = Field(
-        default_factory=set,
-        description="Normalized relative paths of untracked files (all lines changed).",
-    )
-    ranges: dict[str, list[tuple[int, int]]] = Field(
-        default_factory=dict,
-        description="Normalized relative path to inclusive (start, end) changed line ranges.",
-    )
-
-    def touches(self, finding: Finding, *, root: Path) -> bool:
-        """True when the finding overlaps a changed line or is in an untracked file."""
-        path = normalize_file_key(finding.file, root=root)
-        if path in self.untracked:
-            return True
-        return any(
-            range_start <= finding.end_line and finding.line <= range_end
-            for range_start, range_end in self.ranges.get(path, [])
-        )
-
-    def keep_touched(self, findings: list[Finding], *, root: Path) -> list[Finding]:
-        """Return the findings that a change touches."""
-        return [finding for finding in findings if self.touches(finding, root=root)]
 
 
 def read_changed_lines(

@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.core.models.lint import ChangedSelection, EmptySelection
 from rulepack.core.shared import apply_deadline
 from rulepack.lint import LintError
-from rulepack.lint.selection import ChangedSelection, EmptySelection
 from rulepack.lint.selection.git import list_changed_files
 from tests.helpers import list_relative_names, point_origin_head_at, run_git
 

@@ -2,9 +2,9 @@ import subprocess
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
+from rulepack.core.models.lint import EngineError, Finding, ScanOutcome
 from rulepack.core.shared import Severity, collapse_text, describe_validation_error
 
-from .outcome import EngineError, Finding, ScanOutcome
 from .process import describe_exit
 
 NOTE_LIMIT = 240

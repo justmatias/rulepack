@@ -1,12 +1,35 @@
 from pathlib import Path
 from typing import Self
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
-from rulepack.config import PackOverrides
-from rulepack.core.shared import StrictModel
-from rulepack.packs import PackCheck
-from rulepack.sgconfig import RuleDocument
+from rulepack.core.models.config import PackOverrides
+from rulepack.core.shared import CommitHash, StrictModel
+
+
+class RuleDocument(StrictModel):
+    id: str = Field(strict=True, min_length=1, description="The ast-grep rule ID.")
+    body: dict[object, object] = Field(description="The original YAML mapping.")
+
+
+class RuleTestDocument(BaseModel):
+    """The keys of a rule test document that rulepack reads."""
+
+    id: str = Field(description="The tested rule ID.")
+    valid: list[str] | None = Field(
+        default=None, description="Code the rule must not match."
+    )
+    invalid: list[str] | None = Field(
+        default=None, description="Code the rule must match."
+    )
+
+
+class PackCheck(StrictModel):
+    pack: str = Field(description="The source and pack name that provide this check.")
+    document: RuleDocument = Field(description="The original check definition.")
+    commit: CommitHash | None = Field(
+        description="The pinned commit, or None for a path source."
+    )
 
 
 class RuleSelection(StrictModel):
@@ -73,3 +96,28 @@ class RuleSelection(StrictModel):
         if check_id in self.overrides.severity:
             return {**body, "severity": self.overrides.severity[check_id]}
         return body
+
+
+class RuleIdentity(StrictModel):
+    id: str
+    origin: str = Field(
+        description="Rule file of a project check, else `<source>/<pack>`."
+    )
+    commit: CommitHash | None = Field(
+        default=None, description="The pack's pinned commit; None without one."
+    )
+
+
+class ActiveRule(RuleIdentity):
+    severity: str = Field(description="The severity it runs at.")
+    reason: None = Field(default=None, description="Always None for an active rule.")
+
+
+class InactiveRule(RuleIdentity):
+    severity: None = Field(
+        default=None, description="Always None for an inactive rule."
+    )
+    reason: str = Field(description="Why the rule is inactive.")
+
+
+type RuleDescription = ActiveRule | InactiveRule

@@ -2,38 +2,21 @@ from collections import Counter
 
 from pydantic import Field
 
-from rulepack.config import ConfigError, ResolvedConfig
-from rulepack.core.shared import CommitHash, StrictModel, format_relative_posix
-from rulepack.engine import EngineError, run_inspection
+from rulepack.config import ConfigError
+from rulepack.core.models.config import ResolvedConfig
+from rulepack.core.models.lint import EngineError
+from rulepack.core.models.rules import (
+    ActiveRule,
+    InactiveRule,
+    RuleDescription,
+    RuleIdentity,
+)
+from rulepack.core.shared import format_relative_posix
+from rulepack.engine import run_inspection
 
 from .merged_sgconfig import open_lint_sgconfig
 
 SKIPPED_DURING_DISCOVERY = "skipped during ast-grep rule discovery"
-
-
-class RuleIdentity(StrictModel):
-    id: str
-    origin: str = Field(
-        description="Rule file of a project check, else `<source>/<pack>`."
-    )
-    commit: CommitHash | None = Field(
-        default=None, description="The pack's pinned commit; None without one."
-    )
-
-
-class ActiveRule(RuleIdentity):
-    severity: str = Field(description="The severity it runs at.")
-    reason: None = Field(default=None, description="Always None for an active rule.")
-
-
-class InactiveRule(RuleIdentity):
-    severity: None = Field(
-        default=None, description="Always None for an inactive rule."
-    )
-    reason: str = Field(description="Why the rule is inactive.")
-
-
-type RuleDescription = ActiveRule | InactiveRule
 
 
 class RuleCandidate(RuleIdentity):

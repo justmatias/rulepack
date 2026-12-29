@@ -5,8 +5,9 @@ import pytest
 
 from rulepack import sgconfig
 from rulepack.config import resolve_config
-from rulepack.lint import LintError, StepPassed
-from rulepack.packs.catalog import building
+from rulepack.core.models.lint import StepPassed
+from rulepack.lint import LintError
+from rulepack.packs.catalog import discovery
 from rulepack.verify import check_source_packs, run_local_rule_tests
 
 
@@ -27,7 +28,7 @@ def test_source_lint_reads_a_rule_test_once_when_two_test_folders_reach_it(
     nested = source_work / "lint" / "rule-tests" / "nested" / "sample-error-test.yml"
 
     with patch.object(
-        building, "read_rule_test_documents", wraps=sgconfig.read_rule_test_documents
+        discovery, "read_rule_test_documents", wraps=sgconfig.read_rule_test_documents
     ) as read:
         result = check_source_packs(source_work)
 

@@ -3,21 +3,20 @@ import shutil
 from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Literal
-
-from pydantic import Field
 
 from rulepack.config import ConfigError, find_user_rules, resolve_config
-from rulepack.core.shared import StrictModel
-from rulepack.utils import find_git_root
-
-from .events import HookEvent
-from .harnesses import HarnessSetup
-from .hook_files import (
+from rulepack.core.models.hook import (
+    DoctorCheck,
+    HarnessSetup,
+    HookEvent,
     HookFile,
     HookFileRead,
     HookRegistration,
     UnreadableHookFile,
+)
+from rulepack.utils import find_git_root
+
+from .hook_files import (
     collect_places,
     discover_hook_files,
     format_hook_location,
@@ -25,17 +24,6 @@ from .hook_files import (
 
 HOOKS_GUIDE = "https://rulepack.vercel.app/agent-hooks/"
 MATCH_ALL = {"", "*"}
-
-
-DoctorStatus = Literal["pass", "fail", "manual"]
-
-
-class DoctorCheck(StrictModel):
-    status: DoctorStatus = Field(
-        description="pass and fail are verified; manual needs the user to confirm."
-    )
-    subject: str = Field(description="What the check is about.")
-    message: str = Field(description="The result, with a fix for a failure.")
 
 
 def diagnose_project(directory: Path) -> DoctorCheck:

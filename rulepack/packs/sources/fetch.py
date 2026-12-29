@@ -12,11 +12,11 @@ from rulepack.adapters.runtime import (
     locate_cache_root,
     move_into_place,
 )
-from rulepack.config import ConfigError, GitSource
+from rulepack.config import ConfigError
+from rulepack.core.models.config import GitSource
+from rulepack.core.models.packs import LockEntry
 from rulepack.core.shared import limit_timeout, redact_credentials
 from rulepack.utils import run_git_process
-
-from .lock import LockEntry
 
 # Git hooks export these, and they override `cwd`: a source command would run on the
 # user's repository. This is `git rev-parse --local-env-vars` without

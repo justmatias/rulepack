@@ -4,46 +4,23 @@ import shlex
 from codecs import BOM_UTF8
 from pathlib import Path
 
-from pydantic import BaseModel, Field, InstanceOf, TypeAdapter
+from pydantic import Field, TypeAdapter
 
-from rulepack.core.shared import StrictModel, format_relative_posix
-
-from .events import HookEvent
-from .harnesses import HARNESS_SETUPS, HarnessSetup
-
-
-class HookHandler(BaseModel):
-    type: str = Field(default="command", description="Only command hooks run.")
-    command: str | None = Field(
-        default=None, description="Shell command; None when the handler has none."
-    )
-
-    @property
-    def shell_command(self) -> str | None:
-        """The command the harness runs, None when it runs none."""
-        return (self.command or None) if self.type == "command" else None
-
-
-class FlatHandler(HookHandler):
-    """A handler registered directly under its event, with its own command."""
-
-    matcher: str | None = Field(description="Tool matcher, None to match every tool.")
-
-    def list_commands(self) -> list[str]:
-        return [command] if (command := self.shell_command) else []
-
-
-class MatcherGroup(BaseModel):
-    """A matcher with nested handlers, which alone run commands."""
-
-    matcher: str | None = Field(description="Tool matcher, None to match every tool.")
-    hooks: list[HookHandler] = Field(description="Handlers the matcher runs.")
-
-    def list_commands(self) -> list[str]:
-        return [command for hook in self.hooks if (command := hook.shell_command)]
-
-
-HookEntry = FlatHandler | MatcherGroup
+from rulepack.core.models.hook import (
+    HARNESS_SETUPS,
+    FlatHandler,
+    HarnessSetup,
+    HookEntry,
+    HookEvent,
+    HookFile,
+    HookFileRead,
+    HookHandler,
+    HookRegistration,
+    MatcherGroup,
+    RulepackCommand,
+    UnreadableHookFile,
+)
+from rulepack.core.shared import format_relative_posix
 
 
 class ParsedEntry(HookHandler):
@@ -74,13 +51,6 @@ EVENT_TABLE = TypeAdapter(dict[str, list[ParsedEntry]])
 SEPARATORS = ";&|\n"
 # A leading `NAME=value` word, which sets a variable and starts no program.
 ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
-
-
-class RulepackCommand(StrictModel):
-    executable: str = Field(
-        description="Program the shell starts to run rulepack, never run."
-    )
-    event: str = Field(description="Word after `rulepack hook`, empty when missing.")
 
 
 def split_commands(command: str) -> list[list[str]]:
@@ -135,35 +105,6 @@ def chains_commands(command: str) -> bool:
     """Whether the shell command runs more than one command."""
     unquoted = NOT_CHAINING.sub(keep_substitutions, command.strip())
     return CHAINING.search(unquoted) is not None
-
-
-class HookRegistration(StrictModel):
-    harness_event: str = Field(description="Harness event that runs the command.")
-    matcher: str | None = Field(description="Tool matcher, None to match every tool.")
-    command: str = Field(description="Command as written in the hook file.")
-    hook_set: str | None = Field(
-        description="Named hook set holding it, None when the file has no sets."
-    )
-    rulepack: RulepackCommand = Field(description="The parsed rulepack command.")
-
-
-class HookFile(StrictModel):
-    harness: HarnessSetup = Field(description="Harness that reads this file.")
-    path: Path = Field(description="Location of the hook file.")
-    text: str = Field(description="File content, empty when missing.")
-    document: dict[str, object] = Field(description="The parsed content.")
-    registrations: list[HookRegistration] = Field(
-        description="The rulepack hooks the file registers."
-    )
-
-
-class UnreadableHookFile(StrictModel):
-    harness: HarnessSetup = Field(description="Harness that reads this file.")
-    path: Path = Field(description="Location of the hook file.")
-    error: InstanceOf[Exception] = Field(description="Why the file could not be read.")
-
-
-HookFileRead = HookFile | UnreadableHookFile
 
 
 def select_tables(

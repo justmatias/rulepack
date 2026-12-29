@@ -6,7 +6,8 @@ import pytest
 import tomlkit
 from hypothesis import given
 
-from rulepack.config import ConfigError, PathSource, ProjectConfig, resolve_config
+from rulepack.config import ConfigError, resolve_config
+from rulepack.core.models.config import PathSource, ProjectConfig
 
 from .helpers import PROJECT_CONFIGS
 
@@ -105,6 +106,16 @@ def test_config_resolves_a_path_source_against_the_config_when_started_below_it(
     assert config.values.sources["team"] == PathSource(
         path=git_repository / "packs/team"
     )
+
+
+def test_config_expands_the_home_folder_when_a_path_source_starts_with_a_tilde(
+    *, git_repository: Path, write_config: Callable[..., Path], user_home: Path
+) -> None:
+    write_config('[sources.team]\npath = "~/packs"\n')
+
+    config = resolve_config(start=git_repository)
+
+    assert config.values.sources["team"] == PathSource(path=user_home / "packs")
 
 
 def test_config_fails_when_a_source_is_not_one_git_ref_or_one_path(

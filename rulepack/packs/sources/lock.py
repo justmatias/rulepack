@@ -1,53 +1,19 @@
 from pathlib import Path
-from typing import Self
 
 import tomlkit
-from pydantic import Field
 
 from rulepack.adapters.runtime import write_text_atomically
-from rulepack.config import ConfigError, GitSource, read_toml_model
-from rulepack.core.shared import CommitHash, StrictModel, redact_credentials
+from rulepack.config import read_toml_model
+from rulepack.core.models.packs import Lock
 
 LOCK_HEADER = "# Written by `rulepack packs lock`. Commit this file.\n\n"
-LOCK_COMMAND = "run `rulepack packs lock`"
 
 
-class LockEntry(GitSource):
-    commit: CommitHash = Field(
-        description="Full ID of the commit the ref is pinned to.",
-    )
-
-    @property
-    def pinned_commit(self) -> str:
-        return self.commit
-
-    def matches(self, source: GitSource) -> bool:
-        """Whether this pin was made for the source's current git URL and ref."""
-        return (self.git, self.ref) == (source.git, source.ref)
-
-
-class Lock(StrictModel):
-    sources: dict[str, LockEntry] = Field(
-        default_factory=dict, description="Pinned git sources, by source name."
-    )
-
-    def pin_for(self, name: str, source: GitSource) -> LockEntry:
-        """The pin for `name`, valid only for the source's current git URL and ref."""
-        entry = self.sources.get(name)
-        if entry is None:
-            raise ConfigError(f"source {name!r} is not in the lock; {LOCK_COMMAND}")
-        if not entry.matches(source):
-            raise ConfigError(
-                f"source {name!r} changed since it was locked "
-                f"({redact_credentials(entry.git)}@{entry.ref}); {LOCK_COMMAND}"
-            )
-        return entry
-
-    @classmethod
-    def read(cls, path: Path) -> Self:
-        if not path.is_file():
-            return cls()
-        return read_toml_model(path, cls)
+def read_lock(path: Path) -> Lock:
+    """The lock at `path`, or an empty one when the file is missing."""
+    if not path.is_file():
+        return Lock()
+    return read_toml_model(path, Lock)
 
 
 def render_lock(lock: Lock) -> str:

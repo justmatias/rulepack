@@ -5,14 +5,10 @@ from unittest.mock import Mock
 
 import pytest
 
+from rulepack.core.models.lint import ChangedLines
 from rulepack.core.shared import apply_deadline
-from rulepack.engine import Finding
 from rulepack.lint import LintError
-from rulepack.lint.selection.changed_lines import (
-    ChangedLines,
-    parse_diff_ranges,
-    read_changed_lines,
-)
+from rulepack.lint.selection.changed_lines import parse_diff_ranges, read_changed_lines
 from tests.helpers import run_git
 
 
@@ -50,18 +46,6 @@ def test_parse_diff_ranges_unquotes_path_when_git_escapes_it(tmp_path: Path) -> 
     diff = '+++ "b/q\\"x\\303\\261.py"\n@@ -1 +1 @@\n+changed\n'
 
     assert parse_diff_ranges(diff, root=tmp_path) == {'q"xñ.py': [(1, 1)]}
-
-
-def test_changes_touch_finding_when_untracked_or_overlapping_changes(
-    *, changed_lines: ChangedLines, attributable_finding: Finding, tmp_path: Path
-) -> None:
-    assert changed_lines.touches(attributable_finding, root=tmp_path)
-
-
-def test_changes_do_not_touch_finding_when_outside_changes(
-    *, changed_lines: ChangedLines, unattributable_finding: Finding, tmp_path: Path
-) -> None:
-    assert not changed_lines.touches(unattributable_finding, root=tmp_path)
 
 
 def test_read_changed_lines_skips_git_when_no_files(tmp_path: Path) -> None:

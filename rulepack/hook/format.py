@@ -1,13 +1,12 @@
 from collections import defaultdict
 from collections.abc import Iterable
-from pathlib import Path
 from typing import assert_never
 
 from pydantic import Field
 
-from rulepack.core.shared import StrictModel, collapse_text, truncate_text
-from rulepack.engine import Finding
-from rulepack.lint import (
+from rulepack.core.models.hook import FindingsReport, ProjectScan
+from rulepack.core.models.lint import (
+    Finding,
     StepFailedError,
     StepFailedFindings,
     StepFailedReport,
@@ -16,6 +15,7 @@ from rulepack.lint import (
     StepSkipped,
     list_findings,
 )
+from rulepack.core.shared import StrictModel, collapse_text, truncate_text
 
 from .policy import rank_finding_severity
 
@@ -23,44 +23,6 @@ POST_EDIT_CHAR_BUDGET = 600
 STOP_CHAR_BUDGET = 1600
 MAX_MESSAGE_CHARS = 160
 MAX_ERROR_CHARS = 240
-
-
-class SessionScope(StrictModel):
-    """What a session's history needs from one project's scan."""
-
-    session: str = Field(pattern=r"\S", description="Harness session identity.")
-    root: Path = Field(description="Project root.")
-    scanned_files: set[str] = Field(
-        description="Project-relative files selected by lint."
-    )
-
-
-class ProjectScan(StrictModel):
-    """One project's scan outcome, with its label for multi-project reports."""
-
-    project: str = Field(
-        default="",
-        description="Project label relative to the workspace; empty for one project.",
-    )
-    scan: StepResult = Field(description="The scan result for this project.")
-
-
-class TrackedScan(ProjectScan):
-    """A scan whose findings are recorded in a session's history."""
-
-    scope: SessionScope = Field(description="Session history to update.")
-
-
-class FindingsReport(StrictModel):
-    """The report's lines and the findings it left out to fit its budget."""
-
-    lines: list[str] = Field(
-        default_factory=list, description="Report lines; empty for clean scans."
-    )
-    omitted: dict[str, list[Finding]] = Field(
-        default_factory=dict,
-        description="Findings left out of the report, keyed by project label.",
-    )
 
 
 class ReportEntry(StrictModel):

@@ -3,95 +3,41 @@ import os
 from pathlib import Path
 from typing import assert_never
 
-from pydantic import Field
-
 from rulepack.adapters.runtime import measure_phase
-from rulepack.config import CHECKS_DIR_NAME, ResolvedConfig
-from rulepack.core.shared import StrictModel
-from rulepack.engine import (
-    AstGrepScan,
+from rulepack.core.models.config import CHECKS_DIR_NAME, ResolvedConfig
+from rulepack.core.models.lint import (
+    ChangedSelection,
+    EmptySelection,
     EngineError,
+    ExplicitFiles,
     FileListTarget,
+    FindingsLintResult,
+    FindingsLintRun,
     FullRootTarget,
+    FullScan,
     JsonScanFindings,
-    TextScanResult,
-    ToolNotFoundError,
-)
-from rulepack.rules import open_lint_sgconfig
-
-from .models import (
+    LintRun,
+    LintScanResult,
+    ScanSelection,
+    ScanTarget,
     StepFailedError,
     StepFailedFindings,
     StepFailedReport,
     StepPassed,
     StepResult,
     StepSkipped,
+    TextLintResult,
+    TextLintRun,
     judge_findings,
 )
-from .selection import (
-    ChangedSelection,
-    EmptySelection,
-    ExplicitFiles,
-    FullScan,
-    ScanSelection,
-    read_changed_lines,
-)
+from rulepack.engine import AstGrepScan, ToolNotFoundError
+from rulepack.rules import open_lint_sgconfig
+
+from .selection import read_changed_lines
 
 logger = logging.getLogger(__name__)
 
 NO_FILES_TO_SCAN = "no files to scan"
-
-
-class BaseLintRun(StrictModel):
-    """Inputs every lint scan takes."""
-
-    config: ResolvedConfig
-    selection: ScanSelection = Field(
-        default_factory=FullScan,
-        description="The files to scan; by default, all of them.",
-    )
-
-
-class TextLintRun(BaseLintRun):
-    """A scan that keeps ast-grep's own report."""
-
-
-class FindingsLintRun(BaseLintRun):
-    """A scan that collects findings, in ast-grep's JSON mode."""
-
-    changed_lines_base: str | None = Field(
-        default=None,
-        description=(
-            "Keep only findings on lines changed since this commit; None keeps all."
-        ),
-    )
-
-
-type LintRun = TextLintRun | FindingsLintRun
-
-
-class BaseLintResult(StrictModel):
-    """One lint scan's outcome with the files it covered."""
-
-    step: StepResult = Field(description="Whether the scan passed, and what it found.")
-    selection: ScanSelection = Field(
-        description="The files a rule applied to, or the full-scan marker."
-    )
-
-
-class TextLintResult(BaseLintResult):
-    """The outcome of a `TextLintRun`."""
-
-    report: TextScanResult | None = Field(
-        default=None, description="ast-grep's own report, when there is one to print."
-    )
-
-
-class FindingsLintResult(BaseLintResult):
-    """The outcome of a `FindingsLintRun`."""
-
-
-type LintScanResult = TextLintResult | FindingsLintResult
 
 
 def finish_without_scan(run: LintRun, *, step: StepResult) -> LintScanResult:
@@ -174,7 +120,7 @@ def build_scan_target(
     config: ResolvedConfig,
     *,
     selection: FullScan | ExplicitFiles | ChangedSelection,
-) -> FullRootTarget | FileListTarget:
+) -> ScanTarget:
     match selection:
         case FullScan():
             return FullRootTarget(excludes=("/.git", *config.values.scan.exclude))

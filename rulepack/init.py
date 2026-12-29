@@ -1,6 +1,7 @@
 from pathlib import Path
 
-from rulepack.config import CHECKS_DIR_NAME, CONFIG_FILE_NAME, resolve_config
+from rulepack.config import resolve_config
+from rulepack.core.models.config import CHECKS_DIR_NAME, CONFIG_FILE_NAME
 
 
 def init_project(*, root: Path, local_checks: bool) -> list[Path]:

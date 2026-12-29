@@ -4,7 +4,8 @@ from typing import Annotated
 import typer
 
 from rulepack.cli.output import write_json_output, write_output
-from rulepack.config import ConfigDescription, resolve_config
+from rulepack.config import resolve_config
+from rulepack.core.models.config import ConfigDescription
 from rulepack.rules import describe_rules
 
 Rules = Annotated[

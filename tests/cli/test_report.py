@@ -1,7 +1,7 @@
 import pytest
 
 from rulepack.cli.report import build_step_report
-from rulepack.lint import (
+from rulepack.core.models.lint import (
     StepFailedError,
     StepFailedFindings,
     StepFailedReport,

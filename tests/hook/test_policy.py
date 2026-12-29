@@ -1,8 +1,7 @@
 import pytest
 
 from rulepack.config import Severity
-from rulepack.hook.policy import filter_scan_result
-from rulepack.lint import (
+from rulepack.core.models.lint import (
     StepFailedError,
     StepFailedFindings,
     StepFailedReport,
@@ -10,6 +9,7 @@ from rulepack.lint import (
     StepResult,
     StepSkipped,
 )
+from rulepack.hook.policy import filter_scan_result
 from tests.conftest import FindingFactory
 
 

@@ -4,13 +4,13 @@ from typing import Any
 import pytest
 
 from rulepack.config import resolve_config
-from rulepack.lint import LintError, select_scan
-from rulepack.lint.selection import (
+from rulepack.core.models.lint import (
     EmptySelection,
     ExplicitFiles,
     ScanSelection,
     list_selected_files,
 )
+from rulepack.lint import LintError, select_scan
 from rulepack.lint.selection.files import ExclusionPattern
 from tests.helpers import list_relative_names
 

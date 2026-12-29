@@ -2,16 +2,27 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rulepack.config import GitSource, PackSource, PathSource, ResolvedConfig
+from rulepack.core.models.config import (
+    GitSource,
+    PackSource,
+    PathSource,
+    ResolvedConfig,
+)
+from rulepack.core.models.packs import (
+    GitSourceDescription,
+    Lock,
+    PathSourceDescription,
+    SourceCatalog,
+    SourceDescription,
+)
 from rulepack.core.shared import CommitHash, StrictModel, redact_credentials
 from rulepack.packs.catalog import (
-    SourceCatalog,
     load_cached_source_catalog,
+    load_source_catalog,
     read_manifest,
 )
 
 from .fetch import fetch_commit
-from .lock import Lock
 
 
 class ResolvedGitSource(StrictModel):
@@ -29,7 +40,7 @@ class ResolvedPathSource(StrictModel):
     root: Path = Field(description="Folder holding the source's files.")
 
     def load_catalog(self) -> SourceCatalog:
-        return SourceCatalog.load(self.root)
+        return load_source_catalog(self.root)
 
 
 def resolve_git_source(
@@ -51,33 +62,6 @@ def resolve_source(
             return resolve_git_source(name=name, source=source, lock=lock)
         case PathSource():  # pragma: no branch
             return ResolvedPathSource(root=source.path)
-
-
-class GitSourceDescription(StrictModel):
-    git: str = Field(description="Git URL or path.")
-    ref: str = Field(description="Branch, tag or commit.")
-    commit: CommitHash = Field(description="The locked commit.")
-    packs: dict[str, list[str]] = Field(
-        description="Each pack's check ids, by pack name."
-    )
-
-    @property
-    def location(self) -> str:
-        return f"{self.git}@{self.ref} ({self.commit})"
-
-
-class PathSourceDescription(StrictModel):
-    path: str = Field(description="Source folder.")
-    packs: dict[str, list[str]] = Field(
-        description="Each pack's check ids, by pack name."
-    )
-
-    @property
-    def location(self) -> str:
-        return self.path
-
-
-SourceDescription = GitSourceDescription | PathSourceDescription
 
 
 def list_pack_check_ids(root: Path) -> dict[str, list[str]]:

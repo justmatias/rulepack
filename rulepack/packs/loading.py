@@ -1,12 +1,9 @@
-from rulepack.config import (
-    ConfigError,
-    PackOverrides,
-    PackReference,
-    ResolvedConfig,
-)
+from rulepack.config import ConfigError
+from rulepack.core.models.config import PackOverrides, PackReference, ResolvedConfig
+from rulepack.core.models.packs import Lock
+from rulepack.core.models.rules import PackCheck
 
-from .catalog import PackCheck
-from .sources import Lock, resolve_source
+from .sources import read_lock, resolve_source
 
 
 def load_pack_checks(
@@ -26,7 +23,7 @@ def load_pack_checks(
         by_source.setdefault(reference.source, []).append(reference)
     if not by_source:
         return collect_pack_checks([], config.values.pack_overrides)
-    pins = Lock.read(config.lock_file) if lock is None else lock
+    pins = read_lock(config.lock_file) if lock is None else lock
     checks: list[PackCheck] = []
     for source, references in by_source.items():
         resolved = resolve_source(

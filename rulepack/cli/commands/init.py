@@ -4,7 +4,7 @@ from typing import Annotated
 
 import typer
 
-from rulepack.config import CHECKS_DIR_NAME, CONFIG_FILE_NAME
+from rulepack.core.models.config import CHECKS_DIR_NAME, CONFIG_FILE_NAME
 from rulepack.init import init_project
 from rulepack.utils import find_git_root
 

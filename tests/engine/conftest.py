@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.engine import AstGrepScan, FileListTarget
+from rulepack.core.models.lint import FileListTarget
+from rulepack.engine import AstGrepScan
 
 
 @pytest.fixture

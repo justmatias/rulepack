@@ -4,16 +4,19 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.engine import Finding
+from rulepack.core.models.hook import SessionState
+from rulepack.core.models.lint import Finding
 from rulepack.hook.state import (
     MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
     STATE_FILE_PREFIX,
     ReconciledFindings,
     SessionLockError,
-    SessionState,
+    load_session_state,
     locate_session_state_path,
     lock_session_states,
+    reconcile_session_state,
+    save_session_state,
 )
 
 from .conftest import SessionStateFactory
@@ -160,19 +163,28 @@ def test_finalize_preserves_original_key_when_source_changes_before_saving(
         update={"file": "a.py", "line": 1, "column": 1, "end_line": 1, "end_column": 8}
     )
 
-    reconciled = SessionState().reconcile(
-        findings=[finding], root=tmp_path, scanned_files={"a.py"}, min_severity="hint"
+    reconciled = reconcile_session_state(
+        state=SessionState(),
+        findings=[finding],
+        root=tmp_path,
+        scanned_files={"a.py"},
+        min_severity="hint",
     )
     assert reconciled.new_findings == [finding]
     source.write_text("changed()\n", encoding="utf-8")
     state = reconciled.finalize([])
 
-    assert state.reconcile(
-        findings=[finding], root=tmp_path, scanned_files={"a.py"}, min_severity="hint"
+    assert reconcile_session_state(
+        state=state,
+        findings=[finding],
+        root=tmp_path,
+        scanned_files={"a.py"},
+        min_severity="hint",
     ).new_findings == [finding]
     source.write_text("first()\n", encoding="utf-8")
     assert (
-        state.reconcile(
+        reconcile_session_state(
+            state=state,
             findings=[finding],
             root=tmp_path,
             scanned_files={"a.py"},
@@ -214,16 +226,16 @@ def test_load_session_state_returns_empty_when_file_is_missing_or_invalid(
     tmp_path: Path,
 ) -> None:
     state_path = tmp_path / f"{STATE_FILE_PREFIX}one.json"
-    assert SessionState.load(state_path) == SessionState()
+    assert load_session_state(state_path) == SessionState()
 
     state_path.write_text("{not-valid-json", encoding="utf-8")
-    assert SessionState.load(state_path) == SessionState()
+    assert load_session_state(state_path) == SessionState()
 
     state_path.write_bytes(b'{"files": {"a.py": {}}}\xff')
-    assert SessionState.load(state_path) == SessionState()
+    assert load_session_state(state_path) == SessionState()
 
     state_path.write_text('{"files": {"a.py": {"key:1": 0}}}', encoding="utf-8")
-    assert SessionState.load(state_path) == SessionState()
+    assert load_session_state(state_path) == SessionState()
 
 
 def test_save_session_state_persists_and_unlinks_when_empty(
@@ -233,11 +245,11 @@ def test_save_session_state_persists_and_unlinks_when_empty(
     state = session_state_factory.build()
     assert state.files
 
-    state.save(state_path)
+    save_session_state(state=state, path=state_path)
     assert state_path.is_file()
-    assert SessionState.load(state_path) == state
+    assert load_session_state(state_path) == state
 
-    SessionState().save(state_path)
+    save_session_state(state=SessionState(), path=state_path)
     assert not state_path.exists()
 
 
@@ -249,7 +261,7 @@ def test_load_session_state_keeps_history_when_file_has_edited_files(
         '{"files":{"a.py":{"key:1":1}},"edited_files":["a.py"]}', encoding="utf-8"
     )
 
-    assert SessionState.load(state_path).files == {"a.py": {"key:1": 1}}
+    assert load_session_state(state_path).files == {"a.py": {"key:1": 1}}
 
 
 def test_finalize_keeps_delivered_findings_when_one_of_their_rule_is_omitted(

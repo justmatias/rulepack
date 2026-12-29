@@ -14,7 +14,10 @@ from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.adapters.runtime import load_settings
 from rulepack.config import resolve_config
-from rulepack.engine import Finding, ToolNotFoundError
+from rulepack.core.models.lint import Finding
+from rulepack.core.models.packs import LockEntry
+from rulepack.core.models.rules import PackCheck
+from rulepack.engine import ToolNotFoundError
 from rulepack.packs import SourceLocker
 from rulepack.packs.catalog import discovery
 from rulepack.rules import merged_sgconfig
@@ -24,6 +27,7 @@ from tests.packs import UnbuildablePack
 
 from .helpers import (
     SAMPLE_REPOSITORY,
+    build_rule_document,
     find_git_maintenance_locks_to_ignore,
     init_git_repository,
     make_git_repository,
@@ -47,6 +51,11 @@ class FindingFactory(ModelFactory[Finding]):
     column = 1
     end_line = PostGenerated(lambda _name, values: values["line"])
     end_column = 9
+
+
+@register_fixture
+class LockEntryFactory(ModelFactory[LockEntry]):
+    ref = "main"
 
 
 @pytest.fixture(autouse=True)
@@ -591,3 +600,20 @@ def _nest_rule_test_folders(source_work: Path) -> None:
 def _stub_silent_rule_test_crash(monkeypatch: pytest.MonkeyPatch) -> None:
     completed = subprocess.CompletedProcess(["ast-grep"], 3221225781, "", "")
     monkeypatch.setattr("rulepack.engine.rule_tests.run_tool", lambda **_: completed)
+
+
+@pytest.fixture
+def pack_checks() -> Callable[..., dict[str, PackCheck]]:
+    """Builds pack checks with the given IDs, all from one source."""
+
+    def build(*check_ids: str) -> dict[str, PackCheck]:
+        return {
+            check_id: PackCheck(
+                pack="team/core",
+                document=build_rule_document(check_id),
+                commit=None,
+            )
+            for check_id in check_ids
+        }
+
+    return build
