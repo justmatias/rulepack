@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Annotated, Literal, Self, get_args
+from typing import Annotated, Self
 
 from pydantic import (
     Discriminator,
@@ -14,12 +14,9 @@ from pydantic import (
     model_validator,
 )
 
-from rulepack.utils import StrictModel, format_relative_posix
+from rulepack.utils import Severity, StrictModel, format_relative_posix
 
 from .project_paths import CHECKS_DIR_NAME
-
-Severity = Literal["error", "warning", "info", "hint"]
-SEVERITY_ORDER: tuple[Severity, ...] = get_args(Severity)
 
 
 class ScanSettings(StrictModel):

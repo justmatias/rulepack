@@ -161,7 +161,7 @@ def test_scan_reports_the_same_paths_when_only_the_mode_changes(
         assert exit_code == 1
         scan = StepResult.model_validate(report["scan"])
         assert {
-            Path(finding.file or "").as_posix() for finding in scan.findings
+            Path(finding.file).as_posix() for finding in scan.findings
         } == scan_finding_paths, arguments
 
 
@@ -193,8 +193,7 @@ def test_changed_scans_every_file_when_the_selection_exceeds_the_argv_limit(
     exit_code, report = run_lint("--changed", "--base-ref", "main")
 
     files = [
-        finding.file or ""
-        for finding in StepResult.model_validate(report["scan"]).findings
+        finding.file for finding in StepResult.model_validate(report["scan"]).findings
     ]
     assert exit_code == 1, report
     assert any(path.endswith(names[0]) for path in files)

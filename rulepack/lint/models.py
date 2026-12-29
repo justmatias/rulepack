@@ -30,8 +30,7 @@ class StepResult(StrictModel):
     def list_finding_files(self, *, root: Path) -> set[str]:
         """The files with findings, as normalized paths relative to `root`."""
         return {
-            normalize_file_key(finding.file or "", root=root)
-            for finding in self.findings
+            normalize_file_key(finding.file, root=root) for finding in self.findings
         }
 
     def has_engine_error(self) -> bool:

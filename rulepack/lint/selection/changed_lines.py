@@ -29,13 +29,11 @@ class ChangedLines(StrictModel):
 
     def touches(self, finding: Finding, *, root: Path) -> bool:
         """True when the finding overlaps a changed line or is in an untracked file."""
-        path = normalize_file_key(finding.file or "", root=root)
+        path = normalize_file_key(finding.file, root=root)
         if path in self.untracked:
             return True
-        start = finding.line
-        end = finding.end_line or start
         return any(
-            range_start <= end and start <= range_end
+            range_start <= finding.end_line and finding.line <= range_end
             for range_start, range_end in self.ranges.get(path, [])
         )
 

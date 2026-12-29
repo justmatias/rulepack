@@ -2,23 +2,18 @@ from rulepack.config import SEVERITY_ORDER, Severity
 from rulepack.engine import Finding
 from rulepack.lint import StepResult
 
-SEVERITY_RANK: dict[str, int] = {
+SEVERITY_RANK: dict[Severity, int] = {
     severity: rank for rank, severity in enumerate(SEVERITY_ORDER)
 }
 
 
-UNKNOWN_SEVERITY_RANK = len(SEVERITY_RANK)
-
-
 def rank_finding_severity(finding: Finding) -> int:
-    """The finding's policy rank, or `UNKNOWN_SEVERITY_RANK` when unrecognized."""
-    return SEVERITY_RANK.get((finding.severity or "").lower(), UNKNOWN_SEVERITY_RANK)
+    """The finding's policy rank; the highest severity ranks first."""
+    return SEVERITY_RANK[finding.severity]
 
 
 def meets_severity(finding: Finding, *, min_severity: Severity) -> bool:
-    """Treat missing and unknown severities like the highest severity."""
-    rank = SEVERITY_RANK.get((finding.severity or "").lower(), 0)
-    return rank <= SEVERITY_RANK[min_severity]
+    return SEVERITY_RANK[finding.severity] <= SEVERITY_RANK[min_severity]
 
 
 def filter_scan_result(scan: StepResult, *, min_severity: Severity) -> StepResult:

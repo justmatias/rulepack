@@ -64,7 +64,7 @@ class ReportEntry(StrictModel):
 
 
 def build_group_key(finding: Finding) -> tuple[str, str]:
-    return finding.rule or "<unknown>", collapse_text(finding.message or "")
+    return finding.rule, collapse_text(finding.message)
 
 
 def collect_error_entries(failed_scans: list[ProjectScan]) -> list[ReportEntry]:
@@ -88,8 +88,7 @@ def collect_error_entries(failed_scans: list[ProjectScan]) -> list[ReportEntry]:
 def format_finding_entry(
     *, project: str, finding: Finding, explain: bool
 ) -> ReportEntry:
-    file = finding.file or "<unknown>"
-    path = f"{project}/{file}" if project and project != "." else file
+    path = f"{project}/{finding.file}" if project and project != "." else finding.file
     rule, message = build_group_key(finding)
     if not explain:
         message = ""
@@ -108,10 +107,10 @@ def rank_finding(pair: tuple[str, Finding]) -> tuple[int, str, str, int, int, st
     return (
         rank_finding_severity(finding),
         project,
-        finding.file or "",
+        finding.file,
         finding.line,
-        finding.column or 0,
-        finding.rule or "",
+        finding.column,
+        finding.rule,
     )
 
 

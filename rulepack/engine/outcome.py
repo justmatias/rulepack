@@ -2,21 +2,21 @@ from pathlib import Path
 
 from pydantic import Field
 
-from rulepack.utils import StrictModel
+from rulepack.utils import Severity, StrictModel
 
 
 class Finding(StrictModel):
-    file: str | None
-    line: int = Field(description="One-based start line.")
-    rule: str | None = Field(description="The ast-grep rule ID.")
-    severity: str | None
-    message: str | None
-    column: int | None = Field(
-        default=None, description="One-based start column, in Unicode code points."
+    file: str = Field(min_length=1)
+    line: int = Field(ge=1, description="One-based start line.")
+    rule: str = Field(min_length=1, description="The ast-grep rule ID.")
+    severity: Severity
+    message: str
+    column: int = Field(
+        ge=1, description="One-based start column, in Unicode code points."
     )
-    end_line: int | None = Field(default=None, description="One-based end line.")
-    end_column: int | None = Field(
-        default=None, description="One-based exclusive end column, in code points."
+    end_line: int = Field(ge=1, description="One-based end line.")
+    end_column: int = Field(
+        ge=1, description="One-based exclusive end column, in code points."
     )
     note: str | None = Field(
         default=None, description="The rule author's note, flattened and capped."

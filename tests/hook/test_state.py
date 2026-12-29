@@ -32,10 +32,8 @@ def test_reconcile_reports_earlier_match_when_inserted(
 ) -> None:
     source = tmp_path / "a.py"
     source.write_text("first()\nsecond()\n", encoding="utf-8")
-    first = base_finding.model_copy(
-        update={"file": "a.py", "column": 1, "end_line": None, "end_column": None}
-    )
-    second = first.model_copy(update={"line": 2})
+    first = base_finding.model_copy(update={"file": "a.py"})
+    second = first.model_copy(update={"line": 2, "end_line": 2})
     assert scan_session(findings=[second]).new_findings == [second]
     assert scan_session(findings=[first, second]).new_findings == [first]
 
@@ -117,7 +115,7 @@ def test_reconcile_bounds_state_when_limits_are_exceeded(
 def test_finalize_retains_reported_copy_when_identical_new_copy_is_omitted(
     scan_session: Callable[..., ReconciledFindings], base_finding: Finding
 ) -> None:
-    path = base_finding.file or ""
+    path = base_finding.file
     copies = [base_finding, base_finding]
     initial = scan_session(findings=[base_finding])
     assert list(initial.finalize([]).files[path].values()) == [1]
@@ -173,7 +171,7 @@ def test_finalize_preserves_shifted_line_when_new_finding_is_omitted(
 
     reconciled = scan_session(findings=[shifted, extra], omitted=[extra])
     assert reconciled.new_findings == [extra]
-    stored_keys = list(reconciled.finalize([extra]).files[base_finding.file or ""])
+    stored_keys = list(reconciled.finalize([extra]).files[base_finding.file])
     assert len(stored_keys) == 1
     assert stored_keys[0].endswith(":15")
     assert scan_session(findings=[shifted, extra]).new_findings == [extra]

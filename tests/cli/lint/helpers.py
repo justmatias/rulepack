@@ -27,4 +27,4 @@ def write_target_files(sandbox: Path, *names: str) -> list[str]:
 
 def list_locations(report: dict[str, Any]) -> list[tuple[str, int]]:
     scan = StepResult.model_validate(report["scan"])
-    return sorted((finding.file or "", finding.line) for finding in scan.findings)
+    return sorted((finding.file, finding.line) for finding in scan.findings)

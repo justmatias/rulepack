@@ -77,9 +77,9 @@ class SessionState(BaseModel):
         grouped: dict[str, list[Finding]] = defaultdict(list)
         for finding in sorted(
             findings,
-            key=lambda f: (f.rule or "", f.message or "", f.line, f.column or 0),
+            key=lambda f: (f.rule, f.message, f.line, f.column),
         ):
-            grouped[normalize_file_key(finding.file or "", root=root)].append(finding)
+            grouped[normalize_file_key(finding.file, root=root)].append(finding)
 
         unscanned_files = {
             path: counts
@@ -154,8 +154,8 @@ class ReconciledFindings(StrictModel):
 
 
 def compute_finding_key(finding: Finding, lines: list[str]) -> str:
-    source = lines[finding.line - 1 : finding.end_line or finding.line]
-    if source and finding.column and finding.end_column:
+    source = lines[finding.line - 1 : finding.end_line]
+    if source:
         source[-1] = source[-1][: finding.end_column - 1]
         source[0] = source[0][finding.column - 1 :]
     identity = (finding.rule, finding.message, finding.column, source)

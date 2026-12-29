@@ -9,24 +9,21 @@ from tests.conftest import FindingFactory
 @pytest.mark.parametrize(
     ("threshold", "visible"), [("error", 1), ("warning", 2), ("info", 3), ("hint", 4)]
 )
-def test_filter_keeps_unclassified_and_matching_findings_when_severities_are_mixed(
+def test_filter_keeps_findings_at_or_above_the_threshold_when_severities_are_mixed(
     *,
     threshold: Severity,
     visible: int,
     finding_factory: type[FindingFactory],
 ) -> None:
-    unclassified = [
-        finding_factory.build(severity=value) for value in (None, "unknown")
-    ]
-    ranked = [
+    findings = [
         finding_factory.build(severity=value)
-        for value in ("error", "Warning", "info", "hint")
+        for value in ("error", "warning", "info", "hint")
     ]
-    scan = StepResult(ok=False, findings=unclassified + ranked)
+    scan = StepResult(ok=False, findings=findings)
 
     result = filter_scan_result(scan, min_severity=threshold)
 
-    assert result == StepResult(ok=False, findings=unclassified + ranked[:visible])
+    assert result == StepResult(ok=False, findings=findings[:visible])
 
 
 @pytest.mark.parametrize(

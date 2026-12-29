@@ -9,6 +9,7 @@ from unittest.mock import Mock
 
 import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
+from polyfactory.fields import PostGenerated
 from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.config import resolve_config
@@ -42,6 +43,10 @@ SAMPLE_PACKS = {"python-core": ["sample-error"]}
 class FindingFactory(ModelFactory[Finding]):
     file = "src/service.py"
     severity = "warning"
+    line = 1
+    column = 1
+    end_line = PostGenerated(lambda _name, values: values["line"])
+    end_column = 9
 
 
 @pytest.fixture(autouse=True)

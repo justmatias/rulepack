@@ -1,8 +1,8 @@
 import subprocess
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
-from rulepack.utils import collapse_text, describe_validation_error
+from rulepack.utils import Severity, collapse_text, describe_validation_error
 
 from .outcome import EngineError, Finding, ScanOutcome
 from .process import describe_exit
@@ -12,8 +12,8 @@ INVALID_STREAM_MESSAGE = "ast-grep wrote invalid JSON stream output"
 
 
 class StreamPosition(BaseModel):
-    line: int = Field(description="Zero-based line.")
-    column: int = Field(description="Zero-based column, in code points.")
+    line: int = Field(ge=0, description="Zero-based line.")
+    column: int = Field(ge=0, description="Zero-based column, in code points.")
 
 
 class StreamRange(BaseModel):
@@ -24,14 +24,19 @@ class StreamRange(BaseModel):
 class StreamMatch(BaseModel):
     """One ast-grep `--json=stream` match, with the fields a finding needs."""
 
-    file: str | None = Field(default=None, description="The scanned file's path.")
-    rule_id: str | None = Field(
-        default=None, validation_alias="ruleId", description="The rule that fired."
+    file: str = Field(min_length=1, description="The scanned file's path.")
+    rule_id: str = Field(
+        min_length=1, validation_alias="ruleId", description="The rule that fired."
     )
-    severity: str | None = Field(default=None, description="The rule's severity.")
-    message: str | None = Field(default=None, description="The rule's message.")
+    severity: Severity = Field(description="The rule's severity.")
+    message: str = Field(description="The rule's message.")
     note: str | None = Field(default=None, description="The rule author's note.")
     range: StreamRange = Field(description="Where the match is in the file.")
+
+    @field_validator("severity", mode="before")
+    @classmethod
+    def lowercase_severity(cls, value: object) -> object:
+        return value.lower() if isinstance(value, str) else value
 
 
 def flatten_note(note: str) -> str | None:

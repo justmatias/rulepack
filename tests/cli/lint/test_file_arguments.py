@@ -117,7 +117,7 @@ def test_explicit_scan_hides_the_same_files_as_a_full_scan_when_a_pattern_exclud
 
     reported = [
         {
-            Path(finding.file or "").as_posix()
+            Path(finding.file).as_posix()
             for finding in StepResult.model_validate(
                 scan(git_repository, *arguments)[1]["scan"]
             ).findings

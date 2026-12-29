@@ -52,7 +52,7 @@ PersonalRules = Annotated[
 
 def format_finding(finding: Finding) -> str:
     """One line in the shape of ast-grep's `--report-style short`."""
-    message = collapse_text(finding.message or "")
+    message = collapse_text(finding.message)
     return (
         f"{finding.file}:{finding.line}:{finding.column}: "
         f"{finding.severity}[{finding.rule}]: {message}\n"
@@ -63,7 +63,7 @@ def write_findings(findings: list[Finding]) -> None:
     """Print one line per finding, ordered by path, line and column."""
     ordered = sorted(
         findings,
-        key=lambda finding: (finding.file or "", finding.line, finding.column or 0),
+        key=lambda finding: (finding.file, finding.line, finding.column),
     )
     write_output("".join(format_finding(finding) for finding in ordered))
 

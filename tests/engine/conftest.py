@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 from collections.abc import Callable
@@ -6,26 +7,6 @@ from pathlib import Path
 import pytest
 
 from rulepack.engine import AstGrepScan
-
-
-@pytest.fixture(
-    params=[
-        ('{"ruleId":"no-print"}', "range"),
-        ('{"range":{"start":{"line":0,"column":0}}}', "range.end"),
-        (
-            '{"range":{"start":{"line":0,"column":0},"end":{"line":0}}}',
-            "range.end.column",
-        ),
-    ],
-    ids=["range", "end", "end-column"],
-)
-def stream_match_missing_a_field(
-    request: pytest.FixtureRequest,
-) -> tuple[subprocess.CompletedProcess[str], str]:
-    """A scan whose one stream match lacks a field, and that field's path."""
-    line, missing_field = request.param
-    completed = subprocess.CompletedProcess(["ast-grep"], 0, line + "\n", "")
-    return completed, missing_field
 
 
 @pytest.fixture
@@ -43,6 +24,46 @@ def stream_match_json() -> Callable[[str], str]:
         )
 
     return build
+
+
+@pytest.fixture(
+    params=[
+        ("file", ..., "Field required"),
+        ("ruleId", ..., "Field required"),
+        ("severity", ..., "Field required"),
+        ("message", ..., "Field required"),
+        ("range", ..., "Field required"),
+        ("range.end", ..., "Field required"),
+        ("range.end.column", ..., "Field required"),
+        ("file", "", "String should have at least 1 character"),
+        ("ruleId", "", "String should have at least 1 character"),
+        ("range.start.line", -1, "Input should be greater than or equal to 0"),
+        ("range.start.column", -1, "Input should be greater than or equal to 0"),
+        ("severity", "off", "Input should be 'error', 'warning', 'info' or 'hint'"),
+        ("severity", None, "Input should be 'error', 'warning', 'info' or 'hint'"),
+        ("message", None, "Input should be a valid string"),
+    ],
+    ids=lambda param: f"{param[0]}={param[1]!r}",
+)
+def invalid_stream_match(
+    request: pytest.FixtureRequest, stream_match_json: Callable[[str], str]
+) -> tuple[subprocess.CompletedProcess[str], str]:
+    """A scan whose one stream match has a bad field, and the reason to report.
+
+    A value of `...` removes the field.
+    """
+    path, value, reason = request.param
+    match = json.loads(stream_match_json("no-print"))
+    *parents, field = path.split(".")
+    target = match
+    for parent in parents:
+        target = target[parent]
+    if value is ...:
+        del target[field]
+    else:
+        target[field] = value
+    completed = subprocess.CompletedProcess(["ast-grep"], 0, json.dumps(match), "")
+    return completed, f"{path}: {reason}"
 
 
 @pytest.fixture

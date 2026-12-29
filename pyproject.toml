@@ -118,6 +118,7 @@ forbidden_modules = ["rulepack.*"]
 ignored_imports = [
     "rulepack.config -> rulepack.errors",
     "rulepack.config.** -> rulepack.errors",
+    "rulepack.config -> rulepack.utils",
     "rulepack.config.** -> rulepack.utils",
 ]
 unmatched_ignored_imports_alerting = "error"

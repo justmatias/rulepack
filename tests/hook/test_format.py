@@ -127,10 +127,7 @@ def test_prioritizes_errors_when_severities_mix(
             file="c.py", line=1, rule="r-warn", severity="warning", message="W"
         ),
         print_finding_factory.build(
-            file="d.py", line=1, rule="r-err", severity="ERROR", message="E"
-        ),
-        print_finding_factory.build(
-            file="e.py", line=1, rule="r-none", severity=None, message="N"
+            file="d.py", line=1, rule="r-err", severity="error", message="E"
         ),
     ]
     lines = render_findings(
@@ -143,7 +140,6 @@ def test_prioritizes_errors_when_severities_mix(
         "c.py:1 r-warn: W",
         "b.py:1 r-info: I",
         "a.py:1 r-hint: H",
-        "e.py:1 r-none: N",
     ]
 
 

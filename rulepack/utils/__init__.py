@@ -12,7 +12,7 @@ from .io import (
     prune_oldest_files,
     write_text_atomically,
 )
-from .models import StrictModel
+from .models import SEVERITY_ORDER, Severity, StrictModel
 from .paths import format_relative_posix, normalize_file_key
 from .settings import SettingsError, load_settings
 from .text import collapse_text, redact_credentials, truncate_text
@@ -20,8 +20,10 @@ from .timing import TIMING_PREFIX, measure_phase
 from .validation import describe_validation_error
 
 __all__ = [
+    "SEVERITY_ORDER",
     "TIMING_PREFIX",
     "SettingsError",
+    "Severity",
     "StrictModel",
     "apply_deadline",
     "batch_paths_for_argv",

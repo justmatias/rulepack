@@ -1,4 +1,5 @@
 from rulepack.errors import ConfigError
+from rulepack.utils import SEVERITY_ORDER, Severity
 
 from .describe import ConfigDescription
 from .project_paths import (
@@ -9,7 +10,6 @@ from .project_paths import (
 )
 from .resolve import read_toml_model, resolve_config
 from .settings import (
-    SEVERITY_ORDER,
     GitSource,
     PackName,
     PackOverrides,
@@ -18,7 +18,6 @@ from .settings import (
     PathSource,
     ProjectConfig,
     ResolvedConfig,
-    Severity,
 )
 
 __all__ = [

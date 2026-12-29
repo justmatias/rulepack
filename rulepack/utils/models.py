@@ -1,4 +1,9 @@
+from typing import Literal, get_args
+
 from pydantic import BaseModel, ConfigDict
+
+Severity = Literal["error", "warning", "info", "hint"]
+SEVERITY_ORDER: tuple[Severity, ...] = get_args(Severity)
 
 
 class StrictModel(BaseModel):
