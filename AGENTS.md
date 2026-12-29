@@ -16,11 +16,12 @@ Follow [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) for setup, the checks 
 
 ## Review rules
 
-A reviewer checks these in every pull request. The local checks `no-direct-build-pack`, `no-direct-environ-access`, `no-loose-function-beside-adapter` and `require-abstract-port-method` enforce the pack-builder, environment-access, adapter-function and port-method rules, and an import-linter contract enforces the `pydantic-settings` rule; no linter enforces the rest yet.
+A reviewer checks these in every pull request. The local checks `no-direct-build-pack`, `no-direct-environ-access`, `no-loose-function-beside-adapter`, `require-abstract-port-method` and `no-deep-package-import` enforce the pack-builder, environment-access, adapter-function, port-method and package-import rules, and an import-linter contract enforces the `pydantic-settings` rule; no linter enforces the rest yet.
 
 - **Reuse test setup.** Before writing setup in a test, look for a fixture in `tests/conftest.py` or the `conftest.py` of the test's package, and use it. Why: a copied setup drifts from the original, and a reviewer found one copy in #252.
 - **Assert the state before and after a change.** A test that changes state asserts the state before the action and the state after it. Why: checking only the exit code passes even when nothing changed.
 - **Build packs in one place.** The local check `no-direct-build-pack` fails a direct call to `build_pack` outside `SourceCatalog.build_packs`, so build packs through `build_packs`, which both pack selection and source lint use. Why: a second loop drifts from the first, which is how `validate_pack_selection` came to skip checks that `lint` enforces (#247).
+- **Import from the package.** The local check `no-deep-package-import` fails an import of a module inside an adapter, `core.ports`, `core.rules` or `core.shared`; export the name from the package's `__init__.py`. `core.models` modules and fake adapters are imported directly. Why: deep imports tie callers to the file layout.
 - **Model data with pydantic.** Use `pydantic.BaseModel` for data models. Why: a model validates its fields and gives them a JSON schema.
 - **Keep environment settings off `pydantic-settings`.** `rulepack/adapters/runtime/settings.py` reads the environment into a `BaseModel`; add new settings there. Why: importing `pydantic-settings` slowed every command and agent hook.
 - **Read the environment in one place.** The local check `no-direct-environ-access` fails `os.environ` and `os.getenv` in `rulepack/` outside `rulepack/adapters/runtime/environment.py`; use its helpers or add one there. Why: scattered reads hide what the environment changes.

@@ -1,0 +1,18 @@
+id: no-deep-package-import
+valid:
+  - "from rulepack.adapters.engine import Sgconfig"
+  - "from rulepack.adapters.engine.fake import FakeRuleEngine"
+  - "from rulepack.core.ports import RuleEngine"
+  - "from rulepack.core.models.lint import Finding"
+  - "from rulepack.core.errors import ConfigError"
+  - "from .ast_grep.sgconfig import Sgconfig"
+  - "from vendor.adapters.engine.ast_grep import Sgconfig"
+invalid:
+  - "from rulepack.adapters.engine.ast_grep.sgconfig import read_rule_documents"
+  - "from rulepack.adapters.engine.ast_grep import discovery"
+  - "from rulepack.adapters.vcs.git.process import run_git_process"
+  - "from rulepack.core.ports.engine import RuleEngine"
+  - "from rulepack.core.shared.paths import format_relative_posix"
+  - "from rulepack.core.models.lint.findings import Finding"
+  - "import rulepack.adapters.runtime.io"
+  - "import rulepack.adapters.runtime.io as runtime_io"
