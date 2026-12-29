@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from hypothesis import given
 
-from rulepack.hook.harnesses import HookPayload, select_harness
+from rulepack.hook.harnesses import HookPayload, PostEditInput, select_harness
 
 from .helpers import GeneratedPatch, generate_patches
 
@@ -93,4 +93,5 @@ def test_reads_edited_path_when_payload_has_unknown_fields(tmp_path: Path) -> No
 
     request = select_harness(json.dumps(data), "post-edit").request
 
+    assert isinstance(request, PostEditInput)
     assert request.paths == [(tmp_path / "a.py").resolve()]

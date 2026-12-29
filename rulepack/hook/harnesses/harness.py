@@ -13,11 +13,22 @@ from .setup import ANTIGRAVITY_SETUP, CURSOR_SETUP
 EVENT_NAME_KEY = "hookEventName"
 
 
-class HookInput(StrictModel):
+class SessionInput(StrictModel):
+    """What every hook event's input carries."""
+
     directory: Path = Field(description="Resolved working directory.")
-    paths: list[Path] = Field(description="Edited paths for this invocation.")
     session_id: str = Field(description="History key, empty for an anonymous scan.")
+
+
+class PostEditInput(SessionInput):
+    paths: list[Path] = Field(description="Edited paths for this invocation.")
+
+
+class StopInput(SessionInput):
     continuation: bool = Field(description="Whether a stop already triggered a retry.")
+
+
+type HookInput = PostEditInput | StopInput
 
 
 class Harness(StrictModel):
@@ -42,9 +53,14 @@ class Harness(StrictModel):
     @classmethod
     def decode(cls, payload: HookPayload, event: HookEvent) -> HookInput:
         directory = payload.resolve_directory()
-        return HookInput(
+        if event == "post-edit":
+            return PostEditInput(
+                directory=directory,
+                session_id=payload.session_id,
+                paths=payload.list_edited_paths(directory),
+            )
+        return StopInput(
             directory=directory,
-            paths=payload.list_edited_paths(directory) if event == "post-edit" else [],
             session_id=payload.session_id,
             continuation=payload.is_stop_continuation(),
         )
@@ -63,11 +79,15 @@ class Cursor(Harness):
     @classmethod
     def decode(cls, payload: HookPayload, event: HookEvent) -> HookInput:
         request = super().decode(payload, event)
-        if payload.hook_event_name == "afterFileEdit":
-            # The agent never reads this event's response, so leave the findings to stop.
-            return request.model_copy(update={"paths": []})
-        return request.model_copy(
-            update={"session_id": request.session_id or payload.conversation_id}
+        if payload.hook_event_name != "afterFileEdit":
+            return request.model_copy(
+                update={"session_id": request.session_id or payload.conversation_id}
+            )
+        # The agent never reads this event's response, so leave the findings to stop.
+        return (
+            request.model_copy(update={"paths": []})
+            if isinstance(request, PostEditInput)
+            else request
         )
 
     def write(self, text: str) -> HookResult:
@@ -124,7 +144,9 @@ class AntigravityEvent(BaseModel):
 
 class Antigravity(Harness):
     report_errors = False
-    result: str | None = Field(description="Original tool output, absent for Stop.")
+    result: str = Field(
+        description="Original tool output; empty for Stop or an event without one."
+    )
 
     @classmethod
     def parse(cls, data: object, event: HookEvent) -> Self | None:
@@ -150,21 +172,26 @@ class Antigravity(Harness):
         if directory is None:
             raise ValueError("Missing Antigravity workspace")
         directory = directory.resolve()
-        return cls(
-            event=event,
-            request=HookInput(
+        request = (
+            PostEditInput(
                 directory=directory,
+                session_id=incoming.conversation,
                 paths=[(directory / path).resolve()] if path else [],
+            )
+            if editing
+            else StopInput(
+                directory=directory,
                 session_id=incoming.conversation,
                 continuation=incoming.continuation,
-            ),
-            result=incoming.result if editing else None,
+            )
         )
+        result = (incoming.result or "") if editing else ""
+        return cls(event=event, request=request, result=result)
 
     def write(self, text: str) -> HookResult:
         response = (
             {"decision": "continue", "reason": text}
-            if self.result is None
+            if self.event == "stop"
             else {"overwriteResult": f"{self.result}\n\n{text}"}
         )
         return HookResult(stdout=json.dumps(response) + "\n")

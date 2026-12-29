@@ -22,7 +22,7 @@ from rulepack.utils import (
     write_text_atomically,
 )
 
-from .format import FindingsFormatter, ProjectScan, build_group_key
+from .format import FindingsFormatter, ProjectScan, TrackedScan, build_group_key
 from .policy import filter_scan_result, meets_severity
 
 STATE_FILE_PREFIX = "rulepack-hook-state-"
@@ -228,7 +228,7 @@ class FindingsReporter(StrictModel):
 
     def report(self, scans: list[ProjectScan]) -> list[str]:
         """The report's lines; history is saved for delivered findings only."""
-        tracked = any(item.scope for item in scans)
+        tracked = any(isinstance(item, TrackedScan) for item in scans)
         lock = (
             lock_session_states(
                 locate_state_directory(),
@@ -241,7 +241,7 @@ class FindingsReporter(StrictModel):
             visible: list[ProjectScan] = []
             histories: list[tuple[str, Path, ReconciledFindings]] = []
             for item in scans:
-                if item.scope is None:
+                if not isinstance(item, TrackedScan):
                     scan = filter_scan_result(item.scan, min_severity=self.min_severity)
                 else:
                     path = locate_session_state_path(

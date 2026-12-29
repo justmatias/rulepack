@@ -135,9 +135,10 @@ validation, previous-pin diffs and
    starts the clock, reads stdin and calls
    [run_hook_event](rulepack/hook/runner.py), which passes the payload to
    [select_harness](rulepack/hook/harnesses/harness.py). The adapter decodes
-   the working directory, edited paths, session identity and continuation flag
-   into a `HookInput`. [setup.py](rulepack/hook/harnesses/setup.py) declares each
-   agent's hook files, events, edit tools and matcher. An agent with the standard
+   the working directory and session identity into a `HookInput`: a
+   `PostEditInput` adds the edited paths, a `StopInput` the continuation flag.
+   [setup.py](rulepack/hook/harnesses/setup.py) declares each agent's hook
+   files, events, edit tools and matcher. An agent with the standard
    payload and response needs only that setup, and `Harness` handles it, as it
    does for Claude Code and Codex, whose stop payloads can be indistinguishable.
    An agent with its own format also gets a `Harness` subclass in
@@ -152,8 +153,8 @@ validation, previous-pin diffs and
    start. `run_hook_event` keeps completed scans if a later one fails.
 3. `HookRunner.report` chooses the budget and recovery command.
    [FindingsReporter.report](rulepack/hook/state.py) takes one lock across the
-   scans that carry a `SessionScope`, within the hook's deadline. It reduces each
-   of those to new occurrences using history matching in the same module,
+   `TrackedScan`s, which carry a `SessionScope`, within the hook's deadline. It
+   reduces each of those to new occurrences using history matching in the same module,
    and filters the rest with the [severity policy](rulepack/hook/policy.py).
    The lock and histories live in the user's cache folder, never in the shared
    temp directory, where one account's lock would block another's.

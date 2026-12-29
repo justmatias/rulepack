@@ -47,8 +47,9 @@ from .format import (
     FindingsFormatter,
     ProjectScan,
     SessionScope,
+    TrackedScan,
 )
-from .harnesses import HookInput, select_harness
+from .harnesses import HookInput, PostEditInput, StopInput, select_harness
 from .state import FindingsReporter
 
 DEFAULT_MIN_SEVERITY: dict[HookEvent, Severity] = {
@@ -95,12 +96,17 @@ class HookRunner(StrictModel):
     event: HookEvent = Field(description="Hook operation requested by the CLI.")
 
     def scan(self, payload: HookInput) -> Iterator[ProjectScan]:
-        if self.event == "post-edit":
-            yield from self._scan_edited_projects(payload)
-        elif not payload.continuation:
-            yield self._scan_changed_files(
-                directory=payload.directory, session=payload.session_id
-            )
+        match payload:
+            case PostEditInput():
+                yield from self._scan_edited_projects(payload)
+            case StopInput(continuation=False):
+                yield self._scan_changed_files(
+                    directory=payload.directory, session=payload.session_id
+                )
+            case StopInput():
+                pass
+            case _ as unreachable:
+                assert_never(unreachable)
 
     def report(self, pending: list[ProjectScan]) -> list[str]:
         command = "rulepack lint --json"
@@ -170,7 +176,7 @@ class HookRunner(StrictModel):
                     assert_never(unreachable)
         if not session.strip():
             return ProjectScan(project=project, scan=scan)
-        return ProjectScan(
+        return TrackedScan(
             project=project,
             scan=scan,
             scope=SessionScope(
@@ -196,7 +202,7 @@ class HookRunner(StrictModel):
 
     def _scan_edited_projects(
         self,
-        payload: HookInput,
+        payload: PostEditInput,
     ) -> Iterator[ProjectScan]:
         directory = payload.directory
         projects = group_paths_by_project(directory, payload.paths)

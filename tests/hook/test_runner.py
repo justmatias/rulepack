@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import pytest
 
 from rulepack.hook import run_hook_event
-from rulepack.hook.harnesses import HookInput
+from rulepack.hook.harnesses import PostEditInput, StopInput
 from rulepack.hook.runner import HOOK_TIMEOUT, HookRunner
 
 
@@ -14,9 +14,7 @@ def test_lint_does_not_start_when_the_time_budget_is_already_spent(
     lint_sandbox: Path,
 ) -> None:
     runner = HookRunner(event="stop", started=-math.inf)
-    request = HookInput(
-        directory=lint_sandbox, paths=[], session_id="", continuation=False
-    )
+    request = StopInput(directory=lint_sandbox, session_id="", continuation=False)
 
     with pytest.raises(subprocess.TimeoutExpired, match="'rulepack lint' timed out"):
         list(runner.scan(request))
@@ -28,9 +26,7 @@ def test_post_edit_reports_a_finding_when_an_edited_file_breaks_a_rule(
 ) -> None:
     target = lint_sandbox / "target.py"
     target.write_text("try:\n    pass\nexcept:\n    pass\n", encoding="utf-8")
-    request = HookInput(
-        directory=lint_sandbox, paths=[target], session_id="", continuation=False
-    )
+    request = PostEditInput(directory=lint_sandbox, paths=[target], session_id="")
 
     report = post_edit_runner.report(list(post_edit_runner.scan(request)))
 
@@ -43,9 +39,7 @@ def test_post_edit_reports_nothing_when_no_rule_applies_to_the_edited_file(
 ) -> None:
     notes = lint_sandbox / "notes.md"
     notes.write_text("# notes\n", encoding="utf-8")
-    request = HookInput(
-        directory=lint_sandbox, paths=[notes], session_id="", continuation=False
-    )
+    request = PostEditInput(directory=lint_sandbox, paths=[notes], session_id="")
 
     assert not post_edit_runner.report(list(post_edit_runner.scan(request)))
 
@@ -56,11 +50,8 @@ def test_post_edit_reports_nothing_when_no_rule_applies_to_the_edited_file(
 def test_post_edit_keeps_every_finding_when_git_cannot_answer(
     *, lint_sandbox: Path, violating_target: Path, post_edit_runner: HookRunner
 ) -> None:
-    request = HookInput(
-        directory=lint_sandbox,
-        paths=[violating_target],
-        session_id="",
-        continuation=False,
+    request = PostEditInput(
+        directory=lint_sandbox, paths=[violating_target], session_id=""
     )
 
     report = post_edit_runner.report(list(post_edit_runner.scan(request)))
@@ -74,9 +65,7 @@ def test_post_edit_caps_attribution_when_an_edited_file_has_a_finding(
 ) -> None:
     target = lint_sandbox / "target.py"
     target.write_text("try:\n    pass\nexcept:\n    pass\n", encoding="utf-8")
-    request = HookInput(
-        directory=lint_sandbox, paths=[target], session_id="", continuation=False
-    )
+    request = PostEditInput(directory=lint_sandbox, paths=[target], session_id="")
 
     list(frozen_hook_runner.scan(request))
 
@@ -96,8 +85,8 @@ def test_post_edit_asks_git_only_about_files_when_they_have_findings(
     broken.write_text("try:\n    pass\nexcept:\n    pass\n", encoding="utf-8")
     clean = lint_sandbox / "clean.py"
     clean.write_text("x = 1\n", encoding="utf-8")
-    request = HookInput(
-        directory=lint_sandbox, paths=[broken, clean], session_id="", continuation=False
+    request = PostEditInput(
+        directory=lint_sandbox, paths=[broken, clean], session_id=""
     )
 
     list(post_edit_runner.scan(request))

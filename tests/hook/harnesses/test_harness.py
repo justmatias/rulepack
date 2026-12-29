@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from rulepack.hook.harnesses import select_harness
+from rulepack.hook.harnesses import PostEditInput, select_harness
 
 
 @pytest.mark.parametrize(
@@ -27,7 +27,9 @@ def test_skips_scan_when_edit_cannot_be_reported(
         "result": "ok",
         **ignored_edit,
     }
-    assert select_harness(json.dumps(data), "post-edit").request.paths == []
+    request = select_harness(json.dumps(data), "post-edit").request
+    assert isinstance(request, PostEditInput)
+    assert request.paths == []
 
 
 def test_selects_matching_workspace_when_edit_is_absolute(tmp_path: Path) -> None:
@@ -39,6 +41,7 @@ def test_selects_matching_workspace_when_edit_is_absolute(tmp_path: Path) -> Non
         "result": "",
     }
     request = select_harness(json.dumps(data), "post-edit").request
+    assert isinstance(request, PostEditInput)
     assert request.directory == target.parent
     assert request.paths == [target]
 

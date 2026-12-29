@@ -28,7 +28,7 @@ MAX_ERROR_CHARS = 240
 class SessionScope(StrictModel):
     """What a session's history needs from one project's scan."""
 
-    session: str = Field(description="Harness session identity.")
+    session: str = Field(pattern=r"\S", description="Harness session identity.")
     root: Path = Field(description="Project root.")
     scanned_files: set[str] = Field(
         description="Project-relative files selected by lint."
@@ -43,10 +43,12 @@ class ProjectScan(StrictModel):
         description="Project label relative to the workspace; empty for one project.",
     )
     scan: StepResult = Field(description="The scan result for this project.")
-    scope: SessionScope | None = Field(
-        default=None,
-        description="Session history to update; unset leaves history alone.",
-    )
+
+
+class TrackedScan(ProjectScan):
+    """A scan whose findings are recorded in a session's history."""
+
+    scope: SessionScope = Field(description="Session history to update.")
 
 
 class FindingsReport(StrictModel):
@@ -62,14 +64,17 @@ class FindingsReport(StrictModel):
 
 
 class ReportEntry(StrictModel):
-    """One report line: an engine error, or one finding."""
+    """One report line, such as an engine error."""
 
     text: str = Field(description="Rendered line.")
     truncated: bool = Field(description="Whether the line lost text to its cap.")
-    project: str = Field(default="", description="Project label of the finding.")
-    finding: Finding | None = Field(
-        default=None, description="The finding; unset for an engine error."
-    )
+
+
+class FindingEntry(ReportEntry):
+    """The report line of one finding."""
+
+    project: str = Field(description="Project label of the finding.")
+    finding: Finding = Field(description="The finding the line renders.")
 
 
 def build_group_key(finding: Finding) -> tuple[str, str]:
@@ -107,14 +112,14 @@ def collect_error_entries(scans: list[ProjectScan]) -> list[ReportEntry]:
 
 def format_finding_entry(
     *, project: str, finding: Finding, explain: bool
-) -> ReportEntry:
+) -> FindingEntry:
     path = f"{project}/{finding.file}" if project and project != "." else finding.file
     rule, message = build_group_key(finding)
     if not explain:
         message = ""
     capped = truncate_text(message, limit=MAX_MESSAGE_CHARS)
     prefix = f"{path}:{finding.line} {rule}"
-    return ReportEntry(
+    return FindingEntry(
         text=f"{prefix}: {capped}" if capped else prefix,
         truncated=len(capped) < len(message),
         project=project,
@@ -134,7 +139,7 @@ def rank_finding(pair: tuple[str, Finding]) -> tuple[int, str, str, int, int, st
     )
 
 
-def collect_finding_entries(scans: list[ProjectScan]) -> list[ReportEntry]:
+def collect_finding_entries(scans: list[ProjectScan]) -> list[FindingEntry]:
     """One entry per finding, by severity, then path and line.
 
     Only the first finding of each rule and message carries the message.
@@ -145,7 +150,7 @@ def collect_finding_entries(scans: list[ProjectScan]) -> list[ReportEntry]:
         for finding in list_findings(entry.scan)
     ]
     explained: set[tuple[str, str]] = set()
-    entries: list[ReportEntry] = []
+    entries: list[FindingEntry] = []
     for project, finding in sorted(findings, key=rank_finding):
         group = build_group_key(finding)
         entries.append(
@@ -181,7 +186,7 @@ class FindingsFormatter(StrictModel):
 
         omitted: dict[str, list[Finding]] = defaultdict(list)
         for entry in entries[shown:]:
-            if entry.finding:
+            if isinstance(entry, FindingEntry):
                 omitted[entry.project].append(entry.finding)
         return FindingsReport(
             lines=[*lines[:shown], self._format_footer(len(entries) - shown)],
