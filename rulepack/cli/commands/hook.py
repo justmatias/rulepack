@@ -11,6 +11,7 @@ from rulepack.cli.output import write_output
 from rulepack.config import Severity
 from rulepack.hook import (
     HARNESS_SETUPS,
+    BlockedPlan,
     DoctorStatus,
     HarnessSetup,
     HookEvent,
@@ -145,14 +146,14 @@ def write_diff(change: SettingsChange) -> None:
     write_output("".join(f"{line}\n" for line in lines))
 
 
-def write_manual_entry(*, plan: SettingsPlan, location: str) -> None:
+def write_manual_entry(*, plan: SettingsPlan | BlockedPlan, location: str) -> None:
     if plan.manual_entry:
         write_output(f"Add this to {location} by hand:\n{plan.manual_entry}")
 
 
 def apply_plan(
     *,
-    plan: SettingsPlan,
+    plan: SettingsPlan | BlockedPlan,
     dry_run: bool,
     done: str,
     nothing: str,
@@ -163,7 +164,7 @@ def apply_plan(
         logger.warning("rulepack: %s", warning)
     for line in plan.notes:
         write_output(f"{line}\n")
-    if plan.error is not None:
+    if isinstance(plan, BlockedPlan):
         logger.error("rulepack: %s", plan.error)
         logger.error("rulepack: %s", unchanged)
         write_manual_entry(plan=plan, location=plan.locations[0])

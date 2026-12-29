@@ -1,7 +1,9 @@
+from copy import deepcopy
 from pathlib import Path
 
 from rulepack.hook.changes import remove_hooks, render_settings, write_settings_file
-from rulepack.hook.harnesses.setup import ANTIGRAVITY_SETUP
+from rulepack.hook.harnesses.setup import ANTIGRAVITY_SETUP, CLAUDE_SETUP
+from rulepack.hook.hook_files import list_registrations
 
 from .helpers import LayoutCase
 
@@ -47,3 +49,23 @@ def test_remove_hooks_preserves_metadata_when_named_set_file_has_non_table_keys(
 
     assert stripped == {"version": 1}
     assert list(document) == ["version", "rulepack"]
+
+
+def test_remove_hooks_ignores_the_group_command_when_an_entry_has_nested_hooks() -> (
+    None
+):
+    command = "rulepack hook stop"
+    entries: list[object] = [
+        {"command": command, "hooks": [{"command": "fmt"}]},
+        {"command": "fmt", "hooks": [{"command": command}]},
+        {"command": command, "hooks": None},
+    ]
+    document: dict[str, object] = {"hooks": {"Stop": entries}}
+    original = deepcopy(document)
+    registrations = list_registrations(harness=CLAUDE_SETUP, document=document)
+    assert [registration.command for registration in registrations] == [command] * 2
+
+    stripped = remove_hooks(harness=CLAUDE_SETUP, document=document)
+
+    assert stripped == {"hooks": {"Stop": entries[:1]}}
+    assert document == original

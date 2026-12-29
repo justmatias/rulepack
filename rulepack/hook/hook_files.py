@@ -24,8 +24,30 @@ class HookHandler(BaseModel):
         return (self.command or None) if self.type == "command" else None
 
 
-class HookEntry(HookHandler):
-    """A matcher group with nested handlers, or a handler with its own command."""
+class FlatHandler(HookHandler):
+    """A handler registered directly under its event, with its own command."""
+
+    matcher: str | None = Field(description="Tool matcher, None to match every tool.")
+
+    def list_commands(self) -> list[str]:
+        return [command] if (command := self.shell_command) else []
+
+
+class MatcherGroup(BaseModel):
+    """A matcher with nested handlers, which alone run commands."""
+
+    matcher: str | None = Field(description="Tool matcher, None to match every tool.")
+    hooks: list[HookHandler] = Field(description="Handlers the matcher runs.")
+
+    def list_commands(self) -> list[str]:
+        return [command for hook in self.hooks if (command := hook.shell_command)]
+
+
+HookEntry = FlatHandler | MatcherGroup
+
+
+class ParsedEntry(HookHandler):
+    """An event entry as the hook file writes it."""
 
     matcher: str | None = Field(
         default=None, description="Tool matcher, None to match every tool."
@@ -35,14 +57,17 @@ class HookEntry(HookHandler):
         description="Nested handlers; None when the entry is itself a handler.",
     )
 
-    def list_commands(self) -> list[str]:
-        handlers = self.hooks if self.hooks is not None else [self]
-        return [command for handler in handlers if (command := handler.shell_command)]
+    def to_hook_entry(self) -> HookEntry:
+        if self.hooks is None:
+            return FlatHandler(
+                type=self.type, command=self.command, matcher=self.matcher
+            )
+        return MatcherGroup(matcher=self.matcher, hooks=self.hooks)
 
 
 HOOK_SET = "rulepack"
 HOOK_FILE = TypeAdapter(dict[str, object])
-EVENT_TABLE = TypeAdapter(dict[str, list[HookEntry]])
+EVENT_TABLE = TypeAdapter(dict[str, list[ParsedEntry]])
 
 
 # A word made only of these ends one command of a chain.
@@ -125,16 +150,20 @@ class HookRegistration(StrictModel):
 class HookFile(StrictModel):
     harness: HarnessSetup = Field(description="Harness that reads this file.")
     path: Path = Field(description="Location of the hook file.")
-    text: str = Field(default="", description="File content, empty when missing.")
-    document: dict[str, object] = Field(
-        default_factory=dict, description="The parsed content."
-    )
+    text: str = Field(description="File content, empty when missing.")
+    document: dict[str, object] = Field(description="The parsed content.")
     registrations: list[HookRegistration] = Field(
-        default_factory=list, description="The rulepack hooks the file registers."
+        description="The rulepack hooks the file registers."
     )
-    error: InstanceOf[Exception] | None = Field(
-        default=None, description="Why the file could not be read."
-    )
+
+
+class UnreadableHookFile(StrictModel):
+    harness: HarnessSetup = Field(description="Harness that reads this file.")
+    path: Path = Field(description="Location of the hook file.")
+    error: InstanceOf[Exception] = Field(description="Why the file could not be read.")
+
+
+HookFileRead = HookFile | UnreadableHookFile
 
 
 def select_tables(
@@ -164,13 +193,13 @@ def list_registrations(
         )
         for key, table in select_tables(harness=harness, document=document).items()
         for event, entries in EVENT_TABLE.validate_python(table).items()
-        for entry in entries
+        for entry in (parsed.to_hook_entry() for parsed in entries)
         for command in entry.list_commands()
         if (rulepack := parse_rulepack_command(command))
     ]
 
 
-def read_hook_file(*, harness: HarnessSetup, path: Path) -> HookFile:
+def read_hook_file(*, harness: HarnessSetup, path: Path) -> HookFileRead:
     """One hook file, empty when missing, or the reason it is not safe to use."""
     try:
         content = b""
@@ -186,7 +215,7 @@ def read_hook_file(*, harness: HarnessSetup, path: Path) -> HookFile:
             registrations=list_registrations(harness=harness, document=document),
         )
     except (OSError, ValueError) as error:
-        return HookFile(harness=harness, path=path, error=error)
+        return UnreadableHookFile(harness=harness, path=path, error=error)
 
 
 def split_scope_paths(
@@ -210,14 +239,17 @@ def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
 
 
 def collect_places(
-    *, harness: HarnessSetup, hook_files: list[HookFile], project: Path, home: Path
+    *, harness: HarnessSetup, hook_files: list[HookFileRead], project: Path, home: Path
 ) -> dict[HookEvent, list[tuple[str, HookRegistration]]]:
     """Each hook event's (file location, registration) pairs in the harness's files."""
     places: dict[HookEvent, list[tuple[str, HookRegistration]]] = {
         event: [] for event in harness.events
     }
     for hook_file in hook_files:
-        if hook_file.harness.name != harness.name:
+        if (
+            isinstance(hook_file, UnreadableHookFile)
+            or hook_file.harness.name != harness.name
+        ):
             continue
         location = format_hook_location(path=hook_file.path, project=project, home=home)
         for registration in hook_file.registrations:
@@ -226,9 +258,9 @@ def collect_places(
     return places
 
 
-def discover_hook_files(*, project: Path, home: Path) -> list[HookFile]:
+def discover_hook_files(*, project: Path, home: Path) -> list[HookFileRead]:
     """Every existing project and user hook file of each supported harness."""
-    hook_files: list[HookFile] = []
+    hook_files: list[HookFileRead] = []
     for harness in HARNESS_SETUPS:
         paths, others = split_scope_paths(
             harness=harness, user_scope=False, project=project, home=home

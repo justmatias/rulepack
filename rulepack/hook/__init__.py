@@ -1,4 +1,5 @@
 from .changes import (
+    BlockedPlan,
     SettingsChange,
     SettingsPlan,
     plan_install,
@@ -12,6 +13,7 @@ from .runner import run_hook_event
 
 __all__ = [
     "HARNESS_SETUPS",
+    "BlockedPlan",
     "DoctorStatus",
     "HarnessSetup",
     "HookEvent",
