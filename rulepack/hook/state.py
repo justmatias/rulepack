@@ -2,6 +2,7 @@ import contextlib
 import hashlib
 import json
 import sqlite3
+import time
 from collections import Counter, defaultdict
 from collections.abc import Generator, Iterator
 from pathlib import Path
@@ -12,6 +13,7 @@ from pydantic import BaseModel, Field, ValidationError
 from rulepack.config import Severity
 from rulepack.engine import Finding
 from rulepack.errors import OperationalError
+from rulepack.lint import StepResult
 from rulepack.utils import (
     StrictModel,
     locate_cache_root,
@@ -20,8 +22,8 @@ from rulepack.utils import (
     write_text_atomically,
 )
 
-from .format import build_group_key
-from .policy import meets_severity
+from .format import FindingsFormatter, ProjectScan, build_group_key
+from .policy import filter_scan_result, meets_severity
 
 STATE_FILE_PREFIX = "rulepack-hook-state-"
 MAX_TRACKED_FILES = 256
@@ -210,3 +212,50 @@ def lock_session_states(
             yield
     except sqlite3.Error as error:
         raise SessionLockError(str(error)) from error
+
+
+class FindingsReporter(StrictModel):
+    """Format one run's scans and record what was delivered per session."""
+
+    min_severity: Severity = Field(description="Minimum severity to report.")
+    deadline: float = Field(
+        description="Monotonic deadline for acquiring the session lock."
+    )
+    formatter: FindingsFormatter = Field(description="Renders the report lines.")
+
+    def report(self, scans: list[ProjectScan]) -> list[str]:
+        """The report's lines; history is saved for delivered findings only."""
+        tracked = any(item.scope for item in scans)
+        lock = (
+            lock_session_states(
+                locate_state_directory(),
+                timeout=max(0.0, self.deadline - time.monotonic()),
+            )
+            if tracked
+            else contextlib.nullcontext()
+        )
+        with lock:
+            visible: list[ProjectScan] = []
+            histories: list[tuple[str, Path, ReconciledFindings]] = []
+            for item in scans:
+                if item.scope is None:
+                    scan = filter_scan_result(item.scan, min_severity=self.min_severity)
+                else:
+                    path = locate_session_state_path(
+                        root=item.scope.root, session=item.scope.session
+                    )
+                    reconciled = SessionState.load(path).reconcile(
+                        findings=item.scan.findings,
+                        root=item.scope.root,
+                        scanned_files=item.scope.scanned_files,
+                        min_severity=self.min_severity,
+                    )
+                    histories.append((item.project, path, reconciled))
+                    findings = reconciled.new_findings
+                    scan = StepResult(ok=not findings, findings=findings)
+                visible.append(ProjectScan(project=item.project, scan=scan))
+            report = self.formatter.format(visible)
+            for project, path, reconciled in histories:
+                omitted = report.omitted.get(project, [])
+                reconciled.finalize(omitted).save(path)
+            return report.lines

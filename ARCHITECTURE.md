@@ -150,9 +150,9 @@ validation, previous-pin diffs and
    or scans changed files on a fresh stop. Each timeout counts from the same
    start. `run_hook_event` keeps completed scans if a later one fails.
 3. `HookRunner.report` chooses the budget and recovery command.
-   [FindingsReporter.report](rulepack/hook/report.py) takes one lock across the
+   [FindingsReporter.report](rulepack/hook/state.py) takes one lock across the
    scans that carry a `SessionScope`, within the hook's deadline. It reduces each
-   of those to new occurrences using [history matching](rulepack/hook/state.py),
+   of those to new occurrences using history matching in the same module,
    and filters the rest with the [severity policy](rulepack/hook/policy.py).
    The lock and histories live in the user's cache folder, never in the shared
    temp directory, where one account's lock would block another's.

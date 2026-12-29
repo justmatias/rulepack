@@ -40,7 +40,7 @@ from .format import (
     SessionScope,
 )
 from .harnesses import HookInput, select_harness
-from .report import FindingsReporter
+from .state import FindingsReporter
 
 DEFAULT_MIN_SEVERITY: dict[HookEvent, Severity] = {
     "post-edit": "error",
