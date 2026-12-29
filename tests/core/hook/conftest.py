@@ -12,6 +12,7 @@ from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.adapters.harnesses.fake import FakeHookSettingsReader
 from rulepack.adapters.sessions import SqliteSessionStateStore
+from rulepack.adapters.sessions.fake import FakeSessionStateStore
 from rulepack.core.hook.format import STOP_CHAR_BUDGET, FindingsFormatter
 from rulepack.core.hook.history import (
     MAX_DISPLAY_GROUPS_PER_FILE,
@@ -164,9 +165,14 @@ def hook_event_ports(lint_ports: LintPorts) -> HookEventPorts:
 
 
 @pytest.fixture
-def findings_reporter() -> FindingsReporter:
+def fake_state_store() -> FakeSessionStateStore:
+    return FakeSessionStateStore()
+
+
+@pytest.fixture
+def findings_reporter(fake_state_store: FakeSessionStateStore) -> FindingsReporter:
     return FindingsReporter(
-        state_store=SqliteSessionStateStore(),
+        state_store=fake_state_store,
         clock=time.monotonic,
         min_severity="hint",
         deadline=math.inf,

@@ -1,5 +1,4 @@
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 
 from rulepack.adapters.sessions.fake import FakeSessionStateStore
@@ -239,18 +238,20 @@ def test_finalize_keeps_delivered_findings_when_one_of_their_rule_is_omitted(
 
 
 def test_reporter_reports_a_finding_once_when_the_session_repeats_it(
-    *, tmp_path: Path, base_finding: Finding, findings_reporter: FindingsReporter
+    *,
+    tmp_path: Path,
+    base_finding: Finding,
+    fake_state_store: FakeSessionStateStore,
+    findings_reporter: FindingsReporter,
 ) -> None:
-    store = FakeSessionStateStore()
-    reporter = replace(findings_reporter, state_store=store)
     scan = TrackedScan(
         scan=judge_findings([base_finding]),
         scope=SessionScope(session="s", root=tmp_path, scanned_files=set()),
     )
-    assert not store.states
+    assert not fake_state_store.states
 
-    first = reporter.report([scan], projects=PROJECT_STORE)
+    first = findings_reporter.report([scan], projects=PROJECT_STORE)
 
     assert first
-    assert list(store.states) == [(tmp_path, "s")]
-    assert not reporter.report([scan], projects=PROJECT_STORE)
+    assert list(fake_state_store.states) == [(tmp_path, "s")]
+    assert not findings_reporter.report([scan], projects=PROJECT_STORE)
