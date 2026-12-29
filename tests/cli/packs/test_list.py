@@ -216,3 +216,20 @@ def test_help_describes_the_listing_json_when_asked_for_list_help(
     assert "Print each source's location, commit and packs as JSON." in " ".join(
         completed.stdout.split()
     )
+
+
+def test_list_hides_credentials_when_the_git_url_has_them(
+    credential_consumer: Path, run_rulepack: RunCommand
+) -> None:
+    assert "TOKEN" in (credential_consumer / "rulepack.lock").read_text()
+
+    listed = run_rulepack("packs", "list", working_directory=credential_consumer)
+    completed = run_rulepack(
+        "packs", "list", "--json", working_directory=credential_consumer
+    )
+
+    assert "team: https://example.invalid/repo.git@main" in listed.stdout
+    assert "TOKEN" not in listed.stdout
+    git = json.loads(completed.stdout)["team"]["git"]
+    assert git == "https://example.invalid/repo.git"
+    assert "TOKEN" in (credential_consumer / "rulepack.lock").read_text()

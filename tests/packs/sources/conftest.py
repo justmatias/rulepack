@@ -5,13 +5,14 @@ import sys
 import threading
 from collections.abc import Generator
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.pytest_plugin import register_fixture
 
 from rulepack.packs import LockEntry
+from rulepack.packs.sources.fetch import locate_cache_directory
 from tests.helpers import run_git
 
 from .helpers import StalledGitScripts
@@ -140,3 +141,36 @@ def _rewrite_alias_to_source(
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", f"url.{source_url}.insteadOf")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", aliased_source_url)
+
+
+@pytest.fixture
+def credential_url() -> str:
+    return "https://user:FAKE@TOKEN@example.invalid/repo.git"
+
+
+@pytest.fixture
+def _fail_git_naming_the_url(
+    credential_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Fail every subprocess as git does, with the URL's userinfo on stderr."""
+
+    def fail(
+        command: list[str], *, stderr: IO[bytes], **_kwargs: object
+    ) -> subprocess.CompletedProcess[bytes]:
+        url = credential_url.replace("user:FAKE@", "")
+        stderr.write(f"fatal: unable to access '{url}/'".encode())
+        return subprocess.CompletedProcess(command, 128)
+
+    monkeypatch.setattr(subprocess, "run", fail)
+
+
+@pytest.fixture
+def _clone_for_credential_url(
+    *,
+    credential_url: str,
+    source_url: str,
+    escaping_symlink_commit: str,  # pylint: disable=unused-argument  # cloned after it
+) -> None:
+    """Put the source's clone in the credential URL's cache, so nothing connects."""
+    clone = locate_cache_directory(credential_url) / "clone.git"
+    run_git(Path.cwd(), "clone", "--quiet", "--bare", source_url, str(clone))

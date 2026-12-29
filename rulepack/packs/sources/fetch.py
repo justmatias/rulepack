@@ -13,6 +13,7 @@ from rulepack.utils import (
     load_settings,
     locate_cache_root,
     move_into_place,
+    redact_credentials,
     run_git_process,
 )
 
@@ -60,17 +61,18 @@ def run_git(
             env=copy_environment_without(REPOSITORY_VARIABLES),
         )
     except subprocess.TimeoutExpired as error:
-        raise ConfigError(
+        message = (
             f"git {' '.join(arguments)} failed{target}: "
             f"timed out after {cast(float, effective_timeout):g}s"
-        ) from error
+        )
+        raise ConfigError(redact_credentials(message)) from error
     except OSError as error:
-        raise ConfigError(
-            f"failed to run git {' '.join(arguments)}{target}: {error}"
-        ) from error
+        message = f"failed to run git {' '.join(arguments)}{target}: {error}"
+        raise ConfigError(redact_credentials(message)) from error
     if completed.returncode != 0:
-        message = completed.stderr.decode("utf-8", errors="replace").strip()
-        raise ConfigError(f"git {' '.join(arguments)} failed{target}: {message}")
+        stderr = completed.stderr.decode("utf-8", errors="replace").strip()
+        message = f"git {' '.join(arguments)} failed{target}: {stderr}"
+        raise ConfigError(redact_credentials(message))
     return completed.stdout
 
 
@@ -159,7 +161,7 @@ def fetch_commit(url: str, commit: str) -> Path:
                 tar.extractall(pending, filter="data")
         except tarfile.TarError as error:
             raise ConfigError(
-                f"cannot extract commit {commit} of {url}: {error}"
+                f"cannot extract commit {commit} of {redact_credentials(url)}: {error}"
             ) from error
         move_into_place(pending, final)
     return final
