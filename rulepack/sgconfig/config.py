@@ -1,6 +1,6 @@
 import contextlib
 import tempfile
-from collections.abc import Callable, Generator, Iterator
+from collections.abc import Callable, Generator, Iterator, Mapping
 from pathlib import Path
 from typing import Self
 
@@ -182,6 +182,28 @@ class Sgconfig(BaseModel):
             self.model_dump(mode="json", by_alias=True, exclude_unset=True)
         )
 
+    @contextlib.contextmanager
+    def open_temporary(
+        self, *, rule_files: Mapping[str, list[str]]
+    ) -> Generator[Path, None, None]:
+        """Yield a temporary copy of this config, then remove it.
+
+        Each `rule_files` entry is written as a rule folder of that name, holding
+        one file per YAML text.
+        """
+        with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
+            root = Path(directory)
+            sgconfig = self
+            for name, texts in rule_files.items():
+                folder = root / name
+                folder.mkdir()
+                for index, text in enumerate(texts):
+                    (folder / f"{index}.yml").write_text(text, encoding="utf-8")
+                sgconfig = sgconfig.add_rule_directory(folder)
+            path = root / SGCONFIG_FILE_NAME
+            path.write_text(sgconfig.dump_yaml(), encoding="utf-8")
+            yield path
+
     @classmethod
     def read(cls, path: Path) -> Self:
         """The ast-grep config at `path`, with paths resolved against its folder."""
@@ -213,9 +235,7 @@ class ChecksRoot(StrictModel):
         if self.sgconfig_path is not None:
             yield self.sgconfig_path
             return
-        with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
-            path = Path(directory) / SGCONFIG_FILE_NAME
-            path.write_text(self.sgconfig.dump_yaml(), encoding="utf-8")
+        with self.sgconfig.open_temporary(rule_files={}) as path:
             yield path
 
     @classmethod
