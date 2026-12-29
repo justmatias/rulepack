@@ -142,5 +142,6 @@ def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
 
     assert result.exit_code == 0
     [warning] = result.warnings
-    assert "ast-grep scan timed out after" in warning
-    assert "time budget exhausted" not in warning
+    assert (
+        warning == "rulepack hook: scan incomplete: ast-grep scan timed out after 300s"
+    )
