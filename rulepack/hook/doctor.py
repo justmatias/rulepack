@@ -86,16 +86,13 @@ def find_registration_problems(
             f"{rulepack.executable!r} is not on this shell's PATH. Install rulepack"
             " where the agent can run it, or use an absolute path."
         )
-    expected = next(
-        (name for event, name in harness.events.items() if event == rulepack.event),
-        None,
-    )
-    if expected is None:
+    if rulepack.event not in harness.events:
         yield (
             f"`rulepack hook {rulepack.event}` is not a hook event."
             " Use post-edit or stop."
         )
         return
+    expected = harness.events[rulepack.event]
     if registration.harness_event != expected:
         yield (
             f"{harness.name} runs `rulepack hook {rulepack.event}` on"

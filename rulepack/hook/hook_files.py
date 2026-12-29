@@ -220,12 +220,9 @@ def collect_places(
         if hook_file.harness.name != harness.name:
             continue
         location = format_hook_location(path=hook_file.path, project=project, home=home)
-        for event, found in places.items():
-            found.extend(
-                (location, registration)
-                for registration in hook_file.registrations
-                if registration.rulepack.event == event
-            )
+        for registration in hook_file.registrations:
+            if registration.rulepack.event in places:
+                places[registration.rulepack.event].append((location, registration))
     return places
 
 
