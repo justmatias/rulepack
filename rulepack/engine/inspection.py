@@ -45,16 +45,16 @@ def strip_inspect_lines(stderr: str) -> str:
     )
 
 
-def select_entities(lines: list[InspectLine], entity: str) -> list[InspectLine]:
+def parse_summarized_entities(stderr: str, *, entity: str) -> list[InspectLine] | None:
+    """Parse `--inspect` entities for `entity`, or None when its summary is missing."""
+    lines = parse_inspect_lines(stderr)
+    if not any(
+        line.granularity == "summary" and line.entity == entity for line in lines
+    ):
+        return None
     return [
         line for line in lines if line.granularity == "entity" and line.entity == entity
     ]
-
-
-def has_summary(lines: list[InspectLine], entity: str) -> bool:
-    return any(
-        line.granularity == "summary" and line.entity == entity for line in lines
-    )
 
 
 def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionOutcome:
@@ -65,11 +65,10 @@ def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionO
         )
         return EngineError(messages=[message])
     try:
-        lines = parse_inspect_lines(completed.stderr)
         # ast-grep summarizes the rules even when there are none.
-        if not has_summary(lines, "rule"):
+        rules = parse_summarized_entities(completed.stderr, entity="rule")
+        if rules is None:
             return EngineError(messages=["ast-grep --inspect wrote no rule summary"])
-        rules = select_entities(lines, "rule")
         return {line.identifier: line.fields["finalSeverity"].lower() for line in rules}
     except (KeyError, ValueError) as error:
         return EngineError(messages=[f"ast-grep --inspect rule line lacks {error}"])
@@ -84,12 +83,12 @@ def parse_file_inspection(
     is the file summary line.
     """
     try:
-        lines = parse_inspect_lines(completed.stderr)
-        if not has_summary(lines, "file"):
+        files = parse_summarized_entities(completed.stderr, entity="file")
+        if files is None:
             return None
         selected = {
             Path(line.identifier)
-            for line in select_entities(lines, "file")
+            for line in files
             if int(line.fields["appliedRuleCount"])
         }
     except (KeyError, ValueError):

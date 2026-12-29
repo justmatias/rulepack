@@ -248,20 +248,6 @@ allowed_importers = ["rulepack.sgconfig", "rulepack.sgconfig.**"]
 as_packages = false
 
 [[tool.importlinter.contracts]]
-name = "Verify internals are private"
-type = "protected"
-protected_modules = ["rulepack.verify.**"]
-allowed_importers = ["rulepack.verify", "rulepack.verify.**"]
-as_packages = false
-
-[[tool.importlinter.contracts]]
-name = "Lint scan internals are private"
-type = "protected"
-protected_modules = ["rulepack.lint.scan.**"]
-allowed_importers = ["rulepack.lint.scan", "rulepack.lint.scan.**"]
-as_packages = false
-
-[[tool.importlinter.contracts]]
 name = "Lint selection internals are private"
 type = "protected"
 protected_modules = ["rulepack.lint.selection.**"]

@@ -54,12 +54,4 @@ class TextScanResult(StrictModel):
     )
 
 
-class RuleTestResult(StrictModel):
-    """The result of running ast-grep rule tests."""
-
-    returncode: int = Field(description="Process exit code from ast-grep test.")
-    stdout: str = Field(description="Raw stdout from ast-grep.")
-    stderr: str = Field(description="Raw stderr from ast-grep.")
-
-
 type InspectionOutcome = dict[str, str] | EngineError

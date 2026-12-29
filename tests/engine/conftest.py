@@ -110,6 +110,16 @@ def patch_inspection_run(
 
 
 @pytest.fixture
+def patch_rule_tests_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[[subprocess.CompletedProcess[str]], None]:
+    def patch(response: subprocess.CompletedProcess[str]) -> None:
+        monkeypatch.setattr("rulepack.engine.rule_tests.run_tool", lambda **_: response)
+
+    return patch
+
+
+@pytest.fixture
 def inspection_root(tmp_path: Path) -> Path:
     """A project whose JavaScript rule also reaches HTML and globbed .mdc files."""
     rules = tmp_path / "rules"

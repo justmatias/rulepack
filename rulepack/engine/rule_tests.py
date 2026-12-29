@@ -1,10 +1,12 @@
 from pathlib import Path
 
-from .outcome import RuleTestResult
-from .process import locate_tool, run_tool
+from .outcome import EngineError
+from .process import describe_exit, locate_tool, run_tool
+
+AST_GREP_TEST_FAILURE_EXIT = 4
 
 
-def run_rule_tests(*, sgconfig: Path, root: Path) -> RuleTestResult:
+def run_rule_tests(*, sgconfig: Path, root: Path) -> list[str] | EngineError:
     """Run ast-grep rule tests without snapshot assertions."""
     command = [
         locate_tool("ast-grep"),
@@ -16,8 +18,13 @@ def run_rule_tests(*, sgconfig: Path, root: Path) -> RuleTestResult:
         "--follow",
     ]
     completed = run_tool(command=command, root=root)
-    return RuleTestResult(
-        returncode=completed.returncode,
-        stdout=completed.stdout,
-        stderr=completed.stderr,
-    )
+    if completed.returncode == 0:
+        return []
+    diagnostics = [
+        output.strip()
+        for output in (completed.stdout, completed.stderr)
+        if output.strip()
+    ] or [describe_exit(subcommand="test", returncode=completed.returncode)]
+    if completed.returncode == AST_GREP_TEST_FAILURE_EXIT:
+        return diagnostics
+    return EngineError(messages=diagnostics)

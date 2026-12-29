@@ -11,7 +11,7 @@
 | How ast-grep YAML and rule documents are read, and how `sgconfig.yml` is read and opened for ast-grep | [sgconfig](rulepack/sgconfig/) |
 | Which files to scan and whether findings fail lint | [lint](rulepack/lint/) |
 | How to run ast-grep or decode its output | [engine](rulepack/engine/) |
-| How to validate a pack source | [verify](rulepack/verify/) |
+| How to validate a pack source | [verify](rulepack/verify.py) |
 | Project setup or agent feedback | [init](rulepack/init.py) or [hook](rulepack/hook/) |
 | Low-level Git, path, text and file helpers shared across packages | [utils](rulepack/utils/) |
 
@@ -64,7 +64,7 @@ uv run rulepack lint --json rulepack/cli/application.py
    [select_scan](rulepack/lint/selection/files.py), which keeps requested paths
    that exist and are not excluded. An empty selection skips the scan. Omitting
    file selection entirely requests a full scan.
-2. [run_lint_scan](rulepack/lint/scan/run.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
+2. [run_lint_scan](rulepack/lint/scan.py) opens the [ast-grep configuration](rulepack/rules/merged_sgconfig.py).
    The rules package loads the selected packs and reads the local and personal checks.
    [RuleSelection.select](rulepack/rules/selection.py) decides which of them run: a project
    check that ast-grep loads replaces a pack check with its ID, and a personal rule
@@ -79,7 +79,7 @@ uv run rulepack lint --json rulepack/cli/application.py
    fails if ast-grep printed findings or exited nonzero, and the CLI writes
    ast-grep's own report. With `--json`, ast-grep streams JSON.
    The [parser](rulepack/engine/findings.py) returns findings or an engine
-   error. [judge_scan](rulepack/lint/scan/verdict.py) returns a failed
+   error. [judge_scan](rulepack/lint/scan.py) returns a failed
    step if there is an error or even one finding, regardless of severity.
 4. [report_results](rulepack/cli/report.py) logs the step's status and, with
    `--json`, writes the step under `scan` on stdout. A clean scan has `ok: true`,
@@ -88,12 +88,12 @@ uv run rulepack lint --json rulepack/cli/application.py
    such as invalid configuration.
 
 Lint's [selection](rulepack/lint/selection/) subpackage owns Git and the
-files a scan reads. Its [scan](rulepack/lint/scan/) subpackage runs ast-grep
+files a scan reads. Its [scan](rulepack/lint/scan.py) module runs ast-grep
 on that selection, and an import contract keeps the dependency one-way.
 [Lint's models](rulepack/lint/models.py) hold the lint error and step result
 that the CLI and hooks read.
 
-[Pack validation](rulepack/verify/source_packs.py) reads the local manifest directly,
+[Pack validation](rulepack/verify.py) reads the local manifest directly,
 checks that exported checks have examples in the rule test documents that
 [`SourceCatalog`](rulepack/packs/catalog/building.py) reads from inside the source,
 and runs the source's configured rule tests.
@@ -115,7 +115,7 @@ pins before writing. Upgrades pick newer version tags first, then update
 Once a source is available, the packs package reads its catalog and builds the selected
 packs. Keep validation in [`SourceCatalog.build_packs`](rulepack/packs/catalog/building.py) so normal loading, proposed-lock
 validation, previous-pin diffs and
-[source checks](rulepack/verify/source_packs.py) enforce the same rules.
+[source checks](rulepack/verify.py) enforce the same rules.
 
 ## Follow an init run
 

@@ -18,7 +18,7 @@ from rulepack.packs.catalog import discovery
 from rulepack.rules import merged_sgconfig
 from rulepack.sgconfig import Sgconfig
 from rulepack.utils import load_settings
-from rulepack.verify import source_packs
+from rulepack.verify import check_source_packs
 from tests.packs import UnbuildablePack
 
 from .helpers import (
@@ -533,7 +533,7 @@ def read_rules(
         (rules.parent / "sgconfig.yml").write_text(
             "ruleDirs: []\ntestConfigs: [{testDir: rules}]\n", encoding="utf-8"
         )
-        return source_packs.check_source_packs(tmp_path).messages
+        return check_source_packs(tmp_path).messages
 
     readers = {
         "project": lambda: list(
@@ -544,3 +544,25 @@ def read_rules(
         "user": lambda: merged_sgconfig.load_user_checks(rules),
     }
     return readers[request.param]
+
+
+@pytest.fixture
+def _nest_rule_test_folders(source_work: Path) -> None:
+    """Move one rule test into a test folder that sits inside another."""
+    checks = source_work / "lint"
+    nested = checks / "rule-tests" / "nested"
+    nested.mkdir()
+    (checks / "rule-tests" / "sample-error-test.yml").rename(
+        nested / "sample-error-test.yml"
+    )
+    (checks / "sgconfig.yml").write_text(
+        "ruleDirs: [rules]\ntestConfigs:\n"
+        "  - testDir: rule-tests\n  - testDir: rule-tests/nested\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def _stub_silent_rule_test_crash(monkeypatch: pytest.MonkeyPatch) -> None:
+    completed = subprocess.CompletedProcess(["ast-grep"], 3221225781, "", "")
+    monkeypatch.setattr("rulepack.engine.rule_tests.run_tool", lambda **_: completed)
