@@ -146,6 +146,56 @@ def test_config_fails_when_a_pack_name_has_no_source(
     )
 
 
+def test_config_fails_when_a_pack_source_is_empty(
+    git_repository: Path, write_config: Callable[..., Path]
+) -> None:
+    config_file = write_config('packs = ["/python-core"]\n')
+
+    with pytest.raises(ConfigError) as error:
+        PROJECT_STORE.resolve_config(start=git_repository)
+
+    assert str(error.value) == (
+        f"{config_file}: packs.0: Value error, pack '/python-core': "
+        "select packs as '<source>/<pack>'"
+    )
+
+
+@pytest.mark.parametrize(
+    ("source_table", "source_name"),
+    [
+        pytest.param('[sources."a/b"]\npath = "packs/a"\n', "a/b", id="slash"),
+        pytest.param('[sources.""]\npath = "packs/empty"\n', "", id="empty"),
+    ],
+)
+def test_config_fails_when_a_source_name_is_empty_or_has_a_slash(
+    *,
+    git_repository: Path,
+    write_config: Callable[..., Path],
+    source_table: str,
+    source_name: str,
+) -> None:
+    config_file = write_config(source_table)
+
+    with pytest.raises(ConfigError) as error:
+        PROJECT_STORE.resolve_config(start=git_repository)
+
+    assert str(error.value) == (
+        f"{config_file}: sources.{source_name!r}: String should match pattern '^[^/]+$'"
+    )
+
+
+def test_config_accepts_source_names_when_they_have_no_slash(
+    git_repository: Path, write_config: Callable[..., Path]
+) -> None:
+    write_config(
+        '[sources.s]\npath = "packs/s"\n\n[sources.team]\npath = "packs/team"\n'
+    )
+
+    config = PROJECT_STORE.resolve_config(start=git_repository)
+
+    assert set(config.values.sources) == {"s", "team"}
+
+
 def test_config_reads_scan_settings_when_file_starts_with_a_utf8_bom(
     git_repository: Path, write_config: Callable[..., Path]
 ) -> None:
