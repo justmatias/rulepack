@@ -162,7 +162,7 @@ The exit code is 0 on success, whether or not anything changed, and 2 for a usag
 | --- | --- | --- |
 | `rulepack-lint` | `rulepack lint --` followed by the staged paths | every commit |
 
-Neither declares a stage, so both run at every stage the repo installs. Set `default_stages: [pre-commit]` in `.pre-commit-config.yaml` to keep them out of the commit-msg stage.
+It does not declare a stage, so it runs at every stage the repo installs. Set `default_stages: [pre-commit]` in `.pre-commit-config.yaml` to keep it out of the commit-msg stage.
 
 ## Upgrade action
 

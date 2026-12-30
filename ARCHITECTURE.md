@@ -5,7 +5,7 @@
 | If you want to change… | Start here |
 | --- | --- |
 | A command, flag or how results print | [adapters/cli](rulepack/adapters/cli/) |
-| Project discovery, TOML settings, path resolution, `init` scaffolding, the lock and pack manifest files and the catalog cache | [adapters/storage](rulepack/adapters/storage/) |
+| Project discovery, TOML settings, project and config path resolution, `init` scaffolding, the lock and pack manifest files and the catalog cache | [adapters/storage](rulepack/adapters/storage/) |
 | Which packs a project selects and which commits supply them | [core/packs](rulepack/core/packs/) |
 | Which checks ast-grep sees after combining sources | [core/rules](rulepack/core/rules/) |
 | How ast-grep YAML and rule documents are read, and how `sgconfig.yml` is read and opened for ast-grep | [adapters/engine](rulepack/adapters/engine/) |
@@ -16,44 +16,120 @@
 | Each agent's hook payload, response and settings files | [adapters/harnesses](rulepack/adapters/harnesses/) |
 | The history of findings reported in a session, and its lock | [adapters/sessions](rulepack/adapters/sessions/) |
 | Shared errors, models, path/text helpers and deadlines | [core](rulepack/core/) |
-| Process environment, runtime settings, atomic I/O, argv batching and timing | [adapters/runtime](rulepack/adapters/runtime/) |
+| Process environment, runtime settings, filesystem containment (`resolve_inside` in `paths.py`), cache root discovery and atomic I/O (`io.py`), argv batching and timing | [adapters/runtime](rulepack/adapters/runtime/) |
 | What rulepack asks of version control | [core/ports](rulepack/core/ports/vcs.py) |
 | What rulepack asks of the rule engine | [core/ports](rulepack/core/ports/engine.py) |
 | What rulepack asks of the file system | [core/ports](rulepack/core/ports/storage.py) |
 | What hooks ask of hook files and session histories | [core/ports](rulepack/core/ports/hook.py) |
+| What commands report for phase timing (`PhaseObserver`) | [core/ports](rulepack/core/ports/runtime.py) |
+| Port bundles passed into core workflows (`PackPorts`, `LintPorts`, `HookEventPorts`, `HookSetupPorts`) | [core/ports](rulepack/core/ports/bundles.py) |
 | How Git is run and its output decoded | [adapters/vcs](rulepack/adapters/vcs/) |
 | Which adapter backs a port | [injections](rulepack/injections/) |
 
+## Hexagonal architecture
+
+```mermaid
+flowchart TD
+  subgraph driving["Driving adapters"]
+    cli["adapters/cli"]
+    harnesses["adapters/harnesses"]
+  end
+
+  injections["injections (dishka, lazy per-command providers)"]
+
+  subgraph core["Pure core hexagon (rulepack/core)"]
+    direction TB
+    top["core/hook | core/verify"]
+    lint["core/lint"]
+    mid["core/rules | core/packs"]
+    ports["core/ports"]
+    models["core/models"]
+    shared["core/shared"]
+    errors["core/errors"]
+    top --> lint --> mid --> ports --> models --> shared --> errors
+  end
+
+  subgraph driven["Driven adapters"]
+    direction TB
+    adapters["adapters/engine | adapters/vcs | adapters/storage | adapters/sessions"]
+    runtime["adapters/runtime"]
+    adapters --> runtime
+  end
+
+  cli --> injections
+  cli --> harnesses
+  cli --> core
+  injections --> adapters
+  injections --> harnesses
+  injections --> ports
+  harnesses --> runtime
+  harnesses -. "implements" .-> ports
+  adapters -. "implements" .-> ports
+```
+
 For a new command, add a module to [adapters/cli/commands](rulepack/adapters/cli/commands/) and
-register its typed handler or subapp in the [root app](rulepack/adapters/cli/application.py).
-Typer owns command registration, input parsing, help and usage errors.
-Flags and output shared by several commands live in [adapters/cli](rulepack/adapters/cli/).
-The console entry point calls `rulepack.adapters.cli:main`.
+register it in `COMMANDS` and `add_command` in
+[`commands/__init__.py`](rulepack/adapters/cli/commands/__init__.py); the
+[root app](rulepack/adapters/cli/application.py) loads it lazily via
+`LazyCommandGroup`. Typer owns command registration, input parsing, help and
+usage errors. Flags and output shared by several commands live in
+[adapters/cli](rulepack/adapters/cli/). The console entry point calls
+`rulepack.adapters.cli:main`.
 
 The CLI is a boundary, not a feature. CLI handlers translate typed arguments
-into domain values — reusing the feature packages' Pydantic validation, such
-as `PackReference.parse` and `SourceArgument.parse` — and render results.
+into domain values — reusing core's Pydantic validation, such as
+[`PackReference.parse`](rulepack/core/models/config.py) — and render results.
 Typer contexts, Typer exit exceptions, Rich renderables and console writes
 belong to the CLI layer. Feature APIs accept ordinary Python or Pydantic
 values and return domain results or raise domain errors. The
-[import-linter contracts](pyproject.toml#L123) keep it that way: features,
-core (`rulepack.core`), the non-CLI adapters (`rulepack.adapters`), and
-`rulepack.injections` cannot import `rulepack.adapters.cli`, `typer` or `rich`,
-directly or indirectly.
+[import-linter contracts](pyproject.toml#L54) keep it that way: `rulepack.core`,
+the non-CLI adapters (`rulepack.adapters`), and `rulepack.injections` cannot
+import `rulepack.adapters.cli`, `typer` or `rich`, directly or indirectly.
 
-Features reach Git, ast-grep and project files through the [ports](rulepack/core/ports/).
-[injections](rulepack/injections/) assembles the program: it registers the
-adapters behind the ports in a dishka container, one provider module per kind of
-adapter. A CLI command that needs a port builds one container, gets the port from
-it and passes it down, so features and core never see the container. Import
-contracts let only `injections` import the Git, engine, storage and sessions
-adapters, only `adapters/cli` import `injections`, and only `injections` import
-dishka. The harness codecs drive the program and have no port, so `adapters/cli`
-also imports [adapters/harnesses](rulepack/adapters/harnesses/) directly. Tests
-can pass the
-[fake Git adapters](rulepack/adapters/vcs/fake.py), the
-[fake engine](rulepack/adapters/engine/fake.py) or the
-[fake catalog store](rulepack/adapters/storage/fake.py) instead.
+Features reach Git, ast-grep, project files, hook settings and session state
+through the [ports](rulepack/core/ports/):
+
+- **Engine** ([`core/ports/engine.py`](rulepack/core/ports/engine.py)):
+  `RuleEngine` plus stateful handles `LoadedChecks`, `LoadedSourceChecks` and
+  `PreparedScanner`.
+- **VCS** ([`core/ports/vcs.py`](rulepack/core/ports/vcs.py)): `WorkspaceVcs`
+  for working-tree diffs and `SourceVcs` for pack source refs, pins and fetches.
+- **Storage** ([`core/ports/storage.py`](rulepack/core/ports/storage.py)):
+  `ProjectStore` for discovery, config, locks and scaffolding, and
+  `SourceCatalogStore` for manifests and cached catalogs.
+- **Hooks** ([`core/ports/hook.py`](rulepack/core/ports/hook.py)):
+  `SessionStateStore` for locked session history transactions and
+  `HookSettingsReader` for raw agent hook files.
+- **Runtime** ([`core/ports/runtime.py`](rulepack/core/ports/runtime.py)):
+  `PhaseObserver` for timing named command phases.
+- **Bundles** ([`core/ports/bundles.py`](rulepack/core/ports/bundles.py)):
+  nested frozen dataclasses (`PackPorts`, `LintPorts`, `HookEventPorts`,
+  `HookSetupPorts`) pass cohesive port sets into core workflows.
+
+[injections](rulepack/injections/) is the composition root:
+[`container.py`](rulepack/injections/container.py) registers per-domain dishka
+providers ([`engine.py`](rulepack/injections/engine.py),
+[`vcs.py`](rulepack/injections/vcs.py),
+[`storage.py`](rulepack/injections/storage.py),
+[`lint.py`](rulepack/injections/lint.py),
+[`hook.py`](rulepack/injections/hook.py)), and each provider imports its
+concrete adapter inside its factory function so a command loads only the
+adapters it uses. A CLI command builds a container, resolves the port or bundle
+it needs and passes it down, so core never sees dishka or the container. Import
+contracts let only `injections` import the driven adapters (`engine`, `vcs`,
+`storage`, `sessions`), only `adapters/cli` import `injections`, and only
+`injections` import `dishka`. [adapters/harnesses](rulepack/adapters/harnesses/)
+is imported by `adapters/cli` for payload/response codecs and by
+[`injections/hook.py`](rulepack/injections/hook.py) for
+`FileHookSettingsReader`.
+
+Pure core tests use co-located fake adapters —
+[`adapters/engine/fake.py`](rulepack/adapters/engine/fake.py),
+[`adapters/storage/fake.py`](rulepack/adapters/storage/fake.py) and
+[`adapters/vcs/fake.py`](rulepack/adapters/vcs/fake.py) — that live beside their
+real adapters, are intentionally omitted from their package `__init__.py`
+exports, and are forbidden in production code by `import-linter`
+(`Production code cannot import fake adapters`).
 
 Import another package through its `__init__.py` exports. Dependencies run
 from CLI to features. For example, lint loads the selected packs and asks
@@ -64,8 +140,9 @@ engine port. The
 [adapters/runtime](rulepack/adapters/runtime/) and [core](rulepack/core/) within
 Rulepack. [core/rules](rulepack/core/rules/) reaches it only through the port and
 takes the pack checks already loaded, so it does not depend on packs. Models that
-several packages share live in [core/models](rulepack/core/models/), which has no
-exports: import its submodules.
+several packages share live in [core/models](rulepack/core/models/), whose
+`__init__.py` is intentionally empty so callers import its submodules directly
+(for example, `rulepack.core.models.lint`).
 See the [import-linter contracts](pyproject.toml#L54) for the exact boundaries.
 
 ## Name a function
@@ -218,17 +295,27 @@ Cursor 3.34.23 reads.
 
 ## Tests and compatibility
 
-Test files under `tests/` use the `test_*.py` naming convention, and the
-`test-names` hook in [`.pre-commit-config.yaml`](.pre-commit-config.yaml)
-rejects `*_test.py` files outside `tests/fixtures/`. Put each rule's edge
-cases in its owning package (for
-example, verdicts in [tests/core/lint](tests/core/lint/) and pack catalog or lock checks
-in [tests/core/packs](tests/core/packs/)), and file format cases in
-[tests/adapters/storage](tests/adapters/storage/). Keep CLI tests in [tests/cli](tests/cli/) for
-command arguments, output, exit codes and a few end-to-end flows, and put
-installed behavior in [tests/wheel](tests/wheel/). `run_rulepack` and `scan`
-live in [tests/cli/conftest.py](tests/cli/conftest.py), so those CLI helpers
-are only available to tests under `tests/cli/`. Check the package fixtures and
+The test suite follows a four-tier pyramid matching the hexagonal layout:
+
+1. **[`tests/core/`](tests/core/)** — domain tests (verdicts, rule
+   selection, pack catalogs, locking, hook logic) that call `rulepack/core/`
+   directly, backed by the co-located `fake.py` adapters wherever ports
+   replace external tools.
+2. **[`tests/adapters/`](tests/adapters/)** — integration tests against real
+   tools and state: filesystem and TOML/YAML formats in
+   [`tests/adapters/storage/`](tests/adapters/storage/), ast-grep, Git, SQLite
+   session histories and harness files.
+3. **[`tests/cli/`](tests/cli/)** — lean CLI boundary tests for flags, output
+   formats, exit codes and end-to-end smoke flows. `run_rulepack` and `scan`
+   live in [`tests/cli/conftest.py`](tests/cli/conftest.py), scoped to
+   `tests/cli/`.
+4. **[`tests/wheel/`](tests/wheel/)** — installed-wheel smoke tests in a clean
+   consumer project (`uv run pytest -m slow`).
+
+Test files under `tests/` follow `python_files = ["test_*.py"]` in
+[`pyproject.toml`](pyproject.toml); the `test-names` hook in
+[`.pre-commit-config.yaml`](.pre-commit-config.yaml) rejects
+`tests/**/*_test.py` outside `tests/fixtures/`. Check the package fixtures and
 [shared fixtures](tests/conftest.py) before adding setup.
 
 Consumers depend on command names, flags, exit codes, output formats and
