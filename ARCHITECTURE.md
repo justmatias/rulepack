@@ -35,7 +35,7 @@ flowchart TD
     harnesses["adapters/harnesses"]
   end
 
-  injections["injections (dishka, lazy per-command providers)"]
+  injections["injections (dishka, lazy per-domain providers)"]
 
   subgraph core["Pure core hexagon (rulepack/core)"]
     direction TB
@@ -59,9 +59,11 @@ flowchart TD
   cli --> injections
   cli --> harnesses
   cli --> core
+  cli --> runtime
   injections --> adapters
   injections --> harnesses
   injections --> ports
+  injections --> runtime
   harnesses --> runtime
   harnesses -. "implements" .-> ports
   adapters -. "implements" .-> ports
@@ -77,8 +79,7 @@ usage errors. Flags and output shared by several commands live in
 `rulepack.adapters.cli:main`.
 
 The CLI is a boundary, not a feature. CLI handlers translate typed arguments
-into domain values — reusing core's Pydantic validation, such as
-[`PackReference.parse`](rulepack/core/models/config.py) — and render results.
+into domain values and render results.
 Typer contexts, Typer exit exceptions, Rich renderables and console writes
 belong to the CLI layer. Feature APIs accept ordinary Python or Pydantic
 values and return domain results or raise domain errors. The
@@ -119,8 +120,8 @@ it needs and passes it down, so core never sees dishka or the container. Import
 contracts let only `injections` import the driven adapters (`engine`, `vcs`,
 `storage`, `sessions`), only `adapters/cli` import `injections`, and only
 `injections` import `dishka`. [adapters/harnesses](rulepack/adapters/harnesses/)
-is imported by `adapters/cli` for payload/response codecs and by
-[`injections/hook.py`](rulepack/injections/hook.py) for
+is imported by `adapters/cli` for payload/response codecs and settings file
+writes, and by [`injections/hook.py`](rulepack/injections/hook.py) for
 `FileHookSettingsReader`.
 
 Pure core tests use co-located fake adapters —
