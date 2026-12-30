@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Self
 
@@ -150,6 +151,30 @@ class ProjectLocation(StrictModel):
     root: Path
     config_file: Path | None
     git_root: Path | None
+
+    @classmethod
+    def find(
+        cls,
+        *,
+        start: Path,
+        is_git_root: Callable[[Path], bool],
+        is_file: Callable[[Path], bool],
+    ) -> Self:
+        """The nearest config applies, without looking above the git root."""
+        directories = (start, *start.parents)
+        git_root = next((path for path in directories if is_git_root(path)), None)
+        boundary = git_root or start
+        candidates = (
+            directory / CONFIG_FILE_NAME
+            for directory in directories
+            if directory.is_relative_to(boundary)
+        )
+        config_file = next((path for path in candidates if is_file(path)), None)
+        return cls(
+            root=config_file.parent if config_file else boundary,
+            config_file=config_file,
+            git_root=git_root,
+        )
 
 
 class ConfigDescription(StrictModel):

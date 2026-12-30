@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
@@ -52,6 +53,37 @@ class HarnessSetup(StrictModel):
         default_factory=dict,
     )
     new_file_fields: dict[str, int] = Field(default_factory=dict)
+
+    def split_scope_paths(
+        self,
+        *,
+        user_scope: bool,
+        project: Path,
+        home: Path,
+        resolve: Callable[[Path], Path],
+    ) -> tuple[list[Path], list[Path]]:
+        """The chosen scope's hook files, then the other's that it does not reach."""
+        project_paths = [project / name for name in self.project_files]
+        user_paths = [home / name for name in self.user_files]
+        chosen, other = (
+            (user_paths, project_paths) if user_scope else (project_paths, user_paths)
+        )
+        # A project that is the home directory reaches the same files in both scopes.
+        resolved = {resolve(path) for path in chosen}
+        return chosen, [path for path in other if resolve(path) not in resolved]
+
+    def list_hook_paths(
+        self, *, project: Path, home: Path, resolve: Callable[[Path], Path]
+    ) -> list[Path]:
+        """Project files, then user files, each file once."""
+        paths, others = self.split_scope_paths(
+            user_scope=False, project=project, home=home, resolve=resolve
+        )
+        unique: dict[Path, Path] = {}
+        for path in (*paths, *others):
+            # Two names can reach one file, which is then read under the first.
+            unique.setdefault(resolve(path), path)
+        return list(unique.values())
 
 
 CLAUDE_SETUP = HarnessSetup(
