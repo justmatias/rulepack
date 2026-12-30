@@ -1,3 +1,4 @@
+import contextlib
 from collections.abc import Callable
 from pathlib import Path
 from types import EllipsisType
@@ -10,12 +11,15 @@ from rulepack.adapters.engine.fake import (
     FakePreparedScanner,
     FakeRuleEngine,
 )
-from rulepack.adapters.runtime import measure_phase
 from rulepack.adapters.storage.fake import FakeProjectStore, FakeSourceCatalogStore
 from rulepack.adapters.vcs.fake import FakeSourceVcs, FakeWorkspaceVcs
 from rulepack.core.models.config import (
     CONFIG_FILE_NAME,
     LOCK_FILE_NAME,
+    PackOverrides,
+    PackReference,
+    PackSource,
+    PathSource,
     ProjectConfig,
     ResolvedConfig,
 )
@@ -33,7 +37,7 @@ from rulepack.core.models.packs import (
     SourceRefs,
 )
 from rulepack.core.models.rules import PackCheck
-from rulepack.core.ports import LintDeps, PackDeps
+from rulepack.core.ports import LintDeps, PackDeps, PhaseObserver
 from tests.helpers.pure import build_rule_document
 
 VIRTUAL_ANCHOR = Path(Path(__file__).anchor)
@@ -69,6 +73,34 @@ def make_config(project_root: Path) -> Callable[..., ResolvedConfig]:
             file=resolved_file,
             lock_file=target / LOCK_FILE_NAME,
             values=values or ProjectConfig(),
+        )
+
+    return build
+
+
+@pytest.fixture
+def observe_phase() -> PhaseObserver:
+    return lambda _phase: contextlib.nullcontext()
+
+
+@pytest.fixture
+def make_team_config(
+    project_root: Path, make_config: Callable[..., ResolvedConfig]
+) -> Callable[..., ResolvedConfig]:
+    def build(
+        *,
+        pack: str = "team/core",
+        source: PackSource | None = None,
+        pack_overrides: PackOverrides | None = None,
+        git_root: Path | EllipsisType | None = ...,
+    ) -> ResolvedConfig:
+        return make_config(
+            git_root=git_root,
+            values=ProjectConfig(
+                packs=[PackReference.parse(pack)],
+                sources={"team": source or PathSource(path=project_root / "source")},
+                pack_overrides=pack_overrides or PackOverrides(),
+            ),
         )
 
     return build
@@ -115,12 +147,13 @@ def fake_lint_deps(
     fake_pack_deps: PackDeps,
     fake_vcs: FakeWorkspaceVcs,
     fake_engine: FakeRuleEngine,
+    observe_phase: PhaseObserver,
 ) -> LintDeps:
     return LintDeps(
         packs=fake_pack_deps,
         vcs=fake_vcs,
         engine=fake_engine,
-        observe_phase=measure_phase,
+        observe_phase=observe_phase,
     )
 
 

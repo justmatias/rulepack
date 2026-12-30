@@ -136,9 +136,8 @@ def test_upgrade_changes_nothing_when_the_locked_ref_cannot_move(
     )
 
     assert changes == []
-    assert fake_projects.lock_writes == 0
-    assert fake_projects.config_ref_updates == 0
     assert fake_projects.read_lock(config.lock_file) == lock_before
+    assert fake_projects.resolve_config(start=config.root) == config
 
 
 @pytest.mark.parametrize(
@@ -165,9 +164,8 @@ def test_upgrade_writes_nothing_when_dry_run(
     ).upgrade(names=[], dry_run=True)
 
     assert [change.name for change in changes] == ["team"]
-    assert fake_projects.lock_writes == 0
-    assert fake_projects.config_ref_updates == 0
     assert fake_projects.read_lock(config.lock_file) == lock_before
+    assert fake_projects.resolve_config(start=config.root) == config
 
 
 def test_upgrade_moves_only_the_named_source_when_given_a_name(
@@ -223,6 +221,5 @@ def test_upgrade_saves_nothing_when_an_overridden_check_disappears(
     ):
         locker.upgrade(names=[], dry_run=False)
 
-    assert fake_projects.lock_writes == 0
-    assert fake_projects.config_ref_updates == 0
     assert fake_projects.read_lock(config.lock_file) == lock_before
+    assert fake_projects.resolve_config(start=config.root) == config

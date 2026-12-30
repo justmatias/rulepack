@@ -15,9 +15,6 @@ from rulepack.core.hook import run_hook_event
 from rulepack.core.hook.runner import HOOK_TIMEOUT, HookRunner, resolve_hook_config
 from rulepack.core.models.config import (
     GitSource,
-    PackReference,
-    PathSource,
-    ProjectConfig,
     ProjectLocation,
     ResolvedConfig,
 )
@@ -124,9 +121,11 @@ def test_post_edit_caps_attribution_when_an_edited_file_has_a_finding(
     assert recording_vcs.time_limits == [HOOK_TIMEOUT]
 
 
+# pylint: disable-next=too-many-arguments  # fixtures for multi-file scan
 def test_post_edit_asks_git_only_about_files_when_they_have_findings(
     *,
     project_root: Path,
+    bare_except_source: str,
     fake_projects: FakeProjectStore,
     sample_error_finding: Finding,
     build_hook_deps: Callable[..., HookEventDeps],
@@ -134,7 +133,7 @@ def test_post_edit_asks_git_only_about_files_when_they_have_findings(
 ) -> None:
     broken = project_root / "broken.py"
     clean = project_root / "clean.py"
-    fake_projects.files[broken] = "try:\n    pass\nexcept:\n    pass\n"
+    fake_projects.files[broken] = bare_except_source
     fake_projects.files[clean] = "x = 1\n"
     finding = sample_error_finding.model_copy(update={"file": "broken.py"})
     started = 1e9
@@ -193,14 +192,15 @@ def test_run_reports_finished_findings_once_when_a_later_project_keeps_failing(
         assert "not_a_setting" in warning
 
 
-def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
+def test_run_reports_ast_grep_timeout_when_engine_scan_times_out(
     *,
     project_root: Path,
     violating_target: Path,
+    bare_except_source: str,
     fake_projects: FakeProjectStore,
     build_hook_deps: Callable[..., HookEventDeps],
 ) -> None:
-    fake_projects.files[violating_target] = "try:\n    pass\nexcept:\n    pass\n"
+    fake_projects.files[violating_target] = bare_except_source
     deps = build_hook_deps(scan_error=LintError("ast-grep scan timed out after 300s"))
 
     outcome = run_hook_event(
@@ -261,15 +261,17 @@ def test_post_edit_scans_nothing_when_no_project_claims_the_edited_file(
     assert not list(post_edit_runner.scan(request))
 
 
+# pylint: disable-next=too-many-arguments  # fixtures for edited-file isolation
 def test_post_edit_scans_only_the_edited_file_when_another_file_breaks_a_rule(
     *,
     project_root: Path,
     violating_target: Path,
+    bare_except_source: str,
     fake_projects: FakeProjectStore,
     fake_scanner: FakePreparedScanner,
     post_edit_runner: HookRunner,
 ) -> None:
-    fake_projects.files[violating_target] = "try:\n    pass\nexcept:\n    pass\n"
+    fake_projects.files[violating_target] = bare_except_source
     edited = project_root / "edited.py"
     fake_projects.files[edited] = "value = 1\n"
     request = PostEditInput(directory=project_root, paths=[edited], session_id="")
@@ -282,6 +284,7 @@ def test_post_edit_scans_only_the_edited_file_when_another_file_breaks_a_rule(
 def test_post_edit_labels_each_project_when_a_patch_edits_two_of_them(
     *,
     project_root: Path,
+    bare_except_source: str,
     fake_projects: FakeProjectStore,
     make_config: Callable[..., ResolvedConfig],
     sample_error_finding: Finding,
@@ -294,15 +297,19 @@ def test_post_edit_labels_each_project_when_a_patch_edits_two_of_them(
     )
     paths = [project_root / "app.py", subproject / "app.py"]
     for path in paths:
-        fake_projects.files[path] = "try:\n    pass\nexcept:\n    pass\n"
-    finding = sample_error_finding.model_copy(update={"file": "app.py", "line": 3})
-    scan = JsonScanFindings(findings=[finding], files={Path("app.py")})
+        fake_projects.files[path] = bare_except_source
+    scan = JsonScanFindings(
+        findings=[
+            sample_error_finding.model_copy(update={"file": "app.py", "line": 3})
+        ],
+        files={Path("app.py")},
+    )
     deps = build_hook_deps(
         projects_by_dir={project_root / "lint": scan, subproject / "lint": scan},
         changed_lines=ChangedLines(untracked={"app.py"}),
     )
-    runner = make_runner(event="post-edit", deps=deps)
     request = PostEditInput(directory=project_root, paths=paths, session_id="")
+    runner = make_runner(event="post-edit", deps=deps)
 
     report = runner.report(list(runner.scan(request)))
 
@@ -324,17 +331,12 @@ def test_stop_skips_pack_loading_when_nothing_is_uncommitted(
     *,
     project_root: Path,
     fake_projects: FakeProjectStore,
-    make_config: Callable[..., ResolvedConfig],
+    make_team_config: Callable[..., ResolvedConfig],
     make_runner: Callable[..., HookRunner],
 ) -> None:
     """The consumer is unlocked, so loading its packs would fail."""
-    fake_projects.configs[project_root] = make_config(
-        values=ProjectConfig(
-            packs=[PackReference.parse("team/core")],
-            sources={
-                "team": GitSource(git="https://example.invalid/team.git", ref="main")
-            },
-        )
+    fake_projects.configs[project_root] = make_team_config(
+        source=GitSource(git="https://example.invalid/team.git", ref="main")
     )
     request = StopInput(directory=project_root, session_id="", continuation=False)
 
@@ -502,6 +504,7 @@ def test_run_leaves_history_alone_when_the_time_budget_is_spent(
 def test_post_edit_reports_both_projects_when_one_has_an_engine_error(
     *,
     project_root: Path,
+    bare_except_source: str,
     fake_projects: FakeProjectStore,
     make_config: Callable[..., ResolvedConfig],
     sample_error_finding: Finding,
@@ -514,7 +517,7 @@ def test_post_edit_reports_both_projects_when_one_has_an_engine_error(
     )
     paths = [project_root / "app.py", subproject / "app.py"]
     for path in paths:
-        fake_projects.files[path] = "try:\n    pass\nexcept:\n    pass\n"
+        fake_projects.files[path] = bare_except_source
     finding = sample_error_finding.model_copy(update={"file": "app.py", "line": 3})
     deps = build_hook_deps(
         projects_by_dir={
@@ -540,17 +543,11 @@ def test_post_edit_scans_from_the_working_directory_when_there_is_no_repository(
     project_root: Path,
     violating_target: Path,
     fake_projects: FakeProjectStore,
-    make_config: Callable[..., ResolvedConfig],
+    make_team_config: Callable[..., ResolvedConfig],
     violating_deps: HookEventDeps,
 ) -> None:
     """A path source is read on each run, without a lock."""
-    fake_projects.configs[project_root] = make_config(
-        git_root=None,
-        values=ProjectConfig(
-            packs=[PackReference.parse("team/core")],
-            sources={"team": PathSource(path=project_root / "source")},
-        ),
-    )
+    fake_projects.configs[project_root] = make_team_config(git_root=None)
     runner = HookRunner(event="post-edit", started=math.inf, deps=violating_deps)
     request = PostEditInput(
         directory=project_root, paths=[violating_target], session_id=""

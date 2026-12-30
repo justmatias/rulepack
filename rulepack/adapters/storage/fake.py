@@ -21,38 +21,62 @@ class FakeProjectStore(ProjectStore):
     user_rules: Path | None = None
     files: dict[Path, str] = field(default_factory=dict)
     locks: dict[Path, Lock] = field(default_factory=dict)
-    lock_writes: int = 0
-    config_ref_updates: int = 0
 
-    @staticmethod
-    def _find_nearest[T](mapping: dict[Path, T], start: Path) -> T | None:
-        for directory in (start, *start.parents):
-            if directory in mapping:
-                return mapping[directory]
-        return None
+    def _find_git_root(self, start: Path) -> Path | None:
+        git_roots = {
+            entry.git_root
+            for entry in (*self.locations.values(), *self.configs.values())
+            if not isinstance(entry, ConfigError) and entry.git_root is not None
+        }
+        return next(
+            (
+                directory
+                for directory in (start, *start.parents)
+                if directory in git_roots
+            ),
+            None,
+        )
+
+    def _search_directories(self, start: Path) -> tuple[Path | None, list[Path]]:
+        git_root = self._find_git_root(start)
+        boundary = git_root or start
+        directories = [
+            directory
+            for directory in (start, *start.parents)
+            if directory.is_relative_to(boundary)
+        ]
+        return git_root, directories
 
     def locate(self, start: Path) -> ProjectLocation:
-        if location := self._find_nearest(self.locations, start):
-            return location
-        config = self._find_nearest(self.configs, start)
-        if isinstance(config, ResolvedConfig):
-            return ProjectLocation(
-                root=config.root, config_file=config.file, git_root=config.git_root
-            )
-        return ProjectLocation(root=start, config_file=None, git_root=None)
+        git_root, directories = self._search_directories(start)
+        for directory in directories:
+            if directory in self.locations:
+                return self.locations[directory]
+            entry = self.configs.get(directory)
+            if isinstance(entry, ResolvedConfig):
+                return ProjectLocation(
+                    root=entry.root, config_file=entry.file, git_root=entry.git_root
+                )
+        return ProjectLocation(
+            root=git_root or start, config_file=None, git_root=git_root
+        )
 
     def resolve_config(self, *, start: Path | None = None) -> ResolvedConfig:
-        assert start is not None
-        entry = self._find_nearest(self.configs, start)
-        if isinstance(entry, ConfigError):
-            raise entry
-        if entry is not None:
-            return entry
+        if start is None:  # pragma: no cover
+            raise ValueError("start is required")
+        git_root, directories = self._search_directories(start)
+        for directory in directories:
+            entry = self.configs.get(directory)
+            if isinstance(entry, ConfigError):
+                raise entry
+            if entry is not None:
+                return entry
+        root = git_root or start
         return ResolvedConfig(
-            root=start,
-            git_root=None,
+            root=root,
+            git_root=git_root,
             file=None,
-            lock_file=start / LOCK_FILE_NAME,
+            lock_file=root / LOCK_FILE_NAME,
             values=ProjectConfig(),
         )
 
@@ -60,7 +84,9 @@ class FakeProjectStore(ProjectStore):
         return self.user_rules
 
     def filter_existing_files(self, paths: Iterable[Path]) -> list[Path]:
-        return [path for path in dict.fromkeys(paths) if path in self.files]
+        existing = {path.resolve() for path in self.files}
+        resolved = dict.fromkeys(path.resolve() for path in paths)
+        return [path for path in resolved if path in existing]
 
     def read_source_lines(self, path: Path) -> list[str]:
         content = self.files.get(path)
@@ -72,7 +98,6 @@ class FakeProjectStore(ProjectStore):
 
     def write_lock(self, path: Path, lock: Lock) -> None:
         self.locks[path] = lock.model_copy(deep=True)
-        self.lock_writes += 1
 
     def update_config_refs(
         self, *, config: ResolvedConfig, refs: dict[str, str]
@@ -82,7 +107,6 @@ class FakeProjectStore(ProjectStore):
             sources[name] = sources[name].model_copy(update={"ref": ref})
         values = config.values.model_copy(update={"sources": sources})
         self.configs[config.root] = config.model_copy(update={"values": values})
-        self.config_ref_updates += 1
 
     def init_project(
         self, *, root: Path, local_checks: bool

@@ -14,12 +14,7 @@ from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
 from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.lint import run_lint_scan
 from rulepack.core.lint.scan import build_scan_target
-from rulepack.core.models.config import (
-    PackReference,
-    PathSource,
-    ProjectConfig,
-    ResolvedConfig,
-)
+from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import (
     ChangedLines,
     ChangedSelection,
@@ -139,20 +134,18 @@ def test_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
 
 def test_text_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
     *,
-    project_root: Path,
     make_config: Callable[..., ResolvedConfig],
     fake_engine: FakeRuleEngine,
     fake_project: FakeLoadedChecks,
+    fake_scanner: FakePreparedScanner,
     fake_lint_deps: LintDeps,
 ) -> None:
     report = TextScanResult(ok=True, stdout="", stderr="", files=set())
-    scanner = FakePreparedScanner(
-        text=report, json=JsonScanFindings(findings=[]), severities={}
-    )
-    project = replace(fake_project, scanner=scanner)
+    project = replace(fake_project, scanner=replace(fake_scanner, text=report))
+    config = make_config()
     run = TextLintRun(
-        config=make_config(),
-        selection=ExplicitFiles(files=[project_root / "notes.md"]),
+        config=config,
+        selection=ExplicitFiles(files=[config.root / "notes.md"]),
     )
 
     result = run_lint_scan(
@@ -174,29 +167,22 @@ def test_scan_target_climbs_out_of_the_root_when_a_file_is_outside_it(
     assert target == FileListTarget(files=[str(Path("..", "outside.py"))])
 
 
+# pylint: disable-next=too-many-arguments  # fixtures plus caplog
 def test_scan_says_so_when_the_repo_check_replaces_a_pack_check(
     *,
     project_root: Path,
-    make_config: Callable[..., ResolvedConfig],
+    make_team_config: Callable[..., ResolvedConfig],
     fake_engine: FakeRuleEngine,
+    fake_scanner: FakePreparedScanner,
     fake_lint_deps: LintDeps,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    config = make_config(
-        values=ProjectConfig(
-            packs=[PackReference.parse("team/core")],
-            sources={"team": PathSource(path=project_root / "source")},
-        )
-    )
+    config = make_team_config()
     local_doc = build_rule_document("sample-error")
     project = FakeLoadedChecks(
         documents=((project_root / "lint" / "rules" / "local.yml", local_doc),),
         local_severities={"sample-error": "error"},
-        scanner=FakePreparedScanner(
-            text=TextScanResult(ok=True, stdout="", stderr=""),
-            json=JsonScanFindings(findings=[]),
-            severities={},
-        ),
+        scanner=fake_scanner,
     )
     deps = replace(fake_lint_deps, engine=replace(fake_engine, project=project))
 

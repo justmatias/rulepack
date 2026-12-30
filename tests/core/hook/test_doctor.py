@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.adapters.harnesses.fake import FakeHookSettingsReader
 from rulepack.adapters.storage.fake import FakeProjectStore
 from rulepack.core.errors import ConfigError
 from rulepack.core.hook import diagnose_hooks
@@ -269,3 +270,20 @@ def test_doctor_fails_when_project_config_is_invalid(
     fake_projects.configs[project_root] = ConfigError("hooks: unknown field")
 
     assert "fail project: " in render_checks(diagnose())
+
+
+@pytest.mark.usefixtures("_write_claude_hooks")
+def test_doctor_skips_directories_when_a_hook_settings_path_is_a_directory(
+    *,
+    diagnose: Callable[[], list[DoctorCheck]],
+    claude_local_settings_path: Path,
+    fake_hook_reader: FakeHookSettingsReader,
+) -> None:
+    fake_hook_reader.files[claude_local_settings_path] = IsADirectoryError(
+        str(claude_local_settings_path)
+    )
+
+    report = render_checks(diagnose())
+
+    assert "fail " not in report
+    assert "settings.local.json" not in report

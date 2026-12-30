@@ -5,36 +5,31 @@ from pathlib import Path
 import pytest
 
 from rulepack.adapters.engine.fake import FakeLoadedChecks, FakeRuleEngine
-from rulepack.adapters.runtime import measure_phase
 from rulepack.core.errors import ConfigError, OperationalError, ToolNotFoundError
 from rulepack.core.models.config import (
     PackOverrides,
-    PackReference,
-    PathSource,
     ProjectConfig,
     ResolvedConfig,
 )
 from rulepack.core.models.lint import EngineError, InspectionOutcome
 from rulepack.core.models.rules import PackCheck, RuleDocument
+from rulepack.core.ports import PhaseObserver
 from rulepack.core.rules import describe_rules
 from tests.helpers.pure import build_rule_document
 
 
+# pylint: disable-next=too-many-arguments  # fixtures plus caplog
 def test_describe_rules_marks_pack_rule_replaced_when_project_rule_shares_its_id(
     *,
     project_root: Path,
-    make_config: Callable[..., ResolvedConfig],
+    make_team_config: Callable[..., ResolvedConfig],
     pack_checks: Callable[..., dict[str, PackCheck]],
     build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     local_path = project_root / "lint" / "rules" / "local.yml"
-    config = make_config(
-        values=ProjectConfig(
-            packs=[PackReference.parse("team/core")],
-            sources={"team": PathSource(path=project_root / "source")},
-        )
-    )
+    config = make_team_config()
     engine, _ = build_rule_engine(
         documents=((local_path, build_rule_document("sample-error")),),
         local_severities={"sample-error": "error"},
@@ -46,7 +41,7 @@ def test_describe_rules_marks_pack_rule_replaced_when_project_rule_shares_its_id
             config=config,
             checks=pack_checks("sample-error"),
             engine=engine,
-            observe_phase=measure_phase,
+            observe_phase=observe_phase,
         )
 
     assert [(rule.id, rule.origin, rule.severity, rule.reason) for rule in rules] == [
@@ -61,6 +56,7 @@ def test_describe_rules_keeps_native_origin_when_rule_is_outside_repository(
     project_root: Path,
     make_config: Callable[..., ResolvedConfig],
     build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
     outside_rule = project_root.parent / "shared-rules" / "shared.yml"
     engine, _ = build_rule_engine(
@@ -73,7 +69,7 @@ def test_describe_rules_keeps_native_origin_when_rule_is_outside_repository(
         config=make_config(),
         checks={},
         engine=engine,
-        observe_phase=measure_phase,
+        observe_phase=observe_phase,
     )
 
     assert str(outside_rule) in [rule.origin for rule in rules]
@@ -84,6 +80,7 @@ def test_describe_rules_reports_a_rule_inactive_when_the_scanner_lacks_it(
     make_config: Callable[..., ResolvedConfig],
     pack_checks: Callable[..., dict[str, PackCheck]],
     build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
     engine, _ = build_rule_engine(scanner_severities={"loaded": "info"})
 
@@ -91,7 +88,7 @@ def test_describe_rules_reports_a_rule_inactive_when_the_scanner_lacks_it(
         config=make_config(),
         checks=pack_checks("loaded", "skipped"),
         engine=engine,
-        observe_phase=measure_phase,
+        observe_phase=observe_phase,
     )
 
     assert [(rule.id, rule.severity, rule.reason) for rule in rules] == [
@@ -105,6 +102,7 @@ def test_describe_rules_reports_a_rule_inactive_when_its_severity_is_off(
     project_root: Path,
     make_config: Callable[..., ResolvedConfig],
     build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
     doc = RuleDocument(id="sample", body={"id": "sample", "severity": "off"})
     engine, _ = build_rule_engine(
@@ -115,7 +113,7 @@ def test_describe_rules_reports_a_rule_inactive_when_its_severity_is_off(
         config=make_config(),
         checks={},
         engine=engine,
-        observe_phase=measure_phase,
+        observe_phase=observe_phase,
     )
 
     assert (rule.origin, rule.severity, rule.reason) == (
@@ -130,6 +128,7 @@ def test_describe_rules_reports_an_ambiguous_origin_when_an_ignored_rule_shares_
     project_root: Path,
     make_config: Callable[..., ResolvedConfig],
     build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
     rules_dir = project_root / "lint" / "rules"
     doc = build_rule_document("sample")
@@ -142,7 +141,7 @@ def test_describe_rules_reports_an_ambiguous_origin_when_an_ignored_rule_shares_
         config=make_config(),
         checks={},
         engine=engine,
-        observe_phase=measure_phase,
+        observe_phase=observe_phase,
     )
 
     assert [(rule.origin, rule.reason) for rule in rules] == [
@@ -155,6 +154,7 @@ def test_describe_rules_fails_when_ast_grep_rejects_a_rule(
     *,
     make_config: Callable[..., ResolvedConfig],
     build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
     engine, _ = build_rule_engine(
         scanner_severities=EngineError(messages=["sample.yml: invalid rule"])
@@ -165,7 +165,7 @@ def test_describe_rules_fails_when_ast_grep_rejects_a_rule(
             config=make_config(),
             checks={},
             engine=engine,
-            observe_phase=measure_phase,
+            observe_phase=observe_phase,
         )
 
 
@@ -174,6 +174,7 @@ def test_describe_rules_reports_a_pack_rule_inactive_when_it_is_disabled(
     make_config: Callable[..., ResolvedConfig],
     pack_checks: Callable[..., dict[str, PackCheck]],
     build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
     engine, _ = build_rule_engine(scanner_severities={"sample-error": "error"})
     checks = pack_checks("sample-error")
@@ -182,7 +183,7 @@ def test_describe_rules_reports_a_pack_rule_inactive_when_it_is_disabled(
         config=make_config(),
         checks=checks,
         engine=engine,
-        observe_phase=measure_phase,
+        observe_phase=observe_phase,
     )
     disabled = describe_rules(
         config=make_config(
@@ -190,7 +191,7 @@ def test_describe_rules_reports_a_pack_rule_inactive_when_it_is_disabled(
         ),
         checks=checks,
         engine=engine,
-        observe_phase=measure_phase,
+        observe_phase=observe_phase,
     )
 
     assert [rule.reason for rule in enabled] == [None]
@@ -203,6 +204,7 @@ def test_describe_rules_reports_the_pack_rule_active_when_the_project_rule_is_ig
     make_config: Callable[..., ResolvedConfig],
     pack_checks: Callable[..., dict[str, PackCheck]],
     build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
     local_path = project_root / "lint" / "rules" / "local.yml"
     engine, _ = build_rule_engine(
@@ -215,7 +217,7 @@ def test_describe_rules_reports_the_pack_rule_active_when_the_project_rule_is_ig
         config=make_config(),
         checks=pack_checks("sample-error"),
         engine=engine,
-        observe_phase=measure_phase,
+        observe_phase=observe_phase,
     )
 
     assert [(rule.origin, rule.severity, rule.reason) for rule in rules] == [
@@ -246,6 +248,7 @@ def test_describe_rules_fails_on_the_ast_grep_error_when_a_local_rule_shares_its
     make_config: Callable[..., ResolvedConfig],
     pack_checks: Callable[..., dict[str, PackCheck]],
     build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
     inspection_failure: InspectionOutcome | Exception,
     pattern: str,
 ) -> None:
@@ -261,7 +264,7 @@ def test_describe_rules_fails_on_the_ast_grep_error_when_a_local_rule_shares_its
             config=make_config(),
             checks=pack_checks("sample-error"),
             engine=engine,
-            observe_phase=measure_phase,
+            observe_phase=observe_phase,
         )
 
 
@@ -269,6 +272,7 @@ def test_describe_rules_returns_empty_when_the_project_has_no_scanner(
     *,
     make_config: Callable[..., ResolvedConfig],
     build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
     engine, _ = build_rule_engine(has_scanner=False)
 
@@ -277,7 +281,7 @@ def test_describe_rules_returns_empty_when_the_project_has_no_scanner(
             config=make_config(),
             checks={},
             engine=engine,
-            observe_phase=measure_phase,
+            observe_phase=observe_phase,
         )
         == []
     )

@@ -303,9 +303,10 @@ def violating_deps(
     build_hook_deps: Callable[..., HookEventDeps],
     fake_projects: FakeProjectStore,
     violating_target: Path,
+    bare_except_source: str,
     sample_error_finding: Finding,
 ) -> HookEventDeps:
-    fake_projects.files[violating_target] = "try:\n    pass\nexcept:\n    pass\n"
+    fake_projects.files[violating_target] = bare_except_source
     return build_hook_deps(
         json_result=JsonScanFindings(
             findings=[sample_error_finding], files={Path("target.py")}
@@ -691,6 +692,7 @@ def unscannable_edit(
     project_root: Path,
     fake_projects: FakeProjectStore,
     make_config: Callable[..., ResolvedConfig],
+    bare_except_source: str,
 ) -> Path:
     if request.param == "nested-repository":
         nested = project_root / "nested"
@@ -708,7 +710,7 @@ def unscannable_edit(
     else:
         fake_projects.configs.clear()
         target = project_root / "target.py"
-    fake_projects.files[target] = "try:\n    pass\nexcept:\n    pass\n"
+    fake_projects.files[target] = bare_except_source
     return target
 
 
