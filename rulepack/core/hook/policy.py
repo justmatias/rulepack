@@ -3,11 +3,10 @@ from typing import assert_never
 from rulepack.core.models.hook import HookEvent
 from rulepack.core.models.lint import (
     Finding,
+    FindingsStepResult,
     StepFailedError,
     StepFailedFindings,
-    StepFailedReport,
     StepPassed,
-    StepResult,
     StepSkipped,
     judge_findings,
 )
@@ -30,7 +29,9 @@ def meets_severity(finding: Finding, *, min_severity: Severity) -> bool:
     return rank_finding_severity(finding) <= SEVERITY_RANK[min_severity]
 
 
-def filter_scan_result(scan: StepResult, *, min_severity: Severity) -> StepResult:
+def filter_scan_result(
+    scan: FindingsStepResult, *, min_severity: Severity
+) -> FindingsStepResult:
     match scan:
         case StepFailedFindings(findings=findings):
             return judge_findings([
@@ -38,7 +39,7 @@ def filter_scan_result(scan: StepResult, *, min_severity: Severity) -> StepResul
                 for finding in findings
                 if meets_severity(finding, min_severity=min_severity)
             ])
-        case StepPassed() | StepSkipped() | StepFailedError() | StepFailedReport():
+        case StepPassed() | StepSkipped() | StepFailedError():
             return scan
         case _ as unreachable:
             assert_never(unreachable)

@@ -22,7 +22,6 @@ from rulepack.core.models.lint import (
     FindingsLintRun,
     StepFailedError,
     StepFailedFindings,
-    StepFailedReport,
     StepPassed,
     StepSkipped,
     judge_findings,
@@ -169,7 +168,7 @@ class HookRunner:
                         scan = judge_findings(
                             changed.keep_touched(findings, root=config.root)
                         )
-                case StepPassed() | StepFailedReport():
+                case StepPassed():
                     pass
                 case _ as unreachable:
                     assert_never(unreachable)

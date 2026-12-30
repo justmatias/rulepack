@@ -88,20 +88,22 @@ class StepFailedReport(StrictModel):
     pass
 
 
-type StepResult = (
-    StepPassed | StepSkipped | StepFailedFindings | StepFailedError | StepFailedReport
+type TextStepResult = StepPassed | StepSkipped | StepFailedError | StepFailedReport
+type FindingsStepResult = (
+    StepPassed | StepSkipped | StepFailedFindings | StepFailedError
 )
+type StepResult = TextStepResult | FindingsStepResult
 
 
 def judge_findings(findings: list[Finding]) -> StepPassed | StepFailedFindings:
     return StepFailedFindings(findings=findings) if findings else StepPassed()
 
 
-def list_findings(step: StepResult) -> list[Finding]:
+def list_findings(step: FindingsStepResult) -> list[Finding]:
     match step:
         case StepFailedFindings(findings=findings):
             return findings
-        case StepPassed() | StepSkipped() | StepFailedError() | StepFailedReport():
+        case StepPassed() | StepSkipped() | StepFailedError():
             return []
         case _ as unreachable:
             assert_never(unreachable)
@@ -168,16 +170,16 @@ type LintRun = TextLintRun | FindingsLintRun
 
 
 class BaseLintResult(StrictModel):
-    step: StepResult
     selection: ScanSelection
 
 
 class TextLintResult(BaseLintResult):
+    step: TextStepResult
     report: TextScanResult | None = Field(default=None)
 
 
 class FindingsLintResult(BaseLintResult):
-    pass
+    step: FindingsStepResult
 
 
 type LintScanResult = TextLintResult | FindingsLintResult
