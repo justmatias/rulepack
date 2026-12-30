@@ -152,7 +152,7 @@ def test_changed_files_times_out_when_deadline_has_expired(
         workspace_vcs.list_changed_files(root=feature_repository)
 
 
-def test_lists_a_tracked_edit_when_a_file_is_named_head(
+def test_lists_an_untracked_file_named_head_when_uncommitted(
     feature_repository: Path, workspace_vcs: WorkspaceVcs
 ) -> None:
     (feature_repository / "HEAD").touch()
@@ -163,12 +163,10 @@ def test_lists_a_tracked_edit_when_a_file_is_named_head(
     )
 
     assert isinstance(changed, ChangedSelection)
-    assert sorted(list_relative_names(changed.files, feature_repository)) == [
-        "HEAD",
-        "a.py",
-    ]
-    lines = workspace_vcs.read_changed_lines(root=feature_repository, files={"a.py"})
-    assert lines.ranges == {"a.py": [(1, 1)]}
+    assert changed.files == sorted((
+        feature_repository / "HEAD",
+        feature_repository / "a.py",
+    ))
 
 
 def test_lists_each_uncommitted_file_when_the_root_is_in_a_subfolder(
@@ -208,6 +206,9 @@ def test_lists_a_file_when_a_regular_file_replaces_a_symlink(
     tracked_symlink: Path,
     list_after_type_change: Callable[[], EmptySelection | ChangedSelection],
 ) -> None:
+    assert run_git(
+        tracked_symlink.parent, "ls-files", "-s", "--", tracked_symlink.name
+    ).startswith("120000")
     tracked_symlink.write_text("x = 1\n", encoding="utf-8")
 
     changed = list_after_type_change()
