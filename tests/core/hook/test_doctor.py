@@ -2,6 +2,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from syrupy.assertion import SnapshotAssertion
 
 from rulepack.adapters.harnesses.fake import FakeHookSettingsReader
 from rulepack.adapters.storage.fake import FakeProjectStore
@@ -16,7 +17,7 @@ from tests.helpers.pure import (
     remove_hook_event,
 )
 
-from .helpers import CoverageCase, PostEditUnderStopCase, render_checks
+from .helpers import PostEditUnderStopCase, render_checks
 
 
 @pytest.mark.usefixtures("_write_stop_hook_settings")
@@ -38,15 +39,13 @@ def test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs(
     *,
     diagnose: Callable[[], list[DoctorCheck]],
     documented_hook_file: HookFileCase,
+    report_snapshot: SnapshotAssertion,
 ) -> None:
     report = render_checks(diagnose())
 
     assert "fail " not in report
-    assert "rulepack hook post-edit`" in report
-    assert "rulepack hook stop`" in report
     assert documented_hook_file.manual_check.removeprefix("CHECK ") in report
-    assert "manual delivery: Static checks cannot prove" in report
-    assert report.count("manual ") == 2
+    assert report == report_snapshot
 
 
 def test_doctor_passes_when_antigravity_file_has_non_table_top_level_keys(
@@ -54,6 +53,7 @@ def test_doctor_passes_when_antigravity_file_has_non_table_top_level_keys(
     diagnose: Callable[[], list[DoctorCheck]],
     project_root: Path,
     write_fake_hook_file: Callable[[Path, object], None],
+    report_snapshot: SnapshotAssertion,
 ) -> None:
     write_fake_hook_file(
         project_root / ".agents" / "hooks.json",
@@ -63,38 +63,31 @@ def test_doctor_passes_when_antigravity_file_has_non_table_top_level_keys(
     report = render_checks(diagnose())
 
     assert "fail " not in report
-    assert "pass Antigravity .agents/hooks.json PostToolUse:" in report
-    assert "pass Antigravity .agents/hooks.json Stop:" in report
+    assert report == report_snapshot
 
 
 @pytest.mark.usefixtures("_write_project_and_user_hooks")
 def test_doctor_asks_to_check_events_when_project_and_user_files_register_them(
-    *, diagnose: Callable[[], list[DoctorCheck]], coverage_case: CoverageCase
+    *,
+    diagnose: Callable[[], list[DoctorCheck]],
+    report_snapshot: SnapshotAssertion,
 ) -> None:
     report = render_checks(diagnose())
 
     assert "fail " not in report
-    for event, harness_event in (
-        ("post-edit", coverage_case.post_edit_event),
-        ("stop", coverage_case.stop_event),
-    ):
-        assert (
-            f"manual {coverage_case.harness}: `rulepack hook {event}` is registered"
-            f" more than once: {coverage_case.project_path}"
-            f" {coverage_case.hook_set}{harness_event}, ~/{coverage_case.user_path}"
-            f" {coverage_case.hook_set}{harness_event}."
-        ) in report
-    assert report.count("manual ") == 4
+    assert report == report_snapshot
 
 
+@pytest.mark.usefixtures("_write_single_event_hooks")
 def test_doctor_asks_to_check_when_only_one_event_is_registered(
-    *, diagnose: Callable[[], list[DoctorCheck]], missing_event_line: str
+    *,
+    diagnose: Callable[[], list[DoctorCheck]],
+    report_snapshot: SnapshotAssertion,
 ) -> None:
     report = render_checks(diagnose())
 
     assert "fail " not in report
-    assert missing_event_line in report
-    assert report.count("manual ") == 3
+    assert report == report_snapshot
 
 
 def test_doctor_shows_commands_when_duplicates_in_one_file_differ(
