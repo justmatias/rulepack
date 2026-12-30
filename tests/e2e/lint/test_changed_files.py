@@ -4,7 +4,12 @@ from pathlib import Path
 import pytest
 
 from rulepack.adapters.cli import StepReport
-from tests.e2e.helpers import CliProject, RunCommand, parse_findings
+from tests.e2e.helpers import (
+    CliProject,
+    RunCommand,
+    assert_operational_error,
+    parse_findings,
+)
 from tests.helpers.integration import init_git_repository, run_git
 
 SCAN_PATHS = (
@@ -34,8 +39,9 @@ EXPECTED_SCAN_FINDINGS = {
 
 
 def test_changed_skips_scan_when_nothing_changed(lint_project: CliProject) -> None:
-    _, report = lint_project.lint("--changed", "--base-ref", "main")
+    exit_code, report = lint_project.lint("--changed", "--base-ref", "main")
 
+    assert exit_code == 0
     assert report["scan"]["skipped"] == "no files to scan"
 
 
@@ -54,7 +60,7 @@ def test_scan_reports_javascript_when_a_javascript_rule_is_loaded(
     exit_code, report = lint_project.lint(*scan_mode_arguments)
 
     assert exit_code == 1
-    assert {finding["rule"] for finding in report["scan"]["findings"]} == {"sample-js"}
+    assert {finding.rule for finding in parse_findings(report["scan"])} == {"sample-js"}
 
 
 @pytest.mark.parametrize("unused_base_ref", ["main", ""])
@@ -63,8 +69,7 @@ def test_lint_fails_when_base_ref_is_given_without_changed(
 ) -> None:
     completed = lint_project.run("lint", "--base-ref", unused_base_ref)
 
-    assert completed.returncode == 2
-    assert "--base-ref needs --changed" in completed.stderr
+    assert_operational_error(completed, "--base-ref needs --changed")
 
 
 @pytest.mark.parametrize(
@@ -105,9 +110,10 @@ def test_nested_project_scans_sibling_only_when_explicit(
         shutil.copy(sample_error_file, project.root / "local.py")
     run_git(tmp_path, "add", "a", "b")
 
-    _, payload = project.lint(*arguments)
+    exit_code, payload = project.lint(*arguments)
 
     scan = StepReport.model_validate(payload["scan"])
+    assert exit_code == (1 if expected else 0)
     assert [finding.file for finding in parse_findings(scan)] == expected
     if not expected:
         assert scan.skipped == "no files to scan"
@@ -158,5 +164,4 @@ def test_lint_changed_fails_when_a_pack_is_unlocked_and_the_tree_is_clean(
 
     result = consumer_project.run("lint", "--changed")
 
-    assert result.returncode == 2
-    assert "source 'team' is not in the lock" in result.stderr
+    assert_operational_error(result, "source 'team' is not in the lock")

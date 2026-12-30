@@ -1,16 +1,30 @@
+import contextlib
 import json
 import subprocess
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from pathlib import Path
 
 import pytest
 
 from rulepack.adapters.engine import INVALID_STREAM_MESSAGE, AstGrepScan, Sgconfig
-from rulepack.core.models.lint import FileListTarget
-from rulepack.core.ports import RuleEngine, SourceCatalogStore
+from rulepack.adapters.runtime import measure_phase
+from rulepack.core.models.lint import (
+    FileListTarget,
+    FullRootTarget,
+    JsonScanFindings,
+    ScanTarget,
+)
+from rulepack.core.packs import load_pack_checks
+from rulepack.core.ports import (
+    PackDeps,
+    PreparedScanner,
+    RuleEngine,
+    SourceCatalogStore,
+)
+from rulepack.core.rules import open_lint_scanner
 from rulepack.core.verify import check_source_packs
-from tests.helpers.integration import SAMPLE_ERROR, symlink_or_skip
+from tests.helpers.integration import PROJECT_STORE, SAMPLE_ERROR, symlink_or_skip
 
 
 @pytest.fixture
@@ -163,6 +177,59 @@ def single_file_scan(tmp_path: Path) -> AstGrepScan:
     )
 
 
+@pytest.fixture
+def inspection_scan(
+    inspection_root: Path,
+) -> Callable[[ScanTarget], AstGrepScan]:
+    def build(target: ScanTarget) -> AstGrepScan:
+        return AstGrepScan(
+            root=inspection_root,
+            sgconfig=inspection_root / "sgconfig.yml",
+            target=target,
+        )
+
+    return build
+
+
+@pytest.fixture
+def open_project_scanner(
+    pack_deps: PackDeps,
+    rule_engine: RuleEngine,
+) -> Callable[..., contextlib.AbstractContextManager[PreparedScanner | None]]:
+    @contextlib.contextmanager
+    def open_scanner(
+        project: Path, *, user_rules: Path | None = None
+    ) -> Generator[PreparedScanner | None, None, None]:
+        config = PROJECT_STORE.resolve_config(start=project)
+        checks = load_pack_checks(config=config, deps=pack_deps)
+        with open_lint_scanner(
+            config=config,
+            checks=checks,
+            user_rules=user_rules,
+            engine=rule_engine,
+            observe_phase=measure_phase,
+        ) as (scanner, _):
+            yield scanner
+
+    return open_scanner
+
+
+@pytest.fixture
+def scan_rules(
+    open_project_scanner: Callable[
+        ..., contextlib.AbstractContextManager[PreparedScanner | None]
+    ],
+) -> Callable[[Path], set[str]]:
+    def scan(project: Path) -> set[str]:
+        with open_project_scanner(project) as scanner:
+            assert scanner is not None
+            result = scanner.scan_json(root=project, target=FullRootTarget(excludes=()))
+        assert isinstance(result, JsonScanFindings)
+        return {finding.rule for finding in result.findings}
+
+    return scan
+
+
 @pytest.fixture(params=["warnings", "findings"])
 def surviving_batch(
     request: pytest.FixtureRequest, stream_match_json: Callable[[str], str]
@@ -187,25 +254,12 @@ def _patch_run_with_killed_batch(
 
 
 @pytest.fixture
-def patch_inspection_run(
+def patch_run_tool(
     monkeypatch: pytest.MonkeyPatch,
-) -> Callable[[subprocess.CompletedProcess[str]], None]:
-    def patch(response: subprocess.CompletedProcess[str]) -> None:
+) -> Callable[[str, subprocess.CompletedProcess[str]], None]:
+    def patch(module: str, response: subprocess.CompletedProcess[str]) -> None:
         monkeypatch.setattr(
-            "rulepack.adapters.engine.ast_grep.inspection.run_tool",
-            lambda **_: response,
-        )
-
-    return patch
-
-
-@pytest.fixture
-def patch_rule_tests_run(
-    monkeypatch: pytest.MonkeyPatch,
-) -> Callable[[subprocess.CompletedProcess[str]], None]:
-    def patch(response: subprocess.CompletedProcess[str]) -> None:
-        monkeypatch.setattr(
-            "rulepack.adapters.engine.ast_grep.rule_tests.run_tool",
+            f"rulepack.adapters.engine.ast_grep.{module}.run_tool",
             lambda **_: response,
         )
 
@@ -246,6 +300,13 @@ def inspection_files(inspection_root: Path) -> list[Path]:
 @pytest.fixture
 def _unset_path(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("PATH", raising=False)
+
+
+@pytest.fixture
+def _empty_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    empty = tmp_path / "empty-path"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", str(empty))
 
 
 @pytest.fixture

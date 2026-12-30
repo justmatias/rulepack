@@ -19,30 +19,6 @@ def scan_mode_arguments(request: pytest.FixtureRequest) -> tuple[str, ...]:
     return arguments
 
 
-@pytest.fixture(
-    params=[
-        "ruleDirs: rules",
-        "testConfigs: [{}]",
-        "testConfigs: [{test_dir: rule-tests}]",
-        "testConfigs: [rule-tests]",
-        "customLanguages: {mojo: {}}",
-        "customLanguages: {mojo: parser.so}",
-    ],
-    ids=[
-        "rule-dirs-not-a-list",
-        "test-dir-missing",
-        "test-dir-field-name",
-        "test-config-not-a-mapping",
-        "library-path-missing",
-        "language-not-a-mapping",
-    ],
-)
-def _write_malformed_checks_dir_sgconfig(
-    request: pytest.FixtureRequest, lint_project: CliProject
-) -> None:
-    lint_project.write_text("lint/sgconfig.yml", f"{request.param}\n")
-
-
 LEGACY_SOURCE = "x = 1\nprint(1)\ny = 2\nz = 3\n"
 
 
