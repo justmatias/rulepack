@@ -1,7 +1,5 @@
 import json
 import math
-import shutil
-import time
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
@@ -10,8 +8,15 @@ from pathlib import Path
 import pytest
 from polyfactory.pytest_plugin import register_fixture
 
-from rulepack.adapters.harnesses import FileHookSettingsReader
-from rulepack.adapters.sessions import SqliteSessionStateStore
+from rulepack.adapters.engine.fake import (
+    FakeLoadedChecks,
+    FakePreparedScanner,
+    FakeRuleEngine,
+)
+from rulepack.adapters.harnesses.fake import FakeHookSettingsReader
+from rulepack.adapters.sessions.fake import FakeSessionStateStore
+from rulepack.adapters.storage.fake import FakeProjectStore
+from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
 from rulepack.core.errors import DeadlineExceededError, LintError
 from rulepack.core.hook import diagnose_hooks, plan_install, plan_uninstall
 from rulepack.core.hook.format import STOP_CHAR_BUDGET, FindingsFormatter
@@ -24,6 +29,12 @@ from rulepack.core.hook.history import (
     reconcile_session_state,
 )
 from rulepack.core.hook.runner import HookRunner
+from rulepack.core.models.config import (
+    ProjectConfig,
+    ProjectLocation,
+    ResolvedConfig,
+    ScanSettings,
+)
 from rulepack.core.models.hook import (
     CLAUDE_SETUP,
     HARNESS_SETUPS,
@@ -36,11 +47,18 @@ from rulepack.core.models.hook import (
     SettingsPlan,
     TrackedScan,
 )
-from rulepack.core.models.lint import Finding, judge_findings
+from rulepack.core.models.lint import (
+    ChangedLines,
+    ChangedSelection,
+    EmptySelection,
+    Finding,
+    JsonScanFindings,
+    JsonScanResult,
+    judge_findings,
+)
 from rulepack.core.ports import HookEventDeps, HookSetupDeps, LintDeps, WorkspaceVcs
 from rulepack.core.shared import Severity, normalize_file_key
 from tests.conftest import FindingFactory
-from tests.helpers.integration import PROJECT_STORE, run_git
 from tests.helpers.pure import (
     DOCUMENTED_HOOK_FILES,
     HookFileCase,
@@ -82,7 +100,9 @@ def tight_budget(request: pytest.FixtureRequest) -> int:
 
 
 @pytest.fixture
-def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
+def scan_session(
+    project_root: Path, fake_projects: FakeProjectStore
+) -> Callable[..., ReconciledFindings]:
     state = SessionState()
 
     def run(
@@ -94,11 +114,12 @@ def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
         nonlocal state
         scope = SessionScope(
             session="s",
-            root=tmp_path,
+            root=project_root,
             scanned_files=files
             if files is not None
             else {
-                normalize_file_key(finding.file, root=tmp_path) for finding in findings
+                normalize_file_key(finding.file, root=project_root)
+                for finding in findings
             },
         )
         result = reconcile_session_state(
@@ -106,7 +127,7 @@ def scan_session(tmp_path: Path) -> Callable[..., ReconciledFindings]:
             findings=findings,
             scope=scope,
             min_severity="hint",
-            read_lines=PROJECT_STORE.read_source_lines,
+            read_lines=fake_projects.read_source_lines,
         )
         state = finalize_session_state(result, omitted=omitted or [])
         return result
@@ -126,6 +147,17 @@ def three_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
 @pytest.fixture
 def base_finding(finding_factory: type[FindingFactory]) -> Finding:
     return finding_factory.build(line=1)
+
+
+@pytest.fixture
+def sample_error_finding(finding_factory: type[FindingFactory]) -> Finding:
+    return finding_factory.build(
+        file="target.py",
+        line=3,
+        rule="sample-error",
+        severity="error",
+        message="Bare except",
+    )
 
 
 @pytest.fixture
@@ -155,34 +187,49 @@ def excess_session_findings(finding_factory: type[FindingFactory]) -> list[Findi
 
 
 @pytest.fixture
-def _commit_violating_target(
-    *,
-    _write_violating_target: None,
-    lint_sandbox: Path,
-    commit: Callable[..., None],
-) -> None:
-    commit(lint_sandbox)
+def fake_state_store() -> FakeSessionStateStore:
+    return FakeSessionStateStore()
 
 
 @pytest.fixture
-def sqlite_state_store() -> SqliteSessionStateStore:
-    return SqliteSessionStateStore()
+def fake_hook_reader() -> FakeHookSettingsReader:
+    return FakeHookSettingsReader()
+
+
+@pytest.fixture
+def write_fake_hook_file(
+    fake_hook_reader: FakeHookSettingsReader,
+) -> Callable[[Path, object], None]:
+    def write(path: Path, document: object) -> None:
+        if isinstance(document, bytes):
+            fake_hook_reader.files[path] = document
+        elif isinstance(document, str):
+            fake_hook_reader.files[path] = document.encode("utf-8")
+        else:
+            fake_hook_reader.files[path] = json.dumps(document).encode("utf-8")
+
+    return write
 
 
 @pytest.fixture
 def hook_event_deps(
-    lint_deps: LintDeps, sqlite_state_store: SqliteSessionStateStore
+    *,
+    fake_lint_deps: LintDeps,
+    fake_state_store: FakeSessionStateStore,
+    frozen_clock: Callable[[], float],
 ) -> HookEventDeps:
     return HookEventDeps(
-        lint=lint_deps, state_store=sqlite_state_store, clock=time.monotonic
+        lint=fake_lint_deps, state_store=fake_state_store, clock=frozen_clock
     )
 
 
 @pytest.fixture
-def findings_reporter(sqlite_state_store: SqliteSessionStateStore) -> FindingsReporter:
+def findings_reporter(
+    fake_state_store: FakeSessionStateStore, frozen_clock: Callable[[], float]
+) -> FindingsReporter:
     return FindingsReporter(
-        state_store=sqlite_state_store,
-        clock=time.monotonic,
+        state_store=fake_state_store,
+        clock=frozen_clock,
         min_severity="hint",
         deadline=math.inf,
         formatter=FindingsFormatter(
@@ -192,13 +239,89 @@ def findings_reporter(sqlite_state_store: SqliteSessionStateStore) -> FindingsRe
 
 
 @pytest.fixture
+def violating_target(project_root: Path) -> Path:
+    return project_root / "target.py"
+
+
+@pytest.fixture
+def build_hook_deps(
+    *,
+    hook_event_deps: HookEventDeps,
+    fake_engine: FakeRuleEngine,
+    fake_project: FakeLoadedChecks,
+    fake_scanner: FakePreparedScanner,
+    fake_vcs: FakeWorkspaceVcs,
+) -> Callable[..., HookEventDeps]:
+    # pylint: disable-next=too-many-arguments  # optional fake overrides for tests
+    def build(
+        *,
+        json_result: JsonScanResult | None = None,
+        scan_error: Exception | None = None,
+        projects_by_dir: dict[Path, JsonScanResult] | None = None,
+        vcs: WorkspaceVcs | None = None,
+        changed_lines: ChangedLines | None = None,
+        changes: EmptySelection | ChangedSelection | None = None,
+        clock: Callable[[], float] | None = None,
+    ) -> HookEventDeps:
+        scanner = replace(
+            fake_scanner,
+            json=json_result if json_result is not None else fake_scanner.json,
+            scan_error=scan_error,
+        )
+        by_dir = {
+            directory: replace(fake_project, scanner=replace(fake_scanner, json=result))
+            for directory, result in (projects_by_dir or {}).items()
+        }
+        engine = replace(
+            fake_engine,
+            project=replace(fake_project, scanner=scanner),
+            projects_by_dir=by_dir,
+        )
+        resolved_vcs: WorkspaceVcs = (
+            vcs
+            if vcs is not None
+            else replace(
+                fake_vcs,
+                changes=changes if changes is not None else fake_vcs.changes,
+                changed_lines=changed_lines
+                if changed_lines is not None
+                else fake_vcs.changed_lines,
+            )
+        )
+        return replace(
+            hook_event_deps,
+            clock=clock if clock is not None else hook_event_deps.clock,
+            lint=replace(hook_event_deps.lint, engine=engine, vcs=resolved_vcs),
+        )
+
+    return build
+
+
+@pytest.fixture
+def violating_deps(
+    *,
+    build_hook_deps: Callable[..., HookEventDeps],
+    fake_projects: FakeProjectStore,
+    violating_target: Path,
+    sample_error_finding: Finding,
+) -> HookEventDeps:
+    fake_projects.files[violating_target] = "try:\n    pass\nexcept:\n    pass\n"
+    return build_hook_deps(
+        json_result=JsonScanFindings(
+            findings=[sample_error_finding], files={Path("target.py")}
+        ),
+        changed_lines=ChangedLines(untracked={violating_target.name}),
+    )
+
+
+@pytest.fixture
 def post_edit_runner(make_runner: Callable[..., HookRunner]) -> HookRunner:
     return make_runner(event="post-edit")
 
 
 @pytest.fixture
-def recording_vcs(workspace_vcs: WorkspaceVcs) -> RecordingWorkspaceVcs:
-    return RecordingWorkspaceVcs(inner=workspace_vcs)
+def recording_vcs(fake_vcs: WorkspaceVcs) -> RecordingWorkspaceVcs:
+    return RecordingWorkspaceVcs(inner=fake_vcs)
 
 
 @pytest.fixture(
@@ -216,13 +339,13 @@ def _fail_changed_lines(
 
 @pytest.fixture
 def frozen_hook_runner(
-    hook_event_deps: HookEventDeps, recording_vcs: RecordingWorkspaceVcs
+    violating_deps: HookEventDeps, recording_vcs: RecordingWorkspaceVcs
 ) -> HookRunner:
     started = 1e9
     deps = replace(
-        hook_event_deps,
+        violating_deps,
         clock=lambda: started,
-        lint=replace(hook_event_deps.lint, vcs=recording_vcs),
+        lint=replace(violating_deps.lint, vcs=recording_vcs),
     )
     return HookRunner(event="post-edit", started=started, deps=deps)
 
@@ -233,40 +356,22 @@ def layout_case(request: pytest.FixtureRequest) -> LayoutCase:
 
 
 @pytest.fixture
-def _write_broken_nested_config(lint_sandbox: Path) -> None:
-    nested = lint_sandbox / "nested"
-    nested.mkdir()
-    (nested / "clean.py").write_text("value = 1\n", encoding="utf-8")
-    (nested / ".rulepack.toml").write_text(
-        "[scan]\nnot_a_setting = true\n", encoding="utf-8"
+def _write_stop_hook_settings(
+    project_root: Path, write_fake_hook_file: Callable[[Path, object], None]
+) -> None:
+    write_fake_hook_file(
+        project_root / ".claude" / "settings.json",
+        '{"hooks": {"Stop": [{"command": "rulepack hook stop"}]}}',
     )
 
 
 @pytest.fixture
-def two_project_payload(lint_sandbox: Path) -> str:
-    patch = "*** Update File: target.py\n*** Update File: nested/clean.py\n"
-    return json.dumps({
-        "cwd": str(lint_sandbox),
-        "session_id": "two-projects",
-        "tool_name": "apply_patch",
-        "tool_input": {"command": patch},
-    })
-
-
-@pytest.fixture
-def _write_stop_hook_settings(tmp_path: Path) -> None:
-    settings = tmp_path / ".claude/settings.json"
-    settings.parent.mkdir()
-    settings.write_text(
-        '{"hooks": {"Stop": [{"command": "rulepack hook stop"}]}}', encoding="utf-8"
-    )
-
-
-@pytest.fixture
-def hook_setup_deps() -> HookSetupDeps:
+def hook_setup_deps(
+    fake_projects: FakeProjectStore, fake_hook_reader: FakeHookSettingsReader
+) -> HookSetupDeps:
     return HookSetupDeps(
-        projects=PROJECT_STORE,
-        hook_files=FileHookSettingsReader(),
+        projects=fake_projects,
+        hook_files=fake_hook_reader,
         is_executable_available=lambda _: False,
     )
 
@@ -281,29 +386,27 @@ def installed_setup_deps(hook_setup_deps: HookSetupDeps) -> HookSetupDeps:
 
 @pytest.fixture
 def diagnose(
-    *, git_repository: Path, user_home: Path, installed_setup_deps: HookSetupDeps
+    *,
+    project_root: Path,
+    fake_home: Path,
+    installed_setup_deps: HookSetupDeps,
 ) -> Callable[[], list[DoctorCheck]]:
     return partial(
         diagnose_hooks,
-        directory=git_repository,
-        home=user_home,
+        directory=project_root,
+        home=fake_home,
         deps=installed_setup_deps,
     )
 
 
 @pytest.fixture
-def _write_empty_config(write_config: Callable[..., Path]) -> None:
-    write_config("")
+def claude_settings_path(project_root: Path) -> Path:
+    return project_root / ".claude" / "settings.json"
 
 
 @pytest.fixture
-def claude_settings_path(git_repository: Path) -> Path:
-    return git_repository / ".claude" / "settings.json"
-
-
-@pytest.fixture
-def claude_local_settings_path(git_repository: Path) -> Path:
-    return git_repository / ".claude" / "settings.local.json"
+def claude_local_settings_path(project_root: Path) -> Path:
+    return project_root / ".claude" / "settings.local.json"
 
 
 @pytest.fixture(
@@ -318,14 +421,15 @@ def documented_hook_file(
     *,
     request: pytest.FixtureRequest,
     documented_case: HookFileCase,
-    git_repository: Path,
-    user_home: Path,
-    write_hook_file: Callable[[Path, object], None],
+    project_root: Path,
+    fake_home: Path,
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> HookFileCase:
-    base = user_home if documented_case.in_home else git_repository
+    base = fake_home if documented_case.in_home else project_root
     path = base / documented_case.path
-    write_hook_file(path, documented_case.document)
-    path.write_bytes(request.param + path.read_bytes())
+    write_fake_hook_file(
+        path, request.param + json.dumps(documented_case.document).encode("utf-8")
+    )
     return documented_case
 
 
@@ -338,12 +442,14 @@ def coverage_case(request: pytest.FixtureRequest) -> CoverageCase:
 def _write_project_and_user_hooks(
     *,
     coverage_case: CoverageCase,
-    git_repository: Path,
-    user_home: Path,
-    write_hook_file: Callable[[Path, object], None],
+    project_root: Path,
+    fake_home: Path,
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> None:
-    write_hook_file(git_repository / coverage_case.project_path, coverage_case.document)
-    write_hook_file(user_home / coverage_case.user_path, coverage_case.document)
+    write_fake_hook_file(
+        project_root / coverage_case.project_path, coverage_case.document
+    )
+    write_fake_hook_file(fake_home / coverage_case.user_path, coverage_case.document)
 
 
 @pytest.fixture(params=["post-edit", "stop"])
@@ -351,16 +457,16 @@ def missing_event_line(
     *,
     request: pytest.FixtureRequest,
     coverage_case: CoverageCase,
-    git_repository: Path,
-    write_hook_file: Callable[[Path, object], None],
+    project_root: Path,
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> str:
     harness_event = (
         coverage_case.stop_event
         if request.param == "stop"
         else coverage_case.post_edit_event
     )
-    write_hook_file(
-        git_repository / coverage_case.project_path,
+    write_fake_hook_file(
+        project_root / coverage_case.project_path,
         remove_hook_event(coverage_case.document, harness_event),
     )
     return (
@@ -376,14 +482,16 @@ def post_edit_under_stop(
     *,
     request: pytest.FixtureRequest,
     claude_settings_path: Path,
-    write_hook_file: Callable[[Path, object], None],
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> PostEditUnderStopCase:
     case: PostEditUnderStopCase = request.param
     handlers = [
         {"type": "command", "command": command}
         for command in (case.command, "rulepack hook stop")
     ]
-    write_hook_file(claude_settings_path, {"hooks": {"Stop": [{"hooks": handlers}]}})
+    write_fake_hook_file(
+        claude_settings_path, {"hooks": {"Stop": [{"hooks": handlers}]}}
+    )
     return case
 
 
@@ -394,23 +502,23 @@ def broken_hooks_failure(
     *,
     request: pytest.FixtureRequest,
     claude_settings_path: Path,
-    write_hook_file: Callable[[Path, object], None],
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> str:
     case: BrokenHookCase = request.param
-    write_hook_file(claude_settings_path, case.document)
+    write_fake_hook_file(claude_settings_path, case.document)
     return f"fail Claude Code .claude/settings.json{case.failure}"
 
 
 @pytest.fixture
 def _write_claude_hooks(
-    claude_settings_path: Path, write_hook_file: Callable[[Path, object], None]
+    claude_settings_path: Path, write_fake_hook_file: Callable[[Path, object], None]
 ) -> None:
-    write_hook_file(claude_settings_path, make_claude_hooks())
+    write_fake_hook_file(claude_settings_path, make_claude_hooks())
 
 
 @pytest.fixture
 def plan_for_install(
-    *, git_repository: Path, user_home: Path, hook_setup_deps: HookSetupDeps
+    *, project_root: Path, fake_home: Path, hook_setup_deps: HookSetupDeps
 ) -> Callable[..., SettingsPlan | BlockedPlan]:
     def plan(
         *,
@@ -421,8 +529,8 @@ def plan_for_install(
         return plan_install(
             harness=harness,
             user_scope=user_scope,
-            directory=git_repository,
-            home=home or user_home,
+            directory=project_root,
+            home=home or fake_home,
             deps=hook_setup_deps,
         )
 
@@ -431,7 +539,7 @@ def plan_for_install(
 
 @pytest.fixture
 def plan_for_uninstall(
-    *, git_repository: Path, user_home: Path, hook_setup_deps: HookSetupDeps
+    *, project_root: Path, fake_home: Path, hook_setup_deps: HookSetupDeps
 ) -> Callable[..., SettingsPlan | BlockedPlan]:
     def plan(
         *,
@@ -442,8 +550,8 @@ def plan_for_uninstall(
         return plan_uninstall(
             harness=harness,
             user_scope=user_scope,
-            directory=git_repository,
-            home=home or user_home,
+            directory=project_root,
+            home=home or fake_home,
             deps=hook_setup_deps,
         )
 
@@ -465,13 +573,13 @@ def settings_path(
     *,
     harness_setup: HarnessSetup,
     user_scope: bool,
-    git_repository: Path,
-    user_home: Path,
+    project_root: Path,
+    fake_home: Path,
 ) -> Path:
     case = INSTALL_CASES[harness_setup.slug]
     if user_scope:
-        return user_home / case.user_path
-    return git_repository / case.project_path
+        return fake_home / case.user_path
+    return project_root / case.project_path
 
 
 @pytest.fixture(params=["missing", "blank", "empty object", "populated", "installed"])
@@ -480,25 +588,25 @@ def file_state(
     request: pytest.FixtureRequest,
     harness_setup: HarnessSetup,
     settings_path: Path,
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> FileState:
     state = make_file_state(case=INSTALL_CASES[harness_setup.slug], state=request.param)
     if state.before is not None:
-        settings_path.parent.mkdir(parents=True)
-        settings_path.write_bytes(state.before.encode())
+        write_fake_hook_file(settings_path, state.before)
     return state
 
 
-@pytest.fixture(params=["", "﻿"], ids=["utf8", "utf8-bom"])
+@pytest.fixture(params=["", "\ufeff"], ids=["utf8", "utf8-bom"])
 def populated_text(
     *,
     request: pytest.FixtureRequest,
     harness_setup: HarnessSetup,
     settings_path: Path,
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> str:
     case = INSTALL_CASES[harness_setup.slug]
     text = f"{request.param}{render(case.populated, indent=4)}"
-    settings_path.parent.mkdir(parents=True)
-    settings_path.write_bytes(text.encode())
+    write_fake_hook_file(settings_path, text)
     return text
 
 
@@ -513,10 +621,12 @@ def populated_text(
     ids=["syntax", "not an object", "hooks list", "event object", "comment"],
 )
 def _write_broken_settings(
-    request: pytest.FixtureRequest, claude_settings_path: Path
+    *,
+    request: pytest.FixtureRequest,
+    claude_settings_path: Path,
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> None:
-    claude_settings_path.parent.mkdir(parents=True)
-    claude_settings_path.write_bytes(request.param.encode())
+    write_fake_hook_file(claude_settings_path, request.param)
 
 
 @pytest.fixture(params=["{not json", None], ids=["syntax", "directory"])
@@ -524,29 +634,36 @@ def _write_broken_local_settings(
     *,
     request: pytest.FixtureRequest,
     claude_local_settings_path: Path,
-    write_hook_file: Callable[[Path, object], None],
+    fake_hook_reader: FakeHookSettingsReader,
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> None:
     if request.param is None:
-        claude_local_settings_path.mkdir(parents=True)
+        fake_hook_reader.files[claude_local_settings_path] = IsADirectoryError(
+            "is a directory"
+        )
     else:
-        write_hook_file(claude_local_settings_path, request.param)
+        write_fake_hook_file(claude_local_settings_path, request.param)
 
 
 @pytest.fixture(params=[b"", b"\xef\xbb\xbf \r\n"], ids=["empty", "bom-whitespace"])
 def _write_blank_local_settings(
-    request: pytest.FixtureRequest, claude_local_settings_path: Path
+    *,
+    request: pytest.FixtureRequest,
+    claude_local_settings_path: Path,
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> None:
-    claude_local_settings_path.parent.mkdir(parents=True)
-    claude_local_settings_path.write_bytes(request.param)
+    write_fake_hook_file(claude_local_settings_path, request.param)
 
 
 @pytest.fixture(params=list(REMOVAL_CASES.values()), ids=list(REMOVAL_CASES))
 def removal_case(
-    request: pytest.FixtureRequest, claude_settings_path: Path
+    *,
+    request: pytest.FixtureRequest,
+    claude_settings_path: Path,
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> RemovalCase:
     case: RemovalCase = request.param
-    claude_settings_path.parent.mkdir(parents=True)
-    claude_settings_path.write_bytes(render(case.before).encode())
+    write_fake_hook_file(claude_settings_path, render(case.before))
     return case
 
 
@@ -554,13 +671,13 @@ def removal_case(
 def other_scope(
     *,
     request: pytest.FixtureRequest,
-    git_repository: Path,
-    user_home: Path,
-    write_hook_file: Callable[[Path, object], None],
+    project_root: Path,
+    fake_home: Path,
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> OtherScope:
     user_holds_hooks: bool = request.param
-    base = user_home if user_holds_hooks else git_repository
-    write_hook_file(base / ".claude" / "settings.json", make_claude_hooks())
+    base = fake_home if user_holds_hooks else project_root
+    write_fake_hook_file(base / ".claude" / "settings.json", make_claude_hooks())
     shown = "~/.claude/settings.json" if user_holds_hooks else ".claude/settings.json"
     return OtherScope(changed_user_scope=not user_holds_hooks, shown=shown)
 
@@ -571,52 +688,28 @@ def other_scope(
 def unscannable_edit(
     *,
     request: pytest.FixtureRequest,
-    tmp_path: Path,
-    lint_sandbox: Path,
-    bare_except_source: str,
+    project_root: Path,
+    fake_projects: FakeProjectStore,
+    make_config: Callable[..., ResolvedConfig],
 ) -> Path:
     if request.param == "nested-repository":
-        (lint_sandbox / "nested").mkdir()
-        run_git(lint_sandbox / "nested", "init", "--quiet")
-        target = lint_sandbox / "nested" / "target.py"
+        nested = project_root / "nested"
+        fake_projects.locations[nested] = ProjectLocation(
+            root=nested, config_file=None, git_root=nested
+        )
+        target = nested / "target.py"
     elif request.param == "outside-workspace":
-        target = tmp_path / "outside.py"
+        target = project_root.parent / "outside.py"
     elif request.param == "excluded":
-        target = lint_sandbox / "invalid" / "target.py"
+        fake_projects.configs[project_root] = make_config(
+            values=ProjectConfig(scan=ScanSettings(exclude=["invalid/**"]))
+        )
+        target = project_root / "invalid" / "target.py"
     else:
-        (lint_sandbox / ".rulepack.toml").unlink()
-        target = lint_sandbox / "target.py"
-    target.write_text(bare_except_source, encoding="utf-8")
+        fake_projects.configs.clear()
+        target = project_root / "target.py"
+    fake_projects.files[target] = "try:\n    pass\nexcept:\n    pass\n"
     return target
-
-
-@pytest.fixture
-def _add_violating_subproject(lint_sandbox: Path, bare_except_source: str) -> None:
-    subproject = lint_sandbox / "sub"
-    (subproject / "lint" / "rules").mkdir(parents=True)
-    (subproject / ".rulepack.toml").write_text("", encoding="utf-8")
-    shutil.copy(
-        lint_sandbox / "lint" / "rules" / "sample-error.yml",
-        subproject / "lint" / "rules",
-    )
-    for folder in (lint_sandbox, subproject):
-        (folder / "app.py").write_text(bare_except_source, encoding="utf-8")
-
-
-@pytest.fixture
-def javascript_rule(lint_sandbox: Path) -> Path:
-    return lint_sandbox / "lint" / "rules" / "no_console_log.yml"
-
-
-@pytest.fixture
-def _write_javascript_violation(lint_sandbox: Path, javascript_rule: Path) -> None:
-    javascript_rule.write_text(
-        "id: no-console-log\nlanguage: javascript\nseverity: error\n"
-        "message: No console.log\nrule:\n  pattern: console.log($A)\n",
-        encoding="utf-8",
-    )
-    (lint_sandbox / "app.js").write_text("console.log(1)\n", encoding="utf-8")
-    (lint_sandbox / "main.py").write_text("value = 1\n", encoding="utf-8")
 
 
 @pytest.fixture
@@ -630,11 +723,16 @@ def severity_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
 @pytest.fixture
 def make_runner(hook_event_deps: HookEventDeps) -> Callable[..., HookRunner]:
 
-    def make(*, event: HookEvent, min_severity: Severity | None = None) -> HookRunner:
+    def make(
+        *,
+        event: HookEvent,
+        min_severity: Severity | None = None,
+        deps: HookEventDeps | None = None,
+    ) -> HookRunner:
         return HookRunner(
             event=event,
             started=math.inf,
-            deps=hook_event_deps,
+            deps=deps or hook_event_deps,
             min_severity=min_severity,
         )
 
@@ -643,7 +741,7 @@ def make_runner(hook_event_deps: HookEventDeps) -> Callable[..., HookRunner]:
 
 @pytest.fixture
 def two_project_scans(
-    *, tmp_path: Path, finding_factory: type[FindingFactory]
+    *, project_root: Path, finding_factory: type[FindingFactory]
 ) -> list[TrackedScan]:
     return [
         TrackedScan(
@@ -653,7 +751,7 @@ def two_project_scans(
                 for line in range(1, 41)
             ]),
             scope=SessionScope(
-                session="s", root=tmp_path / name, scanned_files={"a.py"}
+                session="s", root=project_root / name, scanned_files={"a.py"}
             ),
         )
         for name in ("api", "web")

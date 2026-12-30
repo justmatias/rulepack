@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from rulepack.core.shared import normalize_file_key
 from tests.helpers.integration import PROJECT_STORE
 
 
@@ -35,3 +36,35 @@ def test_filter_returns_each_file_once_when_paths_repeat_or_are_not_files(
     ])
 
     assert kept == [file.resolve()]
+
+
+def test_filter_returns_relative_keys_when_the_project_root_is_a_symlink(
+    tmp_path: Path,
+) -> None:
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / ".rulepack.toml").write_text("", encoding="utf-8")
+    (project / "untracked.py").write_text("x = 1\n", encoding="utf-8")
+    symlinked = tmp_path / "symlinked"
+    try:
+        symlinked.symlink_to(project, target_is_directory=True)
+    except OSError as error:
+        pytest.skip(f"Cannot create symlinks: {error}")
+
+    config = PROJECT_STORE.resolve_config(start=symlinked)
+    through_link = symlinked / "untracked.py"
+    assert normalize_file_key(through_link, root=config.root) != "untracked.py"
+
+    [resolved] = PROJECT_STORE.filter_existing_files([through_link])
+
+    assert normalize_file_key(resolved, root=config.root) == "untracked.py"
+
+
+def test_read_source_lines_returns_lines_or_empty_when_file_exists_or_is_missing(
+    tmp_path: Path,
+) -> None:
+    existing = tmp_path / "sample.py"
+    existing.write_text("first\nsecond\n", encoding="utf-8")
+
+    assert PROJECT_STORE.read_source_lines(existing) == ["first", "second"]
+    assert PROJECT_STORE.read_source_lines(tmp_path / "missing.py") == []

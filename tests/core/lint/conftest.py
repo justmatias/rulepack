@@ -10,8 +10,9 @@ from rulepack.adapters.engine.fake import (
     FakePreparedScanner,
     FakeRuleEngine,
 )
+from rulepack.adapters.storage.fake import FakeProjectStore
 from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
-from rulepack.core.lint import run_lint_scan, select_scan
+from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import (
     ChangedLines,
     ChangedSelection,
@@ -22,12 +23,9 @@ from rulepack.core.models.lint import (
     FullScan,
     JsonScanResult,
     ScanSelection,
-    find_diff_base,
-    list_findings,
 )
-from rulepack.core.ports import LintDeps, RuleEngine, WorkspaceVcs
+from rulepack.core.ports import RuleEngine, WorkspaceVcs
 from tests.conftest import FindingFactory
-from tests.helpers.integration import PROJECT_STORE, run_git
 
 from .helpers import BuildJsonEngine
 
@@ -55,16 +53,15 @@ def build_json_engine(
 
 
 @pytest.fixture
-def findings_run(lint_sandbox: Path) -> FindingsLintRun:
-    return FindingsLintRun(config=PROJECT_STORE.resolve_config(start=lint_sandbox))
+def findings_run(make_config: Callable[..., ResolvedConfig]) -> FindingsLintRun:
+    return FindingsLintRun(config=make_config())
 
 
 @pytest.fixture
 def file_on_another_drive(
-    *, tmp_path: Path, bare_except_source: str, monkeypatch: pytest.MonkeyPatch
+    *, project_root: Path, monkeypatch: pytest.MonkeyPatch
 ) -> Path:
-    target = (tmp_path / "other drive.py").resolve()
-    target.write_text(bare_except_source, encoding="utf-8")
+    target = project_root.parent / "other drive.py"
     relative_to = Path.relative_to
 
     def refuse_target(path: Path, other: Path, **options: bool) -> Path:
@@ -77,25 +74,26 @@ def file_on_another_drive(
 
 
 @pytest.fixture
-def nested_project(git_repository: Path) -> Path:
-    project = git_repository / "project"
-    project.mkdir()
-    (project / ".rulepack.toml").write_text("", encoding="utf-8")
-    (project / "kept.py").write_text("x = 1\n", encoding="utf-8")
-    return project
+def nested_project(project_root: Path) -> Path:
+    return project_root / "project"
 
 
 @pytest.fixture
-def _change_nested_project(nested_project: Path) -> None:
-    (nested_project / "untracked.py").write_text("x = 1\n", encoding="utf-8")
-    (nested_project / "notes.txt").write_text("notes\n", encoding="utf-8")
-    (nested_project.parent / "outside.py").write_text("x = 1\n", encoding="utf-8")
-
-
-@pytest.fixture
-def _exclude_nested_project(nested_project: Path) -> None:
-    (nested_project / ".rulepack.toml").write_text(
-        '[scan]\nexclude = ["**"]\n', encoding="utf-8"
+def nested_projects(
+    *,
+    project_root: Path,
+    nested_project: Path,
+    make_config: Callable[..., ResolvedConfig],
+) -> FakeProjectStore:
+    config = make_config(root=nested_project, git_root=project_root)
+    return FakeProjectStore(
+        configs={nested_project: config},
+        files={
+            nested_project / "kept.py": "x = 1\n",
+            nested_project / "untracked.py": "x = 1\n",
+            nested_project / "notes.txt": "notes\n",
+            project_root / "outside.py": "x = 1\n",
+        },
     )
 
 
@@ -108,11 +106,6 @@ def nested_changed_vcs(nested_project: Path) -> WorkspaceVcs:
         ),
         changed_lines=ChangedLines(),
     )
-
-
-@pytest.fixture
-def empty_vcs() -> WorkspaceVcs:
-    return FakeWorkspaceVcs(changes=EmptySelection(), changed_lines=ChangedLines())
 
 
 @pytest.fixture(
@@ -140,52 +133,3 @@ def scan_selection_case(
         files = [nested_project / name for name in arguments["files"]]
         arguments = {**arguments, "files": files}
     return arguments, kind, expected
-
-
-@pytest.fixture
-def project_without_git(tmp_path: Path) -> Path:
-    project = tmp_path / "plain"
-    project.mkdir()
-    (project / ".rulepack.toml").write_text("", encoding="utf-8")
-    (project / "a.py").write_text("x = 1\n", encoding="utf-8")
-    return project
-
-
-@pytest.fixture
-def linked_project(nested_project: Path, tmp_path: Path) -> Path:
-    link = tmp_path / "link"
-    try:
-        link.symlink_to(nested_project, target_is_directory=True)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
-    return link
-
-
-@pytest.fixture
-def unborn_file(lint_sandbox: Path) -> Path:
-    run_git(lint_sandbox, "update-ref", "-d", "HEAD")
-    target = lint_sandbox / "target.py"
-    target.write_text("x = 1\n", encoding="utf-8")
-    run_git(lint_sandbox, "add", target.name)
-    return target
-
-
-@pytest.fixture
-def find_changed_line_locations(
-    lint_sandbox: Path, lint_deps: LintDeps
-) -> Callable[[], list[tuple[str, int]]]:
-
-    def find() -> list[tuple[str, int]]:
-        config = PROJECT_STORE.resolve_config(start=lint_sandbox)
-        selection = select_scan(
-            config=config, vcs=lint_deps.vcs, projects=PROJECT_STORE, changed=True
-        )
-        run = FindingsLintRun(
-            config=config,
-            selection=selection,
-            changed_lines_base=find_diff_base(selection),
-        )
-        step = run_lint_scan(run=run, deps=lint_deps).step
-        return [(finding.file, finding.line) for finding in list_findings(step)]
-
-    return find

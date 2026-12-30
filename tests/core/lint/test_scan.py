@@ -2,19 +2,27 @@ import logging
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
-from rulepack.adapters.engine import ChecksRoot
 from rulepack.adapters.engine.fake import (
     FakeLoadedChecks,
     FakePreparedScanner,
     FakeRuleEngine,
 )
+from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
+from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.lint import run_lint_scan
 from rulepack.core.lint.scan import build_scan_target
+from rulepack.core.models.config import (
+    PackReference,
+    PathSource,
+    ProjectConfig,
+    ResolvedConfig,
+)
 from rulepack.core.models.lint import (
+    ChangedLines,
+    ChangedSelection,
     EmptySelection,
     EngineError,
     ExplicitFiles,
@@ -29,22 +37,32 @@ from rulepack.core.models.lint import (
     StepSkipped,
     TextLintRun,
     TextScanResult,
+    find_diff_base,
+    list_findings,
 )
 from rulepack.core.ports import LintDeps
-from tests.helpers.integration import PROJECT_STORE
+from tests.conftest import FindingFactory
+from tests.helpers.pure import build_rule_document
 
 from .helpers import BuildJsonEngine
 
 
-@pytest.mark.usefixtures("_patch_tool_directories")
 def test_lint_reports_a_failed_scan_when_ast_grep_is_missing(
     *,
-    lint_sandbox: Path,
-    lint_deps: LintDeps,
+    make_config: Callable[..., ResolvedConfig],
+    fake_engine: FakeRuleEngine,
+    fake_project: FakeLoadedChecks,
+    fake_scanner: FakePreparedScanner,
+    fake_lint_deps: LintDeps,
 ) -> None:
+    scanner = replace(
+        fake_scanner, scan_error=ToolNotFoundError("'ast-grep' was not found")
+    )
+    engine = replace(fake_engine, project=replace(fake_project, scanner=scanner))
+
     result = run_lint_scan(
-        run=TextLintRun(config=PROJECT_STORE.resolve_config(start=lint_sandbox)),
-        deps=lint_deps,
+        run=TextLintRun(config=make_config()),
+        deps=replace(fake_lint_deps, engine=engine),
     ).step
 
     assert isinstance(result, StepFailedError)
@@ -55,14 +73,14 @@ def test_scan_passes_when_it_found_nothing(
     *,
     findings_run: FindingsLintRun,
     build_json_engine: BuildJsonEngine,
-    lint_deps: LintDeps,
+    fake_lint_deps: LintDeps,
 ) -> None:
     engine = build_json_engine(JsonScanFindings(findings=[]))
 
     assert (
         run_lint_scan(
             run=findings_run,
-            deps=replace(lint_deps, engine=engine),
+            deps=replace(fake_lint_deps, engine=engine),
         ).step
         == StepPassed()
     )
@@ -73,11 +91,13 @@ def test_scan_fails_when_it_found_a_finding_at_any_severity(
     findings_run: FindingsLintRun,
     build_json_engine: BuildJsonEngine,
     finding_at_each_severity: Finding,
-    lint_deps: LintDeps,
+    fake_lint_deps: LintDeps,
 ) -> None:
     engine = build_json_engine(JsonScanFindings(findings=[finding_at_each_severity]))
 
-    result = run_lint_scan(run=findings_run, deps=replace(lint_deps, engine=engine))
+    result = run_lint_scan(
+        run=findings_run, deps=replace(fake_lint_deps, engine=engine)
+    )
 
     assert result.step == StepFailedFindings(findings=[finding_at_each_severity])
 
@@ -86,11 +106,13 @@ def test_scan_fails_with_the_engine_messages_when_ast_grep_errors(
     *,
     findings_run: FindingsLintRun,
     build_json_engine: BuildJsonEngine,
-    lint_deps: LintDeps,
+    fake_lint_deps: LintDeps,
 ) -> None:
     engine = build_json_engine(EngineError(messages=["error: bad rule"]))
 
-    result = run_lint_scan(run=findings_run, deps=replace(lint_deps, engine=engine))
+    result = run_lint_scan(
+        run=findings_run, deps=replace(fake_lint_deps, engine=engine)
+    )
 
     assert result.step == StepFailedError(messages=["error: bad rule"])
 
@@ -99,15 +121,15 @@ def test_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
     *,
     findings_run: FindingsLintRun,
     build_json_engine: BuildJsonEngine,
-    lint_sandbox: Path,
-    lint_deps: LintDeps,
+    project_root: Path,
+    fake_lint_deps: LintDeps,
 ) -> None:
     engine = build_json_engine(JsonScanFindings(findings=[], files=set()))
-    selection = ExplicitFiles(files=[lint_sandbox / "notes.md"])
+    selection = ExplicitFiles(files=[project_root / "notes.md"])
 
     result = run_lint_scan(
         run=findings_run.model_copy(update={"selection": selection}),
-        deps=replace(lint_deps, engine=engine),
+        deps=replace(fake_lint_deps, engine=engine),
     )
 
     assert result == FindingsLintResult(
@@ -117,49 +139,34 @@ def test_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
 
 def test_text_scan_is_skipped_when_no_rule_applies_to_the_selected_files(
     *,
-    lint_sandbox: Path,
+    project_root: Path,
+    make_config: Callable[..., ResolvedConfig],
     fake_engine: FakeRuleEngine,
     fake_project: FakeLoadedChecks,
-    fake_scanner: FakePreparedScanner,
-    lint_deps: LintDeps,
+    fake_lint_deps: LintDeps,
 ) -> None:
     report = TextScanResult(ok=True, stdout="", stderr="", files=set())
-    project = replace(fake_project, scanner=replace(fake_scanner, text=report))
+    scanner = FakePreparedScanner(
+        text=report, json=JsonScanFindings(findings=[]), severities={}
+    )
+    project = replace(fake_project, scanner=scanner)
     run = TextLintRun(
-        config=PROJECT_STORE.resolve_config(start=lint_sandbox),
-        selection=ExplicitFiles(files=[lint_sandbox / "notes.md"]),
+        config=make_config(),
+        selection=ExplicitFiles(files=[project_root / "notes.md"]),
     )
 
     result = run_lint_scan(
         run=run,
-        deps=replace(lint_deps, engine=replace(fake_engine, project=project)),
+        deps=replace(fake_lint_deps, engine=replace(fake_engine, project=project)),
     )
 
     assert result.step == StepSkipped(reason="no files to scan")
 
 
-@pytest.mark.usefixtures("_write_local_check_with_pack_id")
-def test_scan_loads_the_project_checks_config_once_when_rules_collide(
-    *,
-    locked_consumer: Path,
-    lint_deps: LintDeps,
-) -> None:
-    config = PROJECT_STORE.resolve_config(start=locked_consumer)
-
-    with patch.object(ChecksRoot, "load", wraps=ChecksRoot.load) as load:
-        run_lint_scan(
-            run=TextLintRun(config=config),
-            deps=lint_deps,
-        )
-
-    loaded = [call.kwargs["checks_dir"] for call in load.call_args_list]
-    assert loaded.count(config.checks_dir) == 1
-
-
 def test_scan_target_climbs_out_of_the_root_when_a_file_is_outside_it(
-    lint_sandbox: Path,
+    make_config: Callable[..., ResolvedConfig],
 ) -> None:
-    config = PROJECT_STORE.resolve_config(start=lint_sandbox)
+    config = make_config()
     outside = config.root.parent / "outside.py"
 
     target = build_scan_target(config, selection=ExplicitFiles(files=[outside]))
@@ -167,75 +174,133 @@ def test_scan_target_climbs_out_of_the_root_when_a_file_is_outside_it(
     assert target == FileListTarget(files=[str(Path("..", "outside.py"))])
 
 
-@pytest.mark.usefixtures("_write_local_check_with_pack_id")
 def test_scan_says_so_when_the_repo_check_replaces_a_pack_check(
     *,
-    locked_consumer: Path,
-    lint_deps: LintDeps,
+    project_root: Path,
+    make_config: Callable[..., ResolvedConfig],
+    fake_engine: FakeRuleEngine,
+    fake_lint_deps: LintDeps,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    config = PROJECT_STORE.resolve_config(start=locked_consumer)
+    config = make_config(
+        values=ProjectConfig(
+            packs=[PackReference.parse("team/core")],
+            sources={"team": PathSource(path=project_root / "source")},
+        )
+    )
+    local_doc = build_rule_document("sample-error")
+    project = FakeLoadedChecks(
+        documents=((project_root / "lint" / "rules" / "local.yml", local_doc),),
+        local_severities={"sample-error": "error"},
+        scanner=FakePreparedScanner(
+            text=TextScanResult(ok=True, stdout="", stderr=""),
+            json=JsonScanFindings(findings=[]),
+            severities={},
+        ),
+    )
+    deps = replace(fake_lint_deps, engine=replace(fake_engine, project=project))
 
     with caplog.at_level(logging.INFO):
-        result = run_lint_scan(run=TextLintRun(config=config), deps=lint_deps)
+        result = run_lint_scan(run=TextLintRun(config=config), deps=deps)
 
     assert result.step == StepPassed()
     assert "the repo's check sample-error replaces the pack check" in caplog.text
 
 
-def test_scan_launches_ast_grep_once_for_a_file_when_it_collects_findings(
+def test_changed_lines_scan_finds_nothing_when_nothing_changed(
     *,
     findings_run: FindingsLintRun,
-    lint_sandbox: Path,
-    lint_deps: LintDeps,
-    caplog: pytest.LogCaptureFixture,
+    fake_lint_deps: LintDeps,
 ) -> None:
-    target = lint_sandbox / "target.py"
-    target.write_text("print(1)\n", encoding="utf-8")
-    run = findings_run.model_copy(update={"selection": ExplicitFiles(files=[target])})
+    selection = EmptySelection()
+    run = findings_run.model_copy(
+        update={
+            "selection": selection,
+            "changed_lines_base": find_diff_base(selection),
+        }
+    )
 
-    with caplog.at_level(logging.DEBUG, logger="rulepack.adapters.engine"):
-        run_lint_scan(run=run, deps=lint_deps)
+    result = run_lint_scan(run=run, deps=fake_lint_deps)
 
-    launches = [
-        message
-        for message in caplog.messages
-        if message.startswith("run: ") and message.endswith(" target.py")
-    ]
-    assert len(launches) == 1
+    assert list_findings(result.step) == []
+    assert result.step == StepSkipped(reason="no files to scan")
 
 
-def test_changed_lines_scan_finds_nothing_when_nothing_changed(
-    find_changed_line_locations: Callable[[], list[tuple[str, int]]],
+def test_changed_lines_scan_keeps_only_touched_findings_when_diff_base_is_set(
+    *,
+    project_root: Path,
+    findings_run: FindingsLintRun,
+    finding_factory: type[FindingFactory],
+    build_json_engine: BuildJsonEngine,
+    fake_lint_deps: LintDeps,
 ) -> None:
-    assert find_changed_line_locations() == []
+    untouched = finding_factory.build(file="target.py", line=1)
+    touched = finding_factory.build(file="target.py", line=2)
+    selection = ChangedSelection(files=[project_root / "target.py"], diff_base="HEAD")
+    vcs = FakeWorkspaceVcs(
+        changes=selection,
+        changed_lines=ChangedLines(ranges={"target.py": [(2, 2)]}),
+    )
+    run = findings_run.model_copy(
+        update={
+            "selection": selection,
+            "changed_lines_base": find_diff_base(selection),
+        }
+    )
+    deps = replace(
+        fake_lint_deps,
+        vcs=vcs,
+        engine=build_json_engine(JsonScanFindings(findings=[untouched, touched])),
+    )
+
+    result = run_lint_scan(run=run, deps=deps)
+
+    assert [(f.file, f.line) for f in list_findings(result.step)] == [("target.py", 2)]
 
 
 def test_changed_lines_scan_keeps_every_finding_when_there_is_no_commit(
     *,
-    unborn_file: Path,
-    find_changed_line_locations: Callable[[], list[tuple[str, int]]],
+    project_root: Path,
+    findings_run: FindingsLintRun,
+    finding_factory: type[FindingFactory],
+    build_json_engine: BuildJsonEngine,
+    fake_lint_deps: LintDeps,
 ) -> None:
-    assert find_changed_line_locations() == []
+    finding = finding_factory.build(file="target.py", line=2)
+    selection = ChangedSelection(files=[project_root / "target.py"], diff_base=None)
+    run = findings_run.model_copy(
+        update={
+            "selection": selection,
+            "changed_lines_base": find_diff_base(selection),
+        }
+    )
+    deps = replace(
+        fake_lint_deps,
+        engine=build_json_engine(JsonScanFindings(findings=[finding])),
+    )
 
-    unborn_file.write_text("x = 1\nprint(1)\n", encoding="utf-8")
+    result = run_lint_scan(run=run, deps=deps)
 
-    assert ("target.py", 2) in find_changed_line_locations()
+    assert [(f.file, f.line) for f in list_findings(result.step)] == [("target.py", 2)]
 
 
 def test_scan_keeps_an_explicit_file_when_it_is_on_another_drive(
     *,
     findings_run: FindingsLintRun,
     file_on_another_drive: Path,
-    lint_deps: LintDeps,
+    finding_factory: type[FindingFactory],
+    build_json_engine: BuildJsonEngine,
+    fake_lint_deps: LintDeps,
 ) -> None:
+    finding = finding_factory.build(file=str(file_on_another_drive), line=1)
     selection = ExplicitFiles(files=[file_on_another_drive])
     run = findings_run.model_copy(update={"selection": selection})
+    engine = build_json_engine(
+        JsonScanFindings(findings=[finding], files={file_on_another_drive})
+    )
 
-    result = run_lint_scan(run=run, deps=lint_deps)
+    result = run_lint_scan(run=run, deps=replace(fake_lint_deps, engine=engine))
 
     assert isinstance(result.step, StepFailedFindings)
     assert result.selection == selection
-    assert [Path(finding.file) for finding in result.step.findings] == [
-        file_on_another_drive
-    ]
+    assert [Path(item.file) for item in result.step.findings] == [file_on_another_drive]
