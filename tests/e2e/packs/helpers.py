@@ -1,6 +1,7 @@
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from unittest.mock import MagicMock
 
 from pydantic import BaseModel
 
@@ -45,6 +46,15 @@ class PackProject(CliProject):
             for name, ref in refs.items()
         )
         self.append_text(".rulepack.toml", additions)
+
+
+def assert_lock_read_once(lock_file: Path, read_text_spy: MagicMock) -> None:
+    lock_reads = [
+        call.args[0]
+        for call in read_text_spy.call_args_list
+        if call.args[0] == lock_file
+    ]
+    assert lock_reads == [lock_file]
 
 
 @dataclass(frozen=True)

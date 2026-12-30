@@ -39,9 +39,12 @@ def test_read_refs_keeps_the_other_clone_when_a_parallel_run_finished_first(
 def test_read_refs_leaves_nothing_behind_when_the_rename_fails(
     *, source_url: str, cache_directory: Path, source_vcs: SourceVcs
 ) -> None:
+    assert not cache_directory.exists()
+
     with pytest.raises(PermissionError, match="rename denied"):
         source_vcs.read_refs(source_url)
 
+    assert cache_directory.is_dir()
     assert not list(cache_directory.glob("*/*"))
 
 
@@ -58,7 +61,7 @@ def test_read_refs_clones_when_the_repository_path_starts_with_a_dash(
     assert read_head_commit(clone) == read_head_commit(source)
 
 
-def test_fetch_commit_resolves_the_name_when_it_starts_with_a_dash(
+def test_fetch_commit_rejects_a_ref_name_when_it_starts_with_a_dash(
     fresh_repository: Path, source_vcs: SourceVcs
 ) -> None:
     run_git(fresh_repository, "update-ref", "refs/heads/--topic", "HEAD")
@@ -130,6 +133,7 @@ def test_read_refs_times_out_at_the_deadline_when_it_comes_before_the_git_timeou
         source_vcs.read_refs(source_url)
 
     assert timeouts[0] == pytest.approx(0.01)
+    assert not list(cache_directory.glob("*/*"))
 
 
 def test_read_refs_times_out_when_fetch_stalls(
@@ -296,7 +300,7 @@ def test_fetch_commit_hides_credentials_when_extraction_fails(
     assert "TOKEN" not in str(error_info.value)
 
 
-def test_read_refs_refreshes_the_source_once_when_the_vcs_is_reused(
+def test_read_refs_uses_the_cached_clone_when_the_vcs_is_reused(
     *, source_url: str, source_work: Path, source_vcs: SourceVcs
 ) -> None:
     before = source_vcs.read_refs(source_url)

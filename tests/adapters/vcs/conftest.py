@@ -27,6 +27,22 @@ from .helpers import StalledGitScripts
 
 
 @pytest.fixture
+def add_index_symlink() -> Callable[[Path, tuple[str, str]], None]:
+    def add(repository: Path, symlink: tuple[str, str]) -> None:
+        name, content = symlink
+        # Written to the index directly, so no OS symlink privilege is needed.
+        source = repository / name
+        source.write_text(content, encoding="utf-8")
+        blob = run_git(repository, "hash-object", "-w", name).strip()
+        source.unlink()
+        run_git(
+            repository, "update-index", "--add", "--cacheinfo", f"120000,{blob},{name}"
+        )
+
+    return add
+
+
+@pytest.fixture
 def workspace_vcs() -> WorkspaceVcs:
     return GitWorkspaceVcs()
 
@@ -34,16 +50,11 @@ def workspace_vcs() -> WorkspaceVcs:
 @pytest.fixture
 def escaping_symlink_commit(
     *,
+    add_index_symlink: Callable[[Path, tuple[str, str]], None],
     source_url: str,  # pylint: disable=unused-argument  # the source is published first
     source_work: Path,
 ) -> str:
-    target = source_work / "link-target"
-    target.write_bytes(b"../outside")
-    blob = run_git(source_work, "hash-object", "-w", target.name).strip()
-    target.unlink()
-    # Written to the index directly, so no OS symlink privilege is needed.
-    entry = f"120000,{blob},escape"
-    run_git(source_work, "update-index", "--add", "--cacheinfo", entry)
+    add_index_symlink(source_work, ("escape", "../outside"))
     run_git(source_work, "commit", "--quiet", "-m", "add an escaping symlink")
     run_git(source_work, "push", "--quiet", "origin", "main")
     return read_head_commit(source_work)
@@ -291,13 +302,13 @@ def list_after_type_change(
 
 
 @pytest.fixture
-def tracked_symlink(fresh_repository: Path) -> Path:
+def tracked_symlink(
+    fresh_repository: Path,
+    add_index_symlink: Callable[[Path, tuple[str, str]], None],
+) -> Path:
     run_git(fresh_repository, "config", "core.symlinks", "true")
     link = fresh_repository / "link.py"
-    link.write_text("other.py", encoding="utf-8")
-    blob = run_git(fresh_repository, "hash-object", "-w", link.name).strip()
-    entry = f"120000,{blob},{link.name}"
-    run_git(fresh_repository, "update-index", "--add", "--cacheinfo", entry)
+    add_index_symlink(fresh_repository, (link.name, "other.py"))
     run_git(fresh_repository, "commit", "--quiet", "-m", "track symlink")
     return link
 
@@ -320,13 +331,22 @@ def many_long_names(fresh_repository: Path) -> list[str]:
 
 
 @pytest.fixture
-def _shorten_git_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(load_settings(), "RULEPACK_GIT_TIMEOUT", 0.05)
+def shorten_git_timeout(monkeypatch: pytest.MonkeyPatch) -> Callable[[], None]:
+    def shorten() -> None:
+        monkeypatch.setattr(load_settings(), "RULEPACK_GIT_TIMEOUT", 0.05)
+
+    return shorten
+
+
+@pytest.fixture
+def _shorten_git_timeout(shorten_git_timeout: Callable[[], None]) -> None:
+    shorten_git_timeout()
 
 
 @pytest.fixture
 def install_stalled_git(
     monkeypatch: pytest.MonkeyPatch,
+    shorten_git_timeout: Callable[[], None],
 ) -> Callable[[], list[float]]:
     def install() -> list[float]:
         timeouts: list[float] = []
@@ -342,7 +362,7 @@ def install_stalled_git(
             return real_run(command, *args, check=check, **kwargs)
 
         monkeypatch.setattr(subprocess, "run", run_with_fake)
-        monkeypatch.setattr(load_settings(), "RULEPACK_GIT_TIMEOUT", 0.05)
+        shorten_git_timeout()
         return timeouts
 
     return install

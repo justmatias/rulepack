@@ -58,6 +58,7 @@ def test_init_changes_nothing_when_run_twice(
 
     completed = git_project.run("init", *init_arguments)
 
+    assert completed.returncode == 0, completed.stderr
     assert read_tree(git_project.root) == before
     assert "nothing to write" in completed.stderr
 
@@ -66,11 +67,15 @@ def test_init_writes_the_root_layout_when_run_below_a_nested_config(
     git_project: CliProject, run_rulepack: RunCommand
 ) -> None:
     nested_config = git_project.write_text("nested/.rulepack.toml", "packs = []\n")
+    before = read_tree(git_project.root)
+    assert before == {"nested/.rulepack.toml": "packs = []\n"}
 
     completed = run_rulepack("init", working_directory=nested_config.parent)
 
     assert completed.returncode == 0, completed.stderr
-    assert (git_project.root / ".rulepack.toml").is_file()
+    after = read_tree(git_project.root)
+    assert set(after) - set(before) == {".rulepack.toml"}
+    assert {path: after[path] for path in before} == before
 
 
 def test_init_uses_platform_line_endings_when_creating_config(
@@ -90,9 +95,12 @@ def test_init_leaves_layout_as_it_is_when_config_exists(
     git_project: CliProject,
 ) -> None:
     git_project.write_text(".rulepack.toml", "packs = []\n")
+    assert git_project.read_text(".rulepack.toml") == "packs = []\n"
+    assert not (git_project.root / "lint").exists()
 
     completed = git_project.run("init", "--local-checks")
 
+    assert completed.returncode == 0, completed.stderr
     assert git_project.read_text(".rulepack.toml") == "packs = []\n"
     assert not (git_project.root / "lint").exists()
     assert completed.stderr.splitlines() == [

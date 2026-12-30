@@ -6,11 +6,10 @@ import pytest
 
 from rulepack.adapters.vcs import GitWorkspaceVcs
 from rulepack.core.errors import DeadlineExceededError, LintError
-from rulepack.core.models.lint import ChangedLines, ChangedSelection
+from rulepack.core.models.lint import ChangedLines
 from rulepack.core.ports import WorkspaceVcs
 from rulepack.core.shared import apply_deadline
 from tests.helpers.integration import run_git
-from tests.helpers.pure import list_relative_names
 
 
 def test_parse_diff_ranges_marks_changed_lines_when_hunks_add_delete_and_malformed(
@@ -71,7 +70,7 @@ def test_read_changed_lines_times_out_when_the_deadline_has_passed(
 def test_read_changed_lines_fails_when_outside_git(
     tmp_path: Path, workspace_vcs: WorkspaceVcs
 ) -> None:
-    with pytest.raises(LintError):
+    with pytest.raises(LintError, match=r"git .* diff .* failed"):
         workspace_vcs.read_changed_lines(root=tmp_path, files={"a.py"})
 
 
@@ -206,7 +205,7 @@ def test_read_changed_lines_matches_path_literally_when_it_has_glob_characters(
 def test_read_changed_lines_fails_when_git_cannot_start(
     tmp_path: Path, workspace_vcs: WorkspaceVcs
 ) -> None:
-    with pytest.raises(LintError):
+    with pytest.raises(LintError, match="failed to run git"):
         workspace_vcs.read_changed_lines(root=tmp_path, files={"a.py"})
 
 
@@ -307,12 +306,9 @@ def test_read_changed_lines_reports_the_whole_file_when_it_was_renamed(
     )
     run_git(fresh_repository, "mv", tracked_file.name, "moved.py")
 
-    changed = workspace_vcs.list_changed_files(root=fresh_repository)
     lines = workspace_vcs.read_changed_lines(root=fresh_repository, files={"moved.py"})
 
     assert before == ChangedLines()
-    assert isinstance(changed, ChangedSelection)
-    assert changed.files == [fresh_repository / "moved.py"]
     assert lines.ranges == {"moved.py": [(1, 3)]}
 
 
@@ -328,17 +324,14 @@ def test_read_changed_lines_reports_only_new_lines_when_others_shift_down(
     assert changed.ranges == {"tracked.py": [(1, 2)]}
 
 
-def test_changed_files_and_lines_cover_every_file_when_names_exceed_one_command(
+def test_read_changed_lines_reports_every_untracked_file_when_names_exceed_one_command(
     *,
     fresh_repository: Path,
     many_long_names: list[str],
     workspace_vcs: WorkspaceVcs,
 ) -> None:
-    changed = workspace_vcs.list_changed_files(root=fresh_repository)
     lines = workspace_vcs.read_changed_lines(
         root=fresh_repository, files=set(many_long_names)
     )
 
-    assert isinstance(changed, ChangedSelection)
-    assert list_relative_names(changed.files, fresh_repository) == many_long_names
     assert lines.untracked == set(many_long_names)

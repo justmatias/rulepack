@@ -132,7 +132,13 @@ def test_config_fails_when_a_pack_table_names_more_than_one_pack(
         PROJECT_STORE.resolve_config(start=git_repository)
 
 
-@pytest.mark.parametrize("pack", ["python-core", "/python-core"])
+@pytest.mark.parametrize(
+    "pack",
+    [
+        pytest.param("python-core", id="no-source"),
+        pytest.param("/python-core", id="no-name"),
+    ],
+)
 def test_config_fails_when_a_pack_name_has_no_source(
     *, git_repository: Path, write_config: Callable[..., Path], pack: str
 ) -> None:
@@ -173,3 +179,36 @@ def test_config_fails_when_the_file_is_not_valid_toml(
 
     with pytest.raises(ConfigError, match="invalid TOML"):
         PROJECT_STORE.resolve_config(start=git_repository)
+
+
+def test_config_fails_when_the_file_is_not_utf8(git_repository: Path) -> None:
+    config_file = git_repository / ".rulepack.toml"
+    invalid = b"\xff"
+    config_file.write_bytes(invalid)
+
+    with pytest.raises(ConfigError) as error:
+        PROJECT_STORE.resolve_config(start=git_repository)
+
+    assert str(error.value) == f"{config_file}: expected UTF-8 encoded TOML"
+    assert config_file.read_bytes() == invalid
+
+
+def test_config_fails_when_a_field_has_the_wrong_type(
+    git_repository: Path, write_config: Callable[..., Path]
+) -> None:
+    config_file = write_config("packs = 1\n")
+
+    with pytest.raises(ConfigError) as error:
+        PROJECT_STORE.resolve_config(start=git_repository)
+
+    assert str(error.value) == f"{config_file}: packs: Input should be a valid list"
+
+
+def test_config_reads_non_ascii_text_when_the_file_is_utf8(
+    git_repository: Path, write_config: Callable[..., Path]
+) -> None:
+    write_config('[scan]\nexclude = ["café/**"]\n')
+
+    assert PROJECT_STORE.resolve_config(start=git_repository).values.scan.exclude == [
+        "café/**"
+    ]

@@ -3,10 +3,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from tests.e2e.helpers import CliProject
+from tests.e2e.helpers import CliProject, assert_operational_error
 from tests.helpers.integration import PROJECT_STORE
 
-from .helpers import PackProject, PackSource
+from .helpers import PackProject, PackSource, assert_lock_read_once
 
 
 def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
@@ -41,7 +41,7 @@ def test_lock_cleans_staging_when_clone_fails(
 
     completed = pack_consumer_project.run("packs", "lock")
 
-    assert completed.returncode == 2
+    assert_operational_error(completed, f"failed for {missing}")
     assert not list(cache_directory.glob("*/clone-*"))
 
 
@@ -55,23 +55,6 @@ def test_lock_records_no_source_when_the_only_source_is_a_path(
 
 
 @pytest.mark.usefixtures("_install_read_text_spy")
-def test_reads_lock_once_when_previewing_pack_changes(
-    pack_consumer_project: PackProject, read_text_spy: MagicMock
-) -> None:
-    lock_file = pack_consumer_project.write_text("rulepack.lock", "[sources]\n")
-
-    completed = pack_consumer_project.run("packs", "upgrade", "--dry-run")
-
-    assert completed.returncode == 0, completed.stderr
-    lock_reads = [
-        call.args[0]
-        for call in read_text_spy.call_args_list
-        if call.args[0] == lock_file
-    ]
-    assert lock_reads == [lock_file]
-
-
-@pytest.mark.usefixtures("_install_read_text_spy")
 def test_reads_lock_once_when_locking_sources(
     pack_consumer_project: PackProject, read_text_spy: MagicMock
 ) -> None:
@@ -81,12 +64,7 @@ def test_reads_lock_once_when_locking_sources(
     completed = pack_consumer_project.run("packs", "lock")
 
     assert completed.returncode == 0, completed.stderr
-    lock_reads = [
-        call.args[0]
-        for call in read_text_spy.call_args_list
-        if call.args[0] == lock_file
-    ]
-    assert lock_reads == [lock_file]
+    assert_lock_read_once(lock_file, read_text_spy)
     assert "[sources.team]" in lock_file.read_bytes().decode()
 
 
@@ -103,8 +81,7 @@ def test_lock_preserves_files_when_a_new_source_duplicates_a_check(
 
     result = locked_pack_project.run("packs", "lock")
 
-    assert result.returncode == 2
-    assert "check 'sample-error' is in pack" in result.stderr
+    assert_operational_error(result, "check 'sample-error' is in pack")
     assert locked_pack_project.read_files(".rulepack.toml", "rulepack.lock") == before
 
 

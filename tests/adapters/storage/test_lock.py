@@ -19,6 +19,7 @@ def test_lock_reads_back_what_it_wrote_when_names_and_urls_are_not_ascii(
         }
     )
     path = tmp_path / "rulepack.lock"
+    assert not path.exists()
 
     PROJECT_STORE.write_lock(path, lock)
 
@@ -39,6 +40,8 @@ def test_lock_reads_back_what_it_wrote_when_values_hold_control_characters(
     entry = LockEntry(git=f"g{text}", ref=f"r{text}", commit="0" * 40)
     lock = Lock(sources={f"n{text}": entry})
     path = tmp_path / "rulepack.lock"
+    path.unlink(missing_ok=True)
+    assert not path.exists()
 
     PROJECT_STORE.write_lock(path, lock)
 
@@ -59,6 +62,7 @@ def test_lock_keeps_its_committed_format_when_names_need_quoting(
         }
     )
     path = tmp_path / "rulepack.lock"
+    assert not path.exists()
 
     PROJECT_STORE.write_lock(path, lock)
 
@@ -79,9 +83,12 @@ def test_lock_keeps_its_committed_format_when_names_need_quoting(
 
 def test_write_fails_when_the_folder_is_missing(tmp_path: Path) -> None:
     path = tmp_path / "missing" / "rulepack.lock"
+    assert not path.parent.exists()
 
     with pytest.raises(FileNotFoundError):
         PROJECT_STORE.write_lock(path, Lock())
+
+    assert not path.exists()
 
 
 def test_read_lock_fails_when_a_source_value_starts_with_a_dash(
@@ -89,3 +96,25 @@ def test_read_lock_fails_when_a_source_value_starts_with_a_dash(
 ) -> None:
     with pytest.raises(ConfigError, match="must not start with"):
         PROJECT_STORE.read_lock(invalid_source_lock)
+
+
+def test_read_lock_fails_when_the_file_is_not_utf8(tmp_path: Path) -> None:
+    path = tmp_path / "rulepack.lock"
+    invalid = b"\xff"
+    path.write_bytes(invalid)
+
+    with pytest.raises(ConfigError) as error:
+        PROJECT_STORE.read_lock(path)
+
+    assert str(error.value) == f"{path}: expected UTF-8 encoded TOML"
+    assert path.read_bytes() == invalid
+
+
+def test_read_lock_fails_when_a_field_has_the_wrong_type(tmp_path: Path) -> None:
+    path = tmp_path / "rulepack.lock"
+    path.write_text("sources = 1\n", encoding="utf-8")
+
+    with pytest.raises(ConfigError) as error:
+        PROJECT_STORE.read_lock(path)
+
+    assert str(error.value) == f"{path}: sources: Input should be a valid dictionary"
