@@ -85,9 +85,9 @@ def test_hook_warns_and_stays_open_when_a_setting_is_invalid(
     *,
     hook_event: str,
     lint_sandbox: Path,
-    run_hook_process: RunCommand,
+    run_hook: RunCommand,
 ) -> None:
-    result = run_hook_process(
+    result = run_hook(
         repository=lint_sandbox, event=hook_event, tool_input={"file_path": "target.py"}
     )
 
