@@ -435,8 +435,6 @@ init_forbid_extra = true
 [tool.coverage.run]
 source_pkgs = ["rulepack"]
 branch = true
-# Some tests run the CLI in a subprocess.
-patch = ["subprocess"]
 
 [tool.coverage.report]
 fail_under = 100
