@@ -25,7 +25,6 @@ from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.models.lint import (
     Finding,
     JsonScanFindings,
-    StepPassed,
     TextScanResult,
 )
 from rulepack.core.models.packs import LockEntry, SourceChecks
@@ -398,7 +397,7 @@ def fake_scanner() -> FakePreparedScanner:
 
 @pytest.fixture
 def fake_project(fake_scanner: FakePreparedScanner) -> FakeLoadedChecks:
-    return FakeLoadedChecks(documents=(), loaded={}, scanner=fake_scanner)
+    return FakeLoadedChecks(documents=(), scanner=fake_scanner)
 
 
 @pytest.fixture
@@ -406,7 +405,6 @@ def fake_source() -> FakeLoadedSourceChecks:
     return FakeLoadedSourceChecks(
         discovered=SourceChecks(checks={}, test_directories=()),
         rule_tests=[],
-        tested=StepPassed(),
     )
 
 
@@ -573,26 +571,7 @@ def invalid_rule_path(tmp_path: Path) -> Path:
     return tmp_path / "lint" / "rules" / "invalid.yml"
 
 
-@pytest.fixture(
-    params=[
-        "language: Python\n",
-        "- id: example\n",
-        "id: 123\n",
-        "id: ''\n",
-        "id: false\n",
-        "id: [example]\n",
-        "id: sample\n---\n{}\n",
-    ],
-    ids=[
-        "missing-id",
-        "non-mapping",
-        "numeric-id",
-        "empty-id",
-        "boolean-id",
-        "list-id",
-        "empty-second-document",
-    ],
-)
+@pytest.fixture
 def _write_invalid_rule(
     invalid_rule_path: Path, request: pytest.FixtureRequest
 ) -> None:

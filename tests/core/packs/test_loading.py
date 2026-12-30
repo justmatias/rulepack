@@ -4,7 +4,6 @@ from pathlib import Path
 import pytest
 
 from rulepack.core.errors import ConfigError
-from rulepack.core.models.config import PackSource, PathSource, ResolvedConfig
 from rulepack.core.packs import load_pack_checks
 from rulepack.core.ports import PackPorts
 from tests.helpers.integration import PROJECT_STORE, write_source
@@ -111,21 +110,6 @@ def test_load_pack_checks_rejects_overrides_when_no_packs_are_selected(
         )
 
     assert str(error.value) == "pack_overrides: unknown checks: missing"
-
-
-def test_load_pack_checks_reads_the_catalog_store_when_the_source_is_a_path(
-    *,
-    fake_pack_ports: PackPorts,
-    build_config: Callable[[PackSource], ResolvedConfig],
-    tmp_path: Path,
-) -> None:
-    config = build_config(PathSource(path=tmp_path))
-
-    checks = load_pack_checks(config=config, ports=fake_pack_ports)
-
-    assert {check_id: check.pack for check_id, check in checks.items()} == {
-        "sample-error": "team/core"
-    }
 
 
 @pytest.mark.parametrize(

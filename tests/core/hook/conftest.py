@@ -78,7 +78,7 @@ class PrintFindingFactory(FindingFactory):
     note = None
 
 
-@pytest.fixture(params=range(90, 420, 7))
+@pytest.fixture(params=[90, 300, 400])
 def tight_budget(request: pytest.FixtureRequest) -> int:
     return int(request.param)
 

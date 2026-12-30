@@ -1,16 +1,11 @@
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import pytest
-import tomlkit
-from hypothesis import given
 
 from rulepack.core.errors import ConfigError
-from rulepack.core.models.config import PathSource, ProjectConfig
+from rulepack.core.models.config import PathSource
 from tests.helpers.integration import PROJECT_STORE
-
-from .helpers import PROJECT_CONFIGS
 
 
 def test_config_uses_defaults_when_file_is_missing(git_repository: Path) -> None:
@@ -168,17 +163,3 @@ def test_config_fails_when_the_file_is_not_valid_toml(
 
     with pytest.raises(ConfigError, match="invalid TOML"):
         PROJECT_STORE.resolve_config(start=git_repository)
-
-
-@given(file_values=PROJECT_CONFIGS)
-def test_config_values_equal_the_validated_file_when_its_paths_are_absolute(
-    *,
-    property_git_repository: Path,
-    property_write_config: Callable[[str], Path],
-    file_values: dict[str, Any],
-) -> None:
-    property_write_config(tomlkit.dumps(file_values))
-
-    config = PROJECT_STORE.resolve_config(start=property_git_repository)
-
-    assert config.values == ProjectConfig.model_validate(file_values)

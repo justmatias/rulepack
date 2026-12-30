@@ -90,13 +90,14 @@ def test_transaction_raises_when_another_connection_is_writing(
         assert not session_lock_holder.in_transaction
 
 
-def test_state_path_differs_when_project_or_session_differs(
+def test_state_path_changes_only_when_the_project_or_session_differs(
     tmp_path: Path, session_store: SqliteSessionStateStore
 ) -> None:
     project_a = tmp_path / "a"
     project_b = tmp_path / "b"
     path = session_store.locate_state_path(root=project_a, session="s1")
 
+    assert path == session_store.locate_state_path(root=project_a, session="s1")
     assert path != session_store.locate_state_path(root=project_a, session="s2")
     assert path != session_store.locate_state_path(root=project_b, session="s1")
 

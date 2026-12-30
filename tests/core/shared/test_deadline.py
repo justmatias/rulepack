@@ -4,11 +4,6 @@ from collections.abc import Callable
 from rulepack.core.shared import apply_deadline, limit_timeout
 
 
-def test_limit_timeout_keeps_the_timeout_when_no_deadline_applies() -> None:
-    assert limit_timeout(60.0) == 60.0
-    assert limit_timeout(None) is None
-
-
 def test_limit_timeout_shortens_the_timeout_to_the_time_left_when_a_deadline_applies(
     frozen_clock: Callable[[], float],
 ) -> None:

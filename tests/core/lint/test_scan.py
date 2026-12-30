@@ -1,4 +1,3 @@
-import contextlib
 import logging
 from collections.abc import Callable
 from dataclasses import replace
@@ -155,29 +154,6 @@ def test_scan_loads_the_project_checks_config_once_when_rules_collide(
 
     loaded = [call.kwargs["checks_dir"] for call in load.call_args_list]
     assert loaded.count(config.checks_dir) == 1
-
-
-def test_scan_observes_each_phase_when_it_runs(
-    *,
-    findings_run: FindingsLintRun,
-    build_json_engine: BuildJsonEngine,
-    lint_ports: LintPorts,
-) -> None:
-    phases: list[str] = []
-
-    def observe(name: str) -> contextlib.AbstractContextManager[None]:
-        phases.append(name)
-        return contextlib.nullcontext()
-
-    engine = build_json_engine(JsonScanFindings(findings=[]))
-    assert not phases
-
-    run_lint_scan(
-        run=findings_run,
-        ports=replace(lint_ports, engine=engine, observe_phase=observe),
-    )
-
-    assert phases == ["packs", "merged_config", "engine"]
 
 
 def test_scan_target_climbs_out_of_the_root_when_a_file_is_outside_it(

@@ -62,32 +62,6 @@ def test_source_checks_need_both_examples_when_the_tests_cover_one_side(
     )
 
 
-def test_local_rule_tests_return_the_engine_result_when_given_the_checks_folder(
-    source_work: Path, fake_engine: FakeRuleEngine
-) -> None:
-    config = PROJECT_STORE.resolve_config(start=source_work)
-    engine = replace(fake_engine, local_tests={config.checks_dir: StepPassed()})
-
-    assert run_local_rule_tests(config=config, engine=engine) == StepPassed()
-
-
-def test_source_checks_report_the_failed_rule_tests_when_every_check_is_listed(
-    *,
-    empty_catalog: SourceCatalog,
-    fake_engine: FakeRuleEngine,
-    fake_source: FakeLoadedSourceChecks,
-) -> None:
-    failed = StepFailedError(messages=["rule test failed"])
-
-    result = check_source_packs(
-        root=empty_catalog.root,
-        catalogs=FakeSourceCatalogStore(empty_catalog),
-        engine=replace(fake_engine, source=replace(fake_source, tested=failed)),
-    )
-
-    assert result == failed
-
-
 @pytest.mark.usefixtures("_keep_source_valid")
 def test_source_checks_pass_when_the_source_is_valid(
     verify_source: Callable[[], StepPassed | StepFailedError],

@@ -12,8 +12,8 @@ class FakeSourceCatalogStore(SourceCatalogStore):
 
     catalog: SourceCatalog
 
-    def load_path_catalog(self, root: Path) -> SourceCatalog:
-        return self.catalog
+    def load_path_catalog(self, root: Path) -> SourceCatalog:  # pragma: no cover
+        raise NotImplementedError
 
     def load_git_catalog(
         self, *, root: Path, url: str, commit: CommitHash
