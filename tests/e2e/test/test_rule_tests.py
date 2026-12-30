@@ -63,7 +63,10 @@ def test_rulepack_test_exits_two_when_config_is_invalid(
     completed = tmp_project.run("test")
 
     assert completed.returncode == 2
-    assert "rulepack: " in completed.stderr
+    assert completed.stderr == (
+        f"rulepack: {tmp_project.root / '.rulepack.toml'}: "
+        "unknown_key: Extra inputs are not permitted\n"
+    )
 
 
 def test_rulepack_test_exits_two_when_configured_test_dir_is_missing(
@@ -78,7 +81,8 @@ def test_rulepack_test_exits_two_when_configured_test_dir_is_missing(
     completed = tmp_project.run("test")
 
     assert completed.returncode == 2
-    assert "rulepack: " in completed.stderr
+    assert "rulepack: Error: Cannot read rule directory" in completed.stderr
+    assert "rule-testz" in completed.stderr
 
 
 @pytest.mark.usefixtures("_hide_ast_grep")
@@ -102,4 +106,5 @@ def test_rulepack_test_exits_two_when_test_yaml_is_malformed(
     completed = tmp_project.run("test")
 
     assert completed.returncode == 2
-    assert "rulepack: " in completed.stderr
+    assert "rulepack: Error: Cannot parse test case" in completed.stderr
+    assert test_file.name in completed.stderr
