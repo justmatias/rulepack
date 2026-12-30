@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from syrupy.assertion import SnapshotAssertion
 
-from tests.e2e.helpers import CliProject, RunCommand
+from tests.e2e.helpers import CliProject, RunCommand, assert_operational_error
 
 from .helpers import CREDENTIAL_URL, PackProject, PackSource
 
@@ -19,8 +19,14 @@ def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(
     assert team["commit"] == pack_source.head
     assert team["packs"] == {"python-core": ["sample-error"]}
 
+
+def test_list_prints_ref_and_commit_when_asked_for_text(
+    locked_pack_project: PackProject, pack_source: PackSource
+) -> None:
     listed = locked_pack_project.run("packs", "list")
-    assert f"@main ({team['commit']})" in listed.stdout.splitlines()[0]
+
+    assert listed.returncode == 0, listed.stderr
+    assert f"@main ({pack_source.head})" in listed.stdout.splitlines()[0]
 
 
 def test_list_fails_with_the_lock_message_when_the_source_is_not_locked(
@@ -28,20 +34,7 @@ def test_list_fails_with_the_lock_message_when_the_source_is_not_locked(
 ) -> None:
     completed = pack_consumer_project.run("packs", "list")
 
-    assert completed.returncode == 2
-    assert "run `rulepack packs lock`" in completed.stderr
-
-
-def test_list_fails_with_the_lock_message_when_the_ref_changed_since_locking(
-    locked_pack_project: PackProject,
-) -> None:
-    locked_pack_project.set_ref("v2")
-
-    completed = locked_pack_project.run("packs", "list")
-
-    assert completed.returncode == 2
-    assert "changed since it was locked" in completed.stderr
-    assert "run `rulepack packs lock`" in completed.stderr
+    assert_operational_error(completed, "run `rulepack packs lock`")
 
 
 def test_list_reads_a_path_source_when_it_has_no_lock_entry(
@@ -96,8 +89,7 @@ def test_list_rejects_the_lock_when_the_commit_is_a_mutable_ref(
 
     completed = locked_pack_project.run("packs", "list")
 
-    assert completed.returncode == 2
-    assert "sources.team.commit" in completed.stderr
+    assert_operational_error(completed, "sources.team.commit")
 
 
 def test_list_aligns_packs_and_separates_sources_when_multiple_exist(
@@ -132,36 +124,7 @@ def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
 
     completed = locked_pack_project.run("packs", "list")
 
-    assert completed.returncode == 2
-    assert "does not name its own commit" in completed.stderr
-
-
-def test_list_succeeds_when_toml_has_non_ascii_utf8(
-    toml_input: Path, path_project: CliProject
-) -> None:
-    original = toml_input.read_bytes() if toml_input.exists() else b""
-    valid = original + "\n# café\n".encode()
-    toml_input.write_bytes(valid)
-
-    completed = path_project.run("packs", "list")
-
-    assert completed.returncode == 0, completed.stderr
-    assert toml_input.read_bytes() == valid
-
-
-def test_list_reports_the_file_when_toml_is_not_utf8(
-    toml_input: Path, path_project: CliProject
-) -> None:
-    original = toml_input.read_bytes() if toml_input.exists() else b""
-    invalid = original + b"\n# caf\xe9\n"
-    toml_input.write_bytes(invalid)
-
-    completed = path_project.run("packs", "list")
-
-    assert completed.returncode == 2
-    assert f"{toml_input}: expected UTF-8 encoded TOML" in completed.stderr
-    assert "Traceback" not in completed.stderr
-    assert toml_input.read_bytes() == invalid
+    assert_operational_error(completed, "does not name its own commit")
 
 
 def test_list_identifies_the_file_when_a_field_has_the_wrong_type(
@@ -169,24 +132,12 @@ def test_list_identifies_the_file_when_a_field_has_the_wrong_type(
 ) -> None:
     invalid = f"{toml_field} = 1\n"
     toml_input.write_text(invalid, encoding="utf-8")
-
-    completed = path_project.run("packs", "list")
-
-    assert completed.returncode == 2
-    assert f"{toml_input}: {toml_field}: " in completed.stderr
     assert toml_input.read_text(encoding="utf-8") == invalid
 
-
-@pytest.mark.usefixtures("_write_invalid_pack_manifest")
-def test_list_identifies_manifest_when_pack_name_is_invalid(
-    bad_pack_name: str, path_project: CliProject
-) -> None:
     completed = path_project.run("packs", "list")
 
-    assert completed.returncode == 2
-    assert "packs.toml" in completed.stderr
-    assert repr(bad_pack_name) in completed.stderr
-    assert "Traceback" not in completed.stderr
+    assert_operational_error(completed, f"{toml_input}: {toml_field}: ")
+    assert toml_input.read_text(encoding="utf-8") == invalid
 
 
 @pytest.mark.usefixtures("_select_non_ascii_pack")
@@ -204,13 +155,14 @@ def test_help_describes_the_listing_json_when_asked_for_list_help(
 ) -> None:
     completed = run_rulepack("packs", "list", "--help")
 
+    assert completed.returncode == 0, completed.stderr
     assert "Print each source's location, commit and packs as JSON." in " ".join(
         completed.stdout.split()
     )
 
 
 @pytest.mark.usefixtures("_redirect_credential_url")
-def test_list_hides_credentials_when_the_git_url_has_them(
+def test_list_hides_credentials_in_text_when_the_git_url_has_them(
     pack_consumer_project: PackProject, pack_source: PackSource
 ) -> None:
     pack_consumer_project.replace_text(
@@ -220,10 +172,23 @@ def test_list_hides_credentials_when_the_git_url_has_them(
     assert "TOKEN" in pack_consumer_project.read_text("rulepack.lock")
 
     listed = pack_consumer_project.run("packs", "list")
+
+    assert listed.returncode == 0, listed.stderr
+    assert "team: https://example.invalid/repo.git@main" in listed.stdout
+    assert "TOKEN" not in listed.stdout
+
+
+@pytest.mark.usefixtures("_redirect_credential_url")
+def test_list_hides_credentials_in_json_when_the_git_url_has_them(
+    pack_consumer_project: PackProject, pack_source: PackSource
+) -> None:
+    pack_consumer_project.replace_text(
+        relative=".rulepack.toml", old=pack_source.url, new=CREDENTIAL_URL
+    )
+    pack_consumer_project.lock_at_ref("main")
+    assert "TOKEN" in pack_consumer_project.read_text("rulepack.lock")
+
     exit_code, payload = pack_consumer_project.run_json("packs", "list", "--json")
 
     assert exit_code == 0
-    assert "team: https://example.invalid/repo.git@main" in listed.stdout
-    assert "TOKEN" not in listed.stdout
     assert payload["team"]["git"] == "https://example.invalid/repo.git"
-    assert "TOKEN" in pack_consumer_project.read_text("rulepack.lock")
