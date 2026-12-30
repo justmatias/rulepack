@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.vcs import GitSourceAdapter
+from rulepack.adapters.vcs import GitSourceVcs
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.config import GitSource
 from rulepack.core.ports import SourceVcs
@@ -77,7 +77,7 @@ def test_read_refs_leaves_the_hook_repository_alone_when_git_dir_is_set(
     assert "refs/heads/local-only" in refs
 
     source_vcs.read_refs(source_url)  # clones
-    GitSourceAdapter().read_refs(source_url)  # fetches
+    GitSourceVcs().read_refs(source_url)  # fetches
 
     assert run_git(hook_repository, "for-each-ref") == refs
     assert run_git(hook_repository, "config", "--local", "--list") == config
@@ -144,7 +144,7 @@ def test_read_refs_times_out_when_fetch_stalls(
     timeouts = install_stalled_git()
 
     with pytest.raises(ConfigError, match="timed out") as error_info:
-        GitSourceAdapter().read_refs(source_url)
+        GitSourceVcs().read_refs(source_url)
 
     message = str(error_info.value)
     assert message.startswith("git fetch ")
@@ -167,7 +167,7 @@ def test_read_refs_names_the_source_when_fetch_exits_with_an_error(
     with pytest.raises(
         ConfigError, match=rf"^git fetch .+ failed for {re.escape(source_url)}: "
     ):
-        GitSourceAdapter().read_refs(source_url)
+        GitSourceVcs().read_refs(source_url)
 
     assert clone.is_dir()
 
@@ -296,13 +296,12 @@ def test_fetch_commit_hides_credentials_when_extraction_fails(
     assert "TOKEN" not in str(error_info.value)
 
 
-def test_read_refs_refreshes_the_source_once_when_the_adapter_is_reused(
+def test_read_refs_refreshes_the_source_once_when_the_vcs_is_reused(
     *, source_url: str, source_work: Path, source_vcs: SourceVcs
 ) -> None:
-    adapter = source_vcs
-    before = adapter.read_refs(source_url)
+    before = source_vcs.read_refs(source_url)
     run_git(source_work, "push", "--quiet", "origin", "HEAD:refs/heads/later")
 
-    assert adapter.read_refs(source_url) == before
+    assert source_vcs.read_refs(source_url) == before
     assert "later" not in before.branches
-    assert "later" in GitSourceAdapter().read_refs(source_url).branches
+    assert "later" in GitSourceVcs().read_refs(source_url).branches

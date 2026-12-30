@@ -40,7 +40,7 @@ REPOSITORY_VARIABLES = frozenset({
 })
 
 
-class GitSourceAdapter(SourceVcs):
+class GitSourceVcs(SourceVcs):
     def __init__(self) -> None:
         self._clones: dict[str, Path] = {}
 

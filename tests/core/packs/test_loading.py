@@ -5,7 +5,7 @@ import pytest
 
 from rulepack.core.errors import ConfigError
 from rulepack.core.packs import load_pack_checks
-from rulepack.core.ports import PackPorts
+from rulepack.core.ports import PackDeps
 from tests.helpers.integration import PROJECT_STORE, write_source
 from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
 
@@ -17,7 +17,7 @@ def test_load_pack_checks_runs_every_pack_of_the_source_when_selection_is_a_wild
     path_consumer: Path,
     source_work: Path,
     rewrite_path_config: Callable[..., None],
-    pack_ports: PackPorts,
+    pack_deps: PackDeps,
 ) -> None:
     write_source(
         root=source_work,
@@ -27,7 +27,7 @@ def test_load_pack_checks_runs_every_pack_of_the_source_when_selection_is_a_wild
 
     checks = load_pack_checks(
         config=PROJECT_STORE.resolve_config(start=path_consumer),
-        ports=pack_ports,
+        deps=pack_deps,
     )
 
     assert {check_id: check.pack for check_id, check in checks.items()} == {
@@ -40,14 +40,14 @@ def test_load_pack_checks_fails_when_the_selected_source_is_unknown(
     *,
     path_consumer: Path,
     rewrite_path_config: Callable[..., None],
-    pack_ports: PackPorts,
+    pack_deps: PackDeps,
 ) -> None:
     rewrite_path_config(old="team/python-core", new="missing/python-core")
 
     with pytest.raises(ConfigError) as error:
         load_pack_checks(
             config=PROJECT_STORE.resolve_config(start=path_consumer),
-            ports=pack_ports,
+            deps=pack_deps,
         )
 
     assert str(error.value) == "pack 'missing/python-core': no source named 'missing'"
@@ -58,7 +58,7 @@ def test_load_pack_checks_names_both_packs_when_two_packs_define_the_same_check(
     path_consumer: Path,
     source_work: Path,
     rewrite_path_config: Callable[..., None],
-    pack_ports: PackPorts,
+    pack_deps: PackDeps,
 ) -> None:
     write_source(
         root=source_work,
@@ -69,7 +69,7 @@ def test_load_pack_checks_names_both_packs_when_two_packs_define_the_same_check(
     with pytest.raises(ConfigError) as error:
         load_pack_checks(
             config=PROJECT_STORE.resolve_config(start=path_consumer),
-            ports=pack_ports,
+            deps=pack_deps,
         )
 
     assert str(error.value) == (
@@ -94,7 +94,7 @@ def test_load_pack_checks_rejects_overrides_when_no_packs_are_selected(
     path_consumer: Path,
     source_work: Path,
     rewrite_path_config: Callable[..., None],
-    pack_ports: PackPorts,
+    pack_deps: PackDeps,
 ) -> None:
     write_source(root=source_work, packs={})
     rewrite_path_config(
@@ -106,7 +106,7 @@ def test_load_pack_checks_rejects_overrides_when_no_packs_are_selected(
     with pytest.raises(ConfigError) as error:
         load_pack_checks(
             config=PROJECT_STORE.resolve_config(start=path_consumer),
-            ports=pack_ports,
+            deps=pack_deps,
         )
 
     assert str(error.value) == "pack_overrides: unknown checks: missing"
@@ -118,14 +118,14 @@ def test_load_pack_checks_rejects_overrides_when_no_packs_are_selected(
     ids=["malformed", "failing"],
 )
 def test_load_pack_checks_ignores_the_rule_tests_when_they_are_broken(
-    *, rule_test: str, path_consumer: Path, source_work: Path, pack_ports: PackPorts
+    *, rule_test: str, path_consumer: Path, source_work: Path, pack_deps: PackDeps
 ) -> None:
     (source_work / "lint" / "rule-tests" / "sample-error-test.yml").write_text(
         rule_test, encoding="utf-8"
     )
 
     checks = load_pack_checks(
-        config=PROJECT_STORE.resolve_config(start=path_consumer), ports=pack_ports
+        config=PROJECT_STORE.resolve_config(start=path_consumer), deps=pack_deps
     )
 
     assert list(checks) == ["sample-error"]
@@ -136,14 +136,14 @@ def test_load_pack_checks_names_the_fault_when_a_selected_pack_cannot_be_built(
     unbuildable_pack: UnbuildablePack,
     path_consumer: Path,
     source_work: Path,
-    pack_ports: PackPorts,
+    pack_deps: PackDeps,
 ) -> None:
     (source_work / "packs.toml").write_text(unbuildable_pack.manifest, encoding="utf-8")
 
     with pytest.raises(ConfigError) as error:
         load_pack_checks(
             config=PROJECT_STORE.resolve_config(start=path_consumer),
-            ports=pack_ports,
+            deps=pack_deps,
         )
 
     assert str(error.value) == unbuildable_pack.error

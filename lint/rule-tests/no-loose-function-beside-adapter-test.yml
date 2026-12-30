@@ -1,7 +1,7 @@
 id: no-loose-function-beside-adapter
 valid:
   - |
-    class GitAdapter:
+    class GitVcs:
         def run(self):
             def inner():
                 pass
@@ -25,7 +25,7 @@ invalid:
     def decode(path):
         return path
 
-    class GitAdapter:
+    class GitVcs:
         def run(self, path):
             return decode(path)
   - |

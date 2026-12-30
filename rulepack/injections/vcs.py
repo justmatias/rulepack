@@ -5,12 +5,12 @@ from rulepack.core.ports import SourceVcs, WorkspaceVcs
 
 
 def build_workspace_vcs() -> WorkspaceVcs:
-    from rulepack.adapters.vcs import GitWorkspaceAdapter
+    from rulepack.adapters.vcs import GitWorkspaceVcs
 
-    return GitWorkspaceAdapter()
+    return GitWorkspaceVcs()
 
 
 def build_source_vcs() -> SourceVcs:
-    from rulepack.adapters.vcs import GitSourceAdapter
+    from rulepack.adapters.vcs import GitSourceVcs
 
-    return GitSourceAdapter()
+    return GitSourceVcs()

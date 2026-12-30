@@ -1,9 +1,9 @@
 from .process import run_git_process
-from .sources import GitSourceAdapter
-from .workspace import GitWorkspaceAdapter
+from .sources import GitSourceVcs
+from .workspace import GitWorkspaceVcs
 
 __all__ = [
-    "GitSourceAdapter",
-    "GitWorkspaceAdapter",
+    "GitSourceVcs",
+    "GitWorkspaceVcs",
     "run_git_process",
 ]

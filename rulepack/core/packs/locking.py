@@ -6,7 +6,7 @@ from typing import Self
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.config import GitSource, ResolvedConfig
 from rulepack.core.models.packs import Lock, LockEntry, SourceUpgrade
-from rulepack.core.ports import PackPorts
+from rulepack.core.ports import PackDeps
 from rulepack.core.shared import StrictModel
 
 from .loading import load_pack_checks
@@ -56,25 +56,25 @@ class Version(StrictModel):
 @dataclass(frozen=True, slots=True)
 class SourceLocker:
     config: ResolvedConfig
-    ports: PackPorts
+    deps: PackDeps
 
     def lock(self) -> Lock:
-        previous = self.ports.projects.read_lock(self.config.lock_file)
+        previous = self.deps.projects.read_lock(self.config.lock_file)
         lock = Lock()
         for name, source in sorted(self._select_git_sources([]).items()):
             entry = previous.sources.get(name)
             if entry is None or not entry.matches(source):
-                entry = self.ports.sources.pin(source)
+                entry = self.deps.sources.pin(source)
             lock.sources[name] = entry
         self._validate_lock(
             config=self.config, lock=lock, entries=lock.sources.values()
         )
-        self.ports.projects.write_lock(self.config.lock_file, lock)
+        self.deps.projects.write_lock(self.config.lock_file, lock)
         return lock
 
     def upgrade(self, *, names: list[str], dry_run: bool) -> list[SourceUpgrade]:
         git_sources = self._select_git_sources(names)
-        previous = self.ports.projects.read_lock(self.config.lock_file)
+        previous = self.deps.projects.read_lock(self.config.lock_file)
         pins = self._resolve_newest_pins(git_sources=git_sources, previous=previous)
         # A ref can move in the config while the lock already pins the new one.
         moved_refs = {
@@ -109,9 +109,9 @@ class SourceLocker:
         # Config first: after a crash, a rerun sees the old lock and reports
         # every change.
         if moved_refs:
-            self.ports.projects.update_config_refs(config=self.config, refs=moved_refs)
+            self.deps.projects.update_config_refs(config=self.config, refs=moved_refs)
         if changed:
-            self.ports.projects.write_lock(self.config.lock_file, lock)
+            self.deps.projects.write_lock(self.config.lock_file, lock)
         return upgrades
 
     def _select_git_sources(self, names: list[str]) -> dict[str, GitSource]:
@@ -129,10 +129,10 @@ class SourceLocker:
     ) -> dict[str, LockEntry]:
         pins: dict[str, LockEntry] = {}
         for name, source in sorted(git_sources.items()):
-            refs = self.ports.sources.read_refs(source.git)
+            refs = self.deps.sources.read_refs(source.git)
             # git prefers a tag over a branch of the same name.
             if source.ref in refs.branches - refs.tags:
-                pins[name] = self.ports.sources.pin(source)
+                pins[name] = self.deps.sources.pin(source)
                 continue
             newest = Version.find_newest_tag(ref=source.ref, tags=refs.tags)
             if newest is None:
@@ -143,7 +143,7 @@ class SourceLocker:
             if locked is not None and locked.matches(upgraded):
                 pins[name] = locked
             else:
-                pins[name] = self.ports.sources.pin(upgraded)
+                pins[name] = self.deps.sources.pin(upgraded)
         return pins
 
     def _build_config_with_refs(self, refs: dict[str, str]) -> ResolvedConfig:
@@ -157,5 +157,5 @@ class SourceLocker:
         self, *, config: ResolvedConfig, lock: Lock, entries: Iterable[LockEntry]
     ) -> None:
         for entry in entries:
-            self.ports.sources.fetch_commit(entry.git, entry.commit)
-        load_pack_checks(config=config, ports=self.ports, lock=lock)
+            self.deps.sources.fetch_commit(entry.git, entry.commit)
+        load_pack_checks(config=config, deps=self.deps, lock=lock)

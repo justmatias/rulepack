@@ -16,7 +16,7 @@ from rulepack.core.models.hook import (
     HarnessSetup,
     SettingsPlan,
 )
-from rulepack.core.ports import HookSetupPorts
+from rulepack.core.ports import HookSetupDeps
 from tests.helpers.pure import make_claude_hooks
 
 from .helpers import FileState, LayoutCase, OtherScope, RemovalCase, render
@@ -78,14 +78,14 @@ def test_remove_hooks_ignores_the_group_command_when_an_entry_has_nested_hooks()
 
 @pytest.mark.usefixtures("_write_stop_hook_settings")
 def test_install_adds_only_the_missing_event_when_one_hook_is_registered(
-    tmp_path: Path, hook_setup_ports: HookSetupPorts
+    tmp_path: Path, hook_setup_deps: HookSetupDeps
 ) -> None:
     plan = plan_install(
         harness=CLAUDE_SETUP,
         user_scope=False,
         directory=tmp_path,
         home=tmp_path / "home",
-        ports=hook_setup_ports,
+        deps=hook_setup_deps,
     )
 
     assert isinstance(plan, SettingsPlan)

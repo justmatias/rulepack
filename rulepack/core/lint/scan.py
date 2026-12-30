@@ -31,7 +31,7 @@ from rulepack.core.models.lint import (
 )
 from rulepack.core.packs import load_pack_checks
 from rulepack.core.ports import (
-    LintPorts,
+    LintDeps,
     PreparedScanner,
     WorkspaceVcs,
 )
@@ -149,7 +149,7 @@ def build_scan_target(
 
 
 def run_scan_step(
-    *, run: LintRun, scanner: PreparedScanner | None, ports: LintPorts
+    *, run: LintRun, scanner: PreparedScanner | None, deps: LintDeps
 ) -> LintScanResult:
     selection = run.selection
     if isinstance(selection, EmptySelection):
@@ -159,36 +159,36 @@ def run_scan_step(
         step = StepSkipped(reason=f"no local checks in {CHECKS_DIR_NAME}/")
         return finish_without_scan(run, step=step)
     target = build_scan_target(run.config, selection=selection)
-    with ports.observe_phase("engine"):
+    with deps.observe_phase("engine"):
         match run:
             case TextLintRun():
                 return run_text_step(run=run, scanner=scanner, target=target)
             case FindingsLintRun():
                 return run_findings_step(
-                    run=run, scanner=scanner, target=target, vcs=ports.vcs
+                    run=run, scanner=scanner, target=target, vcs=deps.vcs
                 )
             case _ as unreachable:
                 assert_never(unreachable)
 
 
 def run_lint_scan(
-    *, run: LintRun, ports: LintPorts, user_rules: Path | None = None
+    *, run: LintRun, deps: LintDeps, user_rules: Path | None = None
 ) -> LintScanResult:
-    with ports.observe_phase("packs"):
-        checks = load_pack_checks(config=run.config, ports=ports.packs)
+    with deps.observe_phase("packs"):
+        checks = load_pack_checks(config=run.config, deps=deps.packs)
     merged = open_lint_scanner(
         config=run.config,
         checks=checks,
         user_rules=user_rules,
-        engine=ports.engine,
-        observe_phase=ports.observe_phase,
+        engine=deps.engine,
+        observe_phase=deps.observe_phase,
     )
     with merged as (scanner, selection):
         for check_id in sorted(selection.local_ids & selection.checks.keys()):
             logger.info("lint: the repo's check %s replaces the pack check", check_id)
         logger.info("lint: running scan")
         try:
-            return run_scan_step(run=run, scanner=scanner, ports=ports)
+            return run_scan_step(run=run, scanner=scanner, deps=deps)
         except ToolNotFoundError as error:
             logger.error("lint: scan: %s", error)
             step = StepFailedError(messages=[str(error)])

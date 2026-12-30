@@ -22,7 +22,7 @@
 | What rulepack asks of the file system | [core/ports](rulepack/core/ports/storage.py) |
 | What hooks ask of hook files and session histories | [core/ports](rulepack/core/ports/hook.py) |
 | What commands report for phase timing (`PhaseObserver`) | [core/ports](rulepack/core/ports/runtime.py) |
-| Port bundles passed into core workflows (`PackPorts`, `LintPorts`, `HookEventPorts`, `HookSetupPorts`) | [core/ports](rulepack/core/ports/bundles.py) |
+| Dependency groups passed into core workflows (`PackDeps`, `LintDeps`, `HookEventDeps`, `HookSetupDeps`) | [core/ports](rulepack/core/ports/deps.py) |
 | How Git is run and its output decoded | [adapters/vcs](rulepack/adapters/vcs/) |
 | Which adapter backs a port | [injections](rulepack/injections/) |
 
@@ -103,9 +103,9 @@ through the [ports](rulepack/core/ports/):
   `HookSettingsReader` for raw agent hook files.
 - **Runtime** ([`core/ports/runtime.py`](rulepack/core/ports/runtime.py)):
   `PhaseObserver` for timing named command phases.
-- **Bundles** ([`core/ports/bundles.py`](rulepack/core/ports/bundles.py)):
-  nested frozen dataclasses (`PackPorts`, `LintPorts`, `HookEventPorts`,
-  `HookSetupPorts`) pass cohesive port sets into core workflows.
+- **Dependencies** ([`core/ports/deps.py`](rulepack/core/ports/deps.py)):
+  nested frozen dataclasses (`PackDeps`, `LintDeps`, `HookEventDeps`,
+  `HookSetupDeps`) hold what each core workflow needs.
 
 [injections](rulepack/injections/) is the composition root: plain builder
 functions, grouped by domain in
@@ -115,7 +115,7 @@ functions, grouped by domain in
 [`lint.py`](rulepack/injections/lint.py) and
 [`hook.py`](rulepack/injections/hook.py). Each builder imports its concrete
 adapter inside the function, so a command loads only the adapters it uses. A
-CLI command calls the builder for the port or bundle it needs and passes the
+CLI command calls the builder for the port or dependency group it needs and passes the
 result down, so core never sees how it was built. Each call builds a new
 instance, so an adapter that keeps state is passed along, not built twice. Import contracts let only `injections` import the driven
 adapters (`engine`, `vcs`, `storage`, `sessions`) and only `adapters/cli`

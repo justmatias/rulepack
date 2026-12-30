@@ -10,7 +10,7 @@ from rulepack.core.packs import SourceLocker, describe_sources
 from rulepack.core.verify import check_source_packs
 from rulepack.injections import (
     build_catalog_store,
-    build_pack_ports,
+    build_pack_deps,
     build_project_store,
     build_rule_engine,
 )
@@ -82,8 +82,8 @@ def print_upgrades(changes: list[SourceUpgrade]) -> None:
 
 
 def build_locker() -> SourceLocker:
-    ports = build_pack_ports()
-    return SourceLocker(config=ports.projects.resolve_config(), ports=ports)
+    deps = build_pack_deps()
+    return SourceLocker(config=deps.projects.resolve_config(), deps=deps)
 
 
 @app.command()
@@ -133,10 +133,10 @@ def upgrade(
 @app.command(name="list")
 def listing(*, json_output: SourcesJsonOutput = False) -> None:
     """List every source's packs and checks."""
-    ports = build_pack_ports()
-    config = ports.projects.resolve_config()
+    deps = build_pack_deps()
+    config = deps.projects.resolve_config()
     described = describe_sources(
-        config=config, lock=ports.projects.read_lock(config.lock_file), ports=ports
+        config=config, lock=deps.projects.read_lock(config.lock_file), deps=deps
     )
     if json_output:
         # Both kinds of source keep every key, in this order, with `packs` last.

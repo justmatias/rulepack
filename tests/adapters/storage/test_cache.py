@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.vcs import GitSourceAdapter
+from rulepack.adapters.vcs import GitSourceVcs
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.packs import SourceCatalog
 from rulepack.core.packs import load_pack_checks
-from rulepack.core.ports import PackPorts, SourceCatalogStore
+from rulepack.core.ports import PackDeps, SourceCatalogStore
 from tests.helpers.integration import PROJECT_STORE
 
 
@@ -92,10 +92,10 @@ def test_load_pack_checks_reads_a_path_source_again_when_it_is_edited(
     path_consumer: Path,
     source_work: Path,
     list_catalog_entries: Callable[[], list[Path]],
-    pack_ports: PackPorts,
+    pack_deps: PackDeps,
 ) -> None:
     config = PROJECT_STORE.resolve_config(start=path_consumer)
-    before = load_pack_checks(config=config, ports=pack_ports)[
+    before = load_pack_checks(config=config, deps=pack_deps)[
         "sample-error"
     ].document.body
     rule = source_work / "lint" / "rules" / "sample-error.yml"
@@ -105,7 +105,7 @@ def test_load_pack_checks_reads_a_path_source_again_when_it_is_edited(
         encoding="utf-8",
     )
 
-    after = load_pack_checks(config=config, ports=pack_ports)[
+    after = load_pack_checks(config=config, deps=pack_deps)[
         "sample-error"
     ].document.body
     assert str(before["message"]).startswith("Sample error")
@@ -147,7 +147,7 @@ def test_load_pack_checks_fetches_the_locked_commits_when_the_cache_is_cold(
     tmp_path: Path,
     two_source_consumer: Path,
     cache_directory: Path,
-    pack_ports: PackPorts,
+    pack_deps: PackDeps,
 ) -> None:
     config = PROJECT_STORE.resolve_config(start=two_source_consumer)
     cache_directory.rename(tmp_path / "evicted-cache")
@@ -156,7 +156,7 @@ def test_load_pack_checks_fetches_the_locked_commits_when_the_cache_is_cold(
     checks = load_pack_checks(
         config=config,
         # A new adapter, as the next command has: the locking one remembers its clones.
-        ports=replace(pack_ports, sources=GitSourceAdapter()),
+        deps=replace(pack_deps, sources=GitSourceVcs()),
     )
 
     assert set(checks) == {"sample-error", "sample-warning"}

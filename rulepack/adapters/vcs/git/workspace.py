@@ -16,7 +16,7 @@ from .process import run_git_process
 HUNK_HEADER_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 
-class GitWorkspaceAdapter(WorkspaceVcs):
+class GitWorkspaceVcs(WorkspaceVcs):
     def list_changed_files(
         self, *, root: Path, base_ref: str | None = None, uncommitted: bool = False
     ) -> EmptySelection | ChangedSelection:

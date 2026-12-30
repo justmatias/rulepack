@@ -5,7 +5,7 @@ import pytest
 
 from rulepack.core.hook import diagnose_hooks
 from rulepack.core.models.hook import DoctorCheck
-from rulepack.core.ports import HookSetupPorts
+from rulepack.core.ports import HookSetupDeps
 from tests.helpers.integration import write_user_rule
 from tests.helpers.pure import (
     ANTIGRAVITY_HOOKS,
@@ -19,10 +19,10 @@ from .helpers import CoverageCase, PostEditUnderStopCase, render_checks
 
 @pytest.mark.usefixtures("_write_stop_hook_settings")
 def test_doctor_fails_a_registration_when_its_executable_is_not_available(
-    tmp_path: Path, hook_setup_ports: HookSetupPorts
+    tmp_path: Path, hook_setup_deps: HookSetupDeps
 ) -> None:
     checks = diagnose_hooks(
-        directory=tmp_path, home=tmp_path / "home", ports=hook_setup_ports
+        directory=tmp_path, home=tmp_path / "home", deps=hook_setup_deps
     )
 
     [check] = [

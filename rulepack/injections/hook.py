@@ -5,13 +5,13 @@ import shutil
 import time
 
 from rulepack.core.ports import (
-    HookEventPorts,
+    HookEventDeps,
     HookSettingsReader,
-    HookSetupPorts,
+    HookSetupDeps,
     SessionStateStore,
 )
 
-from .lint import build_lint_ports
+from .lint import build_lint_deps
 from .storage import build_project_store
 
 
@@ -27,9 +27,9 @@ def build_hook_settings_reader() -> HookSettingsReader:
     return FileHookSettingsReader()
 
 
-def build_hook_event_ports() -> HookEventPorts:
-    return HookEventPorts(
-        lint=build_lint_ports(),
+def build_hook_event_deps() -> HookEventDeps:
+    return HookEventDeps(
+        lint=build_lint_deps(),
         state_store=build_session_state_store(),
         clock=time.monotonic,
     )
@@ -39,8 +39,8 @@ def is_executable_available(executable: str) -> bool:
     return shutil.which(executable) is not None
 
 
-def build_hook_setup_ports() -> HookSetupPorts:
-    return HookSetupPorts(
+def build_hook_setup_deps() -> HookSetupDeps:
+    return HookSetupDeps(
         projects=build_project_store(),
         hook_files=build_hook_settings_reader(),
         is_executable_available=is_executable_available,

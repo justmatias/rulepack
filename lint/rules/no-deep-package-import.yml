@@ -17,7 +17,7 @@ ignores:
 utils:
   module-name:
     kind: dotted_name
-    regex: '^(application|argv|ast_grep|bundles|catalog|commands|deadline|description|discovery|engine|environment|files|findings|git|harness|inspection|io|loading|locking|models|output|paths|payload|planning|process|project|report|resolution|rule_tests|runtime|scalars|scan|settings|settings_file|sgconfig|sources|sqlite|storage|text|timing|toml|validation|vcs|workspace|yaml)$'
+    regex: '^(application|argv|ast_grep|catalog|commands|deadline|deps|description|discovery|engine|environment|files|findings|git|harness|inspection|io|loading|locking|models|output|paths|payload|planning|process|project|report|resolution|rule_tests|runtime|scalars|scan|settings|settings_file|sgconfig|sources|sqlite|storage|text|timing|toml|validation|vcs|workspace|yaml)$'
   deep-module:
     kind: dotted_name
     regex: '^rulepack\.(adapters\.\w+|core\.(packs|ports|rules|shared)|injections)\.'

@@ -7,10 +7,10 @@ from rulepack.adapters.runtime import measure_phase
 from rulepack.core.models.config import ConfigDescription, ResolvedConfig
 from rulepack.core.models.rules import RuleDescription
 from rulepack.core.packs import load_pack_checks
-from rulepack.core.ports import PackPorts, RuleEngine
+from rulepack.core.ports import PackDeps, RuleEngine
 from rulepack.core.rules import describe_rules
 from rulepack.injections import (
-    build_pack_ports,
+    build_pack_deps,
     build_project_store,
     build_rule_engine,
 )
@@ -29,10 +29,10 @@ ConfigJsonOutput = Annotated[
 
 
 def describe_project_rules(
-    *, config: ResolvedConfig, ports: PackPorts, engine: RuleEngine
+    *, config: ResolvedConfig, deps: PackDeps, engine: RuleEngine
 ) -> list[RuleDescription]:
     with measure_phase("packs"):
-        checks = load_pack_checks(config=config, ports=ports)
+        checks = load_pack_checks(config=config, deps=deps)
     return describe_rules(
         config=config, checks=checks, engine=engine, observe_phase=measure_phase
     )
@@ -45,7 +45,7 @@ def describe(*, rules: Rules = False, json_output: ConfigJsonOutput = False) -> 
     described_rules = (
         describe_project_rules(
             config=config,
-            ports=build_pack_ports(),
+            deps=build_pack_deps(),
             engine=build_rule_engine(),
         )
         if rules

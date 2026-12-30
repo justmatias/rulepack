@@ -28,7 +28,7 @@ from rulepack.core.models.lint import (
     StepPassed,
     judge_findings,
 )
-from rulepack.core.ports import HookEventPorts, LintPorts
+from rulepack.core.ports import HookEventDeps, LintDeps
 from rulepack.core.shared import Severity
 from tests.conftest import FindingFactory
 from tests.helpers.integration import run_git, write_broken_rule, write_user_rule
@@ -39,12 +39,12 @@ from .helpers import RecordingWorkspaceVcs
 def test_lint_does_not_start_when_the_time_budget_is_already_spent(
     *,
     lint_sandbox: Path,
-    hook_event_ports: HookEventPorts,
+    hook_event_deps: HookEventDeps,
 ) -> None:
     runner = HookRunner(
         event="stop",
         started=-math.inf,
-        ports=hook_event_ports,
+        deps=hook_event_deps,
     )
     request = StopInput(directory=lint_sandbox, session_id="", continuation=False)
 
@@ -125,7 +125,7 @@ def test_post_edit_asks_git_only_about_files_when_they_have_findings(
 def test_run_reports_finished_findings_once_when_a_later_project_keeps_failing(
     *,
     two_project_payload: str,
-    hook_event_ports: HookEventPorts,
+    hook_event_deps: HookEventDeps,
 ) -> None:
     run = partial(
         run_hook_event,
@@ -134,7 +134,7 @@ def test_run_reports_finished_findings_once_when_a_later_project_keeps_failing(
         report_errors=True,
         min_severity=None,
         started=math.inf,
-        ports=hook_event_ports,
+        deps=hook_event_deps,
     )
 
     outcome = run()
@@ -152,7 +152,7 @@ def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
     *,
     lint_sandbox: Path,
     violating_target: Path,
-    hook_event_ports: HookEventPorts,
+    hook_event_deps: HookEventDeps,
 ) -> None:
     payload = json.dumps({
         "cwd": str(lint_sandbox),
@@ -165,7 +165,7 @@ def test_run_reports_ast_grep_timeout_when_scan_subprocess_times_out(
         report_errors=True,
         min_severity=None,
         started=math.inf,
-        ports=hook_event_ports,
+        deps=hook_event_deps,
     )
 
     assert not outcome.lines
@@ -180,7 +180,7 @@ def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
     *,
     lint_sandbox: Path,
     violating_target: Path,
-    hook_event_ports: HookEventPorts,
+    hook_event_deps: HookEventDeps,
 ) -> None:
     workspace = FakeWorkspaceVcs(
         changes=ChangedSelection(files=[violating_target], diff_base=None),
@@ -189,8 +189,8 @@ def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
     runner = HookRunner(
         event="stop",
         started=math.inf,
-        ports=replace(
-            hook_event_ports, lint=replace(hook_event_ports.lint, vcs=workspace)
+        deps=replace(
+            hook_event_deps, lint=replace(hook_event_deps.lint, vcs=workspace)
         ),
     )
     request = StopInput(directory=lint_sandbox, session_id="", continuation=False)
@@ -200,8 +200,8 @@ def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
         changes=ChangedSelection(files=[violating_target], diff_base=None),
         changed_lines=ChangedLines(),
     )
-    lint = replace(hook_event_ports.lint, vcs=workspace)
-    runner = replace(runner, ports=replace(hook_event_ports, lint=lint))
+    lint = replace(hook_event_deps.lint, vcs=workspace)
+    runner = replace(runner, deps=replace(hook_event_deps, lint=lint))
 
     report = runner.report(list(runner.scan(request)))
 
@@ -342,17 +342,17 @@ def test_report_names_the_retrieval_command_when_findings_are_omitted(
 
 
 def test_hook_config_resolves_when_only_personal_rules_exist(
-    *, tmp_path: Path, user_home: Path, lint_ports: LintPorts
+    *, tmp_path: Path, user_home: Path, lint_deps: LintDeps
 ) -> None:
-    assert resolve_hook_config(tmp_path, ports=lint_ports) is None
+    assert resolve_hook_config(tmp_path, deps=lint_deps) is None
     write_user_rule(user_home=user_home, rule_id="personal-error")
 
-    assert resolve_hook_config(tmp_path, ports=lint_ports) is not None
+    assert resolve_hook_config(tmp_path, deps=lint_deps) is not None
 
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_run_repeats_findings_when_the_session_has_no_id(
-    *, lint_sandbox: Path, violating_target: Path, hook_event_ports: HookEventPorts
+    *, lint_sandbox: Path, violating_target: Path, hook_event_deps: HookEventDeps
 ) -> None:
     run = partial(
         run_hook_event,
@@ -363,7 +363,7 @@ def test_run_repeats_findings_when_the_session_has_no_id(
         report_errors=True,
         min_severity=None,
         started=math.inf,
-        ports=hook_event_ports,
+        deps=hook_event_deps,
     )
 
     first = run()
@@ -378,7 +378,7 @@ def test_run_leaves_history_alone_when_the_time_budget_is_spent(
     lint_sandbox: Path,
     violating_target: Path,
     sqlite_state_store: SqliteSessionStateStore,
-    hook_event_ports: HookEventPorts,
+    hook_event_deps: HookEventDeps,
 ) -> None:
     history = SessionState(files={violating_target.name: {"key:1": 1}})
     with sqlite_state_store.transaction(timeout=0) as states:
@@ -392,7 +392,7 @@ def test_run_leaves_history_alone_when_the_time_budget_is_spent(
         report_errors=True,
         min_severity=None,
         started=-math.inf,
-        ports=hook_event_ports,
+        deps=hook_event_deps,
     )
 
     assert outcome.lines == []

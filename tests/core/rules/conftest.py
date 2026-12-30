@@ -7,7 +7,7 @@ from rulepack.adapters.runtime import measure_phase
 from rulepack.core.models.lint import FullRootTarget, JsonScanFindings
 from rulepack.core.models.rules import RuleDescription, RuleSelection
 from rulepack.core.packs import load_pack_checks
-from rulepack.core.ports import PackPorts, PreparedScanner, RuleEngine
+from rulepack.core.ports import PackDeps, PreparedScanner, RuleEngine
 from rulepack.core.rules import describe_rules, open_lint_scanner
 from tests.helpers.integration import (
     PROJECT_STORE,
@@ -19,11 +19,11 @@ from .helpers import DescribeProject, OpenScanner, ScanProject
 
 
 @pytest.fixture
-def describe_project(pack_ports: PackPorts, rule_engine: RuleEngine) -> DescribeProject:
+def describe_project(pack_deps: PackDeps, rule_engine: RuleEngine) -> DescribeProject:
 
     def describe(project: Path) -> list[RuleDescription]:
         config = PROJECT_STORE.resolve_config(start=project)
-        checks = load_pack_checks(config=config, ports=pack_ports)
+        checks = load_pack_checks(config=config, deps=pack_deps)
         return describe_rules(
             config=config,
             checks=checks,
@@ -35,7 +35,7 @@ def describe_project(pack_ports: PackPorts, rule_engine: RuleEngine) -> Describe
 
 
 @pytest.fixture
-def open_scanner(pack_ports: PackPorts, rule_engine: RuleEngine) -> OpenScanner:
+def open_scanner(pack_deps: PackDeps, rule_engine: RuleEngine) -> OpenScanner:
 
     def open_project(
         project: Path, *, user_rules: Path | None = None
@@ -45,7 +45,7 @@ def open_scanner(pack_ports: PackPorts, rule_engine: RuleEngine) -> OpenScanner:
         config = PROJECT_STORE.resolve_config(start=project)
         return open_lint_scanner(
             config=config,
-            checks=load_pack_checks(config=config, ports=pack_ports),
+            checks=load_pack_checks(config=config, deps=pack_deps),
             user_rules=user_rules,
             engine=rule_engine,
             observe_phase=measure_phase,

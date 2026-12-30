@@ -10,7 +10,7 @@ from rulepack.core.models.config import (
     ResolvedConfig,
 )
 from rulepack.core.models.packs import Lock, LockEntry, SourceCatalog, SourceRefs
-from rulepack.core.ports import PackPorts
+from rulepack.core.ports import PackDeps
 from tests.helpers.integration import PROJECT_STORE
 
 from .helpers import COMMITS, WriteTeamConfig
@@ -40,12 +40,12 @@ def fake_sources(tmp_path: Path) -> FakeSourceVcs:
 
 
 @pytest.fixture
-def fake_pack_ports(
+def fake_pack_deps(
     *,
     fake_sources: FakeSourceVcs,
     listed_catalog: SourceCatalog,
-) -> PackPorts:
-    return PackPorts(
+) -> PackDeps:
+    return PackDeps(
         projects=PROJECT_STORE,
         sources=fake_sources,
         catalogs=FakeSourceCatalogStore(listed_catalog),
@@ -93,15 +93,15 @@ def read_project_bytes(tmp_path: Path) -> Callable[[], list[bytes]]:
 
 
 @pytest.fixture
-def upgrade_ports(
-    *, fake_pack_ports: PackPorts, fake_sources: FakeSourceVcs
-) -> Callable[[set[str]], PackPorts]:
-    def build(tags: set[str]) -> PackPorts:
+def upgrade_deps(
+    *, fake_pack_deps: PackDeps, fake_sources: FakeSourceVcs
+) -> Callable[[set[str]], PackDeps]:
+    def build(tags: set[str]) -> PackDeps:
         sources = replace(
             fake_sources,
             refs=SourceRefs(branches={"main"}, tags=tags),
             commits=COMMITS,
         )
-        return replace(fake_pack_ports, sources=sources)
+        return replace(fake_pack_deps, sources=sources)
 
     return build

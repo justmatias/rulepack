@@ -37,7 +37,7 @@ from rulepack.core.models.hook import (
     TrackedScan,
 )
 from rulepack.core.models.lint import Finding, judge_findings
-from rulepack.core.ports import HookEventPorts, HookSetupPorts, LintPorts, WorkspaceVcs
+from rulepack.core.ports import HookEventDeps, HookSetupDeps, LintDeps, WorkspaceVcs
 from rulepack.core.shared import Severity, normalize_file_key
 from tests.conftest import FindingFactory
 from tests.helpers.integration import PROJECT_STORE, run_git
@@ -170,11 +170,11 @@ def sqlite_state_store() -> SqliteSessionStateStore:
 
 
 @pytest.fixture
-def hook_event_ports(
-    lint_ports: LintPorts, sqlite_state_store: SqliteSessionStateStore
-) -> HookEventPorts:
-    return HookEventPorts(
-        lint=lint_ports, state_store=sqlite_state_store, clock=time.monotonic
+def hook_event_deps(
+    lint_deps: LintDeps, sqlite_state_store: SqliteSessionStateStore
+) -> HookEventDeps:
+    return HookEventDeps(
+        lint=lint_deps, state_store=sqlite_state_store, clock=time.monotonic
     )
 
 
@@ -216,15 +216,15 @@ def _fail_changed_lines(
 
 @pytest.fixture
 def frozen_hook_runner(
-    hook_event_ports: HookEventPorts, recording_vcs: RecordingWorkspaceVcs
+    hook_event_deps: HookEventDeps, recording_vcs: RecordingWorkspaceVcs
 ) -> HookRunner:
     started = 1e9
-    ports = replace(
-        hook_event_ports,
+    deps = replace(
+        hook_event_deps,
         clock=lambda: started,
-        lint=replace(hook_event_ports.lint, vcs=recording_vcs),
+        lint=replace(hook_event_deps.lint, vcs=recording_vcs),
     )
-    return HookRunner(event="post-edit", started=started, ports=ports)
+    return HookRunner(event="post-edit", started=started, deps=deps)
 
 
 @pytest.fixture(params=list(LAYOUT_CASES.values()), ids=list(LAYOUT_CASES))
@@ -263,8 +263,8 @@ def _write_stop_hook_settings(tmp_path: Path) -> None:
 
 
 @pytest.fixture
-def hook_setup_ports() -> HookSetupPorts:
-    return HookSetupPorts(
+def hook_setup_deps() -> HookSetupDeps:
+    return HookSetupDeps(
         projects=PROJECT_STORE,
         hook_files=FileHookSettingsReader(),
         is_executable_available=lambda _: False,
@@ -272,22 +272,22 @@ def hook_setup_ports() -> HookSetupPorts:
 
 
 @pytest.fixture
-def installed_setup_ports(hook_setup_ports: HookSetupPorts) -> HookSetupPorts:
+def installed_setup_deps(hook_setup_deps: HookSetupDeps) -> HookSetupDeps:
     return replace(
-        hook_setup_ports,
+        hook_setup_deps,
         is_executable_available=lambda name: name != "missing-tool",
     )
 
 
 @pytest.fixture
 def diagnose(
-    *, git_repository: Path, user_home: Path, installed_setup_ports: HookSetupPorts
+    *, git_repository: Path, user_home: Path, installed_setup_deps: HookSetupDeps
 ) -> Callable[[], list[DoctorCheck]]:
     return partial(
         diagnose_hooks,
         directory=git_repository,
         home=user_home,
-        ports=installed_setup_ports,
+        deps=installed_setup_deps,
     )
 
 
@@ -410,7 +410,7 @@ def _write_claude_hooks(
 
 @pytest.fixture
 def plan_for_install(
-    *, git_repository: Path, user_home: Path, hook_setup_ports: HookSetupPorts
+    *, git_repository: Path, user_home: Path, hook_setup_deps: HookSetupDeps
 ) -> Callable[..., SettingsPlan | BlockedPlan]:
     def plan(
         *,
@@ -423,7 +423,7 @@ def plan_for_install(
             user_scope=user_scope,
             directory=git_repository,
             home=home or user_home,
-            ports=hook_setup_ports,
+            deps=hook_setup_deps,
         )
 
     return plan
@@ -431,7 +431,7 @@ def plan_for_install(
 
 @pytest.fixture
 def plan_for_uninstall(
-    *, git_repository: Path, user_home: Path, hook_setup_ports: HookSetupPorts
+    *, git_repository: Path, user_home: Path, hook_setup_deps: HookSetupDeps
 ) -> Callable[..., SettingsPlan | BlockedPlan]:
     def plan(
         *,
@@ -444,7 +444,7 @@ def plan_for_uninstall(
             user_scope=user_scope,
             directory=git_repository,
             home=home or user_home,
-            ports=hook_setup_ports,
+            deps=hook_setup_deps,
         )
 
     return plan
@@ -628,13 +628,13 @@ def severity_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
 
 
 @pytest.fixture
-def make_runner(hook_event_ports: HookEventPorts) -> Callable[..., HookRunner]:
+def make_runner(hook_event_deps: HookEventDeps) -> Callable[..., HookRunner]:
 
     def make(*, event: HookEvent, min_severity: Severity | None = None) -> HookRunner:
         return HookRunner(
             event=event,
             started=math.inf,
-            ports=hook_event_ports,
+            deps=hook_event_deps,
             min_severity=min_severity,
         )
 

@@ -13,7 +13,7 @@ from rulepack.core.models.packs import (
     SourceCatalog,
     SourceDescription,
 )
-from rulepack.core.ports import PackPorts, SourceCatalogStore, SourceVcs
+from rulepack.core.ports import PackDeps, SourceCatalogStore, SourceVcs
 from rulepack.core.shared import CommitHash, StrictModel, redact_credentials
 
 
@@ -64,30 +64,30 @@ def list_pack_check_ids(
 
 
 def describe_source(
-    *, name: str, source: PackSource, lock: Lock, ports: PackPorts
+    *, name: str, source: PackSource, lock: Lock, deps: PackDeps
 ) -> SourceDescription:
     match source:
         case GitSource():
             resolved = resolve_git_source(
-                name=name, source=source, lock=lock, vcs=ports.sources
+                name=name, source=source, lock=lock, vcs=deps.sources
             )
             return GitSourceDescription(
                 git=redact_credentials(source.git),
                 ref=source.ref,
                 commit=resolved.commit,
-                packs=list_pack_check_ids(resolved.root, catalogs=ports.catalogs),
+                packs=list_pack_check_ids(resolved.root, catalogs=deps.catalogs),
             )
         case PathSource():  # pragma: no branch
             return PathSourceDescription(
                 path=str(source.path),
-                packs=list_pack_check_ids(source.path, catalogs=ports.catalogs),
+                packs=list_pack_check_ids(source.path, catalogs=deps.catalogs),
             )
 
 
 def describe_sources(
-    *, config: ResolvedConfig, lock: Lock, ports: PackPorts
+    *, config: ResolvedConfig, lock: Lock, deps: PackDeps
 ) -> dict[str, SourceDescription]:
     return {
-        name: describe_source(name=name, source=source, lock=lock, ports=ports)
+        name: describe_source(name=name, source=source, lock=lock, deps=deps)
         for name, source in sorted(config.values.sources.items())
     }

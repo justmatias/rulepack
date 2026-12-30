@@ -25,7 +25,7 @@ from rulepack.core.models.lint import (
     find_diff_base,
     list_findings,
 )
-from rulepack.core.ports import LintPorts, RuleEngine, WorkspaceVcs
+from rulepack.core.ports import LintDeps, RuleEngine, WorkspaceVcs
 from tests.conftest import FindingFactory
 from tests.helpers.integration import PROJECT_STORE, run_git
 
@@ -172,20 +172,20 @@ def unborn_file(lint_sandbox: Path) -> Path:
 
 @pytest.fixture
 def find_changed_line_locations(
-    lint_sandbox: Path, lint_ports: LintPorts
+    lint_sandbox: Path, lint_deps: LintDeps
 ) -> Callable[[], list[tuple[str, int]]]:
 
     def find() -> list[tuple[str, int]]:
         config = PROJECT_STORE.resolve_config(start=lint_sandbox)
         selection = select_scan(
-            config=config, vcs=lint_ports.vcs, projects=PROJECT_STORE, changed=True
+            config=config, vcs=lint_deps.vcs, projects=PROJECT_STORE, changed=True
         )
         run = FindingsLintRun(
             config=config,
             selection=selection,
             changed_lines_base=find_diff_base(selection),
         )
-        step = run_lint_scan(run=run, ports=lint_ports).step
+        step = run_lint_scan(run=run, deps=lint_deps).step
         return [(finding.file, finding.line) for finding in list_findings(step)]
 
     return find
