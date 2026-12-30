@@ -132,18 +132,28 @@ def test_config_fails_when_a_pack_table_names_more_than_one_pack(
         PROJECT_STORE.resolve_config(start=git_repository)
 
 
+@pytest.mark.parametrize("pack", ["python-core", "/python-core"])
 def test_config_fails_when_a_pack_name_has_no_source(
-    git_repository: Path, write_config: Callable[..., Path]
+    *, git_repository: Path, write_config: Callable[..., Path], pack: str
 ) -> None:
-    config_file = write_config('packs = ["python-core"]\n')
+    config_file = write_config(f'packs = ["{pack}"]\n')
 
     with pytest.raises(ConfigError) as error:
         PROJECT_STORE.resolve_config(start=git_repository)
 
     assert str(error.value) == (
-        f"{config_file}: packs.0: Value error, pack 'python-core': "
+        f"{config_file}: packs.0: Value error, pack {pack!r}: "
         "select packs as '<source>/<pack>'"
     )
+
+
+def test_config_fails_when_a_source_name_has_a_slash(
+    git_repository: Path, write_config: Callable[..., Path]
+) -> None:
+    write_config('[sources."a/b"]\npath = "packs/a"\n')
+
+    with pytest.raises(ConfigError, match=r"sources\.'a/b'"):
+        PROJECT_STORE.resolve_config(start=git_repository)
 
 
 def test_config_reads_scan_settings_when_file_starts_with_a_utf8_bom(
