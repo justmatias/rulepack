@@ -1,3 +1,4 @@
+import hashlib
 import json
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ import pytest
 from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.fields import PostGenerated
 from polyfactory.pytest_plugin import register_fixture
+from pydantic import Field
 
 from rulepack.adapters.engine import AstGrepEngine, Sgconfig
 from rulepack.adapters.engine.fake import (
@@ -38,6 +40,7 @@ from rulepack.core.ports import (
     SourceVcs,
     WorkspaceVcs,
 )
+from rulepack.core.shared import StrictModel
 from rulepack.core.verify import check_source_packs
 from tests.core.packs import UnbuildablePack
 from tests.helpers.integration import (
@@ -58,6 +61,14 @@ from tests.helpers.integration import (
 from tests.helpers.pure import build_rule_document, find_git_maintenance_locks_to_ignore
 
 SAMPLE_PACKS = {"python-core": ["sample-error"]}
+
+
+class LockedSourceTemplate(StrictModel):
+    url: str = Field(description="Bare repository URI used when locking the template.")
+    lock_text: str = Field(description="Template rulepack.lock content.")
+    source_cache: Path = Field(
+        description="Cached clone.git and extracted commit folder."
+    )
 
 
 @register_fixture
@@ -425,9 +436,59 @@ def lock_project(pack_ports: PackPorts) -> Callable[[Path], None]:
     return lock
 
 
+@pytest.fixture(scope="session")
+def locked_source_template(
+    published_source_template: Path, tmp_path_factory: pytest.TempPathFactory
+) -> LockedSourceTemplate:
+    template = tmp_path_factory.mktemp("locked-source")
+    cache = template / "cache"
+    url = (published_source_template / "source.git").as_uri()
+    project = template / "consumer"
+    write_consumer(project, f'git = "{url}"\nref = "main"\n')
+    with pytest.MonkeyPatch.context() as environment:
+        environment.setenv("XDG_CACHE_HOME", str(cache))
+        environment.setenv("GIT_CONFIG_GLOBAL", devnull)
+        environment.setenv("GIT_ALLOW_PROTOCOL", "file")
+        ports = PackPorts(
+            projects=PROJECT_STORE,
+            sources=GitSourceAdapter(),
+            catalogs=FilesystemCatalogStore(load_engine=AstGrepEngine),
+        )
+        SourceLocker(
+            config=PROJECT_STORE.resolve_config(start=project), ports=ports
+        ).lock()
+    lock_text = (project / "rulepack.lock").read_text(encoding="utf-8")
+    [source_cache] = (cache / "rulepack" / "sources").iterdir()
+    return LockedSourceTemplate(url=url, lock_text=lock_text, source_cache=source_cache)
+
+
 @pytest.fixture
-def locked_consumer(consumer: Path, lock_project: Callable[[Path], None]) -> Path:
-    lock_project(consumer)
+def locked_consumer(
+    *,
+    consumer: Path,
+    source_url: str,
+    cache_directory: Path,
+    locked_source_template: LockedSourceTemplate,
+) -> Path:
+    key = hashlib.sha256(source_url.encode()).hexdigest()[:16]
+    destination = shutil.copytree(
+        locked_source_template.source_cache,
+        cache_directory / key,
+        ignore=find_git_maintenance_locks_to_ignore,
+    )
+    git_config = destination / "clone.git" / "config"
+    git_config.write_text(
+        git_config.read_text(encoding="utf-8").replace(
+            locked_source_template.url, source_url
+        ),
+        encoding="utf-8",
+    )
+    (consumer / "rulepack.lock").write_text(
+        locked_source_template.lock_text.replace(
+            locked_source_template.url, source_url
+        ),
+        encoding="utf-8",
+    )
     return consumer
 
 
