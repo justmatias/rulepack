@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import Field, InstanceOf, PositiveInt
 
-from rulepack.core.models.lint import Finding, StepResult
+from rulepack.core.models.lint import Finding, FindingsStepResult
 from rulepack.core.shared import BoundaryModel, StrictModel
 
 HookEvent = Literal["post-edit", "stop"]
@@ -264,7 +264,7 @@ class ProjectScan(StrictModel):
     project: str = Field(
         default="",
     )
-    scan: StepResult
+    scan: FindingsStepResult
 
 
 class TrackedScan(ProjectScan):

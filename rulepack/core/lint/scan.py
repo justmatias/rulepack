@@ -1,6 +1,6 @@
 import logging
 from pathlib import Path
-from typing import assert_never
+from typing import assert_never, overload
 
 from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.models.config import CHECKS_DIR_NAME, ResolvedConfig
@@ -12,6 +12,7 @@ from rulepack.core.models.lint import (
     FileListTarget,
     FindingsLintResult,
     FindingsLintRun,
+    FindingsStepResult,
     FullRootTarget,
     FullScan,
     JsonScanFindings,
@@ -23,10 +24,10 @@ from rulepack.core.models.lint import (
     StepFailedFindings,
     StepFailedReport,
     StepPassed,
-    StepResult,
     StepSkipped,
     TextLintResult,
     TextLintRun,
+    TextStepResult,
     judge_findings,
 )
 from rulepack.core.packs import load_pack_checks
@@ -42,7 +43,9 @@ logger = logging.getLogger(__name__)
 NO_FILES_TO_SCAN = "no files to scan"
 
 
-def finish_without_scan(run: LintRun, *, step: StepResult) -> LintScanResult:
+def finish_without_scan(
+    run: LintRun, *, step: StepSkipped | StepFailedError
+) -> LintScanResult:
     match run:
         case TextLintRun():
             return TextLintResult(step=step, selection=run.selection)
@@ -81,12 +84,10 @@ def narrow_selection(run: LintRun, applicable: set[Path] | None) -> ScanSelectio
 
 
 def keep_changed_lines(
-    *, run: FindingsLintRun, step: StepPassed | StepFailedFindings, vcs: WorkspaceVcs
+    *, root: Path, base: str, step: StepPassed | StepFailedFindings, vcs: WorkspaceVcs
 ) -> StepPassed | StepFailedFindings:
-    base = run.changed_lines_base
-    if base is None or isinstance(step, StepPassed):
+    if isinstance(step, StepPassed):
         return step
-    root = run.config.root
     changed = vcs.read_changed_lines(
         root=root, files=step.list_finding_files(root=root), base=base
     )
@@ -101,7 +102,7 @@ def run_findings_step(
     vcs: WorkspaceVcs,
 ) -> FindingsLintResult:
     result = scanner.scan_json(root=run.config.root, target=target)
-    step: StepResult
+    step: FindingsStepResult
     match result:
         case EngineError(messages=messages):
             step = StepFailedError(messages=messages)
@@ -110,9 +111,11 @@ def run_findings_step(
             if not findings and files == set():
                 step = StepSkipped(reason=NO_FILES_TO_SCAN)
             else:
-                step = keep_changed_lines(
-                    run=run, step=judge_findings(findings), vcs=vcs
-                )
+                step = judge_findings(findings)
+                if (base := run.changed_lines_base) is not None:
+                    step = keep_changed_lines(
+                        root=run.config.root, base=base, step=step, vcs=vcs
+                    )
             selection = narrow_selection(run, files)
             return FindingsLintResult(step=step, selection=selection)
         case _ as unreachable:
@@ -124,7 +127,7 @@ def run_text_step(
 ) -> TextLintResult:
     report = scanner.scan_text(root=run.config.root, target=target)
     selection = narrow_selection(run, report.files)
-    step: StepResult
+    step: TextStepResult
     if report.ok and report.files == set():
         step = StepSkipped(reason=NO_FILES_TO_SCAN)
         return TextLintResult(step=step, selection=selection)
@@ -169,6 +172,18 @@ def run_scan_step(
                 )
             case _ as unreachable:
                 assert_never(unreachable)
+
+
+@overload
+def run_lint_scan(
+    *, run: FindingsLintRun, deps: LintDeps, user_rules: Path | None = None
+) -> FindingsLintResult: ...
+
+
+@overload
+def run_lint_scan(
+    *, run: LintRun, deps: LintDeps, user_rules: Path | None = None
+) -> LintScanResult: ...
 
 
 def run_lint_scan(

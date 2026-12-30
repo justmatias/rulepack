@@ -1,10 +1,16 @@
+import contextlib
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import assert_never
 
 from rulepack.core.errors import OPERATIONAL_ERRORS, DeadlineExceededError, LintError
-from rulepack.core.lint import run_lint_scan, select_files, select_scan
+from rulepack.core.lint import (
+    keep_changed_lines,
+    run_lint_scan,
+    select_files,
+    select_scan,
+)
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.hook import (
     HookEvent,
@@ -22,10 +28,8 @@ from rulepack.core.models.lint import (
     FindingsLintRun,
     StepFailedError,
     StepFailedFindings,
-    StepFailedReport,
     StepPassed,
     StepSkipped,
-    judge_findings,
     list_selected_files,
 )
 from rulepack.core.ports import HookEventDeps, LintDeps, ProjectStore
@@ -156,21 +160,15 @@ class HookRunner:
             match scan:
                 case StepSkipped() | StepFailedError():
                     return ProjectScan(project=project, scan=scan)
-                case StepFailedFindings(findings=findings):
+                case StepPassed() | StepFailedFindings():
                     # Keep the findings on uncommitted changes, or all when Git can't say.
-                    try:
-                        changed = self.deps.lint.vcs.read_changed_lines(
+                    with contextlib.suppress(LintError, DeadlineExceededError):
+                        scan = keep_changed_lines(
                             root=config.root,
-                            files=scan.list_finding_files(root=config.root),
+                            base="HEAD",
+                            step=scan,
+                            vcs=self.deps.lint.vcs,
                         )
-                    except (LintError, DeadlineExceededError):
-                        pass
-                    else:
-                        scan = judge_findings(
-                            changed.keep_touched(findings, root=config.root)
-                        )
-                case StepPassed() | StepFailedReport():
-                    pass
                 case _ as unreachable:
                     assert_never(unreachable)
         if not session.strip():

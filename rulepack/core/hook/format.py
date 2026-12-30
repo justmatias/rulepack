@@ -5,11 +5,10 @@ from typing import assert_never
 from rulepack.core.models.hook import FindingsReport, ProjectScan
 from rulepack.core.models.lint import (
     Finding,
+    FindingsStepResult,
     StepFailedError,
     StepFailedFindings,
-    StepFailedReport,
     StepPassed,
-    StepResult,
     StepSkipped,
     list_findings,
 )
@@ -37,12 +36,10 @@ def build_group_key(finding: Finding) -> tuple[str, str]:
     return finding.rule, collapse_text(finding.message)
 
 
-def list_error_messages(scan: StepResult) -> list[str]:
+def list_error_messages(scan: FindingsStepResult) -> list[str]:
     match scan:
         case StepFailedError(messages=messages):
             return messages
-        case StepFailedReport():
-            return ["scan failed"]
         case StepPassed() | StepSkipped() | StepFailedFindings():
             return []
         case _ as unreachable:

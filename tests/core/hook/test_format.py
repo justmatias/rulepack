@@ -8,7 +8,6 @@ from rulepack.core.models.hook import ProjectScan
 from rulepack.core.models.lint import (
     StepFailedError,
     StepFailedFindings,
-    StepFailedReport,
     list_findings,
 )
 
@@ -224,7 +223,9 @@ def test_recovery_names_each_project_root_when_a_project_is_omitted(
 
 
 def test_falls_back_to_scan_failed_when_empty_failure() -> None:
-    lines = render_findings(scans=[ProjectScan(scan=StepFailedReport())]).lines
+    lines = render_findings(
+        scans=[ProjectScan(scan=StepFailedError(messages=[""]))]
+    ).lines
     assert lines == ["scan failed"]
 
 
