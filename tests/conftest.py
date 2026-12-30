@@ -52,6 +52,7 @@ from tests.helpers.integration import (
     write_broken_rule,
     write_config_file,
     write_consumer,
+    write_local_check_with_pack_id,
     write_source,
     write_user_rule,
 )
@@ -579,14 +580,7 @@ def frozen_clock() -> Callable[[], float]:
 @pytest.fixture
 def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
     """The repo's own sample-error, which never matches."""
-    checks = locked_consumer / "lint"
-    (checks / "rules").mkdir(parents=True)
-    (checks / "sgconfig.yml").write_text("ruleDirs: [rules]\n", encoding="utf-8")
-    (checks / "rules" / "local.yml").write_text(
-        "id: sample-error\nlanguage: Python\nseverity: error\n"
-        "message: Local rule\nrule: {pattern: never_called()}\n",
-        encoding="utf-8",
-    )
+    write_local_check_with_pack_id(locked_consumer)
 
 
 @pytest.fixture
@@ -723,11 +717,10 @@ def _make_ast_grep_unlaunchable(
 
 
 @pytest.fixture
-def repository_with_shared_id(
-    locked_consumer: Path, _write_local_check_with_pack_id: None
-) -> Path:
+def repository_with_shared_id(path_consumer: Path) -> Path:
     """The repo `_cause_ast_grep_error` breaks; the CLI tests override it."""
-    return locked_consumer
+    write_local_check_with_pack_id(path_consumer)
+    return path_consumer
 
 
 @pytest.fixture(
