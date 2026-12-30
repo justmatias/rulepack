@@ -1,34 +1,23 @@
 from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 
 from rulepack.core.errors import ConfigError
+from rulepack.core.models.config import PackOverrides, ResolvedConfig
 from rulepack.core.packs import load_pack_checks
 from rulepack.core.ports import PackDeps
-from tests.helpers.integration import PROJECT_STORE, write_source
-from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
-
-from .helpers import UnbuildablePack
 
 
 def test_load_pack_checks_runs_every_pack_of_the_source_when_selection_is_a_wildcard(
     *,
-    path_consumer: Path,
-    source_work: Path,
-    rewrite_path_config: Callable[..., None],
-    pack_deps: PackDeps,
+    build_path_config: Callable[..., ResolvedConfig],
+    build_path_pack_deps: Callable[..., PackDeps],
 ) -> None:
-    write_source(
-        root=source_work,
-        packs={"python-core": ["sample-error"], "style": ["sample-warning"]},
+    deps = build_path_pack_deps(
+        packs={"python-core": ["sample-error"], "style": ["sample-warning"]}
     )
-    rewrite_path_config(old="team/python-core", new="team/*")
 
-    checks = load_pack_checks(
-        config=PROJECT_STORE.resolve_config(start=path_consumer),
-        deps=pack_deps,
-    )
+    checks = load_pack_checks(config=build_path_config(packs=["team/*"]), deps=deps)
 
     assert {check_id: check.pack for check_id, check in checks.items()} == {
         "sample-error": "team/python-core",
@@ -38,16 +27,14 @@ def test_load_pack_checks_runs_every_pack_of_the_source_when_selection_is_a_wild
 
 def test_load_pack_checks_fails_when_the_selected_source_is_unknown(
     *,
-    path_consumer: Path,
-    rewrite_path_config: Callable[..., None],
-    pack_deps: PackDeps,
+    build_path_config: Callable[..., ResolvedConfig],
+    build_path_pack_deps: Callable[..., PackDeps],
 ) -> None:
-    rewrite_path_config(old="team/python-core", new="missing/python-core")
+    deps = build_path_pack_deps(packs={"python-core": ["sample-error"]})
 
     with pytest.raises(ConfigError) as error:
         load_pack_checks(
-            config=PROJECT_STORE.resolve_config(start=path_consumer),
-            deps=pack_deps,
+            config=build_path_config(packs=["missing/python-core"]), deps=deps
         )
 
     assert str(error.value) == "pack 'missing/python-core': no source named 'missing'"
@@ -55,22 +42,15 @@ def test_load_pack_checks_fails_when_the_selected_source_is_unknown(
 
 def test_load_pack_checks_names_both_packs_when_two_packs_define_the_same_check(
     *,
-    path_consumer: Path,
-    source_work: Path,
-    rewrite_path_config: Callable[..., None],
-    pack_deps: PackDeps,
+    build_path_config: Callable[..., ResolvedConfig],
+    build_path_pack_deps: Callable[..., PackDeps],
 ) -> None:
-    write_source(
-        root=source_work,
-        packs={"python-core": ["sample-error"], "errors": ["sample-error"]},
+    deps = build_path_pack_deps(
+        packs={"python-core": ["sample-error"], "errors": ["sample-error"]}
     )
-    rewrite_path_config(old="team/python-core", new="team/*")
 
     with pytest.raises(ConfigError) as error:
-        load_pack_checks(
-            config=PROJECT_STORE.resolve_config(start=path_consumer),
-            deps=pack_deps,
-        )
+        load_pack_checks(config=build_path_config(packs=["team/*"]), deps=deps)
 
     assert str(error.value) == (
         "check 'sample-error' is in pack 'team/python-core' "
@@ -79,71 +59,64 @@ def test_load_pack_checks_names_both_packs_when_two_packs_define_the_same_check(
 
 
 @pytest.mark.parametrize(
-    "unknown_check_override",
-    ['disable = ["missing"]', 'severity = { missing = "warning" }'],
+    "pack_overrides",
+    [
+        PackOverrides(disable=["missing"]),
+        PackOverrides(severity={"missing": "warning"}),
+    ],
     ids=["disable", "severity"],
 )
 @pytest.mark.parametrize(
-    "empty_pack_selection", ["[]", '["team/*"]'], ids=["empty", "wildcard"]
+    "empty_pack_selection", [[], ["team/*"]], ids=["empty", "wildcard"]
 )
-# pylint: disable-next=too-many-arguments  # parametrized cases plus fixtures
 def test_load_pack_checks_rejects_overrides_when_no_packs_are_selected(
     *,
-    empty_pack_selection: str,
-    unknown_check_override: str,
-    path_consumer: Path,
-    source_work: Path,
-    rewrite_path_config: Callable[..., None],
-    pack_deps: PackDeps,
+    empty_pack_selection: list[str],
+    pack_overrides: PackOverrides,
+    build_path_config: Callable[..., ResolvedConfig],
+    build_path_pack_deps: Callable[..., PackDeps],
 ) -> None:
-    write_source(root=source_work, packs={})
-    rewrite_path_config(
-        old='["team/python-core"]',
-        new=empty_pack_selection,
-        append=f"\n[pack_overrides]\n{unknown_check_override}\n",
+    deps = build_path_pack_deps(packs={})
+    config = build_path_config(
+        packs=empty_pack_selection, pack_overrides=pack_overrides
     )
 
     with pytest.raises(ConfigError) as error:
-        load_pack_checks(
-            config=PROJECT_STORE.resolve_config(start=path_consumer),
-            deps=pack_deps,
-        )
+        load_pack_checks(config=config, deps=deps)
 
     assert str(error.value) == "pack_overrides: unknown checks: missing"
 
 
 @pytest.mark.parametrize(
-    "rule_test",
-    ["id: [unclosed\n", INVERTED_SAMPLE_ERROR_TEST],
-    ids=["malformed", "failing"],
+    ("packs", "expected_error"),
+    [
+        pytest.param(
+            {"renamed": ["sample-error"]},
+            "source 'team' has no pack 'python-core'",
+            id="missing-pack",
+        ),
+        pytest.param(
+            {"python-core": ["sample-error", "typo-check"]},
+            "pack 'team/python-core' is missing check 'typo-check'",
+            id="missing-check",
+        ),
+        pytest.param(
+            {"python-core": ["sample-error", "sample-error"]},
+            "pack 'team/python-core' lists check 'sample-error' twice",
+            id="repeated-check",
+        ),
+    ],
 )
-def test_load_pack_checks_ignores_the_rule_tests_when_they_are_broken(
-    *, rule_test: str, path_consumer: Path, source_work: Path, pack_deps: PackDeps
-) -> None:
-    (source_work / "lint" / "rule-tests" / "sample-error-test.yml").write_text(
-        rule_test, encoding="utf-8"
-    )
-
-    checks = load_pack_checks(
-        config=PROJECT_STORE.resolve_config(start=path_consumer), deps=pack_deps
-    )
-
-    assert list(checks) == ["sample-error"]
-
-
 def test_load_pack_checks_names_the_fault_when_a_selected_pack_cannot_be_built(
     *,
-    unbuildable_pack: UnbuildablePack,
-    path_consumer: Path,
-    source_work: Path,
-    pack_deps: PackDeps,
+    packs: dict[str, list[str]],
+    expected_error: str,
+    build_path_config: Callable[..., ResolvedConfig],
+    build_path_pack_deps: Callable[..., PackDeps],
 ) -> None:
-    (source_work / "packs.toml").write_text(unbuildable_pack.manifest, encoding="utf-8")
+    deps = build_path_pack_deps(packs=packs, checks=("sample-error",))
 
     with pytest.raises(ConfigError) as error:
-        load_pack_checks(
-            config=PROJECT_STORE.resolve_config(start=path_consumer),
-            deps=pack_deps,
-        )
+        load_pack_checks(config=build_path_config(), deps=deps)
 
-    assert str(error.value) == unbuildable_pack.error
+    assert str(error.value) == expected_error

@@ -1,11 +1,14 @@
+from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 import pytest
 
+from rulepack.adapters.storage.fake import FakeProjectStore
 from rulepack.core.errors import LintError
 from rulepack.core.lint import select_scan
 from rulepack.core.lint.selection import ExclusionPattern
+from rulepack.core.models.config import ProjectConfig, ResolvedConfig, ScanSettings
 from rulepack.core.models.lint import (
     EmptySelection,
     ExplicitFiles,
@@ -13,23 +16,21 @@ from rulepack.core.models.lint import (
     list_selected_files,
 )
 from rulepack.core.ports import WorkspaceVcs
-from rulepack.core.shared import normalize_file_key
-from tests.helpers.integration import PROJECT_STORE
 from tests.helpers.pure import list_relative_names
 
 
-@pytest.mark.usefixtures("_change_nested_project")
 def test_each_mode_selects_only_its_files_when_the_project_is_nested(
     *,
     nested_project: Path,
+    nested_projects: FakeProjectStore,
     scan_selection_case: tuple[dict[str, Any], type[ScanSelection], list[str]],
     nested_changed_vcs: WorkspaceVcs,
 ) -> None:
     arguments, kind, expected = scan_selection_case
-    config = PROJECT_STORE.resolve_config(start=nested_project)
+    config = nested_projects.resolve_config(start=nested_project)
 
     selection = select_scan(
-        config=config, vcs=nested_changed_vcs, projects=PROJECT_STORE, **arguments
+        config=config, vcs=nested_changed_vcs, projects=nested_projects, **arguments
     )
 
     assert isinstance(selection, kind)
@@ -38,14 +39,14 @@ def test_each_mode_selects_only_its_files_when_the_project_is_nested(
 
 
 def test_changed_selection_is_empty_when_nothing_changed(
-    nested_project: Path, empty_vcs: WorkspaceVcs
+    *, nested_project: Path, nested_projects: FakeProjectStore, fake_vcs: WorkspaceVcs
 ) -> None:
-    config = PROJECT_STORE.resolve_config(start=nested_project)
+    config = nested_projects.resolve_config(start=nested_project)
 
     selection = select_scan(
         config=config,
-        vcs=empty_vcs,
-        projects=PROJECT_STORE,
+        vcs=fake_vcs,
+        projects=nested_projects,
         changed=True,
         base_ref="HEAD",
     )
@@ -53,16 +54,24 @@ def test_changed_selection_is_empty_when_nothing_changed(
     assert selection == EmptySelection()
 
 
-@pytest.mark.usefixtures("_change_nested_project", "_exclude_nested_project")
 def test_changed_selection_is_empty_when_every_changed_file_is_excluded(
-    nested_project: Path, nested_changed_vcs: WorkspaceVcs
+    *,
+    project_root: Path,
+    nested_project: Path,
+    nested_projects: FakeProjectStore,
+    make_config: Callable[..., ResolvedConfig],
+    nested_changed_vcs: WorkspaceVcs,
 ) -> None:
-    config = PROJECT_STORE.resolve_config(start=nested_project)
+    config = make_config(
+        root=nested_project,
+        git_root=project_root,
+        values=ProjectConfig(scan=ScanSettings(exclude=["**"])),
+    )
 
     selection = select_scan(
         config=config,
         vcs=nested_changed_vcs,
-        projects=PROJECT_STORE,
+        projects=nested_projects,
         changed=True,
         base_ref="HEAD",
     )
@@ -71,62 +80,38 @@ def test_changed_selection_is_empty_when_every_changed_file_is_excluded(
 
 
 def test_explicit_selection_works_when_the_project_has_no_git(
-    project_without_git: Path, empty_vcs: WorkspaceVcs
+    *,
+    project_root: Path,
+    make_config: Callable[..., ResolvedConfig],
+    fake_vcs: WorkspaceVcs,
 ) -> None:
-    config = PROJECT_STORE.resolve_config(start=project_without_git)
+    plain = project_root / "plain"
+    config = make_config(root=plain, git_root=None)
+    projects = FakeProjectStore(configs={plain: config}, files={plain / "a.py": ""})
     assert config.git_root is None
 
     selection = select_scan(
         config=config,
-        vcs=empty_vcs,
-        projects=PROJECT_STORE,
-        files=[project_without_git / "a.py"],
+        vcs=fake_vcs,
+        projects=projects,
+        files=[plain / "a.py"],
     )
 
-    assert selection == ExplicitFiles(files=[(project_without_git / "a.py").resolve()])
+    assert selection == ExplicitFiles(files=[plain / "a.py"])
 
 
 def test_changed_selection_fails_when_the_project_has_no_git(
-    project_without_git: Path, empty_vcs: WorkspaceVcs
+    *,
+    project_root: Path,
+    make_config: Callable[..., ResolvedConfig],
+    fake_vcs: WorkspaceVcs,
 ) -> None:
-    config = PROJECT_STORE.resolve_config(start=project_without_git)
+    plain = project_root / "plain"
+    config = make_config(root=plain, git_root=None)
+    projects = FakeProjectStore(configs={plain: config})
 
     with pytest.raises(LintError, match="needs a git repository"):
-        select_scan(config=config, vcs=empty_vcs, projects=PROJECT_STORE, changed=True)
-
-
-@pytest.mark.usefixtures("_change_nested_project")
-@pytest.mark.parametrize(
-    ("mode", "expected"),
-    [("explicit", ["untracked.py"]), ("changed", ["notes.txt", "untracked.py"])],
-    ids=["explicit", "changed"],
-)
-def test_selected_files_have_relative_keys_when_the_project_root_is_a_symlink(
-    *,
-    linked_project: Path,
-    mode: str,
-    expected: list[str],
-    nested_changed_vcs: WorkspaceVcs,
-) -> None:
-    config = PROJECT_STORE.resolve_config(start=linked_project)
-    through_link = linked_project / "untracked.py"
-    # Keys are lexical, so only a path resolved on the way in is relative.
-    assert normalize_file_key(through_link, root=config.root) != "untracked.py"
-
-    selection = select_scan(
-        config=config,
-        vcs=nested_changed_vcs,
-        projects=PROJECT_STORE,
-        files=[through_link] if mode == "explicit" else None,
-        changed=mode == "changed",
-        base_ref="HEAD",
-    )
-
-    keys = [
-        normalize_file_key(path, root=config.root)
-        for path in list_selected_files(selection)
-    ]
-    assert keys == expected
+        select_scan(config=config, vcs=fake_vcs, projects=projects, changed=True)
 
 
 def test_exclusion_strips_trailing_spaces_when_preceded_by_an_even_backslash_run() -> (

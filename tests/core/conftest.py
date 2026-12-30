@@ -1,7 +1,7 @@
-import subprocess
+import contextlib
 from collections.abc import Callable
-from functools import partial
 from pathlib import Path
+from types import EllipsisType
 
 import pytest
 
@@ -11,11 +11,22 @@ from rulepack.adapters.engine.fake import (
     FakePreparedScanner,
     FakeRuleEngine,
 )
-from rulepack.adapters.runtime import measure_phase
+from rulepack.adapters.storage.fake import FakeProjectStore, FakeSourceCatalogStore
+from rulepack.adapters.vcs.fake import FakeSourceVcs, FakeWorkspaceVcs
+from rulepack.core.models.config import (
+    CONFIG_FILE_NAME,
+    LOCK_FILE_NAME,
+    PackOverrides,
+    PackReference,
+    PackSource,
+    PathSource,
+    ProjectConfig,
+    ResolvedConfig,
+)
 from rulepack.core.models.lint import (
+    ChangedLines,
+    EmptySelection,
     JsonScanFindings,
-    StepFailedError,
-    StepPassed,
     TextScanResult,
 )
 from rulepack.core.models.packs import (
@@ -23,31 +34,126 @@ from rulepack.core.models.packs import (
     ManifestPack,
     SourceCatalog,
     SourceChecks,
+    SourceRefs,
 )
 from rulepack.core.models.rules import PackCheck
-from rulepack.core.ports import (
-    LintDeps,
-    PackDeps,
-    RuleEngine,
-    SourceCatalogStore,
-    WorkspaceVcs,
-)
-from rulepack.core.verify import check_source_packs
-from tests.helpers.integration import write_source
-from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST, build_rule_document
+from rulepack.core.ports import LintDeps, PackDeps, PhaseObserver
+from tests.helpers.pure import build_rule_document
 
-from .helpers import mark_unlisted_check_private
+VIRTUAL_ANCHOR = Path(Path(__file__).anchor)
 
 
 @pytest.fixture
-def lint_deps(
-    *, pack_deps: PackDeps, workspace_vcs: WorkspaceVcs, rule_engine: RuleEngine
+def project_root() -> Path:
+    return VIRTUAL_ANCHOR / "workspace"
+
+
+@pytest.fixture
+def fake_home() -> Path:
+    return VIRTUAL_ANCHOR / "home"
+
+
+@pytest.fixture
+def make_config(project_root: Path) -> Callable[..., ResolvedConfig]:
+    def build(
+        *,
+        root: Path | None = None,
+        git_root: Path | EllipsisType | None = ...,
+        file: Path | EllipsisType | None = ...,
+        values: ProjectConfig | None = None,
+    ) -> ResolvedConfig:
+        target = project_root if root is None else root
+        resolved_git_root = target if isinstance(git_root, EllipsisType) else git_root
+        resolved_file = (
+            target / CONFIG_FILE_NAME if isinstance(file, EllipsisType) else file
+        )
+        return ResolvedConfig(
+            root=target,
+            git_root=resolved_git_root,
+            file=resolved_file,
+            lock_file=target / LOCK_FILE_NAME,
+            values=values or ProjectConfig(),
+        )
+
+    return build
+
+
+@pytest.fixture
+def observe_phase() -> PhaseObserver:
+    return lambda _phase: contextlib.nullcontext()
+
+
+@pytest.fixture
+def make_team_config(
+    project_root: Path, make_config: Callable[..., ResolvedConfig]
+) -> Callable[..., ResolvedConfig]:
+    def build(
+        *,
+        pack: str = "team/core",
+        source: PackSource | None = None,
+        pack_overrides: PackOverrides | None = None,
+        git_root: Path | EllipsisType | None = ...,
+    ) -> ResolvedConfig:
+        return make_config(
+            git_root=git_root,
+            values=ProjectConfig(
+                packs=[PackReference.parse(pack)],
+                sources={"team": source or PathSource(path=project_root / "source")},
+                pack_overrides=pack_overrides or PackOverrides(),
+            ),
+        )
+
+    return build
+
+
+@pytest.fixture
+def fake_projects(
+    project_root: Path, make_config: Callable[..., ResolvedConfig]
+) -> FakeProjectStore:
+    return FakeProjectStore(configs={project_root: make_config()})
+
+
+@pytest.fixture
+def fake_vcs() -> FakeWorkspaceVcs:
+    return FakeWorkspaceVcs(changes=EmptySelection(), changed_lines=ChangedLines())
+
+
+@pytest.fixture
+def fake_sources(project_root: Path) -> FakeSourceVcs:
+    return FakeSourceVcs(
+        refs=SourceRefs(branches={"main"}, tags={"v1.0.0", "v1.1.0"}),
+        commits={"v1.0.0": "0" * 40, "v1.1.0": "1" * 40},
+        root=project_root / "source",
+    )
+
+
+@pytest.fixture
+def fake_pack_deps(
+    *,
+    fake_projects: FakeProjectStore,
+    fake_sources: FakeSourceVcs,
+    listed_catalog: SourceCatalog,
+) -> PackDeps:
+    return PackDeps(
+        projects=fake_projects,
+        sources=fake_sources,
+        catalogs=FakeSourceCatalogStore(listed_catalog),
+    )
+
+
+@pytest.fixture
+def fake_lint_deps(
+    *,
+    fake_pack_deps: PackDeps,
+    fake_vcs: FakeWorkspaceVcs,
+    fake_engine: FakeRuleEngine,
+    observe_phase: PhaseObserver,
 ) -> LintDeps:
     return LintDeps(
-        packs=pack_deps,
-        vcs=workspace_vcs,
-        engine=rule_engine,
-        observe_phase=measure_phase,
+        packs=fake_pack_deps,
+        vcs=fake_vcs,
+        engine=fake_engine,
+        observe_phase=observe_phase,
     )
 
 
@@ -81,14 +187,6 @@ def fake_engine(
 
 
 @pytest.fixture
-def _stub_silent_rule_test_crash(monkeypatch: pytest.MonkeyPatch) -> None:
-    completed = subprocess.CompletedProcess(["ast-grep"], 3221225781, "", "")
-    monkeypatch.setattr(
-        "rulepack.adapters.engine.ast_grep.rule_tests.run_tool", lambda **_: completed
-    )
-
-
-@pytest.fixture
 def pack_checks() -> Callable[..., dict[str, PackCheck]]:
 
     def build(*check_ids: str) -> dict[str, PackCheck]:
@@ -105,9 +203,9 @@ def pack_checks() -> Callable[..., dict[str, PackCheck]]:
 
 
 @pytest.fixture
-def empty_catalog(tmp_path: Path) -> SourceCatalog:
+def empty_catalog(project_root: Path) -> SourceCatalog:
     return SourceCatalog(
-        root=tmp_path,
+        root=project_root,
         manifest=Manifest(),
         discovered=SourceChecks(checks={}, test_directories=()),
     )
@@ -123,147 +221,4 @@ def listed_catalog(empty_catalog: SourceCatalog) -> SourceCatalog:
                 test_directories=(),
             ),
         }
-    )
-
-
-@pytest.fixture
-def _list_missing_check(source_work: Path) -> None:
-    write_source(root=source_work, packs={"python-core": ["sample-error"], "core": []})
-    manifest = source_work / "packs.toml"
-    manifest.write_text(
-        manifest.read_text(encoding="utf-8").replace(
-            "checks = []", 'checks = ["typo-check"]'
-        ),
-        encoding="utf-8",
-    )
-
-
-@pytest.fixture
-def _rename_check_file(source_work: Path) -> None:
-    check = source_work / "lint" / "rules" / "sample-error.yml"
-    check.rename(check.with_name("different.yaml"))
-
-
-@pytest.fixture
-def _mark_unlisted_check_private(source_work: Path) -> None:
-    mark_unlisted_check_private(source_work)
-
-
-@pytest.fixture
-def _export_check_without_tests(source_work: Path) -> None:
-    write_source(
-        root=source_work, packs={"python-core": ["sample-error", "sample-warning"]}
-    )
-    (source_work / "lint" / "rule-tests" / "sample-warning-test.yml").unlink()
-
-
-@pytest.fixture(
-    params=[
-        None,
-        "_rename_check_file",
-        "_split_examples_across_nested_files",
-        "_mark_unlisted_check_private",
-    ],
-    ids=["all-listed", "renamed-file", "split-examples", "private-without-tests"],
-)
-def _keep_source_valid(request: pytest.FixtureRequest) -> None:
-    if request.param:
-        request.getfixturevalue(request.param)
-
-
-@pytest.fixture(
-    params=["", "invalid:\n", "invalid: []\n"], ids=["missing", "null", "empty"]
-)
-def _remove_invalid_examples(request: pytest.FixtureRequest, source_work: Path) -> None:
-    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
-    test.write_text(
-        test.read_text(encoding="utf-8").partition("invalid:")[0] + request.param,
-        encoding="utf-8",
-    )
-
-
-@pytest.fixture
-def _split_examples_across_nested_files(source_work: Path) -> None:
-    mark_unlisted_check_private(source_work)
-    tests = source_work / "lint" / "rule-tests"
-    (tests / "sample-error-test.yml").unlink()
-    (tests / "nested").mkdir()
-    (tests / "nested" / "valid.yml").write_text(
-        "id: sample-error\nvalid:\n  - 'x = 1'\n", encoding="utf-8"
-    )
-    (tests / "nested" / "invalid.yml").write_text(
-        "id: sample-warning\nvalid:\n  - 'x = 1'\n---\n"
-        "id: sample-error\ninvalid:\n"
-        "  - |\n    try:\n        run()\n    except:\n        pass\n",
-        encoding="utf-8",
-    )
-
-
-@pytest.fixture
-def _link_rule_test_outside(tmp_path: Path, source_work: Path) -> None:
-    outside = tmp_path / "outside-test.yml"
-    outside.write_bytes(
-        (source_work / "lint" / "rule-tests" / "sample-error-test.yml").read_bytes()
-    )
-    try:
-        (source_work / "lint" / "rule-tests" / "linked.yml").symlink_to(outside)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
-
-
-@pytest.fixture
-def verify_source(
-    *,
-    source_work: Path,
-    catalog_store: SourceCatalogStore,
-    rule_engine: RuleEngine,
-) -> Callable[[], StepPassed | StepFailedError]:
-    return partial(
-        check_source_packs,
-        root=source_work,
-        catalogs=catalog_store,
-        engine=rule_engine,
-    )
-
-
-SOURCE_FAULTS = {
-    "_list_missing_check": "pack 'source/core' is missing check 'typo-check'",
-    "_add_unlisted_check": (
-        "check 'sample-warning' is in no pack; list it in a pack or in `private`"
-    ),
-    "_invert_sgconfig_tests": "sample-error",
-    "_invert_disabled_rule_examples": "sample-error",
-}
-
-
-@pytest.fixture(params=list(SOURCE_FAULTS))
-def source_fault(request: pytest.FixtureRequest) -> str:
-    request.getfixturevalue(request.param)
-    return SOURCE_FAULTS[request.param]
-
-
-@pytest.fixture
-def _invert_sgconfig_tests(source_work: Path) -> None:
-    custom_tests = source_work / "lint" / "custom-tests"
-    custom_tests.mkdir()
-    (custom_tests / "sample-error-test.yml").write_text(
-        INVERTED_SAMPLE_ERROR_TEST, encoding="utf-8"
-    )
-    (source_work / "lint" / "sgconfig.yml").write_text(
-        "ruleDirs: [rules]\ntestConfigs:\n  - testDir: custom-tests\n",
-        encoding="utf-8",
-    )
-
-
-@pytest.fixture
-def _invert_disabled_rule_examples(source_work: Path) -> None:
-    rule_file = source_work / "lint" / "rules" / "sample-error.yml"
-    rule_file.write_text(
-        rule_file.read_text(encoding="utf-8").replace(
-            "severity: error", "severity: off"
-        ),
-        encoding="utf-8",
-    )
-    (source_work / "lint" / "rule-tests" / "sample-error-test.yml").write_text(
-        INVERTED_SAMPLE_ERROR_TEST, encoding="utf-8"
     )

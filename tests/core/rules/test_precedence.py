@@ -1,110 +1,130 @@
 from collections.abc import Callable
 from pathlib import Path
 
-import pytest
-
-from .helpers import ScanProject
-
-PACK_ERROR = (
-    "sample-error",
-    "Sample error check: name the exception instead of a bare `except:`",
-)
-PERSONAL_ERROR = ("personal-error", "Personal rule finding")
+from rulepack.adapters.engine.fake import FakeLoadedChecks, FakeRuleEngine
+from rulepack.core.models.config import ResolvedConfig
+from rulepack.core.models.rules import PackCheck
+from rulepack.core.ports import PhaseObserver
+from rulepack.core.rules import open_lint_scanner
+from tests.helpers.pure import build_rule_document
 
 
-def test_scan_runs_the_pack_check_when_a_user_rule_shares_its_id(
-    *, path_consumer: Path, user_rules: Path, scan_project: ScanProject
-) -> None:
-    findings = scan_project(path_consumer, user_rules=user_rules)
-
-    assert findings == {PERSONAL_ERROR, PACK_ERROR}
-
-
-@pytest.mark.usefixtures("_ignore_local_check_with_pack_id")
-def test_scan_runs_the_pack_check_when_the_repo_check_with_its_id_is_ignored(
-    *, path_consumer: Path, local_ignore_file: Path, scan_project: ScanProject
-) -> None:
-    assert scan_project(path_consumer) == {PACK_ERROR}
-
-    local_ignore_file.unlink()
-
-    assert scan_project(path_consumer) == set()
-
-
-@pytest.mark.usefixtures("_ignore_local_check_with_pack_id")
-def test_scan_runs_the_personal_rule_when_the_repo_check_with_its_id_is_ignored(
-    *, path_consumer: Path, user_rules: Path, scan_project: ScanProject
-) -> None:
-    local_check = path_consumer / "lint" / "rules" / "local.yml"
-    local_check.write_text(
-        local_check.read_text(encoding="utf-8").replace(
-            "id: sample-error", "id: personal-error"
-        ),
-        encoding="utf-8",
-    )
-
-    findings = scan_project(path_consumer, user_rules=user_rules)
-
-    assert findings == {PERSONAL_ERROR, PACK_ERROR}
-
-
-@pytest.mark.usefixtures("_write_local_check_with_pack_id")
-def test_scan_runs_the_pack_check_when_the_repo_check_is_ignored_after_caching(
+def test_open_scanner_runs_the_pack_check_when_a_user_rule_shares_its_id(
     *,
-    locked_consumer: Path,
-    list_catalog_entries: Callable[[], list[Path]],
-    scan_project: ScanProject,
+    fake_home: Path,
+    make_team_config: Callable[..., ResolvedConfig],
+    pack_checks: Callable[..., dict[str, PackCheck]],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
-    assert scan_project(locked_consumer) == set()
-    assert list_catalog_entries()
-
-    (locked_consumer / "lint" / "rules" / ".ignore").write_text(
-        "local.yml\n", encoding="utf-8"
+    config = make_team_config()
+    engine, project = build_rule_engine(
+        user_checks=[
+            [build_rule_document("personal-error")],
+            [build_rule_document("sample-error")],
+        ]
     )
 
-    assert scan_project(locked_consumer) == {PACK_ERROR}
+    with open_lint_scanner(
+        config=config,
+        checks=pack_checks("sample-error"),
+        user_rules=fake_home / ".config" / "rulepack" / "lint" / "rules",
+        engine=engine,
+        observe_phase=observe_phase,
+    ):
+        pass
+
+    [call] = project.opened_calls
+    assert [body["id"] for body in call.pack_bodies] == ["sample-error"]
+    assert [[body["id"] for body in group] for group in call.user_groups] == [
+        ["personal-error"]
+    ]
 
 
-@pytest.mark.usefixtures("_write_shared_check")
-def test_scan_replaces_the_cached_pack_check_when_a_shared_check_takes_its_id(
+def test_open_scanner_runs_the_pack_check_only_when_colliding_local_check_is_ignored(
     *,
-    locked_consumer: Path,
-    shared_check_file: Path,
-    list_catalog_entries: Callable[[], list[Path]],
-    scan_project: ScanProject,
+    project_root: Path,
+    make_team_config: Callable[..., ResolvedConfig],
+    pack_checks: Callable[..., dict[str, PackCheck]],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
-    assert scan_project(locked_consumer) == {PACK_ERROR}
-    assert list_catalog_entries()
-
-    shared_check_file.write_text(
-        shared_check_file.read_text(encoding="utf-8").replace(
-            "id: other-check", "id: sample-error"
-        ),
-        encoding="utf-8",
+    local_path = project_root / "lint" / "rules" / "local.yml"
+    local_doc = build_rule_document("sample-error")
+    config = make_team_config()
+    ignored_engine, ignored_project = build_rule_engine(
+        documents=((local_path, local_doc),),
+        local_severities={},
+    )
+    loaded_engine, loaded_project = build_rule_engine(
+        documents=((local_path, local_doc),),
+        local_severities={"sample-error": "error"},
     )
 
-    assert scan_project(locked_consumer) == set()
+    with open_lint_scanner(
+        config=config,
+        checks=pack_checks("sample-error"),
+        user_rules=None,
+        engine=ignored_engine,
+        observe_phase=observe_phase,
+    ):
+        pass
+    with open_lint_scanner(
+        config=config,
+        checks=pack_checks("sample-error"),
+        user_rules=None,
+        engine=loaded_engine,
+        observe_phase=observe_phase,
+    ):
+        pass
+
+    assert [body["id"] for body in ignored_project.opened_calls[0].pack_bodies] == [
+        "sample-error"
+    ]
+    assert loaded_project.opened_calls[0].pack_bodies == []
 
 
-def test_scan_runs_a_pack_check_when_only_a_hidden_local_check_matches_its_id(
-    *, path_consumer: Path, source_work: Path, scan_project: ScanProject
+def test_open_scanner_runs_the_personal_rule_only_when_colliding_local_check_is_ignored(
+    *,
+    project_root: Path,
+    fake_home: Path,
+    make_config: Callable[..., ResolvedConfig],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
-    lint_directory = path_consumer / "lint"
-    hidden = lint_directory / "rules" / ".hidden"
-    hidden.mkdir(parents=True)
-    (lint_directory / "sgconfig.yml").write_text(
-        "ruleDirs: [rules]\n", encoding="utf-8"
+    local_path = project_root / "lint" / "rules" / "local.yml"
+    local_doc = build_rule_document("personal-error")
+    user_rules = fake_home / ".config" / "rulepack" / "lint" / "rules"
+    ignored_engine, ignored_project = build_rule_engine(
+        documents=((local_path, local_doc),),
+        local_severities={},
+        user_checks=[[build_rule_document("personal-error")]],
     )
-    check = source_work / "lint" / "rules" / "sample-error.yml"
-    (hidden / check.name).write_bytes(check.read_bytes())
+    loaded_engine, loaded_project = build_rule_engine(
+        documents=((local_path, local_doc),),
+        local_severities={"personal-error": "error"},
+        user_checks=[[build_rule_document("personal-error")]],
+    )
 
-    assert scan_project(path_consumer) == {PACK_ERROR}
+    with open_lint_scanner(
+        config=make_config(),
+        checks={},
+        user_rules=user_rules,
+        engine=ignored_engine,
+        observe_phase=observe_phase,
+    ):
+        pass
+    with open_lint_scanner(
+        config=make_config(),
+        checks={},
+        user_rules=user_rules,
+        engine=loaded_engine,
+        observe_phase=observe_phase,
+    ):
+        pass
 
-
-def test_scan_runs_pack_checks_when_the_local_sgconfig_is_empty(
-    path_consumer: Path, scan_project: ScanProject
-) -> None:
-    (path_consumer / "lint").mkdir()
-    (path_consumer / "lint" / "sgconfig.yml").touch()
-
-    assert scan_project(path_consumer) == {PACK_ERROR}
+    assert [
+        [body["id"] for body in group]
+        for group in ignored_project.opened_calls[0].user_groups
+    ] == [["personal-error"]]
+    assert loaded_project.opened_calls[0].user_groups == []

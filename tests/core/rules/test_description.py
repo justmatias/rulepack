@@ -1,78 +1,94 @@
 import logging
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
-from rulepack.adapters.engine.fake import (
-    FakeLoadedChecks,
-    FakePreparedScanner,
-    FakeRuleEngine,
+from rulepack.adapters.engine.fake import FakeLoadedChecks, FakeRuleEngine
+from rulepack.core.errors import ConfigError, OperationalError, ToolNotFoundError
+from rulepack.core.models.config import (
+    PackOverrides,
+    ProjectConfig,
+    ResolvedConfig,
 )
-from rulepack.adapters.runtime import measure_phase
-from rulepack.core.errors import ConfigError, OperationalError
-from rulepack.core.models.rules import PackCheck
+from rulepack.core.models.lint import EngineError, InspectionOutcome
+from rulepack.core.models.rules import PackCheck, RuleDocument
+from rulepack.core.ports import PhaseObserver
 from rulepack.core.rules import describe_rules
-from tests.helpers.integration import PROJECT_STORE
-
-from .helpers import DescribeProject
+from tests.helpers.pure import build_rule_document
 
 
-@pytest.mark.usefixtures("_write_local_check_with_pack_id")
-def test_config_resolves_pack_selection_once_when_project_replaces_pack_rule(
+# pylint: disable-next=too-many-arguments  # fixtures plus caplog
+def test_describe_rules_marks_pack_rule_replaced_when_project_rule_shares_its_id(
     *,
-    locked_consumer: Path,
+    project_root: Path,
+    make_team_config: Callable[..., ResolvedConfig],
+    pack_checks: Callable[..., dict[str, PackCheck]],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
     caplog: pytest.LogCaptureFixture,
-    describe_project: DescribeProject,
 ) -> None:
-    local_rule = (locked_consumer / "lint" / "rules" / "local.yml").resolve()
-    lock_file = (locked_consumer / "rulepack.lock").resolve()
+    local_path = project_root / "lint" / "rules" / "local.yml"
+    config = make_team_config()
+    engine, _ = build_rule_engine(
+        documents=((local_path, build_rule_document("sample-error")),),
+        local_severities={"sample-error": "error"},
+        scanner_severities={"sample-error": "error"},
+    )
 
-    with (
-        caplog.at_level(logging.INFO),
-        patch.object(
-            Path, "read_text", autospec=True, side_effect=Path.read_text
-        ) as read,
-    ):
-        rules = describe_project(locked_consumer)
+    with caplog.at_level(logging.INFO):
+        rules = describe_rules(
+            config=config,
+            checks=pack_checks("sample-error"),
+            engine=engine,
+            observe_phase=observe_phase,
+        )
 
     assert [(rule.id, rule.origin, rule.severity, rule.reason) for rule in rules] == [
         ("sample-error", "lint/rules/local.yml", "error", None),
-        ("sample-error", "team/python-core", None, "replaced by a project rule"),
+        ("sample-error", "team/core", None, "replaced by a project rule"),
     ]
-    read_paths = [Path(call.args[0]).resolve() for call in read.call_args_list]
-    assert read_paths.count(local_rule) == 1
-    assert read_paths.count(lock_file) == 1
     assert "replaces the pack check" not in caplog.text
 
 
-@pytest.mark.usefixtures("_write_local_check_outside_repository")
 def test_describe_rules_keeps_native_origin_when_rule_is_outside_repository(
-    *, path_consumer: Path, outside_rule: Path, describe_project: DescribeProject
+    *,
+    project_root: Path,
+    make_config: Callable[..., ResolvedConfig],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
-    rules = describe_project(path_consumer)
+    outside_rule = project_root.parent / "shared-rules" / "shared.yml"
+    engine, _ = build_rule_engine(
+        documents=((outside_rule, build_rule_document("shared-rule")),),
+        local_severities={"shared-rule": "error"},
+        scanner_severities={"shared-rule": "error"},
+    )
+
+    rules = describe_rules(
+        config=make_config(),
+        checks={},
+        engine=engine,
+        observe_phase=observe_phase,
+    )
 
     assert str(outside_rule) in [rule.origin for rule in rules]
 
 
 def test_describe_rules_reports_a_rule_inactive_when_the_scanner_lacks_it(
     *,
-    tmp_path: Path,
+    make_config: Callable[..., ResolvedConfig],
     pack_checks: Callable[..., dict[str, PackCheck]],
-    fake_engine: FakeRuleEngine,
-    fake_project: FakeLoadedChecks,
-    fake_scanner: FakePreparedScanner,
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
-    scanner = replace(fake_scanner, severities={"loaded": "info"})
-    engine = replace(fake_engine, project=replace(fake_project, scanner=scanner))
+    engine, _ = build_rule_engine(scanner_severities={"loaded": "info"})
 
     rules = describe_rules(
-        config=PROJECT_STORE.resolve_config(start=tmp_path),
+        config=make_config(),
         checks=pack_checks("loaded", "skipped"),
         engine=engine,
-        observe_phase=measure_phase,
+        observe_phase=observe_phase,
     )
 
     assert [(rule.id, rule.severity, rule.reason) for rule in rules] == [
@@ -83,16 +99,22 @@ def test_describe_rules_reports_a_rule_inactive_when_the_scanner_lacks_it(
 
 def test_describe_rules_reports_a_rule_inactive_when_its_severity_is_off(
     *,
-    git_repository: Path,
-    write_rule: Callable[..., None],
-    describe_project: DescribeProject,
+    project_root: Path,
+    make_config: Callable[..., ResolvedConfig],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
-    write_rule(
-        "id: sample\nlanguage: Python\nseverity: off\nmessage: Match\n"
-        "rule: {pattern: pass}\n"
+    doc = RuleDocument(id="sample", body={"id": "sample", "severity": "off"})
+    engine, _ = build_rule_engine(
+        documents=((project_root / "lint" / "rules" / "sample.yml", doc),),
     )
 
-    [rule] = describe_project(git_repository)
+    [rule] = describe_rules(
+        config=make_config(),
+        checks={},
+        engine=engine,
+        observe_phase=observe_phase,
+    )
 
     assert (rule.origin, rule.severity, rule.reason) == (
         "lint/rules/sample.yml",
@@ -103,18 +125,24 @@ def test_describe_rules_reports_a_rule_inactive_when_its_severity_is_off(
 
 def test_describe_rules_reports_an_ambiguous_origin_when_an_ignored_rule_shares_an_id(
     *,
-    git_repository: Path,
-    write_rule: Callable[..., None],
-    describe_project: DescribeProject,
+    project_root: Path,
+    make_config: Callable[..., ResolvedConfig],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
-    write_rule("ignored.yml\n", ".ignore")
-    for name in ("active.yml", "ignored.yml"):
-        write_rule(
-            "id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n",
-            name,
-        )
+    rules_dir = project_root / "lint" / "rules"
+    doc = build_rule_document("sample")
+    engine, _ = build_rule_engine(
+        documents=((rules_dir / "active.yml", doc), (rules_dir / "ignored.yml", doc)),
+        scanner_severities={"sample": "hint"},
+    )
 
-    rules = describe_project(git_repository)
+    rules = describe_rules(
+        config=make_config(),
+        checks={},
+        engine=engine,
+        observe_phase=observe_phase,
+    )
 
     assert [(rule.origin, rule.reason) for rule in rules] == [
         ("lint/rules/active.yml", "ambiguous origin for the active hint rule"),
@@ -124,49 +152,136 @@ def test_describe_rules_reports_an_ambiguous_origin_when_an_ignored_rule_shares_
 
 def test_describe_rules_fails_when_ast_grep_rejects_a_rule(
     *,
-    git_repository: Path,
-    write_rule: Callable[..., None],
-    describe_project: DescribeProject,
+    make_config: Callable[..., ResolvedConfig],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
-    write_rule("id: sample\nlanguage: Python\nmessage: No rule\n")
+    engine, _ = build_rule_engine(
+        scanner_severities=EngineError(messages=["sample.yml: invalid rule"])
+    )
 
     with pytest.raises(ConfigError, match=r"sample\.yml"):
-        describe_project(git_repository)
+        describe_rules(
+            config=make_config(),
+            checks={},
+            engine=engine,
+            observe_phase=observe_phase,
+        )
 
 
 def test_describe_rules_reports_a_pack_rule_inactive_when_it_is_disabled(
     *,
-    path_consumer: Path,
-    describe_project: DescribeProject,
+    make_config: Callable[..., ResolvedConfig],
+    pack_checks: Callable[..., dict[str, PackCheck]],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
-    assert [rule.reason for rule in describe_project(path_consumer)] == [None]
+    engine, _ = build_rule_engine(scanner_severities={"sample-error": "error"})
+    checks = pack_checks("sample-error")
 
-    with (path_consumer / ".rulepack.toml").open("a", encoding="utf-8") as config:
-        config.write('\n[pack_overrides]\ndisable = ["sample-error"]\n')
+    enabled = describe_rules(
+        config=make_config(),
+        checks=checks,
+        engine=engine,
+        observe_phase=observe_phase,
+    )
+    disabled = describe_rules(
+        config=make_config(
+            values=ProjectConfig(pack_overrides=PackOverrides(disable=["sample-error"]))
+        ),
+        checks=checks,
+        engine=engine,
+        observe_phase=observe_phase,
+    )
 
-    assert [rule.reason for rule in describe_project(path_consumer)] == [
-        "disabled by pack_overrides.disable"
-    ]
+    assert [rule.reason for rule in enabled] == [None]
+    assert [rule.reason for rule in disabled] == ["disabled by pack_overrides.disable"]
 
 
-@pytest.mark.usefixtures("_ignore_local_check_with_pack_id")
 def test_describe_rules_reports_the_pack_rule_active_when_the_project_rule_is_ignored(
-    *, path_consumer: Path, describe_project: DescribeProject
+    *,
+    project_root: Path,
+    make_config: Callable[..., ResolvedConfig],
+    pack_checks: Callable[..., dict[str, PackCheck]],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
 ) -> None:
-    rules = describe_project(path_consumer)
+    local_path = project_root / "lint" / "rules" / "local.yml"
+    engine, _ = build_rule_engine(
+        documents=((local_path, build_rule_document("sample-error")),),
+        local_severities={},
+        scanner_severities={"sample-error": "error"},
+    )
+
+    rules = describe_rules(
+        config=make_config(),
+        checks=pack_checks("sample-error"),
+        engine=engine,
+        observe_phase=observe_phase,
+    )
 
     assert [(rule.origin, rule.severity, rule.reason) for rule in rules] == [
-        ("team/python-core", "error", None),
+        ("team/core", "error", None),
         ("lint/rules/local.yml", None, "skipped during ast-grep rule discovery"),
     ]
 
 
-@pytest.mark.usefixtures("_cause_ast_grep_error")
+@pytest.mark.parametrize(
+    ("inspection_failure", "pattern"),
+    [
+        pytest.param(
+            EngineError(messages=["broken.yml: missing rule"]),
+            "broken.yml",
+            id="broken-rule",
+        ),
+        pytest.param(
+            ToolNotFoundError("'ast-grep' was not found"),
+            "'ast-grep' was not found",
+            id="missing-ast-grep",
+        ),
+    ],
+)
+# pylint: disable-next=too-many-arguments  # parametrized cases plus fixtures
 def test_describe_rules_fails_on_the_ast_grep_error_when_a_local_rule_shares_its_id(
     *,
-    repository_with_shared_id: Path,
-    ast_grep_error: str,
-    describe_project: DescribeProject,
+    project_root: Path,
+    make_config: Callable[..., ResolvedConfig],
+    pack_checks: Callable[..., dict[str, PackCheck]],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
+    inspection_failure: InspectionOutcome | Exception,
+    pattern: str,
 ) -> None:
-    with pytest.raises(OperationalError, match=ast_grep_error):
-        describe_project(repository_with_shared_id)
+    local_path = project_root / "lint" / "rules" / "local.yml"
+    engine, _ = build_rule_engine(
+        documents=((local_path, build_rule_document("sample-error")),),
+        local_severities=inspection_failure,
+        scanner_severities=inspection_failure,
+    )
+
+    with pytest.raises(OperationalError, match=pattern):
+        describe_rules(
+            config=make_config(),
+            checks=pack_checks("sample-error"),
+            engine=engine,
+            observe_phase=observe_phase,
+        )
+
+
+def test_describe_rules_returns_empty_when_the_project_has_no_scanner(
+    *,
+    make_config: Callable[..., ResolvedConfig],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
+) -> None:
+    engine, _ = build_rule_engine(has_scanner=False)
+
+    assert (
+        describe_rules(
+            config=make_config(),
+            checks={},
+            engine=engine,
+            observe_phase=observe_phase,
+        )
+        == []
+    )

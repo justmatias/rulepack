@@ -2,12 +2,13 @@ from collections.abc import Callable
 
 import pytest
 
+from rulepack.adapters.storage.fake import FakeProjectStore
 from rulepack.core.errors import ConfigError
-from rulepack.core.models.config import GitSource
+from rulepack.core.models.config import GitSource, PackOverrides
 from rulepack.core.packs import SourceLocker
 from rulepack.core.ports import PackDeps
-from tests.helpers.integration import PROJECT_STORE
 
+from .conftest import TEAM_URL
 from .helpers import COMMITS, UpgradeCase, WriteTeamConfig
 
 OLD = "a" * 40
@@ -82,27 +83,28 @@ OLD = "a" * 40
 def test_upgrade_moves_the_config_and_lock_when_a_newer_pin_exists(
     *,
     case: UpgradeCase,
+    fake_projects: FakeProjectStore,
     write_team_config: WriteTeamConfig,
     lock_team: Callable[..., None],
     upgrade_deps: Callable[[set[str]], PackDeps],
 ) -> None:
-    config = write_team_config(case.configured_ref)
+    config = write_team_config(ref=case.configured_ref)
     if case.locked_ref:
         lock_team(team=(case.locked_ref, OLD))
-    before = PROJECT_STORE.read_lock(config.lock_file).sources.get("team")
+    before = fake_projects.read_lock(config.lock_file).sources.get("team")
     assert (before and before.commit) == (OLD if case.locked_ref else None)
 
     [change] = SourceLocker(config=config, deps=upgrade_deps(case.tags)).upgrade(
         names=[], dry_run=False
     )
 
-    entry = PROJECT_STORE.read_lock(config.lock_file).sources["team"]
+    entry = fake_projects.read_lock(config.lock_file).sources["team"]
     assert (entry.ref, entry.commit) == (case.new_ref, case.new_commit)
     assert change.current == entry
     assert change.previous.ref == (case.locked_ref or case.configured_ref)
     moved_from = case.configured_ref if case.new_ref != case.configured_ref else None
     assert change.previous_config_ref == moved_from
-    configured = PROJECT_STORE.resolve_config(start=config.root).values.sources["team"]
+    configured = fake_projects.resolve_config(start=config.root).values.sources["team"]
     assert isinstance(configured, GitSource)
     assert configured.ref == case.new_ref
 
@@ -120,21 +122,22 @@ def test_upgrade_changes_nothing_when_the_locked_ref_cannot_move(
     *,
     ref: str,
     tags: set[str],
+    fake_projects: FakeProjectStore,
     write_team_config: WriteTeamConfig,
     lock_team: Callable[..., None],
     upgrade_deps: Callable[[set[str]], PackDeps],
-    read_project_bytes: Callable[[], list[bytes]],
 ) -> None:
-    config = write_team_config(ref)
+    config = write_team_config(ref=ref)
     lock_team(team=(ref, COMMITS.get(ref, OLD)))
-    before = read_project_bytes()
+    lock_before = fake_projects.read_lock(config.lock_file)
 
     changes = SourceLocker(config=config, deps=upgrade_deps(tags)).upgrade(
         names=[], dry_run=False
     )
 
     assert changes == []
-    assert read_project_bytes() == before
+    assert fake_projects.read_lock(config.lock_file) == lock_before
+    assert fake_projects.resolve_config(start=config.root) == config
 
 
 @pytest.mark.parametrize(
@@ -147,33 +150,34 @@ def test_upgrade_writes_nothing_when_dry_run(
     *,
     configured_ref: str,
     locked_ref: str,
+    fake_projects: FakeProjectStore,
     write_team_config: WriteTeamConfig,
     lock_team: Callable[..., None],
     upgrade_deps: Callable[[set[str]], PackDeps],
-    read_project_bytes: Callable[[], list[bytes]],
 ) -> None:
-    config = write_team_config(configured_ref)
+    config = write_team_config(ref=configured_ref)
     lock_team(team=(locked_ref, OLD))
-    before = read_project_bytes()
+    lock_before = fake_projects.read_lock(config.lock_file)
 
     changes = SourceLocker(
         config=config, deps=upgrade_deps({"v1.0.0", "v2.0.0"})
     ).upgrade(names=[], dry_run=True)
 
     assert [change.name for change in changes] == ["team"]
-    assert read_project_bytes() == before
+    assert fake_projects.read_lock(config.lock_file) == lock_before
+    assert fake_projects.resolve_config(start=config.root) == config
 
 
 def test_upgrade_moves_only_the_named_source_when_given_a_name(
     *,
+    fake_projects: FakeProjectStore,
     write_team_config: WriteTeamConfig,
     lock_team: Callable[..., None],
     upgrade_deps: Callable[[set[str]], PackDeps],
 ) -> None:
     config = write_team_config(
-        "main",
-        extra='\n[sources.untouched]\ngit = "https://example.invalid/team.git"\n'
-        'ref = "main"\n',
+        ref="main",
+        extra_sources={"untouched": GitSource(git=TEAM_URL, ref="main")},
     )
     lock_team(team=("main", OLD), untouched=("main", OLD))
 
@@ -181,7 +185,7 @@ def test_upgrade_moves_only_the_named_source_when_given_a_name(
         names=["team"], dry_run=False
     )
 
-    pins = PROJECT_STORE.read_lock(config.lock_file).sources
+    pins = fake_projects.read_lock(config.lock_file).sources
     assert (pins["team"].commit, pins["untouched"].commit) == (COMMITS["main"], OLD)
 
 
@@ -190,7 +194,9 @@ def test_upgrade_fails_when_a_source_name_is_unknown(
     write_team_config: WriteTeamConfig,
     upgrade_deps: Callable[[set[str]], PackDeps],
 ) -> None:
-    locker = SourceLocker(config=write_team_config("main"), deps=upgrade_deps(set()))
+    locker = SourceLocker(
+        config=write_team_config(ref="main"), deps=upgrade_deps(set())
+    )
 
     with pytest.raises(ConfigError, match="no git source named unknown"):
         locker.upgrade(names=["unknown"], dry_run=False)
@@ -198,16 +204,16 @@ def test_upgrade_fails_when_a_source_name_is_unknown(
 
 def test_upgrade_saves_nothing_when_an_overridden_check_disappears(
     *,
+    fake_projects: FakeProjectStore,
     write_team_config: WriteTeamConfig,
     lock_team: Callable[..., None],
     upgrade_deps: Callable[[set[str]], PackDeps],
-    read_project_bytes: Callable[[], list[bytes]],
 ) -> None:
     config = write_team_config(
-        "main", extra='\n[pack_overrides]\ndisable = ["removed-check"]\n'
+        ref="main", pack_overrides=PackOverrides(disable=["removed-check"])
     )
     lock_team(team=("main", OLD))
-    before = read_project_bytes()
+    lock_before = fake_projects.read_lock(config.lock_file)
     locker = SourceLocker(config=config, deps=upgrade_deps(set()))
 
     with pytest.raises(
@@ -215,4 +221,5 @@ def test_upgrade_saves_nothing_when_an_overridden_check_disappears(
     ):
         locker.upgrade(names=[], dry_run=False)
 
-    assert read_project_bytes() == before
+    assert fake_projects.read_lock(config.lock_file) == lock_before
+    assert fake_projects.resolve_config(start=config.root) == config

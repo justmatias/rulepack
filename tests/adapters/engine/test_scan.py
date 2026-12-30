@@ -1,3 +1,4 @@
+import logging
 import subprocess
 import sys
 from collections.abc import Callable
@@ -330,3 +331,21 @@ def test_run_json_scans_every_file_when_names_exceed_one_command_line(
     assert sorted(finding.file for finding in result.findings) == (
         many_long_javascript_files
     )
+
+
+def test_run_json_launches_ast_grep_once_for_a_file_when_it_collects_findings(
+    inspection_root: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.DEBUG, logger="rulepack.adapters.engine"):
+        AstGrepScan(
+            root=inspection_root,
+            sgconfig=inspection_root / "sgconfig.yml",
+            target=FileListTarget(files=["app.js"]),
+        ).run_json()
+
+    launches = [
+        message
+        for message in caplog.messages
+        if message.startswith("run: ") and message.endswith(" app.js")
+    ]
+    assert len(launches) == 1

@@ -1,6 +1,5 @@
 import json
 import shutil
-import subprocess
 import sys
 from collections.abc import Callable
 from os import devnull
@@ -14,19 +13,12 @@ from polyfactory.pytest_plugin import register_fixture
 from rulepack.adapters.engine import AstGrepEngine
 from rulepack.adapters.runtime import load_settings
 from rulepack.adapters.storage import FilesystemCatalogStore
-from rulepack.adapters.vcs import GitSourceVcs, GitWorkspaceVcs
+from rulepack.adapters.vcs import GitSourceVcs
 from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.models.lint import Finding
 from rulepack.core.models.packs import LockEntry
 from rulepack.core.packs import SourceLocker
-from rulepack.core.ports import (
-    PackDeps,
-    RuleEngine,
-    SourceCatalogStore,
-    SourceVcs,
-    WorkspaceVcs,
-)
-from tests.core.packs import UnbuildablePack
+from rulepack.core.ports import PackDeps
 from tests.helpers.integration import (
     PROJECT_STORE,
     SAMPLE_REPOSITORY,
@@ -84,16 +76,6 @@ def write_config(git_repository: Path) -> Callable[..., Path]:
         return write_config_file(repository=git_repository, content=content, name=name)
 
     return write
-
-
-@pytest.fixture
-def _time_out_subprocess(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make every subprocess time out, reporting no time left as POSIX can."""
-
-    def time_out(command: list[str], **_kwargs: object) -> object:
-        raise subprocess.TimeoutExpired(command, 0)
-
-    monkeypatch.setattr(subprocess, "run", time_out)
 
 
 @pytest.fixture
@@ -232,16 +214,6 @@ def cache_directory(cache_home: Path) -> Path:
     return cache_home / "rulepack" / "sources"
 
 
-@pytest.fixture
-def catalog_directory(cache_directory: Path) -> Path:
-    return cache_directory.parent / "catalogs"
-
-
-@pytest.fixture
-def list_catalog_entries(catalog_directory: Path) -> Callable[[], list[Path]]:
-    return lambda: sorted(catalog_directory.glob("*.json"))
-
-
 @pytest.fixture(scope="session")
 def published_source_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     template = tmp_path_factory.mktemp("published-source")
@@ -318,35 +290,15 @@ def consumer(
 
 
 @pytest.fixture
-def workspace_vcs() -> WorkspaceVcs:
-    return GitWorkspaceVcs()
-
-
-@pytest.fixture
-def source_vcs() -> SourceVcs:
-    return GitSourceVcs()
-
-
-@pytest.fixture
-def rule_engine() -> RuleEngine:
-    return AstGrepEngine()
-
-
-@pytest.fixture
-def catalog_store(rule_engine: RuleEngine) -> SourceCatalogStore:
-    return FilesystemCatalogStore(load_engine=lambda: rule_engine)
-
-
-@pytest.fixture
-def pack_deps(source_vcs: SourceVcs, catalog_store: SourceCatalogStore) -> PackDeps:
-    return PackDeps(projects=PROJECT_STORE, sources=source_vcs, catalogs=catalog_store)
-
-
-@pytest.fixture
-def lock_project(pack_deps: PackDeps) -> Callable[[Path], None]:
+def lock_project() -> Callable[[Path], None]:
     def lock(project: Path) -> None:
+        deps = PackDeps(
+            projects=PROJECT_STORE,
+            sources=GitSourceVcs(),
+            catalogs=FilesystemCatalogStore(load_engine=AstGrepEngine),
+        )
         SourceLocker(
-            config=PROJECT_STORE.resolve_config(start=project), deps=pack_deps
+            config=PROJECT_STORE.resolve_config(start=project), deps=deps
         ).lock()
 
     return lock
@@ -378,40 +330,6 @@ def _write_scan_exclude_config(write_config: Callable[..., Path]) -> None:
 @pytest.fixture
 def _write_path_source_config(write_config: Callable[..., Path]) -> None:
     write_config('[sources.team]\npath = "packs/team"\n')
-
-
-BROKEN_LISTED_PACKS = [
-    pytest.param(
-        UnbuildablePack(
-            manifest='[packs.python-core]\nchecks = ["sample-error", "typo-check"]\n',
-            error="pack 'team/python-core' is missing check 'typo-check'",
-        ),
-        id="missing-check",
-    ),
-    pytest.param(
-        UnbuildablePack(
-            manifest='[packs.python-core]\nchecks = ["sample-error", "sample-error"]\n',
-            error="pack 'team/python-core' lists check 'sample-error' twice",
-        ),
-        id="repeated-check",
-    ),
-]
-
-
-@pytest.fixture(
-    params=[
-        pytest.param(
-            UnbuildablePack(
-                manifest='[packs.renamed]\nchecks = ["sample-error"]\n',
-                error="source 'team' has no pack 'python-core'",
-            ),
-            id="missing-pack",
-        ),
-        *BROKEN_LISTED_PACKS,
-    ]
-)
-def unbuildable_pack(request: pytest.FixtureRequest) -> UnbuildablePack:
-    return request.param
 
 
 @pytest.fixture
@@ -471,13 +389,6 @@ def _make_ast_grep_unlaunchable(
         )
 
 
-@pytest.fixture
-def repository_with_shared_id(path_consumer: Path) -> Path:
-    """The repo `_cause_ast_grep_error` breaks; the CLI tests override it."""
-    write_local_check_with_pack_id(path_consumer)
-    return path_consumer
-
-
 @pytest.fixture(
     params=["broken.yml", "'ast-grep' was not found"],
     ids=["broken-rule", "missing-ast-grep"],
@@ -502,14 +413,3 @@ def _cause_ast_grep_error(
 @pytest.fixture
 def _add_unlisted_check(source_work: Path) -> None:
     add_unlisted_check(source_work)
-
-
-@pytest.fixture
-def write_rule(git_repository: Path) -> Callable[..., None]:
-
-    def write(content: str, name: str = "sample.yml") -> None:
-        rules = git_repository / "lint" / "rules"
-        rules.mkdir(parents=True, exist_ok=True)
-        (rules / name).write_text(content, encoding="utf-8")
-
-    return write

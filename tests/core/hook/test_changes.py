@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.harnesses import write_settings_file
+from rulepack.adapters.harnesses.fake import FakeHookSettingsReader
 from rulepack.core.hook import plan_install
 from rulepack.core.hook.changes import remove_hooks, render_settings
 from rulepack.core.hook.hook_files import list_registrations
@@ -78,13 +78,13 @@ def test_remove_hooks_ignores_the_group_command_when_an_entry_has_nested_hooks()
 
 @pytest.mark.usefixtures("_write_stop_hook_settings")
 def test_install_adds_only_the_missing_event_when_one_hook_is_registered(
-    tmp_path: Path, hook_setup_deps: HookSetupDeps
+    *, project_root: Path, fake_home: Path, hook_setup_deps: HookSetupDeps
 ) -> None:
     plan = plan_install(
         harness=CLAUDE_SETUP,
         user_scope=False,
-        directory=tmp_path,
-        home=tmp_path / "home",
+        directory=project_root,
+        home=fake_home,
         deps=hook_setup_deps,
     )
 
@@ -94,6 +94,7 @@ def test_install_adds_only_the_missing_event_when_one_hook_is_registered(
     ]
 
 
+# pylint: disable-next=too-many-arguments  # parametrized cases plus fixtures
 def test_install_writes_only_missing_hooks_when_planned_twice(
     *,
     plan_for_install: Callable[..., SettingsPlan | BlockedPlan],
@@ -101,6 +102,7 @@ def test_install_writes_only_missing_hooks_when_planned_twice(
     user_scope: bool,
     settings_path: Path,
     file_state: FileState,
+    fake_hook_reader: FakeHookSettingsReader,
 ) -> None:
     first = plan_for_install(harness=harness_setup, user_scope=user_scope)
 
@@ -110,12 +112,13 @@ def test_install_writes_only_missing_hooks_when_planned_twice(
     for change in first.changes:
         assert change.path == settings_path
         assert change.before == (file_state.before or "")
-        write_settings_file(path=change.path, text=change.after)
+        fake_hook_reader.files[change.path] = change.after.encode("utf-8")
     second = plan_for_install(harness=harness_setup, user_scope=user_scope)
     assert isinstance(second, SettingsPlan)
     assert second.changes == []
 
 
+# pylint: disable-next=too-many-arguments  # parametrized cases plus fixtures
 def test_uninstall_restores_the_file_when_planned_after_install(
     *,
     plan_for_install: Callable[..., SettingsPlan | BlockedPlan],
@@ -123,12 +126,13 @@ def test_uninstall_restores_the_file_when_planned_after_install(
     harness_setup: HarnessSetup,
     user_scope: bool,
     populated_text: str,
+    fake_hook_reader: FakeHookSettingsReader,
 ) -> None:
     installed = plan_for_install(harness=harness_setup, user_scope=user_scope)
     assert isinstance(installed, SettingsPlan)
     [change] = installed.changes
     assert change.after != populated_text
-    write_settings_file(path=change.path, text=change.after)
+    fake_hook_reader.files[change.path] = change.after.encode("utf-8")
 
     removal = plan_for_uninstall(harness=harness_setup, user_scope=user_scope)
 
@@ -151,10 +155,10 @@ def test_install_keeps_a_hook_when_it_is_registered_elsewhere_in_scope(
     *,
     plan_for_install: Callable[..., SettingsPlan | BlockedPlan],
     claude_local_settings_path: Path,
-    write_hook_file: Callable[[Path, object], None],
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> None:
     handler = {"type": "command", "command": "rulepack hook post-edit"}
-    write_hook_file(
+    write_fake_hook_file(
         claude_local_settings_path, {"hooks": {"Stop": [{"hooks": [handler]}]}}
     )
 
@@ -206,14 +210,14 @@ def test_plans_do_not_warn_when_the_project_is_the_home_directory(
     *,
     plan_for_install: Callable[..., SettingsPlan | BlockedPlan],
     plan_for_uninstall: Callable[..., SettingsPlan | BlockedPlan],
-    git_repository: Path,
+    project_root: Path,
     claude_settings_path: Path,
-    write_hook_file: Callable[[Path, object], None],
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> None:
-    write_hook_file(claude_settings_path, make_claude_hooks())
+    write_fake_hook_file(claude_settings_path, make_claude_hooks())
 
-    install = plan_for_install(user_scope=True, home=git_repository)
-    uninstall = plan_for_uninstall(user_scope=True, home=git_repository)
+    install = plan_for_install(user_scope=True, home=project_root)
+    uninstall = plan_for_uninstall(user_scope=True, home=project_root)
 
     assert (install.warnings, uninstall.warnings) == ([], [])
     assert isinstance(install, SettingsPlan)
@@ -256,9 +260,9 @@ def test_install_adds_the_event_when_only_an_unknown_one_is_registered(
     *,
     plan_for_install: Callable[..., SettingsPlan | BlockedPlan],
     claude_settings_path: Path,
-    write_hook_file: Callable[[Path, object], None],
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> None:
-    write_hook_file(
+    write_fake_hook_file(
         claude_settings_path, make_claude_hooks(post_edit="rulepack hook postedit")
     )
 
@@ -287,10 +291,10 @@ def test_uninstall_keeps_the_command_when_it_is_chained(
     *,
     plan_for_uninstall: Callable[..., SettingsPlan | BlockedPlan],
     claude_settings_path: Path,
-    write_hook_file: Callable[[Path, object], None],
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> None:
     document = make_claude_hooks(post_edit="format && rulepack hook post-edit")
-    write_hook_file(claude_settings_path, document)
+    write_fake_hook_file(claude_settings_path, document)
 
     plan = plan_for_uninstall()
 
@@ -308,9 +312,9 @@ def test_uninstall_cleans_both_files_when_claude_project_has_local_settings(
     *,
     plan_for_uninstall: Callable[..., SettingsPlan | BlockedPlan],
     claude_local_settings_path: Path,
-    write_hook_file: Callable[[Path, object], None],
+    write_fake_hook_file: Callable[[Path, object], None],
 ) -> None:
-    write_hook_file(claude_local_settings_path, make_claude_hooks())
+    write_fake_hook_file(claude_local_settings_path, make_claude_hooks())
 
     plan = plan_for_uninstall()
 
