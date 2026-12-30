@@ -25,7 +25,6 @@ from .hook_files import (
     ParsedEntry,
     chains_commands,
     collect_places,
-    format_hook_location,
     parse_hook_file,
     parse_rulepack_command,
     select_tables,
@@ -46,7 +45,6 @@ def render_settings(*, document: dict[str, object], like: str) -> str:
 
 
 class ScopeReading(StrictModel):
-    project: Path
     chosen: list[HookFileRead]
     other: list[HookFileRead]
     errors: list[str]
@@ -64,30 +62,30 @@ def read_scopes(
     raw_chosen, raw_other = deps.hook_files.read_raw_scopes(
         harness=harness, user_scope=user_scope, project=project, home=home
     )
-    chosen = [parse_hook_file(raw) for raw in raw_chosen]
+    chosen = [
+        parse_hook_file(raw=raw, project=project, home=home) for raw in raw_chosen
+    ]
     return ScopeReading(
-        project=project,
         chosen=chosen,
-        other=[parse_hook_file(raw) for raw in raw_other],
-        errors=describe_errors(hook_files=chosen, project=project, home=home),
+        other=[
+            parse_hook_file(raw=raw, project=project, home=home) for raw in raw_other
+        ],
+        errors=describe_errors(hook_files=chosen),
     )
 
 
-def describe_errors(
-    *, hook_files: list[HookFileRead], project: Path, home: Path
-) -> list[str]:
+def describe_errors(*, hook_files: list[HookFileRead]) -> list[str]:
     messages: list[str] = []
     for hook_file in hook_files:
         if not isinstance(hook_file, UnreadableHookFile):
             continue
         error = hook_file.error
-        location = format_hook_location(path=hook_file.path, project=project, home=home)
         reason = (
             describe_validation_error(error)
             if isinstance(error, ValidationError)
             else str(error)
         )
-        messages.append(f"Cannot read {location}: {reason}")
+        messages.append(f"Cannot read {hook_file.location}: {reason}")
     return messages
 
 
@@ -124,13 +122,12 @@ def plan_addition(
     *,
     harness: HarnessSetup,
     hook_file: HookFile,
-    location: str,
     events: list[HookEvent],
 ) -> SettingsChange:
     document = add_hooks(harness=harness, document=hook_file.document, events=events)
     return SettingsChange(
         path=hook_file.path,
-        location=location,
+        location=hook_file.location,
         before=hook_file.text,
         after=render_settings(document=document, like=hook_file.text),
         commands=[f"`rulepack hook {event}`" for event in events],
@@ -152,12 +149,10 @@ def plan_install(
         home=home,
         deps=deps,
     )
-    project, chosen = scopes.project, scopes.chosen
-    places = collect_places(
-        harness=harness, hook_files=chosen, project=project, home=home
-    )
+    chosen = scopes.chosen
+    places = collect_places(harness=harness, hook_files=chosen)
     missing = [event for event, found in places.items() if not found]
-    location = format_hook_location(path=chosen[0].path, project=project, home=home)
+    location = chosen[0].location
     present = [
         f"`rulepack hook {event}` is already registered in "
         + join_places(found)
@@ -165,9 +160,7 @@ def plan_install(
         for event, found in places.items()
         if found
     ]
-    warnings = describe_duplicates(
-        harness=harness, hook_files=scopes.other, project=project, home=home
-    )
+    warnings = describe_duplicates(harness=harness, hook_files=scopes.other)
     manual_entry = (
         render_settings(
             document=add_hooks(harness=harness, document={}, events=missing), like=""
@@ -189,7 +182,6 @@ def plan_install(
             plan_addition(
                 harness=harness,
                 hook_file=next(file for file in chosen if isinstance(file, HookFile)),
-                location=location,
                 events=missing,
             )
         ]
@@ -202,13 +194,11 @@ def plan_install(
 
 
 def describe_duplicates(
-    *, harness: HarnessSetup, hook_files: list[HookFileRead], project: Path, home: Path
+    *, harness: HarnessSetup, hook_files: list[HookFileRead]
 ) -> list[str]:
-    places = collect_places(
-        harness=harness, hook_files=hook_files, project=project, home=home
-    )
+    places = collect_places(harness=harness, hook_files=hook_files)
     return [
-        *describe_errors(hook_files=hook_files, project=project, home=home),
+        *describe_errors(hook_files=hook_files),
         *(
             f"`rulepack hook {event}` is also registered in "
             + join_places(found)
@@ -266,12 +256,9 @@ def remove_hooks(
     return stripped
 
 
-def describe_kept(
-    *, hook_files: list[HookFile], project: Path, home: Path
-) -> list[str]:
+def describe_kept(*, hook_files: list[HookFile]) -> list[str]:
     return [
-        f"`{registration.command}` in"
-        f" {format_hook_location(path=hook_file.path, project=project, home=home)}"
+        f"`{registration.command}` in {hook_file.location}"
         f" under {registration.harness_event} also runs another command."
         " Left as it is; remove the rulepack part by hand."
         for hook_file in hook_files
@@ -280,9 +267,7 @@ def describe_kept(
     ]
 
 
-def plan_removals(
-    *, hook_files: list[HookFile], project: Path, home: Path
-) -> list[SettingsChange]:
+def plan_removals(*, hook_files: list[HookFile]) -> list[SettingsChange]:
     changes: list[SettingsChange] = []
     for hook_file in hook_files:
         removed = [
@@ -296,9 +281,7 @@ def plan_removals(
         changes.append(
             SettingsChange(
                 path=hook_file.path,
-                location=format_hook_location(
-                    path=hook_file.path, project=project, home=home
-                ),
+                location=hook_file.location,
                 before=hook_file.text,
                 after=render_settings(document=document, like=hook_file.text),
                 commands=removed,
@@ -308,14 +291,13 @@ def plan_removals(
 
 
 def describe_remaining(
-    *, harness: HarnessSetup, hook_files: list[HookFileRead], project: Path, home: Path
+    *, harness: HarnessSetup, hook_files: list[HookFileRead]
 ) -> list[str]:
     return [
-        *describe_errors(hook_files=hook_files, project=project, home=home),
+        *describe_errors(hook_files=hook_files),
         *(
             f"`{registration.command}` is still registered in"
-            f" {format_hook_location(path=hook_file.path, project=project, home=home)}"
-            " under"
+            f" {hook_file.location} under"
             f" {registration.harness_event}, so {harness.name} still runs it."
             for hook_file in hook_files
             if isinstance(hook_file, HookFile)
@@ -339,14 +321,9 @@ def plan_uninstall(
         home=home,
         deps=deps,
     )
-    project, chosen = scopes.project, scopes.chosen
-    locations = [
-        format_hook_location(path=hook_file.path, project=project, home=home)
-        for hook_file in chosen
-    ]
-    warnings = describe_remaining(
-        harness=harness, hook_files=scopes.other, project=project, home=home
-    )
+    chosen = scopes.chosen
+    locations = [hook_file.location for hook_file in chosen]
+    warnings = describe_remaining(harness=harness, hook_files=scopes.other)
     if scopes.errors:
         return BlockedPlan(
             locations=locations,
@@ -357,7 +334,7 @@ def plan_uninstall(
     readable = [hook_file for hook_file in chosen if isinstance(hook_file, HookFile)]
     return SettingsPlan(
         locations=locations,
-        changes=plan_removals(hook_files=readable, project=project, home=home),
-        notes=describe_kept(hook_files=readable, project=project, home=home),
+        changes=plan_removals(hook_files=readable),
+        notes=describe_kept(hook_files=readable),
         warnings=warnings,
     )

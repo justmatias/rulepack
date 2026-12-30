@@ -130,22 +130,28 @@ def list_registrations(
     ]
 
 
-def parse_hook_file(raw: RawHookFileRead) -> HookFileRead:
+def parse_hook_file(*, raw: RawHookFileRead, project: Path, home: Path) -> HookFileRead:
     harness, path = raw.harness, raw.path
+    location = format_hook_location(path=path, project=project, home=home)
     if isinstance(raw, UnreadableRawHookFile):
-        return UnreadableHookFile(harness=harness, path=path, error=raw.error)
+        return UnreadableHookFile(
+            harness=harness, path=path, location=location, error=raw.error
+        )
     try:
         json_bytes = raw.content.removeprefix(BOM_UTF8)
         document = HOOK_FILE.validate_json(json_bytes) if json_bytes.strip() else {}
         return HookFile(
             harness=harness,
             path=path,
+            location=location,
             text=raw.content.decode("utf-8"),
             document=document,
             registrations=list_registrations(harness=harness, document=document),
         )
     except ValueError as error:
-        return UnreadableHookFile(harness=harness, path=path, error=error)
+        return UnreadableHookFile(
+            harness=harness, path=path, location=location, error=error
+        )
 
 
 def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
@@ -155,7 +161,7 @@ def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
 
 
 def collect_places(
-    *, harness: HarnessSetup, hook_files: list[HookFileRead], project: Path, home: Path
+    *, harness: HarnessSetup, hook_files: list[HookFileRead]
 ) -> dict[HookEvent, list[tuple[str, HookRegistration]]]:
     places: dict[HookEvent, list[tuple[str, HookRegistration]]] = {
         event: [] for event in harness.events
@@ -166,8 +172,10 @@ def collect_places(
             or hook_file.harness.name != harness.name
         ):
             continue
-        location = format_hook_location(path=hook_file.path, project=project, home=home)
         for registration in hook_file.registrations:
             if registration.rulepack.event in places:
-                places[registration.rulepack.event].append((location, registration))
+                places[registration.rulepack.event].append((
+                    hook_file.location,
+                    registration,
+                ))
     return places

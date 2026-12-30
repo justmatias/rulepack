@@ -194,6 +194,7 @@ class HookRegistration(StrictModel):
 class HookFile(StrictModel):
     harness: HarnessSetup
     path: Path
+    location: str
     text: str
     document: dict[str, object]
     registrations: list[HookRegistration]
@@ -215,7 +216,7 @@ RawHookFileRead = RawHookFile | UnreadableRawHookFile
 
 
 class UnreadableHookFile(UnreadableRawHookFile):
-    pass
+    location: str
 
 
 HookFileRead = HookFile | UnreadableHookFile
