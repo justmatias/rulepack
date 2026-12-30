@@ -162,7 +162,7 @@ def test_help_describes_the_listing_json_when_asked_for_list_help(
 
 
 @pytest.mark.usefixtures("_redirect_credential_url")
-def test_list_hides_credentials_when_the_git_url_has_them(
+def test_list_hides_credentials_in_text_when_the_git_url_has_them(
     pack_consumer_project: PackProject, pack_source: PackSource
 ) -> None:
     pack_consumer_project.replace_text(
@@ -172,11 +172,23 @@ def test_list_hides_credentials_when_the_git_url_has_them(
     assert "TOKEN" in pack_consumer_project.read_text("rulepack.lock")
 
     listed = pack_consumer_project.run("packs", "list")
-    exit_code, payload = pack_consumer_project.run_json("packs", "list", "--json")
 
-    assert exit_code == 0
     assert listed.returncode == 0, listed.stderr
     assert "team: https://example.invalid/repo.git@main" in listed.stdout
     assert "TOKEN" not in listed.stdout
-    assert payload["team"]["git"] == "https://example.invalid/repo.git"
+
+
+@pytest.mark.usefixtures("_redirect_credential_url")
+def test_list_hides_credentials_in_json_when_the_git_url_has_them(
+    pack_consumer_project: PackProject, pack_source: PackSource
+) -> None:
+    pack_consumer_project.replace_text(
+        relative=".rulepack.toml", old=pack_source.url, new=CREDENTIAL_URL
+    )
+    pack_consumer_project.lock_at_ref("main")
     assert "TOKEN" in pack_consumer_project.read_text("rulepack.lock")
+
+    exit_code, payload = pack_consumer_project.run_json("packs", "list", "--json")
+
+    assert exit_code == 0
+    assert payload["team"]["git"] == "https://example.invalid/repo.git"
