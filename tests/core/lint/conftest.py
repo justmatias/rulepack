@@ -60,6 +60,24 @@ def findings_run(lint_sandbox: Path) -> FindingsLintRun:
 
 
 @pytest.fixture
+def file_on_another_drive(
+    *, tmp_path: Path, bare_except_source: str, monkeypatch: pytest.MonkeyPatch
+) -> Path:
+    """Simulate Windows drive boundaries without requiring a second volume."""
+    target = (tmp_path / "other drive.py").resolve()
+    target.write_text(bare_except_source, encoding="utf-8")
+    relative_to = Path.relative_to
+
+    def refuse_target(path: Path, other: Path, **options: bool) -> Path:
+        if path == target:
+            raise ValueError("path and root are on different drives")
+        return relative_to(path, other, **options)
+
+    monkeypatch.setattr(Path, "relative_to", refuse_target)
+    return target
+
+
+@pytest.fixture
 def nested_project(feature_repository: Path, commit: Callable[..., None]) -> Path:
     """A project in a subfolder of feature_repository."""
     project = feature_repository / "project"

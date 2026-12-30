@@ -222,3 +222,21 @@ def test_changed_lines_scan_keeps_every_finding_when_there_is_no_commit(
     unborn_file.write_text("x = 1\nprint(1)\n", encoding="utf-8")
 
     assert ("target.py", 2) in find_changed_line_locations()
+
+
+def test_scan_keeps_an_explicit_file_when_it_is_on_another_drive(
+    *,
+    findings_run: FindingsLintRun,
+    file_on_another_drive: Path,
+    lint_ports: LintPorts,
+) -> None:
+    selection = ExplicitFiles(files=[file_on_another_drive])
+    run = findings_run.model_copy(update={"selection": selection})
+
+    result = run_lint_scan(run=run, ports=lint_ports)
+
+    assert isinstance(result.step, StepFailedFindings)
+    assert result.selection == selection
+    assert [Path(finding.file) for finding in result.step.findings] == [
+        file_on_another_drive
+    ]
