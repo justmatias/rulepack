@@ -59,7 +59,7 @@ def write_config_file(
 
 
 def write_consumer(repository: Path, source_settings: str) -> None:
-    repository.mkdir()
+    repository.mkdir(exist_ok=True)
     (repository / "target.py").write_bytes(SAMPLE_ERROR.read_bytes())
     (repository / ".rulepack.toml").write_text(
         'packs = ["team/python-core"]\n\n[sources.team]\n' + source_settings,
