@@ -25,10 +25,10 @@ class PreparedScanner(Protocol):
     def scan_json(self, *, root: Path, target: ScanTarget) -> JsonScanResult: ...
 
     @abstractmethod
-    def inspect(self, *, root: Path, enable_all: bool) -> InspectionOutcome:
+    def inspect(self, *, root: Path) -> InspectionOutcome:
         """The severity of each check the engine loads, by ID.
 
-        With `enable_all`, checks set to off are listed too.
+        Checks set to off are never listed.
         """
         ...
 
@@ -39,7 +39,12 @@ class LoadedChecks(Protocol):
     def project_checks(self) -> tuple[tuple[Path, RuleDocument], ...]: ...
 
     @abstractmethod
-    def inspect_local(self, *, root: Path, enable_all: bool) -> InspectionOutcome: ...
+    def inspect_local(self, *, root: Path) -> InspectionOutcome:
+        """The severity of each project check the engine loads, by ID.
+
+        Checks set to off are always listed.
+        """
+        ...
 
     @abstractmethod
     def open_scanner(
@@ -47,13 +52,12 @@ class LoadedChecks(Protocol):
         *,
         pack_bodies: Sequence[dict[object, object]],
         user_groups: Sequence[Sequence[dict[object, object]]],
-        needs_temporary_config: bool,
     ) -> AbstractContextManager[PreparedScanner | None]:
         """A scanner of the project's checks; None when there are none.
 
-        With `needs_temporary_config`, the pack checks and each group of personal
-        rules are added to them, for as long as the context is open. Without it,
-        both are ignored and the project's own configuration is used.
+        If they were loaded with `adds_rules`, the pack checks and each group of
+        personal rules are added to them, for as long as the context is open.
+        Otherwise both are ignored and the project's own configuration is used.
         """
         ...
 
@@ -82,12 +86,13 @@ class LoadedSourceChecks(Protocol):
 class RuleEngine(Protocol):
     @abstractmethod
     def load_project_checks(
-        self, *, checks_dir: Path, skip_unreadable: bool
+        self, *, checks_dir: Path, adds_rules: bool
     ) -> LoadedChecks:
         """The checks `checks_dir` configures, which may be none.
 
-        With `skip_unreadable`, a rule file that cannot be read is left to the
-        engine instead of failing here.
+        `adds_rules` says whether pack checks or personal rules may be added to
+        them. Without it, a rule file that cannot be read is left to the engine
+        instead of failing here.
         """
         ...
 

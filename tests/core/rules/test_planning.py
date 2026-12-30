@@ -95,7 +95,7 @@ def test_open_scanner_passes_empty_pack_bodies_when_all_pack_checks_are_disabled
         pass
 
     [call] = project.opened_calls
-    assert call.needs_temporary_config
+    assert engine.loaded_adds_rules == [True]
     assert call.pack_bodies == []
 
 
@@ -117,7 +117,7 @@ def test_open_scanner_skips_temporary_config_when_nothing_is_combined(
         pass
 
     [call] = project.opened_calls
-    assert not call.needs_temporary_config
+    assert engine.loaded_adds_rules == [False]
     assert call.pack_bodies == []
     assert call.user_groups == []
 
@@ -142,7 +142,7 @@ def test_open_scanner_requests_temporary_config_when_only_user_rules_are_set(
         pass
 
     [call] = project.opened_calls
-    assert call.needs_temporary_config
+    assert engine.loaded_adds_rules == [True]
     assert call.user_groups == [[personal.body]]
 
 

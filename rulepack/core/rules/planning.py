@@ -26,7 +26,7 @@ def find_loaded_local_ids(
         return local_ids
     # On a failure here, the scan meets the same one and reports it.
     try:
-        loaded = local.inspect_local(root=root, enable_all=True)
+        loaded = local.inspect_local(root=root)
     except ToolNotFoundError:
         return local_ids
     if isinstance(loaded, EngineError):
@@ -41,11 +41,9 @@ def plan_scanner(
     user_rules: Path | None,
     engine: RuleEngine,
 ) -> tuple[contextlib.AbstractContextManager[PreparedScanner | None], RuleSelection]:
-    needs_temporary_config = bool(config.values.packs) or user_rules is not None
-    # With no packs or user rules, ast-grep reads the rule files itself and skips
-    # any its `.ignore` lists, so a file only it can skip must not fail here.
     local = engine.load_project_checks(
-        checks_dir=config.checks_dir, skip_unreadable=not needs_temporary_config
+        checks_dir=config.checks_dir,
+        adds_rules=bool(config.values.packs) or user_rules is not None,
     )
     project_checks = list(local.project_checks)
     user_checks = engine.read_user_checks(user_rules) if user_rules is not None else []
@@ -72,7 +70,6 @@ def plan_scanner(
             [document.body for document in documents]
             for documents in selection.user_checks
         ],
-        needs_temporary_config=needs_temporary_config,
     )
     return scanner, selection
 

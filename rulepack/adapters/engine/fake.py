@@ -26,7 +26,6 @@ from rulepack.core.ports import (
 class OpenedScannerCall:
     pack_bodies: list[dict[object, object]]
     user_groups: list[list[dict[object, object]]]
-    needs_temporary_config: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,7 +48,7 @@ class FakePreparedScanner(PreparedScanner):
             raise self.scan_error
         return self.json
 
-    def inspect(self, *, root: Path, enable_all: bool) -> InspectionOutcome:
+    def inspect(self, *, root: Path) -> InspectionOutcome:
         if isinstance(self.severities, Exception):
             raise self.severities
         return self.severities
@@ -66,7 +65,7 @@ class FakeLoadedChecks(LoadedChecks):
     def project_checks(self) -> tuple[tuple[Path, RuleDocument], ...]:
         return self.documents
 
-    def inspect_local(self, *, root: Path, enable_all: bool) -> InspectionOutcome:
+    def inspect_local(self, *, root: Path) -> InspectionOutcome:
         if isinstance(self.local_severities, Exception):
             raise self.local_severities
         return self.local_severities
@@ -76,13 +75,11 @@ class FakeLoadedChecks(LoadedChecks):
         *,
         pack_bodies: Sequence[dict[object, object]],
         user_groups: Sequence[Sequence[dict[object, object]]],
-        needs_temporary_config: bool,
     ) -> contextlib.AbstractContextManager[PreparedScanner | None]:
         self.opened_calls.append(
             OpenedScannerCall(
                 pack_bodies=list(pack_bodies),
                 user_groups=[list(group) for group in user_groups],
-                needs_temporary_config=needs_temporary_config,
             )
         )
         return contextlib.nullcontext(self.scanner)
@@ -118,10 +115,12 @@ class FakeRuleEngine(RuleEngine):
         default_factory=StepPassed
     )
     projects_by_dir: Mapping[Path, LoadedChecks] = field(default_factory=dict)
+    loaded_adds_rules: list[bool] = field(default_factory=list)
 
     def load_project_checks(
-        self, *, checks_dir: Path, skip_unreadable: bool
+        self, *, checks_dir: Path, adds_rules: bool
     ) -> LoadedChecks:
+        self.loaded_adds_rules.append(adds_rules)
         return self.projects_by_dir.get(checks_dir, self.project)
 
     def read_user_checks(self, user_rules: Path) -> list[list[RuleDocument]]:

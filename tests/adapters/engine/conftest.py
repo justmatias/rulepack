@@ -451,9 +451,7 @@ def read_sgconfig_without_test_directory(
     )
     if request.param == "source":
         return lambda: rule_engine.discover_source_checks(root=source_work)
-    return lambda: rule_engine.load_project_checks(
-        checks_dir=checks, skip_unreadable=False
-    )
+    return lambda: rule_engine.load_project_checks(checks_dir=checks, adds_rules=True)
 
 
 @pytest.fixture(
