@@ -12,28 +12,33 @@ from rulepack.core.models.hook import SessionState
 from .conftest import SessionStateFactory
 
 
+def test_load_returns_empty_when_the_state_file_is_missing(
+    *, tmp_path: Path, session_store: SqliteSessionStateStore, state_path: Path
+) -> None:
+    assert not state_path.exists()
+
+    with session_store.transaction(timeout=0) as states:
+        assert states.load(root=tmp_path, session="s") == SessionState()
+
+
 @pytest.mark.parametrize(
     "content",
     [
-        pytest.param(None, id="missing"),
         pytest.param(b"{not-valid-json", id="malformed"),
         pytest.param(b'{"files": {"a.py": {}}}\xff', id="not-utf8"),
         pytest.param(b'{"files": {"a.py": {"key:1": 0}}}', id="invalid-count"),
     ],
 )
-def test_load_returns_empty_when_the_state_file_is_missing_or_invalid(
+def test_load_returns_empty_when_the_state_file_is_invalid(
     *,
     tmp_path: Path,
     session_store: SqliteSessionStateStore,
     state_path: Path,
-    content: bytes | None,
+    content: bytes,
 ) -> None:
-    if content is None:
-        assert not state_path.exists()
-    else:
-        state_path.parent.mkdir(parents=True)
-        state_path.write_bytes(content)
-        assert state_path.is_file()
+    state_path.parent.mkdir(parents=True)
+    state_path.write_bytes(content)
+    assert state_path.is_file()
 
     with session_store.transaction(timeout=0) as states:
         assert states.load(root=tmp_path, session="s") == SessionState()
