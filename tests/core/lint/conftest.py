@@ -10,8 +10,10 @@ from rulepack.adapters.engine.fake import (
     FakePreparedScanner,
     FakeRuleEngine,
 )
+from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
 from rulepack.core.lint import run_lint_scan, select_scan
 from rulepack.core.models.lint import (
+    ChangedLines,
     ChangedSelection,
     EmptySelection,
     ExplicitFiles,
@@ -23,7 +25,7 @@ from rulepack.core.models.lint import (
     find_diff_base,
     list_findings,
 )
-from rulepack.core.ports import LintPorts, RuleEngine
+from rulepack.core.ports import LintPorts, RuleEngine, WorkspaceVcs
 from tests.conftest import FindingFactory
 from tests.helpers.integration import PROJECT_STORE, run_git
 
@@ -78,13 +80,12 @@ def file_on_another_drive(
 
 
 @pytest.fixture
-def nested_project(feature_repository: Path, commit: Callable[..., None]) -> Path:
-    """A project in a subfolder of feature_repository."""
-    project = feature_repository / "project"
+def nested_project(git_repository: Path) -> Path:
+    """A project in a subfolder of a git repository."""
+    project = git_repository / "project"
     project.mkdir()
     (project / ".rulepack.toml").write_text("", encoding="utf-8")
     (project / "kept.py").write_text("x = 1\n", encoding="utf-8")
-    commit(feature_repository)
     return project
 
 
@@ -96,15 +97,21 @@ def _change_nested_project(nested_project: Path) -> None:
     (nested_project.parent / "outside.py").write_text("x = 1\n", encoding="utf-8")
 
 
-@pytest.fixture(params=[False, True], ids=["nothing-changed", "all-excluded"])
-def _leave_no_changed_file_to_scan(
-    request: pytest.FixtureRequest, nested_project: Path
-) -> None:
-    """Leave the project unchanged, or change only files its config excludes."""
-    if request.param:
-        (nested_project / ".rulepack.toml").write_text(
-            '[scan]\nexclude = ["**"]\n', encoding="utf-8"
-        )
+@pytest.fixture
+def nested_changed_vcs(nested_project: Path) -> WorkspaceVcs:
+    """A fake VCS reporting the uncommitted files inside nested_project."""
+    return FakeWorkspaceVcs(
+        changes=ChangedSelection(
+            files=[nested_project / "notes.txt", nested_project / "untracked.py"],
+            diff_base="HEAD",
+        ),
+        changed_lines=ChangedLines(),
+    )
+
+
+@pytest.fixture
+def empty_vcs() -> WorkspaceVcs:
+    return FakeWorkspaceVcs(changes=EmptySelection(), changed_lines=ChangedLines())
 
 
 @pytest.fixture(
