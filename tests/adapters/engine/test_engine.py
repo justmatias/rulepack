@@ -34,10 +34,10 @@ type OpenProjectScanner = Callable[
 def test_project_checks_skip_unreadable_files_when_ast_grep_ignores_them(
     tmp_path: Path, rule_engine: RuleEngine
 ) -> None:
-    loaded = rule_engine.load_project_checks(checks_dir=tmp_path, skip_unreadable=True)
+    loaded = rule_engine.load_project_checks(checks_dir=tmp_path, adds_rules=False)
 
     assert [document.id for _, document in loaded.project_checks] == ["ignored"]
-    assert loaded.inspect_local(root=tmp_path, enable_all=True) == {}
+    assert loaded.inspect_local(root=tmp_path) == {}
 
 
 @pytest.mark.usefixtures("_ignore_rule_files")
@@ -49,7 +49,7 @@ def test_project_checks_fail_when_an_ignored_document_has_no_id(
     )
 
     with pytest.raises(ConfigError, match=r"ignored\.yml: every rule document needs"):
-        rule_engine.load_project_checks(checks_dir=tmp_path, skip_unreadable=True)
+        rule_engine.load_project_checks(checks_dir=tmp_path, adds_rules=False)
 
 
 def test_project_checks_name_the_yaml_error_when_a_rule_file_is_malformed(
@@ -59,20 +59,18 @@ def test_project_checks_name_the_yaml_error_when_a_rule_file_is_malformed(
     (tmp_path / "rules" / "broken.yml").write_text("id: [unclosed\n", encoding="utf-8")
 
     with pytest.raises(ConfigError, match="while parsing a flow sequence"):
-        rule_engine.load_project_checks(checks_dir=tmp_path, skip_unreadable=False)
+        rule_engine.load_project_checks(checks_dir=tmp_path, adds_rules=True)
 
 
 def test_loaded_checks_are_empty_when_the_project_has_none(
     tmp_path: Path, rule_engine: RuleEngine
 ) -> None:
     loaded = rule_engine.load_project_checks(
-        checks_dir=tmp_path / "lint", skip_unreadable=False
+        checks_dir=tmp_path / "lint", adds_rules=False
     )
 
-    assert loaded.inspect_local(root=tmp_path, enable_all=True) == {}
-    with loaded.open_scanner(
-        pack_bodies=[], user_groups=[], needs_temporary_config=False
-    ) as scanner:
+    assert loaded.inspect_local(root=tmp_path) == {}
+    with loaded.open_scanner(pack_bodies=[], user_groups=[]) as scanner:
         assert scanner is None
 
 
@@ -80,7 +78,7 @@ def test_project_checks_fail_when_the_sgconfig_cannot_load(
     *, tmp_path: Path, bad_sgconfig: str, rule_engine: RuleEngine
 ) -> None:
     with pytest.raises(ConfigError, match=bad_sgconfig):
-        rule_engine.load_project_checks(checks_dir=tmp_path, skip_unreadable=False)
+        rule_engine.load_project_checks(checks_dir=tmp_path, adds_rules=True)
 
 
 def test_reading_checks_names_the_sgconfig_when_a_test_config_has_no_test_directory(
@@ -99,13 +97,12 @@ def test_scanner_matches_the_text_when_a_rule_regex_looks_like_a_yaml_number(
     source = rule_engine.discover_source_checks(root=source_work).checks
     [user_documents] = rule_engine.read_user_checks(number_like_rules)
     loaded = rule_engine.load_project_checks(
-        checks_dir=source_work / "none", skip_unreadable=False
+        checks_dir=source_work / "none", adds_rules=True
     )
 
     with loaded.open_scanner(
         pack_bodies=[document.body for document in source.checks.values()],
         user_groups=[[document.body for document in user_documents]],
-        needs_temporary_config=True,
     ) as scanner:
         assert scanner is not None
         result = scanner.scan_json(root=source_work, target=FullRootTarget(excludes=()))
@@ -122,13 +119,12 @@ def test_scanner_reports_the_check_id_when_it_is_a_string_scalar(
 ) -> None:
     source = rule_engine.discover_source_checks(root=source_work).checks
     loaded = rule_engine.load_project_checks(
-        checks_dir=source_work / "none", skip_unreadable=False
+        checks_dir=source_work / "none", adds_rules=True
     )
 
     with loaded.open_scanner(
         pack_bodies=[document.body for document in source.checks.values()],
         user_groups=[],
-        needs_temporary_config=True,
     ) as scanner:
         assert scanner is not None
         result = scanner.scan_json(root=source_work, target=FullRootTarget(excludes=()))
@@ -221,13 +217,9 @@ def test_scanner_reuses_the_repo_sgconfig_when_nothing_is_combined(
     (checks_dir / "rules").mkdir(parents=True)
     sgconfig = checks_dir / "sgconfig.yml"
     sgconfig.write_text("ruleDirs: [rules]\n", encoding="utf-8")
-    loaded = rule_engine.load_project_checks(
-        checks_dir=checks_dir, skip_unreadable=True
-    )
+    loaded = rule_engine.load_project_checks(checks_dir=checks_dir, adds_rules=False)
 
-    with loaded.open_scanner(
-        pack_bodies=[], user_groups=[], needs_temporary_config=False
-    ) as scanner:
+    with loaded.open_scanner(pack_bodies=[], user_groups=[]) as scanner:
         assert scanner == AstGrepPreparedScanner(sgconfig=sgconfig)
 
     assert sgconfig.read_text(encoding="utf-8") == "ruleDirs: [rules]\n"

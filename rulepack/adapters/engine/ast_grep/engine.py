@@ -43,24 +43,25 @@ class AstGrepPreparedScanner(PreparedScanner):
     def scan_json(self, *, root: Path, target: ScanTarget) -> JsonScanResult:
         return AstGrepScan(root=root, sgconfig=self.sgconfig, target=target).run_json()
 
-    def inspect(self, *, root: Path, enable_all: bool) -> InspectionOutcome:
-        return run_inspection(root=root, sgconfig=self.sgconfig, enable_all=enable_all)
+    def inspect(self, *, root: Path) -> InspectionOutcome:
+        return run_inspection(root=root, sgconfig=self.sgconfig, enable_all=False)
 
 
 @dataclass(frozen=True, slots=True)
 class AstGrepLoadedChecks(LoadedChecks):
     checks_root: ChecksRoot | None
     documents: tuple[tuple[Path, RuleDocument], ...]
+    adds_rules: bool
 
     @property
     def project_checks(self) -> tuple[tuple[Path, RuleDocument], ...]:
         return self.documents
 
-    def inspect_local(self, *, root: Path, enable_all: bool) -> InspectionOutcome:
+    def inspect_local(self, *, root: Path) -> InspectionOutcome:
         if self.checks_root is None:
             return {}
         with self.checks_root.open_config() as sgconfig:
-            return run_inspection(root=root, sgconfig=sgconfig, enable_all=enable_all)
+            return run_inspection(root=root, sgconfig=sgconfig, enable_all=True)
 
     @contextlib.contextmanager
     def open_scanner(
@@ -68,9 +69,8 @@ class AstGrepLoadedChecks(LoadedChecks):
         *,
         pack_bodies: Sequence[dict[object, object]],
         user_groups: Sequence[Sequence[dict[object, object]]],
-        needs_temporary_config: bool,
     ) -> Generator[PreparedScanner | None, None, None]:
-        if needs_temporary_config:
+        if self.adds_rules:
             sgconfig = (
                 self.checks_root.sgconfig
                 if self.checks_root is not None
@@ -114,12 +114,19 @@ class AstGrepLoadedSourceChecks(LoadedSourceChecks):
 
 class AstGrepEngine(RuleEngine):
     def load_project_checks(
-        self, *, checks_dir: Path, skip_unreadable: bool
+        self, *, checks_dir: Path, adds_rules: bool
     ) -> AstGrepLoadedChecks:
         checks_root = ChecksRoot.load(checks_dir=checks_dir)
         sgconfig = checks_root.sgconfig if checks_root is not None else Sgconfig()
-        documents = sgconfig.iter_rule_documents(skip_unreadable=skip_unreadable)
-        return AstGrepLoadedChecks(checks_root=checks_root, documents=tuple(documents))
+        # With no packs or user rules, ast-grep reads the rule files itself and
+        # skips any its `.ignore` lists, so a file only it can skip must not fail
+        # here.
+        documents = sgconfig.iter_rule_documents(skip_unreadable=not adds_rules)
+        return AstGrepLoadedChecks(
+            checks_root=checks_root,
+            documents=tuple(documents),
+            adds_rules=adds_rules,
+        )
 
     def read_user_checks(self, user_rules: Path) -> list[list[RuleDocument]]:
         return [list(read_rule_documents(path)) for path in list_rule_yaml(user_rules)]
