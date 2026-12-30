@@ -4,13 +4,17 @@ from pathlib import Path
 import pytest
 
 from rulepack.adapters.runtime import measure_phase
+from rulepack.core.models.lint import FullRootTarget, JsonScanFindings
 from rulepack.core.models.rules import RuleDescription, RuleSelection
 from rulepack.core.packs import load_pack_checks
 from rulepack.core.ports import PackPorts, PreparedScanner, RuleEngine
 from rulepack.core.rules import describe_rules, open_lint_scanner
-from tests.helpers.integration import PROJECT_STORE, write_source
+from tests.helpers.integration import (
+    PROJECT_STORE,
+    write_source,
+)
 
-from .helpers import DescribeProject, OpenScanner
+from .helpers import DescribeProject, OpenScanner, ScanProject
 
 
 @pytest.fixture
@@ -114,3 +118,50 @@ def standalone_sgconfig(path_consumer: Path) -> Path:
     path = checks / "sgconfig.yml"
     path.write_text("ruleDirs: [rules]\n", encoding="utf-8")
     return path
+
+
+@pytest.fixture
+def local_ignore_file(locked_consumer: Path) -> Path:
+    return locked_consumer / "lint" / "rules" / ".ignore"
+
+
+@pytest.fixture
+def _ignore_local_check_with_pack_id(
+    local_ignore_file: Path,
+    _write_local_check_with_pack_id: None,
+) -> None:
+    """An ignore file that makes ast-grep skip the repo's sample-error."""
+    local_ignore_file.write_text("local.yml\n", encoding="utf-8")
+
+
+@pytest.fixture
+def shared_check_file(locked_consumer: Path) -> Path:
+    return locked_consumer / "shared" / "local.yml"
+
+
+@pytest.fixture
+def _write_shared_check(locked_consumer: Path, shared_check_file: Path) -> None:
+    (locked_consumer / "lint").mkdir()
+    (locked_consumer / "lint" / "sgconfig.yml").write_text(
+        "ruleDirs: [../shared]\n", encoding="utf-8"
+    )
+    shared_check_file.parent.mkdir()
+    shared_check_file.write_text(
+        "id: other-check\nlanguage: Python\nseverity: error\n"
+        "message: Local rule\nrule: {pattern: never_called()}\n",
+        encoding="utf-8",
+    )
+
+
+@pytest.fixture
+def scan_project(open_scanner: OpenScanner) -> ScanProject:
+    """The rule and message of each finding a lint of the project reports."""
+
+    def scan(project: Path, *, user_rules: Path | None = None) -> set[tuple[str, str]]:
+        with open_scanner(project, user_rules=user_rules) as (scanner, _):
+            assert scanner is not None
+            result = scanner.scan_json(root=project, target=FullRootTarget(excludes=()))
+        assert isinstance(result, JsonScanFindings)
+        return {(finding.rule, finding.message) for finding in result.findings}
+
+    return scan

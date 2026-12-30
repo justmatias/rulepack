@@ -58,3 +58,14 @@ def test_read_manifest_fails_when_packs_toml_links_to_itself(
         catalog_store.read_manifest(source_work)
 
     assert str(error.value) == f"{source_work} has no packs.toml"
+
+
+@pytest.mark.usefixtures("_write_invalid_pack_manifest")
+def test_read_manifest_names_the_pack_when_its_name_is_invalid(
+    *, bad_pack_name: str, source_work: Path, catalog_store: SourceCatalogStore
+) -> None:
+    with pytest.raises(ConfigError) as error:
+        catalog_store.read_manifest(source_work)
+
+    assert "packs.toml" in str(error.value)
+    assert repr(bad_pack_name) in str(error.value)

@@ -191,7 +191,7 @@ def test_fetch_commit_fails_and_caches_nothing_when_a_symlink_escapes(
     assert [path.name for path in source_cache.iterdir()] == ["clone.git"]
 
 
-@pytest.mark.usefixtures("_fail_process_launch")
+@pytest.mark.usefixtures("_hide_git")
 def test_packs_fetch_names_source_when_git_launch_fails() -> None:
     with pytest.raises(ConfigError, match=r"failed to run git ls-remote .* for demo"):
         GitSourceAdapter.run_git(
@@ -248,7 +248,7 @@ def test_fetch_clone_hides_credentials_when_git_times_out(
     assert "TOKEN" not in str(error_info.value)
 
 
-@pytest.mark.usefixtures("_fail_process_launch")
+@pytest.mark.usefixtures("_hide_git")
 def test_run_git_hides_credentials_when_git_launch_fails(credential_url: str) -> None:
     with pytest.raises(ConfigError, match="failed to run git") as error_info:
         GitSourceAdapter.run_git("ls-remote", credential_url, source=credential_url)

@@ -61,20 +61,6 @@ def scan(run_rulepack: RunCommand) -> RunScan:
 
 
 @pytest.fixture
-def local_ignore_file(locked_consumer: Path) -> Path:
-    return locked_consumer / "lint" / "rules" / ".ignore"
-
-
-@pytest.fixture
-def _ignore_local_check_with_pack_id(
-    local_ignore_file: Path,
-    _write_local_check_with_pack_id: None,
-) -> None:
-    """An ignore file that makes ast-grep skip the repo's sample-error."""
-    local_ignore_file.write_text("local.yml\n", encoding="utf-8")
-
-
-@pytest.fixture
 def scan_paths() -> list[str]:
     return [
         "adjacent.py",
@@ -162,18 +148,6 @@ def _write_personal_rule(user_home: Path) -> None:
 
 
 @pytest.fixture
-def write_rule(git_repository: Path) -> Callable[..., None]:
-    """Write one file to the repo's lint/rules folder."""
-
-    def write(content: str, name: str = "sample.yml") -> None:
-        rules = git_repository / "lint" / "rules"
-        rules.mkdir(parents=True, exist_ok=True)
-        (rules / name).write_text(content, encoding="utf-8")
-
-    return write
-
-
-@pytest.fixture
 def _feed_post_edit_payload(monkeypatch: pytest.MonkeyPatch) -> None:
     payload = json.dumps({"tool_input": {"file_path": "target.py"}})
     monkeypatch.setattr(sys, "stdin", io.StringIO(payload))
@@ -183,33 +157,6 @@ def _feed_post_edit_payload(monkeypatch: pytest.MonkeyPatch) -> None:
 def _feed_undecodable_payload(monkeypatch: pytest.MonkeyPatch) -> None:
     stdin = io.TextIOWrapper(io.BytesIO(b"\xff"), encoding="utf-8")
     monkeypatch.setattr(sys, "stdin", stdin)
-
-
-@pytest.fixture
-def tool_launch_error() -> OSError:
-    return OSError(206, "The filename or extension is too long")
-
-
-@pytest.fixture
-def _fail_tool_launch(
-    tool_launch_error: OSError, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(subprocess, "run", Mock(side_effect=tool_launch_error))
-
-
-@pytest.fixture
-def config_permission_error() -> PermissionError:
-    return PermissionError(13, "Permission denied", ".rulepack.toml")
-
-
-@pytest.fixture
-def _deny_config_read(
-    config_permission_error: PermissionError, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(
-        "rulepack.adapters.storage.FilesystemProjectStore.resolve_config",
-        Mock(side_effect=config_permission_error),
-    )
 
 
 @pytest.fixture
@@ -296,22 +243,12 @@ def _write_uncommitted_file(shared_id_repository: Path) -> None:
     (shared_id_repository / "edited.py").write_text("print(1)\n", encoding="utf-8")
 
 
-@pytest.fixture(
-    params=["broken.yml", "'ast-grep' was not found"],
-    ids=["broken-rule", "missing-ast-grep"],
-)
-def ast_grep_error(request: pytest.FixtureRequest) -> str:
-    return request.param
+@pytest.fixture
+def repository_with_shared_id(shared_id_repository: Path) -> Path:
+    return shared_id_repository
 
 
 @pytest.fixture
-def _cause_ast_grep_error(
-    *,
-    request: pytest.FixtureRequest,
-    ast_grep_error: str,
-    shared_id_repository: Path,
-) -> None:
-    if ast_grep_error == "broken.yml":
-        write_broken_rule(shared_id_repository)
-    else:
-        request.getfixturevalue("_hide_ast_grep")
+def _set_instant_ast_grep_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A limit no ast-grep process can finish within."""
+    monkeypatch.setenv("RULEPACK_AST_GREP_TIMEOUT", "0.000001")

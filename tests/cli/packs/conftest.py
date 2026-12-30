@@ -13,13 +13,10 @@ from tests.helpers.integration import (
     publish_source,
     read_head_commit,
     run_git,
-    write_source,
 )
 
 from .helpers import (
-    add_unlisted_check,
     append_git_sources,
-    mark_unlisted_check_private,
     read_pin,
 )
 
@@ -106,27 +103,6 @@ def upgrade(consumer: Path, run_rulepack: RunCommand) -> RunCommand:
 
 
 @pytest.fixture
-def _lock_shared_sources(
-    *,
-    consumer: Path,
-    source_url: str,
-    source_work: Path,
-    publish_tag: Callable[[str], str],
-    lock_at_ref: Callable[[str], None],
-) -> None:
-    old = publish_tag("v1.0.0")
-    append_git_sources(
-        consumer=consumer,
-        url=source_url,
-        refs={"release": "v1.0.0", "untouched": "v1.0.0"},
-    )
-    lock_at_ref("main")
-    assert read_pin(consumer)["commit"] == old
-    assert read_pin(consumer, "release")["commit"] == old
-    run_git(source_work, "push", "origin", f"{old}:refs/heads/v2.0.0")
-
-
-@pytest.fixture
 def lint_source_packs(
     run_rulepack: RunCommand, source_work: Path
 ) -> Callable[[], tuple[int, dict[str, Any]]]:
@@ -138,86 +114,6 @@ def lint_source_packs(
         return completed.returncode, json.loads(completed.stdout)["packs"]
 
     return run
-
-
-@pytest.fixture
-def _list_missing_check(source_work: Path) -> None:
-    write_source(root=source_work, packs={"python-core": ["sample-error"], "core": []})
-    manifest = source_work / "packs.toml"
-    manifest.write_text(
-        manifest.read_text(encoding="utf-8").replace(
-            "checks = []", 'checks = ["typo-check"]'
-        ),
-        encoding="utf-8",
-    )
-
-
-@pytest.fixture
-def _rename_check_file(source_work: Path) -> None:
-    check = source_work / "lint" / "rules" / "sample-error.yml"
-    check.rename(check.with_name("different.yaml"))
-
-
-@pytest.fixture
-def _add_unlisted_check(source_work: Path) -> None:
-    add_unlisted_check(source_work)
-
-
-@pytest.fixture
-def _mark_unlisted_check_private(source_work: Path) -> None:
-    mark_unlisted_check_private(source_work)
-
-
-@pytest.fixture
-def _export_check_without_tests(source_work: Path) -> None:
-    write_source(
-        root=source_work, packs={"python-core": ["sample-error", "sample-warning"]}
-    )
-    (source_work / "lint" / "rule-tests" / "sample-warning-test.yml").unlink()
-
-
-@pytest.fixture(
-    params=[
-        None,
-        "_rename_check_file",
-        "_split_examples_across_nested_files",
-        "_mark_unlisted_check_private",
-    ],
-    ids=["all-listed", "renamed-file", "split-examples", "private-without-tests"],
-)
-def _keep_source_valid(request: pytest.FixtureRequest) -> None:
-    """Change the source's layout in a way validation must accept."""
-    if request.param:
-        request.getfixturevalue(request.param)
-
-
-@pytest.fixture(
-    params=["", "invalid:\n", "invalid: []\n"], ids=["missing", "null", "empty"]
-)
-def _remove_invalid_examples(request: pytest.FixtureRequest, source_work: Path) -> None:
-    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
-    test.write_text(
-        test.read_text(encoding="utf-8").partition("invalid:")[0] + request.param,
-        encoding="utf-8",
-    )
-
-
-@pytest.fixture
-def _split_examples_across_nested_files(source_work: Path) -> None:
-    """sample-error's valid case in one file, its invalid case in another's second document."""
-    mark_unlisted_check_private(source_work)
-    tests = source_work / "lint" / "rule-tests"
-    (tests / "sample-error-test.yml").unlink()
-    (tests / "nested").mkdir()
-    (tests / "nested" / "valid.yml").write_text(
-        "id: sample-error\nvalid:\n  - 'x = 1'\n", encoding="utf-8"
-    )
-    (tests / "nested" / "invalid.yml").write_text(
-        "id: sample-warning\nvalid:\n  - 'x = 1'\n---\n"
-        "id: sample-error\ninvalid:\n"
-        "  - |\n    try:\n        run()\n    except:\n        pass\n",
-        encoding="utf-8",
-    )
 
 
 @pytest.fixture
@@ -403,3 +299,12 @@ def credential_consumer(
     )
     lock_project(consumer)
     return consumer
+
+
+@pytest.fixture
+def unbuildable_pack() -> UnbuildablePack:
+    """One fault is enough here: core tests cover each way a pack fails to build."""
+    return UnbuildablePack(
+        manifest='[packs.renamed]\nchecks = ["sample-error"]\n',
+        error="source 'team' has no pack 'python-core'",
+    )

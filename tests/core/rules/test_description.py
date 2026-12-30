@@ -12,6 +12,7 @@ from rulepack.adapters.engine.fake import (
     FakeRuleEngine,
 )
 from rulepack.adapters.runtime import measure_phase
+from rulepack.core.errors import ConfigError, OperationalError
 from rulepack.core.models.rules import PackCheck
 from rulepack.core.rules import describe_rules
 from tests.helpers.integration import PROJECT_STORE
@@ -78,3 +79,94 @@ def test_describe_rules_reports_a_rule_inactive_when_the_scanner_lacks_it(
         ("loaded", "info", None),
         ("skipped", None, "skipped during ast-grep rule discovery"),
     ]
+
+
+def test_describe_rules_reports_a_rule_inactive_when_its_severity_is_off(
+    *,
+    git_repository: Path,
+    write_rule: Callable[..., None],
+    describe_project: DescribeProject,
+) -> None:
+    write_rule(
+        "id: sample\nlanguage: Python\nseverity: off\nmessage: Match\n"
+        "rule: {pattern: pass}\n"
+    )
+
+    [rule] = describe_project(git_repository)
+
+    assert (rule.origin, rule.severity, rule.reason) == (
+        "lint/rules/sample.yml",
+        None,
+        "disabled by severity: off",
+    )
+
+
+def test_describe_rules_reports_an_ambiguous_origin_when_an_ignored_rule_shares_an_id(
+    *,
+    git_repository: Path,
+    write_rule: Callable[..., None],
+    describe_project: DescribeProject,
+) -> None:
+    write_rule("ignored.yml\n", ".ignore")
+    for name in ("active.yml", "ignored.yml"):
+        write_rule(
+            "id: sample\nlanguage: Python\nmessage: Match\nrule: {pattern: pass}\n",
+            name,
+        )
+
+    rules = describe_project(git_repository)
+
+    assert [(rule.origin, rule.reason) for rule in rules] == [
+        ("lint/rules/active.yml", "ambiguous origin for the active hint rule"),
+        ("lint/rules/ignored.yml", "ambiguous origin for the active hint rule"),
+    ]
+
+
+def test_describe_rules_fails_when_ast_grep_rejects_a_rule(
+    *,
+    git_repository: Path,
+    write_rule: Callable[..., None],
+    describe_project: DescribeProject,
+) -> None:
+    write_rule("id: sample\nlanguage: Python\nmessage: No rule\n")
+
+    with pytest.raises(ConfigError, match=r"sample\.yml"):
+        describe_project(git_repository)
+
+
+def test_describe_rules_reports_a_pack_rule_inactive_when_it_is_disabled(
+    *,
+    locked_consumer: Path,
+    append_config: Callable[[str], None],
+    describe_project: DescribeProject,
+) -> None:
+    assert [rule.reason for rule in describe_project(locked_consumer)] == [None]
+
+    append_config('\n[pack_overrides]\ndisable = ["sample-error"]\n')
+
+    assert [rule.reason for rule in describe_project(locked_consumer)] == [
+        "disabled by pack_overrides.disable"
+    ]
+
+
+@pytest.mark.usefixtures("_ignore_local_check_with_pack_id")
+def test_describe_rules_reports_the_pack_rule_active_when_the_project_rule_is_ignored(
+    *, locked_consumer: Path, describe_project: DescribeProject
+) -> None:
+    rules = describe_project(locked_consumer)
+
+    assert [(rule.origin, rule.severity, rule.reason) for rule in rules] == [
+        ("team/python-core", "error", None),
+        ("lint/rules/local.yml", None, "skipped during ast-grep rule discovery"),
+    ]
+
+
+@pytest.mark.usefixtures("_cause_ast_grep_error")
+def test_describe_rules_fails_on_the_ast_grep_error_when_a_local_rule_shares_its_id(
+    *,
+    locked_consumer: Path,
+    ast_grep_error: str,
+    describe_project: DescribeProject,
+) -> None:
+    with pytest.raises(OperationalError, match=ast_grep_error):
+        describe_project(locked_consumer)

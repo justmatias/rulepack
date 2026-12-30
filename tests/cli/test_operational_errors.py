@@ -20,22 +20,21 @@ parametrize_inspection_commands = pytest.mark.parametrize(
 
 
 @parametrize_inspection_commands
-@pytest.mark.usefixtures("_fail_tool_launch")
+@pytest.mark.usefixtures("_make_ast_grep_unlaunchable")
 def test_inspection_identifies_tool_when_launch_fails(
     *,
     inspection_arguments: tuple[str, ...],
     lint_sandbox: Path,
-    tool_launch_error: OSError,
     run_rulepack: RunCommand,
 ) -> None:
     result = run_rulepack(*inspection_arguments, working_directory=lint_sandbox)
 
-    assert_operational_error(result, "ast-grep")
-    assert str(tool_launch_error) in result.stderr
+    assert_operational_error(result, "failed to run ")
+    assert "unlaunchable-ast-grep" in result.stderr
 
 
 @parametrize_inspection_commands
-@pytest.mark.usefixtures("_time_out_subprocess")
+@pytest.mark.usefixtures("_set_instant_ast_grep_timeout")
 def test_inspection_reports_the_timeout_when_ast_grep_outlives_it(
     *,
     inspection_arguments: tuple[str, ...],
@@ -44,10 +43,10 @@ def test_inspection_reports_the_timeout_when_ast_grep_outlives_it(
 ) -> None:
     result = run_rulepack(*inspection_arguments, working_directory=lint_sandbox)
 
-    assert_operational_error(result, "ast-grep scan timed out after 300s")
+    assert_operational_error(result, "ast-grep scan timed out after 1e-06s")
 
 
-@pytest.mark.usefixtures("_fail_process_launch")
+@pytest.mark.usefixtures("_hide_git")
 def test_lint_identifies_git_when_changed_files_cannot_be_listed(
     lint_sandbox: Path, run_rulepack: RunCommand
 ) -> None:
@@ -79,13 +78,16 @@ def test_help_works_when_a_setting_is_invalid(repository_root: Path) -> None:
     assert (result.returncode, result.stderr) == (0, "")
 
 
-@pytest.mark.usefixtures("_deny_config_read")
-def test_config_names_file_when_permission_is_denied(
-    config_permission_error: PermissionError, run_rulepack: RunCommand
+def test_command_names_the_path_when_the_file_system_refuses_a_write(
+    git_repository: Path, run_rulepack: RunCommand
 ) -> None:
-    result = run_rulepack("config", "--json")
+    # A file where init needs a folder.
+    (git_repository / "lint").write_text("", encoding="utf-8")
 
-    assert_operational_error(result, str(config_permission_error))
+    result = run_rulepack("init", "--local-checks", working_directory=git_repository)
+
+    # The message quotes `lint` or a path below it, doubling Windows separators.
+    assert_operational_error(result, repr(str(git_repository / "lint"))[:-1])
 
 
 @pytest.mark.usefixtures("_raise_key_error_from_config")
@@ -106,14 +108,16 @@ def test_hook_stays_fail_open_when_stdin_cannot_be_decoded(
 
 
 @pytest.mark.usefixtures(
-    "_write_violating_target", "_feed_post_edit_payload", "_fail_tool_launch"
+    "_write_violating_target",
+    "_feed_post_edit_payload",
+    "_make_ast_grep_unlaunchable",
 )
 def test_hook_stays_fail_open_when_ast_grep_cannot_launch(
-    *, lint_sandbox: Path, tool_launch_error: OSError, run_rulepack: RunCommand
+    *, lint_sandbox: Path, run_rulepack: RunCommand
 ) -> None:
     result = run_rulepack("hook", "post-edit", working_directory=lint_sandbox)
 
     assert result.returncode == 0
     assert result.stdout == ""
     assert "rulepack hook: scan incomplete:" in result.stderr
-    assert str(tool_launch_error) in result.stderr
+    assert "unlaunchable-ast-grep" in result.stderr

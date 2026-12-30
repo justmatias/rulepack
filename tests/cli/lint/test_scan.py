@@ -1,12 +1,10 @@
 import json
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.cli import main
 from tests.cli.helpers import RunCommand, RunScan
 from tests.helpers.integration import run_command, run_git
 
@@ -20,19 +18,6 @@ def test_lint_passes_when_repository_is_clean(run_lint: RunScan) -> None:
     assert list(report) == ["scan"]
     assert set(report["scan"]) == {"findings", "ok", "skipped"}
     assert all(step["ok"] for step in report.values())
-
-
-@pytest.mark.usefixtures("_stub_failed_json_scan")
-def test_json_scan_reports_diagnostic_when_engine_output_is_unusable(
-    failed_json_scan_diagnostic: tuple[subprocess.CompletedProcess[str], str],
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    _, diagnostic = failed_json_scan_diagnostic
-    exit_code = main(["lint", "--json"])
-
-    report = json.loads(capsys.readouterr().out)
-    assert exit_code == 1
-    assert report["scan"] == {"ok": False, "skipped": None, "findings": [diagnostic]}
 
 
 def test_json_includes_the_range_and_note_when_the_scan_finds_a_match(

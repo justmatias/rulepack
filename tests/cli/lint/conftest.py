@@ -1,16 +1,12 @@
 import shutil
-import subprocess
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import Any
 
 import pytest
 
-from rulepack.adapters.engine import INVALID_STREAM_MESSAGE
 from tests.cli.helpers import RunScan, parse_findings
 from tests.helpers.integration import run_git
-from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
 
 from .helpers import write_target_files
 
@@ -25,88 +21,9 @@ def sample_warning_file(sample_repository: Path) -> Path:
     return sample_repository / "invalid" / "sample_warning.py"
 
 
-@pytest.fixture(
-    params=[(), ("--base-ref", "HEAD~1")],
-    ids=["changed", "committed"],
-)
-def scan_type_change(
-    *,
-    request: pytest.FixtureRequest,
-    lint_sandbox: Path,
-    run_lint: RunScan,
-    commit: Callable[..., None],
-) -> Callable[[], tuple[int, dict[str, Any]]]:
-    def scan() -> tuple[int, dict[str, Any]]:
-        if "--base-ref" in request.param:
-            commit(lint_sandbox)
-        else:
-            run_git(lint_sandbox, "add", "--all")
-        return run_lint("--changed", *request.param)
-
-    return scan
-
-
 @pytest.fixture
 def run_lint(scan: RunScan, lint_sandbox: Path) -> RunScan:
     return partial(scan, lint_sandbox)
-
-
-@pytest.fixture(
-    params=[
-        (
-            2,
-            (
-                '{"file":"a.py","ruleId":"no-print","severity":"warning",'
-                '"message":"msg","range":{"start":{"line":0,"column":0},'
-                '"end":{"line":0,"column":1}}}\n'
-            ),
-            "ast-grep: scan interrupted",
-        ),
-        (
-            0,
-            "{\n",
-            (
-                f"{INVALID_STREAM_MESSAGE}: Invalid JSON: "
-                "EOF while parsing an object at line 1 column 1"
-            ),
-        ),
-        (
-            0,
-            "{}\n",
-            f"{INVALID_STREAM_MESSAGE}: "
-            + "; ".join(
-                f"{field}: Field required"
-                for field in ("file", "ruleId", "severity", "message", "range")
-            ),
-        ),
-        (1, "", "ast-grep scan exited with code 1"),
-    ],
-    ids=[
-        "operational-failure-after-finding",
-        "invalid-json",
-        "invalid-finding",
-        "missing-finding",
-    ],
-)
-def failed_json_scan_diagnostic(
-    request: pytest.FixtureRequest,
-) -> tuple[subprocess.CompletedProcess[str], str]:
-    returncode, stdout, diagnostic = request.param
-    stderr = diagnostic + "\n" if returncode == 2 else ""
-    completed = subprocess.CompletedProcess(["ast-grep"], returncode, stdout, stderr)
-    return completed, diagnostic
-
-
-@pytest.fixture
-def _stub_failed_json_scan(
-    *,
-    failed_json_scan_diagnostic: tuple[subprocess.CompletedProcess[str], str],
-    monkeypatch: pytest.MonkeyPatch,
-    lint_sandbox: Path,
-) -> None:
-    completed, _ = failed_json_scan_diagnostic
-    monkeypatch.chdir(lint_sandbox)
-    monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: completed)
 
 
 @pytest.fixture(
@@ -161,64 +78,6 @@ def _write_malformed_checks_dir_sgconfig(
     )
 
 
-@pytest.fixture
-def launched_commands(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
-    """Every command launched through `subprocess.run`, which still runs."""
-    commands: list[list[str]] = []
-    real_run = subprocess.run
-
-    def record(command: list[str], **options: Any) -> subprocess.CompletedProcess[Any]:
-        commands.append(command)
-        return real_run(command, **options)  # pylint: disable=subprocess-run-check
-
-    monkeypatch.setattr(subprocess, "run", record)
-    return commands
-
-
-@pytest.fixture(params=["consumer", "source"])
-def sgconfig_without_test_directory(
-    *, request: pytest.FixtureRequest, path_consumer: Path, source_work: Path
-) -> Path:
-    """The consumer's or the pack source's sgconfig path."""
-    root = path_consumer if request.param == "consumer" else source_work
-    return root / "lint" / "sgconfig.yml"
-
-
-@pytest.fixture
-def _write_sgconfig_without_test_directory(
-    sgconfig_without_test_directory: Path,
-) -> None:
-    sgconfig_without_test_directory.parent.mkdir(exist_ok=True)
-    sgconfig_without_test_directory.write_text(
-        "ruleDirs: []\ntestConfigs: [{}]\n", encoding="utf-8"
-    )
-
-
-@pytest.fixture(
-    params=["id: [unclosed\n", INVERTED_SAMPLE_ERROR_TEST],
-    ids=["malformed", "failing"],
-)
-def _break_pack_rule_tests(request: pytest.FixtureRequest, source_work: Path) -> None:
-    test = source_work / "lint" / "rule-tests" / "sample-error-test.yml"
-    test.write_text(request.param, encoding="utf-8")
-
-
-@pytest.fixture(params=[("on", "on"), ('"0123"', "0123"), ('"false"', "false")])
-def scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
-    yaml_id, check_id = request.param
-    check = source_work / "lint" / "rules" / "sample-error.yml"
-    check.write_text(
-        check.read_text(encoding="utf-8").replace("id: sample-error", f"id: {yaml_id}"),
-        encoding="utf-8",
-    )
-    manifest = source_work / "packs.toml"
-    manifest.write_text(
-        manifest.read_text(encoding="utf-8").replace("sample-error", check_id),
-        encoding="utf-8",
-    )
-    return check_id
-
-
 LEGACY_SOURCE = "x = 1\nprint(1)\ny = 2\nz = 3\n"
 
 
@@ -232,27 +91,6 @@ def legacy_file(lint_sandbox: Path, commit: Callable[..., None]) -> Path:
     return legacy
 
 
-@pytest.fixture(
-    params=[
-        (LEGACY_SOURCE.replace("z = 3", "z = 4"), []),
-        ("a = 0\nb = 0\n" + LEGACY_SOURCE, []),
-        (LEGACY_SOURCE + "print(1)\n", [5]),
-        (LEGACY_SOURCE.replace("y = 2\n", ""), [2]),
-        (LEGACY_SOURCE.replace("z = 3\n", ""), []),
-    ],
-    ids=[
-        "other-line-edited",
-        "lines-inserted-above",
-        "violation-copied",
-        "next-line-deleted",
-        "distant-line-deleted",
-    ],
-)
-def legacy_edit(request: pytest.FixtureRequest) -> tuple[str, list[int]]:
-    """New content for legacy.py and the lines `--changed-lines` reports."""
-    return request.param
-
-
 @pytest.fixture
 def _change_across_the_branch(
     *, lint_sandbox: Path, legacy_file: Path, commit: Callable[..., None]
@@ -262,43 +100,6 @@ def _change_across_the_branch(
     commit(lint_sandbox)
     legacy_file.write_text(LEGACY_SOURCE + "print(2)\nprint(3)\n", encoding="utf-8")
     (lint_sandbox / "added.py").write_text("print(4)\n", encoding="utf-8")
-
-
-@pytest.fixture
-def _fail_line_diff(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make Git fail only when asked for changed lines."""
-    real_run = subprocess.run
-
-    def run(command: list[str], **options: Any) -> subprocess.CompletedProcess[Any]:
-        if "-U0" in command:
-            options["stderr"].write(b"fatal: broken")
-            return subprocess.CompletedProcess(command, 128)
-        return real_run(command, **options)  # pylint: disable=subprocess-run-check
-
-    monkeypatch.setattr(subprocess, "run", run)
-
-
-@pytest.fixture
-def _interrupt_ast_grep(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make ast-grep fail while Git still runs."""
-    real_run = subprocess.run
-
-    def run(command: list[str], **options: Any) -> subprocess.CompletedProcess[Any]:
-        if command[0] != "git":
-            return subprocess.CompletedProcess(command, 2, "", "scan interrupted\n")
-        return real_run(command, **options)  # pylint: disable=subprocess-run-check
-
-    monkeypatch.setattr(subprocess, "run", run)
-
-
-@pytest.fixture
-def unborn_file(lint_sandbox: Path) -> Path:
-    """A staged, clean target.py in a repository with no commits."""
-    run_git(lint_sandbox, "update-ref", "-d", "HEAD")
-    target = lint_sandbox / "target.py"
-    target.write_text("x = 1\n", encoding="utf-8")
-    run_git(lint_sandbox, "add", target.name)
-    return target
 
 
 @pytest.fixture
@@ -420,49 +221,3 @@ def report_rules_per_mode(
         ]
 
     return report
-
-
-@pytest.fixture(
-    params=[
-        lambda _entry: None,
-        lambda _entry: b"",
-        lambda entry: entry[: len(entry) // 2],
-        lambda _entry: b"{}",
-    ],
-    ids=["deleted", "emptied", "truncated", "invalid-model"],
-)
-def damage_entry(request: pytest.FixtureRequest) -> Callable[[Path], None]:
-    def damage(path: Path) -> None:
-        content = request.param(path.read_bytes())
-        if content is None:
-            path.unlink()
-        else:
-            path.write_bytes(content)
-
-    return damage
-
-
-@pytest.fixture
-def _write_file_at_catalog_directory(catalog_directory: Path) -> None:
-    """A file where the catalog cache wants its folder, so nothing can be stored."""
-    catalog_directory.parent.mkdir(parents=True, exist_ok=True)
-    catalog_directory.touch()
-
-
-@pytest.fixture
-def shared_check_file(locked_consumer: Path) -> Path:
-    return locked_consumer / "shared" / "local.yml"
-
-
-@pytest.fixture
-def _write_shared_check(locked_consumer: Path, shared_check_file: Path) -> None:
-    (locked_consumer / "lint").mkdir()
-    (locked_consumer / "lint" / "sgconfig.yml").write_text(
-        "ruleDirs: [../shared]\n", encoding="utf-8"
-    )
-    shared_check_file.parent.mkdir()
-    shared_check_file.write_text(
-        "id: other-check\nlanguage: Python\nseverity: error\n"
-        "message: Local rule\nrule: {pattern: never_called()}\n",
-        encoding="utf-8",
-    )

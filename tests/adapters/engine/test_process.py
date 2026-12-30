@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.engine import locate_tool, run_tool
+from rulepack.adapters.engine import AstGrepScan, locate_tool, run_tool
 from rulepack.core.shared import apply_deadline
 
 
@@ -63,3 +63,11 @@ def test_run_tool_shortens_the_timeout_when_a_deadline_is_active(
         pytest.raises(TimeoutError, match=r"^ast-grep -c timed out after 3s$"),
     ):
         run_tool(command=print_path_command, root=tmp_path)
+
+
+@pytest.mark.usefixtures("_make_ast_grep_unlaunchable")
+def test_scan_names_the_tool_when_it_cannot_be_launched(
+    single_file_scan: AstGrepScan,
+) -> None:
+    with pytest.raises(OSError, match=r"^failed to run '.*unlaunchable-ast-grep': "):
+        single_file_scan.run_json()
