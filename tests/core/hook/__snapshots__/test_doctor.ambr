@@ -1,0 +1,267 @@
+# serializer version: 1
+# name: test_doctor_asks_to_check_events_when_project_and_user_files_register_them[antigravity]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Antigravity .agents/hooks.json PostToolUse: `rulepack hook post-edit`
+  pass Antigravity .agents/hooks.json Stop: `rulepack hook stop`
+  pass Antigravity ~/.gemini/config/hooks.json PostToolUse: `rulepack hook post-edit`
+  pass Antigravity ~/.gemini/config/hooks.json Stop: `rulepack hook stop`
+  manual Antigravity: `rulepack hook post-edit` is registered more than once: .agents/hooks.json set 'rulepack' PostToolUse, ~/.gemini/config/hooks.json set 'rulepack' PostToolUse. It may run more than once, so keep one unless you meant to add the others.
+  manual Antigravity: `rulepack hook stop` is registered more than once: .agents/hooks.json set 'rulepack' Stop, ~/.gemini/config/hooks.json set 'rulepack' Stop. It may run more than once, so keep one unless you meant to add the others.
+  manual Antigravity: Antigravity applies post-edit findings with overwriteResult, which needs App 2.38.0 or CLI 1.5.22 or later.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_asks_to_check_events_when_project_and_user_files_register_them[claude]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Claude Code .claude/settings.json PostToolUse: `rulepack hook post-edit`
+  pass Claude Code .claude/settings.json Stop: `rulepack hook stop`
+  pass Claude Code ~/.claude/settings.json PostToolUse: `rulepack hook post-edit`
+  pass Claude Code ~/.claude/settings.json Stop: `rulepack hook stop`
+  manual Claude Code: `rulepack hook post-edit` is registered more than once: .claude/settings.json PostToolUse, ~/.claude/settings.json PostToolUse. It may run more than once, so keep one unless you meant to add the others.
+  manual Claude Code: `rulepack hook stop` is registered more than once: .claude/settings.json Stop, ~/.claude/settings.json Stop. It may run more than once, so keep one unless you meant to add the others.
+  manual Claude Code: Claude Code reads hooks when a session starts. After changing them, restart the session or review them with /hooks.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_asks_to_check_events_when_project_and_user_files_register_them[codex]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Codex .codex/hooks.json PostToolUse: `rulepack hook post-edit`
+  pass Codex .codex/hooks.json Stop: `rulepack hook stop`
+  pass Codex ~/.codex/hooks.json PostToolUse: `rulepack hook post-edit`
+  pass Codex ~/.codex/hooks.json Stop: `rulepack hook stop`
+  manual Codex: `rulepack hook post-edit` is registered more than once: .codex/hooks.json PostToolUse, ~/.codex/hooks.json PostToolUse. It may run more than once, so keep one unless you meant to add the others.
+  manual Codex: `rulepack hook stop` is registered more than once: .codex/hooks.json Stop, ~/.codex/hooks.json Stop. It may run more than once, so keep one unless you meant to add the others.
+  manual Codex: Codex runs a project's hooks only after you trust them. Review them with /hooks.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_asks_to_check_events_when_project_and_user_files_register_them[cursor]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Cursor .cursor/hooks.json postToolUse: `rulepack hook post-edit`
+  pass Cursor .cursor/hooks.json stop: `rulepack hook stop`
+  pass Cursor ~/.cursor/hooks.json postToolUse: `rulepack hook post-edit`
+  pass Cursor ~/.cursor/hooks.json stop: `rulepack hook stop`
+  manual Cursor: `rulepack hook post-edit` is registered more than once: .cursor/hooks.json postToolUse, ~/.cursor/hooks.json postToolUse. It may run more than once, so keep one unless you meant to add the others.
+  manual Cursor: `rulepack hook stop` is registered more than once: .cursor/hooks.json stop, ~/.cursor/hooks.json stop. It may run more than once, so keep one unless you meant to add the others.
+  manual Cursor: Cursor shows findings only through postToolUse additional_context and the stop followup_message. Confirm that both reach the agent in a session.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_asks_to_check_when_only_one_event_is_registered[post-edit-antigravity]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Antigravity .agents/hooks.json Stop: `rulepack hook stop`
+  manual Antigravity: `rulepack hook post-edit` is not registered. Add it under PostToolUse unless you left it out on purpose.
+  manual Antigravity: Antigravity applies post-edit findings with overwriteResult, which needs App 2.38.0 or CLI 1.5.22 or later.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_asks_to_check_when_only_one_event_is_registered[post-edit-claude]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Claude Code .claude/settings.json Stop: `rulepack hook stop`
+  manual Claude Code: `rulepack hook post-edit` is not registered. Add it under PostToolUse unless you left it out on purpose.
+  manual Claude Code: Claude Code reads hooks when a session starts. After changing them, restart the session or review them with /hooks.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_asks_to_check_when_only_one_event_is_registered[post-edit-codex]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Codex .codex/hooks.json Stop: `rulepack hook stop`
+  manual Codex: `rulepack hook post-edit` is not registered. Add it under PostToolUse unless you left it out on purpose.
+  manual Codex: Codex runs a project's hooks only after you trust them. Review them with /hooks.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_asks_to_check_when_only_one_event_is_registered[post-edit-cursor]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Cursor .cursor/hooks.json stop: `rulepack hook stop`
+  manual Cursor: `rulepack hook post-edit` is not registered. Add it under postToolUse unless you left it out on purpose.
+  manual Cursor: Cursor shows findings only through postToolUse additional_context and the stop followup_message. Confirm that both reach the agent in a session.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_asks_to_check_when_only_one_event_is_registered[stop-antigravity]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Antigravity .agents/hooks.json PostToolUse: `rulepack hook post-edit`
+  manual Antigravity: `rulepack hook stop` is not registered. Add it under Stop unless you left it out on purpose.
+  manual Antigravity: Antigravity applies post-edit findings with overwriteResult, which needs App 2.38.0 or CLI 1.5.22 or later.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_asks_to_check_when_only_one_event_is_registered[stop-claude]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Claude Code .claude/settings.json PostToolUse: `rulepack hook post-edit`
+  manual Claude Code: `rulepack hook stop` is not registered. Add it under Stop unless you left it out on purpose.
+  manual Claude Code: Claude Code reads hooks when a session starts. After changing them, restart the session or review them with /hooks.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_asks_to_check_when_only_one_event_is_registered[stop-codex]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Codex .codex/hooks.json PostToolUse: `rulepack hook post-edit`
+  manual Codex: `rulepack hook stop` is not registered. Add it under Stop unless you left it out on purpose.
+  manual Codex: Codex runs a project's hooks only after you trust them. Review them with /hooks.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_asks_to_check_when_only_one_event_is_registered[stop-cursor]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Cursor .cursor/hooks.json postToolUse: `rulepack hook post-edit`
+  manual Cursor: `rulepack hook stop` is not registered. Add it under stop unless you left it out on purpose.
+  manual Cursor: Cursor shows findings only through postToolUse additional_context and the stop followup_message. Confirm that both reach the agent in a session.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs[utf8-antigravity-user]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Antigravity ~/.gemini/config/hooks.json PostToolUse: `rulepack hook post-edit`
+  pass Antigravity ~/.gemini/config/hooks.json Stop: `rulepack hook stop`
+  manual Antigravity: Antigravity applies post-edit findings with overwriteResult, which needs App 2.38.0 or CLI 1.5.22 or later.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs[utf8-antigravity-workspace]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Antigravity .agents/hooks.json PostToolUse: `rulepack hook post-edit`
+  pass Antigravity .agents/hooks.json Stop: `rulepack hook stop`
+  manual Antigravity: Antigravity applies post-edit findings with overwriteResult, which needs App 2.38.0 or CLI 1.5.22 or later.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs[utf8-bom-antigravity-user]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Antigravity ~/.gemini/config/hooks.json PostToolUse: `rulepack hook post-edit`
+  pass Antigravity ~/.gemini/config/hooks.json Stop: `rulepack hook stop`
+  manual Antigravity: Antigravity applies post-edit findings with overwriteResult, which needs App 2.38.0 or CLI 1.5.22 or later.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs[utf8-bom-antigravity-workspace]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Antigravity .agents/hooks.json PostToolUse: `rulepack hook post-edit`
+  pass Antigravity .agents/hooks.json Stop: `rulepack hook stop`
+  manual Antigravity: Antigravity applies post-edit findings with overwriteResult, which needs App 2.38.0 or CLI 1.5.22 or later.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs[utf8-bom-claude-user-matching-every-tool]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Claude Code ~/.claude/settings.json PostToolUse: `rulepack hook post-edit`
+  pass Claude Code ~/.claude/settings.json Stop: `rulepack hook stop`
+  manual Claude Code: Claude Code reads hooks when a session starts. After changing them, restart the session or review them with /hooks.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs[utf8-bom-claude]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Claude Code .claude/settings.json PostToolUse: `rulepack hook post-edit`
+  pass Claude Code .claude/settings.json Stop: `rulepack hook stop`
+  manual Claude Code: Claude Code reads hooks when a session starts. After changing them, restart the session or review them with /hooks.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs[utf8-bom-codex]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Codex ~/.codex/hooks.json PostToolUse: `rulepack hook post-edit`
+  pass Codex ~/.codex/hooks.json Stop: `rulepack hook stop`
+  manual Codex: Codex runs a project's hooks only after you trust them. Review them with /hooks.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs[utf8-bom-cursor]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Cursor .cursor/hooks.json postToolUse: `rulepack hook post-edit`
+  pass Cursor .cursor/hooks.json stop: `rulepack hook stop`
+  manual Cursor: Cursor shows findings only through postToolUse additional_context and the stop followup_message. Confirm that both reach the agent in a session.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs[utf8-claude-user-matching-every-tool]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Claude Code ~/.claude/settings.json PostToolUse: `rulepack hook post-edit`
+  pass Claude Code ~/.claude/settings.json Stop: `rulepack hook stop`
+  manual Claude Code: Claude Code reads hooks when a session starts. After changing them, restart the session or review them with /hooks.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs[utf8-claude]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Claude Code .claude/settings.json PostToolUse: `rulepack hook post-edit`
+  pass Claude Code .claude/settings.json Stop: `rulepack hook stop`
+  manual Claude Code: Claude Code reads hooks when a session starts. After changing them, restart the session or review them with /hooks.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs[utf8-codex]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Codex ~/.codex/hooks.json PostToolUse: `rulepack hook post-edit`
+  pass Codex ~/.codex/hooks.json Stop: `rulepack hook stop`
+  manual Codex: Codex runs a project's hooks only after you trust them. Review them with /hooks.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_passes_and_lists_manual_checks_when_setup_matches_docs[utf8-cursor]
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Cursor .cursor/hooks.json postToolUse: `rulepack hook post-edit`
+  pass Cursor .cursor/hooks.json stop: `rulepack hook stop`
+  manual Cursor: Cursor shows findings only through postToolUse additional_context and the stop followup_message. Confirm that both reach the agent in a session.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---
+# name: test_doctor_passes_when_antigravity_file_has_non_table_top_level_keys
+  '''
+  pass project: Hooks scan with <ROOT>/.rulepack.toml.
+  pass Antigravity .agents/hooks.json PostToolUse: `rulepack hook post-edit`
+  pass Antigravity .agents/hooks.json Stop: `rulepack hook stop`
+  manual Antigravity: Antigravity applies post-edit findings with overwriteResult, which needs App 2.38.0 or CLI 1.5.22 or later.
+  manual delivery: Static checks cannot prove the agent receives findings, and an agent started outside this shell may use another PATH. Make an edit that breaks a check and confirm the agent reports it.
+  
+  '''
+# ---

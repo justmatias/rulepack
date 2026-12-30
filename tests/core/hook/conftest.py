@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from polyfactory.pytest_plugin import register_fixture
+from syrupy.assertion import SnapshotAssertion
 
 from rulepack.adapters.engine.fake import (
     FakeLoadedChecks,
@@ -65,6 +66,7 @@ from tests.helpers.pure import (
     make_claude_hooks,
     remove_hook_event,
 )
+from tests.helpers.snapshots import scrub_roots
 
 from .helpers import (
     BROKEN_CLAUDE_HOOKS,
@@ -401,6 +403,16 @@ def diagnose(
 
 
 @pytest.fixture
+def report_snapshot(
+    *, snapshot: SnapshotAssertion, project_root: Path, fake_home: Path
+) -> SnapshotAssertion:
+    return scrub_roots(
+        snapshot=snapshot,
+        placeholders={project_root: "<ROOT>", fake_home: "<HOME>"},
+    )
+
+
+@pytest.fixture
 def claude_settings_path(project_root: Path) -> Path:
     return project_root / ".claude" / "settings.json"
 
@@ -454,13 +466,13 @@ def _write_project_and_user_hooks(
 
 
 @pytest.fixture(params=["post-edit", "stop"])
-def missing_event_line(
+def _write_single_event_hooks(
     *,
     request: pytest.FixtureRequest,
     coverage_case: CoverageCase,
     project_root: Path,
     write_fake_hook_file: Callable[[Path, object], None],
-) -> str:
+) -> None:
     harness_event = (
         coverage_case.stop_event
         if request.param == "stop"
@@ -469,10 +481,6 @@ def missing_event_line(
     write_fake_hook_file(
         project_root / coverage_case.project_path,
         remove_hook_event(coverage_case.document, harness_event),
-    )
-    return (
-        f"`rulepack hook {request.param}` is not registered."
-        f" Add it under {harness_event}"
     )
 
 

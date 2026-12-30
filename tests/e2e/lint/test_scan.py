@@ -1,3 +1,4 @@
+import re
 import shutil
 from pathlib import Path
 
@@ -144,7 +145,8 @@ def test_lint_reports_preexisting_finding_when_hooks_omit_it(
     result = lint_project.run("lint")
 
     assert result.returncode == 1
-    assert result.stdout.count("sample-error") == 2
+    locations = re.findall(r"target\.py:\d+:\d+", result.stdout)
+    assert locations == ["target.py:3:1", "target.py:8:1"]
 
 
 @pytest.mark.usefixtures("_cause_ast_grep_error")

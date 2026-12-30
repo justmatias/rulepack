@@ -58,6 +58,8 @@ For multi-line human-facing CLI output where the full rendering is the contract
 (such as dry-run diffs or aligned tables), `tests/e2e/` provides a `cli_snapshot`
 fixture powered by [syrupy](https://github.com/syrupy-project/syrupy) that scrubs
 `tmp_path` prefixes to `<TMP>` and normalizes path separators across platforms.
+`tests/core/hook/` provides `report_snapshot` for `hook doctor` reports, which
+scrubs the fake project and home paths the same way.
 Keep behavioral, JSON, error-path, and short unit assertions inline. When an
 intentional output change updates snapshots, run `uv run pytest --snapshot-update`
 and review every `.ambr` diff carefully.
