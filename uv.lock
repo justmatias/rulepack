@@ -1552,7 +1552,7 @@ wheels = [
 
 [[package]]
 name = "rulepack"
-version = "0.58.19"
+version = "0.58.20"
 source = { editable = "." }
 dependencies = [
     { name = "ast-grep-cli" },

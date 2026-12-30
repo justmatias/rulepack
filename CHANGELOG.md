@@ -2,6 +2,237 @@
 
 <!-- version list -->
 
+## v0.58.20 (2026-12-30)
+
+### Bug Fixes
+
+- Keep pruning cache files when one is deleted midway
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+### Chores
+
+- **lint**: Catch modules imported by name from a package
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **lint**: Check adapter helpers and port methods
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **lint**: Keep adapter helpers on the adapter class
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **lint**: Reject deep imports into adapters and core
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **lint**: Require abstract methods on ports
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+### Documentation
+
+- Align architecture diagram and cli boundary wording
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Ask to fix lint findings instead of disabling checks
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Say what read_scopes returns ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Update architecture and contributor guides for ports and adapters
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **hook**: Correct the split models' field descriptions
+  ([#872](https://github.com/justmatias/rulepack/pull/872),
+  [`8b06ef7`](https://github.com/justmatias/rulepack/commit/8b06ef79b4908986c8f3f08466da7fa25d53721a))
+
+### Refactoring
+
+- Close out the ports and adapters cleanup backlog
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Collect file times inside the pruning function
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Exercise the git source adapter through its port
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Migrate project layout to ports and adapters
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Pass the state directory to the session transaction
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Resolve source paths in the project store
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Share the hook scope reading between install and uninstall
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Stop treating an exceeded deadline as an OSError
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **arch**: Add core foundation and runtime adapter
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **arch**: Build adapters with a dishka container
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **arch**: Cap dishka and name the adapter contract
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **arch**: Consolidate git behind vcs ports and adapter
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **arch**: Extract cross-slice domain models into core/models
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **arch**: Extract engine adapter and core rules
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **arch**: Extract hook adapters and pure core/hook
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **arch**: Extract storage adapter and core packs/verify
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **arch**: Import adapter names from their packages
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **arch**: Inline the single-caller TOML reader
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **arch**: Move cli to adapters and enforce hexagonal contracts
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **arch**: Move lint into pure core ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **arch**: Share vcs adapter fixtures and tidy adapter calls
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **hook**: Read the matcher from the narrowed hook entry
+  ([#873](https://github.com/justmatias/rulepack/pull/873),
+  [`f793d67`](https://github.com/justmatias/rulepack/commit/f793d67c67448ee57b3494a57bf6320d53c43c87))
+
+- **hook**: Split hook settings models into unions
+  ([#873](https://github.com/justmatias/rulepack/pull/873),
+  [`f793d67`](https://github.com/justmatias/rulepack/commit/f793d67c67448ee57b3494a57bf6320d53c43c87))
+
+- **hook**: Split rule, harness and report models into unions
+  ([#872](https://github.com/justmatias/rulepack/pull/872),
+  [`8b06ef7`](https://github.com/justmatias/rulepack/commit/8b06ef79b4908986c8f3f08466da7fa25d53721a))
+
+- **lint**: Replace check_test_names script with fail hook
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **tests**: Move hook matrices to core and prune CLI duplicates
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **tests**: Move lint and packs matrices below the CLI
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **tests**: Replace FakeProjectStore with the real project store
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **tests**: Split test helpers into pure and integration modules
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+### Testing
+
+- Assert state paths and stop rejections precisely
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Cut parametrized cases that repeat one code path
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Delete tests that only assert their setup or repeat another
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Move lint, packs, config and verify matrices below the CLI
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Prune tests that check setup or repeat a code path
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- Restore the ast-grep launch guarantee and fix the symlink case
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **adapters**: Cover the real-tool guarantees at the adapter seams
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **cli**: Strip COVERAGE_* vars in lazy-import check and fix doc links
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **hook**: Assert a clean tree before the stop skips pack loading
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **hook**: Assert full ast-grep timeout message in runner test
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **hook**: Build the findings reporter with the fake store
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **hook**: Guard that stop compares uncommitted edits with HEAD
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **hook**: Guard the history transaction and record at the vcs port
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **hook**: Use the real session store and hook reader
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+- **lint**: Assert the keys selected through a linked root
+  ([#905](https://github.com/justmatias/rulepack/pull/905),
+  [`47446de`](https://github.com/justmatias/rulepack/commit/47446deb6429e76f59d919fd34d5846b89d0ce3e))
+
+
 ## v0.58.19 (2026-12-29)
 
 ### Bug Fixes
