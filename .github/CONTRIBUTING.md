@@ -41,7 +41,12 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 
 4. Open the pull request and fill in the template.
 
-Run `uv run pytest -m slow` to build the wheel and test the installed CLI in a
+The test suite is organized in four tiers: domain tests against `rulepack/core/`
+(using fake adapters where ports replace tools) in `tests/core/`, adapter
+integration tests in `tests/adapters/`, lean CLI boundary tests in `tests/cli/`,
+and installed-wheel smoke tests in `tests/wheel/`.
+`mise run test` runs the first three tiers. Run `uv run pytest -m slow` to run
+`tests/wheel/`, which builds the wheel and tests the installed CLI in a
 clean consumer project. CI runs this check on Ubuntu with Python 3.12 and on
 Windows, on pull requests and pushes to `main`. The `versioning` job waits for
 it before creating a release tag.
@@ -52,11 +57,13 @@ The required **Lint (Python 3.12)** check fails when more than 3% of the Python
 lines scanned in `rulepack/` are duplicated. `mise run lint` runs this check;
 to run it alone, run `mise run duplication`.
 Ruff checks cyclomatic complexity (maximum 10) and suggests simplifications
-with its Refurb rules. Pylint also checks complexity. When Python files,
+with its Refurb rules. Pylint also checks complexity, and `import-linter`
+enforces the hexagonal layer, adapter, injection and package-privacy contracts
+in `pyproject.toml`. When Python files,
 `pyproject.toml` or `uv.lock` change, pre-commit runs deptry across the project
 to check imports against declared dependencies. When tests or dependencies
-change, it also fails on pytest fixtures that nothing uses, and rejects
-`*_test.py` test files outside `tests/fixtures/`.
+change, it also fails on pytest fixtures that nothing uses, and the `test-names`
+hook rejects `tests/.*_test.py` files outside `tests/fixtures/`.
 
 ## Documentation
 
