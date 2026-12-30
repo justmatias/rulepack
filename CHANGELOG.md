@@ -2,6 +2,31 @@
 
 <!-- version list -->
 
+## v0.59.0 (2026-12-30)
+
+### Documentation
+
+- **agents**: Name StrictModel and BoundaryModel in the model rule
+  ([#908](https://github.com/justmatias/rulepack/pull/908),
+  [`729df8a`](https://github.com/justmatias/rulepack/commit/729df8aaf51c3513ae9772e73783024d6d17e45e))
+
+### Features
+
+- **rules**: Add require-strict-model check
+  ([#908](https://github.com/justmatias/rulepack/pull/908),
+  [`729df8a`](https://github.com/justmatias/rulepack/commit/729df8aaf51c3513ae9772e73783024d6d17e45e))
+
+- **rules**: Require StrictModel or BoundaryModel for models
+  ([#908](https://github.com/justmatias/rulepack/pull/908),
+  [`729df8a`](https://github.com/justmatias/rulepack/commit/729df8aaf51c3513ae9772e73783024d6d17e45e))
+
+### Refactoring
+
+- **models**: Name the outside-input base BoundaryModel
+  ([#908](https://github.com/justmatias/rulepack/pull/908),
+  [`729df8a`](https://github.com/justmatias/rulepack/commit/729df8aaf51c3513ae9772e73783024d6d17e45e))
+
+
 ## v0.58.21 (2026-12-30)
 
 ### Bug Fixes
