@@ -2,6 +2,75 @@
 
 <!-- version list -->
 
+## v0.58.21 (2026-12-30)
+
+### Bug Fixes
+
+- **config**: Keep packs validate working at a filesystem root
+  ([#875](https://github.com/justmatias/rulepack/pull/875),
+  [`91d66f5`](https://github.com/justmatias/rulepack/commit/91d66f565f4459202bea28046b95a460dd5bcc70))
+
+- **config**: Validate pack source names and keys
+  ([#875](https://github.com/justmatias/rulepack/pull/875),
+  [`91d66f5`](https://github.com/justmatias/rulepack/commit/91d66f565f4459202bea28046b95a460dd5bcc70))
+
+- **config**: Validate pack source names and keys (#828)
+  ([#875](https://github.com/justmatias/rulepack/pull/875),
+  [`91d66f5`](https://github.com/justmatias/rulepack/commit/91d66f565f4459202bea28046b95a460dd5bcc70))
+
+- **lint**: Scan explicit files on other Windows drives
+  ([#863](https://github.com/justmatias/rulepack/pull/863),
+  [`2bae289`](https://github.com/justmatias/rulepack/commit/2bae289db337edf8d381d996f3d8f8598a7fc757))
+
+### Documentation
+
+- **agents**: Drop adapter-helper rule enforced by a check
+  ([#906](https://github.com/justmatias/rulepack/pull/906),
+  [`7e6d2f0`](https://github.com/justmatias/rulepack/commit/7e6d2f0e24a0390817e36f1ebe9e1b5e3feb831a))
+
+- **agents**: Drop build-pack rule enforced by a check
+  ([#906](https://github.com/justmatias/rulepack/pull/906),
+  [`7e6d2f0`](https://github.com/justmatias/rulepack/commit/7e6d2f0e24a0390817e36f1ebe9e1b5e3feb831a))
+
+- **agents**: Drop core I/O rule enforced by a check and contract
+  ([#906](https://github.com/justmatias/rulepack/pull/906),
+  [`7e6d2f0`](https://github.com/justmatias/rulepack/commit/7e6d2f0e24a0390817e36f1ebe9e1b5e3feb831a))
+
+- **agents**: Drop deep-import rule enforced by a check
+  ([#906](https://github.com/justmatias/rulepack/pull/906),
+  [`7e6d2f0`](https://github.com/justmatias/rulepack/commit/7e6d2f0e24a0390817e36f1ebe9e1b5e3feb831a))
+
+- **agents**: Drop environment-read rule enforced by a check
+  ([#906](https://github.com/justmatias/rulepack/pull/906),
+  [`7e6d2f0`](https://github.com/justmatias/rulepack/commit/7e6d2f0e24a0390817e36f1ebe9e1b5e3feb831a))
+
+- **agents**: Drop fake-import ban enforced by a contract
+  ([#906](https://github.com/justmatias/rulepack/pull/906),
+  [`7e6d2f0`](https://github.com/justmatias/rulepack/commit/7e6d2f0e24a0390817e36f1ebe9e1b5e3feb831a))
+
+- **agents**: Drop port-abstract rule enforced by a check
+  ([#906](https://github.com/justmatias/rulepack/pull/906),
+  [`7e6d2f0`](https://github.com/justmatias/rulepack/commit/7e6d2f0e24a0390817e36f1ebe9e1b5e3feb831a))
+
+- **agents**: Drop pydantic rule that no check enforces
+  ([#906](https://github.com/justmatias/rulepack/pull/906),
+  [`7e6d2f0`](https://github.com/justmatias/rulepack/commit/7e6d2f0e24a0390817e36f1ebe9e1b5e3feb831a))
+
+- **agents**: Drop rule prose that checks already enforce
+  ([#906](https://github.com/justmatias/rulepack/pull/906),
+  [`7e6d2f0`](https://github.com/justmatias/rulepack/commit/7e6d2f0e24a0390817e36f1ebe9e1b5e3feb831a))
+
+- **agents**: Keep settings pointer and drop the pydantic-settings ban
+  ([#906](https://github.com/justmatias/rulepack/pull/906),
+  [`7e6d2f0`](https://github.com/justmatias/rulepack/commit/7e6d2f0e24a0390817e36f1ebe9e1b5e3feb831a))
+
+### Testing
+
+- **config**: Trim redundant source name cases
+  ([#875](https://github.com/justmatias/rulepack/pull/875),
+  [`91d66f5`](https://github.com/justmatias/rulepack/commit/91d66f565f4459202bea28046b95a460dd5bcc70))
+
+
 ## v0.58.20 (2026-12-30)
 
 ### Bug Fixes

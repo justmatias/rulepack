@@ -1,9 +1,14 @@
 import subprocess
 
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import Field, ValidationError, field_validator
 
 from rulepack.core.models.lint import EngineError, Finding, ScanOutcome
-from rulepack.core.shared import Severity, collapse_text, describe_validation_error
+from rulepack.core.shared import (
+    BoundaryModel,
+    Severity,
+    collapse_text,
+    describe_validation_error,
+)
 
 from .process import describe_exit
 
@@ -11,17 +16,17 @@ NOTE_LIMIT = 240
 INVALID_STREAM_MESSAGE = "ast-grep wrote invalid JSON stream output"
 
 
-class StreamPosition(BaseModel):
+class StreamPosition(BoundaryModel):
     line: int = Field(ge=0, description="Zero-based line.")
     column: int = Field(ge=0, description="Zero-based column, in code points.")
 
 
-class StreamRange(BaseModel):
+class StreamRange(BoundaryModel):
     start: StreamPosition = Field(description="Where the match starts.")
     end: StreamPosition = Field(description="Where the match ends, exclusive.")
 
 
-class StreamMatch(BaseModel):
+class StreamMatch(BoundaryModel):
     """One ast-grep `--json=stream` match, with the fields a finding needs."""
 
     file: str = Field(min_length=1, description="The scanned file's path.")

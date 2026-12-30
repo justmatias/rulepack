@@ -1,0 +1,24 @@
+id: require-strict-model
+language: python
+severity: error
+message: Subclass StrictModel from rulepack.core.shared; a model that parses outside input subclasses BoundaryModel instead.
+note: |
+  StrictModel rejects an unknown field, so a misspelled argument fails where the
+  model is built. BoundaryModel tolerates unknown fields for agent payloads, hook
+  files, ast-grep output, YAML, environment settings and saved state, where the
+  input comes from outside rulepack. Subclassing BaseModel directly skips both
+  choices and hides which one the model makes.
+files:
+  - 'rulepack/**/*.py'
+ignores:
+  - 'rulepack/core/shared/models.py'
+rule:
+  kind: class_definition
+  has:
+    field: superclasses
+    has:
+      any:
+        - kind: identifier
+          regex: '^BaseModel$'
+        - kind: attribute
+          regex: '^pydantic\.BaseModel$'
