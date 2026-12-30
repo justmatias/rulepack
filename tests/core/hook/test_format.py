@@ -3,7 +3,6 @@ from rulepack.core.hook.format import (
     MAX_MESSAGE_CHARS,
     POST_EDIT_CHAR_BUDGET,
     STOP_CHAR_BUDGET,
-    FindingsFormatter,
 )
 from rulepack.core.models.hook import ProjectScan
 from rulepack.core.models.lint import (
@@ -14,7 +13,7 @@ from rulepack.core.models.lint import (
 )
 
 from .conftest import PrintFindingFactory
-from .helpers import RETRIEVAL_COMMAND, render_findings
+from .helpers import render_findings
 
 
 def test_prints_the_message_once_when_a_rule_repeats(
@@ -101,8 +100,8 @@ def test_orders_by_path_then_line_when_input_order_varies(
 ) -> None:
     ordered = [
         print_finding_factory.build(file="a.py", line=9),
-        print_finding_factory.build(file="b.py", line=1, column=1),
-        print_finding_factory.build(file="b.py", line=1, column=9),
+        print_finding_factory.build(file="b.py", line=1, column=1, rule="rule-first"),
+        print_finding_factory.build(file="b.py", line=1, column=9, rule="rule-second"),
         print_finding_factory.build(file="b.py", line=3),
     ]
 
@@ -110,11 +109,11 @@ def test_orders_by_path_then_line_when_input_order_varies(
     second = render_findings(findings=list(reversed(ordered))).lines
 
     assert first == second
-    assert [line.split(" ")[0] for line in first] == [
-        "a.py:9",
-        "b.py:1",
-        "b.py:1",
-        "b.py:3",
+    assert first == [
+        "a.py:9 no-print: Use logging instead of print.",
+        "b.py:1 rule-first: Use logging instead of print.",
+        "b.py:1 rule-second: Use logging instead of print.",
+        "b.py:3 no-print",
     ]
 
 
@@ -176,14 +175,7 @@ def test_separates_projects_when_file_paths_collide(
         ),
     ]
 
-    lines = (
-        FindingsFormatter(
-            char_budget=STOP_CHAR_BUDGET,
-            retrieval_command=RETRIEVAL_COMMAND,
-        )
-        .format(scans)
-        .lines
-    )
+    lines = render_findings(scans=scans).lines
 
     assert lines == [
         "[service-c] engine failed",
@@ -205,14 +197,7 @@ def test_omits_root_prefix_from_errors_when_projects_mix() -> None:
         ),
     ]
 
-    lines = (
-        FindingsFormatter(
-            char_budget=STOP_CHAR_BUDGET,
-            retrieval_command=RETRIEVAL_COMMAND,
-        )
-        .format(scans)
-        .lines
-    )
+    lines = render_findings(scans=scans).lines
 
     assert lines == ["root engine failed", "[service] service engine failed"]
 
@@ -229,10 +214,7 @@ def test_recovery_names_each_project_root_when_a_project_is_omitted(
         )
         for name in ("api", "web", "worker")
     ]
-    report = FindingsFormatter(
-        char_budget=130,
-        retrieval_command=RETRIEVAL_COMMAND,
-    ).format(scans)
+    report = render_findings(scans=scans, budget=130)
     assert report.lines[0].startswith("api/")
     assert report.omitted == {
         "web": list_findings(scans[1].scan),
@@ -242,14 +224,7 @@ def test_recovery_names_each_project_root_when_a_project_is_omitted(
 
 
 def test_falls_back_to_scan_failed_when_empty_failure() -> None:
-    lines = (
-        FindingsFormatter(
-            char_budget=STOP_CHAR_BUDGET,
-            retrieval_command=RETRIEVAL_COMMAND,
-        )
-        .format([ProjectScan(scan=StepFailedReport())])
-        .lines
-    )
+    lines = render_findings(scans=[ProjectScan(scan=StepFailedReport())]).lines
     assert lines == ["scan failed"]
 
 
@@ -345,7 +320,7 @@ def test_report_stays_within_budget_when_lines_are_omitted(
 ) -> None:
     findings = [
         print_finding_factory.build(line=line, message="m" * 200)
-        for line in range(1, 4)
+        for line in range(1, 8)
     ]
     lines = render_findings(messages=["engine failed"], findings=findings).lines
     bounded = render_findings(
@@ -354,3 +329,5 @@ def test_report_stays_within_budget_when_lines_are_omitted(
 
     assert lines[-1].startswith("... details truncated.")
     assert len("\n".join(bounded)) <= tight_budget
+    assert bounded[-1].startswith("... ")
+    assert len(bounded) < len(lines)
