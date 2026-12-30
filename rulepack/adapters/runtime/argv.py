@@ -3,7 +3,6 @@ ARGV_CHAR_BUDGET = 24_000
 
 
 def batch_paths_for_argv(paths: list[str]) -> list[list[str]]:
-    """Split paths into batches that each fit on one command line."""
     batches: list[list[str]] = [[]]
     size = 0
     for path in paths:

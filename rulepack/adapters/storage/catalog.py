@@ -28,8 +28,6 @@ MAX_CATALOG_ENTRIES = 32
 
 @dataclass(frozen=True, slots=True)
 class FilesystemCatalogStore(SourceCatalogStore):
-    """Pack sources in local folders, with a JSON cache for locked commits."""
-
     # Called when checks are read, so listing manifests never loads the engine.
     load_engine: Callable[[], RuleEngine]
 
@@ -39,9 +37,6 @@ class FilesystemCatalogStore(SourceCatalogStore):
     def load_git_catalog(
         self, *, root: Path, url: str, commit: CommitHash
     ) -> SourceCatalog:
-        """A missing or damaged cache entry is rebuilt, and the cache never fails
-        the caller.
-        """
         path = self._locate_catalog_path(url=url, commit=commit)
         with contextlib.suppress(OSError, ValueError):
             cached = SourceCatalog.model_validate_json(path.read_bytes())
@@ -71,7 +66,6 @@ class FilesystemCatalogStore(SourceCatalogStore):
     def _build_catalog(
         self, *, root: Path, commit: CommitHash | None = None
     ) -> SourceCatalog:
-        """The packs.toml and discovered checks of the source checked out at `root`."""
         return SourceCatalog(
             root=root,
             manifest=self.read_manifest(root),

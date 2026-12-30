@@ -18,7 +18,6 @@ COMMANDS: dict[str, str] = {
 
 
 def add_command(registry: Typer, name: str) -> bool:
-    """Import one command's module and register it on `registry`."""
     match name:
         case "config":
             from .config import describe

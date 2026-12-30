@@ -114,7 +114,6 @@ def _stage_scan_files(lint_sandbox: Path, scan_paths: list[str]) -> None:
 
 @pytest.fixture
 def scan_mode_argument_sets(scan_paths: list[str]) -> list[tuple[str, ...]]:
-    """A full, explicit and changed scan of the files _stage_scan_files adds."""
     return [
         (),
         tuple(scan_paths),
@@ -124,7 +123,6 @@ def scan_mode_argument_sets(scan_paths: list[str]) -> list[tuple[str, ...]]:
 
 @pytest.fixture
 def scan_finding_paths() -> set[str]:
-    """The scan_paths that no exclusion hides."""
     return {
         "src/sub/bad.py",
         "sub/root.py",
@@ -148,7 +146,6 @@ def sample_error_file(sample_repository: Path) -> Path:
 def _commit_warning_on_origin_develop(
     lint_sandbox: Path, commit: Callable[..., None]
 ) -> None:
-    """Commit a warning on origin/develop and check out a clean branch from it."""
     run_git(lint_sandbox, "checkout", "--quiet", "-b", "develop")
     (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
     commit(lint_sandbox)
@@ -205,7 +202,6 @@ def _commit_preexisting_violation(
     _write_violating_target: None,
     commit: Callable[..., None],
 ) -> None:
-    """Commit target.py with a bare `except:` on lines 3-4."""
     commit(violating_target.parent, "preexisting violation")
 
 
@@ -216,14 +212,12 @@ def _append_new_violation(
     violating_target: Path,
     bare_except_source: str,
 ) -> None:
-    """Add an uncommitted bare `except:` on lines 8-9, after the commit."""
     with violating_target.open("a", encoding="utf-8") as stream:
         stream.write("\n" + bare_except_source)
 
 
 @pytest.fixture
 def _commit_on_earlier_branch(lint_sandbox: Path, commit: Callable[..., None]) -> None:
-    """Commit earlier.py with a print call on a feature branch."""
     run_git(lint_sandbox, "checkout", "-b", "feature/earlier-work")
     (lint_sandbox / "earlier.py").write_text("print('old')\n", encoding="utf-8")
     commit(lint_sandbox, "earlier branch commit")
@@ -231,7 +225,6 @@ def _commit_on_earlier_branch(lint_sandbox: Path, commit: Callable[..., None]) -
 
 @pytest.fixture
 def _write_uncommitted_print(lint_sandbox: Path) -> None:
-    """Write current.py with a print call, as a shell edit would."""
     (lint_sandbox / "current.py").write_text("print('new')\n", encoding="utf-8")
 
 
@@ -244,7 +237,6 @@ def _invert_source_examples(source_work: Path) -> None:
 
 @pytest.fixture(params=["pack", "personal"])
 def shared_id_repository(request: pytest.FixtureRequest) -> Path:
-    """A repo whose local sample-error shares its ID with a pack or personal rule."""
     if request.param == "pack":
         request.getfixturevalue("_write_local_check_with_pack_id")
         return request.getfixturevalue("locked_consumer")
@@ -264,5 +256,4 @@ def repository_with_shared_id(shared_id_repository: Path) -> Path:
 
 @pytest.fixture
 def _set_instant_ast_grep_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A limit no ast-grep process can finish within."""
     monkeypatch.setenv("RULEPACK_AST_GREP_TIMEOUT", "0.000001")

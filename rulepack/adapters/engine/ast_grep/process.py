@@ -31,7 +31,6 @@ def locate_tool(name: str) -> str:
 
 
 def describe_exit(*, subcommand: str, returncode: int) -> str:
-    """The message for an ast-grep failure that wrote no diagnostics."""
     return f"ast-grep {subcommand} exited with code {returncode}"
 
 

@@ -21,17 +21,12 @@ GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.
 
 
 class ExclusionPattern(StrictModel):
-    """One `scan.exclude` entry translated into a wcmatch pattern."""
-
     pattern: str = Field(
         description="wcmatch glob pattern relative to the config root."
     )
-    directories_only: bool = Field(
-        description="Whether only ancestor directories of a file can match."
-    )
+    directories_only: bool
 
     def hides(self, relative: PurePath) -> bool:
-        """Whether this pattern hides `relative`, a path from the config root."""
         # A full scan skips a matching directory with everything in it, so each
         # parent of the file is tried too. The last parent is `.`, the root.
         candidates = list(relative.parents[:-1])
@@ -44,10 +39,6 @@ class ExclusionPattern(StrictModel):
 
     @classmethod
     def parse(cls, exclusion: str) -> Self | None:
-        """Translate one gitignore-style exclusion to a wcmatch pattern.
-
-        Returns None when ast-grep can never match the pattern.
-        """
         # Trailing spaces do not count, unless escaped by an odd run of backslashes.
         exclusion = re.sub(r"((?:^|[^\\])(?:\\\\)*) +\Z", r"\1", exclusion)
 
@@ -82,7 +73,6 @@ def is_excluded(*, path: Path, root: Path, exclusions: list[ExclusionPattern]) -
 def select_files(
     *, config: ResolvedConfig, paths: list[Path], projects: ProjectStore
 ) -> list[Path]:
-    """The given files that exist and are not excluded."""
     exclusions = [
         parsed
         for raw in config.values.scan.exclude
@@ -106,9 +96,7 @@ def select_scan(
     base_ref: str | None = None,
     uncommitted: bool = False,
 ) -> ScanSelection:
-    """The files to scan: `files`, the changed files, or every file.
-
-    `base_ref` and `uncommitted` apply only to changed files; `uncommitted`
+    """`base_ref` and `uncommitted` apply only to changed files; `uncommitted`
     leaves out committed changes.
     """
     if files is not None:

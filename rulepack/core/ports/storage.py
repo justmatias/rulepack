@@ -9,8 +9,6 @@ from rulepack.core.shared import CommitHash
 
 
 class ProjectStore(Protocol):
-    """The project's files: its config, lock, personal rules and source files."""
-
     @abstractmethod
     def locate(self, start: Path) -> ProjectLocation:
         """The project `start` belongs to, without reading its config."""
@@ -22,9 +20,7 @@ class ProjectStore(Protocol):
         ...
 
     @abstractmethod
-    def find_user_rules(self) -> Path | None:
-        """The personal rule folder, if the user has one."""
-        ...
+    def find_user_rules(self) -> Path | None: ...
 
     @abstractmethod
     def filter_existing_files(self, paths: Iterable[Path]) -> list[Path]:
@@ -67,24 +63,13 @@ class ProjectStore(Protocol):
 
 
 class SourceCatalogStore(Protocol):
-    """What a pack source holds: its manifest and checks."""
-
     @abstractmethod
-    def load_path_catalog(self, root: Path) -> SourceCatalog:
-        """The packs.toml and checks of the source folder at `root`."""
-        ...
+    def load_path_catalog(self, root: Path) -> SourceCatalog: ...
 
     @abstractmethod
     def load_git_catalog(
         self, *, root: Path, url: str, commit: CommitHash
-    ) -> SourceCatalog:
-        """The catalog of the git source `url` at `commit`, checked out at `root`.
-
-        Stored for later runs.
-        """
-        ...
+    ) -> SourceCatalog: ...
 
     @abstractmethod
-    def read_manifest(self, root: Path) -> Manifest:
-        """Read and validate a source's packs.toml."""
-        ...
+    def read_manifest(self, root: Path) -> Manifest: ...

@@ -21,22 +21,18 @@ SKIPPED_DURING_DISCOVERY = "skipped during ast-grep rule discovery"
 
 
 class RuleCandidate(RuleIdentity):
-    """A rule before ast-grep's discovery settles whether it runs."""
-
     off_reason: str | None = Field(
         description="Why the rule is already inactive; None when it may run."
     )
 
 
 def find_off_reason(body: dict[object, object]) -> str | None:
-    """Why the rule body turns itself off, or None when it does not."""
     return "disabled by severity: off" if body.get("severity") == "off" else None
 
 
 def settle_rule(
     *, candidate: RuleCandidate, severity: str | None, ambiguous: bool
 ) -> RuleDescription:
-    """Settle a rule from the severity ast-grep reported for its ID."""
     identity = candidate.model_dump(include=set(RuleIdentity.model_fields))
     reason = candidate.off_reason
     if reason is None:

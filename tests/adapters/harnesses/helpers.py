@@ -1,14 +1,12 @@
 import string
 
 from hypothesis import strategies as st
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class GeneratedPatch(BaseModel):
-    text: str = Field(description="An apply_patch command.")
-    edited_paths: list[str] = Field(
-        description="The files it adds or updates, after any move, in order."
-    )
+    text: str
+    edited_paths: list[str]
 
 
 PATHS = st.lists(

@@ -24,14 +24,9 @@ from rulepack.core.shared import format_relative_posix
 
 
 class ParsedEntry(HookHandler):
-    """An event entry as the hook file writes it."""
-
-    matcher: str | None = Field(
-        default=None, description="Tool matcher, None to match every tool."
-    )
+    matcher: str | None = Field(default=None)
     hooks: list[HookHandler] | None = Field(
         default=None,
-        description="Nested handlers; None when the entry is itself a handler.",
     )
 
     def to_hook_entry(self) -> HookEntry:
@@ -54,7 +49,6 @@ ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
 
 
 def split_commands(command: str) -> list[list[str]]:
-    """The words of each chained command, without their surrounding quotes."""
     # A trailing backslash continues the command on the next line.
     joined = command.replace("\\\n", " ")
     lexer = shlex.shlex(joined, posix=False, punctuation_chars=SEPARATORS)
@@ -75,7 +69,6 @@ def split_commands(command: str) -> list[list[str]]:
 
 
 def parse_rulepack_command(command: str) -> RulepackCommand | None:
-    """The executable and hook event of a `rulepack hook` command, else None."""
     for words in split_commands(command):
         for index, word in enumerate(words[:-1]):
             if Path(word).stem.lower() == "rulepack" and words[index + 1] == "hook":
@@ -102,7 +95,6 @@ def keep_substitutions(span: re.Match[str]) -> str:
 
 
 def chains_commands(command: str) -> bool:
-    """Whether the shell command runs more than one command."""
     unquoted = NOT_CHAINING.sub(keep_substitutions, command.strip())
     return CHAINING.search(unquoted) is not None
 
@@ -110,7 +102,6 @@ def chains_commands(command: str) -> bool:
 def select_tables(
     *, harness: HarnessSetup, document: dict[str, object]
 ) -> dict[str, object]:
-    """The document's event tables, each under the key that holds it."""
     if harness.named_sets:
         return {
             key: value
@@ -123,7 +114,6 @@ def select_tables(
 def list_registrations(
     *, harness: HarnessSetup, document: dict[str, object]
 ) -> list[HookRegistration]:
-    """The rulepack hooks in a parsed hook file; raises ValueError on a bad shape."""
     return [
         HookRegistration(
             harness_event=event,
@@ -141,7 +131,6 @@ def list_registrations(
 
 
 def parse_hook_file(raw: RawHookFileRead) -> HookFileRead:
-    """The parsed hook file, or the reason it is not safe to use."""
     harness, path = raw.harness, raw.path
     if isinstance(raw, UnreadableRawHookFile):
         return UnreadableHookFile(harness=harness, path=path, error=raw.error)
@@ -168,7 +157,6 @@ def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
 def collect_places(
     *, harness: HarnessSetup, hook_files: list[HookFileRead], project: Path, home: Path
 ) -> dict[HookEvent, list[tuple[str, HookRegistration]]]:
-    """Each hook event's (file location, registration) pairs in the harness's files."""
     places: dict[HookEvent, list[tuple[str, HookRegistration]]] = {
         event: [] for event in harness.events
     }

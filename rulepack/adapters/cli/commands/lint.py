@@ -64,7 +64,6 @@ PersonalRules = Annotated[
 
 
 def format_finding(finding: Finding) -> str:
-    """One line in the shape of ast-grep's `--report-style short`."""
     message = collapse_text(finding.message)
     return (
         f"{finding.file}:{finding.line}:{finding.column}: "
@@ -73,7 +72,6 @@ def format_finding(finding: Finding) -> str:
 
 
 def write_findings(findings: list[Finding]) -> None:
-    """Print one line per finding, ordered by path, line and column."""
     ordered = sorted(
         findings,
         key=lambda finding: (finding.file, finding.line, finding.column),
@@ -88,7 +86,6 @@ def build_lint_run(
     json_output: bool,
     changed_lines_only: bool,
 ) -> LintRun:
-    """ast-grep's own report, unless the command needs the findings."""
     if not json_output and not changed_lines_only:
         return TextLintRun(config=config, selection=selection)
     return FindingsLintRun(

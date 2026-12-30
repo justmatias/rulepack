@@ -32,7 +32,6 @@ def rewrite_path_config(path_consumer: Path) -> Callable[..., None]:
 
 @pytest.fixture
 def fake_sources(tmp_path: Path) -> FakeSourceVcs:
-    """A source at `v1.0.0`, with a newer `v1.1.0` tag."""
     return FakeSourceVcs(
         refs=SourceRefs(branches={"main"}, tags={"v1.0.0", "v1.1.0"}),
         commits={"v1.0.0": "0" * 40, "v1.1.0": "1" * 40},
@@ -55,8 +54,6 @@ def fake_pack_ports(
 
 @pytest.fixture
 def write_team_config(tmp_path: Path) -> WriteTeamConfig:
-    """Write and resolve a config selecting team/core from a git source."""
-
     def write(ref: str, *, extra: str = "") -> ResolvedConfig:
         (tmp_path / ".rulepack.toml").write_text(
             'packs = ["team/core"]\n\n[sources.team]\n'
@@ -70,8 +67,6 @@ def write_team_config(tmp_path: Path) -> WriteTeamConfig:
 
 @pytest.fixture
 def lock_team(tmp_path: Path) -> Callable[..., None]:
-    """Pin the given sources of the team repository in the project's lock."""
-
     def lock(**pins: tuple[str, str]) -> None:
         PROJECT_STORE.write_lock(
             tmp_path / "rulepack.lock",
@@ -88,8 +83,6 @@ def lock_team(tmp_path: Path) -> Callable[..., None]:
 
 @pytest.fixture
 def read_project_bytes(tmp_path: Path) -> Callable[[], list[bytes]]:
-    """The config and lock files as they are on disk."""
-
     def read() -> list[bytes]:
         return [
             path.read_bytes() if path.is_file() else b""
@@ -103,8 +96,6 @@ def read_project_bytes(tmp_path: Path) -> Callable[[], list[bytes]]:
 def upgrade_ports(
     *, fake_pack_ports: PackPorts, fake_sources: FakeSourceVcs
 ) -> Callable[[set[str]], PackPorts]:
-    """Ports whose source has branch `main`, the given tags and `COMMITS`."""
-
     def build(tags: set[str]) -> PackPorts:
         sources = replace(
             fake_sources,

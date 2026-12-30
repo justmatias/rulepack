@@ -46,7 +46,6 @@ def build_json_engine(
     fake_project: FakeLoadedChecks,
     fake_scanner: FakePreparedScanner,
 ) -> BuildJsonEngine:
-    """A fake engine whose JSON scan has the given result."""
 
     def build(result: JsonScanResult) -> RuleEngine:
         scanner = replace(fake_scanner, json=result)
@@ -57,7 +56,6 @@ def build_json_engine(
 
 @pytest.fixture
 def findings_run(lint_sandbox: Path) -> FindingsLintRun:
-    """A full findings scan of the sandbox."""
     return FindingsLintRun(config=PROJECT_STORE.resolve_config(start=lint_sandbox))
 
 
@@ -65,7 +63,6 @@ def findings_run(lint_sandbox: Path) -> FindingsLintRun:
 def file_on_another_drive(
     *, tmp_path: Path, bare_except_source: str, monkeypatch: pytest.MonkeyPatch
 ) -> Path:
-    """Simulate Windows drive boundaries without requiring a second volume."""
     target = (tmp_path / "other drive.py").resolve()
     target.write_text(bare_except_source, encoding="utf-8")
     relative_to = Path.relative_to
@@ -81,7 +78,6 @@ def file_on_another_drive(
 
 @pytest.fixture
 def nested_project(git_repository: Path) -> Path:
-    """A project in a subfolder of a git repository."""
     project = git_repository / "project"
     project.mkdir()
     (project / ".rulepack.toml").write_text("", encoding="utf-8")
@@ -91,7 +87,6 @@ def nested_project(git_repository: Path) -> Path:
 
 @pytest.fixture
 def _change_nested_project(nested_project: Path) -> None:
-    """Add an untracked file and changes the scan leaves out."""
     (nested_project / "untracked.py").write_text("x = 1\n", encoding="utf-8")
     (nested_project / "notes.txt").write_text("notes\n", encoding="utf-8")
     (nested_project.parent / "outside.py").write_text("x = 1\n", encoding="utf-8")
@@ -99,7 +94,6 @@ def _change_nested_project(nested_project: Path) -> None:
 
 @pytest.fixture
 def _exclude_nested_project(nested_project: Path) -> None:
-    """Make nested_project's config exclude every file."""
     (nested_project / ".rulepack.toml").write_text(
         '[scan]\nexclude = ["**"]\n', encoding="utf-8"
     )
@@ -107,7 +101,6 @@ def _exclude_nested_project(nested_project: Path) -> None:
 
 @pytest.fixture
 def nested_changed_vcs(nested_project: Path) -> WorkspaceVcs:
-    """A fake VCS reporting the uncommitted files inside nested_project."""
     return FakeWorkspaceVcs(
         changes=ChangedSelection(
             files=[nested_project / "notes.txt", nested_project / "untracked.py"],
@@ -142,7 +135,6 @@ def empty_vcs() -> WorkspaceVcs:
 def scan_selection_case(
     request: pytest.FixtureRequest, nested_project: Path
 ) -> tuple[dict[str, Any], type[ScanSelection], list[str]]:
-    """select_scan arguments for nested_project, and what they select."""
     arguments, kind, expected = request.param
     if "files" in arguments:
         files = [nested_project / name for name in arguments["files"]]
@@ -161,7 +153,6 @@ def project_without_git(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def linked_project(nested_project: Path, tmp_path: Path) -> Path:
-    """A symlink to nested_project."""
     link = tmp_path / "link"
     try:
         link.symlink_to(nested_project, target_is_directory=True)
@@ -172,7 +163,6 @@ def linked_project(nested_project: Path, tmp_path: Path) -> Path:
 
 @pytest.fixture
 def unborn_file(lint_sandbox: Path) -> Path:
-    """A staged, clean target.py in a repository with no commits."""
     run_git(lint_sandbox, "update-ref", "-d", "HEAD")
     target = lint_sandbox / "target.py"
     target.write_text("x = 1\n", encoding="utf-8")
@@ -184,7 +174,6 @@ def unborn_file(lint_sandbox: Path) -> Path:
 def find_changed_line_locations(
     lint_sandbox: Path, lint_ports: LintPorts
 ) -> Callable[[], list[tuple[str, int]]]:
-    """Lint the sandbox's changed lines, as `lint --changed --changed-lines` does."""
 
     def find() -> list[tuple[str, int]]:
         config = PROJECT_STORE.resolve_config(start=lint_sandbox)

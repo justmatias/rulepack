@@ -249,7 +249,6 @@ def test_plans_are_blocked_when_another_file_in_scope_is_broken(
     assert isinstance(uninstall, BlockedPlan)
     assert "Cannot read .claude/settings.local.json" in install.error
     assert "Cannot read .claude/settings.local.json" in uninstall.error
-    # Nothing is missing, so there is nothing to add by hand.
     assert install.manual_entry == ""
 
 

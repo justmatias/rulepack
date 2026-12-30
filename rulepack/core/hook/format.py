@@ -2,8 +2,6 @@ from collections import defaultdict
 from collections.abc import Iterable
 from typing import assert_never
 
-from pydantic import Field
-
 from rulepack.core.models.hook import FindingsReport, ProjectScan
 from rulepack.core.models.lint import (
     Finding,
@@ -26,17 +24,13 @@ MAX_ERROR_CHARS = 240
 
 
 class ReportEntry(StrictModel):
-    """One report line; on its own, an engine error."""
-
-    text: str = Field(description="Rendered line.")
-    truncated: bool = Field(description="Whether the line lost text to its cap.")
+    text: str
+    truncated: bool
 
 
 class FindingEntry(ReportEntry):
-    """The report line of one finding."""
-
-    project: str = Field(description="Project label of the finding.")
-    finding: Finding = Field(description="The finding the line renders.")
+    project: str
+    finding: Finding
 
 
 def build_group_key(finding: Finding) -> tuple[str, str]:
@@ -44,7 +38,6 @@ def build_group_key(finding: Finding) -> tuple[str, str]:
 
 
 def list_error_messages(scan: StepResult) -> list[str]:
-    """What a failed scan says besides its findings."""
     match scan:
         case StepFailedError(messages=messages):
             return messages
@@ -106,10 +99,6 @@ def rank_finding(pair: tuple[str, Finding]) -> tuple[int, str, str, int, int, st
 
 
 def collect_finding_entries(scans: list[ProjectScan]) -> list[FindingEntry]:
-    """One entry per finding, by severity, then path and line.
-
-    Only the first finding of each rule and message carries the message.
-    """
     findings = [
         (entry.project, finding)
         for entry in scans
@@ -129,11 +118,10 @@ def collect_finding_entries(scans: list[ProjectScan]) -> list[FindingEntry]:
 
 
 class FindingsFormatter(StrictModel):
-    char_budget: int = Field(description="Maximum characters in the report.")
-    retrieval_command: str = Field(description="Command to recover omitted details.")
+    char_budget: int
+    retrieval_command: str
 
     def format(self, scans: Iterable[ProjectScan]) -> FindingsReport:
-        """One line per engine error and finding, bounded to `self.char_budget`."""
         scans = list(scans)
         entries = [*collect_error_entries(scans), *collect_finding_entries(scans)]
         lines = [entry.text for entry in entries]

@@ -30,7 +30,7 @@ AstGrepDumper = type(
 
 
 class YamlReadError(ConfigError):
-    """A YAML file that cannot be decoded or parsed."""
+    pass
 
 
 @contextlib.contextmanager

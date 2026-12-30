@@ -21,8 +21,6 @@ from rulepack.core.ports import SessionStateStore, SessionStateTransaction
 
 @dataclass(frozen=True, slots=True)
 class SqliteSessionStateTransaction(SessionStateTransaction):
-    """One JSON file per project and session in `directory`."""
-
     STATE_FILE_PREFIX: ClassVar = "rulepack-hook-state-"
     MAX_STATE_FILES: ClassVar = 128
 
@@ -37,7 +35,6 @@ class SqliteSessionStateTransaction(SessionStateTransaction):
             return SessionState()
 
     def save(self, *, root: Path, session: str, state: SessionState) -> None:
-        """Persist the state atomically, or remove its file when empty."""
         path = self._locate_state_path(root=root, session=session)
         if not state.files:
             path.unlink(missing_ok=True)
@@ -50,7 +47,6 @@ class SqliteSessionStateTransaction(SessionStateTransaction):
         )
 
     def _locate_state_path(self, *, root: Path, session: str) -> Path:
-        """File storing reported findings for one project and session."""
         key = hashlib.sha256(
             json.dumps([str(root.resolve()), session]).encode("utf-8")
         ).hexdigest()
@@ -58,8 +54,6 @@ class SqliteSessionStateTransaction(SessionStateTransaction):
 
 
 class SqliteSessionStateStore(SessionStateStore):
-    """State files guarded by SQLite's cross-process writer lock."""
-
     LOCK_NAME = "rulepack-hook.lock"
 
     @staticmethod
@@ -75,7 +69,6 @@ class SqliteSessionStateStore(SessionStateStore):
     def transaction(
         self, *, timeout: float
     ) -> Generator[SqliteSessionStateTransaction, None, None]:
-        """Use SQLite's cross-process writer lock for updates and pruning."""
         directory = self.locate_state_directory()
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         try:

@@ -27,7 +27,6 @@ def publish_tags(
     source_work: Path,
     source_url: str,  # pylint: disable=unused-argument  # the remote exists first
 ) -> Callable[..., dict[str, str]]:
-    """Publish one empty commit per tag in a single push; return commits by tag."""
 
     def publish(*tags: str) -> dict[str, str]:
         for tag in tags:
@@ -42,7 +41,6 @@ def publish_tags(
 
 @pytest.fixture
 def set_ref(consumer: Path) -> Callable[[str], None]:
-    """Point the consumer's source at a ref without locking it."""
 
     def replace_ref(ref: str) -> None:
         config = consumer / ".rulepack.toml"
@@ -60,7 +58,6 @@ def set_ref(consumer: Path) -> Callable[[str], None]:
 def lock_at_ref(
     *, consumer: Path, set_ref: Callable[[str], None], run_rulepack: RunCommand
 ) -> Callable[[str], None]:
-    """Point the consumer's source at a ref and lock it."""
 
     def lock(ref: str) -> None:
         set_ref(ref)
@@ -77,7 +74,6 @@ def drifted_config_commit(
     publish_tags: Callable[..., dict[str, str]],
     lock_at_ref: Callable[[str], None],
 ) -> str:
-    """Lock team at v2.0.0, then restore its config ref to v1.0.0; return the commit."""
     locked = publish_tags("v1.0.0", "v2.0.0")["v2.0.0"]
     lock_at_ref("v2.0.0")
     assert read_pin(consumer)["commit"] == locked
@@ -141,7 +137,6 @@ def _rewrite_source_history(
     source_work: Path,
     lock_text: str,  # pylint: disable=unused-argument  # the lock pins the old head first
 ) -> None:
-    """Force-push main to a new root commit, so no ref points at the locked one."""
     run_git(source_work, "checkout", "--quiet", "--orphan", "rewritten")
     run_git(source_work, "commit", "--quiet", "-m", "rewritten")
     run_git(source_work, "push", "--quiet", "--force", "origin", "rewritten:main")
@@ -152,7 +147,6 @@ def _rewrite_source_history(
 def _write_tag_object_to_lock(
     *, locked_consumer: Path, lock_text: str, source_work: Path
 ) -> None:
-    """Pin the id of a tag object, which is not the id of the commit it names."""
     run_git(source_work, "tag", "--annotate", "v1.0.0", "-m", "v1.0.0")
     run_git(source_work, "push", "--quiet", "origin", "v1.0.0")
     tag_object = run_git(source_work, "rev-parse", "v1.0.0").strip()
@@ -170,7 +164,6 @@ def pin_moving_arguments(request: pytest.FixtureRequest) -> list[str]:
 def run_pin_moving_command(
     *, pin_moving_arguments: list[str], locked_consumer: Path, run_rulepack: RunCommand
 ) -> Callable[[], subprocess.CompletedProcess[str]]:
-    """Run a command that moves the pin, in a consumer locked to the current head."""
 
     def run() -> subprocess.CompletedProcess[str]:
         return run_rulepack(
@@ -188,7 +181,6 @@ def pin_manifest(
     source_work: Path,
     publish_manifest: Callable[[str], str],
 ) -> Callable[[str], str]:
-    """Publish `manifest` and lock its commit unchecked, as an older release could."""
 
     def pin(manifest: str) -> str:
         locked = read_head_commit(source_work)
@@ -235,7 +227,6 @@ def toml_input(
 
 @pytest.fixture
 def toml_field(toml_input: Path) -> str:
-    """A top-level field of `toml_input` that must not be an integer."""
     return {
         ".rulepack.toml": "packs",
         "rulepack.lock": "sources",
@@ -247,7 +238,6 @@ def toml_field(toml_input: Path) -> str:
 def _lock_aliased_sources(
     *, consumer: Path, source_url: str, source_work: Path, run_rulepack: RunCommand
 ) -> None:
-    """Lock `team` and `alias` on main and `topic` on another branch of one URL."""
     run_git(source_work, "push", "--quiet", "origin", "HEAD:refs/heads/topic")
     append_git_sources(
         consumer=consumer, url=source_url, refs={"alias": "main", "topic": "topic"}
@@ -285,7 +275,6 @@ def credential_consumer(
     monkeypatch: pytest.MonkeyPatch,
     lock_project: Callable[[Path], None],
 ) -> Path:
-    """A consumer locked to a URL with credentials, which git reads locally."""
     url = "https://user:TOKEN@example.invalid/repo.git"
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", f"url.{source_url}.insteadOf")
@@ -300,7 +289,6 @@ def credential_consumer(
 
 @pytest.fixture
 def unbuildable_pack() -> UnbuildablePack:
-    """One fault is enough here: core tests cover each way a pack fails to build."""
     return UnbuildablePack(
         manifest='[packs.renamed]\nchecks = ["sample-error"]\n',
         error="source 'team' has no pack 'python-core'",

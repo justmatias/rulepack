@@ -57,7 +57,6 @@ def resolve_hook_config(start: Path, *, ports: LintPorts) -> ResolvedConfig | No
 def group_paths_by_project(
     *, directory: Path, paths: list[Path], projects: ProjectStore
 ) -> dict[Path, list[Path]]:
-    """The edited paths inside the workspace, keyed by their project root."""
     workspace = projects.locate(directory).git_root or directory
     grouped: dict[Path, list[Path]] = {}
     user_rules = projects.find_user_rules()
@@ -74,9 +73,7 @@ def group_paths_by_project(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HookRunner:
-    """One hook call's scans.
-
-    `started` is the monotonic start shared by all project scans. `min_severity`
+    """`started` is the monotonic start shared by all project scans. `min_severity`
     is the --min-severity flag; unset uses the event's default.
     """
 
@@ -192,7 +189,6 @@ class HookRunner:
         directory: Path,
         session: str,
     ) -> ProjectScan:
-        """The changed files' findings not yet reported in this session."""
         config = resolve_hook_config(directory, ports=self.ports.lint)
         if config is None or (config.git_root is None and config.file is None):
             return ProjectScan(scan=StepPassed())
@@ -240,7 +236,6 @@ def run_hook_event(
     started: float,
     ports: HookEventPorts,
 ) -> HookRunOutcome:
-    """Scan for one hook call, keeping finished scans when a later one fails."""
     runner = HookRunner(
         started=started,
         min_severity=min_severity,

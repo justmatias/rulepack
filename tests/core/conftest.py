@@ -21,7 +21,6 @@ from .helpers import mark_unlisted_check_private
 
 @pytest.fixture
 def empty_catalog(tmp_path: Path) -> SourceCatalog:
-    """A source with no pack and no check."""
     return SourceCatalog(
         root=tmp_path,
         manifest=Manifest(),
@@ -31,7 +30,6 @@ def empty_catalog(tmp_path: Path) -> SourceCatalog:
 
 @pytest.fixture
 def listed_catalog(empty_catalog: SourceCatalog) -> SourceCatalog:
-    """A source whose pack `core` ships sample-error."""
     return empty_catalog.model_copy(
         update={
             "manifest": Manifest(packs={"core": ManifestPack(checks=["sample-error"])}),
@@ -84,7 +82,6 @@ def _export_check_without_tests(source_work: Path) -> None:
     ids=["all-listed", "renamed-file", "split-examples", "private-without-tests"],
 )
 def _keep_source_valid(request: pytest.FixtureRequest) -> None:
-    """Change the source's layout in a way validation must accept."""
     if request.param:
         request.getfixturevalue(request.param)
 
@@ -102,7 +99,6 @@ def _remove_invalid_examples(request: pytest.FixtureRequest, source_work: Path) 
 
 @pytest.fixture
 def _split_examples_across_nested_files(source_work: Path) -> None:
-    """sample-error's valid case in one file, its invalid case in another's second document."""
     mark_unlisted_check_private(source_work)
     tests = source_work / "lint" / "rule-tests"
     (tests / "sample-error-test.yml").unlink()
@@ -137,7 +133,6 @@ def verify_source(
     catalog_store: SourceCatalogStore,
     rule_engine: RuleEngine,
 ) -> Callable[[], StepPassed | StepFailedError]:
-    """Check the source as `packs validate` does."""
     return partial(
         check_source_packs,
         root=source_work,
@@ -158,14 +153,12 @@ SOURCE_FAULTS = {
 
 @pytest.fixture(params=list(SOURCE_FAULTS))
 def source_fault(request: pytest.FixtureRequest) -> str:
-    """Break the source; return a part of the finding to report."""
     request.getfixturevalue(request.param)
     return SOURCE_FAULTS[request.param]
 
 
 @pytest.fixture
 def _invert_sgconfig_tests(source_work: Path) -> None:
-    """Point the sgconfig at a test folder whose examples are inverted."""
     custom_tests = source_work / "lint" / "custom-tests"
     custom_tests.mkdir()
     (custom_tests / "sample-error-test.yml").write_text(

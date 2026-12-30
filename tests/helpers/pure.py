@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from rulepack.core.models.rules import RuleDocument
 
@@ -49,10 +49,10 @@ def make_claude_hooks(
 
 
 class HookFileCase(BaseModel):
-    in_home: bool = Field(description="Whether the file sits in the user's home.")
-    path: str = Field(description="File path relative to the project or home.")
-    document: dict[str, object] = Field(description="The documented setup.")
-    manual_check: str = Field(description="Line doctor prints for the manual step.")
+    in_home: bool
+    path: str
+    document: dict[str, object]
+    manual_check: str
 
 
 ANTIGRAVITY_HOOKS: dict[str, object] = {
@@ -121,7 +121,6 @@ DOCUMENTED_HOOK_FILES = {
 def remove_hook_event(
     document: dict[str, object], harness_event: str
 ) -> dict[str, object]:
-    """A copy of a hook file without one harness event."""
     return {
         key: {name: value for name, value in table.items() if name != harness_event}
         if isinstance(table, dict)

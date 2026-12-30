@@ -20,7 +20,6 @@ from .helpers import DescribeProject, OpenScanner, ScanProject
 
 @pytest.fixture
 def describe_project(pack_ports: PackPorts, rule_engine: RuleEngine) -> DescribeProject:
-    """Load a project's packs and describe its rules, as `config --rules` does."""
 
     def describe(project: Path) -> list[RuleDescription]:
         config = PROJECT_STORE.resolve_config(start=project)
@@ -37,7 +36,6 @@ def describe_project(pack_ports: PackPorts, rule_engine: RuleEngine) -> Describe
 
 @pytest.fixture
 def open_scanner(pack_ports: PackPorts, rule_engine: RuleEngine) -> OpenScanner:
-    """Load a project's packs and open its scanner, as lint does."""
 
     def open_project(
         project: Path, *, user_rules: Path | None = None
@@ -101,14 +99,12 @@ def _append_severity_override(path_consumer: Path) -> None:
 
 @pytest.fixture
 def _append_disabled_pack_check(path_consumer: Path) -> None:
-    """Disable the only check the pack selects."""
     with (path_consumer / ".rulepack.toml").open("a", encoding="utf-8") as config:
         config.write('\n[pack_overrides]\ndisable = ["sample-error"]\n')
 
 
 @pytest.fixture
 def standalone_sgconfig(path_consumer: Path) -> Path:
-    """The consumer's own sgconfig, with no packs selected."""
     config = path_consumer / ".rulepack.toml"
     config.write_text(
         config.read_text(encoding="utf-8").replace('["team/python-core"]', "[]"),
@@ -130,7 +126,6 @@ def local_ignore_file(path_consumer: Path) -> Path:
 def _ignore_local_check_with_pack_id(
     path_consumer: Path, local_ignore_file: Path
 ) -> None:
-    """An ignore file that makes ast-grep skip the repo's sample-error."""
     write_local_check_with_pack_id(path_consumer)
     local_ignore_file.write_text("local.yml\n", encoding="utf-8")
 
@@ -156,7 +151,6 @@ def _write_shared_check(locked_consumer: Path, shared_check_file: Path) -> None:
 
 @pytest.fixture
 def scan_project(open_scanner: OpenScanner) -> ScanProject:
-    """The rule and message of each finding a lint of the project reports."""
 
     def scan(project: Path, *, user_rules: Path | None = None) -> set[tuple[str, str]]:
         with open_scanner(project, user_rules=user_rules) as (scanner, _):

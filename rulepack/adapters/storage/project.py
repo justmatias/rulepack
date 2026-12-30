@@ -26,8 +26,6 @@ LOCK_HEADER = "# Written by `rulepack packs lock`. Commit this file.\n\n"
 
 @dataclass(frozen=True, slots=True)
 class FilesystemProjectStore(ProjectStore):
-    """A project on the local file system."""
-
     def locate(self, start: Path) -> ProjectLocation:
         git_root = self._find_git_root(start)
         config_file = self._find_config_path(start, git_root)
@@ -124,7 +122,6 @@ class FilesystemProjectStore(ProjectStore):
 
     @staticmethod
     def _find_git_root(start: Path) -> Path | None:
-        """The nearest ancestor directory containing `.git`, or None."""
         return next(
             (
                 directory
@@ -149,7 +146,6 @@ class FilesystemProjectStore(ProjectStore):
 
     @staticmethod
     def _resolve_source_path(source: PackSource, root: Path) -> PackSource:
-        """A path source with `~` expanded and a relative path started from `root`."""
         if not isinstance(source, PathSource):
             return source
         path = root / source.path.expanduser()

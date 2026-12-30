@@ -114,7 +114,6 @@ def change_catalog_key(
 def _write_unstorable_metadata(
     request: pytest.FixtureRequest, source_work: Path
 ) -> None:
-    """Add metadata to the source's rule that JSON cannot hold as YAML read it."""
     rule = source_work / "lint" / "rules" / "sample-error.yml"
     with rule.open("a", encoding="utf-8") as stream:
         stream.write(f"metadata: {request.param}\n")
@@ -159,7 +158,6 @@ def damage_entry(request: pytest.FixtureRequest) -> Callable[[Path], None]:
 
 @pytest.fixture
 def _write_file_at_catalog_directory(catalog_directory: Path) -> None:
-    """A file where the catalog cache wants its folder, so nothing can be stored."""
     catalog_directory.parent.mkdir(parents=True, exist_ok=True)
     catalog_directory.touch()
 
@@ -168,7 +166,6 @@ def _write_file_at_catalog_directory(catalog_directory: Path) -> None:
 def two_source_consumer(
     *, tmp_path: Path, consumer: Path, lock_project: Callable[[Path], None]
 ) -> Path:
-    """A consumer locked to a pack from each of two git sources."""
     second = tmp_path / "second"
     write_source(root=second, packs={"errors": ["sample-warning"]})
     url = publish_source(second, tmp_path / "second.git")

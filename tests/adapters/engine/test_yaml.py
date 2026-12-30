@@ -80,7 +80,6 @@ def test_ast_grep_reads_the_same_values_when_rulepack_rewrites_a_rule(
 def test_reading_reports_the_path_when_the_loader_rejects_the_text_up_front(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The pure Python loader checks the characters as it is built."""
     path = tmp_path / "rule.yml"
     path.write_text("id: sample\n", encoding="utf-8")
     monkeypatch.setattr(

@@ -11,15 +11,15 @@ class LintError(OperationalError):
 
 
 class ToolNotFoundError(OperationalError):
-    """A tool rulepack runs is not installed."""
+    pass
 
 
 class SessionLockError(OperationalError):
-    """The session lock file cannot be opened or locked."""
+    pass
 
 
 class DeadlineExceededError(Exception):
-    """The time budget of the active deadline ran out."""
+    pass
 
 
 # What a command reports as a failure message instead of a traceback.

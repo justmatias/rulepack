@@ -8,57 +8,32 @@ from rulepack.core.shared import BoundaryModel, CommitHash, StrictModel
 
 
 class RuleDocument(StrictModel):
-    id: str = Field(strict=True, min_length=1, description="The ast-grep rule ID.")
-    body: dict[object, object] = Field(description="The original YAML mapping.")
+    id: str = Field(strict=True, min_length=1)
+    body: dict[object, object]
 
 
 class RuleTestDocument(BoundaryModel):
-    """The keys of a rule test document that rulepack reads."""
-
-    id: str = Field(description="The tested rule ID.")
-    valid: list[str] | None = Field(
-        default=None, description="Code the rule must not match."
-    )
-    invalid: list[str] | None = Field(
-        default=None, description="Code the rule must match."
-    )
+    id: str
+    valid: list[str] | None = Field(default=None)
+    invalid: list[str] | None = Field(default=None)
 
 
 class PackCheck(StrictModel):
-    pack: str = Field(description="The source and pack name that provide this check.")
-    document: RuleDocument = Field(description="The original check definition.")
-    commit: CommitHash | None = Field(
-        description="The pinned commit, or None for a path source."
-    )
+    pack: str
+    document: RuleDocument
+    commit: CommitHash | None
 
 
 class RuleSelection(StrictModel):
-    """Which checks run, after project, pack and personal rules are combined."""
-
-    project_checks: list[tuple[Path, RuleDocument]] = Field(
-        description="Every check in the project's rule folders, with its file."
-    )
-    local_ids: set[str] = Field(
-        description="The IDs of project checks that ast-grep loads, which take "
-        "precedence over pack and personal rules."
-    )
-    checks: dict[str, PackCheck] = Field(
-        description="Every check of the selected packs, by ID."
-    )
-    exclusions: dict[str, str] = Field(
-        description="Why each pack check that does not run is left out, by ID."
-    )
-    user_checks: list[list[RuleDocument]] = Field(
-        description="The personal rules that run, by file. A rule whose ID a "
-        "loaded project check or a selected pack check uses is left out."
-    )
-    overrides: PackOverrides = Field(
-        description="The project's changes to the pack checks."
-    )
+    project_checks: list[tuple[Path, RuleDocument]]
+    local_ids: set[str]
+    checks: dict[str, PackCheck]
+    exclusions: dict[str, str]
+    user_checks: list[list[RuleDocument]]
+    overrides: PackOverrides
 
     @property
     def selected(self) -> set[str]:
-        """The IDs of the pack checks that run."""
         return self.checks.keys() - self.exclusions.keys()
 
     @classmethod
@@ -91,7 +66,6 @@ class RuleSelection(StrictModel):
         )
 
     def build_pack_check_body(self, check_id: str) -> dict[object, object]:
-        """The pack check's YAML mapping, with the project's severity applied."""
         body = self.checks[check_id].document.body
         if check_id in self.overrides.severity:
             return {**body, "severity": self.overrides.severity[check_id]}
@@ -100,24 +74,18 @@ class RuleSelection(StrictModel):
 
 class RuleIdentity(StrictModel):
     id: str
-    origin: str = Field(
-        description="Rule file of a project check, else `<source>/<pack>`."
-    )
-    commit: CommitHash | None = Field(
-        default=None, description="The pack's pinned commit; None without one."
-    )
+    origin: str
+    commit: CommitHash | None = Field(default=None)
 
 
 class ActiveRule(RuleIdentity):
-    severity: str = Field(description="The severity it runs at.")
-    reason: None = Field(default=None, description="Always None for an active rule.")
+    severity: str
+    reason: None = Field(default=None)
 
 
 class InactiveRule(RuleIdentity):
-    severity: None = Field(
-        default=None, description="Always None for an inactive rule."
-    )
-    reason: str = Field(description="Why the rule is inactive.")
+    severity: None = Field(default=None)
+    reason: str
 
 
 type RuleDescription = ActiveRule | InactiveRule

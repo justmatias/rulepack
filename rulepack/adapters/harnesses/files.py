@@ -12,8 +12,6 @@ from rulepack.core.ports import HookSettingsReader
 
 
 class FileHookSettingsReader(HookSettingsReader):
-    """Hook files in the project and home directories."""
-
     def discover_raw_hook_files(
         self, *, project: Path, home: Path
     ) -> list[RawHookFileRead]:
@@ -46,7 +44,6 @@ class FileHookSettingsReader(HookSettingsReader):
 
     @staticmethod
     def _read_hook_file(*, harness: HarnessSetup, path: Path) -> RawHookFileRead:
-        """One hook file, empty when missing, or the reason it cannot be read."""
         try:
             content = b""
             with contextlib.suppress(FileNotFoundError):
@@ -59,7 +56,6 @@ class FileHookSettingsReader(HookSettingsReader):
     def _split_scope_paths(
         *, harness: HarnessSetup, user_scope: bool, project: Path, home: Path
     ) -> tuple[list[Path], list[Path]]:
-        """The files of the chosen scope, then those only the other scope reaches."""
         project_paths = [project / name for name in harness.project_files]
         user_paths = [home / name for name in harness.user_files]
         paths, others = (

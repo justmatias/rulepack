@@ -21,15 +21,12 @@ EVENT_NAME_KEY = "hookEventName"
 
 
 class Harness(StrictModel):
-    """Decode one invocation and deliver its diagnostics."""
-
     report_errors: ClassVar[bool] = True
-    event: HookEvent = Field(description="Hook operation requested by the CLI.")
-    request: HookInput = Field(description="Decoded input from the agent.")
+    event: HookEvent
+    request: HookInput
 
     @classmethod
     def parse(cls, data: object, event: HookEvent) -> Self | None:
-        """This harness for the decoded JSON, or None when it is another's."""
         payload = HookPayload.model_validate(data)
         if not cls.matches(payload):
             return None
@@ -86,9 +83,7 @@ class Cursor(Harness):
 
 class ToolCall(BoundaryModel):
     name: str
-    args: dict[str, object] = Field(
-        description="Tool arguments; `Path` names the edited file."
-    )
+    args: dict[str, object]
 
 
 class AntigravityEvent(BoundaryModel):
@@ -96,30 +91,22 @@ class AntigravityEvent(BoundaryModel):
     conversation: str = Field(
         default="",
         alias="conversationId",
-        description="Key for the findings already reported.",
     )
     cwd: Path | None = None
     workspaces: list[Path] = Field(
         default_factory=list,
         alias="workspacePaths",
-        description="Without `cwd`, the folder holding the edit, else the first one.",
     )
     tool: ToolCall | None = Field(
         default=None,
         alias="toolCall",
-        description="The tool call; None when the event has none.",
     )
     continuation: StrictBool = Field(
         default=False,
         alias="continuationActive",
-        description="Whether a stop hook already continued the agent.",
     )
-    error: str = Field(
-        default="", description="The tool's error, empty when it succeeded."
-    )
-    result: str | None = Field(
-        default=None, description="The tool's output, if the event carries one."
-    )
+    error: str = Field(default="")
+    result: str | None = Field(default=None)
 
     @property
     def edited_path(self) -> Path | None:
@@ -133,9 +120,7 @@ class AntigravityEvent(BoundaryModel):
 
 class Antigravity(Harness):
     report_errors = False
-    result: str = Field(
-        description="Original tool output; empty when the event has none."
-    )
+    result: str
 
     @classmethod
     def parse(cls, data: object, event: HookEvent) -> Self | None:

@@ -40,7 +40,6 @@ def _exclude_root_file(
     lint_sandbox: Path,
     sample_error_file: Path,
 ) -> None:
-    """A fixture at the root that shares its name with a file under invalid/."""
     shutil.copy(sample_error_file, lint_sandbox / sample_error_file.name)
     (lint_sandbox / ".rulepack.toml").write_text(
         f'scan.exclude = ["/{sample_error_file.name}"]\n', encoding="utf-8"
@@ -78,7 +77,6 @@ LEGACY_SOURCE = "x = 1\nprint(1)\ny = 2\nz = 3\n"
 
 @pytest.fixture
 def legacy_file(lint_sandbox: Path, commit: Callable[..., None]) -> Path:
-    """legacy.py with a print call on line 2, committed on main before a branch."""
     legacy = lint_sandbox / "legacy.py"
     legacy.write_text(LEGACY_SOURCE, encoding="utf-8")
     commit(lint_sandbox, "legacy")
@@ -90,7 +88,6 @@ def legacy_file(lint_sandbox: Path, commit: Callable[..., None]) -> Path:
 def _change_across_the_branch(
     *, lint_sandbox: Path, legacy_file: Path, commit: Callable[..., None]
 ) -> None:
-    """Commit a print call, leave another uncommitted and write an untracked one."""
     legacy_file.write_text(LEGACY_SOURCE + "print(2)\n", encoding="utf-8")
     commit(lint_sandbox)
     legacy_file.write_text(LEGACY_SOURCE + "print(2)\nprint(3)\n", encoding="utf-8")
@@ -117,7 +114,6 @@ def _write_exclusion_repository(
     write_rule: Callable[..., None],
     exclusion_files: list[str],
 ) -> None:
-    """A repo whose one check matches every file in exclusion_files."""
     write_rule(
         "id: sample\nlanguage: Python\nseverity: error\nmessage: Sample\n"
         "rule: {pattern: print($A)}\n"
@@ -162,7 +158,6 @@ def exclusion_case(request: pytest.FixtureRequest) -> tuple[str, set[str]]:
 
 @pytest.fixture
 def _write_new_file_and_local_print_check(locked_consumer: Path) -> None:
-    """An untracked new.py that the pack check and a local warning both match."""
     checks = locked_consumer / "lint"
     (checks / "rules").mkdir(parents=True)
     (checks / "sgconfig.yml").write_text("ruleDirs: [rules]\n", encoding="utf-8")
@@ -192,7 +187,6 @@ def _write_new_file_and_local_print_check(locked_consumer: Path) -> None:
 def rule_selection_case(
     request: pytest.FixtureRequest,
 ) -> tuple[str, set[tuple[str, str]]]:
-    """Config to append and the rules and severities it leaves on new.py."""
     case: tuple[str, set[tuple[str, str]]] = request.param
     return case
 
@@ -201,8 +195,6 @@ def rule_selection_case(
 def report_rules_per_mode(
     locked_consumer: Path, scan: RunScan
 ) -> Callable[[], list[set[tuple[str, str]]]]:
-    """new.py's rules and severities in a full, explicit and changed scan."""
-
     def report() -> list[set[tuple[str, str]]]:
         return [
             {

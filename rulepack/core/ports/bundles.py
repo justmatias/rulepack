@@ -12,8 +12,6 @@ from .vcs import SourceVcs, WorkspaceVcs
 
 @dataclass(frozen=True, slots=True)
 class PackPorts:
-    """What loading and pinning packs needs."""
-
     projects: ProjectStore
     sources: SourceVcs
     catalogs: SourceCatalogStore
@@ -21,8 +19,6 @@ class PackPorts:
 
 @dataclass(frozen=True, slots=True)
 class LintPorts:
-    """What a lint scan needs."""
-
     packs: PackPorts
     vcs: WorkspaceVcs
     engine: RuleEngine
@@ -31,8 +27,6 @@ class LintPorts:
 
 @dataclass(frozen=True, slots=True)
 class HookEventPorts:
-    """What a hook event's scan and report need."""
-
     lint: LintPorts
     state_store: SessionStateStore
     clock: MonotonicClock
@@ -40,8 +34,6 @@ class HookEventPorts:
 
 @dataclass(frozen=True, slots=True)
 class HookSetupPorts:
-    """What installing, removing and checking hooks need."""
-
     projects: ProjectStore
     hook_files: HookSettingsReader
     is_executable_available: Callable[[str], bool]
