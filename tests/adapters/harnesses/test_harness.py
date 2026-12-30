@@ -75,12 +75,24 @@ def test_stop_uses_first_workspace_when_cwd_is_absent(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "invalid_stop", [{"hookEventName": "Stop"}, {"hookEventName": "PostInvocation"}]
+    ("invalid_stop", "message"),
+    [
+        pytest.param(
+            {"hookEventName": "Stop"},
+            "Missing Antigravity workspace",
+            id="no-workspace",
+        ),
+        pytest.param(
+            {"hookEventName": "PostInvocation"},
+            "Unexpected Antigravity hook event",
+            id="other-event",
+        ),
+    ],
 )
 def test_rejects_stop_when_workspace_or_event_is_invalid(
-    invalid_stop: dict[str, object],
+    *, invalid_stop: dict[str, object], message: str
 ) -> None:
-    with pytest.raises(ValueError, match="Antigravity"):
+    with pytest.raises(ValueError, match=message):
         select_harness(json.dumps(invalid_stop), "stop")
 
 
