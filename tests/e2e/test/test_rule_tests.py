@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from tests.e2e.helpers import CliProject
+from tests.e2e.helpers import CliProject, assert_operational_error
 from tests.helpers.integration import write_local_rule_and_nested_test
 from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
 
@@ -62,7 +62,11 @@ def test_rulepack_test_exits_two_when_config_is_invalid(
 
     completed = tmp_project.run("test")
 
-    assert completed.returncode == 2
+    assert_operational_error(
+        completed,
+        f"rulepack: {tmp_project.root / '.rulepack.toml'}: "
+        "unknown_key: Extra inputs are not permitted",
+    )
     assert completed.stderr == (
         f"rulepack: {tmp_project.root / '.rulepack.toml'}: "
         "unknown_key: Extra inputs are not permitted\n"
@@ -80,8 +84,7 @@ def test_rulepack_test_exits_two_when_configured_test_dir_is_missing(
 
     completed = tmp_project.run("test")
 
-    assert completed.returncode == 2
-    assert "rulepack: Error: Cannot read rule directory" in completed.stderr
+    assert_operational_error(completed, "rulepack: Error: Cannot read rule directory")
     assert "rule-testz" in completed.stderr
 
 
@@ -93,8 +96,7 @@ def test_rulepack_test_exits_two_when_ast_grep_is_missing(
 
     completed = tmp_project.run("test")
 
-    assert completed.returncode == 2
-    assert "'ast-grep' was not found" in completed.stderr
+    assert_operational_error(completed, "'ast-grep' was not found")
 
 
 def test_rulepack_test_exits_two_when_test_yaml_is_malformed(
@@ -105,6 +107,5 @@ def test_rulepack_test_exits_two_when_test_yaml_is_malformed(
 
     completed = tmp_project.run("test")
 
-    assert completed.returncode == 2
-    assert "rulepack: Error: Cannot parse test case" in completed.stderr
+    assert_operational_error(completed, "rulepack: Error: Cannot parse test case")
     assert test_file.name in completed.stderr
