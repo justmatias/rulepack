@@ -47,13 +47,9 @@ from .helpers import RecordingWorkspaceVcs
 def test_lint_does_not_start_when_the_time_budget_is_already_spent(
     *,
     project_root: Path,
-    hook_event_deps: HookEventDeps,
+    make_runner: Callable[..., HookRunner],
 ) -> None:
-    runner = HookRunner(
-        event="stop",
-        started=-math.inf,
-        deps=hook_event_deps,
-    )
+    runner = make_runner(event="stop", started=-math.inf)
     request = StopInput(directory=project_root, session_id="", continuation=False)
 
     with pytest.raises(DeadlineExceededError, match="time budget exhausted"):
@@ -134,6 +130,7 @@ def test_post_edit_asks_git_only_about_files_when_they_have_findings(
     sample_error_finding: Finding,
     build_hook_deps: Callable[..., HookEventDeps],
     recording_vcs: RecordingWorkspaceVcs,
+    make_runner: Callable[..., HookRunner],
 ) -> None:
     broken = project_root / "broken.py"
     clean = project_root / "clean.py"
@@ -148,7 +145,7 @@ def test_post_edit_asks_git_only_about_files_when_they_have_findings(
         vcs=recording_vcs,
         clock=lambda: started,
     )
-    runner = HookRunner(event="post-edit", started=started, deps=deps)
+    runner = make_runner(event="post-edit", started=started, deps=deps)
     request = PostEditInput(
         directory=project_root, paths=[broken, clean], session_id=""
     )
@@ -227,14 +224,14 @@ def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
     project_root: Path,
     violating_target: Path,
     violating_deps: HookEventDeps,
+    make_runner: Callable[..., HookRunner],
 ) -> None:
     workspace = FakeWorkspaceVcs(
         changes=ChangedSelection(files=[violating_target], diff_base=None),
         changed_lines=ChangedLines(untracked={violating_target.name}),
     )
-    runner = HookRunner(
+    runner = make_runner(
         event="stop",
-        started=math.inf,
         deps=replace(violating_deps, lint=replace(violating_deps.lint, vcs=workspace)),
     )
     request = StopInput(directory=project_root, session_id="", continuation=False)
@@ -281,35 +278,12 @@ def test_post_edit_scans_only_the_edited_file_when_another_file_breaks_a_rule(
     assert fake_scanner.scanned_targets == [FileListTarget(files=["edited.py"])]
 
 
-# pylint: disable-next=too-many-arguments  # multi-project fixture setup
 def test_post_edit_labels_each_project_when_a_patch_edits_two_of_them(
     *,
-    project_root: Path,
-    bare_except_source: str,
-    fake_projects: FakeProjectStore,
-    make_config: Callable[..., ResolvedConfig],
-    sample_error_finding: Finding,
-    build_hook_deps: Callable[..., HookEventDeps],
+    two_project_edit: Callable[..., tuple[HookEventDeps, PostEditInput]],
     make_runner: Callable[..., HookRunner],
 ) -> None:
-    subproject = project_root / "sub"
-    fake_projects.configs[subproject] = make_config(
-        root=subproject, git_root=project_root
-    )
-    paths = [project_root / "app.py", subproject / "app.py"]
-    for path in paths:
-        fake_projects.files[path] = bare_except_source
-    scan = JsonScanFindings(
-        findings=[
-            sample_error_finding.model_copy(update={"file": "app.py", "line": 3})
-        ],
-        files={Path("app.py")},
-    )
-    deps = build_hook_deps(
-        projects_by_dir={project_root / "lint": scan, subproject / "lint": scan},
-        changed_lines=ChangedLines(untracked={"app.py"}),
-    )
-    request = PostEditInput(directory=project_root, paths=paths, session_id="")
+    deps, request = two_project_edit()
     runner = make_runner(event="post-edit", deps=deps)
 
     report = runner.report(list(runner.scan(request)))
@@ -481,6 +455,8 @@ def test_run_leaves_history_alone_when_the_time_budget_is_spent(
     history = SessionState(files={violating_target.name: {"key:1": 1}})
     with fake_state_store.transaction(timeout=0) as states:
         states.save(root=project_root, session="s", state=history)
+    with fake_state_store.transaction(timeout=0) as states:
+        assert states.load(root=project_root, session="s") == history
 
     outcome = run_hook_event(
         request=PostEditInput(
@@ -501,37 +477,16 @@ def test_run_leaves_history_alone_when_the_time_budget_is_spent(
         assert states.load(root=project_root, session="s") == history
 
 
-# pylint: disable-next=too-many-arguments  # multi-project fixture setup
 def test_post_edit_reports_both_projects_when_one_has_an_engine_error(
     *,
-    project_root: Path,
-    bare_except_source: str,
-    fake_projects: FakeProjectStore,
-    make_config: Callable[..., ResolvedConfig],
-    sample_error_finding: Finding,
-    build_hook_deps: Callable[..., HookEventDeps],
+    two_project_edit: Callable[..., tuple[HookEventDeps, PostEditInput]],
     make_runner: Callable[..., HookRunner],
 ) -> None:
-    subproject = project_root / "sub"
-    fake_projects.configs[subproject] = make_config(
-        root=subproject, git_root=project_root
+    deps, request = two_project_edit(
+        subproject_scan=EngineError(messages=["broken.yml: missing rule"]),
+        session_id="s",
     )
-    paths = [project_root / "app.py", subproject / "app.py"]
-    for path in paths:
-        fake_projects.files[path] = bare_except_source
-    finding = sample_error_finding.model_copy(update={"file": "app.py", "line": 3})
-    deps = build_hook_deps(
-        projects_by_dir={
-            project_root / "lint": JsonScanFindings(
-                findings=[finding], files={Path("app.py")}
-            ),
-            subproject / "lint": EngineError(messages=["broken.yml: missing rule"]),
-        },
-        changed_lines=ChangedLines(untracked={"app.py"}),
-    )
-    request = PostEditInput(directory=project_root, paths=paths, session_id="s")
-    # The stop budget leaves room for both projects.
-    runner = make_runner(event="stop", deps=deps)
+    runner = make_runner(event="post-edit", deps=deps)
 
     report = runner.report(list(runner.scan(request)))
 
@@ -539,6 +494,7 @@ def test_post_edit_reports_both_projects_when_one_has_an_engine_error(
     assert any(line.startswith("app.py:3 sample-error") for line in report)
 
 
+# pylint: disable-next=too-many-arguments  # fixtures for a repository without Git
 def test_post_edit_scans_from_the_working_directory_when_there_is_no_repository(
     *,
     project_root: Path,
@@ -546,10 +502,11 @@ def test_post_edit_scans_from_the_working_directory_when_there_is_no_repository(
     fake_projects: FakeProjectStore,
     make_team_config: Callable[..., ResolvedConfig],
     violating_deps: HookEventDeps,
+    make_runner: Callable[..., HookRunner],
 ) -> None:
     """A path source is read on each run, without a lock."""
     fake_projects.configs[project_root] = make_team_config(git_root=None)
-    runner = HookRunner(event="post-edit", started=math.inf, deps=violating_deps)
+    runner = make_runner(event="post-edit", deps=violating_deps)
     request = PostEditInput(
         directory=project_root, paths=[violating_target], session_id=""
     )

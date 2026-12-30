@@ -4,7 +4,10 @@ from rulepack.core.hook.policy import filter_scan_result
 from rulepack.core.models.lint import (
     StepFailedError,
     StepFailedFindings,
+    StepFailedReport,
     StepPassed,
+    StepResult,
+    StepSkipped,
 )
 from rulepack.core.shared import Severity
 from tests.conftest import FindingFactory
@@ -30,9 +33,19 @@ def test_filter_keeps_findings_at_or_above_the_threshold_when_severities_are_mix
     assert result == StepFailedFindings(findings=findings[:visible])
 
 
-def test_filter_keeps_the_scan_when_it_has_no_findings() -> None:
-    scan = StepFailedError(messages=["error: broken rule"])
-
+@pytest.mark.parametrize(
+    "scan",
+    [
+        StepPassed(),
+        StepSkipped(reason="no files to scan"),
+        StepFailedError(messages=["error: broken rule"]),
+        StepFailedReport(),
+    ],
+    ids=["passed", "skipped", "error", "report"],
+)
+def test_filter_keeps_a_non_finding_scan_when_it_has_no_findings(
+    scan: StepResult,
+) -> None:
     assert filter_scan_result(scan, min_severity="error") == scan
 
 

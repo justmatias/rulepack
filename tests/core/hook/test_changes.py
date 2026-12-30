@@ -19,7 +19,7 @@ from rulepack.core.models.hook import (
 from rulepack.core.ports import HookSetupDeps
 from tests.helpers.pure import make_claude_hooks
 
-from .helpers import FileState, LayoutCase, OtherScope, RemovalCase, render
+from .helpers import FileState, LayoutCase, OtherScope, PlanCase, RemovalCase, render
 
 
 def test_render_keeps_the_old_layout_when_rewriting(layout_case: LayoutCase) -> None:
@@ -175,40 +175,47 @@ def test_install_keeps_a_hook_when_it_is_registered_elsewhere_in_scope(
 
 def test_plans_warn_when_the_other_scope_registers_the_event(
     *,
-    plan_for_install: Callable[..., SettingsPlan | BlockedPlan],
-    plan_for_uninstall: Callable[..., SettingsPlan | BlockedPlan],
+    plan: PlanCase,
     other_scope: OtherScope,
 ) -> None:
-    install = plan_for_install(user_scope=other_scope.changed_user_scope)
-    uninstall = plan_for_uninstall(user_scope=other_scope.changed_user_scope)
+    result = plan.call(user_scope=other_scope.changed_user_scope)
 
     where = f"registered in {other_scope.shown} under Stop"
+    verb = "also" if plan.kind == "install" else "still"
     assert any(
-        f"`rulepack hook stop` is also {where}" in warning
-        for warning in install.warnings
-    )
-    assert any(
-        f"`rulepack hook stop` is still {where}" in warning
-        for warning in uninstall.warnings
+        f"`rulepack hook stop` is {verb} {where}" in warning
+        for warning in result.warnings
     )
 
 
 @pytest.mark.usefixtures("_write_broken_local_settings")
 def test_plans_warn_when_the_other_scope_cannot_be_read(
     *,
-    plan_for_install: Callable[..., SettingsPlan | BlockedPlan],
-    plan_for_uninstall: Callable[..., SettingsPlan | BlockedPlan],
+    plan: PlanCase,
 ) -> None:
-    plans = [plan_for_install(user_scope=True), plan_for_uninstall(user_scope=True)]
+    result = plan.call(user_scope=True)
 
-    for plan in plans:
-        assert isinstance(plan, SettingsPlan)
-        assert "Cannot read .claude/settings.local.json" in plan.warnings[0]
+    assert isinstance(result, SettingsPlan)
+    assert "Cannot read .claude/settings.local.json" in result.warnings[0]
 
 
-def test_plans_do_not_warn_when_the_project_is_the_home_directory(
+def test_install_does_not_warn_when_the_project_is_the_home_directory(
     *,
     plan_for_install: Callable[..., SettingsPlan | BlockedPlan],
+    project_root: Path,
+    claude_settings_path: Path,
+    write_fake_hook_file: Callable[[Path, object], None],
+) -> None:
+    write_fake_hook_file(claude_settings_path, make_claude_hooks())
+
+    result = plan_for_install(user_scope=True, home=project_root)
+
+    assert isinstance(result, SettingsPlan)
+    assert (result.warnings, result.changes) == ([], [])
+
+
+def test_uninstall_does_not_warn_when_the_project_is_the_home_directory(
+    *,
     plan_for_uninstall: Callable[..., SettingsPlan | BlockedPlan],
     project_root: Path,
     claude_settings_path: Path,
@@ -216,44 +223,46 @@ def test_plans_do_not_warn_when_the_project_is_the_home_directory(
 ) -> None:
     write_fake_hook_file(claude_settings_path, make_claude_hooks())
 
-    install = plan_for_install(user_scope=True, home=project_root)
-    uninstall = plan_for_uninstall(user_scope=True, home=project_root)
+    result = plan_for_uninstall(user_scope=True, home=project_root)
 
-    assert (install.warnings, uninstall.warnings) == ([], [])
-    assert isinstance(install, SettingsPlan)
-    assert install.changes == []
+    assert isinstance(result, SettingsPlan)
+    assert (result.warnings, result.notes) == ([], [])
+    assert [(change.location, change.after) for change in result.changes] == [
+        (".claude/settings.json", "{}")
+    ]
 
 
 @pytest.mark.usefixtures("_write_broken_settings")
-def test_plans_are_blocked_when_the_settings_file_is_broken(
-    *,
+def test_install_is_blocked_when_the_settings_file_is_broken(
     plan_for_install: Callable[..., SettingsPlan | BlockedPlan],
+) -> None:
+    result = plan_for_install()
+
+    assert isinstance(result, BlockedPlan)
+    assert "Cannot read .claude/settings.json" in result.error
+    assert json.loads(result.manual_entry)["hooks"].keys() == {"PostToolUse", "Stop"}
+
+
+@pytest.mark.usefixtures("_write_broken_settings")
+def test_uninstall_is_blocked_when_the_settings_file_is_broken(
     plan_for_uninstall: Callable[..., SettingsPlan | BlockedPlan],
 ) -> None:
-    install = plan_for_install()
-    uninstall = plan_for_uninstall()
+    result = plan_for_uninstall()
 
-    assert isinstance(install, BlockedPlan)
-    assert isinstance(uninstall, BlockedPlan)
-    assert "Cannot read .claude/settings.json" in install.error
-    assert "Cannot read .claude/settings.json" in uninstall.error
-    assert json.loads(install.manual_entry)["hooks"].keys() == {"PostToolUse", "Stop"}
+    assert isinstance(result, BlockedPlan)
+    assert "Cannot read .claude/settings.json" in result.error
 
 
 @pytest.mark.usefixtures("_write_claude_hooks", "_write_broken_local_settings")
 def test_plans_are_blocked_when_another_file_in_scope_is_broken(
     *,
-    plan_for_install: Callable[..., SettingsPlan | BlockedPlan],
-    plan_for_uninstall: Callable[..., SettingsPlan | BlockedPlan],
+    plan: PlanCase,
 ) -> None:
-    install = plan_for_install()
-    uninstall = plan_for_uninstall()
+    result = plan.call()
 
-    assert isinstance(install, BlockedPlan)
-    assert isinstance(uninstall, BlockedPlan)
-    assert "Cannot read .claude/settings.local.json" in install.error
-    assert "Cannot read .claude/settings.local.json" in uninstall.error
-    assert install.manual_entry == ""
+    assert isinstance(result, BlockedPlan)
+    assert "Cannot read .claude/settings.local.json" in result.error
+    assert result.manual_entry == ""
 
 
 def test_install_adds_the_event_when_only_an_unknown_one_is_registered(
