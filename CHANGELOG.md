@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.59.1 (2026-12-30)
+
+### Bug Fixes
+
+- **hook**: Omit root project prefix on engine errors (#832)
+  ([#874](https://github.com/justmatias/rulepack/pull/874),
+  [`58689ba`](https://github.com/justmatias/rulepack/commit/58689ba88772dadd089e419a0f0dfe5dca264cfe))
+
+
 ## v0.59.0 (2026-12-30)
 
 ### Documentation
