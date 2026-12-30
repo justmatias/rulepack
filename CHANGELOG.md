@@ -2,6 +2,114 @@
 
 <!-- version list -->
 
+## v0.59.2 (2026-12-30)
+
+### Build System
+
+- Add mise test:fast task for local iteration
+  ([#920](https://github.com/justmatias/rulepack/pull/920),
+  [`e86b552`](https://github.com/justmatias/rulepack/commit/e86b5525b38f1847209787558193fb001d289a9d))
+
+- **deps**: Bump the website group in /website with 2 updates
+  ([#924](https://github.com/justmatias/rulepack/pull/924),
+  [`ebf5c0a`](https://github.com/justmatias/rulepack/commit/ebf5c0a5c5d63a86d2066267a3de18a82f4ccee0))
+
+- **deps-dev**: Bump hypothesis from 6.177.1 to 6.177.3
+  ([#923](https://github.com/justmatias/rulepack/pull/923),
+  [`63da3ba`](https://github.com/justmatias/rulepack/commit/63da3bad6df2622fb235a15e96c89b7eceeba62d))
+
+- **deps-dev**: Bump types-pyyaml ([#922](https://github.com/justmatias/rulepack/pull/922),
+  [`dd877d5`](https://github.com/justmatias/rulepack/commit/dd877d5f37546615ac7bdba0401df0f82c53cd88))
+
+### Performance Improvements
+
+- Build pack ports only for config --rules ([#921](https://github.com/justmatias/rulepack/pull/921),
+  [`e080f69`](https://github.com/justmatias/rulepack/commit/e080f699322d9ac64f75c80056a37e9b33bfe72a))
+
+- Start commands faster by dropping the dishka container
+  ([#921](https://github.com/justmatias/rulepack/pull/921),
+  [`e080f69`](https://github.com/justmatias/rulepack/commit/e080f699322d9ac64f75c80056a37e9b33bfe72a))
+
+### Refactoring
+
+- Drop docstrings and descriptions that restate code
+  ([#907](https://github.com/justmatias/rulepack/pull/907),
+  [`64f0fb9`](https://github.com/justmatias/rulepack/commit/64f0fb9841483222a03568046f88079be90ba78d))
+
+- Drop docstrings and field descriptions that restate code
+  ([#907](https://github.com/justmatias/rulepack/pull/907),
+  [`64f0fb9`](https://github.com/justmatias/rulepack/commit/64f0fb9841483222a03568046f88079be90ba78d))
+
+- Keep only docstrings and descriptions a reader needs
+  ([#907](https://github.com/justmatias/rulepack/pull/907),
+  [`64f0fb9`](https://github.com/justmatias/rulepack/commit/64f0fb9841483222a03568046f88079be90ba78d))
+
+- Name dependency groups and git adapters for what they are
+  ([#921](https://github.com/justmatias/rulepack/pull/921),
+  [`e080f69`](https://github.com/justmatias/rulepack/commit/e080f699322d9ac64f75c80056a37e9b33bfe72a))
+
+- Prune redundant docstrings ([#907](https://github.com/justmatias/rulepack/pull/907),
+  [`64f0fb9`](https://github.com/justmatias/rulepack/commit/64f0fb9841483222a03568046f88079be90ba78d))
+
+- Prune redundant docstrings and field descriptions
+  ([#907](https://github.com/justmatias/rulepack/pull/907),
+  [`64f0fb9`](https://github.com/justmatias/rulepack/commit/64f0fb9841483222a03568046f88079be90ba78d))
+
+### Testing
+
+- Copy session git repository templates per test
+  ([#910](https://github.com/justmatias/rulepack/pull/910),
+  [`e28f1e1`](https://github.com/justmatias/rulepack/commit/e28f1e10e3ae3e1451f2e08713792f2f8180d0b4))
+
+- Drop coverage subprocess patch and cover cli in-process
+  ([#917](https://github.com/justmatias/rulepack/pull/917),
+  [`7b1c414`](https://github.com/justmatias/rulepack/commit/7b1c414e8e4a30ba372b8976b99308ae3d72f651))
+
+- Write git config directly in test repo init
+  ([#909](https://github.com/justmatias/rulepack/pull/909),
+  [`be7059d`](https://github.com/justmatias/rulepack/commit/be7059d36b970f9a9236d0ac764de7891ba55355))
+
+- **cli**: Drop misleading comment on help check
+  ([#915](https://github.com/justmatias/rulepack/pull/915),
+  [`6937e1b`](https://github.com/justmatias/rulepack/commit/6937e1bb8dd2a325db761f7af402b525d2767f80))
+
+- **cli**: Drop redundant plain-text config assertions
+  ([#917](https://github.com/justmatias/rulepack/pull/917),
+  [`7b1c414`](https://github.com/justmatias/rulepack/commit/7b1c414e8e4a30ba372b8976b99308ae3d72f651))
+
+- **cli**: Exclude the module entrypoint from coverage
+  ([#917](https://github.com/justmatias/rulepack/pull/917),
+  [`7b1c414`](https://github.com/justmatias/rulepack/commit/7b1c414e8e4a30ba372b8976b99308ae3d72f651))
+
+- **cli**: Run invalid-setting command and hook checks in-process
+  ([#915](https://github.com/justmatias/rulepack/pull/915),
+  [`6937e1b`](https://github.com/justmatias/rulepack/commit/6937e1bb8dd2a325db761f7af402b525d2767f80))
+
+- **cli**: Test non-UTF-8 stdout escaping in-process
+  ([#916](https://github.com/justmatias/rulepack/pull/916),
+  [`6831c77`](https://github.com/justmatias/rulepack/commit/6831c7711fadf7eb54b278f7d0b9c739a825efae))
+
+- **lint**: Split the empty changed selection test
+  ([#913](https://github.com/justmatias/rulepack/pull/913),
+  [`6f2f27c`](https://github.com/justmatias/rulepack/commit/6f2f27ce000daf0fc04b26f849257bfb583e8583))
+
+- **lint**: Use FakeWorkspaceVcs in core selection tests
+  ([#913](https://github.com/justmatias/rulepack/pull/913),
+  [`6f2f27c`](https://github.com/justmatias/rulepack/commit/6f2f27ce000daf0fc04b26f849257bfb583e8583))
+
+- **packs**: Batch tag creation and pushes in upgrade tests
+  ([#919](https://github.com/justmatias/rulepack/pull/919),
+  [`327f7a8`](https://github.com/justmatias/rulepack/commit/327f7a85ceab03afcb35d39dd26c7f2a46236808))
+
+- **rules**: Use path_consumer when git locking is not under test
+  ([#914](https://github.com/justmatias/rulepack/pull/914),
+  [`56e5a31`](https://github.com/justmatias/rulepack/commit/56e5a313aca2217c1db446aebc26f9edd5c76ff5))
+
+- **storage**: Reuse tmp_path across Hypothesis lock round-trip examples
+  ([#918](https://github.com/justmatias/rulepack/pull/918),
+  [`041647b`](https://github.com/justmatias/rulepack/commit/041647bfe6083ba1203a23228f9e89ed29ea624a))
+
+
 ## v0.59.1 (2026-12-30)
 
 ### Bug Fixes
