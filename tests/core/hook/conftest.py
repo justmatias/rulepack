@@ -32,7 +32,6 @@ from rulepack.core.hook.history import (
 from rulepack.core.hook.runner import HookRunner
 from rulepack.core.models.config import (
     ProjectConfig,
-    ProjectLocation,
     ResolvedConfig,
     ScanSettings,
 )
@@ -704,9 +703,7 @@ def unscannable_edit(
 ) -> Path:
     if request.param == "nested-repository":
         nested = project_root / "nested"
-        fake_projects.locations[nested] = ProjectLocation(
-            root=nested, config_file=None, git_root=nested
-        )
+        fake_projects.git_roots.add(nested)
         target = nested / "target.py"
     elif request.param == "outside-workspace":
         target = project_root.parent / "outside.py"

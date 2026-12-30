@@ -1,6 +1,5 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
-from itertools import chain, takewhile
 from pathlib import Path
 
 from rulepack.adapters.runtime import write_text_atomically
@@ -27,12 +26,10 @@ LOCK_HEADER = "# Written by `rulepack packs lock`. Commit this file.\n\n"
 @dataclass(frozen=True, slots=True)
 class FilesystemProjectStore(ProjectStore):
     def locate(self, start: Path) -> ProjectLocation:
-        git_root = self._find_git_root(start)
-        config_file = self._find_config_path(start, git_root)
-        return ProjectLocation(
-            root=config_file.parent if config_file else (git_root or start),
-            config_file=config_file,
-            git_root=git_root,
+        return ProjectLocation.find(
+            start=start,
+            is_git_root=lambda directory: (directory / ".git").exists(),
+            is_file=Path.is_file,
         )
 
     def resolve_config(self, *, start: Path | None = None) -> ResolvedConfig:
@@ -119,30 +116,6 @@ class FilesystemProjectStore(ProjectStore):
                 stream.write(content)
             created.append(path)
         return created
-
-    @staticmethod
-    def _find_git_root(start: Path) -> Path | None:
-        return next(
-            (
-                directory
-                for directory in (start, *start.parents)
-                if (directory / ".git").exists()
-            ),
-            None,
-        )
-
-    @staticmethod
-    def _find_config_path(start: Path, git_root: Path | None) -> Path | None:
-        """The nearest config, without looking above the git root."""
-        boundary = git_root or start
-        directories = chain((start,), start.parents)
-        for directory in takewhile(
-            lambda path: path.is_relative_to(boundary), directories
-        ):
-            candidate = directory / CONFIG_FILE_NAME
-            if candidate.is_file():
-                return candidate
-        return None
 
     @staticmethod
     def _resolve_source_path(source: PackSource, root: Path) -> PackSource:
