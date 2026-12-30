@@ -15,6 +15,10 @@ run = ["uv run pre-commit run --all-files", { task = "duplication" }]
 description = "Run the checkout tests in parallel with coverage (100% minimum)"
 run = 'uv run pytest -q -n 4 -m "not slow" --cov --cov-report=term-missing:skip-covered'
 
+[tasks."test:fast"]
+description = "Run the checkout tests in parallel without coverage"
+run = 'uv run pytest -q -n auto --maxprocesses=8 -m "not slow" --no-cov'
+
 [tasks.duplication]
 description = "Fail when more than 3% of the Python lines in rulepack/ are duplicated"
 run = "npx --yes jscpd@5.4.3 --format python --threshold 3 --fail-on-empty rulepack"

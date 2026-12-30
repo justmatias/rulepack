@@ -13,13 +13,13 @@ REPAIRED_MANIFEST = '[packs.python-core]\nchecks = ["sample-error"]\n'
 def test_upgrade_moves_branch_pin_when_remote_has_newer_commit(
     *,
     consumer: Path,
-    publish_tag: Callable[[str], str],
+    publish_tags: Callable[..., dict[str, str]],
     lock_at_ref: Callable[[str], None],
     upgrade: RunCommand,
 ) -> None:
     lock_at_ref("main")
     old_commit = read_pin(consumer)["commit"]
-    newest = publish_tag("v2.0.0")
+    newest = publish_tags("v2.0.0")["v2.0.0"]
 
     completed = upgrade()
 
@@ -47,15 +47,12 @@ def test_upgrade_says_nothing_to_upgrade_when_the_locked_ref_cannot_move(
 def test_upgrade_moves_to_the_newest_stable_version_when_ref_is_a_version(
     *,
     consumer: Path,
-    publish_tag: Callable[[str], str],
+    publish_tags: Callable[..., dict[str, str]],
     lock_at_ref: Callable[[str], None],
     upgrade: RunCommand,
 ) -> None:
-    oldest = publish_tag("v8.0.0")
-    publish_tag("v9.0.0")
-    newest = publish_tag("v10.0.0")
-    publish_tag("v11.0.0-rc.1")
-    publish_tag("v12")
+    commits = publish_tags("v8.0.0", "v9.0.0", "v10.0.0", "v11.0.0-rc.1", "v12")
+    oldest, newest = commits["v8.0.0"], commits["v10.0.0"]
     lock_at_ref("v8.0.0")
     assert read_pin(consumer)["ref"] == "v8.0.0"
 
@@ -90,10 +87,10 @@ def test_upgrade_reports_config_ref_when_it_differs_from_the_previous_pin(
     *,
     consumer: Path,
     drifted_config_commit: str,
-    publish_tag: Callable[[str], str],
+    publish_tags: Callable[..., dict[str, str]],
     upgrade: RunCommand,
 ) -> None:
-    newest = publish_tag("v3.0.0")
+    newest = publish_tags("v3.0.0")["v3.0.0"]
     assert 'ref = "v1.0.0"' in (consumer / ".rulepack.toml").read_text(encoding="utf-8")
 
     completed = upgrade()
@@ -111,10 +108,10 @@ def test_upgrade_reports_source_as_unlocked_when_it_has_no_pin(
     *,
     consumer: Path,
     lock_file: Path,
-    publish_tag: Callable[[str], str],
+    publish_tags: Callable[..., dict[str, str]],
     upgrade: RunCommand,
 ) -> None:
-    newest = publish_tag("v2.0.0")
+    newest = publish_tags("v2.0.0")["v2.0.0"]
     assert not lock_file.exists()
 
     completed = upgrade()
@@ -128,12 +125,11 @@ def test_upgrade_reports_ref_move_when_source_has_no_pin(
     *,
     consumer: Path,
     lock_file: Path,
-    publish_tag: Callable[[str], str],
+    publish_tags: Callable[..., dict[str, str]],
     set_ref: Callable[[str], None],
     upgrade: RunCommand,
 ) -> None:
-    publish_tag("v1.0.0")
-    newest = publish_tag("v2.0.0")
+    newest = publish_tags("v1.0.0", "v2.0.0")["v2.0.0"]
     set_ref("v1.0.0")
     assert not lock_file.exists()
 
