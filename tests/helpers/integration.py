@@ -42,10 +42,13 @@ def make_git_repository(repository: Path) -> Path:
 
 def init_git_repository(repository: Path) -> Path:
     run_git(repository, "init", "--quiet", "--initial-branch=main")
-    run_git(repository, "config", "user.email", "tests@example.invalid")
-    run_git(repository, "config", "user.name", "Tests")
-    run_git(repository, "config", "commit.gpgsign", "false")
-    run_git(repository, "add", "--all")
+    with (repository / ".git" / "config").open("a", encoding="utf-8") as config:
+        config.write(
+            "[user]\n\temail = tests@example.invalid\n\tname = Tests\n"
+            "[commit]\n\tgpgsign = false\n"
+        )
+    if any(entry.name != ".git" for entry in repository.iterdir()):
+        run_git(repository, "add", "--all")
     run_git(repository, "commit", "--quiet", "--allow-empty", "-m", "initial")
     return repository
 
