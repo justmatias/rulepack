@@ -2,7 +2,7 @@ import json
 import re
 from pathlib import Path
 
-from pydantic import Field, TypeAdapter, ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from rulepack.core.models.hook import (
     BlockedPlan,
@@ -47,10 +47,10 @@ def render_settings(*, document: dict[str, object], like: str) -> str:
 
 
 class ScopeReading(StrictModel):
-    project: Path = Field(description="Project root the hook files belong to.")
-    chosen: list[HookFileRead] = Field(description="Hook files of the chosen scope.")
-    other: list[HookFileRead] = Field(description="Hook files of the other scope.")
-    errors: list[str] = Field(description="Why chosen files could not be read.")
+    project: Path
+    chosen: list[HookFileRead]
+    other: list[HookFileRead]
+    errors: list[str]
 
 
 def read_scopes(

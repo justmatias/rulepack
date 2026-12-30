@@ -29,7 +29,6 @@ class ExclusionPattern(StrictModel):
     )
 
     def hides(self, relative: PurePath) -> bool:
-        """Whether this pattern hides `relative`, a path from the config root."""
         # A full scan skips a matching directory with everything in it, so each
         # parent of the file is tried too. The last parent is `.`, the root.
         candidates = list(relative.parents[:-1])

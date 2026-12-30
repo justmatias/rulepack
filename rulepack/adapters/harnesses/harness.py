@@ -22,8 +22,8 @@ EVENT_NAME_KEY = "hookEventName"
 
 class Harness(StrictModel):
     report_errors: ClassVar[bool] = True
-    event: HookEvent = Field(description="Hook operation requested by the CLI.")
-    request: HookInput = Field(description="Decoded input from the agent.")
+    event: HookEvent
+    request: HookInput
 
     @classmethod
     def parse(cls, data: object, event: HookEvent) -> Self | None:
@@ -93,7 +93,6 @@ class AntigravityEvent(BaseModel):
     conversation: str = Field(
         default="",
         alias="conversationId",
-        description="Key for the findings already reported.",
     )
     cwd: Path | None = None
     workspaces: list[Path] = Field(
@@ -109,7 +108,6 @@ class AntigravityEvent(BaseModel):
     continuation: StrictBool = Field(
         default=False,
         alias="continuationActive",
-        description="Whether a stop hook already continued the agent.",
     )
     error: str = Field(
         default="", description="The tool's error, empty when it succeeded."

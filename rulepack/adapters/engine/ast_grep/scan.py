@@ -2,8 +2,6 @@ import subprocess
 from pathlib import Path
 from typing import Literal, assert_never
 
-from pydantic import Field
-
 from rulepack.adapters.runtime import batch_paths_for_argv
 from rulepack.core.models.lint import (
     EngineError,
@@ -24,9 +22,9 @@ from .process import describe_exit, locate_tool, run_tool
 class AstGrepScan(StrictModel):
     """One ast-grep scan invocation, batched when the file list exceeds OS limits."""
 
-    root: Path = Field(description="Working directory for the ast-grep process.")
-    sgconfig: Path = Field(description="Merged ast-grep configuration file.")
-    target: ScanTarget = Field(description="What to scan.")
+    root: Path
+    sgconfig: Path
+    target: ScanTarget
 
     @staticmethod
     def _merge_batches(

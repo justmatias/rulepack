@@ -17,19 +17,17 @@ class StreamPosition(BaseModel):
 
 
 class StreamRange(BaseModel):
-    start: StreamPosition = Field(description="Where the match starts.")
+    start: StreamPosition
     end: StreamPosition = Field(description="Where the match ends, exclusive.")
 
 
 class StreamMatch(BaseModel):
-    file: str = Field(min_length=1, description="The scanned file's path.")
-    rule_id: str = Field(
-        min_length=1, validation_alias="ruleId", description="The rule that fired."
-    )
-    severity: Severity = Field(description="The rule's severity.")
-    message: str = Field(description="The rule's message.")
-    note: str | None = Field(default=None, description="The rule author's note.")
-    range: StreamRange = Field(description="Where the match is in the file.")
+    file: str = Field(min_length=1)
+    rule_id: str = Field(min_length=1, validation_alias="ruleId")
+    severity: Severity
+    message: str
+    note: str | None = Field(default=None)
+    range: StreamRange
 
     @field_validator("severity", mode="before")
     @classmethod

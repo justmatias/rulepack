@@ -37,7 +37,6 @@ class SqliteSessionStateTransaction(SessionStateTransaction):
             return SessionState()
 
     def save(self, *, root: Path, session: str, state: SessionState) -> None:
-        """Persist the state atomically, or remove its file when empty."""
         path = self._locate_state_path(root=root, session=session)
         if not state.files:
             path.unlink(missing_ok=True)

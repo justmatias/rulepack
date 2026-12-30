@@ -8,12 +8,12 @@ from rulepack.core.shared import CommitHash, StrictModel
 
 
 class RuleDocument(StrictModel):
-    id: str = Field(strict=True, min_length=1, description="The ast-grep rule ID.")
-    body: dict[object, object] = Field(description="The original YAML mapping.")
+    id: str = Field(strict=True, min_length=1)
+    body: dict[object, object]
 
 
 class RuleTestDocument(BaseModel):
-    id: str = Field(description="The tested rule ID.")
+    id: str
     valid: list[str] | None = Field(
         default=None, description="Code the rule must not match."
     )
@@ -23,24 +23,20 @@ class RuleTestDocument(BaseModel):
 
 
 class PackCheck(StrictModel):
-    pack: str = Field(description="The source and pack name that provide this check.")
-    document: RuleDocument = Field(description="The original check definition.")
+    pack: str
+    document: RuleDocument
     commit: CommitHash | None = Field(
         description="The pinned commit, or None for a path source."
     )
 
 
 class RuleSelection(StrictModel):
-    project_checks: list[tuple[Path, RuleDocument]] = Field(
-        description="Every check in the project's rule folders, with its file."
-    )
+    project_checks: list[tuple[Path, RuleDocument]]
     local_ids: set[str] = Field(
         description="The IDs of project checks that ast-grep loads, which take "
         "precedence over pack and personal rules."
     )
-    checks: dict[str, PackCheck] = Field(
-        description="Every check of the selected packs, by ID."
-    )
+    checks: dict[str, PackCheck]
     exclusions: dict[str, str] = Field(
         description="Why each pack check that does not run is left out, by ID."
     )
@@ -48,9 +44,7 @@ class RuleSelection(StrictModel):
         description="The personal rules that run, by file. A rule whose ID a "
         "loaded project check or a selected pack check uses is left out."
     )
-    overrides: PackOverrides = Field(
-        description="The project's changes to the pack checks."
-    )
+    overrides: PackOverrides
 
     @property
     def selected(self) -> set[str]:
@@ -103,7 +97,7 @@ class RuleIdentity(StrictModel):
 
 
 class ActiveRule(RuleIdentity):
-    severity: str = Field(description="The severity it runs at.")
+    severity: str
     reason: None = Field(default=None, description="Always None for an active rule.")
 
 
@@ -111,7 +105,7 @@ class InactiveRule(RuleIdentity):
     severity: None = Field(
         default=None, description="Always None for an inactive rule."
     )
-    reason: str = Field(description="Why the rule is inactive.")
+    reason: str
 
 
 type RuleDescription = ActiveRule | InactiveRule

@@ -29,10 +29,8 @@ class ScanSettings(StrictModel):
 
 
 class GitSource(StrictModel):
-    git: str = Field(
-        min_length=1, description="The repo's URL or path, as `git clone` takes it."
-    )
-    ref: str = Field(min_length=1, description="Branch, tag or commit.")
+    git: str = Field(min_length=1)
+    ref: str = Field(min_length=1)
 
     @property
     def pinned_commit(self) -> str | None:
@@ -56,7 +54,6 @@ class PathSource(StrictModel):
     def serialize_path(
         self, path: Path, info: FieldSerializationInfo[dict[str, Path] | None]
     ) -> Path | str:
-        """Relative to the context's `root` when one is given, for display."""
         if info.context and "root" in info.context:
             return format_relative_posix(
                 path=self.path, root=info.context["root"], native_outside=True
@@ -65,7 +62,6 @@ class PathSource(StrictModel):
 
 
 def classify_source(value: object) -> str:
-    """A table with `path` is a path source; any other is a git source."""
     if isinstance(value, dict):
         return "path" if "path" in value else "git"
     return "path" if isinstance(value, PathSource) else "git"
@@ -82,11 +78,7 @@ PackName = Annotated[str, Field(pattern=PACK_NAME_PATTERN)]
 
 
 class PackReference(StrictModel, frozen=True):
-    """A pack selected as `<source>/<pack>`."""
-
-    source: str = Field(
-        pattern=r"^[^/]*$", description="The source's name in `sources`."
-    )
+    source: str = Field(pattern=r"^[^/]*$")
     name: PackName = Field(
         description="Pack name in the source's packs.toml, or `*` for all."
     )
@@ -118,12 +110,9 @@ class PackReference(StrictModel, frozen=True):
 
 
 class PackOverrides(StrictModel):
-    disable: list[str] = Field(
-        default_factory=list, description="IDs of pack checks to skip."
-    )
+    disable: list[str] = Field(default_factory=list)
     severity: dict[str, Severity] = Field(
         default_factory=dict,
-        description="Severity to use instead of the pack's, by check ID.",
     )
 
 
@@ -132,16 +121,11 @@ class ProjectConfig(StrictModel):
         default_factory=list,
         description="The selected packs, from `sources`; `<source>/*` selects all.",
     )
-    sources: dict[str, PackSource] = Field(
-        default_factory=dict, description="Where packs come from, by source name."
-    )
+    sources: dict[str, PackSource] = Field(default_factory=dict)
     pack_overrides: PackOverrides = Field(
         default_factory=PackOverrides,
-        description="Changes to the selected packs' checks.",
     )
-    scan: ScanSettings = Field(
-        default_factory=ScanSettings, description="Which files scans leave out."
-    )
+    scan: ScanSettings = Field(default_factory=ScanSettings)
 
     @model_validator(mode="before")
     @classmethod
@@ -164,7 +148,7 @@ class ResolvedConfig(StrictModel):
     file: Path | None = Field(
         description="Config file that was read; None when there is none."
     )
-    lock_file: Path = Field(description="rulepack.lock, next to the config file.")
+    lock_file: Path
     values: ProjectConfig = Field(
         description="Resolved settings, or the defaults without a config file."
     )
@@ -182,10 +166,8 @@ class ProjectLocation(StrictModel):
 
 class ConfigDescription(StrictModel):
     file: str | None = Field(description="Config file in use; None when there is none.")
-    root: str = Field(description="Project root folder.")
-    settings: dict[str, object] = Field(
-        description="Each setting's value, by dotted name."
-    )
+    root: str
+    settings: dict[str, object]
 
     @classmethod
     def from_config(cls, config: ResolvedConfig) -> Self:
@@ -197,7 +179,6 @@ class ConfigDescription(StrictModel):
 
 
 def flatten_settings(config: ResolvedConfig) -> dict[str, object]:
-    """Each setting by dotted name, with source paths shown from the root."""
     values = config.values.model_dump(context={"root": config.root})
     return {
         "packs": values["packs"],

@@ -17,7 +17,6 @@ from .sgconfig import (
 
 
 def load_source_checks_root(root: Path) -> ChecksRoot | None:
-    """The source's ast-grep config root, found the way `rulepack lint` finds it."""
     checks_dir = resolve_inside(
         root=root, relative=Path(CHECKS_DIR_NAME), field_label=CHECKS_DIR_NAME
     )

@@ -38,7 +38,6 @@ def reconcile_session_state(
     min_severity: Severity,
     read_lines: Callable[[Path], list[str]],
 ) -> "ReconciledFindings":
-    """Match findings against the session's history, keeping unscanned files."""
     grouped: dict[str, list[Finding]] = defaultdict(list)
     for finding in sorted(
         findings,
@@ -71,9 +70,9 @@ def reconcile_session_state(
 
 
 class Occurrence(StrictModel):
-    finding: Finding = Field(description="The matched finding.")
+    finding: Finding
     key: str = Field(description="Source-content key with line number.")
-    reported: bool = Field(description="Whether a matching copy was already reported.")
+    reported: bool
 
 
 class ReconciledFindings(StrictModel):
@@ -97,7 +96,6 @@ class ReconciledFindings(StrictModel):
 def finalize_session_state(
     reconciled: ReconciledFindings, *, omitted: list[Finding]
 ) -> SessionState:
-    """Build the next session state, leaving out new findings in `omitted`."""
     unseen = Counter(item.model_dump_json() for item in omitted)
     next_files = dict(reconciled.unscanned_files)
     for path, path_occurrences in reconciled.occurrences.items():

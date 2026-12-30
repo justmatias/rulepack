@@ -28,8 +28,6 @@ MAX_CATALOG_ENTRIES = 32
 
 @dataclass(frozen=True, slots=True)
 class FilesystemCatalogStore(SourceCatalogStore):
-    """Pack sources in local folders, with a JSON cache for locked commits."""
-
     # Called when checks are read, so listing manifests never loads the engine.
     load_engine: Callable[[], RuleEngine]
 

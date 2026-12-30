@@ -29,7 +29,6 @@ def apply_deadline(
 
 
 def limit_timeout(timeout: float | None) -> float | None:
-    """`timeout`, shortened to the time left before the active deadline."""
     active = _ACTIVE_DEADLINE.get()
     if active is None or math.isinf(active.at):
         return timeout

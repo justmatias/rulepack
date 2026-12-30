@@ -10,7 +10,7 @@ from rulepack.core.shared import Severity, StrictModel, normalize_file_key
 class Finding(StrictModel):
     file: str = Field(min_length=1)
     line: int = Field(ge=1, description="One-based start line.")
-    rule: str = Field(min_length=1, description="The ast-grep rule ID.")
+    rule: str = Field(min_length=1)
     severity: Severity
     message: str
     column: int = Field(
@@ -28,14 +28,14 @@ class Finding(StrictModel):
 class EngineError(StrictModel):
     """ast-grep could not finish the scan, so its findings are not the full set."""
 
-    messages: list[str] = Field(description="What ast-grep or rulepack reported.")
+    messages: list[str]
 
 
 type ScanOutcome = list[Finding] | EngineError
 
 
 class JsonScanFindings(StrictModel):
-    findings: list[Finding] = Field(description="Check matches in the scanned code.")
+    findings: list[Finding]
     files: set[Path] | None = Field(
         default=None,
         description="Files at least one rule applies to; None when ast-grep cannot say.",
@@ -47,8 +47,8 @@ type JsonScanResult = JsonScanFindings | EngineError
 
 class TextScanResult(StrictModel):
     ok: bool = Field(description="Whether the scan exited cleanly with no stdout.")
-    stdout: str = Field(description="Raw stdout from ast-grep.")
-    stderr: str = Field(description="Raw stderr from ast-grep.")
+    stdout: str
+    stderr: str
     files: set[Path] | None = Field(
         default=None,
         description="Files at least one rule applies to; None when ast-grep cannot say.",
@@ -59,11 +59,11 @@ type InspectionOutcome = dict[str, str] | EngineError
 
 
 class FullRootTarget(StrictModel):
-    excludes: tuple[str, ...] = Field(description="Glob patterns left out of the scan.")
+    excludes: tuple[str, ...]
 
 
 class FileListTarget(StrictModel):
-    files: list[str] = Field(min_length=1, description="Relative paths to scan.")
+    files: list[str] = Field(min_length=1)
 
 
 type ScanTarget = FullRootTarget | FileListTarget
@@ -74,25 +74,20 @@ class StepPassed(StrictModel):
 
 
 class StepSkipped(StrictModel):
-    reason: str = Field(description="Why the step did not run.")
+    reason: str
 
 
 class StepFailedFindings(StrictModel):
-    findings: list[Finding] = Field(
-        min_length=1, description="Check matches in the scanned code."
-    )
+    findings: list[Finding] = Field(min_length=1)
 
     def list_finding_files(self, *, root: Path) -> set[str]:
-        """The files with findings, as normalized paths relative to `root`."""
         return {
             normalize_file_key(finding.file, root=root) for finding in self.findings
         }
 
 
 class StepFailedError(StrictModel):
-    messages: list[str] = Field(
-        min_length=1, description="Diagnostics from a step that went wrong."
-    )
+    messages: list[str] = Field(min_length=1)
 
 
 class StepFailedReport(StrictModel):
@@ -128,11 +123,11 @@ class EmptySelection(StrictModel):
 
 
 class ExplicitFiles(StrictModel):
-    files: list[Path] = Field(min_length=1, description="Selected paths.")
+    files: list[Path] = Field(min_length=1)
 
 
 class ChangedSelection(StrictModel):
-    files: list[Path] = Field(min_length=1, description="Changed paths.")
+    files: list[Path] = Field(min_length=1)
     diff_base: str | None = Field(
         description=(
             "The commit the files were compared with; None before the first commit."
@@ -155,7 +150,6 @@ def list_selected_files(selection: ScanSelection) -> list[Path]:
 
 
 def find_diff_base(selection: ScanSelection) -> str | None:
-    """The commit the selected files were compared with, when there is one."""
     match selection:
         case ChangedSelection(diff_base=diff_base):
             return diff_base
@@ -190,7 +184,7 @@ type LintRun = TextLintRun | FindingsLintRun
 
 
 class BaseLintResult(StrictModel):
-    step: StepResult = Field(description="Whether the scan passed, and what it found.")
+    step: StepResult
     selection: ScanSelection = Field(
         description="The files a rule applied to, or the full-scan marker."
     )
@@ -220,7 +214,6 @@ class ChangedLines(StrictModel):
     )
 
     def touches(self, finding: Finding, *, root: Path) -> bool:
-        """True when the finding overlaps a changed line or is in an untracked file."""
         path = normalize_file_key(finding.file, root=root)
         if path in self.untracked:
             return True

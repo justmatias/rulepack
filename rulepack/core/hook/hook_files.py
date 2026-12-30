@@ -52,7 +52,6 @@ ASSIGNMENT = re.compile(r"[A-Za-z_]\w*=")
 
 
 def split_commands(command: str) -> list[list[str]]:
-    """The words of each chained command, without their surrounding quotes."""
     # A trailing backslash continues the command on the next line.
     joined = command.replace("\\\n", " ")
     lexer = shlex.shlex(joined, posix=False, punctuation_chars=SEPARATORS)
@@ -73,7 +72,6 @@ def split_commands(command: str) -> list[list[str]]:
 
 
 def parse_rulepack_command(command: str) -> RulepackCommand | None:
-    """The executable and hook event of a `rulepack hook` command, else None."""
     for words in split_commands(command):
         for index, word in enumerate(words[:-1]):
             if Path(word).stem.lower() == "rulepack" and words[index + 1] == "hook":
@@ -137,7 +135,6 @@ def list_registrations(
 
 
 def parse_hook_file(raw: RawHookFileRead) -> HookFileRead:
-    """The parsed hook file, or the reason it is not safe to use."""
     harness, path = raw.harness, raw.path
     if isinstance(raw, UnreadableRawHookFile):
         return UnreadableHookFile(harness=harness, path=path, error=raw.error)

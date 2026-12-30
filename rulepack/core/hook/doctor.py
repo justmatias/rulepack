@@ -94,7 +94,6 @@ def find_registration_problems(
 
 
 def format_duplicate_places(places: list[tuple[str, str]]) -> str:
-    """Join (location, command) pairs, counting the ones that read the same."""
     commands_differ = len({command for _, command in places}) > 1
     labels = Counter(
         f"{location} (`{command}`)" if commands_differ else location

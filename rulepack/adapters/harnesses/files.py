@@ -57,7 +57,6 @@ class FileHookSettingsReader(HookSettingsReader):
     def _split_scope_paths(
         *, harness: HarnessSetup, user_scope: bool, project: Path, home: Path
     ) -> tuple[list[Path], list[Path]]:
-        """The files of the chosen scope, then those only the other scope reaches."""
         project_paths = [project / name for name in harness.project_files]
         user_paths = [home / name for name in harness.user_files]
         paths, others = (

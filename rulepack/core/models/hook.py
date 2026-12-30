@@ -10,36 +10,36 @@ HookEvent = Literal["post-edit", "stop"]
 
 
 class HookResult(StrictModel):
-    stdout: str = Field(default="", description="Text for stdout, written as is.")
-    stderr: str = Field(default="", description="Text for stderr, written as is.")
-    exit_code: int = Field(default=0, description="Exit code of the hook command.")
+    stdout: str = Field(default="")
+    stderr: str = Field(default="")
+    exit_code: int = Field(default=0)
 
 
 class SessionInput(StrictModel):
-    directory: Path = Field(description="Resolved working directory.")
+    directory: Path
     session_id: str = Field(description="History key, empty for an anonymous scan.")
 
 
 class PostEditInput(SessionInput):
-    paths: list[Path] = Field(description="Edited paths for this invocation.")
+    paths: list[Path]
 
 
 class StopInput(SessionInput):
-    continuation: bool = Field(description="Whether a stop already triggered a retry.")
+    continuation: bool
 
 
 type HookInput = PostEditInput | StopInput
 
 
 class HookRunOutcome(StrictModel):
-    warnings: list[str] = Field(default_factory=list, description="Lines to log.")
+    warnings: list[str] = Field(default_factory=list)
     lines: list[str] = Field(
         default_factory=list, description="Report lines; empty for nothing to say."
     )
 
 
 class HarnessSetup(StrictModel):
-    name: str = Field(description="Harness name shown to the user.")
+    name: str
     slug: str = Field(description="Value of `--harness` that selects it.")
     project_files: tuple[str, ...] = Field(
         description="Hook files relative to the project root."
@@ -47,16 +47,13 @@ class HarnessSetup(StrictModel):
     user_files: tuple[str, ...] = Field(
         description="Hook files relative to the home directory."
     )
-    events: dict[HookEvent, str] = Field(
-        description="Harness event that should run each rulepack hook event."
-    )
+    events: dict[HookEvent, str]
     edit_tools: tuple[str, ...] = Field(
         description="Tool names the post-edit matcher must select."
     )
-    matcher: str = Field(description="Documented post-edit matcher.")
+    matcher: str
     named_sets: bool = Field(
         default=False,
-        description="Whether the file maps hook set names to event tables.",
     )
     manual_check: str = Field(
         description="A step that static configuration cannot verify."
@@ -156,7 +153,7 @@ class FlatHandler(HookHandler):
 
 class MatcherGroup(BaseModel):
     matcher: str | None = Field(description="Tool matcher, None to match every tool.")
-    hooks: list[HookHandler] = Field(description="Handlers the matcher runs.")
+    hooks: list[HookHandler]
 
     def list_commands(self) -> list[str]:
         return [command for hook in self.hooks if (command := hook.shell_command)]
@@ -173,35 +170,33 @@ class RulepackCommand(StrictModel):
 
 
 class HookRegistration(StrictModel):
-    harness_event: str = Field(description="Harness event that runs the command.")
+    harness_event: str
     matcher: str | None = Field(description="Tool matcher, None to match every tool.")
-    command: str = Field(description="Command as written in the hook file.")
+    command: str
     hook_set: str | None = Field(
         description="Named hook set holding it, None when the file has no sets."
     )
-    rulepack: RulepackCommand = Field(description="The parsed rulepack command.")
+    rulepack: RulepackCommand
 
 
 class HookFile(StrictModel):
-    harness: HarnessSetup = Field(description="Harness that reads this file.")
-    path: Path = Field(description="Location of the hook file.")
+    harness: HarnessSetup
+    path: Path
     text: str = Field(description="File content, empty when missing.")
-    document: dict[str, object] = Field(description="The parsed content.")
-    registrations: list[HookRegistration] = Field(
-        description="The rulepack hooks the file registers."
-    )
+    document: dict[str, object]
+    registrations: list[HookRegistration]
 
 
 class RawHookFile(StrictModel):
-    harness: HarnessSetup = Field(description="Harness that reads this file.")
-    path: Path = Field(description="Location of the hook file.")
+    harness: HarnessSetup
+    path: Path
     content: bytes = Field(description="File content, empty when missing.")
 
 
 class UnreadableRawHookFile(StrictModel):
-    harness: HarnessSetup = Field(description="Harness that reads this file.")
-    path: Path = Field(description="Location of the hook file.")
-    error: InstanceOf[Exception] = Field(description="Why the file could not be read.")
+    harness: HarnessSetup
+    path: Path
+    error: InstanceOf[Exception]
 
 
 RawHookFileRead = RawHookFile | UnreadableRawHookFile
@@ -215,28 +210,28 @@ HookFileRead = HookFile | UnreadableHookFile
 
 
 class SettingsChange(StrictModel):
-    path: Path = Field(description="Settings file to change.")
-    location: str = Field(description="The path as shown to the user.")
+    path: Path
+    location: str
     before: str = Field(description="Current content, empty when missing.")
-    after: str = Field(description="Content after the change.")
-    commands: list[str] = Field(description="Hook commands the change adds or removes.")
+    after: str
+    commands: list[str]
 
 
 class PlanReport(StrictModel):
-    locations: list[str] = Field(description="The files the plan may change.")
-    notes: list[str] = Field(description="Notes on hooks the plan leaves as they are.")
-    warnings: list[str] = Field(description="Problems that do not stop the change.")
+    locations: list[str]
+    notes: list[str]
+    warnings: list[str]
     manual_entry: str = Field(
         default="", description="JSON to add by hand, empty when none."
     )
 
 
 class SettingsPlan(PlanReport):
-    changes: list[SettingsChange] = Field(description="One change per file to rewrite.")
+    changes: list[SettingsChange]
 
 
 class BlockedPlan(PlanReport):
-    error: str = Field(description="Why no file must be changed.")
+    error: str
 
 
 DoctorStatus = Literal["pass", "fail", "manual"]
@@ -246,16 +241,14 @@ class DoctorCheck(StrictModel):
     status: DoctorStatus = Field(
         description="pass and fail are verified; manual needs the user to confirm."
     )
-    subject: str = Field(description="What the check is about.")
-    message: str = Field(description="The result, with a fix for a failure.")
+    subject: str
+    message: str
 
 
 class SessionScope(StrictModel):
-    session: str = Field(pattern=r"\S", description="Harness session identity.")
-    root: Path = Field(description="Project root.")
-    scanned_files: set[str] = Field(
-        description="Project-relative files selected by lint."
-    )
+    session: str = Field(pattern=r"\S")
+    root: Path
+    scanned_files: set[str]
 
 
 class ProjectScan(StrictModel):
@@ -263,11 +256,11 @@ class ProjectScan(StrictModel):
         default="",
         description="Project label relative to the workspace; empty for one project.",
     )
-    scan: StepResult = Field(description="The scan result for this project.")
+    scan: StepResult
 
 
 class TrackedScan(ProjectScan):
-    scope: SessionScope = Field(description="Session history to update.")
+    scope: SessionScope
 
 
 class FindingsReport(StrictModel):
@@ -287,5 +280,4 @@ ReportedCounts = dict[str, dict[str, PositiveInt]]
 class SessionState(BaseModel):
     files: ReportedCounts = Field(
         default_factory=dict,
-        description="Map of normalized relative file path to reported finding-key counts.",
     )

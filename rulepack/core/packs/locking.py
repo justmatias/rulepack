@@ -3,8 +3,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Self
 
-from pydantic import Field
-
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.config import GitSource, ResolvedConfig
 from rulepack.core.models.packs import Lock, LockEntry, SourceUpgrade
@@ -17,12 +15,10 @@ _VERSION_PATTERN = re.compile(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?
 
 
 class Version(StrictModel):
-    """A version tag, such as `v1.2.3` or `1.2.3-rc.1`."""
-
-    major: int = Field(description="Major version number.")
-    minor: int = Field(description="Minor version number.")
-    patch: int = Field(description="Patch version number.")
-    is_stable: bool = Field(description="False for a prerelease.")
+    major: int
+    minor: int
+    patch: int
+    is_stable: bool
 
     @property
     def sort_key(self) -> tuple[int, int, int, bool]:

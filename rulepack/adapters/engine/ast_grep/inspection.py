@@ -16,7 +16,7 @@ class InspectLine(StrictModel):
     granularity: str = Field(description="`entity` or `summary`.")
     entity: str = Field(description="`rule`, `file` or `project`.")
     identifier: str = Field(description="Rule ID or file path; empty in summaries.")
-    fields: dict[str, str] = Field(description="The line's key=value pairs.")
+    fields: dict[str, str]
 
 
 def parse_inspect_lines(stderr: str) -> list[InspectLine]:

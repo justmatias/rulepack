@@ -4,7 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ToolInput(BaseModel):
-    file_path: Path | None = Field(default=None, description="The edited file.")
+    file_path: Path | None = Field(default=None)
     path: Path | None = Field(
         default=None, description="The edited file, read when `file_path` is unset."
     )
@@ -13,7 +13,6 @@ class ToolInput(BaseModel):
     )
 
     def parse_patch_paths(self) -> list[str]:
-        """The files an apply_patch command adds or updates, after any move."""
         paths: list[str] = []
         updating = False
         for line in (self.command or "").split("\n"):
@@ -42,7 +41,7 @@ class HookPayload(BaseModel):
 
     model_config = ConfigDict(coerce_numbers_to_str=True)
 
-    hook_event_name: str | None = Field(default=None, description="Harness event name.")
+    hook_event_name: str | None = Field(default=None)
     cwd: Path | None = None
     workspace_roots: list[Path] = Field(
         default_factory=list,
@@ -54,9 +53,7 @@ class HookPayload(BaseModel):
     )
     tool_name: str | None = None
     tool_input: ToolInput = Field(default_factory=ToolInput)
-    session_id: str = Field(
-        default="", description="Key for the findings already reported."
-    )
+    session_id: str = Field(default="")
     conversation_id: str = Field(
         default="", description="Cursor's session key, used when `session_id` is empty."
     )
@@ -66,7 +63,6 @@ class HookPayload(BaseModel):
     )
     loop_count: int = Field(
         default=0,
-        description="Number of stop-hook follow-ups already run in this turn.",
     )
 
     def is_stop_continuation(self) -> bool:

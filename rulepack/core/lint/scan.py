@@ -43,7 +43,6 @@ NO_FILES_TO_SCAN = "no files to scan"
 
 
 def finish_without_scan(run: LintRun, *, step: StepResult) -> LintScanResult:
-    """The result of the run's kind when ast-grep did not scan."""
     match run:
         case TextLintRun():
             return TextLintResult(step=step, selection=run.selection)
@@ -54,7 +53,6 @@ def finish_without_scan(run: LintRun, *, step: StepResult) -> LintScanResult:
 
 
 def narrow_selection(run: LintRun, applicable: set[Path] | None) -> ScanSelection:
-    """The selected files that a rule applies to, or the selection as it is."""
     selection = run.selection
     match selection:
         case ExplicitFiles(files=files) | ChangedSelection(files=files) if (
@@ -77,7 +75,6 @@ def narrow_selection(run: LintRun, applicable: set[Path] | None) -> ScanSelectio
 def keep_changed_lines(
     *, run: FindingsLintRun, step: StepPassed | StepFailedFindings, vcs: WorkspaceVcs
 ) -> StepPassed | StepFailedFindings:
-    """Drop the findings on unchanged lines, when the run has a base to compare."""
     base = run.changed_lines_base
     if base is None or isinstance(step, StepPassed):
         return step

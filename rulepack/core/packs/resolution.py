@@ -1,7 +1,5 @@
 from pathlib import Path
 
-from pydantic import Field
-
 from rulepack.core.models.config import (
     GitSource,
     PackSource,
@@ -20,9 +18,9 @@ from rulepack.core.shared import CommitHash, StrictModel, redact_credentials
 
 
 class ResolvedGitSource(StrictModel):
-    root: Path = Field(description="Folder holding the source's files.")
-    url: str = Field(description="Git URL or path.")
-    commit: CommitHash = Field(description="The locked commit.")
+    root: Path
+    url: str
+    commit: CommitHash
 
     def load_catalog(self, *, catalogs: SourceCatalogStore) -> SourceCatalog:
         return catalogs.load_git_catalog(
@@ -31,7 +29,7 @@ class ResolvedGitSource(StrictModel):
 
 
 class ResolvedPathSource(StrictModel):
-    root: Path = Field(description="Folder holding the source's files.")
+    root: Path
 
     def load_catalog(self, *, catalogs: SourceCatalogStore) -> SourceCatalog:
         return catalogs.load_path_catalog(self.root)

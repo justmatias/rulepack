@@ -146,7 +146,6 @@ class FilesystemProjectStore(ProjectStore):
 
     @staticmethod
     def _resolve_source_path(source: PackSource, root: Path) -> PackSource:
-        """A path source with `~` expanded and a relative path started from `root`."""
         if not isinstance(source, PathSource):
             return source
         path = root / source.path.expanduser()

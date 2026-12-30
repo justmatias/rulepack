@@ -26,15 +26,12 @@ StepJsonOutput = Annotated[
 
 
 class StepReport(StrictModel):
-    ok: bool = Field(
-        description="False when the step found a problem or could not finish."
-    )
+    ok: bool
     skipped: str | None = Field(
         default=None, description="Why the step did not run; None when it ran."
     )
     findings: list[str | Finding] = Field(
         default_factory=list,
-        description="Diagnostics from a step that went wrong, or check matches.",
     )
 
 

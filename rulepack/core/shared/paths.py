@@ -4,7 +4,6 @@ from pathlib import Path
 def format_relative_posix(
     *, path: Path, root: Path, native_outside: bool = False
 ) -> str:
-    """Format `path` relative to `root` in POSIX form, or as POSIX/native if outside."""
     if path.is_relative_to(root):
         return path.relative_to(root).as_posix()
     return str(path) if native_outside else path.as_posix()

@@ -160,7 +160,6 @@ class GitWorkspaceAdapter(WorkspaceVcs):
         return self._find_head(root)
 
     def _find_default_base_ref(self, root: Path) -> str | None:
-        """The first of `DEFAULT_BASE_REFS` that exists, probed by one git process."""
         queries = "".join(f"{ref}^{{commit}}\n" for ref in DEFAULT_BASE_REFS)
         completed = self._run_git(
             root, "cat-file", "--batch-check", stdin=queries.encode()
