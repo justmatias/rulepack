@@ -2,12 +2,23 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from rulepack.adapters.storage import FilesystemProjectStore
 
 PROJECT_STORE = FilesystemProjectStore()
 SAMPLE_REPOSITORY = Path(__file__).resolve().parents[1] / "fixtures"
 SAMPLE_CHECKS = SAMPLE_REPOSITORY / "lint"
 SAMPLE_ERROR = SAMPLE_REPOSITORY / "invalid" / "sample_error.py"
+
+
+def symlink_or_skip(
+    *, link: Path, target: Path | str, target_is_directory: bool = False
+) -> None:
+    try:
+        link.symlink_to(target, target_is_directory=target_is_directory)
+    except OSError as error:
+        pytest.skip(f"Cannot create symlinks: {error}")
 
 
 def run_command(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:

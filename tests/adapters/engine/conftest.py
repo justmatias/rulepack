@@ -10,7 +10,7 @@ from rulepack.adapters.engine import INVALID_STREAM_MESSAGE, AstGrepScan, Sgconf
 from rulepack.core.models.lint import FileListTarget
 from rulepack.core.ports import RuleEngine, SourceCatalogStore
 from rulepack.core.verify import check_source_packs
-from tests.helpers.integration import SAMPLE_ERROR
+from tests.helpers.integration import SAMPLE_ERROR, symlink_or_skip
 
 
 @pytest.fixture
@@ -272,10 +272,7 @@ def print_path_command() -> list[str]:
 def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
     outside = tmp_path / "outside.yml"
     outside.write_text("ruleDirs: [rules]", encoding="utf-8")
-    try:
-        (source_work / "lint" / "sgconfig.yml").symlink_to(outside)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    symlink_or_skip(link=source_work / "lint" / "sgconfig.yml", target=outside)
 
 
 @pytest.fixture
@@ -284,10 +281,9 @@ def _link_rule_test_outside(tmp_path: Path, source_work: Path) -> None:
     outside.write_bytes(
         (source_work / "lint" / "rule-tests" / "sample-error-test.yml").read_bytes()
     )
-    try:
-        (source_work / "lint" / "rule-tests" / "linked.yml").symlink_to(outside)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    symlink_or_skip(
+        link=source_work / "lint" / "rule-tests" / "linked.yml", target=outside
+    )
 
 
 @pytest.fixture(

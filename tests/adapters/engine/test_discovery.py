@@ -8,7 +8,7 @@ from rulepack.adapters.engine import ChecksRoot, read_rule_test_documents
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.lint import StepPassed
 from rulepack.core.ports import RuleEngine
-from tests.helpers.integration import write_user_rule
+from tests.helpers.integration import symlink_or_skip, write_user_rule
 from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
 
 
@@ -149,10 +149,7 @@ def test_read_rule_test_documents_reads_a_rule_test_when_it_links_to_a_sibling_f
     sibling = source_work / "lint" / "shared-tests" / "sample-error-test.yml"
     sibling.parent.mkdir()
     original.rename(sibling)
-    try:
-        original.symlink_to(sibling)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    symlink_or_skip(link=original, target=sibling)
 
     source = rule_engine.discover_source_checks(root=source_work)
 

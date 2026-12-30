@@ -7,7 +7,7 @@ from rulepack.core.errors import DeadlineExceededError, LintError
 from rulepack.core.models.lint import ChangedSelection, EmptySelection
 from rulepack.core.ports import WorkspaceVcs
 from rulepack.core.shared import apply_deadline
-from tests.helpers.integration import point_origin_head_at, run_git
+from tests.helpers.integration import point_origin_head_at, run_git, symlink_or_skip
 from tests.helpers.pure import list_relative_names
 
 
@@ -229,9 +229,6 @@ def test_lists_nothing_when_a_symlink_replaces_a_regular_file(
     assert target.is_file() and not target.is_symlink()
 
     target.unlink()
-    try:
-        target.symlink_to("other.py")
-    except OSError as error:
-        pytest.skip(f"Cannot create symlinks: {error}")
+    symlink_or_skip(link=target, target="other.py")
 
     assert list_after_type_change() == EmptySelection()

@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.core.shared import normalize_file_key
-from tests.helpers.integration import PROJECT_STORE
+from tests.helpers.integration import PROJECT_STORE, symlink_or_skip
 
 
 def test_locate_returns_the_nearest_git_root_ancestor_when_git_directory_exists(
@@ -46,10 +46,7 @@ def test_filter_returns_relative_keys_when_the_project_root_is_a_symlink(
     (project / ".rulepack.toml").write_text("", encoding="utf-8")
     (project / "untracked.py").write_text("x = 1\n", encoding="utf-8")
     symlinked = tmp_path / "symlinked"
-    try:
-        symlinked.symlink_to(project, target_is_directory=True)
-    except OSError as error:
-        pytest.skip(f"Cannot create symlinks: {error}")
+    symlink_or_skip(link=symlinked, target=project, target_is_directory=True)
 
     config = PROJECT_STORE.resolve_config(start=symlinked)
     through_link = symlinked / "untracked.py"

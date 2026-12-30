@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from rulepack.adapters.harnesses import select_harness
 from rulepack.core.models.hook import PostEditInput
+from tests.helpers.integration import symlink_or_skip
 
 
 @pytest.mark.parametrize(
@@ -53,10 +54,7 @@ def test_selects_matching_workspace_when_the_workspace_is_a_symlink(
     project = tmp_path / "project"
     project.mkdir()
     link = tmp_path / "link"
-    try:
-        link.symlink_to(project, target_is_directory=True)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    symlink_or_skip(link=link, target=project, target_is_directory=True)
     data = {
         "hookEventName": "PostToolUse",
         "workspacePaths": [str(tmp_path / "first"), str(link)],
