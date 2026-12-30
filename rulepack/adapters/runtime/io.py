@@ -41,18 +41,17 @@ def prune_oldest_files(*, directory: Path, pattern: str, keep: int) -> None:
     candidates = list(directory.glob(pattern))
     if len(candidates) <= keep:
         return
-    ranked = sorted(candidates, key=_read_modification_time, reverse=True)
-    for stale in ranked[keep:]:
+    modification_times: dict[Path, float] = {}
+    for candidate in candidates:
+        # A parallel run can delete a file at any moment.
+        with contextlib.suppress(OSError):
+            modification_times[candidate] = candidate.stat().st_mtime
+    newest_first = sorted(
+        modification_times, key=modification_times.__getitem__, reverse=True
+    )
+    for stale in newest_first[keep:]:
         with contextlib.suppress(OSError):
             stale.unlink()
-
-
-def _read_modification_time(path: Path) -> float:
-    """The file's modification time, or 0 when it cannot be read."""
-    try:
-        return path.stat().st_mtime
-    except OSError:
-        return 0.0
 
 
 def move_into_place(pending: Path, final: Path) -> None:
