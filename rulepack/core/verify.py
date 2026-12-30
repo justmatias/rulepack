@@ -46,7 +46,8 @@ def check_source_packs(
     source = engine.discover_source_checks(root=root)
     catalog = SourceCatalog(root=root, manifest=manifest, discovered=source.checks)
     built = catalog.build_packs(
-        references=[PackReference(source=root.name, name=ALL_PACKS)]
+        # A filesystem root has no folder name to use as the source name.
+        references=[PackReference(source=root.name or ".", name=ALL_PACKS)]
     )
     listed = {
         check for pack in catalog.manifest.packs.values() for check in pack.checks

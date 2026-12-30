@@ -20,7 +20,7 @@ ref = "v1.0.0"
 path = "../team-rules"
 ```
 
-Path sources are never locked. Neither `git` nor `ref` may start with a hyphen (`-`).
+A source name can't be empty or contain `/`. Path sources are never locked. Neither `git` nor `ref` may start with a hyphen (`-`).
 
 ## Pack
 
