@@ -48,10 +48,6 @@ class GitSource(StrictModel):
             raise ValueError("must not start with '-'")
         return value
 
-    def resolve_paths(self, _base: Path) -> Self:
-        """Itself: a git source has no local paths."""
-        return self
-
 
 class PathSource(StrictModel):
     """Packs from a local folder."""
@@ -59,10 +55,6 @@ class PathSource(StrictModel):
     path: Path = Field(
         description="Source folder; relative paths start at the config root."
     )
-
-    def resolve_paths(self, base: Path) -> Self:
-        """A copy whose relative path starts from `base`."""
-        return self.model_copy(update={"path": base / self.path})
 
     @field_serializer("path")
     def serialize_path(

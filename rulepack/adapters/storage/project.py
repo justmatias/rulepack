@@ -47,7 +47,7 @@ class FilesystemProjectStore(ProjectStore):
             else ProjectConfig()
         )
         sources = {
-            name: self._expand_home(source).resolve_paths(root)
+            name: self._resolve_source_path(source, root)
             for name, source in project_config.sources.items()
         }
 
@@ -148,8 +148,9 @@ class FilesystemProjectStore(ProjectStore):
         return None
 
     @staticmethod
-    def _expand_home(source: PackSource) -> PackSource:
-        """A path source with a leading `~` expanded; other sources as they are."""
+    def _resolve_source_path(source: PackSource, root: Path) -> PackSource:
+        """A path source with `~` expanded and a relative path started from `root`."""
         if not isinstance(source, PathSource):
             return source
-        return source.model_copy(update={"path": source.path.expanduser()})
+        path = root / source.path.expanduser()
+        return source.model_copy(update={"path": path})

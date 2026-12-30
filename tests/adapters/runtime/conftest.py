@@ -23,6 +23,32 @@ def aged_files(tmp_path: Path) -> list[Path]:
     return created
 
 
+@pytest.fixture(params=[False, True], ids=["before-stat", "after-stat"])
+def _delete_file_during_stat(
+    *,
+    request: pytest.FixtureRequest,
+    aged_files: list[Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Another process removes the oldest file as it is first looked at."""
+    stat = Path.stat
+    vanishing = aged_files[0]
+    looked_at: set[Path] = set()
+
+    def stat_and_delete(path: Path, **kwargs: bool) -> os.stat_result:
+        if path != vanishing or path in looked_at:
+            return stat(path, **kwargs)
+        looked_at.add(path)
+        if request.param:
+            result = stat(path, **kwargs)
+            vanishing.unlink()
+            return result
+        vanishing.unlink()
+        return stat(path, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", stat_and_delete)
+
+
 @pytest.fixture
 def _fail_replace_onto_existing_target(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(Path, "replace", Mock(side_effect=OSError("already exists")))

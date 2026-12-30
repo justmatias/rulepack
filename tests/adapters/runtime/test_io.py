@@ -46,6 +46,17 @@ def test_prune_oldest_files_keeps_newest_when_limit_exceeded(
     assert sorted(tmp_path.glob("entry-*.json")) == aged_files[-2:]
 
 
+@pytest.mark.usefixtures("_delete_file_during_stat")
+def test_prune_oldest_files_prunes_the_rest_when_a_file_vanishes_midway(
+    tmp_path: Path, aged_files: list[Path]
+) -> None:
+    assert sorted(tmp_path.glob("entry-*.json")) == aged_files
+
+    prune_oldest_files(directory=tmp_path, pattern="entry-*.json", keep=2)
+
+    assert sorted(tmp_path.glob("entry-*.json")) == aged_files[-2:]
+
+
 def test_move_into_place_publishes_directory_when_target_is_absent(
     tmp_path: Path, pending: Path
 ) -> None:

@@ -11,7 +11,6 @@ from unittest.mock import Mock
 import pytest
 
 from rulepack.adapters.runtime import load_settings
-from rulepack.adapters.vcs import GitSourceAdapter
 from rulepack.core.models.lint import ChangedSelection, EmptySelection
 from rulepack.core.ports import WorkspaceVcs
 from tests.helpers.integration import run_git
@@ -168,18 +167,28 @@ def _export_git_dir(hook_repository: Path, monkeypatch: pytest.MonkeyPatch) -> N
 
 
 @pytest.fixture
+def rewrite_url_to_source(
+    source_url: str, monkeypatch: pytest.MonkeyPatch
+) -> Callable[[str], None]:
+    def rewrite(url: str) -> None:
+        monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+        monkeypatch.setenv("GIT_CONFIG_KEY_0", f"url.{source_url}.insteadOf")
+        monkeypatch.setenv("GIT_CONFIG_VALUE_0", url)
+
+    return rewrite
+
+
+@pytest.fixture
 def aliased_source_url() -> str:
     return "rulepack-test://source"
 
 
 @pytest.fixture
 def _rewrite_alias_to_source(
-    *, aliased_source_url: str, source_url: str, monkeypatch: pytest.MonkeyPatch
+    aliased_source_url: str, rewrite_url_to_source: Callable[[str], None]
 ) -> None:
     """Set the `git -c` settings that resolve the alias, through the environment."""
-    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
-    monkeypatch.setenv("GIT_CONFIG_KEY_0", f"url.{source_url}.insteadOf")
-    monkeypatch.setenv("GIT_CONFIG_VALUE_0", aliased_source_url)
+    rewrite_url_to_source(aliased_source_url)
 
 
 @pytest.fixture
@@ -204,15 +213,11 @@ def _fail_git_naming_the_url(
 
 
 @pytest.fixture
-def _clone_for_credential_url(
-    *,
-    credential_url: str,
-    source_url: str,
-    escaping_symlink_commit: str,  # pylint: disable=unused-argument  # cloned after it
+def _rewrite_credential_url_to_source(
+    credential_url: str, rewrite_url_to_source: Callable[[str], None]
 ) -> None:
-    """Put the source's clone in the credential URL's cache, so nothing connects."""
-    clone = GitSourceAdapter.locate_cache_directory(credential_url) / "clone.git"
-    run_git(Path.cwd(), "clone", "--quiet", "--bare", source_url, str(clone))
+    """Resolve the credential URL to the local source, so nothing connects."""
+    rewrite_url_to_source(credential_url)
 
 
 @pytest.fixture
@@ -291,6 +296,11 @@ def _trace_git(git_trace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
+def _shorten_git_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(load_settings(), "RULEPACK_GIT_TIMEOUT", 0.05)
+
+
+@pytest.fixture
 def install_stalled_git(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Callable[[], list[float]]:
@@ -310,8 +320,7 @@ def install_stalled_git(
             return real_run(command, *args, check=check, **kwargs)
 
         monkeypatch.setattr(subprocess, "run", run_with_fake)
-        settings = load_settings()
-        monkeypatch.setattr(settings, "RULEPACK_GIT_TIMEOUT", 0.05)
+        monkeypatch.setattr(load_settings(), "RULEPACK_GIT_TIMEOUT", 0.05)
         return timeouts
 
     return install
