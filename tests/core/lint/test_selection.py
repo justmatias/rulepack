@@ -23,13 +23,13 @@ def test_each_mode_selects_only_its_files_when_the_project_is_nested(
     *,
     nested_project: Path,
     scan_selection_case: tuple[dict[str, Any], type[ScanSelection], list[str]],
-    workspace_vcs: WorkspaceVcs,
+    nested_changed_vcs: WorkspaceVcs,
 ) -> None:
     arguments, kind, expected = scan_selection_case
     config = PROJECT_STORE.resolve_config(start=nested_project)
 
     selection = select_scan(
-        config=config, vcs=workspace_vcs, projects=PROJECT_STORE, **arguments
+        config=config, vcs=nested_changed_vcs, projects=PROJECT_STORE, **arguments
     )
 
     assert isinstance(selection, kind)
@@ -37,15 +37,31 @@ def test_each_mode_selects_only_its_files_when_the_project_is_nested(
     assert list_relative_names(files, nested_project) == expected
 
 
-@pytest.mark.usefixtures("_leave_no_changed_file_to_scan")
-def test_changed_selection_is_empty_when_no_changed_file_is_left_to_scan(
-    nested_project: Path, workspace_vcs: WorkspaceVcs
+def test_changed_selection_is_empty_when_nothing_changed(
+    nested_project: Path, empty_vcs: WorkspaceVcs
 ) -> None:
     config = PROJECT_STORE.resolve_config(start=nested_project)
 
     selection = select_scan(
         config=config,
-        vcs=workspace_vcs,
+        vcs=empty_vcs,
+        projects=PROJECT_STORE,
+        changed=True,
+        base_ref="HEAD",
+    )
+
+    assert selection == EmptySelection()
+
+
+@pytest.mark.usefixtures("_change_nested_project", "_exclude_nested_project")
+def test_changed_selection_is_empty_when_every_changed_file_is_excluded(
+    nested_project: Path, nested_changed_vcs: WorkspaceVcs
+) -> None:
+    config = PROJECT_STORE.resolve_config(start=nested_project)
+
+    selection = select_scan(
+        config=config,
+        vcs=nested_changed_vcs,
         projects=PROJECT_STORE,
         changed=True,
         base_ref="HEAD",
@@ -55,14 +71,14 @@ def test_changed_selection_is_empty_when_no_changed_file_is_left_to_scan(
 
 
 def test_explicit_selection_works_when_the_project_has_no_git(
-    project_without_git: Path, workspace_vcs: WorkspaceVcs
+    project_without_git: Path, empty_vcs: WorkspaceVcs
 ) -> None:
     config = PROJECT_STORE.resolve_config(start=project_without_git)
     assert config.git_root is None
 
     selection = select_scan(
         config=config,
-        vcs=workspace_vcs,
+        vcs=empty_vcs,
         projects=PROJECT_STORE,
         files=[project_without_git / "a.py"],
     )
@@ -71,14 +87,12 @@ def test_explicit_selection_works_when_the_project_has_no_git(
 
 
 def test_changed_selection_fails_when_the_project_has_no_git(
-    project_without_git: Path, workspace_vcs: WorkspaceVcs
+    project_without_git: Path, empty_vcs: WorkspaceVcs
 ) -> None:
     config = PROJECT_STORE.resolve_config(start=project_without_git)
 
     with pytest.raises(LintError, match="needs a git repository"):
-        select_scan(
-            config=config, vcs=workspace_vcs, projects=PROJECT_STORE, changed=True
-        )
+        select_scan(config=config, vcs=empty_vcs, projects=PROJECT_STORE, changed=True)
 
 
 @pytest.mark.usefixtures("_change_nested_project")
@@ -92,7 +106,7 @@ def test_selected_files_have_relative_keys_when_the_project_root_is_a_symlink(
     linked_project: Path,
     mode: str,
     expected: list[str],
-    workspace_vcs: WorkspaceVcs,
+    nested_changed_vcs: WorkspaceVcs,
 ) -> None:
     config = PROJECT_STORE.resolve_config(start=linked_project)
     through_link = linked_project / "untracked.py"
@@ -101,7 +115,7 @@ def test_selected_files_have_relative_keys_when_the_project_root_is_a_symlink(
 
     selection = select_scan(
         config=config,
-        vcs=workspace_vcs,
+        vcs=nested_changed_vcs,
         projects=PROJECT_STORE,
         files=[through_link] if mode == "explicit" else None,
         changed=mode == "changed",

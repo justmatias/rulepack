@@ -1,12 +1,9 @@
 import json
-import sys
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-
-from tests.helpers.integration import run_command
 
 from .helpers import RunCommand, RunScan
 
@@ -102,12 +99,15 @@ def test_config_command_shows_packs_as_source_slash_pack_when_packs_are_selected
     assert json.loads(completed.stdout)["settings"]["packs"] == ["team/python-core"]
 
 
-@pytest.mark.usefixtures("_set_cp1252_terminal_encoding", "_select_non_ascii_pack")
+@pytest.mark.usefixtures("_select_non_ascii_pack")
 def test_config_escapes_a_pack_name_when_stdout_cannot_encode_it(
-    path_consumer: Path,
+    path_consumer: Path, run_rulepack: RunCommand
 ) -> None:
-    completed = run_command(
-        [sys.executable, "-m", "rulepack", "config", "--rules"], path_consumer
+    completed = run_rulepack(
+        "config",
+        "--rules",
+        working_directory=path_consumer,
+        stdout_encoding="cp1252",
     )
 
     assert completed.returncode == 0, completed.stderr
