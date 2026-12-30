@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
@@ -1567,6 +1567,7 @@ dev = [
     { name = "pytest-cov" },
     { name = "pytest-deadfixtures" },
     { name = "pytest-xdist" },
+    { name = "syrupy" },
     { name = "types-pyyaml" },
 ]
 release = [
@@ -1596,6 +1597,7 @@ dev = [
     { name = "pytest-cov", specifier = ">=7" },
     { name = "pytest-deadfixtures", specifier = ">=4.0.1" },
     { name = "pytest-xdist", specifier = ">=3.8" },
+    { name = "syrupy", specifier = ">=8.0.2" },
     { name = "types-pyyaml" },
 ]
 release = [{ name = "python-semantic-release", specifier = "==10.7.0" }]
@@ -1625,6 +1627,18 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e8/c4/ba2f8066cceb6f23394729afe52f3bf7adec04bf9ed2c820b39e19299111/sortedcontainers-2.4.0.tar.gz", hash = "sha256:25caa5a06cc30b6b83d11423433f65d1f9d76c4c6a0c90e3379eaa43b9bfdb88", size = 30594, upload-time = "2021-05-16T22:03:42.897Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/32/46/9cb0e58b2deb7f82b84065f37f3bffeb12413f947f9388e4cac22c4621ce/sortedcontainers-2.4.0-py2.py3-none-any.whl", hash = "sha256:a163dcaede0f1c021485e957a39245190e74249897e2ae4b2aa38595db237ee0", size = 29575, upload-time = "2021-05-16T22:03:41.177Z" },
+]
+
+[[package]]
+name = "syrupy"
+version = "8.0.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pytest" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/9d/e7/2c934d55d96de39383f67fcec9770ffdf94281aa80c93534cca68ef2a0db/syrupy-8.0.2.tar.gz", hash = "sha256:2dee10fc71fd9976a8c2ec25809482341700f713076180e600986a15832e3d16", size = 151387, upload-time = "2026-12-29T01:21:49.638Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0f/12/833f64d970cd3048b3f068cbc342355c48054f40a4dd8785ffca61672ee0/syrupy-8.0.2-py3-none-any.whl", hash = "sha256:8f302b3bec94b0a4c7197b02ad7aefc4c416b94df827d9564ef4dd47dfcd3d86", size = 80090, upload-time = "2026-12-29T01:21:48.423Z" },
 ]
 
 [[package]]

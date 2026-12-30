@@ -3,6 +3,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from syrupy.assertion import SnapshotAssertion
 
 from tests.e2e.helpers import RunCommand
 from tests.helpers.integration import read_head_commit
@@ -104,7 +105,11 @@ def test_list_rejects_the_lock_when_the_commit_is_a_mutable_ref(
 
 
 def test_list_aligns_packs_and_separates_sources_when_multiple_exist(
-    *, path_consumer: Path, source_work: Path, run_rulepack: RunCommand
+    *,
+    path_consumer: Path,
+    source_work: Path,
+    run_rulepack: RunCommand,
+    snapshot: SnapshotAssertion,
 ) -> None:
     (source_work / "packs.toml").write_text(
         '[packs.python-core]\nchecks = ["sample-error"]\n\n'
@@ -121,15 +126,7 @@ def test_list_aligns_packs_and_separates_sources_when_multiple_exist(
     completed = run_rulepack("packs", "list", working_directory=path_consumer)
 
     assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.splitlines() == [
-        f"extra: {source_work}",
-        "  extra/empty:       (no checks)",
-        "  extra/python-core: sample-error",
-        "",
-        f"team: {source_work}",
-        "  team/empty:       (no checks)",
-        "  team/python-core: sample-error",
-    ]
+    assert completed.stdout.replace(str(source_work), "<SOURCE_ROOT>") == snapshot
 
 
 @pytest.mark.usefixtures("_write_tag_object_to_lock")

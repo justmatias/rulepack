@@ -1,0 +1,73 @@
+# serializer version: 1
+# name: test_install_writes_nothing_when_dry_run[project]
+  '''
+  Would write <CLAUDE_SETTINGS>:
+  --- .claude/settings.json
+  +++ .claude/settings.json
+  @@ -0,0 +1,25 @@
+  +{
+  +  "hooks": {
+  +    "PostToolUse": [
+  +      {
+  +        "matcher": "Edit|MultiEdit|Write",
+  +        "hooks": [
+  +          {
+  +            "type": "command",
+  +            "command": "rulepack hook post-edit"
+  +          }
+  +        ]
+  +      }
+  +    ],
+  +    "Stop": [
+  +      {
+  +        "hooks": [
+  +          {
+  +            "type": "command",
+  +            "command": "rulepack hook stop"
+  +          }
+  +        ]
+  +      }
+  +    ]
+  +  }
+  +}
+  Still to do for Claude Code: Claude Code reads hooks when a session starts. After changing them, restart the session or review them with /hooks.
+  Check the setup with `rulepack hook doctor`.
+  
+  '''
+# ---
+# name: test_install_writes_nothing_when_dry_run[user]
+  '''
+  Would write <USER_CLAUDE_SETTINGS>:
+  --- ~/.claude/settings.json
+  +++ ~/.claude/settings.json
+  @@ -0,0 +1,25 @@
+  +{
+  +  "hooks": {
+  +    "PostToolUse": [
+  +      {
+  +        "matcher": "Edit|MultiEdit|Write",
+  +        "hooks": [
+  +          {
+  +            "type": "command",
+  +            "command": "rulepack hook post-edit"
+  +          }
+  +        ]
+  +      }
+  +    ],
+  +    "Stop": [
+  +      {
+  +        "hooks": [
+  +          {
+  +            "type": "command",
+  +            "command": "rulepack hook stop"
+  +          }
+  +        ]
+  +      }
+  +    ]
+  +  }
+  +}
+  Still to do for Claude Code: Claude Code reads hooks when a session starts. After changing them, restart the session or review them with /hooks.
+  Check the setup with `rulepack hook doctor`.
+  
+  '''
+# ---

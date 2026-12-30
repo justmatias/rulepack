@@ -1,0 +1,9 @@
+# serializer version: 1
+# name: test_separates_projects_when_file_paths_collide
+  '''
+  [service-c] engine failed
+  root.py:3 no-print: Use logging instead of print.
+  service-a/app.py:1 no-print
+  service-b/app.py:2 no-print
+  '''
+# ---

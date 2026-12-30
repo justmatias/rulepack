@@ -1,3 +1,5 @@
+from syrupy.assertion import SnapshotAssertion
+
 from rulepack.core.hook.format import (
     MAX_ERROR_CHARS,
     MAX_MESSAGE_CHARS,
@@ -150,6 +152,7 @@ def test_prioritizes_errors_when_severities_mix(
 
 def test_separates_projects_when_file_paths_collide(
     print_finding_factory: type[PrintFindingFactory],
+    snapshot: SnapshotAssertion,
 ) -> None:
     scans = [
         ProjectScan(
@@ -185,12 +188,7 @@ def test_separates_projects_when_file_paths_collide(
         .lines
     )
 
-    assert lines == [
-        "[service-c] engine failed",
-        "root.py:3 no-print: Use logging instead of print.",
-        "service-a/app.py:1 no-print",
-        "service-b/app.py:2 no-print",
-    ]
+    assert "\n".join(lines) == snapshot
 
 
 def test_omits_root_prefix_from_errors_when_projects_mix() -> None:

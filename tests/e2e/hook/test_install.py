@@ -4,6 +4,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from syrupy.assertion import SnapshotAssertion
 
 from tests.e2e.helpers import RunCommand
 
@@ -86,15 +87,19 @@ def test_install_writes_nothing_when_dry_run(
     claude_settings_path: Path,
     git_repository: Path,
     user_home: Path,
+    snapshot: SnapshotAssertion,
 ) -> None:
     project = run_install_claude("--dry-run")
     user = run_install_claude("--dry-run", "--global")
 
     assert (project.returncode, user.returncode) == (0, 0)
-    assert f"Would write {claude_settings_path}:" in project.stdout
-    assert '+        "matcher": "Edit|MultiEdit|Write",' in project.stdout
-    assert "+++ ~/.claude/settings.json" in user.stdout
-    assert "Still to do for Claude Code:" in project.stdout
+    assert project.stdout.replace(
+        str(claude_settings_path), "<CLAUDE_SETTINGS>"
+    ) == snapshot(name="project")
+    user_settings_path = user_home / ".claude" / "settings.json"
+    assert user.stdout.replace(
+        str(user_settings_path), "<USER_CLAUDE_SETTINGS>"
+    ) == snapshot(name="user")
     assert [path.name for path in git_repository.iterdir()] == [".git"]
     assert not user_home.exists()
 
