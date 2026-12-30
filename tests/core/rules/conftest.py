@@ -11,6 +11,7 @@ from rulepack.core.ports import PackPorts, PreparedScanner, RuleEngine
 from rulepack.core.rules import describe_rules, open_lint_scanner
 from tests.helpers.integration import (
     PROJECT_STORE,
+    write_local_check_with_pack_id,
     write_source,
 )
 
@@ -19,6 +20,7 @@ from .helpers import DescribeProject, OpenScanner, ScanProject
 
 @pytest.fixture
 def describe_project(pack_ports: PackPorts, rule_engine: RuleEngine) -> DescribeProject:
+
     def describe(project: Path) -> list[RuleDescription]:
         config = PROJECT_STORE.resolve_config(start=project)
         checks = load_pack_checks(config=config, ports=pack_ports)
@@ -34,6 +36,7 @@ def describe_project(pack_ports: PackPorts, rule_engine: RuleEngine) -> Describe
 
 @pytest.fixture
 def open_scanner(pack_ports: PackPorts, rule_engine: RuleEngine) -> OpenScanner:
+
     def open_project(
         project: Path, *, user_rules: Path | None = None
     ) -> contextlib.AbstractContextManager[
@@ -60,15 +63,15 @@ def user_rules(
 
 
 @pytest.fixture
-def outside_rule(locked_consumer: Path) -> Path:
-    return locked_consumer.parent / "shared-rules" / "shared.yml"
+def outside_rule(path_consumer: Path) -> Path:
+    return path_consumer.parent / "shared-rules" / "shared.yml"
 
 
 @pytest.fixture
 def _write_local_check_outside_repository(
-    locked_consumer: Path, outside_rule: Path
+    path_consumer: Path, outside_rule: Path
 ) -> None:
-    checks = locked_consumer / "lint"
+    checks = path_consumer / "lint"
     checks.mkdir()
     (checks / "sgconfig.yml").write_text(
         f"ruleDirs: ['{outside_rule.parent.as_posix()}']\n", encoding="utf-8"
@@ -115,15 +118,15 @@ def standalone_sgconfig(path_consumer: Path) -> Path:
 
 
 @pytest.fixture
-def local_ignore_file(locked_consumer: Path) -> Path:
-    return locked_consumer / "lint" / "rules" / ".ignore"
+def local_ignore_file(path_consumer: Path) -> Path:
+    return path_consumer / "lint" / "rules" / ".ignore"
 
 
 @pytest.fixture
 def _ignore_local_check_with_pack_id(
-    local_ignore_file: Path,
-    _write_local_check_with_pack_id: None,
+    path_consumer: Path, local_ignore_file: Path
 ) -> None:
+    write_local_check_with_pack_id(path_consumer)
     local_ignore_file.write_text("local.yml\n", encoding="utf-8")
 
 
@@ -148,6 +151,7 @@ def _write_shared_check(locked_consumer: Path, shared_check_file: Path) -> None:
 
 @pytest.fixture
 def scan_project(open_scanner: OpenScanner) -> ScanProject:
+
     def scan(project: Path, *, user_rules: Path | None = None) -> set[tuple[str, str]]:
         with open_scanner(project, user_rules=user_rules) as (scanner, _):
             assert scanner is not None

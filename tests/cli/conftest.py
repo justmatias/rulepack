@@ -25,25 +25,39 @@ def run_rulepack(
     monkeypatch: pytest.MonkeyPatch,
 ) -> RunCommand:
     def run(
-        command: str, *arguments: str, working_directory: Path = repository_root
+        *arguments: str,
+        working_directory: Path = repository_root,
+        stdout_encoding: str | None = None,
     ) -> subprocess.CompletedProcess[str]:
-        cli_arguments = [command, *arguments]
+        cli_arguments = list(arguments)
         capsys.readouterr()
         root_logger = logging.getLogger()
         package_logger = logging.getLogger("rulepack")
         previous_level = root_logger.level
         previous_package_level = package_logger.level
+        encoded_stdout: io.BytesIO | None = None
         try:
             with monkeypatch.context() as invocation:
                 invocation.chdir(working_directory)
                 invocation.setattr(root_logger, "handlers", [])
+                if stdout_encoding is not None:
+                    encoded_stdout = io.BytesIO()
+                    stream = io.TextIOWrapper(encoded_stdout, encoding=stdout_encoding)
+                    invocation.setattr(sys, "stdout", stream)
                 return_code = main(cli_arguments)
+                if stdout_encoding is not None:
+                    sys.stdout.flush()
         finally:
             root_logger.setLevel(previous_level)
             package_logger.setLevel(previous_package_level)
         captured = capsys.readouterr()
+        stdout = (
+            encoded_stdout.getvalue().decode(stdout_encoding)
+            if encoded_stdout is not None and stdout_encoding is not None
+            else captured.out
+        )
         return subprocess.CompletedProcess(
-            cli_arguments, return_code, captured.out, captured.err
+            cli_arguments, return_code, stdout, captured.err
         )
 
     return run

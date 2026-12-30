@@ -10,8 +10,10 @@ from rulepack.adapters.engine.fake import (
     FakePreparedScanner,
     FakeRuleEngine,
 )
+from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
 from rulepack.core.lint import run_lint_scan, select_scan
 from rulepack.core.models.lint import (
+    ChangedLines,
     ChangedSelection,
     EmptySelection,
     ExplicitFiles,
@@ -23,7 +25,7 @@ from rulepack.core.models.lint import (
     find_diff_base,
     list_findings,
 )
-from rulepack.core.ports import LintPorts, RuleEngine
+from rulepack.core.ports import LintPorts, RuleEngine, WorkspaceVcs
 from tests.conftest import FindingFactory
 from tests.helpers.integration import PROJECT_STORE, run_git
 
@@ -44,6 +46,7 @@ def build_json_engine(
     fake_project: FakeLoadedChecks,
     fake_scanner: FakePreparedScanner,
 ) -> BuildJsonEngine:
+
     def build(result: JsonScanResult) -> RuleEngine:
         scanner = replace(fake_scanner, json=result)
         return replace(fake_engine, project=replace(fake_project, scanner=scanner))
@@ -74,12 +77,11 @@ def file_on_another_drive(
 
 
 @pytest.fixture
-def nested_project(feature_repository: Path, commit: Callable[..., None]) -> Path:
-    project = feature_repository / "project"
+def nested_project(git_repository: Path) -> Path:
+    project = git_repository / "project"
     project.mkdir()
     (project / ".rulepack.toml").write_text("", encoding="utf-8")
     (project / "kept.py").write_text("x = 1\n", encoding="utf-8")
-    commit(feature_repository)
     return project
 
 
@@ -90,14 +92,27 @@ def _change_nested_project(nested_project: Path) -> None:
     (nested_project.parent / "outside.py").write_text("x = 1\n", encoding="utf-8")
 
 
-@pytest.fixture(params=[False, True], ids=["nothing-changed", "all-excluded"])
-def _leave_no_changed_file_to_scan(
-    request: pytest.FixtureRequest, nested_project: Path
-) -> None:
-    if request.param:
-        (nested_project / ".rulepack.toml").write_text(
-            '[scan]\nexclude = ["**"]\n', encoding="utf-8"
-        )
+@pytest.fixture
+def _exclude_nested_project(nested_project: Path) -> None:
+    (nested_project / ".rulepack.toml").write_text(
+        '[scan]\nexclude = ["**"]\n', encoding="utf-8"
+    )
+
+
+@pytest.fixture
+def nested_changed_vcs(nested_project: Path) -> WorkspaceVcs:
+    return FakeWorkspaceVcs(
+        changes=ChangedSelection(
+            files=[nested_project / "notes.txt", nested_project / "untracked.py"],
+            diff_base="HEAD",
+        ),
+        changed_lines=ChangedLines(),
+    )
+
+
+@pytest.fixture
+def empty_vcs() -> WorkspaceVcs:
+    return FakeWorkspaceVcs(changes=EmptySelection(), changed_lines=ChangedLines())
 
 
 @pytest.fixture(
@@ -159,6 +174,7 @@ def unborn_file(lint_sandbox: Path) -> Path:
 def find_changed_line_locations(
     lint_sandbox: Path, lint_ports: LintPorts
 ) -> Callable[[], list[tuple[str, int]]]:
+
     def find() -> list[tuple[str, int]]:
         config = PROJECT_STORE.resolve_config(start=lint_sandbox)
         selection = select_scan(
