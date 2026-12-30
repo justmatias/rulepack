@@ -2,6 +2,7 @@ import json
 import tomllib
 
 import pytest
+from syrupy.assertion import SnapshotAssertion
 
 from .helpers import CliProject, RunCommand
 
@@ -44,20 +45,21 @@ def test_config_command_shows_a_path_source_relative_to_the_repo_when_inside_it(
 
 @pytest.mark.usefixtures("_write_scan_exclude_config")
 def test_config_prints_each_value_when_json_is_not_set(
-    git_project: CliProject,
+    git_project: CliProject, cli_snapshot: SnapshotAssertion
 ) -> None:
     completed = git_project.run("config")
 
     assert completed.returncode == 0, completed.stderr
-    assert 'scan.exclude = ["generated/**"]' in completed.stdout.splitlines()
-    assert "# Rules" not in completed.stdout
+    assert completed.stdout == cli_snapshot
 
 
-def test_config_prints_none_when_there_are_no_rules(git_project: CliProject) -> None:
+def test_config_prints_none_when_there_are_no_rules(
+    git_project: CliProject, cli_snapshot: SnapshotAssertion
+) -> None:
     completed = git_project.run("config", "--rules")
 
     assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.endswith("# Rules\n(none)\n")
+    assert completed.stdout == cli_snapshot
 
 
 @pytest.mark.usefixtures("_patch_tool_directories")

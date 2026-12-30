@@ -1,0 +1,12 @@
+# serializer version: 1
+# name: test_uninstall_writes_nothing_when_dry_run
+  '''
+  Would write <TMP>/repository/.claude/settings.json:
+  --- .claude/settings.json
+  +++ .claude/settings.json
+  @@ -1 +1 @@
+  -{"hooks": {"PostToolUse": [{"matcher": "Edit|MultiEdit|Write", "hooks": [{"type": "command", "command": "rulepack hook post-edit"}]}], "Stop": [{"hooks": [{"type": "command", "command": "rulepack hook stop"}]}]}}
+  +{}
+  
+  '''
+# ---

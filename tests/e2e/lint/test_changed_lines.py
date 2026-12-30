@@ -1,13 +1,11 @@
 import pytest
+from syrupy.assertion import SnapshotAssertion
 
 from tests.e2e.helpers import CliProject
 
 from .helpers import list_locations
 
 CHANGED_LINES = ("--changed", "--changed-lines")
-PRINT_WARNING = (
-    "warning[sample-warning]: Sample warning check: log instead of calling print()"
-)
 
 
 @pytest.mark.usefixtures("_change_across_the_branch")
@@ -26,16 +24,12 @@ def test_changed_lines_reports_every_kind_of_change_when_the_branch_has_them(
 
 @pytest.mark.usefixtures("_change_across_the_branch")
 def test_changed_lines_prints_one_sorted_line_per_finding_when_output_is_text(
-    lint_project: CliProject,
+    lint_project: CliProject, cli_snapshot: SnapshotAssertion
 ) -> None:
     completed = lint_project.run("lint", *CHANGED_LINES)
 
     assert completed.returncode == 1
-    assert completed.stdout == (
-        f"added.py:1:1: {PRINT_WARNING}\n"
-        f"legacy.py:5:1: {PRINT_WARNING}\n"
-        f"legacy.py:6:1: {PRINT_WARNING}\n"
-    )
+    assert completed.stdout == cli_snapshot
 
 
 @pytest.mark.usefixtures("_change_across_the_branch", "_write_broken_rule")

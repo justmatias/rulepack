@@ -101,12 +101,12 @@ def test_install_diffs_only_added_lines_when_dry_run_on_populated_file(
     git_project: CliProject,
     claude_settings_path: Path,
     populated_settings_text: str,
+    cli_snapshot: SnapshotAssertion,
 ) -> None:
     result = git_project.run("hook", "install", "--harness", "claude", "--dry-run")
 
-    added = [line for line in result.stdout.splitlines() if line.startswith("+")]
-    assert any('"command": "rulepack hook stop"' in line for line in added)
-    assert '-    "model": "opus"' not in result.stdout
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == cli_snapshot
     assert claude_settings_path.read_bytes() == populated_settings_text.encode()
 
 
