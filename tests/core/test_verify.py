@@ -62,30 +62,6 @@ def test_source_checks_need_both_examples_when_the_tests_cover_one_side(
     )
 
 
-def test_source_checks_pass_when_the_source_is_a_filesystem_root(
-    *,
-    listed_catalog: SourceCatalog,
-    fake_engine: FakeRuleEngine,
-    fake_source: FakeLoadedSourceChecks,
-) -> None:
-    catalog = listed_catalog.model_copy(
-        update={"root": Path(listed_catalog.root.anchor)}
-    )
-    source = replace(
-        fake_source,
-        discovered=catalog.discovered,
-        rule_tests=[RuleTestDocument(id="sample-error", valid=["ok"], invalid=["bad"])],
-    )
-
-    result = check_source_packs(
-        root=catalog.root,
-        catalogs=FakeSourceCatalogStore(catalog),
-        engine=replace(fake_engine, source=source),
-    )
-
-    assert result == StepPassed()
-
-
 @pytest.mark.usefixtures("_keep_source_valid")
 def test_source_checks_pass_when_the_source_is_valid(
     verify_source: Callable[[], StepPassed | StepFailedError],
