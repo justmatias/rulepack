@@ -36,6 +36,7 @@ def test_directory_is_a_root_or_the_current_one_when_cwd_is_absent(
     assert payload.resolve_directory() == (tmp_path / expected).resolve()
 
 
+@pytest.mark.property
 @given(patch=generate_patches())
 def test_edited_paths_are_the_added_and_updated_files_when_any_patch_applies(
     patch: GeneratedPatch,

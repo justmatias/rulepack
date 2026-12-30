@@ -11,34 +11,21 @@ from polyfactory.factories.pydantic_factory import ModelFactory
 from polyfactory.fields import PostGenerated
 from polyfactory.pytest_plugin import register_fixture
 
-from rulepack.adapters.engine import AstGrepEngine, Sgconfig
-from rulepack.adapters.engine.fake import (
-    FakeLoadedChecks,
-    FakeLoadedSourceChecks,
-    FakePreparedScanner,
-    FakeRuleEngine,
-)
-from rulepack.adapters.runtime import load_settings, measure_phase
+from rulepack.adapters.engine import AstGrepEngine
+from rulepack.adapters.runtime import load_settings
 from rulepack.adapters.storage import FilesystemCatalogStore
 from rulepack.adapters.vcs import GitSourceVcs, GitWorkspaceVcs
 from rulepack.core.errors import ToolNotFoundError
-from rulepack.core.models.lint import (
-    Finding,
-    JsonScanFindings,
-    TextScanResult,
-)
-from rulepack.core.models.packs import LockEntry, SourceChecks
-from rulepack.core.models.rules import PackCheck
+from rulepack.core.models.lint import Finding
+from rulepack.core.models.packs import LockEntry
 from rulepack.core.packs import SourceLocker
 from rulepack.core.ports import (
-    LintDeps,
     PackDeps,
     RuleEngine,
     SourceCatalogStore,
     SourceVcs,
     WorkspaceVcs,
 )
-from rulepack.core.verify import check_source_packs
 from tests.core.packs import UnbuildablePack
 from tests.helpers.integration import (
     PROJECT_STORE,
@@ -47,7 +34,6 @@ from tests.helpers.integration import (
     init_git_repository,
     make_git_repository,
     publish_source,
-    read_head_commit,
     run_git,
     write_broken_rule,
     write_config_file,
@@ -56,7 +42,7 @@ from tests.helpers.integration import (
     write_source,
     write_user_rule,
 )
-from tests.helpers.pure import build_rule_document, find_git_maintenance_locks_to_ignore
+from tests.helpers.pure import find_git_maintenance_locks_to_ignore
 
 SAMPLE_PACKS = {"python-core": ["sample-error"]}
 
@@ -85,11 +71,6 @@ def _seed_factories() -> None:
 @pytest.fixture(scope="session")
 def sample_repository() -> Path:
     return SAMPLE_REPOSITORY
-
-
-@pytest.fixture
-def repository_root() -> Path:
-    return Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
@@ -303,24 +284,6 @@ def source_url(source_work: Path, published_source_template: Path) -> str:
     return bare.as_uri()
 
 
-@pytest.fixture
-def escaping_symlink_commit(
-    *,
-    source_url: str,  # pylint: disable=unused-argument  # the source is published first
-    source_work: Path,
-) -> str:
-    target = source_work / "link-target"
-    target.write_bytes(b"../outside")
-    blob = run_git(source_work, "hash-object", "-w", target.name).strip()
-    target.unlink()
-    # Written to the index directly, so no OS symlink privilege is needed.
-    entry = f"120000,{blob},escape"
-    run_git(source_work, "update-index", "--add", "--cacheinfo", entry)
-    run_git(source_work, "commit", "--quiet", "-m", "add an escaping symlink")
-    run_git(source_work, "push", "--quiet", "origin", "main")
-    return read_head_commit(source_work)
-
-
 @pytest.fixture(scope="session")
 def fresh_repository_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
     repository = tmp_path_factory.mktemp("fresh-template") / "repository"
@@ -335,28 +298,6 @@ def fresh_repository(tmp_path: Path, fresh_repository_template: Path) -> Path:
     return shutil.copytree(
         fresh_repository_template,
         tmp_path / "fresh",
-        ignore=find_git_maintenance_locks_to_ignore,
-    )
-
-
-@pytest.fixture(scope="session")
-def feature_repository_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    repository = tmp_path_factory.mktemp("feature-template") / "repository"
-    repository.mkdir()
-    for name in ("a.py", "b.py", "notes.txt"):
-        (repository / name).write_text("x = 1\n", encoding="utf-8")
-    with pytest.MonkeyPatch.context() as environment:
-        environment.setenv("GIT_CONFIG_GLOBAL", devnull)
-        init_git_repository(repository)
-        run_git(repository, "checkout", "--quiet", "-b", "feature")
-        return repository
-
-
-@pytest.fixture
-def feature_repository(tmp_path: Path, feature_repository_template: Path) -> Path:
-    return shutil.copytree(
-        feature_repository_template,
-        tmp_path / "feature",
         ignore=find_git_maintenance_locks_to_ignore,
     )
 
@@ -402,47 +343,6 @@ def pack_deps(source_vcs: SourceVcs, catalog_store: SourceCatalogStore) -> PackD
 
 
 @pytest.fixture
-def lint_deps(
-    *, pack_deps: PackDeps, workspace_vcs: WorkspaceVcs, rule_engine: RuleEngine
-) -> LintDeps:
-    return LintDeps(
-        packs=pack_deps,
-        vcs=workspace_vcs,
-        engine=rule_engine,
-        observe_phase=measure_phase,
-    )
-
-
-@pytest.fixture
-def fake_scanner() -> FakePreparedScanner:
-    return FakePreparedScanner(
-        text=TextScanResult(ok=True, stdout="", stderr=""),
-        json=JsonScanFindings(findings=[]),
-        severities={},
-    )
-
-
-@pytest.fixture
-def fake_project(fake_scanner: FakePreparedScanner) -> FakeLoadedChecks:
-    return FakeLoadedChecks(documents=(), scanner=fake_scanner)
-
-
-@pytest.fixture
-def fake_source() -> FakeLoadedSourceChecks:
-    return FakeLoadedSourceChecks(
-        discovered=SourceChecks(checks={}, test_directories=()),
-        rule_tests=[],
-    )
-
-
-@pytest.fixture
-def fake_engine(
-    fake_project: FakeLoadedChecks, fake_source: FakeLoadedSourceChecks
-) -> FakeRuleEngine:
-    return FakeRuleEngine(project=fake_project, source=fake_source)
-
-
-@pytest.fixture
 def lock_project(pack_deps: PackDeps) -> Callable[[Path], None]:
     def lock(project: Path) -> None:
         SourceLocker(
@@ -459,24 +359,10 @@ def locked_consumer(consumer: Path, lock_project: Callable[[Path], None]) -> Pat
 
 
 @pytest.fixture
-def lock_text(locked_consumer: Path) -> str:
-    return (locked_consumer / "rulepack.lock").read_text(encoding="utf-8")
-
-
-@pytest.fixture
 def path_consumer(tmp_path: Path, source_work: Path) -> Path:
     repository = tmp_path / "local"
     write_consumer(repository, f'path = "{source_work.as_posix()}"\n')
     return repository
-
-
-@pytest.fixture
-def append_config(locked_consumer: Path) -> Callable[[str], None]:
-    def append(text: str) -> None:
-        config = locked_consumer / ".rulepack.toml"
-        config.write_text(config.read_text(encoding="utf-8") + text, encoding="utf-8")
-
-    return append
 
 
 @pytest.fixture
@@ -492,17 +378,6 @@ def _write_scan_exclude_config(write_config: Callable[..., Path]) -> None:
 @pytest.fixture
 def _write_path_source_config(write_config: Callable[..., Path]) -> None:
     write_config('[sources.team]\npath = "packs/team"\n')
-
-
-@pytest.fixture
-def read_project_files(consumer: Path) -> Callable[[], list[bytes]]:
-    def read() -> list[bytes]:
-        return [
-            (consumer / name).read_bytes()
-            for name in (".rulepack.toml", "rulepack.lock")
-        ]
-
-    return read
 
 
 BROKEN_LISTED_PACKS = [
@@ -540,29 +415,13 @@ def unbuildable_pack(request: pytest.FixtureRequest) -> UnbuildablePack:
 
 
 @pytest.fixture
-def publish_manifest(
-    *,
-    tmp_path: Path,
-    source_work: Path,
-    source_url: str,  # pylint: disable=unused-argument  # the remote exists first
-) -> Callable[[str], str]:
-
-    def publish(manifest: str) -> str:
-        write_source(root=source_work, packs={}, manifest=manifest)
-        publish_source(source_work, tmp_path / "source.git")
-        return read_head_commit(source_work)
-
-    return publish
-
-
-@pytest.fixture
-def lock_file(consumer: Path) -> Path:
-    return consumer / "rulepack.lock"
-
-
-@pytest.fixture
 def git_trace(tmp_path: Path) -> Path:
     return tmp_path / "git.trace"
+
+
+@pytest.fixture
+def _trace_git(git_trace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_TRACE", str(git_trace))
 
 
 @pytest.fixture
@@ -579,95 +438,6 @@ def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
 def _write_user_rules(user_home: Path) -> None:
     for rule_id in ("personal-error", "sample-error"):
         write_user_rule(user_home=user_home, rule_id=rule_id)
-
-
-@pytest.fixture
-def invalid_rule_path(tmp_path: Path) -> Path:
-    return tmp_path / "lint" / "rules" / "invalid.yml"
-
-
-@pytest.fixture
-def _write_invalid_rule(
-    invalid_rule_path: Path, request: pytest.FixtureRequest
-) -> None:
-    invalid_rule_path.parent.mkdir(parents=True)
-    invalid_rule_path.write_text(request.param, encoding="utf-8")
-
-
-@pytest.fixture
-def _write_non_utf8_rule(invalid_rule_path: Path) -> None:
-    invalid_rule_path.parent.mkdir(parents=True)
-    invalid_rule_path.write_bytes(b"id: caf\xe9\n")
-
-
-@pytest.fixture(params=["project", "pack", "pack-test", "user"])
-def read_rules(
-    *,
-    request: pytest.FixtureRequest,
-    tmp_path: Path,
-    invalid_rule_path: Path,
-    rule_engine: RuleEngine,
-    catalog_store: SourceCatalogStore,
-) -> Callable[[], object]:
-    rules = invalid_rule_path.parent
-
-    def check_pack_tests() -> object:
-        (tmp_path / "packs.toml").touch()
-        (rules.parent / "sgconfig.yml").write_text(
-            "ruleDirs: []\ntestConfigs: [{testDir: rules}]\n", encoding="utf-8"
-        )
-        return check_source_packs(
-            root=tmp_path, catalogs=catalog_store, engine=rule_engine
-        )
-
-    readers = {
-        "project": lambda: list(
-            Sgconfig(rule_directories=[rules]).iter_rule_documents()
-        ),
-        "pack": lambda: rule_engine.discover_source_checks(root=tmp_path),
-        "pack-test": check_pack_tests,
-        "user": lambda: rule_engine.read_user_checks(rules),
-    }
-    return readers[request.param]
-
-
-@pytest.fixture
-def _nest_rule_test_folders(source_work: Path) -> None:
-    checks = source_work / "lint"
-    nested = checks / "rule-tests" / "nested"
-    nested.mkdir()
-    (checks / "rule-tests" / "sample-error-test.yml").rename(
-        nested / "sample-error-test.yml"
-    )
-    (checks / "sgconfig.yml").write_text(
-        "ruleDirs: [rules]\ntestConfigs:\n"
-        "  - testDir: rule-tests\n  - testDir: rule-tests/nested\n",
-        encoding="utf-8",
-    )
-
-
-@pytest.fixture
-def _stub_silent_rule_test_crash(monkeypatch: pytest.MonkeyPatch) -> None:
-    completed = subprocess.CompletedProcess(["ast-grep"], 3221225781, "", "")
-    monkeypatch.setattr(
-        "rulepack.adapters.engine.ast_grep.rule_tests.run_tool", lambda **_: completed
-    )
-
-
-@pytest.fixture
-def pack_checks() -> Callable[..., dict[str, PackCheck]]:
-
-    def build(*check_ids: str) -> dict[str, PackCheck]:
-        return {
-            check_id: PackCheck(
-                pack="team/core",
-                document=build_rule_document(check_id),
-                commit=None,
-            )
-            for check_id in check_ids
-        }
-
-    return build
 
 
 @pytest.fixture

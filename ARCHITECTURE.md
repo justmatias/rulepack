@@ -289,29 +289,30 @@ the result without dropping what the files hold.
 
 ### Verification boundary
 
-[Sanitized CLI cases](tests/cli/hook/test_harnesses.py) replay representative
+[Sanitized CLI cases](tests/e2e/hook/test_harnesses.py) replay representative
 payloads and check process output, history and continuation suppression.
 They are synthetic examples. Cursor cases use the post-tool and stop fields
 Cursor 3.34.23 reads.
 
 ## Tests and compatibility
 
-The test suite follows a four-tier pyramid matching the hexagonal layout:
+The test suite follows a three-tier pyramid matching the hexagonal layout:
 
 1. **[`tests/core/`](tests/core/)** — domain tests (verdicts, rule
    selection, pack catalogs, locking, hook logic) that call `rulepack/core/`
    directly, backed by the co-located `fake.py` adapters wherever ports
    replace external tools.
-2. **[`tests/adapters/`](tests/adapters/)** — integration tests against real
-   tools and state: filesystem and TOML/YAML formats in
+2. **[`tests/adapters/`](tests/adapters/)** — adapter tests against real
+   tools and state (filesystem and TOML/YAML formats in
    [`tests/adapters/storage/`](tests/adapters/storage/), ast-grep, Git, SQLite
-   session histories and harness files.
-3. **[`tests/cli/`](tests/cli/)** — lean CLI boundary tests for flags, output
-   formats, exit codes and end-to-end smoke flows. `run_rulepack` and `scan`
-   live in [`tests/cli/conftest.py`](tests/cli/conftest.py), scoped to
-   `tests/cli/`.
-4. **[`tests/wheel/`](tests/wheel/)** — installed-wheel smoke tests in a clean
-   consumer project (`uv run pytest -m slow`).
+   session histories, harness files and CLI report serialization). Hypothesis
+   property-based tests live beside the adapter tests they cover and carry
+   `@pytest.mark.property` (`uv run pytest -m property`).
+3. **[`tests/e2e/`](tests/e2e/)** — end-to-end CLI tests: in-process command
+   flows (flags, output formats, exit codes and workflows, with `run_rulepack`
+   and `scan` scoped to [`tests/e2e/conftest.py`](tests/e2e/conftest.py)) and
+   installed-wheel smoke tests in [`tests/e2e/wheel/`](tests/e2e/wheel/)
+   (`uv run pytest -m slow`).
 
 Test files under `tests/` follow `python_files = ["test_*.py"]` in
 [`pyproject.toml`](pyproject.toml); the `test-names` hook in

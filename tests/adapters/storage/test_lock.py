@@ -29,6 +29,7 @@ def test_lock_reads_back_what_it_wrote_when_names_and_urls_are_not_ascii(
 TOML_TEXTS = st.text(st.characters(categories=["Cc"]) | st.sampled_from('a."\\'))
 
 
+@pytest.mark.property
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(text=TOML_TEXTS)
 @example(text="\x7f")

@@ -6,10 +6,76 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.engine import INVALID_STREAM_MESSAGE, AstGrepScan
+from rulepack.adapters.engine import INVALID_STREAM_MESSAGE, AstGrepScan, Sgconfig
 from rulepack.core.models.lint import FileListTarget
-from rulepack.core.ports import RuleEngine
+from rulepack.core.ports import RuleEngine, SourceCatalogStore
+from rulepack.core.verify import check_source_packs
 from tests.helpers.integration import SAMPLE_ERROR
+
+
+@pytest.fixture
+def invalid_rule_path(tmp_path: Path) -> Path:
+    return tmp_path / "lint" / "rules" / "invalid.yml"
+
+
+@pytest.fixture
+def _write_invalid_rule(
+    invalid_rule_path: Path, request: pytest.FixtureRequest
+) -> None:
+    invalid_rule_path.parent.mkdir(parents=True)
+    invalid_rule_path.write_text(request.param, encoding="utf-8")
+
+
+@pytest.fixture
+def _write_non_utf8_rule(invalid_rule_path: Path) -> None:
+    invalid_rule_path.parent.mkdir(parents=True)
+    invalid_rule_path.write_bytes(b"id: caf\xe9\n")
+
+
+@pytest.fixture(params=["project", "pack", "pack-test", "user"])
+def read_rules(
+    *,
+    request: pytest.FixtureRequest,
+    tmp_path: Path,
+    invalid_rule_path: Path,
+    rule_engine: RuleEngine,
+    catalog_store: SourceCatalogStore,
+) -> Callable[[], object]:
+    rules = invalid_rule_path.parent
+
+    def check_pack_tests() -> object:
+        (tmp_path / "packs.toml").touch()
+        (rules.parent / "sgconfig.yml").write_text(
+            "ruleDirs: []\ntestConfigs: [{testDir: rules}]\n", encoding="utf-8"
+        )
+        return check_source_packs(
+            root=tmp_path, catalogs=catalog_store, engine=rule_engine
+        )
+
+    readers = {
+        "project": lambda: list(
+            Sgconfig(rule_directories=[rules]).iter_rule_documents()
+        ),
+        "pack": lambda: rule_engine.discover_source_checks(root=tmp_path),
+        "pack-test": check_pack_tests,
+        "user": lambda: rule_engine.read_user_checks(rules),
+    }
+    return readers[request.param]
+
+
+@pytest.fixture
+def _nest_rule_test_folders(source_work: Path) -> None:
+    checks = source_work / "lint"
+    nested = checks / "rule-tests" / "nested"
+    nested.mkdir()
+    (checks / "rule-tests" / "sample-error-test.yml").rename(
+        nested / "sample-error-test.yml"
+    )
+    (checks / "sgconfig.yml").write_text(
+        "ruleDirs: [rules]\ntestConfigs:\n"
+        "  - testDir: rule-tests\n  - testDir: rule-tests/nested\n",
+        encoding="utf-8",
+    )
 
 
 @pytest.fixture
