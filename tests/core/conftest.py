@@ -119,15 +119,14 @@ def _split_examples_across_nested_files(source_work: Path) -> None:
 
 
 @pytest.fixture
-def _link_rule_test_outside(tmp_path: Path, source_work: Path) -> None:
+def _link_rule_test_outside(
+    *, _require_symlinks: None, tmp_path: Path, source_work: Path
+) -> None:
     outside = tmp_path / "outside-test.yml"
     outside.write_bytes(
         (source_work / "lint" / "rule-tests" / "sample-error-test.yml").read_bytes()
     )
-    try:
-        (source_work / "lint" / "rule-tests" / "linked.yml").symlink_to(outside)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    (source_work / "lint" / "rule-tests" / "linked.yml").symlink_to(outside)
 
 
 @pytest.fixture

@@ -109,6 +109,7 @@ def test_source_checks_name_the_side_when_one_side_is_missing(
     )
 
 
+@pytest.mark.usefixtures("_require_symlinks")
 def test_source_checks_pass_when_a_rule_test_links_to_a_sibling_folder(
     *,
     source_work: Path,
@@ -118,10 +119,7 @@ def test_source_checks_pass_when_a_rule_test_links_to_a_sibling_folder(
     sibling = source_work / "lint" / "shared-tests" / "sample-error-test.yml"
     sibling.parent.mkdir()
     original.rename(sibling)
-    try:
-        original.symlink_to(sibling)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    original.symlink_to(sibling)
 
     assert verify_source() == StepPassed()
 

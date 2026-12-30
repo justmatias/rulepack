@@ -14,16 +14,14 @@ def test_write_keeps_line_endings_when_text_has_crlf(tmp_path: Path) -> None:
     assert path.read_bytes() == b"{\r\n}\r\n"
 
 
+@pytest.mark.usefixtures("_require_symlinks")
 def test_write_keeps_the_link_when_the_settings_file_is_a_symlink(
     tmp_path: Path,
 ) -> None:
     target = tmp_path / "dotfiles.json"
     target.write_text("old", encoding="utf-8")
     link = tmp_path / "settings.json"
-    try:
-        link.symlink_to(target)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    link.symlink_to(target)
 
     write_settings_file(path=link, text="new")
 

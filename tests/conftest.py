@@ -60,6 +60,18 @@ from tests.helpers.pure import build_rule_document, find_git_maintenance_locks_t
 SAMPLE_PACKS = {"python-core": ["sample-error"]}
 
 
+@pytest.fixture(scope="session")
+def _require_symlinks(tmp_path_factory: pytest.TempPathFactory) -> None:
+    """Skip once per session before function-scoped fixtures run."""
+    probe = tmp_path_factory.mktemp("symlink-probe")
+    target = probe / "target"
+    target.mkdir()
+    try:
+        (probe / "link").symlink_to(target, target_is_directory=True)
+    except OSError as error:
+        pytest.skip(reason=f"this system cannot create symlinks: {error}")
+
+
 @register_fixture
 class FindingFactory(ModelFactory[Finding]):
     file = "src/service.py"

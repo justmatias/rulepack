@@ -47,16 +47,14 @@ def test_selects_matching_workspace_when_edit_is_absolute(tmp_path: Path) -> Non
     assert request.paths == [target]
 
 
+@pytest.mark.usefixtures("_require_symlinks")
 def test_selects_matching_workspace_when_the_workspace_is_a_symlink(
     tmp_path: Path,
 ) -> None:
     project = tmp_path / "project"
     project.mkdir()
     link = tmp_path / "link"
-    try:
-        link.symlink_to(project, target_is_directory=True)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    link.symlink_to(project, target_is_directory=True)
     data = {
         "hookEventName": "PostToolUse",
         "workspacePaths": [str(tmp_path / "first"), str(link)],

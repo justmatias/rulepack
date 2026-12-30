@@ -43,23 +43,19 @@ def _hide_git_directories(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def _link_manifest_outside(tmp_path: Path, source_work: Path) -> None:
+def _link_manifest_outside(
+    *, _require_symlinks: None, tmp_path: Path, source_work: Path
+) -> None:
     manifest = source_work / "packs.toml"
     outside = manifest.rename(tmp_path / "outside-packs.toml")
-    try:
-        manifest.symlink_to(outside)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    manifest.symlink_to(outside)
 
 
 @pytest.fixture
-def _link_manifest_to_itself(source_work: Path) -> None:
+def _link_manifest_to_itself(_require_symlinks: None, source_work: Path) -> None:
     manifest = source_work / "packs.toml"
     manifest.unlink()
-    try:
-        manifest.symlink_to(manifest)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    manifest.symlink_to(manifest)
 
 
 @pytest.fixture
@@ -191,15 +187,12 @@ def outside_target(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def link_to_outside(
-    git_repository: Path, outside_target: Path
+    *, _require_symlinks: None, git_repository: Path, outside_target: Path
 ) -> Callable[[str], Path]:
     def create(relative_path: str) -> Path:
         link = git_repository / relative_path
         link.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            link.symlink_to(outside_target)
-        except OSError:
-            pytest.skip(reason="this system cannot create symlinks")
+        link.symlink_to(outside_target)
         return link
 
     return create

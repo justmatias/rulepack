@@ -145,13 +145,12 @@ def project_without_git(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def linked_project(nested_project: Path, tmp_path: Path) -> Path:
+def linked_project(
+    *, _require_symlinks: None, nested_project: Path, tmp_path: Path
+) -> Path:
     """A symlink to nested_project."""
     link = tmp_path / "link"
-    try:
-        link.symlink_to(nested_project, target_is_directory=True)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    link.symlink_to(nested_project, target_is_directory=True)
     return link
 
 

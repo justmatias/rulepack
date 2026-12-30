@@ -216,6 +216,7 @@ def test_lists_a_file_when_a_regular_file_replaces_a_symlink(
     assert changed.files == [tracked_symlink]
 
 
+@pytest.mark.usefixtures("_require_symlinks")
 def test_lists_nothing_when_a_symlink_replaces_a_regular_file(
     *,
     fresh_repository: Path,
@@ -229,9 +230,6 @@ def test_lists_nothing_when_a_symlink_replaces_a_regular_file(
     assert target.is_file() and not target.is_symlink()
 
     target.unlink()
-    try:
-        target.symlink_to("other.py")
-    except OSError as error:
-        pytest.skip(f"Cannot create symlinks: {error}")
+    target.symlink_to("other.py")
 
     assert list_after_type_change() == EmptySelection()
