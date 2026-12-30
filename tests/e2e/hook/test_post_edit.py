@@ -1,22 +1,18 @@
-from collections.abc import Callable
-from pathlib import Path
-
 import pytest
 
-from tests.e2e.helpers import RunCommand
+from .helpers import HookProject
 
 
 def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
-    lint_sandbox: Path, run_hook_process: RunCommand
+    hook_project: HookProject,
 ) -> None:
     """Uses a process to prove the hook's real stdin, stderr and exit code."""
-    (lint_sandbox / "target.py").write_bytes(
+    (hook_project.root / "target.py").write_bytes(
         '"é😀"; print(1); print(2)\r\nprint(\r\n    "é😀"\r\n)\r\n'.encode()
     )
 
-    result = run_hook_process(
-        repository=lint_sandbox,
-        event="post-edit",
+    result = hook_project.hook_process(
+        "post-edit",
         min_severity="warning",
         tool_input={"file_path": "target.py"},
     )
@@ -32,9 +28,9 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
 
 @pytest.mark.usefixtures("_write_violating_target", "_enable_timings")
 def test_post_edit_reports_all_phases_when_timings_are_enabled(
-    violating_target: Path, run_post_edit: RunCommand
+    hook_project: HookProject,
 ) -> None:
-    result = run_post_edit(violating_target.name)
+    result = hook_project.post_edit()
 
     assert (result.returncode, result.stdout) == (2, "")
     lines = result.stderr.splitlines()
@@ -60,9 +56,9 @@ def test_post_edit_reports_all_phases_when_timings_are_enabled(
 
 @pytest.mark.usefixtures("_write_violating_target", "_unset_timings")
 def test_post_edit_omits_timing_phases_when_timings_are_unset(
-    violating_target: Path, run_post_edit: RunCommand
+    hook_project: HookProject,
 ) -> None:
-    result = run_post_edit(violating_target.name)
+    result = hook_project.post_edit()
 
     assert result.returncode == 2
     assert "rulepack timing " not in result.stderr
@@ -70,11 +66,9 @@ def test_post_edit_omits_timing_phases_when_timings_are_unset(
 
 @pytest.mark.usefixtures("_write_violating_target")
 def test_post_edit_warns_when_payload_is_malformed(
-    lint_sandbox: Path, run_hook: RunCommand
+    hook_project: HookProject,
 ) -> None:
-    result = run_hook(
-        repository=lint_sandbox, event="post-edit", tool_input="target.py"
-    )
+    result = hook_project.hook(event="post-edit", tool_input="target.py")
 
     assert (result.returncode, result.stdout) == (0, "")
     assert "validation error" in result.stderr
@@ -82,14 +76,9 @@ def test_post_edit_warns_when_payload_is_malformed(
 
 @pytest.mark.usefixtures("_write_violating_target", "_set_invalid_git_timeout")
 def test_hook_warns_and_stays_open_when_a_setting_is_invalid(
-    *,
-    hook_event: str,
-    lint_sandbox: Path,
-    run_hook: RunCommand,
+    hook_project: HookProject, hook_event: str
 ) -> None:
-    result = run_hook(
-        repository=lint_sandbox, event=hook_event, tool_input={"file_path": "target.py"}
-    )
+    result = hook_project.hook(event=hook_event, tool_input={"file_path": "target.py"})
 
     assert (result.returncode, result.stdout) == (0, "")
     assert "scan incomplete: RULEPACK_GIT_TIMEOUT:" in result.stderr
@@ -97,20 +86,15 @@ def test_hook_warns_and_stays_open_when_a_setting_is_invalid(
 
 
 @pytest.mark.usefixtures("_write_violating_target")
-def test_post_edit_warns_when_lint_cannot_run(
-    *,
-    lint_sandbox: Path,
-    run_post_edit: RunCommand,
-    append_sandbox_config: Callable[[str], None],
-) -> None:
-    append_sandbox_config('[sources.team]\npath = "missing"\n')
-    config = lint_sandbox / ".rulepack.toml"
-    config.write_text(
-        'packs = ["team/core"]\n' + config.read_text(encoding="utf-8"),
-        encoding="utf-8",
+def test_post_edit_warns_when_lint_cannot_run(hook_project: HookProject) -> None:
+    hook_project.write_text(
+        ".rulepack.toml",
+        'packs = ["team/core"]\n'
+        + hook_project.read_text(".rulepack.toml")
+        + '\n[sources.team]\npath = "missing"\n',
     )
 
-    result = run_post_edit()
+    result = hook_project.post_edit()
 
     assert (result.returncode, result.stdout) == (0, "")
     assert "has no packs.toml" in result.stderr
@@ -118,9 +102,9 @@ def test_post_edit_warns_when_lint_cannot_run(
 
 @pytest.mark.usefixtures("_write_violating_target", "_write_broken_rule")
 def test_post_edit_reports_the_ast_grep_error_when_a_rule_is_broken(
-    run_post_edit: RunCommand,
+    hook_project: HookProject,
 ) -> None:
-    result = run_post_edit()
+    result = hook_project.post_edit()
 
     assert result.returncode == 2
     assert "broken.yml" in result.stderr

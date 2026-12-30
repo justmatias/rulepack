@@ -1,11 +1,8 @@
 import subprocess
-from pathlib import Path
 
 import pytest
 
-from tests.e2e.helpers import RunCommand
-
-from .helpers import QUIET, AntigravityResponse
+from .helpers import QUIET, AntigravityResponse, HookProject
 
 
 def test_preserves_result_when_edit_has_findings(
@@ -20,19 +17,14 @@ def test_preserves_result_when_edit_has_findings(
 
 
 def test_reports_only_to_new_conversation_when_edit_already_reported(
-    *,
     antigravity_edit: subprocess.CompletedProcess[str],
-    lint_sandbox: Path,
-    run_hook: RunCommand,
+    hook_project: HookProject,
 ) -> None:
     assert "sample-error" in antigravity_edit.stdout
-    root = lint_sandbox
-    stop = run_hook(
-        repository=root, event="stop", hookEventName="Stop", conversationId="first"
-    )
+    stop = hook_project.hook(event="stop", hookEventName="Stop", conversationId="first")
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
-    fresh = run_hook(
-        repository=root, event="stop", hookEventName="Stop", conversationId="second"
+    fresh = hook_project.hook(
+        event="stop", hookEventName="Stop", conversationId="second"
     )
     assert fresh.returncode == 0
     response = AntigravityResponse.model_validate_json(fresh.stdout)
@@ -42,21 +34,14 @@ def test_reports_only_to_new_conversation_when_edit_already_reported(
 
 
 @pytest.mark.usefixtures("_write_violating_target", "_write_broken_rule")
-def test_allows_stop_when_rule_is_broken(
-    lint_sandbox: Path, run_hook: RunCommand
-) -> None:
-    stop = run_hook(repository=lint_sandbox, event="stop", hookEventName="Stop")
+def test_allows_stop_when_rule_is_broken(hook_project: HookProject) -> None:
+    stop = hook_project.hook(event="stop", hookEventName="Stop")
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET
 
 
 @pytest.mark.usefixtures("_write_violating_target")
-def test_allows_stop_when_continuation_is_active(
-    lint_sandbox: Path, run_hook: RunCommand
-) -> None:
-    stop = run_hook(
-        repository=lint_sandbox,
-        event="stop",
-        hookEventName="Stop",
-        continuationActive=True,
+def test_allows_stop_when_continuation_is_active(hook_project: HookProject) -> None:
+    stop = hook_project.hook(
+        event="stop", hookEventName="Stop", continuationActive=True
     )
     assert (stop.returncode, stop.stdout, stop.stderr) == QUIET

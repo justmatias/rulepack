@@ -1,10 +1,9 @@
 import os
 import tomllib
-from pathlib import Path
 
 import pytest
 
-from tests.e2e.helpers import RunCommand
+from tests.e2e.helpers import CliProject, RunCommand
 
 from .helpers import read_tree
 
@@ -18,33 +17,31 @@ from .helpers import read_tree
 )
 def test_init_writes_an_empty_config_when_run_with_or_without_local_checks(
     *,
-    run_init: RunCommand,
-    git_repository: Path,
+    git_project: CliProject,
     arguments: list[str],
     extra_layout: list[str],
 ) -> None:
-    assert not read_tree(git_repository)
-    completed = run_init(*arguments)
+    assert not read_tree(git_project.root)
+    completed = git_project.run("init", *arguments)
 
     assert completed.returncode == 0, completed.stderr
-    assert sorted(read_tree(git_repository)) == [".rulepack.toml", *extra_layout]
-    assert not tomllib.loads((git_repository / ".rulepack.toml").read_text())
+    assert sorted(read_tree(git_project.root)) == [".rulepack.toml", *extra_layout]
+    assert not tomllib.loads(git_project.read_text(".rulepack.toml"))
 
 
 def test_init_writes_config_when_only_an_ast_grep_layout_exists(
-    run_init: RunCommand, git_repository: Path
+    git_project: CliProject,
 ) -> None:
-    checks = git_repository / "lint"
-    (checks / "rules").mkdir(parents=True)
-    (checks / "rule-tests").mkdir()
+    (git_project.root / "lint" / "rules").mkdir(parents=True)
+    (git_project.root / "lint" / "rule-tests").mkdir()
     sgconfig = "ruleDirs:\n  - rules\ntestConfigs:\n  - testDir: rule-tests\n"
-    (checks / "sgconfig.yml").write_text(sgconfig, encoding="utf-8")
-    before = read_tree(git_repository)
+    git_project.write_text("lint/sgconfig.yml", sgconfig)
+    before = read_tree(git_project.root)
 
-    completed = run_init()
+    completed = git_project.run("init")
 
     assert completed.returncode == 0, completed.stderr
-    after = read_tree(git_repository)
+    after = read_tree(git_project.root)
     assert set(after) - set(before) == {".rulepack.toml"}
     assert {path: after[path] for path in before} == before
 
@@ -53,38 +50,36 @@ def test_init_writes_config_when_only_an_ast_grep_layout_exists(
     "init_arguments", [(), ("--local-checks",)], ids=["fresh", "local"]
 )
 def test_init_changes_nothing_when_run_twice(
-    *, run_init: RunCommand, git_repository: Path, init_arguments: tuple[str, ...]
+    git_project: CliProject, init_arguments: tuple[str, ...]
 ) -> None:
-    first = run_init(*init_arguments)
+    first = git_project.run("init", *init_arguments)
     assert first.returncode == 0, first.stderr
-    before = read_tree(git_repository)
+    before = read_tree(git_project.root)
 
-    completed = run_init(*init_arguments)
+    completed = git_project.run("init", *init_arguments)
 
-    assert read_tree(git_repository) == before
+    assert read_tree(git_project.root) == before
     assert "nothing to write" in completed.stderr
 
 
 def test_init_writes_the_root_layout_when_run_below_a_nested_config(
-    git_repository: Path, run_rulepack: RunCommand
+    git_project: CliProject, run_rulepack: RunCommand
 ) -> None:
-    nested = git_repository / "nested"
-    nested.mkdir()
-    (nested / ".rulepack.toml").write_text("packs = []\n", encoding="utf-8")
+    nested_config = git_project.write_text("nested/.rulepack.toml", "packs = []\n")
 
-    completed = run_rulepack("init", working_directory=nested)
+    completed = run_rulepack("init", working_directory=nested_config.parent)
 
     assert completed.returncode == 0, completed.stderr
-    assert (git_repository / ".rulepack.toml").is_file()
+    assert (git_project.root / ".rulepack.toml").is_file()
 
 
 def test_init_uses_platform_line_endings_when_creating_config(
-    git_repository: Path, run_init: RunCommand
+    git_project: CliProject,
 ) -> None:
-    config = git_repository / ".rulepack.toml"
+    config = git_project.root / ".rulepack.toml"
     assert not config.exists()
 
-    completed = run_init()
+    completed = git_project.run("init")
 
     assert completed.returncode == 0, completed.stderr
     comment = "# Run rulepack config to see the resolved settings."
@@ -92,14 +87,14 @@ def test_init_uses_platform_line_endings_when_creating_config(
 
 
 def test_init_leaves_layout_as_it_is_when_config_exists(
-    run_init: RunCommand, git_repository: Path
+    git_project: CliProject,
 ) -> None:
-    (git_repository / ".rulepack.toml").write_text("packs = []\n")
+    git_project.write_text(".rulepack.toml", "packs = []\n")
 
-    completed = run_init("--local-checks")
+    completed = git_project.run("init", "--local-checks")
 
-    assert (git_repository / ".rulepack.toml").read_text() == "packs = []\n"
-    assert not (git_repository / "lint").exists()
+    assert git_project.read_text(".rulepack.toml") == "packs = []\n"
+    assert not (git_project.root / "lint").exists()
     assert completed.stderr.splitlines() == [
         "init: .rulepack.toml already exists",
         "init: nothing to write",
@@ -107,16 +102,14 @@ def test_init_leaves_layout_as_it_is_when_config_exists(
 
 
 def test_init_preserves_placeholder_when_rules_folder_already_exists(
-    run_init: RunCommand, git_repository: Path
+    git_project: CliProject,
 ) -> None:
-    placeholder = git_repository / "lint/rules/.gitkeep"
-    placeholder.parent.mkdir(parents=True)
-    placeholder.write_text("keep", encoding="utf-8")
-    before = read_tree(git_repository)
+    placeholder = git_project.write_text("lint/rules/.gitkeep", "keep")
+    before = read_tree(git_project.root)
     assert before == {"lint/rules/.gitkeep": "keep"}
 
-    completed = run_init("--local-checks")
+    completed = git_project.run("init", "--local-checks")
 
     assert completed.returncode == 0, completed.stderr
     assert placeholder.read_text(encoding="utf-8") == "keep"
-    assert (git_repository / ".rulepack.toml").is_file()
+    assert (git_project.root / ".rulepack.toml").is_file()

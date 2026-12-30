@@ -1,30 +1,24 @@
-from collections.abc import Callable
-from pathlib import Path
+from tests.helpers.integration import point_origin_head_at, run_git
 
-import pytest
-
-from tests.e2e.helpers import RunCommand
-from tests.helpers.integration import point_origin_head_at
-
-from .helpers import QUIET
+from .helpers import QUIET, HookProject
 
 
-@pytest.mark.usefixtures("_commit_warning_on_origin_develop")
 def test_stop_reports_an_uncommitted_edit_when_it_restores_the_base_branch(
-    *,
-    lint_sandbox: Path,
-    violating_target: Path,
-    run_hook: RunCommand,
-    commit: Callable[..., None],
+    hook_project: HookProject,
 ) -> None:
-    point_origin_head_at(lint_sandbox, "develop")
-    warning_source = violating_target.read_text(encoding="utf-8")
-    violating_target.write_text("value = 1\n", encoding="utf-8")
-    commit(lint_sandbox, "fix warning on feature")
-    before = run_hook(repository=lint_sandbox, event="stop", session_id="one")
-    violating_target.write_text(warning_source, encoding="utf-8")
+    run_git(hook_project.root, "checkout", "--quiet", "-b", "develop")
+    hook_project.write_text("target.py", "print(1)\n")
+    hook_project.commit()
+    run_git(hook_project.root, "update-ref", "refs/remotes/origin/develop", "HEAD")
+    run_git(hook_project.root, "checkout", "--quiet", "-b", "feature")
+    point_origin_head_at(hook_project.root, "develop")
+    warning_source = hook_project.read_text("target.py")
+    hook_project.write_text("target.py", "value = 1\n")
+    hook_project.commit("fix warning on feature")
+    before = hook_project.hook(event="stop", session_id="one")
+    hook_project.write_text("target.py", warning_source)
 
-    result = run_hook(repository=lint_sandbox, event="stop", session_id="one")
+    result = hook_project.hook(event="stop", session_id="one")
 
     assert (before.returncode, before.stdout, before.stderr) == QUIET
     assert result.returncode == 2

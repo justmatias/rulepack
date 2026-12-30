@@ -34,11 +34,6 @@ def locked_project(locked_consumer: Path, run_rulepack: RunCommand) -> PackProje
 
 
 @pytest.fixture
-def path_project(path_consumer: Path, run_rulepack: RunCommand) -> CliProject:
-    return CliProject(root=path_consumer, run_rulepack=run_rulepack)
-
-
-@pytest.fixture
 def drifted_config_commit(
     consumer_project: PackProject, pack_source: PackSource
 ) -> str:

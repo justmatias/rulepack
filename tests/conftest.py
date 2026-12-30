@@ -415,11 +415,6 @@ def unbuildable_pack(request: pytest.FixtureRequest) -> UnbuildablePack:
 
 
 @pytest.fixture
-def lock_file(consumer: Path) -> Path:
-    return consumer / "rulepack.lock"
-
-
-@pytest.fixture
 def git_trace(tmp_path: Path) -> Path:
     return tmp_path / "git.trace"
 

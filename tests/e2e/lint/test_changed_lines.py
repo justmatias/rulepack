@@ -1,8 +1,6 @@
-from pathlib import Path
-
 import pytest
 
-from tests.e2e.helpers import RunCommand, RunScan
+from tests.e2e.helpers import CliProject
 
 from .helpers import list_locations
 
@@ -14,11 +12,11 @@ PRINT_WARNING = (
 
 @pytest.mark.usefixtures("_change_across_the_branch")
 def test_changed_lines_reports_every_kind_of_change_when_the_branch_has_them(
-    run_lint: RunScan,
+    lint_project: CliProject,
 ) -> None:
-    _, full = run_lint("--changed")
+    _, full = lint_project.lint("--changed")
 
-    exit_code, report = run_lint(*CHANGED_LINES)
+    exit_code, report = lint_project.lint(*CHANGED_LINES)
 
     new_findings = [("added.py", 1), ("legacy.py", 5), ("legacy.py", 6)]
     assert list_locations(full) == sorted([*new_findings, ("legacy.py", 2)])
@@ -28,9 +26,9 @@ def test_changed_lines_reports_every_kind_of_change_when_the_branch_has_them(
 
 @pytest.mark.usefixtures("_change_across_the_branch")
 def test_changed_lines_prints_one_sorted_line_per_finding_when_output_is_text(
-    run_rulepack: RunCommand, lint_sandbox: Path
+    lint_project: CliProject,
 ) -> None:
-    completed = run_rulepack("lint", *CHANGED_LINES, working_directory=lint_sandbox)
+    completed = lint_project.run("lint", *CHANGED_LINES)
 
     assert completed.returncode == 1
     assert completed.stdout == (
@@ -42,9 +40,9 @@ def test_changed_lines_prints_one_sorted_line_per_finding_when_output_is_text(
 
 @pytest.mark.usefixtures("_change_across_the_branch", "_write_broken_rule")
 def test_changed_lines_stays_failed_when_the_engine_cannot_scan(
-    run_rulepack: RunCommand, lint_sandbox: Path
+    lint_project: CliProject,
 ) -> None:
-    completed = run_rulepack("lint", *CHANGED_LINES, working_directory=lint_sandbox)
+    completed = lint_project.run("lint", *CHANGED_LINES)
 
     assert completed.returncode == 1
     assert "broken.yml" in completed.stderr
@@ -52,9 +50,9 @@ def test_changed_lines_stays_failed_when_the_engine_cannot_scan(
 
 
 def test_lint_fails_when_changed_lines_is_given_without_changed(
-    run_rulepack: RunCommand, lint_sandbox: Path
+    lint_project: CliProject,
 ) -> None:
-    completed = run_rulepack("lint", "--changed-lines", working_directory=lint_sandbox)
+    completed = lint_project.run("lint", "--changed-lines")
 
     assert completed.returncode == 2
     assert "--changed-lines needs --changed" in completed.stderr

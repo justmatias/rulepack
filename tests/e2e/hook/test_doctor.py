@@ -1,22 +1,20 @@
-import subprocess
+import json
 import sys
-from collections.abc import Callable
-from pathlib import Path
 
 import pytest
 
+from tests.e2e.helpers import CliProject
 from tests.helpers.integration import run_command
-
-type RunDoctor = Callable[[], subprocess.CompletedProcess[str]]
+from tests.helpers.pure import make_claude_hooks
 
 
 @pytest.mark.usefixtures(
     "_install_fake_rulepack", "_write_empty_config", "_write_claude_hooks"
 )
 def test_doctor_exits_zero_and_prints_each_check_when_setup_matches_docs(
-    run_doctor: RunDoctor,
+    git_project: CliProject,
 ) -> None:
-    result = run_doctor()
+    result = git_project.run("hook", "doctor")
 
     assert result.returncode == 0, result.stdout
     assert "PASS  Claude Code .claude/settings.json Stop:" in result.stdout
@@ -24,13 +22,15 @@ def test_doctor_exits_zero_and_prints_each_check_when_setup_matches_docs(
     assert result.stdout.endswith("0 failed, 2 to check by hand.\n")
 
 
-@pytest.mark.usefixtures(
-    "_install_fake_rulepack", "_write_empty_config", "_write_narrow_matcher_hook"
-)
+@pytest.mark.usefixtures("_install_fake_rulepack", "_write_empty_config")
 def test_doctor_exits_one_and_prints_the_fix_when_a_hook_is_broken(
-    run_doctor: RunDoctor,
+    git_project: CliProject,
 ) -> None:
-    result = run_doctor()
+    git_project.write_text(
+        ".claude/settings.json", json.dumps(make_claude_hooks(matcher="Write"))
+    )
+
+    result = git_project.run("hook", "doctor")
 
     assert result.returncode == 1
     assert (
@@ -39,15 +39,18 @@ def test_doctor_exits_one_and_prints_the_fix_when_a_hook_is_broken(
     )
 
 
-@pytest.mark.usefixtures(
-    "_set_cp1252_terminal_encoding", "_write_empty_config", "_write_non_ascii_hook"
-)
+@pytest.mark.usefixtures("_set_cp1252_terminal_encoding", "_write_empty_config")
 def test_doctor_escapes_a_hook_command_when_stdout_cannot_encode_it(
-    git_repository: Path,
+    git_project: CliProject,
 ) -> None:
     """Uses a process to cover the real `PYTHONIOENCODING` handling."""
+    git_project.write_text(
+        ".claude/settings.json",
+        json.dumps(make_claude_hooks(post_edit="rulepack hook post-edit 日本")),
+    )
+
     completed = run_command(
-        [sys.executable, "-m", "rulepack", "hook", "doctor"], git_repository
+        [sys.executable, "-m", "rulepack", "hook", "doctor"], git_project.root
     )
 
     assert "Traceback" not in completed.stderr

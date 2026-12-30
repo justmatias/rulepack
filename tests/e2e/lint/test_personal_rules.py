@@ -1,10 +1,8 @@
-from pathlib import Path
-
 import pytest
 from pydantic import TypeAdapter
 
 from rulepack.adapters.cli import StepReport
-from tests.e2e.helpers import RunCommand, parse_findings
+from tests.e2e.helpers import CliProject, parse_findings
 
 
 @pytest.mark.usefixtures("_write_violating_target", "_write_personal_rule")
@@ -21,18 +19,11 @@ from tests.e2e.helpers import RunCommand, parse_findings
 )
 def test_lint_scans_personal_rules_only_when_the_flag_is_passed(
     *,
-    lint_sandbox: Path,
-    run_rulepack: RunCommand,
+    lint_project: CliProject,
     extra_arguments: list[str],
     expected_rules: set[str],
 ) -> None:
-    result = run_rulepack(
-        "lint",
-        *extra_arguments,
-        "--json",
-        "target.py",
-        working_directory=lint_sandbox,
-    )
+    result = lint_project.run("lint", *extra_arguments, "--json", "target.py")
 
     assert result.returncode == 1
     report = TypeAdapter(dict[str, StepReport]).validate_json(result.stdout)

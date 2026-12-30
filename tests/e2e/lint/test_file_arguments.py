@@ -1,23 +1,22 @@
 import json
 import shutil
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from tests.e2e.helpers import RunCommand, RunScan, parse_findings
+from tests.e2e.helpers import CliProject, RunCommand, parse_findings
 
 from .helpers import write_target_files
 
 
 def test_scan_reports_every_file_when_pre_commit_appends_staged_paths(
-    *, run_lint: RunScan, lint_sandbox: Path
+    lint_project: CliProject,
 ) -> None:
     paths = write_target_files(
-        lint_sandbox, "first one.py", "sub/second one.py", "-third.py"
+        lint_project.root, "first one.py", "sub/second one.py", "-third.py"
     )
 
-    exit_code, report = run_lint("--", *paths)
+    exit_code, report = lint_project.lint("--", *paths)
 
     assert exit_code == 1
     assert {
@@ -26,14 +25,14 @@ def test_scan_reports_every_file_when_pre_commit_appends_staged_paths(
 
 
 def test_scan_applies_an_option_when_it_follows_the_appended_paths(
-    *, lint_sandbox: Path, run_rulepack: RunCommand
+    lint_project: CliProject,
 ) -> None:
-    paths = write_target_files(lint_sandbox, "a.py", "b.py")
+    paths = write_target_files(lint_project.root, "a.py", "b.py")
 
-    completed = run_rulepack("lint", *paths, "--json", working_directory=lint_sandbox)
+    exit_code, payload = lint_project.run_json("lint", *paths, "--json")
 
-    assert completed.returncode == 1, completed.stderr
-    findings = json.loads(completed.stdout)["scan"]["findings"]
+    assert exit_code == 1
+    findings = payload["scan"]["findings"]
     assert {Path(finding["file"]).as_posix() for finding in findings} == {
         Path(path).as_posix() for path in paths
     }
@@ -48,21 +47,21 @@ def test_scan_rejects_paths_when_changed_is_set(run_rulepack: RunCommand) -> Non
 
 
 def test_files_skips_scan_when_extension_is_not_scanned(
-    run_lint: RunScan, lint_sandbox: Path
+    lint_project: CliProject,
 ) -> None:
-    (lint_sandbox / "notes.md").write_text("# Notes\n", encoding="utf-8")
+    lint_project.write_text("notes.md", "# Notes\n")
 
-    _, report = run_lint("notes.md")
+    _, report = lint_project.lint("notes.md")
 
     assert report["scan"]["skipped"] == "no files to scan"
 
 
 def test_files_skips_the_text_scan_when_no_rule_applies_to_them(
-    run_rulepack: RunCommand, lint_sandbox: Path
+    lint_project: CliProject,
 ) -> None:
-    (lint_sandbox / "notes.md").write_text("# Notes\n", encoding="utf-8")
+    lint_project.write_text("notes.md", "# Notes\n")
 
-    completed = run_rulepack("lint", "notes.md", working_directory=lint_sandbox)
+    completed = lint_project.run("lint", "notes.md")
 
     assert completed.returncode == 0
     assert "scan skipped (no files to scan)" in completed.stderr
@@ -70,21 +69,24 @@ def test_files_skips_the_text_scan_when_no_rule_applies_to_them(
 
 
 def test_files_skips_scan_when_file_is_in_an_excluded_directory(
-    *, run_lint: RunScan, sample_error_file: Path, sample_repository: Path
+    *,
+    lint_project: CliProject,
+    sample_error_file: Path,
+    sample_repository: Path,
 ) -> None:
     relative = sample_error_file.relative_to(sample_repository).as_posix()
 
-    _, report = run_lint(relative)
+    _, report = lint_project.lint(relative)
 
     assert report["scan"]["skipped"] == "no files to scan"
 
 
 def test_files_scans_a_file_when_it_is_outside_the_repo(
-    *, run_lint: RunScan, tmp_path: Path, sample_error_file: Path
+    *, lint_project: CliProject, tmp_path: Path, sample_error_file: Path
 ) -> None:
     shutil.copy(sample_error_file, tmp_path / "outside.py")
 
-    exit_code, report = run_lint("../outside.py")
+    exit_code, report = lint_project.lint("../outside.py")
 
     assert exit_code == 1
     assert [finding["rule"] for finding in report["scan"]["findings"]] == [
@@ -95,19 +97,19 @@ def test_files_scans_a_file_when_it_is_outside_the_repo(
 @pytest.mark.usefixtures("_write_exclusion_repository")
 def test_explicit_scan_hides_the_same_files_as_a_full_scan_when_a_pattern_excludes(
     *,
-    git_repository: Path,
-    write_config: Callable[..., Path],
-    scan: RunScan,
+    git_project: CliProject,
     exclusion_files: list[str],
     exclusion_case: tuple[str, set[str]],
 ) -> None:
     pattern, hidden = exclusion_case
-    write_config(f"scan.exclude = [{json.dumps(pattern)}]\n")
+    git_project.write_text(
+        ".rulepack.toml", f"scan.exclude = [{json.dumps(pattern)}]\n"
+    )
 
     reported = [
         {
             Path(finding.file).as_posix()
-            for finding in parse_findings(scan(git_repository, *arguments)[1]["scan"])
+            for finding in parse_findings(git_project.lint(*arguments)[1]["scan"])
         }
         for arguments in ((), tuple(exclusion_files))
     ]

@@ -5,35 +5,20 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 from unittest.mock import Mock
 
 import pytest
 
 from rulepack.adapters.cli import main
-from tests.helpers.integration import run_git, write_broken_rule, write_user_rule
+from tests.helpers.integration import write_broken_rule, write_user_rule
 from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
 
-from .helpers import RunCommand, RunScan
+from .helpers import CliProject, RunCommand
 
 
 @pytest.fixture
 def repository_root() -> Path:
     return Path(__file__).resolve().parents[2]
-
-
-@pytest.fixture
-def lock_text(locked_consumer: Path) -> str:
-    return (locked_consumer / "rulepack.lock").read_text(encoding="utf-8")
-
-
-@pytest.fixture
-def append_config(locked_consumer: Path) -> Callable[[str], None]:
-    def append(text: str) -> None:
-        config = locked_consumer / ".rulepack.toml"
-        config.write_text(config.read_text(encoding="utf-8") + text, encoding="utf-8")
-
-    return append
 
 
 @pytest.fixture
@@ -83,72 +68,33 @@ def run_rulepack(
 
 
 @pytest.fixture
-def scan(run_rulepack: RunCommand) -> RunScan:
-    def run(repository: Path, *arguments: str) -> tuple[int, dict[str, Any]]:
-        completed = run_rulepack(
-            "lint", "--json", *arguments, working_directory=repository
-        )
-        return completed.returncode, json.loads(completed.stdout)
-
-    return run
+def git_project(git_repository: Path, run_rulepack: RunCommand) -> CliProject:
+    return CliProject(root=git_repository, run_rulepack=run_rulepack)
 
 
 @pytest.fixture
-def scan_paths() -> list[str]:
-    return [
-        "adjacent.py",
-        "./-bad.py",
-        "bad1.py",
-        "bad[1].py",
-        "cases{a,b}/bad.py",
-        "sub/cases{a,b}/bad.py",
-        "generated.py",
-        "root.py",
-        "src/bad.py",
-        "src/sub/bad.py",
-        "sub/cache/bad.py",
-        "sub/generated.py",
-        "sub/root.py",
-        "sub/vendor/bad.py",
-    ]
+def lint_project(lint_sandbox: Path, run_rulepack: RunCommand) -> CliProject:
+    return CliProject(root=lint_sandbox, run_rulepack=run_rulepack)
 
 
 @pytest.fixture
-def _stage_scan_files(lint_sandbox: Path, scan_paths: list[str]) -> None:
-    config = lint_sandbox / ".rulepack.toml"
-    config.write_text(
-        r"""scan.exclude = [
-    "src/*.py", "**/generated.py", "/root.py", "vendor", "cache/",
-    "/invalid/**", "/-bad.py", "/bad[[]1[]].py", '/cases\{a,b\}/',
-]
-""",
-        encoding="utf-8",
-    )
-    for name in scan_paths:
-        path = lint_sandbox / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("print(1)\n", encoding="utf-8")
-    run_git(lint_sandbox, "add", "--", *scan_paths)
+def path_project(path_consumer: Path, run_rulepack: RunCommand) -> CliProject:
+    return CliProject(root=path_consumer, run_rulepack=run_rulepack)
 
 
 @pytest.fixture
-def scan_mode_argument_sets(scan_paths: list[str]) -> list[tuple[str, ...]]:
-    return [
-        (),
-        tuple(scan_paths),
-        ("--changed", "--base-ref", "HEAD"),
-    ]
+def tmp_project(tmp_path: Path, run_rulepack: RunCommand) -> CliProject:
+    return CliProject(root=tmp_path, run_rulepack=run_rulepack)
 
 
 @pytest.fixture
-def scan_finding_paths() -> set[str]:
-    return {
-        "src/sub/bad.py",
-        "sub/root.py",
-        "adjacent.py",
-        "bad1.py",
-        "sub/cases{a,b}/bad.py",
-    }
+def consumer_project(consumer: Path, run_rulepack: RunCommand) -> CliProject:
+    return CliProject(root=consumer, run_rulepack=run_rulepack)
+
+
+@pytest.fixture
+def locked_project(locked_consumer: Path, run_rulepack: RunCommand) -> CliProject:
+    return CliProject(root=locked_consumer, run_rulepack=run_rulepack)
 
 
 @pytest.fixture
@@ -159,17 +105,6 @@ def _write_broken_rule(lint_sandbox: Path) -> None:
 @pytest.fixture
 def sample_error_file(sample_repository: Path) -> Path:
     return sample_repository / "invalid" / "sample_error.py"
-
-
-@pytest.fixture
-def _commit_warning_on_origin_develop(
-    lint_sandbox: Path, commit: Callable[..., None]
-) -> None:
-    run_git(lint_sandbox, "checkout", "--quiet", "-b", "develop")
-    (lint_sandbox / "target.py").write_text("print(1)\n", encoding="utf-8")
-    commit(lint_sandbox)
-    run_git(lint_sandbox, "update-ref", "refs/remotes/origin/develop", "HEAD")
-    run_git(lint_sandbox, "checkout", "--quiet", "-b", "feature")
 
 
 @pytest.fixture
@@ -195,11 +130,6 @@ def _raise_key_error_from_config(monkeypatch: pytest.MonkeyPatch) -> None:
         "rulepack.adapters.storage.FilesystemProjectStore.resolve_config",
         Mock(side_effect=KeyError("unexpected-bug")),
     )
-
-
-@pytest.fixture
-def _set_cp1252_terminal_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
 
 
 @pytest.fixture
@@ -236,18 +166,6 @@ def _append_new_violation(
 
 
 @pytest.fixture
-def _commit_on_earlier_branch(lint_sandbox: Path, commit: Callable[..., None]) -> None:
-    run_git(lint_sandbox, "checkout", "-b", "feature/earlier-work")
-    (lint_sandbox / "earlier.py").write_text("print('old')\n", encoding="utf-8")
-    commit(lint_sandbox, "earlier branch commit")
-
-
-@pytest.fixture
-def _write_uncommitted_print(lint_sandbox: Path) -> None:
-    (lint_sandbox / "current.py").write_text("print('new')\n", encoding="utf-8")
-
-
-@pytest.fixture
 def _invert_source_examples(source_work: Path) -> None:
     (source_work / "lint" / "rule-tests" / "sample-error-test.yml").write_text(
         INVERTED_SAMPLE_ERROR_TEST, encoding="utf-8"
@@ -264,8 +182,10 @@ def shared_id_repository(request: pytest.FixtureRequest) -> Path:
 
 
 @pytest.fixture
-def _write_uncommitted_file(shared_id_repository: Path) -> None:
-    (shared_id_repository / "edited.py").write_text("print(1)\n", encoding="utf-8")
+def shared_id_project(
+    shared_id_repository: Path, run_rulepack: RunCommand
+) -> CliProject:
+    return CliProject(root=shared_id_repository, run_rulepack=run_rulepack)
 
 
 @pytest.fixture

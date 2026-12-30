@@ -1,10 +1,12 @@
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from functools import partial
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from rulepack.core.models.lint import Finding
+from tests.e2e.helpers import CliProject, RunCommand
 
 QUIET = (0, "", "")
 
@@ -26,6 +28,47 @@ CURSOR_STOP: dict[str, object] = {
 }
 
 type ReadReport = Callable[[subprocess.CompletedProcess[str]], str]
+
+
+@dataclass(frozen=True)
+class HookProject(CliProject):
+    invoke_hook: RunCommand
+    invoke_hook_process: RunCommand
+
+    def hook(
+        self,
+        *,
+        event: str,
+        min_severity: str | None = None,
+        payload: Mapping[str, object] | None = None,
+        **fields: object,
+    ) -> subprocess.CompletedProcess[str]:
+        return self.invoke_hook(
+            repository=self.root,
+            event=event,
+            min_severity=min_severity,
+            **(payload or {}),
+            **fields,
+        )
+
+    def hook_process(
+        self,
+        event: str,
+        *,
+        min_severity: str | None = None,
+        **payload: object,
+    ) -> subprocess.CompletedProcess[str]:
+        return self.invoke_hook_process(
+            repository=self.root,
+            event=event,
+            min_severity=min_severity,
+            **payload,
+        )
+
+    def post_edit(
+        self, file_path: str = "target.py"
+    ) -> subprocess.CompletedProcess[str]:
+        return self.hook(event="post-edit", tool_input={"file_path": file_path})
 
 
 def build_hook_arguments(*, event: str, min_severity: str | None) -> list[str]:
