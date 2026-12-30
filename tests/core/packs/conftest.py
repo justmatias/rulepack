@@ -4,27 +4,21 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.storage.fake import FakeProjectStore, FakeSourceCatalogStore
+from rulepack.adapters.storage.fake import FakeProjectStore
 from rulepack.adapters.vcs.fake import FakeSourceVcs
 from rulepack.core.models.config import (
     GitSource,
     PackOverrides,
-    PackReference,
-    PathSource,
-    ProjectConfig,
+    PackSource,
     ResolvedConfig,
 )
 from rulepack.core.models.packs import (
     Lock,
     LockEntry,
-    Manifest,
-    ManifestPack,
     SourceCatalog,
-    SourceChecks,
     SourceRefs,
 )
 from rulepack.core.ports import PackDeps
-from tests.helpers.pure import build_rule_document
 
 from .helpers import COMMITS, WriteTeamConfig
 
@@ -35,51 +29,34 @@ TEAM_URL = "https://example.invalid/team.git"
 def build_path_pack_deps(
     *,
     project_root: Path,
-    fake_projects: FakeProjectStore,
-    fake_sources: FakeSourceVcs,
+    make_source_catalog: Callable[..., SourceCatalog],
+    pack_deps_for: Callable[[SourceCatalog], PackDeps],
 ) -> Callable[..., PackDeps]:
     def build(
         *,
         packs: dict[str, list[str]],
         checks: tuple[str, ...] = ("sample-error", "sample-warning"),
     ) -> PackDeps:
-        catalog = SourceCatalog(
-            root=project_root / "source",
-            manifest=Manifest(
-                packs={name: ManifestPack(checks=ids) for name, ids in packs.items()}
-            ),
-            discovered=SourceChecks(
-                checks={check_id: build_rule_document(check_id) for check_id in checks},
-                test_directories=(),
-            ),
+        catalog = make_source_catalog(
+            root=project_root / "source", packs=packs, checks=checks
         )
-        return PackDeps(
-            projects=fake_projects,
-            sources=fake_sources,
-            catalogs=FakeSourceCatalogStore(catalog),
-        )
+        return pack_deps_for(catalog)
 
     return build
 
 
 @pytest.fixture
 def build_path_config(
-    *,
-    project_root: Path,
-    make_config: Callable[..., ResolvedConfig],
+    *, make_team_config: Callable[..., ResolvedConfig]
 ) -> Callable[..., ResolvedConfig]:
     def build(
         *,
         packs: list[str] | None = None,
         pack_overrides: PackOverrides | None = None,
     ) -> ResolvedConfig:
-        selected = ["team/python-core"] if packs is None else packs
-        return make_config(
-            values=ProjectConfig(
-                packs=[PackReference.parse(ref) for ref in selected],
-                sources={"team": PathSource(path=project_root / "source")},
-                pack_overrides=pack_overrides or PackOverrides(),
-            )
+        return make_team_config(
+            packs=["team/python-core"] if packs is None else packs,
+            pack_overrides=pack_overrides,
         )
 
     return build
@@ -90,23 +67,19 @@ def write_team_config(
     *,
     project_root: Path,
     fake_projects: FakeProjectStore,
-    make_config: Callable[..., ResolvedConfig],
+    make_team_config: Callable[..., ResolvedConfig],
 ) -> WriteTeamConfig:
     def write(
         *,
         ref: str,
-        extra_sources: dict[str, GitSource] | None = None,
+        extra_sources: dict[str, PackSource] | None = None,
         pack_overrides: PackOverrides | None = None,
     ) -> ResolvedConfig:
-        config = make_config(
-            values=ProjectConfig(
-                packs=[PackReference.parse("team/core")],
-                sources={
-                    "team": GitSource(git=TEAM_URL, ref=ref),
-                    **(extra_sources or {}),
-                },
-                pack_overrides=pack_overrides or PackOverrides(),
-            )
+        config = make_team_config(
+            packs=["team/core"],
+            source=GitSource(git=TEAM_URL, ref=ref),
+            extra_sources=extra_sources,
+            pack_overrides=pack_overrides,
         )
         fake_projects.configs[project_root] = config
         return config

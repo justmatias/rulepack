@@ -1,21 +1,16 @@
 from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from rulepack.adapters.engine.fake import FakeLoadedSourceChecks, FakeRuleEngine
-from rulepack.adapters.storage.fake import FakeSourceCatalogStore
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import StepFailedError, StepPassed, StepSkipped
-from rulepack.core.models.packs import (
-    Manifest,
-    ManifestPack,
-    SourceCatalog,
-    SourceChecks,
-)
+from rulepack.core.models.packs import SourceCatalog
 from rulepack.core.models.rules import RuleTestDocument
+from rulepack.core.ports import PackDeps
 from rulepack.core.verify import check_source_packs, run_local_rule_tests
-from tests.helpers.pure import build_rule_document
 
 
 @pytest.mark.parametrize(
@@ -31,76 +26,100 @@ def test_run_local_rule_tests_returns_the_engine_result_when_invoked(
     *,
     make_config: Callable[..., ResolvedConfig],
     fake_engine: FakeRuleEngine,
+    monkeypatch: pytest.MonkeyPatch,
     outcome: StepPassed | StepSkipped | StepFailedError,
 ) -> None:
+    config = make_config()
     engine = replace(fake_engine, local_rule_test_result=outcome)
+    calls: list[tuple[Path, Path]] = []
+    run_rule_tests = FakeRuleEngine.run_local_rule_tests
 
-    result = run_local_rule_tests(config=make_config(), engine=engine)
+    def record(
+        self: FakeRuleEngine, *, root: Path, checks_dir: Path
+    ) -> StepPassed | StepSkipped | StepFailedError:
+        calls.append((root, checks_dir))
+        return run_rule_tests(self, root=root, checks_dir=checks_dir)
+
+    monkeypatch.setattr(FakeRuleEngine, "run_local_rule_tests", record)
+
+    result = run_local_rule_tests(config=config, engine=engine)
 
     assert result == outcome
+    assert calls == [(config.root, config.checks_dir)]
 
 
 @pytest.mark.parametrize(
-    ("manifest", "checks", "rule_tests", "rule_test_result"),
+    ("packs", "private", "checks", "rule_tests"),
     [
         pytest.param(
-            Manifest(packs={"python-core": ManifestPack(checks=["sample-error"])}),
+            {"python-core": ["sample-error"]},
+            (),
             ("sample-error",),
             [RuleTestDocument(id="sample-error", valid=["good"], invalid=["bad"])],
-            StepPassed(),
             id="all-listed",
         ),
         pytest.param(
-            Manifest(
-                packs={"python-core": ManifestPack(checks=["sample-error"])},
-                private=["sample-warning"],
-            ),
+            {"python-core": ["sample-error"]},
+            ("sample-warning",),
             ("sample-error", "sample-warning"),
             [
                 RuleTestDocument(id="sample-warning", valid=["good"]),
                 RuleTestDocument(id="sample-error", valid=["good"]),
                 RuleTestDocument(id="sample-error", invalid=["bad"]),
             ],
-            StepPassed(),
             id="split-examples-and-private-without-tests",
-        ),
-        pytest.param(
-            Manifest(packs={"empty": ManifestPack(checks=[])}),
-            (),
-            [],
-            StepSkipped(reason="no rule tests"),
-            id="empty-packs-and-no-tests",
         ),
     ],
 )
 # pylint: disable-next=too-many-arguments  # parametrized cases plus fixtures
 def test_source_checks_pass_when_the_source_is_valid(
     *,
-    empty_catalog: SourceCatalog,
+    project_root: Path,
+    make_source_catalog: Callable[..., SourceCatalog],
+    pack_deps_for: Callable[[SourceCatalog], PackDeps],
     fake_engine: FakeRuleEngine,
     fake_source: FakeLoadedSourceChecks,
-    manifest: Manifest,
+    packs: dict[str, list[str]],
+    private: tuple[str, ...],
     checks: tuple[str, ...],
     rule_tests: list[RuleTestDocument],
-    rule_test_result: StepPassed | StepSkipped,
 ) -> None:
-    discovered = SourceChecks(
-        checks={check_id: build_rule_document(check_id) for check_id in checks},
-        test_directories=(),
-    )
-    catalog = empty_catalog.model_copy(
-        update={"manifest": manifest, "discovered": discovered}
+    catalog = make_source_catalog(
+        root=project_root, packs=packs, checks=checks, private=private
     )
     source = replace(
         fake_source,
-        discovered=discovered,
+        discovered=catalog.discovered,
         rule_tests=rule_tests,
-        rule_test_result=rule_test_result,
     )
 
     result = check_source_packs(
         root=catalog.root,
-        catalogs=FakeSourceCatalogStore(catalog),
+        catalogs=pack_deps_for(catalog).catalogs,
+        engine=replace(fake_engine, source=source),
+    )
+
+    assert result == StepPassed()
+
+
+def test_source_checks_pass_when_rule_tests_are_skipped(
+    *,
+    project_root: Path,
+    make_source_catalog: Callable[..., SourceCatalog],
+    pack_deps_for: Callable[[SourceCatalog], PackDeps],
+    fake_engine: FakeRuleEngine,
+    fake_source: FakeLoadedSourceChecks,
+) -> None:
+    catalog = make_source_catalog(root=project_root, packs={"empty": []})
+    source = replace(
+        fake_source,
+        discovered=catalog.discovered,
+        rule_test_result=StepSkipped(reason="no rule tests"),
+    )
+
+    result = check_source_packs(
+        root=catalog.root,
+        catalogs=pack_deps_for(catalog).catalogs,
         engine=replace(fake_engine, source=source),
     )
 
@@ -122,9 +141,11 @@ def test_source_checks_pass_when_the_source_is_valid(
         ),
     ],
 )
+# pylint: disable-next=too-many-arguments  # parametrized cases plus fixtures
 def test_source_checks_name_the_side_when_one_side_is_missing(
     *,
     listed_catalog: SourceCatalog,
+    pack_deps_for: Callable[[SourceCatalog], PackDeps],
     fake_engine: FakeRuleEngine,
     fake_source: FakeLoadedSourceChecks,
     rule_tests: list[RuleTestDocument],
@@ -138,7 +159,7 @@ def test_source_checks_name_the_side_when_one_side_is_missing(
 
     result = check_source_packs(
         root=listed_catalog.root,
-        catalogs=FakeSourceCatalogStore(listed_catalog),
+        catalogs=pack_deps_for(listed_catalog).catalogs,
         engine=replace(fake_engine, source=source),
     )
 
@@ -151,32 +172,20 @@ def test_source_checks_name_the_side_when_one_side_is_missing(
 
 def test_source_checks_name_both_sides_when_a_check_has_no_tests(
     *,
-    empty_catalog: SourceCatalog,
+    project_root: Path,
+    make_source_catalog: Callable[..., SourceCatalog],
+    pack_deps_for: Callable[[SourceCatalog], PackDeps],
     fake_engine: FakeRuleEngine,
     fake_source: FakeLoadedSourceChecks,
 ) -> None:
-    discovered = SourceChecks(
-        checks={
-            "sample-error": build_rule_document("sample-error"),
-            "sample-warning": build_rule_document("sample-warning"),
-        },
-        test_directories=(),
-    )
-    catalog = empty_catalog.model_copy(
-        update={
-            "manifest": Manifest(
-                packs={
-                    "python-core": ManifestPack(
-                        checks=["sample-error", "sample-warning"]
-                    )
-                }
-            ),
-            "discovered": discovered,
-        }
+    catalog = make_source_catalog(
+        root=project_root,
+        packs={"python-core": ["sample-error", "sample-warning"]},
+        checks=("sample-error", "sample-warning"),
     )
     source = replace(
         fake_source,
-        discovered=discovered,
+        discovered=catalog.discovered,
         rule_tests=[
             RuleTestDocument(id="sample-error", valid=["good"], invalid=["bad"])
         ],
@@ -184,7 +193,7 @@ def test_source_checks_name_both_sides_when_a_check_has_no_tests(
 
     result = check_source_packs(
         root=catalog.root,
-        catalogs=FakeSourceCatalogStore(catalog),
+        catalogs=pack_deps_for(catalog).catalogs,
         engine=replace(fake_engine, source=source),
     )
 
@@ -197,29 +206,24 @@ def test_source_checks_name_both_sides_when_a_check_has_no_tests(
 
 
 @pytest.mark.parametrize(
-    ("manifest", "checks", "rule_test_result", "expected_fault"),
+    ("packs", "checks", "rule_test_result", "expected_fault"),
     [
         pytest.param(
-            Manifest(
-                packs={
-                    "python-core": ManifestPack(checks=["sample-error"]),
-                    "core": ManifestPack(checks=["typo-check"]),
-                }
-            ),
+            {"python-core": ["sample-error"], "core": ["typo-check"]},
             ("sample-error",),
             StepPassed(),
             "pack 'workspace/core' is missing check 'typo-check'",
             id="missing-check",
         ),
         pytest.param(
-            Manifest(packs={"python-core": ManifestPack(checks=["sample-error"])}),
+            {"python-core": ["sample-error"]},
             ("sample-error", "sample-warning"),
             StepPassed(),
             "check 'sample-warning' is in no pack; list it in a pack or in `private`",
             id="unlisted-check",
         ),
         pytest.param(
-            Manifest(packs={"python-core": ManifestPack(checks=["sample-error"])}),
+            {"python-core": ["sample-error"]},
             ("sample-error",),
             StepFailedError(messages=["sample-error failed"]),
             "sample-error failed",
@@ -230,24 +234,20 @@ def test_source_checks_name_both_sides_when_a_check_has_no_tests(
 # pylint: disable-next=too-many-arguments  # parametrized cases plus fixtures
 def test_source_checks_name_the_fault_when_the_source_is_broken(
     *,
-    empty_catalog: SourceCatalog,
+    project_root: Path,
+    make_source_catalog: Callable[..., SourceCatalog],
+    pack_deps_for: Callable[[SourceCatalog], PackDeps],
     fake_engine: FakeRuleEngine,
     fake_source: FakeLoadedSourceChecks,
-    manifest: Manifest,
+    packs: dict[str, list[str]],
     checks: tuple[str, ...],
     rule_test_result: StepPassed | StepFailedError,
     expected_fault: str,
 ) -> None:
-    discovered = SourceChecks(
-        checks={check_id: build_rule_document(check_id) for check_id in checks},
-        test_directories=(),
-    )
-    catalog = empty_catalog.model_copy(
-        update={"manifest": manifest, "discovered": discovered}
-    )
+    catalog = make_source_catalog(root=project_root, packs=packs, checks=checks)
     source = replace(
         fake_source,
-        discovered=discovered,
+        discovered=catalog.discovered,
         rule_tests=[
             RuleTestDocument(id="sample-error", valid=["good"], invalid=["bad"])
         ],
@@ -256,9 +256,8 @@ def test_source_checks_name_the_fault_when_the_source_is_broken(
 
     result = check_source_packs(
         root=catalog.root,
-        catalogs=FakeSourceCatalogStore(catalog),
+        catalogs=pack_deps_for(catalog).catalogs,
         engine=replace(fake_engine, source=source),
     )
 
-    assert isinstance(result, StepFailedError)
-    assert expected_fault in result.messages[0]
+    assert result == StepFailedError(messages=[expected_fault])

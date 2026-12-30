@@ -180,6 +180,11 @@ def test_upgrade_moves_only_the_named_source_when_given_a_name(
         extra_sources={"untouched": GitSource(git=TEAM_URL, ref="main")},
     )
     lock_team(team=("main", OLD), untouched=("main", OLD))
+    pins_before = fake_projects.read_lock(config.lock_file).sources
+    assert (pins_before["team"].commit, pins_before["untouched"].commit) == (
+        OLD,
+        OLD,
+    )
 
     SourceLocker(config=config, deps=upgrade_deps(set())).upgrade(
         names=["team"], dry_run=False

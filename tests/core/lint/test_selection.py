@@ -114,7 +114,7 @@ def test_changed_selection_fails_when_the_project_has_no_git(
         select_scan(config=config, vcs=fake_vcs, projects=projects, changed=True)
 
 
-def test_exclusion_strips_trailing_spaces_when_preceded_by_an_even_backslash_run() -> (
+def test_exclusion_parse_keeps_trailing_space_when_preceded_by_an_odd_backslash_run() -> (
     None
 ):
     even = ExclusionPattern.parse(r"vendor\\ ")
@@ -124,6 +124,14 @@ def test_exclusion_strips_trailing_spaces_when_preceded_by_an_even_backslash_run
     assert odd == ExclusionPattern(pattern=r"**/vendor\\\ ", directories_only=False)
     assert even is not None
     assert odd is not None
+
+
+def test_exclusion_hides_the_matching_path_when_pattern_ends_with_backslash_or_space() -> (
+    None
+):
+    even = ExclusionPattern(pattern=r"**/vendor\\", directories_only=False)
+    odd = ExclusionPattern(pattern=r"**/vendor\\\ ", directories_only=False)
+
     assert even.hides(PurePosixPath("vendor\\/a.py"))
     assert not even.hides(PurePosixPath("vendor\\ /a.py"))
     assert odd.hides(PurePosixPath("vendor\\ /a.py"))
