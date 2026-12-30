@@ -8,7 +8,10 @@ from tests.e2e.helpers import CliProject
 
 
 def test_install_writes_only_once_when_run_twice(
-    git_project: CliProject, claude_settings_path: Path
+    *,
+    git_project: CliProject,
+    claude_settings_path: Path,
+    cli_snapshot: SnapshotAssertion,
 ) -> None:
     assert not claude_settings_path.exists()
 
@@ -17,8 +20,8 @@ def test_install_writes_only_once_when_run_twice(
     second = git_project.run("hook", "install", "--harness", "claude")
 
     assert (first.returncode, second.returncode) == (0, 0)
-    assert "Added `rulepack hook post-edit`" in first.stdout
-    assert "Nothing to add to" in second.stdout
+    assert first.stdout == cli_snapshot(name="first")
+    assert second.stdout == cli_snapshot(name="second")
     assert claude_settings_path.read_bytes() == written
 
 

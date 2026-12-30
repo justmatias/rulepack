@@ -62,6 +62,21 @@ def test_config_prints_none_when_there_are_no_rules(
     assert completed.stdout == cli_snapshot
 
 
+def test_config_prints_active_and_inactive_rules_when_rules_are_requested(
+    path_project: CliProject, cli_snapshot: SnapshotAssertion
+) -> None:
+    path_project.write_rule(
+        "id: sample-error\nlanguage: Python\nseverity: warning\n"
+        "message: Local\nrule: {pattern: pass}\n",
+        "local.yml",
+    )
+
+    completed = path_project.run("config", "--rules")
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout == cli_snapshot
+
+
 @pytest.mark.usefixtures("_patch_tool_directories")
 def test_config_fails_when_ast_grep_is_not_installed(
     git_project: CliProject,
@@ -129,6 +144,12 @@ def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(
             "severity": "warning",
             "reason": None,
         }
+    ]
+    text = locked_project.run("config", "--rules")
+    assert text.returncode == 0, text.stderr
+    assert text.stdout.splitlines()[-2:] == [
+        "# Rules",
+        f"sample-error [team/python-core@{commit}]  warning",
     ]
     _, report = locked_project.lint()
     assert [finding["severity"] for finding in report["scan"]["findings"]] == [

@@ -110,3 +110,21 @@
   
   '''
 # ---
+# name: test_install_writes_only_once_when_run_twice[first]
+  '''
+  Added `rulepack hook post-edit`, `rulepack hook stop` to .claude/settings.json.
+  Still to do for Claude Code: Claude Code reads hooks when a session starts. After changing them, restart the session or review them with /hooks.
+  Check the setup with `rulepack hook doctor`.
+  
+  '''
+# ---
+# name: test_install_writes_only_once_when_run_twice[second]
+  '''
+  `rulepack hook post-edit` is already registered in .claude/settings.json under PostToolUse. Left as it is; check it with `rulepack hook doctor`.
+  `rulepack hook stop` is already registered in .claude/settings.json under Stop. Left as it is; check it with `rulepack hook doctor`.
+  Nothing to add to .claude/settings.json.
+  Still to do for Claude Code: Claude Code reads hooks when a session starts. After changing them, restart the session or review them with /hooks.
+  Check the setup with `rulepack hook doctor`.
+  
+  '''
+# ---

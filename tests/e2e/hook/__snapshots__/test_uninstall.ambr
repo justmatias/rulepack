@@ -1,4 +1,16 @@
 # serializer version: 1
+# name: test_uninstall_restores_the_file_when_run_after_install[first]
+  '''
+  Removed `rulepack hook post-edit`, `rulepack hook stop` from .claude/settings.json.
+  
+  '''
+# ---
+# name: test_uninstall_restores_the_file_when_run_after_install[second]
+  '''
+  Nothing to remove from .claude/settings.json or .claude/settings.local.json.
+  
+  '''
+# ---
 # name: test_uninstall_writes_nothing_when_dry_run
   '''
   Would write <TMP>/repository/.claude/settings.json:

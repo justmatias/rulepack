@@ -21,8 +21,9 @@ from .helpers import CliProject, RunCommand
 
 @pytest.fixture
 def cli_snapshot(snapshot: SnapshotAssertion, tmp_path: Path) -> SnapshotAssertion:
+    raw_roots = {str(tmp_path), str(tmp_path.resolve()), tmp_path.as_posix()}
     roots = sorted(
-        {str(tmp_path), str(tmp_path.resolve()), tmp_path.as_posix()},
+        raw_roots | {json.dumps(root)[1:-1] for root in raw_roots},
         key=len,
         reverse=True,
     )
@@ -32,7 +33,9 @@ def cli_snapshot(snapshot: SnapshotAssertion, tmp_path: Path) -> SnapshotAsserti
 
     def scrub_tmp_paths(data: str, _: object) -> str:
         return pattern.sub(
-            lambda match: "<TMP>" + match.group(2).replace("\\", "/"),
+            lambda match: (
+                "<TMP>" + match.group(2).replace("\\\\", "/").replace("\\", "/")
+            ),
             data,
         )
 

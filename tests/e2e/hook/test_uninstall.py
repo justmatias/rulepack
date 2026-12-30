@@ -13,6 +13,7 @@ def test_uninstall_restores_the_file_when_run_after_install(
     git_project: CliProject,
     claude_settings_path: Path,
     populated_settings_text: str,
+    cli_snapshot: SnapshotAssertion,
 ) -> None:
     git_project.run("hook", "install", "--harness", "claude")
     assert claude_settings_path.read_bytes() != populated_settings_text.encode()
@@ -20,14 +21,13 @@ def test_uninstall_restores_the_file_when_run_after_install(
     first = git_project.run("hook", "uninstall", "--harness", "claude")
 
     assert first.returncode == 0, first.stderr
-    assert "Removed `rulepack hook" in first.stdout
+    assert first.stdout == cli_snapshot(name="first")
     assert claude_settings_path.read_bytes() == populated_settings_text.encode()
 
     second = git_project.run("hook", "uninstall", "--harness", "claude")
 
     assert second.returncode == 0, second.stderr
-    assert "Nothing to remove from" in second.stdout
-    assert "Still to do" not in second.stdout
+    assert second.stdout == cli_snapshot(name="second")
     assert claude_settings_path.read_bytes() == populated_settings_text.encode()
 
 
