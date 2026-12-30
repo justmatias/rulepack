@@ -1,6 +1,5 @@
 import os
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 
@@ -50,7 +49,10 @@ def _delete_file_during_stat(
 
 @pytest.fixture
 def _fail_replace_onto_existing_target(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(Path, "replace", Mock(side_effect=OSError("already exists")))
+    def fail_replace(_path: Path, _target: Path) -> Path:
+        raise OSError("already exists")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
 
 
 @pytest.fixture(params=["relative-cache", "", None], ids=["relative", "empty", "unset"])

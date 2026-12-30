@@ -79,8 +79,12 @@ def test_move_into_place_keeps_existing_directory_when_replace_races(
     final.mkdir()
     marker = final / "marker.txt"
     marker.write_text("winner", encoding="utf-8")
+    assert pending.is_dir()
+    assert (pending / "marker.txt").read_text(encoding="utf-8") == "loser"
     assert marker.read_text(encoding="utf-8") == "winner"
 
     move_into_place(pending, final)
 
+    assert pending.exists()
+    assert (pending / "marker.txt").read_text(encoding="utf-8") == "loser"
     assert marker.read_text(encoding="utf-8") == "winner"

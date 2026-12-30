@@ -20,6 +20,8 @@ def test_write_keeps_the_link_when_the_settings_file_is_a_symlink(
     target.write_text("old", encoding="utf-8")
     link = tmp_path / "settings.json"
     symlink_or_skip(link=link, target=target)
+    assert link.is_symlink()
+    assert target.read_text(encoding="utf-8") == "old"
 
     write_settings_file(path=link, text="new")
 

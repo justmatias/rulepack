@@ -1,7 +1,17 @@
+import json
 import string
+from collections.abc import Mapping
 
 from hypothesis import strategies as st
 from pydantic import BaseModel
+
+
+def antigravity_event(
+    event: str = "PostToolUse",
+    payload: Mapping[str, object] | None = None,
+    **fields: object,
+) -> str:
+    return json.dumps({"hookEventName": event, **(payload or {}), **fields})
 
 
 class GeneratedPatch(BaseModel):

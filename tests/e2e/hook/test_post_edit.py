@@ -1,5 +1,7 @@
 import pytest
 
+from tests.e2e.helpers import RunCommand
+
 from .helpers import HookProject
 
 
@@ -45,12 +47,12 @@ def test_post_edit_reports_all_phases_when_timings_are_enabled(
         for line in lines
         if line.startswith("rulepack timing ")
     ]
-    assert {phase for phase, _ in timings} == {
+    assert sorted(phase for phase, _ in timings) == [
         "config",
-        "packs",
-        "merged_config",
         "engine",
-    }
+        "merged_config",
+        "packs",
+    ]
     assert all(float(milliseconds) >= 0 for _, milliseconds in timings)
 
 
@@ -108,3 +110,26 @@ def test_post_edit_reports_the_ast_grep_error_when_a_rule_is_broken(
 
     assert result.returncode == 2
     assert "broken.yml" in result.stderr
+
+
+@pytest.mark.usefixtures("_feed_undecodable_payload")
+def test_post_edit_stays_fail_open_when_stdin_cannot_be_decoded(
+    run_rulepack: RunCommand,
+) -> None:
+    result = run_rulepack("hook", "post-edit")
+
+    assert result.returncode == 0
+    assert result.stdout == ""
+    assert "rulepack hook: scan incomplete: 'utf-8' codec" in result.stderr
+
+
+@pytest.mark.usefixtures("_write_violating_target", "_make_ast_grep_unlaunchable")
+def test_post_edit_stays_fail_open_when_ast_grep_cannot_launch(
+    hook_project: HookProject,
+) -> None:
+    result = hook_project.post_edit()
+
+    assert result.returncode == 0
+    assert result.stdout == ""
+    assert "rulepack hook: scan incomplete:" in result.stderr
+    assert "unlaunchable-ast-grep" in result.stderr

@@ -142,6 +142,12 @@ def _unset_timings(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
+def _feed_undecodable_payload(monkeypatch: pytest.MonkeyPatch) -> None:
+    stdin = io.TextIOWrapper(io.BytesIO(b"\xff"), encoding="utf-8")
+    monkeypatch.setattr(sys, "stdin", stdin)
+
+
+@pytest.fixture
 def _set_cp1252_terminal_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("PYTHONIOENCODING", "cp1252")
 

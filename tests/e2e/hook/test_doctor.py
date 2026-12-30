@@ -56,5 +56,6 @@ def test_doctor_escapes_a_hook_command_when_stdout_cannot_encode_it(
         cwd=git_project.root,
     )
 
+    assert completed.returncode == 0, completed.stderr
     assert "Traceback" not in completed.stderr
     assert r"rulepack hook post-edit \u65e5\u672c" in completed.stdout

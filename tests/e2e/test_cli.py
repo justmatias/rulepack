@@ -39,9 +39,8 @@ def test_packs_prints_usage_when_called_without_a_subcommand(
     completed = run_rulepack("packs")
 
     assert completed.returncode == 2
-    assert (
-        "Usage: rulepack packs [OPTIONS] COMMAND" in completed.stdout + completed.stderr
-    )
+    assert completed.stdout == ""
+    assert "Usage: rulepack packs [OPTIONS] COMMAND" in completed.stderr
 
 
 @pytest.mark.parametrize(

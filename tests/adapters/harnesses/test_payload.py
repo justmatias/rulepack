@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
-from hypothesis import given
+from hypothesis import HealthCheck, given, settings
 
 from rulepack.adapters.harnesses import HookPayload, select_harness
 from rulepack.core.models.hook import PostEditInput
@@ -37,6 +37,8 @@ def test_directory_is_a_root_or_the_current_one_when_cwd_is_absent(
 
 
 @pytest.mark.property
+# Generating the first patch can trip this health check on a loaded worker.
+@settings(suppress_health_check=[HealthCheck.too_slow])
 @given(patch=generate_patches())
 def test_edited_paths_are_the_added_and_updated_files_when_any_patch_applies(
     patch: GeneratedPatch,

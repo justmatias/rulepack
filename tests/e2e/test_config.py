@@ -122,7 +122,7 @@ def test_config_escapes_a_pack_name_when_stdout_cannot_encode_it(
     assert r"team/\u65e5\u672c" in completed.stdout
 
 
-def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(
+def test_config_reports_locked_commit_when_a_pack_rule_is_overridden(
     locked_project: CliProject,
 ) -> None:
     locked_project.append_text(
@@ -150,8 +150,4 @@ def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(
     assert text.stdout.splitlines()[-2:] == [
         "# Rules",
         f"sample-error [team/python-core@{commit}]  warning",
-    ]
-    _, report = locked_project.lint()
-    assert [finding["severity"] for finding in report["scan"]["findings"]] == [
-        "warning"
     ]

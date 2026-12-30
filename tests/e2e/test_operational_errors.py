@@ -6,7 +6,7 @@ import pytest
 from rulepack.adapters.cli import main
 from tests.helpers.integration import run_command
 
-from .helpers import CliProject, RunCommand, assert_operational_error
+from .helpers import CliProject, assert_operational_error
 
 parametrize_inspection_commands = pytest.mark.parametrize(
     "inspection_arguments",
@@ -72,6 +72,7 @@ def test_help_works_when_a_setting_is_invalid(repository_root: Path) -> None:
     )
 
     assert (result.returncode, result.stderr) == (0, "")
+    assert "Usage: rulepack" in result.stdout
 
 
 def test_command_names_the_path_when_the_file_system_refuses_a_write(
@@ -89,30 +90,3 @@ def test_command_names_the_path_when_the_file_system_refuses_a_write(
 def test_cli_propagates_key_error_when_command_has_a_bug() -> None:
     with pytest.raises(KeyError, match="unexpected-bug"):
         main(["config"])
-
-
-@pytest.mark.usefixtures("_feed_undecodable_payload")
-def test_hook_stays_fail_open_when_stdin_cannot_be_decoded(
-    run_rulepack: RunCommand,
-) -> None:
-    result = run_rulepack("hook", "post-edit")
-
-    assert result.returncode == 0
-    assert result.stdout == ""
-    assert "rulepack hook: scan incomplete: 'utf-8' codec" in result.stderr
-
-
-@pytest.mark.usefixtures(
-    "_write_violating_target",
-    "_feed_post_edit_payload",
-    "_make_ast_grep_unlaunchable",
-)
-def test_hook_stays_fail_open_when_ast_grep_cannot_launch(
-    lint_project: CliProject,
-) -> None:
-    result = lint_project.run("hook", "post-edit")
-
-    assert result.returncode == 0
-    assert result.stdout == ""
-    assert "rulepack hook: scan incomplete:" in result.stderr
-    assert "unlaunchable-ast-grep" in result.stderr

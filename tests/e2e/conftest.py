@@ -1,5 +1,4 @@
 import io
-import json
 import logging
 import subprocess
 import sys
@@ -112,18 +111,6 @@ def _write_broken_rule(lint_sandbox: Path) -> None:
 @pytest.fixture
 def _write_personal_rule(user_home: Path) -> None:
     write_user_rule(user_home=user_home, rule_id="personal-error")
-
-
-@pytest.fixture
-def _feed_post_edit_payload(monkeypatch: pytest.MonkeyPatch) -> None:
-    payload = json.dumps({"tool_input": {"file_path": "target.py"}})
-    monkeypatch.setattr(sys, "stdin", io.StringIO(payload))
-
-
-@pytest.fixture
-def _feed_undecodable_payload(monkeypatch: pytest.MonkeyPatch) -> None:
-    stdin = io.TextIOWrapper(io.BytesIO(b"\xff"), encoding="utf-8")
-    monkeypatch.setattr(sys, "stdin", stdin)
 
 
 @pytest.fixture
