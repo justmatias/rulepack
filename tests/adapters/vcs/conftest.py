@@ -313,11 +313,6 @@ def many_long_names(fresh_repository: Path) -> list[str]:
 
 
 @pytest.fixture
-def _trace_git(git_trace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GIT_TRACE", str(git_trace))
-
-
-@pytest.fixture
 def _shorten_git_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(load_settings(), "RULEPACK_GIT_TIMEOUT", 0.05)
 

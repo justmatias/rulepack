@@ -1,236 +1,59 @@
-import json
-import subprocess
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
 from tests.core.packs import UnbuildablePack
-from tests.e2e.helpers import RunCommand
-from tests.helpers.integration import (
-    publish_source,
-    read_head_commit,
-    run_git,
-    write_source,
-)
+from tests.e2e.helpers import CliProject, RunCommand
 
-from .helpers import (
-    append_git_sources,
-    read_pin,
-)
+from .helpers import CREDENTIAL_URL, PackProject, PackSource
 
 
 @pytest.fixture
-def read_project_files(consumer: Path) -> Callable[[], list[bytes]]:
-    def read() -> list[bytes]:
-        return [
-            (consumer / name).read_bytes()
-            for name in (".rulepack.toml", "rulepack.lock")
-        ]
-
-    return read
+def pack_source(source_work: Path, source_url: str) -> PackSource:
+    return PackSource(
+        work=source_work,
+        bare=source_work.with_suffix(".git"),
+        url=source_url,
+    )
 
 
 @pytest.fixture
-def publish_manifest(
-    *,
-    tmp_path: Path,
-    source_work: Path,
-    source_url: str,  # pylint: disable=unused-argument  # the remote exists first
-) -> Callable[[str], str]:
-
-    def publish(manifest: str) -> str:
-        write_source(root=source_work, packs={}, manifest=manifest)
-        publish_source(source_work, tmp_path / "source.git")
-        return read_head_commit(source_work)
-
-    return publish
+def source_project(source_work: Path, run_rulepack: RunCommand) -> CliProject:
+    return CliProject(root=source_work, run_rulepack=run_rulepack)
 
 
 @pytest.fixture
-def publish_tags(
-    *,
-    source_work: Path,
-    source_url: str,  # pylint: disable=unused-argument  # the remote exists first
-) -> Callable[..., dict[str, str]]:
-
-    def publish(*tags: str) -> dict[str, str]:
-        for tag in tags:
-            run_git(source_work, "commit", "--quiet", "--allow-empty", "-m", tag)
-            run_git(source_work, "tag", "--force", tag)
-        run_git(source_work, "push", "--quiet", "--force", "origin", "main", *tags)
-        commits = run_git(source_work, "rev-parse", *tags).splitlines()
-        return dict(zip(tags, commits, strict=True))
-
-    return publish
+def consumer_project(consumer: Path, run_rulepack: RunCommand) -> PackProject:
+    return PackProject(root=consumer, run_rulepack=run_rulepack)
 
 
 @pytest.fixture
-def set_ref(consumer: Path) -> Callable[[str], None]:
-
-    def replace_ref(ref: str) -> None:
-        config = consumer / ".rulepack.toml"
-        config.write_text(
-            config.read_text(encoding="utf-8").replace(
-                'ref = "main"', f'ref = "{ref}"'
-            ),
-            encoding="utf-8",
-        )
-
-    return replace_ref
+def locked_project(locked_consumer: Path, run_rulepack: RunCommand) -> PackProject:
+    return PackProject(root=locked_consumer, run_rulepack=run_rulepack)
 
 
 @pytest.fixture
-def lock_at_ref(
-    *, consumer: Path, set_ref: Callable[[str], None], run_rulepack: RunCommand
-) -> Callable[[str], None]:
-
-    def lock(ref: str) -> None:
-        set_ref(ref)
-        completed = run_rulepack("packs", "lock", working_directory=consumer)
-        assert completed.returncode == 0, completed.stderr
-
-    return lock
+def path_project(path_consumer: Path, run_rulepack: RunCommand) -> CliProject:
+    return CliProject(root=path_consumer, run_rulepack=run_rulepack)
 
 
 @pytest.fixture
 def drifted_config_commit(
-    *,
-    consumer: Path,
-    publish_tags: Callable[..., dict[str, str]],
-    lock_at_ref: Callable[[str], None],
+    consumer_project: PackProject, pack_source: PackSource
 ) -> str:
-    locked = publish_tags("v1.0.0", "v2.0.0")["v2.0.0"]
-    lock_at_ref("v2.0.0")
-    assert read_pin(consumer)["commit"] == locked
-    config_file = consumer / ".rulepack.toml"
-    config_file.write_text(
-        config_file.read_text(encoding="utf-8").replace(
-            'ref = "v2.0.0"', 'ref = "v1.0.0"'
-        ),
-        encoding="utf-8",
+    locked = pack_source.publish_tags("v1.0.0", "v2.0.0")["v2.0.0"]
+    consumer_project.lock_at_ref("v2.0.0")
+    assert consumer_project.read_pin()["commit"] == locked
+    consumer_project.replace_text(
+        relative=".rulepack.toml", old='ref = "v2.0.0"', new='ref = "v1.0.0"'
     )
     return locked
-
-
-@pytest.fixture
-def upgrade(consumer: Path, run_rulepack: RunCommand) -> RunCommand:
-    def run(*arguments: str) -> subprocess.CompletedProcess[str]:
-        return run_rulepack("packs", "upgrade", *arguments, working_directory=consumer)
-
-    return run
-
-
-@pytest.fixture
-def lint_source_packs(
-    run_rulepack: RunCommand, source_work: Path
-) -> Callable[[], tuple[int, dict[str, Any]]]:
-    def run() -> tuple[int, dict[str, Any]]:
-        completed = run_rulepack(
-            "packs", "validate", "--json", working_directory=source_work
-        )
-        assert "Traceback" not in completed.stderr
-        return completed.returncode, json.loads(completed.stdout)["packs"]
-
-    return run
-
-
-@pytest.fixture
-def _evict_cached_source(
-    *,
-    lock_text: str,  # pylint: disable=unused-argument  # lock populates the cache first
-    cache_directory: Path,
-    tmp_path: Path,
-) -> None:
-    cache_directory.rename(tmp_path / "evicted-cache")
-
-
-@pytest.fixture
-def _push_new_source_commit(
-    *,
-    tmp_path: Path,
-    source_work: Path,
-    lock_text: str,  # pylint: disable=unused-argument  # the lock pins the old head first
-) -> None:
-    (source_work / "notes.md").write_text("# Notes\n", encoding="utf-8")
-    publish_source(source_work, tmp_path / "source.git")
-
-
-@pytest.fixture
-def _rewrite_source_history(
-    *,
-    tmp_path: Path,
-    source_work: Path,
-    lock_text: str,  # pylint: disable=unused-argument  # the lock pins the old head first
-) -> None:
-    run_git(source_work, "checkout", "--quiet", "--orphan", "rewritten")
-    run_git(source_work, "commit", "--quiet", "-m", "rewritten")
-    run_git(source_work, "push", "--quiet", "--force", "origin", "rewritten:main")
-    run_git(tmp_path / "source.git", "config", "pack.allowPackReuse", "false")
-
-
-@pytest.fixture
-def _write_tag_object_to_lock(
-    *, locked_consumer: Path, lock_text: str, source_work: Path
-) -> None:
-    run_git(source_work, "tag", "--annotate", "v1.0.0", "-m", "v1.0.0")
-    run_git(source_work, "push", "--quiet", "origin", "v1.0.0")
-    tag_object = run_git(source_work, "rev-parse", "v1.0.0").strip()
-    (locked_consumer / "rulepack.lock").write_text(
-        lock_text.replace(read_head_commit(source_work), tag_object), encoding="utf-8"
-    )
 
 
 @pytest.fixture(params=[["upgrade"], ["upgrade", "--dry-run"]], ids=" ".join)
 def pin_moving_arguments(request: pytest.FixtureRequest) -> list[str]:
     return request.param
-
-
-@pytest.fixture
-def run_pin_moving_command(
-    *, pin_moving_arguments: list[str], locked_consumer: Path, run_rulepack: RunCommand
-) -> Callable[[], subprocess.CompletedProcess[str]]:
-
-    def run() -> subprocess.CompletedProcess[str]:
-        return run_rulepack(
-            "packs", *pin_moving_arguments, working_directory=locked_consumer
-        )
-
-    return run
-
-
-@pytest.fixture
-def pin_manifest(
-    *,
-    locked_consumer: Path,
-    lock_text: str,
-    source_work: Path,
-    publish_manifest: Callable[[str], str],
-) -> Callable[[str], str]:
-
-    def pin(manifest: str) -> str:
-        locked = read_head_commit(source_work)
-        commit = publish_manifest(manifest)
-        (locked_consumer / "rulepack.lock").write_text(
-            lock_text.replace(locked, commit), encoding="utf-8"
-        )
-        return commit
-
-    return pin
-
-
-@pytest.fixture
-def unbuildable_pin(
-    pin_manifest: Callable[[str], str], unbuildable_pack: UnbuildablePack
-) -> str:
-    return pin_manifest(unbuildable_pack.manifest)
-
-
-@pytest.fixture
-def _write_empty_lock(lock_file: Path) -> None:
-    lock_file.write_text("[sources]\n", encoding="utf-8")
 
 
 @pytest.fixture
@@ -263,56 +86,10 @@ def toml_field(toml_input: Path) -> str:
 
 
 @pytest.fixture
-def _lock_aliased_sources(
-    *, consumer: Path, source_url: str, source_work: Path, run_rulepack: RunCommand
-) -> None:
-    run_git(source_work, "push", "--quiet", "origin", "HEAD:refs/heads/topic")
-    append_git_sources(
-        consumer=consumer, url=source_url, refs={"alias": "main", "topic": "topic"}
-    )
-    completed = run_rulepack("packs", "lock", working_directory=consumer)
-    assert completed.returncode == 0, completed.stderr
-
-
-@pytest.fixture
-def _advance_aliased_branch(
-    *,
-    source_work: Path,
-    _lock_aliased_sources: None,
-) -> None:
-    (source_work / "notes.md").write_text("# Notes\n", encoding="utf-8")
-    publish_source(source_work, source_work.with_suffix(".git"))
-
-
-@pytest.fixture
-def _trace_git_after_advancing_aliases(
-    *,
-    monkeypatch: pytest.MonkeyPatch,
-    git_trace: Path,
-    _advance_aliased_branch: None,
-) -> None:
-    git_trace.write_text("", encoding="utf-8")
-    monkeypatch.setenv("GIT_TRACE", str(git_trace))
-
-
-@pytest.fixture
-def credential_consumer(
-    *,
-    consumer: Path,
-    source_url: str,
-    monkeypatch: pytest.MonkeyPatch,
-    lock_project: Callable[[Path], None],
-) -> Path:
-    url = "https://user:TOKEN@example.invalid/repo.git"
+def _redirect_credential_url(source_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", f"url.{source_url}.insteadOf")
-    monkeypatch.setenv("GIT_CONFIG_VALUE_0", url)
-    config = consumer / ".rulepack.toml"
-    config.write_text(
-        config.read_text(encoding="utf-8").replace(source_url, url), encoding="utf-8"
-    )
-    lock_project(consumer)
-    return consumer
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", CREDENTIAL_URL)
 
 
 @pytest.fixture

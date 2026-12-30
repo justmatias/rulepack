@@ -1,179 +1,155 @@
-import subprocess
-from collections.abc import Callable
-from pathlib import Path
-
 from tests.core.packs import UnbuildablePack
-from tests.e2e.helpers import RunCommand
 
-from .helpers import read_pin
+from .helpers import PackProject, PackSource
 
 REPAIRED_MANIFEST = '[packs.python-core]\nchecks = ["sample-error"]\n'
 
 
 def test_upgrade_moves_branch_pin_when_remote_has_newer_commit(
-    *,
-    consumer: Path,
-    publish_tags: Callable[..., dict[str, str]],
-    lock_at_ref: Callable[[str], None],
-    upgrade: RunCommand,
+    consumer_project: PackProject, pack_source: PackSource
 ) -> None:
-    lock_at_ref("main")
-    old_commit = read_pin(consumer)["commit"]
-    newest = publish_tags("v2.0.0")["v2.0.0"]
+    consumer_project.lock_at_ref("main")
+    old_commit = consumer_project.read_pin()["commit"]
+    newest = pack_source.publish_tags("v2.0.0")["v2.0.0"]
 
-    completed = upgrade()
+    completed = consumer_project.run("packs", "upgrade")
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout == f"- team: {old_commit} -> {newest}\n"
-    assert read_pin(consumer)["commit"] == newest
+    assert consumer_project.read_pin()["commit"] == newest
 
 
 def test_upgrade_says_nothing_to_upgrade_when_the_locked_ref_cannot_move(
-    *,
-    lock_at_ref: Callable[[str], None],
-    read_project_files: Callable[[], list[bytes]],
-    upgrade: RunCommand,
+    locked_project: PackProject,
 ) -> None:
-    lock_at_ref("main")
-    before = read_project_files()
+    before = locked_project.read_files(".rulepack.toml", "rulepack.lock")
 
-    completed = upgrade()
+    completed = locked_project.run("packs", "upgrade")
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout == "Nothing to upgrade.\n"
-    assert read_project_files() == before
+    assert locked_project.read_files(".rulepack.toml", "rulepack.lock") == before
 
 
 def test_upgrade_moves_to_the_newest_stable_version_when_ref_is_a_version(
-    *,
-    consumer: Path,
-    publish_tags: Callable[..., dict[str, str]],
-    lock_at_ref: Callable[[str], None],
-    upgrade: RunCommand,
+    consumer_project: PackProject, pack_source: PackSource
 ) -> None:
-    commits = publish_tags("v8.0.0", "v9.0.0", "v10.0.0", "v11.0.0-rc.1", "v12")
+    commits = pack_source.publish_tags(
+        "v8.0.0", "v9.0.0", "v10.0.0", "v11.0.0-rc.1", "v12"
+    )
     oldest, newest = commits["v8.0.0"], commits["v10.0.0"]
-    lock_at_ref("v8.0.0")
-    assert read_pin(consumer)["ref"] == "v8.0.0"
+    consumer_project.lock_at_ref("v8.0.0")
+    assert consumer_project.read_pin()["ref"] == "v8.0.0"
 
-    completed = upgrade()
+    completed = consumer_project.run("packs", "upgrade")
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout == f"- team: v8.0.0 ({oldest}) -> v10.0.0 ({newest})\n"
-    pin = read_pin(consumer)
+    pin = consumer_project.read_pin()
     assert (pin["ref"], pin["commit"]) == ("v10.0.0", newest)
-    assert 'ref = "v10.0.0"' in (consumer / ".rulepack.toml").read_text()
+    assert 'ref = "v10.0.0"' in consumer_project.read_text(".rulepack.toml")
 
 
 def test_upgrade_reports_config_only_ref_move_and_writes_nothing_when_dry_run(
-    *,
-    drifted_config_commit: str,
-    read_project_files: Callable[[], list[bytes]],
-    upgrade: RunCommand,
+    consumer_project: PackProject, drifted_config_commit: str
 ) -> None:
-    before = read_project_files()
+    before = consumer_project.read_files(".rulepack.toml", "rulepack.lock")
 
-    completed = upgrade("--dry-run")
+    completed = consumer_project.run("packs", "upgrade", "--dry-run")
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout == (
         "Dry run, nothing written:\n"
         f"- team: v1.0.0 -> v2.0.0 (lock unchanged at {drifted_config_commit})\n"
     )
-    assert read_project_files() == before
+    assert consumer_project.read_files(".rulepack.toml", "rulepack.lock") == before
 
 
 def test_upgrade_reports_config_ref_when_it_differs_from_the_previous_pin(
     *,
-    consumer: Path,
+    consumer_project: PackProject,
+    pack_source: PackSource,
     drifted_config_commit: str,
-    publish_tags: Callable[..., dict[str, str]],
-    upgrade: RunCommand,
 ) -> None:
-    newest = publish_tags("v3.0.0")["v3.0.0"]
-    assert 'ref = "v1.0.0"' in (consumer / ".rulepack.toml").read_text(encoding="utf-8")
+    newest = pack_source.publish_tags("v3.0.0")["v3.0.0"]
+    assert 'ref = "v1.0.0"' in consumer_project.read_text(".rulepack.toml")
 
-    completed = upgrade()
+    completed = consumer_project.run("packs", "upgrade")
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout == (
         f"- team: v2.0.0 ({drifted_config_commit}) -> v3.0.0 ({newest}) "
         "(config: v1.0.0 -> v3.0.0)\n"
     )
-    pin = read_pin(consumer)
+    pin = consumer_project.read_pin()
     assert (pin["ref"], pin["commit"]) == ("v3.0.0", newest)
 
 
 def test_upgrade_reports_source_as_unlocked_when_it_has_no_pin(
-    *,
-    consumer: Path,
-    lock_file: Path,
-    publish_tags: Callable[..., dict[str, str]],
-    upgrade: RunCommand,
+    consumer_project: PackProject, pack_source: PackSource
 ) -> None:
-    newest = publish_tags("v2.0.0")["v2.0.0"]
-    assert not lock_file.exists()
+    newest = pack_source.publish_tags("v2.0.0")["v2.0.0"]
+    assert not (consumer_project.root / "rulepack.lock").exists()
 
-    completed = upgrade()
+    completed = consumer_project.run("packs", "upgrade")
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout == f"- team: (unlocked) -> {newest}\n"
-    assert read_pin(consumer)["commit"] == newest
+    assert consumer_project.read_pin()["commit"] == newest
 
 
 def test_upgrade_reports_ref_move_when_source_has_no_pin(
-    *,
-    consumer: Path,
-    lock_file: Path,
-    publish_tags: Callable[..., dict[str, str]],
-    set_ref: Callable[[str], None],
-    upgrade: RunCommand,
+    consumer_project: PackProject, pack_source: PackSource
 ) -> None:
-    newest = publish_tags("v1.0.0", "v2.0.0")["v2.0.0"]
-    set_ref("v1.0.0")
-    assert not lock_file.exists()
+    newest = pack_source.publish_tags("v1.0.0", "v2.0.0")["v2.0.0"]
+    consumer_project.set_ref("v1.0.0")
+    assert not (consumer_project.root / "rulepack.lock").exists()
 
-    completed = upgrade()
+    completed = consumer_project.run("packs", "upgrade")
 
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout == f"- team: v1.0.0 (unlocked) -> v2.0.0 ({newest})\n"
-    assert read_pin(consumer)["ref"] == "v2.0.0"
+    assert consumer_project.read_pin()["ref"] == "v2.0.0"
 
 
 def test_upgrade_saves_nothing_when_the_new_commit_cannot_build_a_selected_pack(
     *,
-    run_pin_moving_command: Callable[[], subprocess.CompletedProcess[str]],
+    locked_project: PackProject,
+    pack_source: PackSource,
+    pin_moving_arguments: list[str],
     unbuildable_pack: UnbuildablePack,
-    publish_manifest: Callable[[str], None],
-    read_project_files: Callable[[], list[bytes]],
 ) -> None:
-    before = read_project_files()
-    publish_manifest(unbuildable_pack.manifest)
+    before = locked_project.read_files(".rulepack.toml", "rulepack.lock")
+    pack_source.publish_manifest(unbuildable_pack.manifest)
 
-    completed = run_pin_moving_command()
+    completed = locked_project.run("packs", *pin_moving_arguments)
 
     assert completed.returncode == 2
     assert unbuildable_pack.error in completed.stderr
     assert not completed.stdout
-    assert read_project_files() == before
+    assert locked_project.read_files(".rulepack.toml", "rulepack.lock") == before
 
 
 def test_upgrade_moves_the_pin_when_the_locked_commit_cannot_build_a_pack(
     *,
-    unbuildable_pin: str,
-    run_pin_moving_command: Callable[[], subprocess.CompletedProcess[str]],
+    locked_project: PackProject,
+    pack_source: PackSource,
     pin_moving_arguments: list[str],
-    publish_manifest: Callable[[str], str],
-    read_project_files: Callable[[], list[bytes]],
+    unbuildable_pack: UnbuildablePack,
 ) -> None:
-    before = read_project_files()
+    original_head = pack_source.head
+    unbuildable_pin = pack_source.publish_manifest(unbuildable_pack.manifest)
+    locked_project.replace_text(
+        relative="rulepack.lock", old=original_head, new=unbuildable_pin
+    )
+    before = locked_project.read_files(".rulepack.toml", "rulepack.lock")
     assert f'commit = "{unbuildable_pin}"'.encode() in before[1]
-    repaired = publish_manifest(REPAIRED_MANIFEST)
+    repaired = pack_source.publish_manifest(REPAIRED_MANIFEST)
 
-    completed = run_pin_moving_command()
+    completed = locked_project.run("packs", *pin_moving_arguments)
 
     assert completed.returncode == 0, completed.stderr
-    after = read_project_files()
+    after = locked_project.read_files(".rulepack.toml", "rulepack.lock")
     is_dry_run = "--dry-run" in pin_moving_arguments
     assert (after == before) is is_dry_run
     expected = unbuildable_pin if is_dry_run else repaired

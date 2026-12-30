@@ -1,64 +1,66 @@
-from collections.abc import Callable
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 
-from tests.e2e.helpers import RunCommand
-from tests.helpers.integration import PROJECT_STORE, read_head_commit
+from tests.e2e.helpers import CliProject
+from tests.helpers.integration import PROJECT_STORE
+
+from .helpers import PackProject, PackSource
 
 
 def test_lock_pins_the_branch_head_when_a_git_source_is_declared(
-    lock_text: str, source_work: Path
+    locked_project: PackProject, pack_source: PackSource
 ) -> None:
-    assert f'commit = "{read_head_commit(source_work)}"' in lock_text
+    lock_text = locked_project.read_text("rulepack.lock")
+
+    assert f'commit = "{pack_source.head}"' in lock_text
     assert 'ref = "main"' in lock_text
 
 
-@pytest.mark.usefixtures("_push_new_source_commit")
 def test_lock_keeps_the_pin_when_the_branch_moves(
-    *, locked_consumer: Path, lock_text: str, run_rulepack: RunCommand
+    locked_project: PackProject, pack_source: PackSource
 ) -> None:
-    completed = run_rulepack("packs", "lock", working_directory=locked_consumer)
+    before = locked_project.read_text("rulepack.lock")
+    pack_source.publish_file("notes.md", "# Notes\n")
+
+    completed = locked_project.run("packs", "lock")
 
     assert completed.returncode == 0, completed.stderr
-    assert (locked_consumer / "rulepack.lock").read_text() == lock_text
+    assert locked_project.read_text("rulepack.lock") == before
 
 
 def test_lock_cleans_staging_when_clone_fails(
-    *, consumer: Path, cache_directory: Path, tmp_path: Path, run_rulepack: RunCommand
+    *, consumer_project: PackProject, cache_directory: Path, tmp_path: Path
 ) -> None:
     missing = (tmp_path / "missing.git").as_uri()
-    (consumer / ".rulepack.toml").write_text(
-        f'[sources.team]\ngit = "{missing}"\nref = "main"\n', encoding="utf-8"
+    consumer_project.write_text(
+        ".rulepack.toml",
+        f'[sources.team]\ngit = "{missing}"\nref = "main"\n',
     )
 
-    completed = run_rulepack("packs", "lock", working_directory=consumer)
+    completed = consumer_project.run("packs", "lock")
 
     assert completed.returncode == 2
     assert not list(cache_directory.glob("*/clone-*"))
 
 
 def test_lock_records_no_source_when_the_only_source_is_a_path(
-    *, path_consumer: Path, run_rulepack: RunCommand
+    path_project: CliProject,
 ) -> None:
-    completed = run_rulepack("packs", "lock", working_directory=path_consumer)
+    completed = path_project.run("packs", "lock")
 
     assert completed.returncode == 0, completed.stderr
-    assert PROJECT_STORE.read_lock(path_consumer / "rulepack.lock").sources == {}
+    assert PROJECT_STORE.read_lock(path_project.root / "rulepack.lock").sources == {}
 
 
-@pytest.mark.usefixtures("_write_empty_lock", "_install_read_text_spy")
+@pytest.mark.usefixtures("_install_read_text_spy")
 def test_reads_lock_once_when_previewing_pack_changes(
-    *,
-    consumer: Path,
-    lock_file: Path,
-    read_text_spy: MagicMock,
-    run_rulepack: RunCommand,
+    consumer_project: PackProject, read_text_spy: MagicMock
 ) -> None:
-    completed = run_rulepack(
-        "packs", "upgrade", "--dry-run", working_directory=consumer
-    )
+    lock_file = consumer_project.write_text("rulepack.lock", "[sources]\n")
+
+    completed = consumer_project.run("packs", "upgrade", "--dry-run")
 
     assert completed.returncode == 0, completed.stderr
     lock_reads = [
@@ -69,17 +71,14 @@ def test_reads_lock_once_when_previewing_pack_changes(
     assert lock_reads == [lock_file]
 
 
-@pytest.mark.usefixtures("_write_empty_lock", "_install_read_text_spy")
+@pytest.mark.usefixtures("_install_read_text_spy")
 def test_reads_lock_once_when_locking_sources(
-    *,
-    consumer: Path,
-    lock_file: Path,
-    read_text_spy: MagicMock,
-    run_rulepack: RunCommand,
+    consumer_project: PackProject, read_text_spy: MagicMock
 ) -> None:
+    lock_file = consumer_project.write_text("rulepack.lock", "[sources]\n")
     assert "[sources.team]" not in lock_file.read_bytes().decode()
 
-    completed = run_rulepack("packs", "lock", working_directory=consumer)
+    completed = consumer_project.run("packs", "lock")
 
     assert completed.returncode == 0, completed.stderr
     lock_reads = [
@@ -92,41 +91,41 @@ def test_reads_lock_once_when_locking_sources(
 
 
 def test_lock_preserves_files_when_a_new_source_duplicates_a_check(
-    *,
-    locked_consumer: Path,
-    source_url: str,
-    read_project_files: Callable[[], list[bytes]],
-    run_rulepack: RunCommand,
+    locked_project: PackProject, pack_source: PackSource
 ) -> None:
-    config = locked_consumer / ".rulepack.toml"
-    config.write_text(
-        config.read_text().replace(
-            '"team/python-core"', '"team/python-core", "other/python-core"'
-        )
-        + f'\n[sources.other]\ngit = "{source_url}"\nref = "main"\n',
-        encoding="utf-8",
+    locked_project.replace_text(
+        relative=".rulepack.toml",
+        old='"team/python-core"',
+        new='"team/python-core", "other/python-core"',
     )
-    before = read_project_files()
+    locked_project.append_git_sources(url=pack_source.url, refs={"other": "main"})
+    before = locked_project.read_files(".rulepack.toml", "rulepack.lock")
 
-    result = run_rulepack("packs", "lock", working_directory=locked_consumer)
+    result = locked_project.run("packs", "lock")
 
     assert result.returncode == 2
     assert "check 'sample-error' is in pack" in result.stderr
-    assert read_project_files() == before
+    assert locked_project.read_files(".rulepack.toml", "rulepack.lock") == before
 
 
-@pytest.mark.usefixtures("_trace_git_after_advancing_aliases")
+@pytest.mark.usefixtures("_trace_git")
 def test_lock_skips_the_refresh_when_every_pin_matches_its_ref(
     *,
-    consumer: Path,
+    consumer_project: PackProject,
+    pack_source: PackSource,
     git_trace: Path,
-    read_project_files: Callable[[], list[bytes]],
-    run_rulepack: RunCommand,
 ) -> None:
-    before = read_project_files()
+    pack_source.push_branch("topic")
+    consumer_project.append_git_sources(
+        url=pack_source.url, refs={"alias": "main", "topic": "topic"}
+    )
+    consumer_project.lock_at_ref("main")
+    pack_source.publish_file("notes.md", "# Notes\n")
+    before = consumer_project.read_files(".rulepack.toml", "rulepack.lock")
+    git_trace.write_text("", encoding="utf-8")
 
-    completed = run_rulepack("packs", "lock", working_directory=consumer)
+    completed = consumer_project.run("packs", "lock")
 
     assert completed.returncode == 0, completed.stderr
-    assert read_project_files() == before
+    assert consumer_project.read_files(".rulepack.toml", "rulepack.lock") == before
     assert "git fetch --quiet --prune" not in git_trace.read_text(encoding="utf-8")

@@ -425,6 +425,11 @@ def git_trace(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
+def _trace_git(git_trace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_TRACE", str(git_trace))
+
+
+@pytest.fixture
 def frozen_clock() -> Callable[[], float]:
     return lambda: 100.0
 
