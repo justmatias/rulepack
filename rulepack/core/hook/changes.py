@@ -16,7 +16,7 @@ from rulepack.core.models.hook import (
     SettingsPlan,
     UnreadableHookFile,
 )
-from rulepack.core.ports import HookSetupPorts
+from rulepack.core.ports import HookSetupDeps
 from rulepack.core.shared import StrictModel, describe_validation_error
 
 from .hook_files import (
@@ -58,10 +58,10 @@ def read_scopes(
     user_scope: bool,
     directory: Path,
     home: Path,
-    ports: HookSetupPorts,
+    deps: HookSetupDeps,
 ) -> ScopeReading:
-    project = ports.projects.locate(directory).git_root or directory
-    raw_chosen, raw_other = ports.hook_files.read_raw_scopes(
+    project = deps.projects.locate(directory).git_root or directory
+    raw_chosen, raw_other = deps.hook_files.read_raw_scopes(
         harness=harness, user_scope=user_scope, project=project, home=home
     )
     chosen = [parse_hook_file(raw) for raw in raw_chosen]
@@ -143,14 +143,14 @@ def plan_install(
     user_scope: bool,
     directory: Path,
     home: Path,
-    ports: HookSetupPorts,
+    deps: HookSetupDeps,
 ) -> SettingsPlan | BlockedPlan:
     scopes = read_scopes(
         harness=harness,
         user_scope=user_scope,
         directory=directory,
         home=home,
-        ports=ports,
+        deps=deps,
     )
     project, chosen = scopes.project, scopes.chosen
     places = collect_places(
@@ -330,14 +330,14 @@ def plan_uninstall(
     user_scope: bool,
     directory: Path,
     home: Path,
-    ports: HookSetupPorts,
+    deps: HookSetupDeps,
 ) -> SettingsPlan | BlockedPlan:
     scopes = read_scopes(
         harness=harness,
         user_scope=user_scope,
         directory=directory,
         home=home,
-        ports=ports,
+        deps=deps,
     )
     project, chosen = scopes.project, scopes.chosen
     locations = [

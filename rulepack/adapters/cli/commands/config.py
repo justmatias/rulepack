@@ -7,9 +7,13 @@ from rulepack.adapters.runtime import measure_phase
 from rulepack.core.models.config import ConfigDescription, ResolvedConfig
 from rulepack.core.models.rules import RuleDescription
 from rulepack.core.packs import load_pack_checks
-from rulepack.core.ports import PackPorts, ProjectStore, RuleEngine
+from rulepack.core.ports import PackDeps, RuleEngine
 from rulepack.core.rules import describe_rules
-from rulepack.injections import build_container
+from rulepack.injections import (
+    build_pack_deps,
+    build_project_store,
+    build_rule_engine,
+)
 
 # Intra-package import within adapters/cli (absolute import is a deep import).
 # ast-grep-ignore: no-parent-relative-import
@@ -25,10 +29,10 @@ ConfigJsonOutput = Annotated[
 
 
 def describe_project_rules(
-    *, config: ResolvedConfig, ports: PackPorts, engine: RuleEngine
+    *, config: ResolvedConfig, deps: PackDeps, engine: RuleEngine
 ) -> list[RuleDescription]:
     with measure_phase("packs"):
-        checks = load_pack_checks(config=config, ports=ports)
+        checks = load_pack_checks(config=config, deps=deps)
     return describe_rules(
         config=config, checks=checks, engine=engine, observe_phase=measure_phase
     )
@@ -36,14 +40,13 @@ def describe_project_rules(
 
 def describe(*, rules: Rules = False, json_output: ConfigJsonOutput = False) -> None:
     """Print the resolved project config (.rulepack.toml)."""
-    container = build_container()
-    config = container.get(ProjectStore).resolve_config()
+    config = build_project_store().resolve_config()
     description = ConfigDescription.from_config(config)
     described_rules = (
         describe_project_rules(
             config=config,
-            ports=container.get(PackPorts),
-            engine=container.get(RuleEngine),
+            deps=build_pack_deps(),
+            engine=build_rule_engine(),
         )
         if rules
         else None

@@ -89,12 +89,12 @@ def test_hook_lists_events_when_short_help_is_requested(
         (
             ("--version",),
             [],
-            ("rulepack.injections", "dishka", *CONCRETE_ADAPTER_PREFIXES),
+            ("rulepack.injections", *CONCRETE_ADAPTER_PREFIXES),
         ),
         (
             ("--help",),
             [],
-            ("rulepack.injections", "dishka", *CONCRETE_ADAPTER_PREFIXES),
+            ("rulepack.injections", *CONCRETE_ADAPTER_PREFIXES),
         ),
         (
             ("test", "--help"),
@@ -105,6 +105,16 @@ def test_hook_lists_events_when_short_help_is_requested(
             ("lint", "--json"),
             ["rulepack.adapters.cli.commands.lint"],
             (*HOOK_PREFIXES, "sqlite3"),
+        ),
+        (
+            ("config",),
+            ["rulepack.adapters.cli.commands.config"],
+            (
+                "rulepack.adapters.engine",
+                "rulepack.adapters.vcs",
+                *HOOK_PREFIXES,
+                "sqlite3",
+            ),
         ),
         (
             ("init",),
@@ -122,7 +132,7 @@ def test_hook_lists_events_when_short_help_is_requested(
             ("rulepack.adapters.vcs", *HOOK_PREFIXES, "sqlite3"),
         ),
     ],
-    ids=["version", "help", "command-help", "lint", "init", "test"],
+    ids=["version", "help", "command-help", "lint", "config", "init", "test"],
 )
 def test_cli_imports_only_needed_command_and_adapters_when_invoked(
     *,

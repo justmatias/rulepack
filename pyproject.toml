@@ -14,7 +14,6 @@ requires-python = ">=3.12"
 # rulepack parses its `--inspect` trace text.
 dependencies = [
     "ast-grep-cli>=0.51.4,<0.52",
-    "dishka>=1.10,<2",
     "pydantic>=2.11",
     "pyyaml>=6",
     "tomlkit>=0.15.2",
@@ -53,7 +52,7 @@ per_rule_ignores = { DEP002 = ["ast-grep-cli"] }
 
 [tool.importlinter]
 root_package = "rulepack"
-# Contracts name external packages such as `typer`, `rich`, `dishka`, and stdlib I/O
+# Contracts name external packages such as `typer`, `rich`, and stdlib I/O
 # modules, so external packages have to be part of the import graph.
 include_external_packages = true
 
@@ -167,14 +166,6 @@ protected_modules = ["rulepack.injections"]
 allowed_importers = ["rulepack.adapters.cli"]
 
 [[tool.importlinter.contracts]]
-name = "Only injections import dishka"
-type = "forbidden"
-source_modules = ["rulepack"]
-forbidden_modules = ["dishka"]
-ignored_imports = ["rulepack.injections.** -> dishka"]
-unmatched_ignored_imports_alerting = "error"
-
-[[tool.importlinter.contracts]]
 name = "Lint CLI cannot import hook"
 type = "forbidden"
 source_modules = ["rulepack.adapters.cli.commands.lint"]
@@ -183,7 +174,7 @@ forbidden_modules = [
     "rulepack.adapters.harnesses",
     "rulepack.adapters.sessions",
 ]
-# The container registers every provider; each imports its adapter only when built.
+# The injections package imports every builder; each imports its adapter when called.
 ignored_imports = [
     "rulepack.injections.hook -> rulepack.adapters.harnesses",
     "rulepack.injections.hook -> rulepack.adapters.sessions",

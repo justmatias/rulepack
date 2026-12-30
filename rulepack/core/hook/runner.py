@@ -28,7 +28,7 @@ from rulepack.core.models.lint import (
     judge_findings,
     list_selected_files,
 )
-from rulepack.core.ports import HookEventPorts, LintPorts, ProjectStore
+from rulepack.core.ports import HookEventDeps, LintDeps, ProjectStore
 from rulepack.core.shared import (
     Severity,
     apply_deadline,
@@ -45,9 +45,9 @@ HOOK_TIMEOUT = 10.0
 HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, ValueError)
 
 
-def resolve_hook_config(start: Path, *, ports: LintPorts) -> ResolvedConfig | None:
-    projects = ports.packs.projects
-    with ports.observe_phase("config"):
+def resolve_hook_config(start: Path, *, deps: LintDeps) -> ResolvedConfig | None:
+    projects = deps.packs.projects
+    with deps.observe_phase("config"):
         config = projects.resolve_config(start=start)
     if config.file or projects.find_user_rules():
         return config
@@ -79,7 +79,7 @@ class HookRunner:
 
     started: float
     event: HookEvent
-    ports: HookEventPorts
+    deps: HookEventDeps
     min_severity: Severity | None = None
 
     def scan(self, payload: HookInput) -> Iterator[ProjectScan]:
@@ -97,7 +97,7 @@ class HookRunner:
 
     def report(self, pending: list[ProjectScan]) -> list[str]:
         command = "rulepack lint --json"
-        if self.ports.lint.packs.projects.find_user_rules():
+        if self.deps.lint.packs.projects.find_user_rules():
             command += " --personal-rules"
         if self.event == "stop":
             command += " --changed"
@@ -108,13 +108,13 @@ class HookRunner:
             retrieval_command=command,
         )
         reporter = FindingsReporter(
-            state_store=self.ports.state_store,
-            clock=self.ports.clock,
+            state_store=self.deps.state_store,
+            clock=self.deps.clock,
             min_severity=self.min_severity or DEFAULT_MIN_SEVERITY[self.event],
             deadline=self.started + HOOK_TIMEOUT,
             formatter=formatter,
         )
-        return reporter.report(pending, projects=self.ports.lint.packs.projects)
+        return reporter.report(pending, projects=self.deps.lint.packs.projects)
 
     def _scan_files(
         self,
@@ -125,15 +125,15 @@ class HookRunner:
         project: str = "",
     ) -> ProjectScan:
         deadline = self.started + HOOK_TIMEOUT
-        remaining = deadline - self.ports.clock()
+        remaining = deadline - self.deps.clock()
         if remaining <= 0:
             raise DeadlineExceededError("timed out (time budget exhausted)")
-        with apply_deadline(deadline, clock=self.ports.clock):
+        with apply_deadline(deadline, clock=self.deps.clock):
             selection = (
                 select_scan(
                     config=config,
-                    vcs=self.ports.lint.vcs,
-                    projects=self.ports.lint.packs.projects,
+                    vcs=self.deps.lint.vcs,
+                    projects=self.deps.lint.packs.projects,
                     changed=True,
                     uncommitted=True,
                 )
@@ -145,8 +145,8 @@ class HookRunner:
             run = FindingsLintRun(config=config, selection=selection)
             result = run_lint_scan(
                 run=run,
-                ports=self.ports.lint,
-                user_rules=self.ports.lint.packs.projects.find_user_rules(),
+                deps=self.deps.lint,
+                user_rules=self.deps.lint.packs.projects.find_user_rules(),
             )
             scan = result.step
             scanned_files = {
@@ -159,7 +159,7 @@ class HookRunner:
                 case StepFailedFindings(findings=findings):
                     # Keep the findings on uncommitted changes, or all when Git can't say.
                     try:
-                        changed = self.ports.lint.vcs.read_changed_lines(
+                        changed = self.deps.lint.vcs.read_changed_lines(
                             root=config.root,
                             files=scan.list_finding_files(root=config.root),
                         )
@@ -189,7 +189,7 @@ class HookRunner:
         directory: Path,
         session: str,
     ) -> ProjectScan:
-        config = resolve_hook_config(directory, ports=self.ports.lint)
+        config = resolve_hook_config(directory, deps=self.deps.lint)
         if config is None or (config.git_root is None and config.file is None):
             return ProjectScan(scan=StepPassed())
         return self._scan_files(
@@ -203,12 +203,12 @@ class HookRunner:
         payload: PostEditInput,
     ) -> Iterator[ProjectScan]:
         directory = payload.directory
-        projects = self.ports.lint.packs.projects
+        projects = self.deps.lint.packs.projects
         grouped = group_paths_by_project(
             directory=directory, paths=payload.paths, projects=projects
         )
         for root, paths in sorted(grouped.items()):
-            config = resolve_hook_config(root, ports=self.ports.lint)
+            config = resolve_hook_config(root, deps=self.deps.lint)
             if not config or not (
                 files := select_files(config=config, paths=paths, projects=projects)
             ):
@@ -234,13 +234,13 @@ def run_hook_event(
     report_errors: bool,
     min_severity: Severity | None,
     started: float,
-    ports: HookEventPorts,
+    deps: HookEventDeps,
 ) -> HookRunOutcome:
     runner = HookRunner(
         started=started,
         min_severity=min_severity,
         event=event,
-        ports=ports,
+        deps=deps,
     )
     warnings: list[str] = []
     scans: list[ProjectScan] = []

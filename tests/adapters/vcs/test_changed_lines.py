@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from rulepack.adapters.vcs import GitWorkspaceAdapter
+from rulepack.adapters.vcs import GitWorkspaceVcs
 from rulepack.core.errors import DeadlineExceededError, LintError
 from rulepack.core.models.lint import ChangedLines, ChangedSelection
 from rulepack.core.ports import WorkspaceVcs
@@ -38,7 +38,7 @@ def test_parse_diff_ranges_marks_changed_lines_when_hunks_add_delete_and_malform
         "@@ malformed header\n"
     )
 
-    assert GitWorkspaceAdapter.parse_diff_ranges(diff, root=tmp_path) == {
+    assert GitWorkspaceVcs.parse_diff_ranges(diff, root=tmp_path) == {
         "a.py": [(2, 4), (13, 14), (21, 21)]
     }
 
@@ -46,7 +46,7 @@ def test_parse_diff_ranges_marks_changed_lines_when_hunks_add_delete_and_malform
 def test_parse_diff_ranges_unquotes_path_when_git_escapes_it(tmp_path: Path) -> None:
     diff = '+++ "b/q\\"x\\303\\261.py"\n@@ -1 +1 @@\n+changed\n'
 
-    assert GitWorkspaceAdapter.parse_diff_ranges(diff, root=tmp_path) == {
+    assert GitWorkspaceVcs.parse_diff_ranges(diff, root=tmp_path) == {
         'q"xñ.py': [(1, 1)]
     }
 

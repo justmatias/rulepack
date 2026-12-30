@@ -13,7 +13,7 @@ from rulepack.core.models.hook import (
     HookRegistration,
     UnreadableHookFile,
 )
-from rulepack.core.ports import HookSetupPorts, ProjectStore
+from rulepack.core.ports import HookSetupDeps, ProjectStore
 
 from .hook_files import (
     collect_places,
@@ -67,10 +67,10 @@ def find_matcher_problem(
 
 
 def find_registration_problems(
-    *, harness: HarnessSetup, registration: HookRegistration, ports: HookSetupPorts
+    *, harness: HarnessSetup, registration: HookRegistration, deps: HookSetupDeps
 ) -> Iterator[str]:
     rulepack = registration.rulepack
-    if not ports.is_executable_available(rulepack.executable):
+    if not deps.is_executable_available(rulepack.executable):
         yield (
             f"{rulepack.executable!r} is not on this shell's PATH. Install rulepack"
             " where the agent can run it, or use an absolute path."
@@ -145,7 +145,7 @@ def find_coverage_problems(
 
 
 def diagnose_hook_file(
-    *, hook_file: HookFileRead, project: Path, home: Path, ports: HookSetupPorts
+    *, hook_file: HookFileRead, project: Path, home: Path, deps: HookSetupDeps
 ) -> Iterator[DoctorCheck]:
     harness = hook_file.harness
     location = format_hook_location(path=hook_file.path, project=project, home=home)
@@ -160,7 +160,7 @@ def diagnose_hook_file(
         subject = f"{harness.name} {location} {registration.harness_event}"
         problems = list(
             find_registration_problems(
-                harness=harness, registration=registration, ports=ports
+                harness=harness, registration=registration, deps=deps
             )
         )
         yield from (
@@ -174,18 +174,18 @@ def diagnose_hook_file(
 
 
 def diagnose_hooks(
-    *, directory: Path, home: Path, ports: HookSetupPorts
+    *, directory: Path, home: Path, deps: HookSetupDeps
 ) -> list[DoctorCheck]:
-    project = ports.projects.locate(directory).git_root or directory
+    project = deps.projects.locate(directory).git_root or directory
     hook_files = [
         parse_hook_file(raw)
-        for raw in ports.hook_files.discover_raw_hook_files(project=project, home=home)
+        for raw in deps.hook_files.discover_raw_hook_files(project=project, home=home)
     ]
-    checks = [diagnose_project(directory, projects=ports.projects)]
+    checks = [diagnose_project(directory, projects=deps.projects)]
     for hook_file in hook_files:
         checks.extend(
             diagnose_hook_file(
-                hook_file=hook_file, project=project, home=home, ports=ports
+                hook_file=hook_file, project=project, home=home, deps=deps
             )
         )
     harnesses = {

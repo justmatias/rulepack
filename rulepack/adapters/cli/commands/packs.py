@@ -7,14 +7,13 @@ from rulepack.core.errors import OPERATIONAL_ERRORS
 from rulepack.core.models.lint import StepFailedError
 from rulepack.core.models.packs import SourceDescription, SourceUpgrade
 from rulepack.core.packs import SourceLocker, describe_sources
-from rulepack.core.ports import (
-    PackPorts,
-    ProjectStore,
-    RuleEngine,
-    SourceCatalogStore,
-)
 from rulepack.core.verify import check_source_packs
-from rulepack.injections import build_container
+from rulepack.injections import (
+    build_catalog_store,
+    build_pack_deps,
+    build_project_store,
+    build_rule_engine,
+)
 
 # Intra-package imports within adapters/cli (absolute imports are deep imports).
 # ast-grep-ignore: no-parent-relative-import
@@ -83,11 +82,8 @@ def print_upgrades(changes: list[SourceUpgrade]) -> None:
 
 
 def build_locker() -> SourceLocker:
-    container = build_container()
-    return SourceLocker(
-        config=container.get(ProjectStore).resolve_config(),
-        ports=container.get(PackPorts),
-    )
+    deps = build_pack_deps()
+    return SourceLocker(config=deps.projects.resolve_config(), deps=deps)
 
 
 @app.command()
@@ -105,10 +101,9 @@ def lock() -> None:
 @app.command()
 def validate(*, json_output: StepJsonOutput = False) -> None:
     """Validate this repository's packs.toml."""
-    container = build_container()
-    config = container.get(ProjectStore).resolve_config()
-    engine = container.get(RuleEngine)
-    catalogs = container.get(SourceCatalogStore)
+    config = build_project_store().resolve_config()
+    engine = build_rule_engine()
+    catalogs = build_catalog_store()
     try:
         result = check_source_packs(root=config.root, catalogs=catalogs, engine=engine)
     except OPERATIONAL_ERRORS as error:
@@ -138,11 +133,10 @@ def upgrade(
 @app.command(name="list")
 def listing(*, json_output: SourcesJsonOutput = False) -> None:
     """List every source's packs and checks."""
-    container = build_container()
-    config = container.get(ProjectStore).resolve_config()
-    ports = container.get(PackPorts)
+    deps = build_pack_deps()
+    config = deps.projects.resolve_config()
     described = describe_sources(
-        config=config, lock=ports.projects.read_lock(config.lock_file), ports=ports
+        config=config, lock=deps.projects.read_lock(config.lock_file), deps=deps
     )
     if json_output:
         # Both kinds of source keep every key, in this order, with `packs` last.

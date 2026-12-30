@@ -18,9 +18,9 @@ from rulepack.core.models.lint import (
     find_diff_base,
     list_findings,
 )
-from rulepack.core.ports import DEFAULT_BASE_REFS, LintPorts
+from rulepack.core.ports import DEFAULT_BASE_REFS
 from rulepack.core.shared import collapse_text
-from rulepack.injections import build_container
+from rulepack.injections import build_lint_deps
 
 # Intra-package imports within adapters/cli (absolute imports are deep imports).
 # ast-grep-ignore: no-parent-relative-import
@@ -118,15 +118,15 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
         raise typer.BadParameter(
             "--changed-lines needs --changed", param_hint="--changed-lines"
         )
-    ports = build_container().get(LintPorts)
-    packs = ports.packs
+    deps = build_lint_deps()
+    packs = deps.packs
     with measure_phase("config"):
         config = packs.projects.resolve_config()
     run = build_lint_run(
         config=config,
         selection=select_scan(
             config=config,
-            vcs=ports.vcs,
+            vcs=deps.vcs,
             projects=packs.projects,
             files=files,
             changed=changed,
@@ -137,7 +137,7 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
     )
     result = run_lint_scan(
         run=run,
-        ports=ports,
+        deps=deps,
         user_rules=packs.projects.find_user_rules() if personal_rules else None,
     )
     match result:

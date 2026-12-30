@@ -1,4 +1,4 @@
-from .bundles import HookEventPorts, HookSetupPorts, LintPorts, PackPorts
+from .deps import HookEventDeps, HookSetupDeps, LintDeps, PackDeps
 from .engine import LoadedChecks, LoadedSourceChecks, PreparedScanner, RuleEngine
 from .hook import HookSettingsReader, SessionStateStore, SessionStateTransaction
 from .runtime import PhaseObserver
@@ -7,13 +7,13 @@ from .vcs import DEFAULT_BASE_REFS, SourceVcs, WorkspaceVcs
 
 __all__ = [
     "DEFAULT_BASE_REFS",
-    "HookEventPorts",
+    "HookEventDeps",
     "HookSettingsReader",
-    "HookSetupPorts",
-    "LintPorts",
+    "HookSetupDeps",
+    "LintDeps",
     "LoadedChecks",
     "LoadedSourceChecks",
-    "PackPorts",
+    "PackDeps",
     "PhaseObserver",
     "PreparedScanner",
     "ProjectStore",

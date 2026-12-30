@@ -7,7 +7,7 @@ note: |
   the adapter uses becomes a method, a static one if it needs no state. A
   function that several adapters share goes in its own module, as
   `run_git_process` does. The rule finds adapters by class name (ending in
-  Adapter, Store, Reader or Engine), so an adapter named another way evades it.
+  Vcs, Store, Reader or Engine), so an adapter named another way evades it.
 files:
   - 'rulepack/adapters/**/*.py'
 rule:
@@ -27,4 +27,4 @@ rule:
       kind: class_definition
       has:
         field: name
-        regex: (Adapter|Store|Reader|Engine)$
+        regex: (Vcs|Store|Reader|Engine)$

@@ -5,7 +5,7 @@ import pytest
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.config import GitSource
 from rulepack.core.packs import SourceLocker
-from rulepack.core.ports import PackPorts
+from rulepack.core.ports import PackDeps
 from tests.helpers.integration import PROJECT_STORE
 
 from .helpers import COMMITS, UpgradeCase, WriteTeamConfig
@@ -84,7 +84,7 @@ def test_upgrade_moves_the_config_and_lock_when_a_newer_pin_exists(
     case: UpgradeCase,
     write_team_config: WriteTeamConfig,
     lock_team: Callable[..., None],
-    upgrade_ports: Callable[[set[str]], PackPorts],
+    upgrade_deps: Callable[[set[str]], PackDeps],
 ) -> None:
     config = write_team_config(case.configured_ref)
     if case.locked_ref:
@@ -92,7 +92,7 @@ def test_upgrade_moves_the_config_and_lock_when_a_newer_pin_exists(
     before = PROJECT_STORE.read_lock(config.lock_file).sources.get("team")
     assert (before and before.commit) == (OLD if case.locked_ref else None)
 
-    [change] = SourceLocker(config=config, ports=upgrade_ports(case.tags)).upgrade(
+    [change] = SourceLocker(config=config, deps=upgrade_deps(case.tags)).upgrade(
         names=[], dry_run=False
     )
 
@@ -122,14 +122,14 @@ def test_upgrade_changes_nothing_when_the_locked_ref_cannot_move(
     tags: set[str],
     write_team_config: WriteTeamConfig,
     lock_team: Callable[..., None],
-    upgrade_ports: Callable[[set[str]], PackPorts],
+    upgrade_deps: Callable[[set[str]], PackDeps],
     read_project_bytes: Callable[[], list[bytes]],
 ) -> None:
     config = write_team_config(ref)
     lock_team(team=(ref, COMMITS.get(ref, OLD)))
     before = read_project_bytes()
 
-    changes = SourceLocker(config=config, ports=upgrade_ports(tags)).upgrade(
+    changes = SourceLocker(config=config, deps=upgrade_deps(tags)).upgrade(
         names=[], dry_run=False
     )
 
@@ -149,7 +149,7 @@ def test_upgrade_writes_nothing_when_dry_run(
     locked_ref: str,
     write_team_config: WriteTeamConfig,
     lock_team: Callable[..., None],
-    upgrade_ports: Callable[[set[str]], PackPorts],
+    upgrade_deps: Callable[[set[str]], PackDeps],
     read_project_bytes: Callable[[], list[bytes]],
 ) -> None:
     config = write_team_config(configured_ref)
@@ -157,7 +157,7 @@ def test_upgrade_writes_nothing_when_dry_run(
     before = read_project_bytes()
 
     changes = SourceLocker(
-        config=config, ports=upgrade_ports({"v1.0.0", "v2.0.0"})
+        config=config, deps=upgrade_deps({"v1.0.0", "v2.0.0"})
     ).upgrade(names=[], dry_run=True)
 
     assert [change.name for change in changes] == ["team"]
@@ -168,7 +168,7 @@ def test_upgrade_moves_only_the_named_source_when_given_a_name(
     *,
     write_team_config: WriteTeamConfig,
     lock_team: Callable[..., None],
-    upgrade_ports: Callable[[set[str]], PackPorts],
+    upgrade_deps: Callable[[set[str]], PackDeps],
 ) -> None:
     config = write_team_config(
         "main",
@@ -177,7 +177,7 @@ def test_upgrade_moves_only_the_named_source_when_given_a_name(
     )
     lock_team(team=("main", OLD), untouched=("main", OLD))
 
-    SourceLocker(config=config, ports=upgrade_ports(set())).upgrade(
+    SourceLocker(config=config, deps=upgrade_deps(set())).upgrade(
         names=["team"], dry_run=False
     )
 
@@ -188,9 +188,9 @@ def test_upgrade_moves_only_the_named_source_when_given_a_name(
 def test_upgrade_fails_when_a_source_name_is_unknown(
     *,
     write_team_config: WriteTeamConfig,
-    upgrade_ports: Callable[[set[str]], PackPorts],
+    upgrade_deps: Callable[[set[str]], PackDeps],
 ) -> None:
-    locker = SourceLocker(config=write_team_config("main"), ports=upgrade_ports(set()))
+    locker = SourceLocker(config=write_team_config("main"), deps=upgrade_deps(set()))
 
     with pytest.raises(ConfigError, match="no git source named unknown"):
         locker.upgrade(names=["unknown"], dry_run=False)
@@ -200,7 +200,7 @@ def test_upgrade_saves_nothing_when_an_overridden_check_disappears(
     *,
     write_team_config: WriteTeamConfig,
     lock_team: Callable[..., None],
-    upgrade_ports: Callable[[set[str]], PackPorts],
+    upgrade_deps: Callable[[set[str]], PackDeps],
     read_project_bytes: Callable[[], list[bytes]],
 ) -> None:
     config = write_team_config(
@@ -208,7 +208,7 @@ def test_upgrade_saves_nothing_when_an_overridden_check_disappears(
     )
     lock_team(team=("main", OLD))
     before = read_project_bytes()
-    locker = SourceLocker(config=config, ports=upgrade_ports(set()))
+    locker = SourceLocker(config=config, deps=upgrade_deps(set()))
 
     with pytest.raises(
         ConfigError, match="pack_overrides: unknown checks: removed-check"

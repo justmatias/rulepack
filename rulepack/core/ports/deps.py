@@ -11,29 +11,29 @@ from .vcs import SourceVcs, WorkspaceVcs
 
 
 @dataclass(frozen=True, slots=True)
-class PackPorts:
+class PackDeps:
     projects: ProjectStore
     sources: SourceVcs
     catalogs: SourceCatalogStore
 
 
 @dataclass(frozen=True, slots=True)
-class LintPorts:
-    packs: PackPorts
+class LintDeps:
+    packs: PackDeps
     vcs: WorkspaceVcs
     engine: RuleEngine
     observe_phase: PhaseObserver
 
 
 @dataclass(frozen=True, slots=True)
-class HookEventPorts:
-    lint: LintPorts
+class HookEventDeps:
+    lint: LintDeps
     state_store: SessionStateStore
     clock: MonotonicClock
 
 
 @dataclass(frozen=True, slots=True)
-class HookSetupPorts:
+class HookSetupDeps:
     projects: ProjectStore
     hook_files: HookSettingsReader
     is_executable_available: Callable[[str], bool]

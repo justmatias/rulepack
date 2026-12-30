@@ -20,7 +20,7 @@ from rulepack.adapters.engine.fake import (
 )
 from rulepack.adapters.runtime import load_settings, measure_phase
 from rulepack.adapters.storage import FilesystemCatalogStore
-from rulepack.adapters.vcs import GitSourceAdapter, GitWorkspaceAdapter
+from rulepack.adapters.vcs import GitSourceVcs, GitWorkspaceVcs
 from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.models.lint import (
     Finding,
@@ -31,8 +31,8 @@ from rulepack.core.models.packs import LockEntry, SourceChecks
 from rulepack.core.models.rules import PackCheck
 from rulepack.core.packs import SourceLocker
 from rulepack.core.ports import (
-    LintPorts,
-    PackPorts,
+    LintDeps,
+    PackDeps,
     RuleEngine,
     SourceCatalogStore,
     SourceVcs,
@@ -378,12 +378,12 @@ def consumer(
 
 @pytest.fixture
 def workspace_vcs() -> WorkspaceVcs:
-    return GitWorkspaceAdapter()
+    return GitWorkspaceVcs()
 
 
 @pytest.fixture
 def source_vcs() -> SourceVcs:
-    return GitSourceAdapter()
+    return GitSourceVcs()
 
 
 @pytest.fixture
@@ -397,16 +397,16 @@ def catalog_store(rule_engine: RuleEngine) -> SourceCatalogStore:
 
 
 @pytest.fixture
-def pack_ports(source_vcs: SourceVcs, catalog_store: SourceCatalogStore) -> PackPorts:
-    return PackPorts(projects=PROJECT_STORE, sources=source_vcs, catalogs=catalog_store)
+def pack_deps(source_vcs: SourceVcs, catalog_store: SourceCatalogStore) -> PackDeps:
+    return PackDeps(projects=PROJECT_STORE, sources=source_vcs, catalogs=catalog_store)
 
 
 @pytest.fixture
-def lint_ports(
-    *, pack_ports: PackPorts, workspace_vcs: WorkspaceVcs, rule_engine: RuleEngine
-) -> LintPorts:
-    return LintPorts(
-        packs=pack_ports,
+def lint_deps(
+    *, pack_deps: PackDeps, workspace_vcs: WorkspaceVcs, rule_engine: RuleEngine
+) -> LintDeps:
+    return LintDeps(
+        packs=pack_deps,
         vcs=workspace_vcs,
         engine=rule_engine,
         observe_phase=measure_phase,
@@ -443,10 +443,10 @@ def fake_engine(
 
 
 @pytest.fixture
-def lock_project(pack_ports: PackPorts) -> Callable[[Path], None]:
+def lock_project(pack_deps: PackDeps) -> Callable[[Path], None]:
     def lock(project: Path) -> None:
         SourceLocker(
-            config=PROJECT_STORE.resolve_config(start=project), ports=pack_ports
+            config=PROJECT_STORE.resolve_config(start=project), deps=pack_deps
         ).lock()
 
     return lock
