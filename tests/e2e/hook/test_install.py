@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
+from syrupy.assertion import SnapshotAssertion
 
 from tests.e2e.helpers import CliProject
 
@@ -80,8 +81,8 @@ def test_install_warns_when_the_user_scope_registers_the_event(
 def test_install_writes_nothing_when_dry_run(
     *,
     git_project: CliProject,
-    claude_settings_path: Path,
     user_home: Path,
+    cli_snapshot: SnapshotAssertion,
 ) -> None:
     project = git_project.run("hook", "install", "--harness", "claude", "--dry-run")
     user = git_project.run(
@@ -89,10 +90,8 @@ def test_install_writes_nothing_when_dry_run(
     )
 
     assert (project.returncode, user.returncode) == (0, 0)
-    assert f"Would write {claude_settings_path}:" in project.stdout
-    assert '+        "matcher": "Edit|MultiEdit|Write",' in project.stdout
-    assert "+++ ~/.claude/settings.json" in user.stdout
-    assert "Still to do for Claude Code:" in project.stdout
+    assert project.stdout == cli_snapshot(name="project")
+    assert user.stdout == cli_snapshot(name="user")
     assert [path.name for path in git_project.root.iterdir()] == [".git"]
     assert not user_home.exists()
 

@@ -2,6 +2,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from syrupy.assertion import SnapshotAssertion
 
 from tests.e2e.helpers import CliProject, RunCommand
 
@@ -100,7 +101,10 @@ def test_list_rejects_the_lock_when_the_commit_is_a_mutable_ref(
 
 
 def test_list_aligns_packs_and_separates_sources_when_multiple_exist(
-    path_project: CliProject, source_project: CliProject
+    *,
+    path_project: CliProject,
+    source_project: CliProject,
+    cli_snapshot: SnapshotAssertion,
 ) -> None:
     source_project.write_text(
         "packs.toml",
@@ -115,15 +119,7 @@ def test_list_aligns_packs_and_separates_sources_when_multiple_exist(
     completed = path_project.run("packs", "list")
 
     assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.splitlines() == [
-        f"extra: {source_project.root}",
-        "  extra/empty:       (no checks)",
-        "  extra/python-core: sample-error",
-        "",
-        f"team: {source_project.root}",
-        "  team/empty:       (no checks)",
-        "  team/python-core: sample-error",
-    ]
+    assert completed.stdout == cli_snapshot
 
 
 def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
