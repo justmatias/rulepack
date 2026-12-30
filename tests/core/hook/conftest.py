@@ -25,7 +25,6 @@ from rulepack.core.hook.history import (
     MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
     FindingsReporter,
-    ReconciledFindings,
     finalize_session_state,
     reconcile_session_state,
 )
@@ -43,6 +42,7 @@ from rulepack.core.models.hook import (
     DoctorCheck,
     HarnessSetup,
     HookEvent,
+    PostEditInput,
     SessionScope,
     SessionState,
     SettingsPlan,
@@ -81,9 +81,11 @@ from .helpers import (
     FileState,
     LayoutCase,
     OtherScope,
+    PlanCase,
     PostEditUnderStopCase,
     RecordingWorkspaceVcs,
     RemovalCase,
+    SessionScan,
     make_file_state,
     render,
 )
@@ -104,16 +106,18 @@ def tight_budget(request: pytest.FixtureRequest) -> int:
 @pytest.fixture
 def scan_session(
     project_root: Path, fake_projects: FakeProjectStore
-) -> Callable[..., ReconciledFindings]:
-    state = SessionState()
+) -> Callable[..., SessionScan]:
+    current = SessionState()
 
     def run(
         *,
         findings: list[Finding],
         files: set[str] | None = None,
         omitted: list[Finding] | None = None,
-    ) -> ReconciledFindings:
-        nonlocal state
+        min_severity: Severity = "hint",
+        state: SessionState | None = None,
+    ) -> SessionScan:
+        nonlocal current
         scope = SessionScope(
             session="s",
             root=project_root,
@@ -125,14 +129,14 @@ def scan_session(
             },
         )
         result = reconcile_session_state(
-            state=state,
+            state=state if state is not None else current,
             findings=findings,
             scope=scope,
-            min_severity="hint",
+            min_severity=min_severity,
             read_lines=fake_projects.read_source_lines,
         )
-        state = finalize_session_state(result, omitted=omitted or [])
-        return result
+        current = finalize_session_state(result, omitted=omitted or [])
+        return SessionScan(new_findings=result.new_findings, state=current)
 
     return run
 
@@ -320,6 +324,49 @@ def violating_deps(
 @pytest.fixture
 def post_edit_runner(make_runner: Callable[..., HookRunner]) -> HookRunner:
     return make_runner(event="post-edit")
+
+
+@pytest.fixture
+# pylint: disable-next=too-many-arguments  # setup for a two-project edit
+def two_project_edit(
+    *,
+    project_root: Path,
+    bare_except_source: str,
+    fake_projects: FakeProjectStore,
+    make_config: Callable[..., ResolvedConfig],
+    sample_error_finding: Finding,
+    build_hook_deps: Callable[..., HookEventDeps],
+) -> Callable[..., tuple[HookEventDeps, PostEditInput]]:
+    subproject = project_root / "sub"
+    fake_projects.configs[subproject] = make_config(
+        root=subproject, git_root=project_root
+    )
+    paths = [project_root / "app.py", subproject / "app.py"]
+    for path in paths:
+        fake_projects.files[path] = bare_except_source
+    finding = sample_error_finding.model_copy(update={"file": "app.py", "line": 3})
+
+    def edit(
+        *,
+        subproject_scan: JsonScanResult | None = None,
+        session_id: str = "",
+    ) -> tuple[HookEventDeps, PostEditInput]:
+        scan = JsonScanFindings(findings=[finding], files={Path("app.py")})
+        deps = build_hook_deps(
+            projects_by_dir={
+                project_root / "lint": scan,
+                subproject / "lint": (
+                    subproject_scan if subproject_scan is not None else scan
+                ),
+            },
+            changed_lines=ChangedLines(untracked={"app.py"}),
+        )
+        request = PostEditInput(
+            directory=project_root, paths=paths, session_id=session_id
+        )
+        return deps, request
+
+    return edit
 
 
 @pytest.fixture
@@ -567,6 +614,14 @@ def plan_for_uninstall(
     return plan
 
 
+@pytest.fixture(params=["install", "uninstall"])
+def plan(*, request: pytest.FixtureRequest) -> PlanCase:
+    call: Callable[..., SettingsPlan | BlockedPlan] = request.getfixturevalue(
+        f"plan_for_{request.param}"
+    )
+    return PlanCase(kind=str(request.param), call=call)
+
+
 @pytest.fixture(params=HARNESS_SETUPS, ids=lambda setup: setup.slug)
 def harness_setup(request: pytest.FixtureRequest) -> HarnessSetup:
     return request.param
@@ -738,10 +793,11 @@ def make_runner(hook_event_deps: HookEventDeps) -> Callable[..., HookRunner]:
         event: HookEvent,
         min_severity: Severity | None = None,
         deps: HookEventDeps | None = None,
+        started: float = math.inf,
     ) -> HookRunner:
         return HookRunner(
             event=event,
-            started=math.inf,
+            started=started,
             deps=deps or hook_event_deps,
             min_severity=min_severity,
         )

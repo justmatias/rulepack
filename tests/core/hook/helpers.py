@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -6,9 +7,12 @@ from pydantic import BaseModel, Field
 
 from rulepack.core.hook.format import STOP_CHAR_BUDGET, FindingsFormatter
 from rulepack.core.models.hook import (
+    BlockedPlan,
     DoctorCheck,
     FindingsReport,
     ProjectScan,
+    SessionState,
+    SettingsPlan,
 )
 from rulepack.core.models.lint import (
     ChangedLines,
@@ -29,16 +33,30 @@ from tests.helpers.pure import (
 RETRIEVAL_COMMAND = "rulepack lint --json"
 
 
+@dataclass(frozen=True, slots=True)
+class SessionScan:
+    new_findings: list[Finding]
+    state: SessionState
+
+
+@dataclass(frozen=True, slots=True)
+class PlanCase:
+    kind: str
+    call: Callable[..., SettingsPlan | BlockedPlan]
+
+
 def render_findings(
     *,
     findings: list[Finding] | None = None,
     messages: list[str] | None = None,
+    scans: list[ProjectScan] | None = None,
     budget: int = STOP_CHAR_BUDGET,
     command: str = RETRIEVAL_COMMAND,
 ) -> FindingsReport:
-    scans = [ProjectScan(scan=judge_findings(findings or []))]
-    if messages:
-        scans.append(ProjectScan(scan=StepFailedError(messages=messages)))
+    if scans is None:
+        scans = [ProjectScan(scan=judge_findings(findings or []))]
+        if messages:
+            scans.append(ProjectScan(scan=StepFailedError(messages=messages)))
     return FindingsFormatter(
         char_budget=budget,
         retrieval_command=command,
