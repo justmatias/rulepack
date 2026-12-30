@@ -103,8 +103,6 @@ def antigravity_edit(
 def run_hook(
     *, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, run_rulepack: RunCommand
 ) -> RunCommand:
-    """Run a hook in-process, from a folder outside the repository."""
-
     def run(
         *,
         repository: Path,
@@ -123,8 +121,6 @@ def run_hook(
 
 @pytest.fixture
 def run_hook_process(tmp_path: Path) -> RunCommand:
-    """Run a hook in its own process, for behavior that needs one."""
-
     def run(
         *,
         repository: Path,
@@ -238,14 +234,12 @@ def _write_all_severity_target(
     ids=["post-edit", "stop", "min-severity-hint"],
 )
 def threshold_case(request: pytest.FixtureRequest) -> ThresholdCase:
-    """A hook event, its --min-severity and the severities it reports."""
     case: ThresholdCase = request.param
     return case
 
 
 @pytest.fixture
 def _install_fake_rulepack(tool_directory: Path, _patch_tool_directories: None) -> None:
-    """Put an empty `rulepack` on PATH; doctor must resolve it without running it."""
     for name in ("rulepack", "rulepack.exe"):
         (tool_directory / name).touch(mode=0o755)
 
@@ -357,7 +351,6 @@ def _write_narrow_matcher_hook(
 
 @pytest.fixture
 def populated_settings_text(claude_settings_path: Path) -> str:
-    """Write Claude Code settings without rulepack; return the text written."""
     text = '{\n    "model": "opus",\n    "env": {}\n}\n'
     claude_settings_path.parent.mkdir(parents=True)
     claude_settings_path.write_bytes(text.encode())

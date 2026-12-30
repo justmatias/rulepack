@@ -24,8 +24,6 @@ from rulepack.core.ports import (
 
 @dataclass(frozen=True, slots=True)
 class FakePreparedScanner(PreparedScanner):
-    """A scanner whose results are given."""
-
     text: TextScanResult
     json: JsonScanResult
     severities: InspectionOutcome
@@ -42,11 +40,6 @@ class FakePreparedScanner(PreparedScanner):
 
 @dataclass(frozen=True, slots=True)
 class FakeLoadedChecks(LoadedChecks):
-    """Given project checks and the scanner they open.
-
-    Only the methods that tests call are filled in.
-    """
-
     documents: tuple[tuple[Path, RuleDocument], ...]
     scanner: PreparedScanner | None
 
@@ -71,8 +64,6 @@ class FakeLoadedChecks(LoadedChecks):
 
 @dataclass(frozen=True, slots=True)
 class FakeLoadedSourceChecks(LoadedSourceChecks):
-    """A pack source whose checks and rule test documents are given."""
-
     discovered: SourceChecks
     rule_tests: list[RuleTestDocument]
 
@@ -91,8 +82,6 @@ class FakeLoadedSourceChecks(LoadedSourceChecks):
 
 @dataclass(frozen=True, slots=True)
 class FakeRuleEngine(RuleEngine):
-    """An engine that reads nothing and returns what it was given."""
-
     project: LoadedChecks
     source: LoadedSourceChecks
 

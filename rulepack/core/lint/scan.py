@@ -173,7 +173,6 @@ def run_scan_step(
 def run_lint_scan(
     *, run: LintRun, ports: LintPorts, user_rules: Path | None = None
 ) -> LintScanResult:
-    """Open a scanner for `run`'s checks and execute its scan step."""
     with ports.observe_phase("packs"):
         checks = load_pack_checks(config=run.config, ports=ports.packs)
     merged = open_lint_scanner(

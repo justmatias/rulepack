@@ -30,7 +30,6 @@ def load_source_checks_root(root: Path) -> ChecksRoot | None:
 
 
 def discover_checks(*, root: Path, checks_root: ChecksRoot | None) -> SourceChecks:
-    """The source's checks and rule test folders."""
     sgconfig = checks_root.sgconfig if checks_root is not None else Sgconfig()
     test_directories = tuple(
         dict.fromkeys(
@@ -58,7 +57,6 @@ def discover_checks(*, root: Path, checks_root: ChecksRoot | None) -> SourceChec
 def read_source_rule_tests(
     *, root: Path, test_directories: tuple[Path, ...]
 ) -> Generator[RuleTestDocument, None, None]:
-    """Each document of the source's rule tests, read from inside the source."""
     # A file under several test folders is read once.
     paths = dict.fromkeys(
         resolve_inside(root=root, relative=path, field_label="rule test")

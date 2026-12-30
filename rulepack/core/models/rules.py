@@ -13,8 +13,6 @@ class RuleDocument(StrictModel):
 
 
 class RuleTestDocument(BaseModel):
-    """The keys of a rule test document that rulepack reads."""
-
     id: str = Field(description="The tested rule ID.")
     valid: list[str] | None = Field(
         default=None, description="Code the rule must not match."
@@ -33,8 +31,6 @@ class PackCheck(StrictModel):
 
 
 class RuleSelection(StrictModel):
-    """Which checks run, after project, pack and personal rules are combined."""
-
     project_checks: list[tuple[Path, RuleDocument]] = Field(
         description="Every check in the project's rule folders, with its file."
     )
@@ -58,7 +54,6 @@ class RuleSelection(StrictModel):
 
     @property
     def selected(self) -> set[str]:
-        """The IDs of the pack checks that run."""
         return self.checks.keys() - self.exclusions.keys()
 
     @classmethod
@@ -91,7 +86,6 @@ class RuleSelection(StrictModel):
         )
 
     def build_pack_check_body(self, check_id: str) -> dict[object, object]:
-        """The pack check's YAML mapping, with the project's severity applied."""
         body = self.checks[check_id].document.body
         if check_id in self.overrides.severity:
             return {**body, "severity": self.overrides.severity[check_id]}

@@ -130,7 +130,6 @@ class LockEntry(GitSource):
         return self.commit
 
     def matches(self, source: GitSource) -> bool:
-        """Whether this pin was made for the source's current git URL and ref."""
         return (self.git, self.ref) == (source.git, source.ref)
 
 

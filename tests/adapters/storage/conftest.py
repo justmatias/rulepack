@@ -159,7 +159,6 @@ def damage_entry(request: pytest.FixtureRequest) -> Callable[[Path], None]:
 
 @pytest.fixture
 def _write_file_at_catalog_directory(catalog_directory: Path) -> None:
-    """A file where the catalog cache wants its folder, so nothing can be stored."""
     catalog_directory.parent.mkdir(parents=True, exist_ok=True)
     catalog_directory.touch()
 
@@ -168,7 +167,6 @@ def _write_file_at_catalog_directory(catalog_directory: Path) -> None:
 def two_source_consumer(
     *, tmp_path: Path, consumer: Path, lock_project: Callable[[Path], None]
 ) -> Path:
-    """A consumer locked to a pack from each of two git sources."""
     second = tmp_path / "second"
     write_source(root=second, packs={"errors": ["sample-warning"]})
     url = publish_source(second, tmp_path / "second.git")

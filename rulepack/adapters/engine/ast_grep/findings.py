@@ -22,8 +22,6 @@ class StreamRange(BaseModel):
 
 
 class StreamMatch(BaseModel):
-    """One ast-grep `--json=stream` match, with the fields a finding needs."""
-
     file: str = Field(min_length=1, description="The scanned file's path.")
     rule_id: str = Field(
         min_length=1, validation_alias="ruleId", description="The rule that fired."
@@ -40,7 +38,6 @@ class StreamMatch(BaseModel):
 
 
 def flatten_note(note: str) -> str | None:
-    """A pack-authored note as one line of printable text, at most NOTE_LIMIT long."""
     return collapse_text(note)[:NOTE_LIMIT].rstrip() or None
 
 

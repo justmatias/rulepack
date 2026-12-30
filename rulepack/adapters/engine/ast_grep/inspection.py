@@ -20,7 +20,6 @@ class InspectLine(StrictModel):
 
 
 def parse_inspect_lines(stderr: str) -> list[InspectLine]:
-    """Parse the `--inspect` trace lines in ast-grep's stderr, skipping the rest."""
     lines = []
     for line in stderr.splitlines():
         if not line.startswith("sg: "):
@@ -39,14 +38,12 @@ def parse_inspect_lines(stderr: str) -> list[InspectLine]:
 
 
 def strip_inspect_lines(stderr: str) -> str:
-    """The stderr diagnostics without the `--inspect` trace lines."""
     return "".join(
         line for line in stderr.splitlines(keepends=True) if not line.startswith("sg: ")
     )
 
 
 def parse_summarized_entities(stderr: str, *, entity: str) -> list[InspectLine] | None:
-    """Parse `--inspect` entities for `entity`, or None when its summary is missing."""
     lines = parse_inspect_lines(stderr)
     if not any(
         line.granularity == "summary" and line.entity == entity for line in lines
@@ -58,7 +55,6 @@ def parse_summarized_entities(stderr: str, *, entity: str) -> list[InspectLine] 
 
 
 def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionOutcome:
-    """Parse `ast-grep scan --inspect entity` stderr into rule severities by ID."""
     if completed.returncode:
         message = strip_inspect_lines(completed.stderr).strip() or describe_exit(
             subcommand="scan", returncode=completed.returncode

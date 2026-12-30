@@ -41,7 +41,6 @@ def run_rule_tests(*, sgconfig: Path, root: Path) -> list[str] | EngineError:
 def run_checks_rule_tests(
     *, checks_root: ChecksRoot | None, root: Path
 ) -> StepPassed | StepSkipped | StepFailedError:
-    """Run ast-grep rule tests for `checks_root`."""
     # A missing configured `testDir` still runs so ast-grep reports the error.
     if checks_root is None or not any(
         not directory.is_dir() or list_rule_yaml(directory)

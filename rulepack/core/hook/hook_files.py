@@ -24,8 +24,6 @@ from rulepack.core.shared import format_relative_posix
 
 
 class ParsedEntry(HookHandler):
-    """An event entry as the hook file writes it."""
-
     matcher: str | None = Field(
         default=None, description="Tool matcher, None to match every tool."
     )
@@ -102,7 +100,6 @@ def keep_substitutions(span: re.Match[str]) -> str:
 
 
 def chains_commands(command: str) -> bool:
-    """Whether the shell command runs more than one command."""
     unquoted = NOT_CHAINING.sub(keep_substitutions, command.strip())
     return CHAINING.search(unquoted) is not None
 
@@ -110,7 +107,6 @@ def chains_commands(command: str) -> bool:
 def select_tables(
     *, harness: HarnessSetup, document: dict[str, object]
 ) -> dict[str, object]:
-    """The document's event tables, each under the key that holds it."""
     if harness.named_sets:
         return {
             key: value
@@ -168,7 +164,6 @@ def format_hook_location(*, path: Path, project: Path, home: Path) -> str:
 def collect_places(
     *, harness: HarnessSetup, hook_files: list[HookFileRead], project: Path, home: Path
 ) -> dict[HookEvent, list[tuple[str, HookRegistration]]]:
-    """Each hook event's (file location, registration) pairs in the harness's files."""
     places: dict[HookEvent, list[tuple[str, HookRegistration]]] = {
         event: [] for event in harness.events
     }

@@ -12,8 +12,6 @@ from rulepack.core.ports import HookSettingsReader
 
 
 class FileHookSettingsReader(HookSettingsReader):
-    """Hook files in the project and home directories."""
-
     def discover_raw_hook_files(
         self, *, project: Path, home: Path
     ) -> list[RawHookFileRead]:

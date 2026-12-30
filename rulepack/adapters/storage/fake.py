@@ -8,8 +8,6 @@ from rulepack.core.shared import CommitHash
 
 @dataclass(frozen=True, slots=True)
 class FakeSourceCatalogStore(SourceCatalogStore):
-    """Sources that all hold the same catalog."""
-
     catalog: SourceCatalog
 
     def load_path_catalog(self, root: Path) -> SourceCatalog:  # pragma: no cover

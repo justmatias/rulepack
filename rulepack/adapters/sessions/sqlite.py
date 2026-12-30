@@ -50,7 +50,6 @@ class SqliteSessionStateTransaction(SessionStateTransaction):
         )
 
     def _locate_state_path(self, *, root: Path, session: str) -> Path:
-        """File storing reported findings for one project and session."""
         key = hashlib.sha256(
             json.dumps([str(root.resolve()), session]).encode("utf-8")
         ).hexdigest()
@@ -75,7 +74,6 @@ class SqliteSessionStateStore(SessionStateStore):
     def transaction(
         self, *, timeout: float
     ) -> Generator[SqliteSessionStateTransaction, None, None]:
-        """Use SQLite's cross-process writer lock for updates and pruning."""
         directory = self.locate_state_directory()
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         try:

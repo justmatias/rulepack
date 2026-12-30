@@ -8,7 +8,7 @@ from .environment import read_environment
 
 
 class SettingsError(ValueError):
-    """A RULEPACK_* environment variable has an invalid value."""
+    pass
 
 
 class RuntimeSettings(BaseModel):

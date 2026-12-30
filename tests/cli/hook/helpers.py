@@ -29,7 +29,6 @@ type ReadReport = Callable[[subprocess.CompletedProcess[str]], str]
 
 
 def build_hook_arguments(*, event: str, min_severity: str | None) -> list[str]:
-    """The arguments that follow `rulepack hook`."""
     if min_severity is None:
         return [event]
     return [event, "--min-severity", min_severity]
@@ -41,7 +40,6 @@ def read_stderr_report(result: subprocess.CompletedProcess[str]) -> str:
 
 
 def format_hook_finding(finding: Finding) -> str:
-    """The line a hook prints for a single lint finding."""
     return f"{finding.file}:{finding.line} {finding.rule}: {finding.message}"
 
 

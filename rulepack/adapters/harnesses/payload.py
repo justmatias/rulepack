@@ -70,7 +70,6 @@ class HookPayload(BaseModel):
     )
 
     def is_stop_continuation(self) -> bool:
-        """True when the harness already continued the agent after a stop hook."""
         return self.stop_hook_active or self.loop_count > 0
 
     def resolve_directory(self) -> Path:

@@ -41,7 +41,6 @@ def plan_scanner(
     user_rules: Path | None,
     engine: RuleEngine,
 ) -> tuple[contextlib.AbstractContextManager[PreparedScanner | None], RuleSelection]:
-    """Select the rules and the scanner to open, without opening it yet."""
     needs_temporary_config = bool(config.values.packs) or user_rules is not None
     # With no packs or user rules, ast-grep reads the rule files itself and skips
     # any its `.ignore` lists, so a file only it can skip must not fail here.

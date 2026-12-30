@@ -103,7 +103,6 @@ class Sgconfig(SgconfigModel):
     def iter_rule_documents(
         self, *, skip_unreadable: bool = False
     ) -> Iterator[tuple[Path, RuleDocument]]:
-        """Each check in the rule folders, with its file."""
         for directory in self.rule_directories:
             for path in list_rule_yaml(directory):
                 try:
@@ -117,7 +116,6 @@ class Sgconfig(SgconfigModel):
         return [entry.test_dir for entry in self.test_configs or []]
 
     def resolve_paths(self, base: Path) -> Self:
-        """A copy whose relative paths start from `base`."""
         update: dict[str, object] = {
             "rule_directories": [base / path for path in self.rule_directories]
         }
@@ -179,7 +177,6 @@ class Sgconfig(SgconfigModel):
 
     @classmethod
     def read(cls, path: Path) -> Self:
-        """The ast-grep config at `path`, with paths resolved against its folder."""
         with open_ast_grep_yaml(path) as loader:
             data = loader.get_single_data()
         if data is None:

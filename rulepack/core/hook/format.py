@@ -33,8 +33,6 @@ class ReportEntry(StrictModel):
 
 
 class FindingEntry(ReportEntry):
-    """The report line of one finding."""
-
     project: str = Field(description="Project label of the finding.")
     finding: Finding = Field(description="The finding the line renders.")
 
@@ -44,7 +42,6 @@ def build_group_key(finding: Finding) -> tuple[str, str]:
 
 
 def list_error_messages(scan: StepResult) -> list[str]:
-    """What a failed scan says besides its findings."""
     match scan:
         case StepFailedError(messages=messages):
             return messages

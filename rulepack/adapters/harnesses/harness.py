@@ -21,15 +21,12 @@ EVENT_NAME_KEY = "hookEventName"
 
 
 class Harness(StrictModel):
-    """Decode one invocation and deliver its diagnostics."""
-
     report_errors: ClassVar[bool] = True
     event: HookEvent = Field(description="Hook operation requested by the CLI.")
     request: HookInput = Field(description="Decoded input from the agent.")
 
     @classmethod
     def parse(cls, data: object, event: HookEvent) -> Self | None:
-        """This harness for the decoded JSON, or None when it is another's."""
         payload = HookPayload.model_validate(data)
         if not cls.matches(payload):
             return None

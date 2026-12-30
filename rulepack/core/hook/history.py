@@ -71,16 +71,12 @@ def reconcile_session_state(
 
 
 class Occurrence(StrictModel):
-    """A matched finding with its source key and prior delivery status."""
-
     finding: Finding = Field(description="The matched finding.")
     key: str = Field(description="Source-content key with line number.")
     reported: bool = Field(description="Whether a matching copy was already reported.")
 
 
 class ReconciledFindings(StrictModel):
-    """Matched occurrences and undelivered findings awaiting formatting."""
-
     unscanned_files: ReportedCounts = Field(
         description="Reported finding counts for files outside this scan.",
     )
@@ -90,7 +86,6 @@ class ReconciledFindings(StrictModel):
 
     @property
     def new_findings(self) -> list[Finding]:
-        """Findings not yet delivered in this session."""
         return [
             occurrence.finding
             for path_occurrences in self.occurrences.values()
@@ -201,6 +196,5 @@ class FindingsReporter:
             return report.lines
 
     def _filter(self, item: ProjectScan) -> ProjectScan:
-        """An untracked scan with only the findings severe enough to report."""
         scan = filter_scan_result(item.scan, min_severity=self.min_severity)
         return ProjectScan(project=item.project, scan=scan)

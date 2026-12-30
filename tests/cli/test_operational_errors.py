@@ -81,7 +81,6 @@ def test_help_works_when_a_setting_is_invalid(repository_root: Path) -> None:
 def test_command_names_the_path_when_the_file_system_refuses_a_write(
     git_repository: Path, run_rulepack: RunCommand
 ) -> None:
-    # A file where init needs a folder.
     (git_repository / "lint").write_text("", encoding="utf-8")
 
     result = run_rulepack("init", "--local-checks", working_directory=git_repository)

@@ -21,8 +21,6 @@ GLOB_FLAGS = glob.GLOBSTAR | glob.DOTMATCH | glob.BRACE | glob.FORCEUNIX | glob.
 
 
 class ExclusionPattern(StrictModel):
-    """One `scan.exclude` entry translated into a wcmatch pattern."""
-
     pattern: str = Field(
         description="wcmatch glob pattern relative to the config root."
     )
@@ -82,7 +80,6 @@ def is_excluded(*, path: Path, root: Path, exclusions: list[ExclusionPattern]) -
 def select_files(
     *, config: ResolvedConfig, paths: list[Path], projects: ProjectStore
 ) -> list[Path]:
-    """The given files that exist and are not excluded."""
     exclusions = [
         parsed
         for raw in config.values.scan.exclude

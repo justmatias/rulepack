@@ -183,7 +183,6 @@ def render(document: dict[str, object], *, indent: int = 2) -> str:
 
 
 def make_group_case(*, directory: str, name: str, matcher: str) -> InstallCase:
-    """Claude Code and Codex, which nest handlers in matcher groups."""
     notify = {"hooks": [{"type": "command", "command": "notify"}]}
     format_edit = {"matcher": "Edit", "hooks": [{"type": "command", "command": "fmt"}]}
     post_edit = {
@@ -312,8 +311,6 @@ def render_checks(checks: list[DoctorCheck]) -> str:
 
 
 class RecordingStateStore(SessionStateStore):
-    """The SQLite store, noting when transactions open, load, save and close."""
-
     def __init__(self) -> None:
         self.events: list[str] = []
         self._store = SqliteSessionStateStore()
@@ -346,8 +343,6 @@ class RecordingTransaction(SessionStateTransaction):
 
 @dataclass(frozen=True, slots=True)
 class RecordingWorkspaceVcs(WorkspaceVcs):
-    """Another VCS's answers, noting each changed-lines call."""
-
     inner: WorkspaceVcs
     asked_files: list[set[str]] = field(default_factory=list)
     time_limits: list[float | None] = field(default_factory=list)

@@ -26,7 +26,6 @@ MATCH_ALL = {"", "*"}
 
 
 def diagnose_project(directory: Path, *, projects: ProjectStore) -> DoctorCheck:
-    """Whether hooks scan anything when the agent works in this directory."""
     subject = "project"
     try:
         config = projects.resolve_config(start=directory)
@@ -179,7 +178,6 @@ def diagnose_hook_file(
 def diagnose_hooks(
     *, directory: Path, home: Path, ports: HookSetupPorts
 ) -> list[DoctorCheck]:
-    """Check hook setup for an agent working in `directory`, without running it."""
     project = ports.projects.locate(directory).git_root or directory
     hook_files = [
         parse_hook_file(raw)

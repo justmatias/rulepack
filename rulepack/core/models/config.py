@@ -29,8 +29,6 @@ class ScanSettings(StrictModel):
 
 
 class GitSource(StrictModel):
-    """Packs from a git repo at a branch, tag or commit."""
-
     git: str = Field(
         min_length=1, description="The repo's URL or path, as `git clone` takes it."
     )
@@ -50,8 +48,6 @@ class GitSource(StrictModel):
 
 
 class PathSource(StrictModel):
-    """Packs from a local folder."""
-
     path: Path = Field(
         description="Source folder; relative paths start at the config root."
     )

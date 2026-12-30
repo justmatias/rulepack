@@ -26,8 +26,6 @@ StepJsonOutput = Annotated[
 
 
 class StepReport(StrictModel):
-    """One step's `--json` form."""
-
     ok: bool = Field(
         description="False when the step found a problem or could not finish."
     )

@@ -12,7 +12,6 @@ type RunScan = Callable[..., tuple[int, dict[str, Any]]]
 
 
 def parse_findings(step: object) -> list[Finding]:
-    """The findings of a step's `--json` form that lists no diagnostics."""
     report = StepReport.model_validate(step)
     return TypeAdapter(list[Finding]).validate_python(report.findings)
 

@@ -23,8 +23,6 @@ class UnbuildablePack(BaseModel):
 
 
 class UpgradeCase(BaseModel):
-    """An upgrade of source `team`, whose tags are `tags`."""
-
     configured_ref: str = Field(description="The ref in the config before.")
     locked_ref: str | None = Field(
         description="The ref the lock pins; None if unlocked."

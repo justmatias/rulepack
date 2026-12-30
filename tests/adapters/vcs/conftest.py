@@ -20,7 +20,6 @@ from .helpers import StalledGitScripts
 
 @pytest.fixture
 def _commit_unrelated_history(feature_repository: Path) -> None:
-    """Commit the feature branch's files again, with no history shared with main."""
     run_git(feature_repository, "checkout", "--quiet", "--orphan", "unrelated")
     run_git(feature_repository, "commit", "--quiet", "-m", "unrelated")
 
@@ -29,7 +28,6 @@ def _commit_unrelated_history(feature_repository: Path) -> None:
 def _branch_from_origin_develop(
     feature_repository: Path, commit: Callable[..., None]
 ) -> None:
-    """Change b.py on origin/develop, then a.py on a feature branch from it."""
     run_git(feature_repository, "checkout", "--quiet", "-b", "develop")
     (feature_repository / "b.py").write_text("x = 2\n", encoding="utf-8")
     commit(feature_repository)
@@ -41,7 +39,6 @@ def _branch_from_origin_develop(
 
 @pytest.fixture
 def tracked_file(fresh_repository: Path, commit: Callable[..., None]) -> Path:
-    """Commit tracked.py with three single-line assignments."""
     tracked = fresh_repository / "tracked.py"
     tracked.write_text("a = 1\nb = 2\nc = 3\n", encoding="utf-8")
     commit(fresh_repository, "tracked")
@@ -50,14 +47,11 @@ def tracked_file(fresh_repository: Path, commit: Callable[..., None]) -> Path:
 
 @pytest.fixture
 def _shrink_argv_budget(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Fit one short path in each git command."""
     monkeypatch.setattr("rulepack.adapters.runtime.argv.ARGV_CHAR_BUDGET", 20)
 
 
 @pytest.fixture
 def git_process_past_its_deadline() -> Mock:
-    """A git that succeeds until it is started with no time left."""
-
     def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
         if kwargs["timeout"] == 0:
             raise subprocess.TimeoutExpired(command, 0)
@@ -80,7 +74,6 @@ def _change_to_source_parent(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
 
 @pytest.fixture
 def _publish_another_clone_first(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Make a parallel run publish its clone just before this one renames."""
     replace = Path.replace
 
     def publish_after_another_clone(pending: Path, destination: Path) -> Path:
@@ -130,7 +123,6 @@ def _run_git_through_stalled_stub(
     _write_stalled_git_scripts: None,  # the stub exists before Popen runs it
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Run the stub in place of git and wait until its child holds the output."""
     real_popen = subprocess.Popen
     child_ready = stalled_git_scripts.child_ready
 
@@ -152,7 +144,6 @@ def _run_git_through_stalled_stub(
 
 @pytest.fixture
 def hook_repository(tmp_path: Path, source_url: str) -> Path:
-    """A user's repository, with a branch its `origin` does not have."""
     repository = tmp_path / "hook-repository"
     run_git(tmp_path, "clone", "--quiet", source_url, str(repository))
     run_git(repository, "branch", "local-only")
@@ -162,7 +153,6 @@ def hook_repository(tmp_path: Path, source_url: str) -> Path:
 
 @pytest.fixture
 def _export_git_dir(hook_repository: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Set `GIT_DIR` as a git hook in a linked worktree does."""
     monkeypatch.setenv("GIT_DIR", str(hook_repository / ".git"))
 
 
@@ -187,7 +177,6 @@ def aliased_source_url() -> str:
 def _rewrite_alias_to_source(
     aliased_source_url: str, rewrite_url_to_source: Callable[[str], None]
 ) -> None:
-    """Set the `git -c` settings that resolve the alias, through the environment."""
     rewrite_url_to_source(aliased_source_url)
 
 
@@ -200,8 +189,6 @@ def credential_url() -> str:
 def _fail_git_naming_the_url(
     credential_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Fail every subprocess as git does, with the URL's userinfo on stderr."""
-
     def fail(
         command: list[str], *, stderr: IO[bytes], **_kwargs: object
     ) -> subprocess.CompletedProcess[bytes]:
@@ -222,7 +209,6 @@ def _rewrite_credential_url_to_source(
 
 @pytest.fixture
 def nested_project(fresh_repository: Path, commit: Callable[..., None]) -> Path:
-    """A svc/ folder with each kind of uncommitted file, and one outside it."""
     project = fresh_repository / "svc"
     project.mkdir()
     for name in ("edited.py", "old_name.py", "removed.py"):
@@ -244,8 +230,6 @@ def list_after_type_change(
     commit: Callable[..., None],
     workspace_vcs: WorkspaceVcs,
 ) -> Callable[[], EmptySelection | ChangedSelection]:
-    """Stage or commit the working tree, then list what changed."""
-
     def list_changes() -> EmptySelection | ChangedSelection:
         if request.param:
             commit(fresh_repository)
@@ -260,7 +244,6 @@ def list_after_type_change(
 
 @pytest.fixture
 def tracked_symlink(fresh_repository: Path) -> Path:
-    """link.py, committed as a symlink without needing the OS privilege."""
     run_git(fresh_repository, "config", "core.symlinks", "true")
     link = fresh_repository / "link.py"
     link.write_text("other.py", encoding="utf-8")
@@ -273,7 +256,6 @@ def tracked_symlink(fresh_repository: Path) -> Path:
 
 @pytest.fixture
 def _delete_committed_blob(fresh_repository: Path, tracked_file: Path) -> None:
-    """Delete the committed content of tracked.py, which only a line diff reads."""
     blob = run_git(fresh_repository, "rev-parse", f"HEAD:{tracked_file.name}").strip()
     blob_file = fresh_repository / ".git" / "objects" / blob[:2] / blob[2:]
     blob_file.chmod(0o644)
@@ -291,7 +273,6 @@ def many_long_names(fresh_repository: Path) -> list[str]:
 
 @pytest.fixture
 def _trace_git(git_trace: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Record every git command line in `git_trace`."""
     monkeypatch.setenv("GIT_TRACE", str(git_trace))
 
 
@@ -304,8 +285,6 @@ def _shorten_git_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
 def install_stalled_git(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Callable[[], list[float]]:
-    """Replace timed `git` calls with a synchronous fake that raises TimeoutExpired."""
-
     def install() -> list[float]:
         timeouts: list[float] = []
         real_run = subprocess.run

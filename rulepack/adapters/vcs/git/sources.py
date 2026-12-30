@@ -58,7 +58,6 @@ class GitSourceAdapter(SourceVcs):
         return LockEntry(git=source.git, ref=source.ref, commit=commit)
 
     def fetch_commit(self, url: str, commit: CommitHash) -> Path:
-        """The commit's files in the cache, extracted through a temporary folder."""
         final = self._locate_cache_directory(url) / commit
         if final.is_dir():
             return final
@@ -183,7 +182,6 @@ class GitSourceAdapter(SourceVcs):
     def _list_ref_names(
         cls, clone: Path, namespace: Literal["refs/heads", "refs/tags"]
     ) -> set[str]:
-        """The short names of the refs in `namespace`."""
         listing = cls._run_git(
             "for-each-ref", "--format=%(refname)", namespace, cwd=clone
         )

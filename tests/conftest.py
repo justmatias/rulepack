@@ -308,7 +308,6 @@ def escaping_symlink_commit(
     source_url: str,  # pylint: disable=unused-argument  # the source is published first
     source_work: Path,
 ) -> str:
-    """Publish a commit with a symlink that points outside it; return its ID."""
     target = source_work / "link-target"
     target.write_bytes(b"../outside")
     blob = run_git(source_work, "hash-object", "-w", target.name).strip()
@@ -330,7 +329,6 @@ def fresh_repository(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def feature_repository(tmp_path: Path) -> Path:
-    """A real git repo with a.py, b.py and notes.txt on main, checked out on feature."""
     repository = tmp_path / "feature"
     repository.mkdir()
     for name in ("a.py", "b.py", "notes.txt"):
@@ -342,7 +340,6 @@ def feature_repository(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def consumer(tmp_path: Path, source_url: str) -> Path:
-    """A git repo with a bare except, selecting team/python-core from a git source."""
     repository = tmp_path / "consumer"
     write_consumer(repository, f'git = "{source_url}"\nref = "main"\n')
     return init_git_repository(repository)
@@ -387,7 +384,6 @@ def lint_ports(
 
 @pytest.fixture
 def fake_scanner() -> FakePreparedScanner:
-    """A scanner that finds nothing and loads no check."""
     return FakePreparedScanner(
         text=TextScanResult(ok=True, stdout="", stderr=""),
         json=JsonScanFindings(findings=[]),
@@ -438,7 +434,6 @@ def lock_text(locked_consumer: Path) -> str:
 
 @pytest.fixture
 def path_consumer(tmp_path: Path, source_work: Path) -> Path:
-    """A folder, not a git repo, selecting team/python-core from a path source."""
     repository = tmp_path / "local"
     write_consumer(repository, f'path = "{source_work.as_posix()}"\n')
     return repository
@@ -520,8 +515,6 @@ def publish_manifest(
     source_work: Path,
     source_url: str,  # pylint: disable=unused-argument  # the remote exists first
 ) -> Callable[[str], str]:
-    """Push a source commit whose packs.toml is `manifest`; return the commit."""
-
     def publish(manifest: str) -> str:
         write_source(root=source_work, packs={}, manifest=manifest)
         publish_source(source_work, tmp_path / "source.git")
@@ -542,13 +535,11 @@ def git_trace(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def frozen_clock() -> Callable[[], float]:
-    """A monotonic clock fixed at 100 seconds."""
     return lambda: 100.0
 
 
 @pytest.fixture
 def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
-    """The repo's own sample-error, which never matches."""
     checks = locked_consumer / "lint"
     (checks / "rules").mkdir(parents=True)
     (checks / "sgconfig.yml").write_text("ruleDirs: [rules]\n", encoding="utf-8")
@@ -561,7 +552,6 @@ def _write_local_check_with_pack_id(locked_consumer: Path) -> None:
 
 @pytest.fixture
 def _write_user_rules(user_home: Path) -> None:
-    """A personal rule and one that reuses the pack's sample-error id."""
     for rule_id in ("personal-error", "sample-error"):
         write_user_rule(user_home=user_home, rule_id=rule_id)
 
@@ -594,7 +584,6 @@ def read_rules(
     rule_engine: RuleEngine,
     catalog_store: SourceCatalogStore,
 ) -> Callable[[], object]:
-    """Reads the rule folder the way one of rulepack's rule readers does."""
     rules = invalid_rule_path.parent
 
     def check_pack_tests() -> object:
@@ -619,7 +608,6 @@ def read_rules(
 
 @pytest.fixture
 def _nest_rule_test_folders(source_work: Path) -> None:
-    """Move one rule test into a test folder that sits inside another."""
     checks = source_work / "lint"
     nested = checks / "rule-tests" / "nested"
     nested.mkdir()
@@ -643,8 +631,6 @@ def _stub_silent_rule_test_crash(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def pack_checks() -> Callable[..., dict[str, PackCheck]]:
-    """Builds pack checks with the given IDs, all from one source."""
-
     def build(*check_ids: str) -> dict[str, PackCheck]:
         return {
             check_id: PackCheck(
@@ -660,8 +646,6 @@ def pack_checks() -> Callable[..., dict[str, PackCheck]]:
 
 @pytest.fixture
 def write_hook_file() -> Callable[[Path, object], None]:
-    """Write a document as JSON, or a string as-is, creating parent folders."""
-
     def write(path: Path, document: object) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         text = document if isinstance(document, str) else json.dumps(document)
@@ -672,7 +656,6 @@ def write_hook_file() -> Callable[[Path, object], None]:
 
 @pytest.fixture
 def _hide_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Leave no `git` on PATH, so launching it fails."""
     empty = tmp_path / "no-git"
     empty.mkdir()
     monkeypatch.setenv("PATH", str(empty))
@@ -682,7 +665,6 @@ def _hide_git(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def _make_ast_grep_unlaunchable(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Resolve ast-grep to a folder, which the operating system refuses to run."""
     unlaunchable = tmp_path / "unlaunchable-ast-grep"
     unlaunchable.mkdir()
     for module in ("inspection", "rule_tests", "scan"):
@@ -728,8 +710,6 @@ def _add_unlisted_check(source_work: Path) -> None:
 
 @pytest.fixture
 def write_rule(git_repository: Path) -> Callable[..., None]:
-    """Write one file to the repo's lint/rules folder."""
-
     def write(content: str, name: str = "sample.yml") -> None:
         rules = git_repository / "lint" / "rules"
         rules.mkdir(parents=True, exist_ok=True)

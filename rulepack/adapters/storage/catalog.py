@@ -71,7 +71,6 @@ class FilesystemCatalogStore(SourceCatalogStore):
     def _build_catalog(
         self, *, root: Path, commit: CommitHash | None = None
     ) -> SourceCatalog:
-        """The packs.toml and discovered checks of the source checked out at `root`."""
         return SourceCatalog(
             root=root,
             manifest=self.read_manifest(root),

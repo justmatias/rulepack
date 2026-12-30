@@ -14,14 +14,10 @@ if TYPE_CHECKING:
 
 
 class HookSettingsReader(Protocol):
-    """The agents' hook files, as bytes."""
-
     @abstractmethod
     def discover_raw_hook_files(
         self, *, project: Path, home: Path
-    ) -> list[RawHookFileRead]:
-        """Every existing project and user hook file of each supported harness."""
-        ...
+    ) -> list[RawHookFileRead]: ...
 
     @abstractmethod
     def read_raw_scopes(
@@ -35,8 +31,6 @@ class HookSettingsReader(Protocol):
 
 
 class SessionStateTransaction(Protocol):
-    """Session histories while no other hook can change them."""
-
     @abstractmethod
     def load(self, *, root: Path, session: str) -> SessionState:
         """The session's history of the project, empty if missing or invalid."""
@@ -49,8 +43,6 @@ class SessionStateTransaction(Protocol):
 
 
 class SessionStateStore(Protocol):
-    """Where the findings already reported in a session are kept."""
-
     @abstractmethod
     def transaction(
         self, *, timeout: float

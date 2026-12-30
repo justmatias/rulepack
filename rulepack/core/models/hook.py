@@ -10,16 +10,12 @@ HookEvent = Literal["post-edit", "stop"]
 
 
 class HookResult(StrictModel):
-    """What the CLI has to print after a hook run, and how to exit."""
-
     stdout: str = Field(default="", description="Text for stdout, written as is.")
     stderr: str = Field(default="", description="Text for stderr, written as is.")
     exit_code: int = Field(default=0, description="Exit code of the hook command.")
 
 
 class SessionInput(StrictModel):
-    """What every hook event's input carries."""
-
     directory: Path = Field(description="Resolved working directory.")
     session_id: str = Field(description="History key, empty for an anonymous scan.")
 
@@ -36,8 +32,6 @@ type HookInput = PostEditInput | StopInput
 
 
 class HookRunOutcome(StrictModel):
-    """What one hook call found, before a harness renders it."""
-
     warnings: list[str] = Field(default_factory=list, description="Lines to log.")
     lines: list[str] = Field(
         default_factory=list, description="Report lines; empty for nothing to say."
@@ -45,8 +39,6 @@ class HookRunOutcome(StrictModel):
 
 
 class HarnessSetup(StrictModel):
-    """Where one agent harness keeps its hooks and how rulepack registers in them."""
-
     name: str = Field(description="Harness name shown to the user.")
     slug: str = Field(description="Value of `--harness` that selects it.")
     project_files: tuple[str, ...] = Field(
@@ -152,13 +144,10 @@ class HookHandler(BaseModel):
 
     @property
     def shell_command(self) -> str | None:
-        """The command the harness runs, None when it runs none."""
         return (self.command or None) if self.type == "command" else None
 
 
 class FlatHandler(HookHandler):
-    """A handler registered directly under its event, with its own command."""
-
     matcher: str | None = Field(description="Tool matcher, None to match every tool.")
 
     def list_commands(self) -> list[str]:
@@ -166,8 +155,6 @@ class FlatHandler(HookHandler):
 
 
 class MatcherGroup(BaseModel):
-    """A matcher with nested handlers, which alone run commands."""
-
     matcher: str | None = Field(description="Tool matcher, None to match every tool.")
     hooks: list[HookHandler] = Field(description="Handlers the matcher runs.")
 
@@ -221,7 +208,7 @@ RawHookFileRead = RawHookFile | UnreadableRawHookFile
 
 
 class UnreadableHookFile(UnreadableRawHookFile):
-    """A hook file that could not be read or parsed."""
+    pass
 
 
 HookFileRead = HookFile | UnreadableHookFile
@@ -264,8 +251,6 @@ class DoctorCheck(StrictModel):
 
 
 class SessionScope(StrictModel):
-    """What a session's history needs from one project's scan."""
-
     session: str = Field(pattern=r"\S", description="Harness session identity.")
     root: Path = Field(description="Project root.")
     scanned_files: set[str] = Field(
@@ -274,8 +259,6 @@ class SessionScope(StrictModel):
 
 
 class ProjectScan(StrictModel):
-    """One project's scan outcome, with its label for multi-project reports."""
-
     project: str = Field(
         default="",
         description="Project label relative to the workspace; empty for one project.",
@@ -284,14 +267,10 @@ class ProjectScan(StrictModel):
 
 
 class TrackedScan(ProjectScan):
-    """A scan whose findings are recorded in a session's history."""
-
     scope: SessionScope = Field(description="Session history to update.")
 
 
 class FindingsReport(StrictModel):
-    """The report's lines and the findings it left out to fit its budget."""
-
     lines: list[str] = Field(
         default_factory=list, description="Report lines; empty for clean scans."
     )
@@ -306,8 +285,6 @@ ReportedCounts = dict[str, dict[str, PositiveInt]]
 
 
 class SessionState(BaseModel):
-    """Reported finding counts per scanned file for one project and session."""
-
     files: ReportedCounts = Field(
         default_factory=dict,
         description="Map of normalized relative file path to reported finding-key counts.",

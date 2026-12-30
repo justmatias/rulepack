@@ -121,7 +121,6 @@ DOCUMENTED_HOOK_FILES = {
 def remove_hook_event(
     document: dict[str, object], harness_event: str
 ) -> dict[str, object]:
-    """A copy of a hook file without one harness event."""
     return {
         key: {name: value for name, value in table.items() if name != harness_event}
         if isinstance(table, dict)

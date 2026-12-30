@@ -105,7 +105,6 @@ def single_file_scan(tmp_path: Path) -> AstGrepScan:
 def surviving_batch(
     request: pytest.FixtureRequest, stream_match_json: Callable[[str], str]
 ) -> subprocess.CompletedProcess[str]:
-    """A batch that succeeds, with warnings on stderr or findings on stdout."""
     if request.param == "warnings":
         return subprocess.CompletedProcess(["ast-grep"], 0, "", "warning: slow\n")
     return subprocess.CompletedProcess(["ast-grep"], 1, stream_match_json("a"), "")
@@ -153,7 +152,6 @@ def patch_rule_tests_run(
 
 @pytest.fixture
 def inspection_root(tmp_path: Path) -> Path:
-    """A project whose JavaScript rule also reaches HTML and globbed .mdc files."""
     rules = tmp_path / "rules"
     rules.mkdir()
     (rules / "no-debugger.yml").write_text(
@@ -195,7 +193,6 @@ def _set_ast_grep_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def print_path_command() -> list[str]:
-    """A child process that prints the PATH it was started with."""
     return [sys.executable, "-c", "import os; print(os.environ['PATH'])"]
 
 
@@ -239,7 +236,6 @@ def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
 def unusable_scan(
     request: pytest.FixtureRequest,
 ) -> tuple[subprocess.CompletedProcess[str], str]:
-    """A scan whose output cannot be used, and the message to report."""
     return request.param
 
 
@@ -254,7 +250,6 @@ def many_long_javascript_files(inspection_root: Path) -> list[str]:
 
 @pytest.fixture
 def _ignore_rule_files(tmp_path: Path) -> None:
-    """A checks folder whose `.ignore` hides two unreadable files and a rule."""
     rules = tmp_path / "rules"
     rules.mkdir()
     (rules / ".ignore").write_text("ignored*.yml\n", encoding="utf-8")
@@ -275,7 +270,6 @@ def number_like_text(request: pytest.FixtureRequest) -> str:
 def number_like_rules(
     *, number_like_text: str, source_work: Path, user_home: Path
 ) -> Path:
-    """A source rule and a personal rule that match `number_like_text`."""
     user_rules = user_home / ".config" / "rulepack" / "lint" / "rules"
     user_rules.mkdir(parents=True)
     for rule_file in (
@@ -296,7 +290,6 @@ def number_like_rules(
 
 @pytest.fixture(params=[("on", "on"), ('"0123"', "0123"), ('"false"', "false")])
 def scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
-    """Rename the source's check to an ID that YAML could read as another type."""
     yaml_id, check_id = request.param
     check = source_work / "lint" / "rules" / "sample-error.yml"
     check.write_text(
@@ -311,7 +304,6 @@ def scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
 def read_sgconfig_without_test_directory(
     *, request: pytest.FixtureRequest, source_work: Path, rule_engine: RuleEngine
 ) -> Callable[[], object]:
-    """Read a test config with no testDir as a project's checks or a source's."""
     checks = source_work / "lint"
     (checks / "sgconfig.yml").write_text(
         "ruleDirs: []\ntestConfigs: [{}]\n", encoding="utf-8"
@@ -331,7 +323,6 @@ def read_sgconfig_without_test_directory(
     ids=["not-yaml", "not-a-mapping"],
 )
 def bad_sgconfig(request: pytest.FixtureRequest, tmp_path: Path) -> str:
-    """Write a project sgconfig that cannot load; return the reason to report."""
     content, reason = request.param
     (tmp_path / "sgconfig.yml").write_text(content, encoding="utf-8")
     return reason

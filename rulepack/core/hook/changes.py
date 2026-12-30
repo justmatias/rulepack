@@ -61,7 +61,6 @@ def read_scopes(
     home: Path,
     ports: HookSetupPorts,
 ) -> ScopeReading:
-    """Both scopes' hook files under the project root, and the chosen scope's errors."""
     project = ports.projects.locate(directory).git_root or directory
     raw_chosen, raw_other = ports.hook_files.read_raw_scopes(
         harness=harness, user_scope=user_scope, project=project, home=home
@@ -78,7 +77,6 @@ def read_scopes(
 def describe_errors(
     *, hook_files: list[HookFileRead], project: Path, home: Path
 ) -> list[str]:
-    """Why each unreadable file could not be read."""
     messages: list[str] = []
     for hook_file in hook_files:
         if not isinstance(hook_file, UnreadableHookFile):
@@ -105,7 +103,6 @@ def build_entry(*, harness: HarnessSetup, event: HookEvent) -> dict[str, object]
 def add_hooks(
     *, harness: HarnessSetup, document: dict[str, object], events: list[HookEvent]
 ) -> dict[str, object]:
-    """A copy of the document with each event's entry appended."""
     document = document or dict(harness.new_file_fields)
     key = HOOK_SET if harness.named_sets else "hooks"
     for event in events:
@@ -131,7 +128,6 @@ def plan_addition(
     location: str,
     events: list[HookEvent],
 ) -> SettingsChange:
-    """The change that registers the events in the file."""
     document = add_hooks(harness=harness, document=hook_file.document, events=events)
     return SettingsChange(
         path=hook_file.path,
@@ -150,7 +146,6 @@ def plan_install(
     home: Path,
     ports: HookSetupPorts,
 ) -> SettingsPlan | BlockedPlan:
-    """What installing would change in the project's or the user's settings."""
     scopes = read_scopes(
         harness=harness,
         user_scope=user_scope,
@@ -210,7 +205,6 @@ def plan_install(
 def describe_duplicates(
     *, harness: HarnessSetup, hook_files: list[HookFileRead], project: Path, home: Path
 ) -> list[str]:
-    """Install warnings about the scope that is not being changed."""
     places = collect_places(
         harness=harness, hook_files=hook_files, project=project, home=home
     )
@@ -235,7 +229,6 @@ def is_removable(command: str | None) -> bool:
 
 
 def strip_entry(entry: dict[str, object]) -> list[dict[str, object]]:
-    """The entry without rulepack hooks, or nothing when it held only those."""
     parsed = ParsedEntry.model_validate(entry).to_hook_entry()
     if isinstance(parsed, FlatHandler):
         return [] if is_removable(parsed.shell_command) else [entry]
@@ -251,7 +244,6 @@ def strip_entry(entry: dict[str, object]) -> list[dict[str, object]]:
 
 
 def strip_table(table: dict[str, object]) -> dict[str, object]:
-    """The event table without rulepack hooks and the events that leaves empty."""
     stripped: dict[str, object] = {}
     for event, value in table.items():
         entries = ENTRY_DICTS.validate_python(value)
@@ -264,7 +256,6 @@ def strip_table(table: dict[str, object]) -> dict[str, object]:
 def remove_hooks(
     *, harness: HarnessSetup, document: dict[str, object]
 ) -> dict[str, object]:
-    """A copy of the document without rulepack hooks."""
     stripped = dict(document)
     for key, value in select_tables(harness=harness, document=document).items():
         table = HOOK_FILE.validate_python(value)
@@ -279,7 +270,6 @@ def remove_hooks(
 def describe_kept(
     *, hook_files: list[HookFile], project: Path, home: Path
 ) -> list[str]:
-    """Notes on the rulepack hooks that uninstall leaves in place."""
     return [
         f"`{registration.command}` in"
         f" {format_hook_location(path=hook_file.path, project=project, home=home)}"
@@ -294,7 +284,6 @@ def describe_kept(
 def plan_removals(
     *, hook_files: list[HookFile], project: Path, home: Path
 ) -> list[SettingsChange]:
-    """The change each file with removable hooks needs."""
     changes: list[SettingsChange] = []
     for hook_file in hook_files:
         removed = [
@@ -322,7 +311,6 @@ def plan_removals(
 def describe_remaining(
     *, harness: HarnessSetup, hook_files: list[HookFileRead], project: Path, home: Path
 ) -> list[str]:
-    """Uninstall warnings about the scope that is not being changed."""
     return [
         *describe_errors(hook_files=hook_files, project=project, home=home),
         *(
@@ -345,7 +333,6 @@ def plan_uninstall(
     home: Path,
     ports: HookSetupPorts,
 ) -> SettingsPlan | BlockedPlan:
-    """What uninstalling would change in the project's or the user's settings."""
     scopes = read_scopes(
         harness=harness,
         user_scope=user_scope,
