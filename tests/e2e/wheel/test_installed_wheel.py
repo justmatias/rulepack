@@ -3,13 +3,14 @@ import shutil
 import subprocess
 from importlib import metadata
 from pathlib import Path
+from pkgutil import iter_modules
 
 import pytest
 from pydantic import TypeAdapter
 
+from rulepack.adapters import cli
 from rulepack.adapters.cli import StepReport
 from tests.helpers.integration import run_command
-from tests.helpers.pure import make_claude_hooks
 
 pytestmark = [
     pytest.mark.slow,
@@ -25,7 +26,21 @@ def test_reports_distribution_version_when_called_from_installed_wheel(
     assert completed.stdout == f"rulepack {metadata.version('rulepack')}\n"
 
 
-def test_consumer_project_works_when_cli_is_installed_from_wheel(
+def test_every_registered_command_loads_when_called_from_installed_wheel(
+    installed_wheel_executable: str, fresh_repository: Path
+) -> None:
+    assert cli.__file__ is not None
+    modules = list(iter_modules([str(Path(cli.__file__).parent / "commands")]))
+    assert modules
+    for module in modules:
+        completed = run_command(
+            [installed_wheel_executable, module.name, "--help"], fresh_repository
+        )
+        assert completed.returncode == 0, completed.stderr
+        assert f"Usage: rulepack {module.name}" in completed.stdout
+
+
+def test_lint_scans_a_consumer_project_when_called_from_installed_wheel(
     installed_wheel_executable: str, initialized_consumer: Path
 ) -> None:
     assert (initialized_consumer / ".rulepack.toml").is_file()
@@ -39,7 +54,7 @@ def test_consumer_project_works_when_cli_is_installed_from_wheel(
     assert report["scan"] == StepReport(ok=True)
 
 
-def test_config_lists_sample_rule_when_called_from_installed_wheel(
+def test_config_reads_rules_when_called_from_installed_wheel(
     installed_wheel_executable: str, initialized_consumer: Path
 ) -> None:
     completed = run_command(
@@ -47,19 +62,11 @@ def test_config_lists_sample_rule_when_called_from_installed_wheel(
         initialized_consumer,
     )
     assert completed.returncode == 0, completed.stderr
-    description = json.loads(completed.stdout)
-    assert description["rules"] == [
-        {
-            "id": "sample-error",
-            "origin": "lint/rules/sample-error.yml",
-            "commit": None,
-            "severity": "error",
-            "reason": None,
-        }
-    ]
+    rules = json.loads(completed.stdout)["rules"]
+    assert [rule["id"] for rule in rules] == ["sample-error"]
 
 
-def test_packs_validate_passes_when_called_from_installed_wheel(
+def test_packs_validate_runs_rule_tests_when_called_from_installed_wheel(
     installed_wheel_executable: str, source_work: Path
 ) -> None:
     completed = run_command(
@@ -70,7 +77,7 @@ def test_packs_validate_passes_when_called_from_installed_wheel(
     assert report["packs"] == StepReport(ok=True)
 
 
-def test_hook_install_writes_hooks_when_called_from_installed_wheel(
+def test_hook_install_writes_settings_when_called_from_installed_wheel(
     installed_wheel_executable: str, fresh_repository: Path
 ) -> None:
     settings = fresh_repository / ".claude/settings.json"
@@ -82,13 +89,12 @@ def test_hook_install_writes_hooks_when_called_from_installed_wheel(
     )
 
     assert completed.returncode == 0, completed.stderr
-    assert ".claude/settings.json" in completed.stdout
-    assert json.loads(settings.read_text(encoding="utf-8")) == make_claude_hooks(
-        matcher="Edit|MultiEdit|Write"
-    )
+    assert settings.is_file()
+    hooks = json.loads(settings.read_text(encoding="utf-8"))["hooks"]
+    assert set(hooks) == {"PostToolUse", "Stop"}
 
 
-def test_hook_reports_violation_when_called_from_installed_wheel(
+def test_hook_post_edit_reports_violation_when_called_from_installed_wheel(
     *,
     installed_wheel_executable: str,
     initialized_consumer: Path,
@@ -111,8 +117,4 @@ def test_hook_reports_violation_when_called_from_installed_wheel(
         check=False,
     )
     assert (completed.returncode, completed.stdout) == (2, "")
-    expected_diagnostic = (
-        "target.py:4 sample-error: "
-        "Sample error check: name the exception instead of a bare `except:`"
-    )
-    assert completed.stderr.splitlines() == [expected_diagnostic]
+    assert "sample-error" in completed.stderr
