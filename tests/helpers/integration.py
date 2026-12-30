@@ -3,6 +3,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from rulepack.adapters.storage import FilesystemProjectStore
 from tests.helpers.pure import find_git_maintenance_locks_to_ignore
@@ -146,17 +147,13 @@ def write_user_rule(
     rules = user_home / ".config" / "rulepack" / "lint" / "rules"
     rules.mkdir(parents=True, exist_ok=True)
     sample = (SAMPLE_CHECKS / "rules" / "sample-error.yml").read_text(encoding="utf-8")
-    lines = []
-    for line in sample.splitlines():
-        if line.startswith("message:"):
-            lines.append("message: Personal rule finding")
-        elif line.startswith("severity:"):
-            lines.append(f"severity: {severity}")
-        else:
-            lines.append(line)
-    rule = "\n".join(lines)
+    rule = yaml.safe_load(sample) | {
+        "id": rule_id,
+        "message": "Personal rule finding",
+        "severity": severity,
+    }
     (rules / f"{rule_id}.yml").write_text(
-        rule.replace("id: sample-error", f"id: {rule_id}"), encoding="utf-8"
+        yaml.safe_dump(rule, sort_keys=False), encoding="utf-8"
     )
 
 
