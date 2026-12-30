@@ -50,9 +50,9 @@ def test_config_resolves_pack_selection_once_when_project_replaces_pack_rule(
 
 @pytest.mark.usefixtures("_write_local_check_outside_repository")
 def test_describe_rules_keeps_native_origin_when_rule_is_outside_repository(
-    *, locked_consumer: Path, outside_rule: Path, describe_project: DescribeProject
+    *, path_consumer: Path, outside_rule: Path, describe_project: DescribeProject
 ) -> None:
-    rules = describe_project(locked_consumer)
+    rules = describe_project(path_consumer)
 
     assert str(outside_rule) in [rule.origin for rule in rules]
 
@@ -136,24 +136,24 @@ def test_describe_rules_fails_when_ast_grep_rejects_a_rule(
 
 def test_describe_rules_reports_a_pack_rule_inactive_when_it_is_disabled(
     *,
-    locked_consumer: Path,
-    append_config: Callable[[str], None],
+    path_consumer: Path,
     describe_project: DescribeProject,
 ) -> None:
-    assert [rule.reason for rule in describe_project(locked_consumer)] == [None]
+    assert [rule.reason for rule in describe_project(path_consumer)] == [None]
 
-    append_config('\n[pack_overrides]\ndisable = ["sample-error"]\n')
+    with (path_consumer / ".rulepack.toml").open("a", encoding="utf-8") as config:
+        config.write('\n[pack_overrides]\ndisable = ["sample-error"]\n')
 
-    assert [rule.reason for rule in describe_project(locked_consumer)] == [
+    assert [rule.reason for rule in describe_project(path_consumer)] == [
         "disabled by pack_overrides.disable"
     ]
 
 
 @pytest.mark.usefixtures("_ignore_local_check_with_pack_id")
 def test_describe_rules_reports_the_pack_rule_active_when_the_project_rule_is_ignored(
-    *, locked_consumer: Path, describe_project: DescribeProject
+    *, path_consumer: Path, describe_project: DescribeProject
 ) -> None:
-    rules = describe_project(locked_consumer)
+    rules = describe_project(path_consumer)
 
     assert [(rule.origin, rule.severity, rule.reason) for rule in rules] == [
         ("team/python-core", "error", None),
@@ -164,9 +164,9 @@ def test_describe_rules_reports_the_pack_rule_active_when_the_project_rule_is_ig
 @pytest.mark.usefixtures("_cause_ast_grep_error")
 def test_describe_rules_fails_on_the_ast_grep_error_when_a_local_rule_shares_its_id(
     *,
-    locked_consumer: Path,
+    repository_with_shared_id: Path,
     ast_grep_error: str,
     describe_project: DescribeProject,
 ) -> None:
     with pytest.raises(OperationalError, match=ast_grep_error):
-        describe_project(locked_consumer)
+        describe_project(repository_with_shared_id)

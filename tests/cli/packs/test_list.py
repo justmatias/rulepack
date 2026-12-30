@@ -1,12 +1,11 @@
 import json
-import sys
 import tomllib
 from pathlib import Path
 
 import pytest
 
 from tests.cli.helpers import RunCommand
-from tests.helpers.integration import read_head_commit, run_command
+from tests.helpers.integration import read_head_commit
 
 
 def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(
@@ -196,12 +195,15 @@ def test_list_identifies_manifest_when_pack_name_is_invalid(
     assert "Traceback" not in completed.stderr
 
 
-@pytest.mark.usefixtures("_set_cp1252_terminal_encoding", "_select_non_ascii_pack")
+@pytest.mark.usefixtures("_select_non_ascii_pack")
 def test_list_escapes_a_pack_name_when_stdout_cannot_encode_it(
-    path_consumer: Path,
+    path_consumer: Path, run_rulepack: RunCommand
 ) -> None:
-    completed = run_command(
-        [sys.executable, "-m", "rulepack", "packs", "list"], path_consumer
+    completed = run_rulepack(
+        "packs",
+        "list",
+        working_directory=path_consumer,
+        stdout_encoding="cp1252",
     )
 
     assert completed.returncode == 0, completed.stderr
