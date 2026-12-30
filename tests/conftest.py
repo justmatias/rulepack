@@ -21,7 +21,9 @@ from rulepack.core.packs import SourceLocker
 from rulepack.core.ports import PackDeps
 from tests.helpers.integration import (
     PROJECT_STORE,
+    SAMPLE_ERROR,
     SAMPLE_REPOSITORY,
+    SAMPLE_WARNING,
     add_unlisted_check,
     copy_git_template,
     init_git_repository,
@@ -63,6 +65,16 @@ def _seed_factories() -> None:
 @pytest.fixture(scope="session")
 def sample_repository() -> Path:
     return SAMPLE_REPOSITORY
+
+
+@pytest.fixture
+def sample_error_file() -> Path:
+    return SAMPLE_ERROR
+
+
+@pytest.fixture
+def sample_warning_file() -> Path:
+    return SAMPLE_WARNING
 
 
 @pytest.fixture
@@ -359,7 +371,7 @@ def write_hook_file() -> Callable[[Path, object], None]:
     def write(path: Path, document: object) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         text = document if isinstance(document, str) else json.dumps(document)
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="")
 
     return write
 

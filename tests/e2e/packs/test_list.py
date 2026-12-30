@@ -10,34 +10,34 @@ from .helpers import CREDENTIAL_URL, PackProject, PackSource
 
 
 def test_list_reports_packs_and_the_locked_commit_when_asked_for_json(
-    locked_project: PackProject, pack_source: PackSource
+    locked_pack_project: PackProject, pack_source: PackSource
 ) -> None:
-    exit_code, payload = locked_project.run_json("packs", "list", "--json")
+    exit_code, payload = locked_pack_project.run_json("packs", "list", "--json")
 
     assert exit_code == 0
     team = payload["team"]
     assert team["commit"] == pack_source.head
     assert team["packs"] == {"python-core": ["sample-error"]}
 
-    listed = locked_project.run("packs", "list")
+    listed = locked_pack_project.run("packs", "list")
     assert f"@main ({team['commit']})" in listed.stdout.splitlines()[0]
 
 
 def test_list_fails_with_the_lock_message_when_the_source_is_not_locked(
-    consumer_project: PackProject,
+    pack_consumer_project: PackProject,
 ) -> None:
-    completed = consumer_project.run("packs", "list")
+    completed = pack_consumer_project.run("packs", "list")
 
     assert completed.returncode == 2
     assert "run `rulepack packs lock`" in completed.stderr
 
 
 def test_list_fails_with_the_lock_message_when_the_ref_changed_since_locking(
-    locked_project: PackProject,
+    locked_pack_project: PackProject,
 ) -> None:
-    locked_project.set_ref("v2")
+    locked_pack_project.set_ref("v2")
 
-    completed = locked_project.run("packs", "list")
+    completed = locked_pack_project.run("packs", "list")
 
     assert completed.returncode == 2
     assert "changed since it was locked" in completed.stderr
@@ -56,16 +56,16 @@ def test_list_reads_a_path_source_when_it_has_no_lock_entry(
 
 def test_list_fetches_the_locked_commit_when_no_ref_points_at_it(
     *,
-    locked_project: PackProject,
+    locked_pack_project: PackProject,
     pack_source: PackSource,
     cache_directory: Path,
     tmp_path: Path,
 ) -> None:
-    locked = tomllib.loads(locked_project.read_text("rulepack.lock"))
+    locked = tomllib.loads(locked_pack_project.read_text("rulepack.lock"))
     pack_source.rewrite_history()
     cache_directory.rename(tmp_path / "evicted-cache")
 
-    exit_code, payload = locked_project.run_json("packs", "list", "--json")
+    exit_code, payload = locked_pack_project.run_json("packs", "list", "--json")
 
     assert exit_code == 0
     team = payload["team"]
@@ -74,27 +74,27 @@ def test_list_fetches_the_locked_commit_when_no_ref_points_at_it(
 
 
 def test_list_reports_no_commit_when_a_locked_source_became_a_path(
-    locked_project: PackProject, pack_source: PackSource
+    locked_pack_project: PackProject, pack_source: PackSource
 ) -> None:
-    locked_project.write_text(
+    locked_pack_project.write_text(
         ".rulepack.toml",
         f'[sources.team]\npath = "{pack_source.work.as_posix()}"\n',
     )
 
-    exit_code, payload = locked_project.run_json("packs", "list", "--json")
+    exit_code, payload = locked_pack_project.run_json("packs", "list", "--json")
 
     assert exit_code == 0
     assert payload["team"]["commit"] is None
 
 
 def test_list_rejects_the_lock_when_the_commit_is_a_mutable_ref(
-    locked_project: PackProject, pack_source: PackSource
+    locked_pack_project: PackProject, pack_source: PackSource
 ) -> None:
-    locked_project.replace_text(
+    locked_pack_project.replace_text(
         relative="rulepack.lock", old=pack_source.head, new="main"
     )
 
-    completed = locked_project.run("packs", "list")
+    completed = locked_pack_project.run("packs", "list")
 
     assert completed.returncode == 2
     assert "sources.team.commit" in completed.stderr
@@ -123,14 +123,14 @@ def test_list_aligns_packs_and_separates_sources_when_multiple_exist(
 
 
 def test_list_rejects_the_lock_when_the_pin_is_a_tag_object(
-    locked_project: PackProject, pack_source: PackSource
+    locked_pack_project: PackProject, pack_source: PackSource
 ) -> None:
     tag_object = pack_source.push_annotated_tag("v1.0.0")
-    locked_project.replace_text(
+    locked_pack_project.replace_text(
         relative="rulepack.lock", old=pack_source.head, new=tag_object
     )
 
-    completed = locked_project.run("packs", "list")
+    completed = locked_pack_project.run("packs", "list")
 
     assert completed.returncode == 2
     assert "does not name its own commit" in completed.stderr
@@ -211,19 +211,19 @@ def test_help_describes_the_listing_json_when_asked_for_list_help(
 
 @pytest.mark.usefixtures("_redirect_credential_url")
 def test_list_hides_credentials_when_the_git_url_has_them(
-    consumer_project: PackProject, pack_source: PackSource
+    pack_consumer_project: PackProject, pack_source: PackSource
 ) -> None:
-    consumer_project.replace_text(
+    pack_consumer_project.replace_text(
         relative=".rulepack.toml", old=pack_source.url, new=CREDENTIAL_URL
     )
-    consumer_project.lock_at_ref("main")
-    assert "TOKEN" in consumer_project.read_text("rulepack.lock")
+    pack_consumer_project.lock_at_ref("main")
+    assert "TOKEN" in pack_consumer_project.read_text("rulepack.lock")
 
-    listed = consumer_project.run("packs", "list")
-    exit_code, payload = consumer_project.run_json("packs", "list", "--json")
+    listed = pack_consumer_project.run("packs", "list")
+    exit_code, payload = pack_consumer_project.run_json("packs", "list", "--json")
 
     assert exit_code == 0
     assert "team: https://example.invalid/repo.git@main" in listed.stdout
     assert "TOKEN" not in listed.stdout
     assert payload["team"]["git"] == "https://example.invalid/repo.git"
-    assert "TOKEN" in consumer_project.read_text("rulepack.lock")
+    assert "TOKEN" in pack_consumer_project.read_text("rulepack.lock")

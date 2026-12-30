@@ -15,11 +15,6 @@ COMMITS = {
 }
 
 
-class UnbuildablePack(BaseModel):
-    manifest: str
-    error: str
-
-
 class UpgradeCase(BaseModel):
     configured_ref: str
     locked_ref: str | None

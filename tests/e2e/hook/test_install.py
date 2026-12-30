@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -55,9 +56,12 @@ def test_install_prints_the_entry_when_settings_file_is_broken(
 
 @pytest.mark.usefixtures("_patch_rename_to_fail")
 def test_install_prints_the_entry_when_the_file_cannot_be_written(
-    git_project: CliProject, claude_settings_path: Path
+    *,
+    git_project: CliProject,
+    claude_settings_path: Path,
+    write_hook_file: Callable[[Path, object], None],
 ) -> None:
-    git_project.write_text(".claude/settings.json", "{}")
+    write_hook_file(claude_settings_path, "{}")
 
     result = git_project.run("hook", "install", "--harness", "claude")
 

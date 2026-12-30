@@ -12,6 +12,19 @@ PROJECT_STORE = FilesystemProjectStore()
 SAMPLE_REPOSITORY = Path(__file__).resolve().parents[1] / "fixtures"
 SAMPLE_CHECKS = SAMPLE_REPOSITORY / "lint"
 SAMPLE_ERROR = SAMPLE_REPOSITORY / "invalid" / "sample_error.py"
+SAMPLE_WARNING = SAMPLE_REPOSITORY / "invalid" / "sample_warning.py"
+
+
+def run_command(
+    *,
+    command: list[str],
+    cwd: Path,
+    # pylint: disable-next=redefined-builtin  # subprocess.run names it input
+    input: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        command, cwd=cwd, input=input, capture_output=True, text=True, check=False
+    )
 
 
 def symlink_or_skip(
@@ -23,8 +36,12 @@ def symlink_or_skip(
         pytest.skip(f"Cannot create symlinks: {error}")
 
 
-def run_command(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False)
+def redirect_git_url(
+    *, monkeypatch: pytest.MonkeyPatch, url: str, replacement: str
+) -> None:
+    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
+    monkeypatch.setenv("GIT_CONFIG_KEY_0", f"url.{url}.insteadOf")
+    monkeypatch.setenv("GIT_CONFIG_VALUE_0", replacement)
 
 
 def run_git(repository: Path, *arguments: str) -> str:

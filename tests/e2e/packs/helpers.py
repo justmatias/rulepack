@@ -2,6 +2,8 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
+from pydantic import BaseModel
+
 from tests.e2e.helpers import CliProject
 from tests.helpers.integration import (
     publish_source,
@@ -11,6 +13,11 @@ from tests.helpers.integration import (
 )
 
 CREDENTIAL_URL = "https://user:TOKEN@example.invalid/repo.git"
+
+
+class UnbuildablePack(BaseModel):
+    manifest: str
+    error: str
 
 
 @dataclass(frozen=True)

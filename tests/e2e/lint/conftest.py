@@ -1,16 +1,9 @@
-from pathlib import Path
-
 import pytest
 
 from tests.e2e.helpers import CliProject
 from tests.helpers.integration import run_git
 
 from .helpers import write_target_files
-
-
-@pytest.fixture
-def sample_warning_file(sample_repository: Path) -> Path:
-    return sample_repository / "invalid" / "sample_warning.py"
 
 
 @pytest.fixture(

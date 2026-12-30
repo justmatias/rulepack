@@ -1,4 +1,4 @@
-import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -71,11 +71,13 @@ def test_uninstall_exits_with_usage_error_when_harness_is_not_exactly_one(
 
 @pytest.mark.usefixtures("_write_claude_hooks", "_patch_rename_to_fail")
 def test_uninstall_tries_every_file_when_one_cannot_be_written(
-    git_project: CliProject, claude_settings_path: Path
+    *,
+    git_project: CliProject,
+    claude_settings_path: Path,
+    write_hook_file: Callable[[Path, object], None],
 ) -> None:
-    git_project.write_text(
-        ".claude/settings.local.json", json.dumps(make_claude_hooks())
-    )
+    local_settings = claude_settings_path.parent / "settings.local.json"
+    write_hook_file(local_settings, make_claude_hooks())
     before = claude_settings_path.read_bytes()
 
     result = git_project.run("hook", "uninstall", "--harness", "claude")

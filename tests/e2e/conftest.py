@@ -110,11 +110,6 @@ def _write_broken_rule(lint_sandbox: Path) -> None:
 
 
 @pytest.fixture
-def sample_error_file(sample_repository: Path) -> Path:
-    return sample_repository / "invalid" / "sample_error.py"
-
-
-@pytest.fixture
 def _write_personal_rule(user_home: Path) -> None:
     write_user_rule(user_home=user_home, rule_id="personal-error")
 

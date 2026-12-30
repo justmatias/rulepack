@@ -3,10 +3,12 @@ import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from pkgutil import iter_modules
 from typing import Any
 
 from pydantic import TypeAdapter
 
+from rulepack.adapters import cli
 from rulepack.adapters.cli import StepReport
 from rulepack.core.models.lint import Finding
 from tests.helpers.integration import run_git
@@ -65,6 +67,16 @@ class CliProject:
 
     def lint(self, *arguments: str) -> tuple[int, dict[str, Any]]:
         return self.run_json("lint", "--json", *arguments)
+
+
+def command_module_names() -> list[str]:
+    assert cli.__file__ is not None
+    names = sorted(
+        module.name
+        for module in iter_modules([str(Path(cli.__file__).parent / "commands")])
+    )
+    assert names
+    return names
 
 
 def parse_findings(step: object) -> list[Finding]:
