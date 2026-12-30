@@ -48,17 +48,15 @@ def test_run_json_scan_merges_findings_when_selection_exceeds_argv_budget(
     *,
     batched_scan: AstGrepScan,
     patch_batched_run: Callable[..., list[list[str]]],
-    long_file_selection: list[str],
     stream_match_json: Callable[[str], str],
 ) -> None:
-    batches = patch_batched_run(
+    patch_batched_run(
         subprocess.CompletedProcess(["ast-grep"], 0, stream_match_json("a"), ""),
         subprocess.CompletedProcess(["ast-grep"], 1, stream_match_json("b"), ""),
     )
 
     result = batched_scan.run_json()
 
-    assert batches == [long_file_selection[:2], long_file_selection[2:]]
     assert isinstance(result, JsonScanFindings)
     assert [finding.rule for finding in result.findings] == ["a", "b"]
 

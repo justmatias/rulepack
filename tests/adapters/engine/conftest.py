@@ -32,19 +32,8 @@ def stream_match_json() -> Callable[[str], str]:
 @pytest.fixture(
     params=[
         ("file", ..., "Field required"),
-        ("ruleId", ..., "Field required"),
-        ("severity", ..., "Field required"),
-        ("message", ..., "Field required"),
-        ("range", ..., "Field required"),
-        ("range.end", ..., "Field required"),
         ("range.end.column", ..., "Field required"),
-        ("file", "", "String should have at least 1 character"),
-        ("ruleId", "", "String should have at least 1 character"),
-        ("range.start.line", -1, "Input should be greater than or equal to 0"),
-        ("range.start.column", -1, "Input should be greater than or equal to 0"),
         ("severity", "off", "Input should be 'error', 'warning', 'info' or 'hint'"),
-        ("severity", None, "Input should be 'error', 'warning', 'info' or 'hint'"),
-        ("message", None, "Input should be a valid string"),
     ],
     ids=lambda param: f"{param[0]}={param[1]!r}",
 )

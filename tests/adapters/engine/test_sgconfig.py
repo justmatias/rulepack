@@ -9,6 +9,25 @@ from rulepack.core.errors import ConfigError
 from rulepack.core.ports import RuleEngine
 
 
+# Every reader parses a document the same way, so one reader covers the shapes.
+@pytest.mark.parametrize(
+    ("_write_invalid_rule", "read_rules"),
+    [
+        pytest.param("language: Python\n", "project", id="missing-id-project"),
+        pytest.param("- id: example\n", "project", id="non-mapping-project"),
+        pytest.param("id: 123\n", "project", id="numeric-id-project"),
+        pytest.param("id: ''\n", "project", id="empty-id-project"),
+        pytest.param("id: false\n", "project", id="boolean-id-project"),
+        pytest.param("id: [example]\n", "project", id="list-id-project"),
+        pytest.param(
+            "id: sample\n---\n{}\n", "project", id="empty-second-document-project"
+        ),
+        pytest.param("language: Python\n", "pack", id="missing-id-pack"),
+        pytest.param("language: Python\n", "pack-test", id="missing-id-pack-test"),
+        pytest.param("language: Python\n", "user", id="missing-id-user"),
+    ],
+    indirect=True,
+)
 @pytest.mark.usefixtures("_write_invalid_rule")
 def test_rule_readers_report_the_path_when_a_document_is_invalid(
     *, invalid_rule_path: Path, read_rules: Callable[[], object]

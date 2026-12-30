@@ -4,8 +4,9 @@ import pytest
 
 
 @pytest.fixture
-def current_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def _change_to_current_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     directory = tmp_path / "current"
     directory.mkdir()
     monkeypatch.chdir(directory)
-    return Path.cwd()

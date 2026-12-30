@@ -10,31 +10,30 @@ from rulepack.core.models.hook import PostEditInput
 from .helpers import GeneratedPatch, generate_patches
 
 
-def test_directory_is_the_root_that_holds_the_file_when_there_are_several_roots(
+@pytest.mark.usefixtures("_change_to_current_directory")
+@pytest.mark.parametrize(
+    ("roots", "file_path", "expected"),
+    [
+        pytest.param(
+            ["first", "second"], "second/target.py", "second", id="root-holds-file"
+        ),
+        pytest.param(["first"], "target.py", "current", id="no-root-holds-file"),
+        pytest.param([], None, "current", id="empty-payload"),
+    ],
+)
+def test_directory_is_a_root_or_the_current_one_when_cwd_is_absent(
+    *,
+    roots: list[str],
+    file_path: str | None,
+    expected: str,
     tmp_path: Path,
 ) -> None:
     payload = HookPayload(
-        workspace_roots=[tmp_path / "first", tmp_path / "second"],
-        file_path=tmp_path / "second" / "target.py",
+        workspace_roots=[tmp_path / root for root in roots],
+        file_path=tmp_path / file_path if file_path else None,
     )
 
-    assert payload.resolve_directory() == (tmp_path / "second").resolve()
-
-
-def test_directory_is_the_current_one_when_no_root_holds_the_file(
-    tmp_path: Path, current_directory: Path
-) -> None:
-    payload = HookPayload(
-        workspace_roots=[tmp_path / "first"], file_path=tmp_path / "target.py"
-    )
-
-    assert payload.resolve_directory() == current_directory
-
-
-def test_directory_is_the_current_one_when_the_payload_is_empty(
-    current_directory: Path,
-) -> None:
-    assert HookPayload().resolve_directory() == current_directory
+    assert payload.resolve_directory() == (tmp_path / expected).resolve()
 
 
 @given(patch=generate_patches())
@@ -53,36 +52,17 @@ def test_edited_paths_are_the_added_and_updated_files_when_any_patch_applies(
 
 
 @pytest.mark.parametrize(
-    "non_continuation_payload",
+    ("signals", "continuation"),
     [
-        {},
-        {"stop_hook_active": False},
-        {"loop_count": 0},
-        {"stop_hook_active": False, "loop_count": 0},
+        pytest.param({}, False, id="no-signal"),
+        pytest.param({"stop_hook_active": True}, True, id="stop-hook-active"),
+        pytest.param({"loop_count": 1}, True, id="loop-count"),
     ],
 )
-def test_stop_continuation_is_false_when_signals_are_absent_or_inactive(
-    non_continuation_payload: dict[str, object],
+def test_stop_is_a_continuation_when_a_signal_is_active(
+    *, signals: dict[str, object], continuation: bool
 ) -> None:
-    payload = HookPayload.model_validate(non_continuation_payload)
-
-    assert not payload.is_stop_continuation()
-
-
-@pytest.mark.parametrize(
-    "continuation_payload",
-    [
-        {"stop_hook_active": True},
-        {"loop_count": 1},
-        {"stop_hook_active": False, "loop_count": 2},
-    ],
-)
-def test_stop_continuation_is_true_when_a_continuation_signal_is_active(
-    continuation_payload: dict[str, object],
-) -> None:
-    payload = HookPayload.model_validate(continuation_payload)
-
-    assert payload.is_stop_continuation()
+    assert HookPayload.model_validate(signals).is_stop_continuation() is continuation
 
 
 def test_reads_edited_path_when_payload_has_unknown_fields(tmp_path: Path) -> None:

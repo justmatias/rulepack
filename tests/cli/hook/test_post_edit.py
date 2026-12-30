@@ -31,32 +31,22 @@ def test_post_edit_reports_distinct_ranges_when_matches_share_a_line(
 
 
 @pytest.mark.usefixtures("_write_violating_target", "_enable_timings")
-def test_post_edit_preserves_findings_when_timings_are_enabled(
-    violating_target: Path, run_post_edit: RunCommand
-) -> None:
-    result = run_post_edit(violating_target.name)
-
-    assert (result.returncode, result.stdout) == (2, "")
-    expected_finding = (
-        "target.py:3 sample-error: "
-        "Sample error check: name the exception instead of a bare `except:`"
-    )
-    assert [
-        line
-        for line in result.stderr.splitlines()
-        if not line.startswith("rulepack timing ")
-    ] == [expected_finding]
-
-
-@pytest.mark.usefixtures("_write_violating_target", "_enable_timings")
 def test_post_edit_reports_all_phases_when_timings_are_enabled(
     violating_target: Path, run_post_edit: RunCommand
 ) -> None:
     result = run_post_edit(violating_target.name)
 
+    assert (result.returncode, result.stdout) == (2, "")
+    lines = result.stderr.splitlines()
+    assert [line for line in lines if not line.startswith("rulepack timing ")] == [
+        (
+            "target.py:3 sample-error: "
+            "Sample error check: name the exception instead of a bare `except:`"
+        )
+    ]
     timings = [
         line.removeprefix("rulepack timing ").split()
-        for line in result.stderr.splitlines()
+        for line in lines
         if line.startswith("rulepack timing ")
     ]
     assert {phase for phase, _ in timings} == {

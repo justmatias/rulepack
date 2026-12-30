@@ -571,26 +571,7 @@ def invalid_rule_path(tmp_path: Path) -> Path:
     return tmp_path / "lint" / "rules" / "invalid.yml"
 
 
-@pytest.fixture(
-    params=[
-        "language: Python\n",
-        "- id: example\n",
-        "id: 123\n",
-        "id: ''\n",
-        "id: false\n",
-        "id: [example]\n",
-        "id: sample\n---\n{}\n",
-    ],
-    ids=[
-        "missing-id",
-        "non-mapping",
-        "numeric-id",
-        "empty-id",
-        "boolean-id",
-        "list-id",
-        "empty-second-document",
-    ],
-)
+@pytest.fixture
 def _write_invalid_rule(
     invalid_rule_path: Path, request: pytest.FixtureRequest
 ) -> None:

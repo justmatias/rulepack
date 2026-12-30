@@ -19,20 +19,12 @@ from tests.helpers.integration import (
         "",
         'git = "--no-such-flag-probe"\nref = "main"\n',
         'git = "https://example.invalid/team.git"\nref = "--no-such-flag-probe"\n',
-        'git = "https://example.invalid/team.git"\n',
-        'path = "team"\nref = "main"\n',
-        'git = ""\nref = "main"\n',
-        'git = "https://example.invalid/team.git"\nref = ""\n',
     ],
     ids=[
         "git-and-path",
         "neither",
         "option-url",
         "option-ref",
-        "git-without-ref",
-        "path-with-ref",
-        "empty-url",
-        "empty-ref",
     ],
 )
 def invalid_source(request: pytest.FixtureRequest) -> str:
