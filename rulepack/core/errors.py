@@ -18,7 +18,7 @@ class SessionLockError(OperationalError):
     """The session lock file cannot be opened or locked."""
 
 
-class DeadlineExceededError(TimeoutError):
+class DeadlineExceededError(Exception):
     """The time budget of the active deadline ran out."""
 
 
