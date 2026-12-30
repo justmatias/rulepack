@@ -6,10 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.engine import AstGrepScan, locate_tool, run_tool
+from rulepack.adapters.engine import locate_tool, run_tool
 from rulepack.core.shared import apply_deadline
 
 
+@pytest.mark.usefixtures("_empty_path")
 def test_locate_tool_returns_bundled_ast_grep_when_it_is_installed() -> None:
     resolved = Path(locate_tool("ast-grep")).parent
 
@@ -65,9 +66,11 @@ def test_run_tool_shortens_the_timeout_when_a_deadline_is_active(
         run_tool(command=print_path_command, root=tmp_path)
 
 
-@pytest.mark.usefixtures("_make_ast_grep_unlaunchable")
-def test_scan_names_the_tool_when_it_cannot_be_launched(
-    single_file_scan: AstGrepScan,
+def test_run_tool_names_the_tool_when_it_cannot_be_launched(
+    tmp_path: Path,
 ) -> None:
+    unlaunchable = tmp_path / "unlaunchable-ast-grep"
+    unlaunchable.mkdir()
+
     with pytest.raises(OSError, match=r"^failed to run '.*unlaunchable-ast-grep': "):
-        single_file_scan.run_json()
+        run_tool(command=[str(unlaunchable), "scan"], root=tmp_path)

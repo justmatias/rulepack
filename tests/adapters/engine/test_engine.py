@@ -1,3 +1,4 @@
+import contextlib
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
@@ -11,17 +12,22 @@ from rulepack.adapters.engine import (
     ChecksRoot,
     read_rule_documents,
 )
-from rulepack.adapters.runtime import measure_phase
 from rulepack.core.errors import ConfigError
-from rulepack.core.models.lint import FullRootTarget, JsonScanFindings
-from rulepack.core.packs import load_pack_checks
-from rulepack.core.ports import PackDeps, RuleEngine
-from rulepack.core.rules import open_lint_scanner
+from rulepack.core.models.lint import (
+    FullRootTarget,
+    JsonScanFindings,
+    StepPassed,
+)
+from rulepack.core.ports import PreparedScanner, RuleEngine
 from tests.helpers.integration import (
     PROJECT_STORE,
     write_local_check_with_pack_id,
     write_source,
 )
+
+type OpenProjectScanner = Callable[
+    ..., contextlib.AbstractContextManager[PreparedScanner | None]
+]
 
 
 @pytest.mark.usefixtures("_ignore_rule_files")
@@ -54,6 +60,20 @@ def test_project_checks_name_the_yaml_error_when_a_rule_file_is_malformed(
 
     with pytest.raises(ConfigError, match="while parsing a flow sequence"):
         rule_engine.load_project_checks(checks_dir=tmp_path, skip_unreadable=False)
+
+
+def test_loaded_checks_are_empty_when_the_project_has_none(
+    tmp_path: Path, rule_engine: RuleEngine
+) -> None:
+    loaded = rule_engine.load_project_checks(
+        checks_dir=tmp_path / "lint", skip_unreadable=False
+    )
+
+    assert loaded.inspect_local(root=tmp_path, enable_all=True) == {}
+    with loaded.open_scanner(
+        pack_bodies=[], user_groups=[], needs_temporary_config=False
+    ) as scanner:
+        assert scanner is None
 
 
 def test_project_checks_fail_when_the_sgconfig_cannot_load(
@@ -120,20 +140,15 @@ def test_scanner_reports_the_check_id_when_it_is_a_string_scalar(
 
 @pytest.mark.usefixtures("_write_local_check_with_pack_id")
 def test_engine_loads_the_project_checks_config_once_when_rules_collide(
-    *, locked_consumer: Path, pack_deps: PackDeps, rule_engine: RuleEngine
+    *,
+    locked_consumer: Path,
+    open_project_scanner: OpenProjectScanner,
 ) -> None:
     config = PROJECT_STORE.resolve_config(start=locked_consumer)
-    checks = load_pack_checks(config=config, deps=pack_deps)
 
     with (
         patch.object(ChecksRoot, "load", wraps=ChecksRoot.load) as load,
-        open_lint_scanner(
-            config=config,
-            checks=checks,
-            user_rules=None,
-            engine=rule_engine,
-            observe_phase=measure_phase,
-        ),
+        open_project_scanner(locked_consumer),
     ):
         pass
 
@@ -146,27 +161,18 @@ def test_scanner_reads_each_rule_file_once_when_packs_and_user_rules_are_set(
     *,
     path_consumer: Path,
     user_home: Path,
-    pack_deps: PackDeps,
-    rule_engine: RuleEngine,
+    open_project_scanner: OpenProjectScanner,
 ) -> None:
     write_local_check_with_pack_id(path_consumer)
     project_rule = (path_consumer / "lint" / "rules" / "local.yml").resolve()
     user_rules = user_home / ".config" / "rulepack" / "lint" / "rules"
-    config = PROJECT_STORE.resolve_config(start=path_consumer)
-    checks = load_pack_checks(config=config, deps=pack_deps)
     read = MagicMock(wraps=read_rule_documents)
 
     with (
         patch("rulepack.adapters.engine.ast_grep.sgconfig.read_rule_documents", read),
         patch("rulepack.adapters.engine.ast_grep.engine.read_rule_documents", read),
         patch("rulepack.adapters.engine.ast_grep.discovery.read_rule_documents", read),
-        open_lint_scanner(
-            config=config,
-            checks=checks,
-            user_rules=user_rules,
-            engine=rule_engine,
-            observe_phase=measure_phase,
-        ),
+        open_project_scanner(path_consumer, user_rules=user_rules),
     ):
         reads = Counter(Path(call.args[0]).resolve() for call in read.call_args_list)
 
@@ -178,24 +184,15 @@ def test_scanner_writes_one_sorted_rule_file_when_two_checks_are_selected(
     *,
     path_consumer: Path,
     source_work: Path,
-    pack_deps: PackDeps,
-    rule_engine: RuleEngine,
+    open_project_scanner: OpenProjectScanner,
 ) -> None:
     write_source(
         root=source_work, packs={"python-core": ["sample-warning", "sample-error"]}
     )
     with (path_consumer / ".rulepack.toml").open("a", encoding="utf-8") as config_file:
         config_file.write('\n[pack_overrides.severity]\nsample-error = "info"\n')
-    config = PROJECT_STORE.resolve_config(start=path_consumer)
-    checks = load_pack_checks(config=config, deps=pack_deps)
 
-    with open_lint_scanner(
-        config=config,
-        checks=checks,
-        user_rules=None,
-        engine=rule_engine,
-        observe_phase=measure_phase,
-    ) as (scanner, _):
+    with open_project_scanner(path_consumer) as scanner:
         assert isinstance(scanner, AstGrepPreparedScanner)
         [rule_file] = (scanner.sgconfig.parent / "rules").iterdir()
         rules = list(yaml.safe_load_all(rule_file.read_text(encoding="utf-8")))
@@ -207,20 +204,12 @@ def test_scanner_writes_one_sorted_rule_file_when_two_checks_are_selected(
 
 
 def test_scanner_leaves_the_rule_folder_empty_when_no_check_is_selected(
-    *, path_consumer: Path, pack_deps: PackDeps, rule_engine: RuleEngine
+    *, path_consumer: Path, open_project_scanner: OpenProjectScanner
 ) -> None:
     with (path_consumer / ".rulepack.toml").open("a", encoding="utf-8") as config_file:
         config_file.write('\n[pack_overrides]\ndisable = ["sample-error"]\n')
-    config = PROJECT_STORE.resolve_config(start=path_consumer)
-    checks = load_pack_checks(config=config, deps=pack_deps)
 
-    with open_lint_scanner(
-        config=config,
-        checks=checks,
-        user_rules=None,
-        engine=rule_engine,
-        observe_phase=measure_phase,
-    ) as (scanner, _):
+    with open_project_scanner(path_consumer) as scanner:
         assert isinstance(scanner, AstGrepPreparedScanner)
         assert not list((scanner.sgconfig.parent / "rules").iterdir())
 
@@ -245,18 +234,9 @@ def test_scanner_reuses_the_repo_sgconfig_when_nothing_is_combined(
 
 
 def test_scanner_removes_the_generated_files_when_the_scan_finishes(
-    *, path_consumer: Path, pack_deps: PackDeps, rule_engine: RuleEngine
+    *, path_consumer: Path, open_project_scanner: OpenProjectScanner
 ) -> None:
-    config = PROJECT_STORE.resolve_config(start=path_consumer)
-    checks = load_pack_checks(config=config, deps=pack_deps)
-
-    with open_lint_scanner(
-        config=config,
-        checks=checks,
-        user_rules=None,
-        engine=rule_engine,
-        observe_phase=measure_phase,
-    ) as (scanner, _):
+    with open_project_scanner(path_consumer) as scanner:
         assert isinstance(scanner, AstGrepPreparedScanner)
         generated = scanner.sgconfig.parent
         assert {path.name for path in generated.iterdir()} == {
@@ -268,20 +248,12 @@ def test_scanner_removes_the_generated_files_when_the_scan_finishes(
 
 
 def test_scanner_removes_the_generated_files_when_the_scan_fails(
-    *, path_consumer: Path, pack_deps: PackDeps, rule_engine: RuleEngine
+    *, path_consumer: Path, open_project_scanner: OpenProjectScanner
 ) -> None:
-    config = PROJECT_STORE.resolve_config(start=path_consumer)
-    checks = load_pack_checks(config=config, deps=pack_deps)
     generated: list[Path] = []
 
     def scan_and_fail() -> None:
-        with open_lint_scanner(
-            config=config,
-            checks=checks,
-            user_rules=None,
-            engine=rule_engine,
-            observe_phase=measure_phase,
-        ) as (scanner, _):
+        with open_project_scanner(path_consumer) as scanner:
             assert isinstance(scanner, AstGrepPreparedScanner)
             assert scanner.sgconfig.is_file()
             generated.append(scanner.sgconfig.parent)
@@ -298,8 +270,7 @@ def test_scanner_runs_a_pack_check_when_only_a_hidden_local_check_matches_its_id
     *,
     path_consumer: Path,
     source_work: Path,
-    pack_deps: PackDeps,
-    rule_engine: RuleEngine,
+    open_project_scanner: OpenProjectScanner,
 ) -> None:
     lint_directory = path_consumer / "lint"
     hidden = lint_directory / "rules" / ".hidden"
@@ -309,15 +280,8 @@ def test_scanner_runs_a_pack_check_when_only_a_hidden_local_check_matches_its_id
     )
     check = source_work / "lint" / "rules" / "sample-error.yml"
     (hidden / check.name).write_bytes(check.read_bytes())
-    config = PROJECT_STORE.resolve_config(start=path_consumer)
 
-    with open_lint_scanner(
-        config=config,
-        checks=load_pack_checks(config=config, deps=pack_deps),
-        user_rules=None,
-        engine=rule_engine,
-        observe_phase=measure_phase,
-    ) as (scanner, _):
+    with open_project_scanner(path_consumer) as scanner:
         assert scanner is not None
         result = scanner.scan_json(
             root=path_consumer, target=FullRootTarget(excludes=())
@@ -328,19 +292,12 @@ def test_scanner_runs_a_pack_check_when_only_a_hidden_local_check_matches_its_id
 
 
 def test_scanner_runs_pack_checks_when_the_local_sgconfig_is_empty(
-    *, path_consumer: Path, pack_deps: PackDeps, rule_engine: RuleEngine
+    *, path_consumer: Path, open_project_scanner: OpenProjectScanner
 ) -> None:
     (path_consumer / "lint").mkdir()
     (path_consumer / "lint" / "sgconfig.yml").touch()
-    config = PROJECT_STORE.resolve_config(start=path_consumer)
 
-    with open_lint_scanner(
-        config=config,
-        checks=load_pack_checks(config=config, deps=pack_deps),
-        user_rules=None,
-        engine=rule_engine,
-        observe_phase=measure_phase,
-    ) as (scanner, _):
+    with open_project_scanner(path_consumer) as scanner:
         assert scanner is not None
         result = scanner.scan_json(
             root=path_consumer, target=FullRootTarget(excludes=())
@@ -355,41 +312,23 @@ def test_scanner_runs_the_pack_check_when_the_repo_check_is_ignored_after_cachin
     *,
     locked_consumer: Path,
     list_catalog_entries: Callable[[], list[Path]],
-    pack_deps: PackDeps,
-    rule_engine: RuleEngine,
+    scan_rules: Callable[[Path], set[str]],
 ) -> None:
-    def scan() -> set[str]:
-        config = PROJECT_STORE.resolve_config(start=locked_consumer)
-        with open_lint_scanner(
-            config=config,
-            checks=load_pack_checks(config=config, deps=pack_deps),
-            user_rules=None,
-            engine=rule_engine,
-            observe_phase=measure_phase,
-        ) as (scanner, _):
-            assert scanner is not None
-            result = scanner.scan_json(
-                root=locked_consumer, target=FullRootTarget(excludes=())
-            )
-        assert isinstance(result, JsonScanFindings)
-        return {finding.rule for finding in result.findings}
-
-    assert scan() == set()
+    assert scan_rules(locked_consumer) == set()
     assert list_catalog_entries()
 
     (locked_consumer / "lint" / "rules" / ".ignore").write_text(
         "local.yml\n", encoding="utf-8"
     )
 
-    assert scan() == {"sample-error"}
+    assert scan_rules(locked_consumer) == {"sample-error"}
 
 
 def test_scanner_replaces_the_cached_pack_check_when_a_shared_check_takes_its_id(
     *,
     locked_consumer: Path,
     list_catalog_entries: Callable[[], list[Path]],
-    pack_deps: PackDeps,
-    rule_engine: RuleEngine,
+    scan_rules: Callable[[Path], set[str]],
 ) -> None:
     (locked_consumer / "lint").mkdir()
     (locked_consumer / "lint" / "sgconfig.yml").write_text(
@@ -403,23 +342,7 @@ def test_scanner_replaces_the_cached_pack_check_when_a_shared_check_takes_its_id
         encoding="utf-8",
     )
 
-    def scan() -> set[str]:
-        config = PROJECT_STORE.resolve_config(start=locked_consumer)
-        with open_lint_scanner(
-            config=config,
-            checks=load_pack_checks(config=config, deps=pack_deps),
-            user_rules=None,
-            engine=rule_engine,
-            observe_phase=measure_phase,
-        ) as (scanner, _):
-            assert scanner is not None
-            result = scanner.scan_json(
-                root=locked_consumer, target=FullRootTarget(excludes=())
-            )
-        assert isinstance(result, JsonScanFindings)
-        return {finding.rule for finding in result.findings}
-
-    assert scan() == {"sample-error"}
+    assert scan_rules(locked_consumer) == {"sample-error"}
     assert list_catalog_entries()
 
     shared.write_text(
@@ -429,4 +352,17 @@ def test_scanner_replaces_the_cached_pack_check_when_a_shared_check_takes_its_id
         encoding="utf-8",
     )
 
-    assert scan() == set()
+    assert scan_rules(locked_consumer) == set()
+
+
+def test_discover_source_checks_loads_the_config_once_when_rule_tests_run(
+    source_work: Path, rule_engine: RuleEngine
+) -> None:
+    with patch.object(ChecksRoot, "load", wraps=ChecksRoot.load) as load:
+        source = rule_engine.discover_source_checks(root=source_work)
+        documents = list(source.read_rule_test_documents())
+        result = source.run_rule_tests(root=source_work)
+
+    assert [document.id for document in documents] == ["sample-error"]
+    assert result == StepPassed()
+    load.assert_called_once()

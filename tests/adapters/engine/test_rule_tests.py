@@ -45,12 +45,12 @@ from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
 )
 def test_run_rule_tests_returns_failures_or_an_engine_error_when_ast_grep_exits(
     *,
-    patch_rule_tests_run: Callable[[subprocess.CompletedProcess[str]], None],
+    patch_run_tool: Callable[[str, subprocess.CompletedProcess[str]], None],
     tmp_path: Path,
     process: subprocess.CompletedProcess[str],
     expected: list[str] | EngineError,
 ) -> None:
-    patch_rule_tests_run(process)
+    patch_run_tool("rule_tests", process)
 
     outcome = run_rule_tests(sgconfig=tmp_path / "sgconfig.yml", root=tmp_path)
 
@@ -61,9 +61,11 @@ def test_run_local_rule_tests_reports_the_exit_code_when_ast_grep_writes_nothing
     *,
     source_work: Path,
     rule_engine: RuleEngine,
-    patch_rule_tests_run: Callable[[subprocess.CompletedProcess[str]], None],
+    patch_run_tool: Callable[[str, subprocess.CompletedProcess[str]], None],
 ) -> None:
-    patch_rule_tests_run(subprocess.CompletedProcess(["ast-grep"], 3221225781, "", ""))
+    patch_run_tool(
+        "rule_tests", subprocess.CompletedProcess(["ast-grep"], 3221225781, "", "")
+    )
 
     with pytest.raises(LintError, match=r"^ast-grep test exited with code 3221225781$"):
         rule_engine.run_local_rule_tests(
