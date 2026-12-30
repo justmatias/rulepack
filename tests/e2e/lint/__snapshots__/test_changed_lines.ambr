@@ -1,0 +1,9 @@
+# serializer version: 1
+# name: test_changed_lines_prints_one_sorted_line_per_finding_when_output_is_text
+  '''
+  added.py:1:1: warning[sample-warning]: Sample warning check: log instead of calling print()
+  legacy.py:5:1: warning[sample-warning]: Sample warning check: log instead of calling print()
+  legacy.py:6:1: warning[sample-warning]: Sample warning check: log instead of calling print()
+  
+  '''
+# ---

@@ -41,6 +41,7 @@ dev = [
     "pytest-cov>=7",
     "pytest-deadfixtures>=4.0.1",
     "pytest-xdist>=3.8",
+    "syrupy>=8.0.2",
     "types-pyyaml",
 ]
 # The versioning job runs this exact version; Dependabot proposes bumps.

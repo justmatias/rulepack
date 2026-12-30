@@ -2,6 +2,7 @@ import json
 import tomllib
 
 import pytest
+from syrupy.assertion import SnapshotAssertion
 
 from .helpers import CliProject, RunCommand
 
@@ -44,20 +45,36 @@ def test_config_command_shows_a_path_source_relative_to_the_repo_when_inside_it(
 
 @pytest.mark.usefixtures("_write_scan_exclude_config")
 def test_config_prints_each_value_when_json_is_not_set(
-    git_project: CliProject,
+    git_project: CliProject, cli_snapshot: SnapshotAssertion
 ) -> None:
     completed = git_project.run("config")
 
     assert completed.returncode == 0, completed.stderr
-    assert 'scan.exclude = ["generated/**"]' in completed.stdout.splitlines()
-    assert "# Rules" not in completed.stdout
+    assert completed.stdout == cli_snapshot
 
 
-def test_config_prints_none_when_there_are_no_rules(git_project: CliProject) -> None:
+def test_config_prints_none_when_there_are_no_rules(
+    git_project: CliProject, cli_snapshot: SnapshotAssertion
+) -> None:
     completed = git_project.run("config", "--rules")
 
     assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.endswith("# Rules\n(none)\n")
+    assert completed.stdout == cli_snapshot
+
+
+def test_config_prints_active_and_inactive_rules_when_rules_are_requested(
+    path_project: CliProject, cli_snapshot: SnapshotAssertion
+) -> None:
+    path_project.write_rule(
+        "id: sample-error\nlanguage: Python\nseverity: warning\n"
+        "message: Local\nrule: {pattern: pass}\n",
+        "local.yml",
+    )
+
+    completed = path_project.run("config", "--rules")
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout == cli_snapshot
 
 
 @pytest.mark.usefixtures("_patch_tool_directories")
@@ -127,6 +144,12 @@ def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(
             "severity": "warning",
             "reason": None,
         }
+    ]
+    text = locked_project.run("config", "--rules")
+    assert text.returncode == 0, text.stderr
+    assert text.stdout.splitlines()[-2:] == [
+        "# Rules",
+        f"sample-error [team/python-core@{commit}]  warning",
     ]
     _, report = locked_project.lint()
     assert [finding["severity"] for finding in report["scan"]["findings"]] == [

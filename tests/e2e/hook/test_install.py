@@ -2,12 +2,16 @@ import json
 from pathlib import Path
 
 import pytest
+from syrupy.assertion import SnapshotAssertion
 
 from tests.e2e.helpers import CliProject
 
 
 def test_install_writes_only_once_when_run_twice(
-    git_project: CliProject, claude_settings_path: Path
+    *,
+    git_project: CliProject,
+    claude_settings_path: Path,
+    cli_snapshot: SnapshotAssertion,
 ) -> None:
     assert not claude_settings_path.exists()
 
@@ -16,8 +20,8 @@ def test_install_writes_only_once_when_run_twice(
     second = git_project.run("hook", "install", "--harness", "claude")
 
     assert (first.returncode, second.returncode) == (0, 0)
-    assert "Added `rulepack hook post-edit`" in first.stdout
-    assert "Nothing to add to" in second.stdout
+    assert first.stdout == cli_snapshot(name="first")
+    assert second.stdout == cli_snapshot(name="second")
     assert claude_settings_path.read_bytes() == written
 
 
@@ -80,8 +84,8 @@ def test_install_warns_when_the_user_scope_registers_the_event(
 def test_install_writes_nothing_when_dry_run(
     *,
     git_project: CliProject,
-    claude_settings_path: Path,
     user_home: Path,
+    cli_snapshot: SnapshotAssertion,
 ) -> None:
     project = git_project.run("hook", "install", "--harness", "claude", "--dry-run")
     user = git_project.run(
@@ -89,10 +93,8 @@ def test_install_writes_nothing_when_dry_run(
     )
 
     assert (project.returncode, user.returncode) == (0, 0)
-    assert f"Would write {claude_settings_path}:" in project.stdout
-    assert '+        "matcher": "Edit|MultiEdit|Write",' in project.stdout
-    assert "+++ ~/.claude/settings.json" in user.stdout
-    assert "Still to do for Claude Code:" in project.stdout
+    assert project.stdout == cli_snapshot(name="project")
+    assert user.stdout == cli_snapshot(name="user")
     assert [path.name for path in git_project.root.iterdir()] == [".git"]
     assert not user_home.exists()
 
@@ -102,12 +104,12 @@ def test_install_diffs_only_added_lines_when_dry_run_on_populated_file(
     git_project: CliProject,
     claude_settings_path: Path,
     populated_settings_text: str,
+    cli_snapshot: SnapshotAssertion,
 ) -> None:
     result = git_project.run("hook", "install", "--harness", "claude", "--dry-run")
 
-    added = [line for line in result.stdout.splitlines() if line.startswith("+")]
-    assert any('"command": "rulepack hook stop"' in line for line in added)
-    assert '-    "model": "opus"' not in result.stdout
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == cli_snapshot
     assert claude_settings_path.read_bytes() == populated_settings_text.encode()
 
 

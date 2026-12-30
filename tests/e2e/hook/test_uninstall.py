@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
+from syrupy.assertion import SnapshotAssertion
 
 from tests.e2e.helpers import CliProject
 from tests.helpers.pure import make_claude_hooks
@@ -12,6 +13,7 @@ def test_uninstall_restores_the_file_when_run_after_install(
     git_project: CliProject,
     claude_settings_path: Path,
     populated_settings_text: str,
+    cli_snapshot: SnapshotAssertion,
 ) -> None:
     git_project.run("hook", "install", "--harness", "claude")
     assert claude_settings_path.read_bytes() != populated_settings_text.encode()
@@ -19,14 +21,13 @@ def test_uninstall_restores_the_file_when_run_after_install(
     first = git_project.run("hook", "uninstall", "--harness", "claude")
 
     assert first.returncode == 0, first.stderr
-    assert "Removed `rulepack hook" in first.stdout
+    assert first.stdout == cli_snapshot(name="first")
     assert claude_settings_path.read_bytes() == populated_settings_text.encode()
 
     second = git_project.run("hook", "uninstall", "--harness", "claude")
 
     assert second.returncode == 0, second.stderr
-    assert "Nothing to remove from" in second.stdout
-    assert "Still to do" not in second.stdout
+    assert second.stdout == cli_snapshot(name="second")
     assert claude_settings_path.read_bytes() == populated_settings_text.encode()
 
 
@@ -44,16 +45,17 @@ def test_uninstall_changes_nothing_when_settings_file_is_broken(
 
 @pytest.mark.usefixtures("_write_claude_hooks")
 def test_uninstall_writes_nothing_when_dry_run(
-    git_project: CliProject, claude_settings_path: Path
+    *,
+    git_project: CliProject,
+    claude_settings_path: Path,
+    cli_snapshot: SnapshotAssertion,
 ) -> None:
     before = claude_settings_path.read_bytes()
 
     result = git_project.run("hook", "uninstall", "--harness", "claude", "--dry-run")
 
     assert result.returncode == 0, result.stderr
-    assert f"Would write {claude_settings_path}:" in result.stdout
-    assert "+++ .claude/settings.json" in result.stdout
-    assert "Removed" not in result.stdout
+    assert result.stdout == cli_snapshot
     assert claude_settings_path.read_bytes() == before
 
 

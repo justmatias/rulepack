@@ -11,6 +11,7 @@ repos:
     rev: v6.0.0
     hooks:
       - id: trailing-whitespace
+        exclude: \.ambr$
       - id: end-of-file-fixer
       - id: check-yaml
       - id: detect-private-key
@@ -94,7 +95,7 @@ repos:
         files: ^(.*\.pyi?|pyproject\.toml|uv\.lock)$
       - id: dead-fixtures
         name: Fail on unused pytest fixtures
-        entry: uv run --locked pytest --dead-fixtures
+        entry: uv run --locked pytest --dead-fixtures -p no:syrupy
         language: system
         pass_filenames: false
         files: ^(tests/.*\.py|pyproject\.toml|uv\.lock)$
