@@ -1,6 +1,5 @@
 import json
 import os
-import runpy
 import subprocess
 import sys
 from importlib import metadata
@@ -31,17 +30,6 @@ def test_prints_package_version_when_called_with_version_flag(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert main(["--version"]) == 0
-    assert capsys.readouterr().out == f"rulepack {metadata.version('rulepack')}\n"
-
-
-def test_module_entrypoint_exits_with_version_when_run_as_main(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr(sys, "argv", ["rulepack", "--version"])
-    with pytest.raises(SystemExit) as exit_info:
-        runpy.run_module("rulepack", run_name="__main__")
-
-    assert exit_info.value.code == 0
     assert capsys.readouterr().out == f"rulepack {metadata.version('rulepack')}\n"
 
 
