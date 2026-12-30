@@ -126,6 +126,8 @@ writes, and by [`injections/hook.py`](rulepack/injections/hook.py) for
 
 Pure core tests use co-located fake adapters —
 [`adapters/engine/fake.py`](rulepack/adapters/engine/fake.py),
+[`adapters/harnesses/fake.py`](rulepack/adapters/harnesses/fake.py),
+[`adapters/sessions/fake.py`](rulepack/adapters/sessions/fake.py),
 [`adapters/storage/fake.py`](rulepack/adapters/storage/fake.py) and
 [`adapters/vcs/fake.py`](rulepack/adapters/vcs/fake.py) — that live beside their
 real adapters, are intentionally omitted from their package `__init__.py`

@@ -4,14 +4,27 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.storage.fake import FakeSourceCatalogStore
+from rulepack.adapters.storage.fake import FakeProjectStore, FakeSourceCatalogStore
 from rulepack.adapters.vcs.fake import FakeSourceVcs
 from rulepack.core.models.config import (
+    GitSource,
+    PackOverrides,
+    PackReference,
+    PathSource,
+    ProjectConfig,
     ResolvedConfig,
 )
-from rulepack.core.models.packs import Lock, LockEntry, SourceCatalog, SourceRefs
+from rulepack.core.models.packs import (
+    Lock,
+    LockEntry,
+    Manifest,
+    ManifestPack,
+    SourceCatalog,
+    SourceChecks,
+    SourceRefs,
+)
 from rulepack.core.ports import PackDeps
-from tests.helpers.integration import PROJECT_STORE
+from tests.helpers.pure import build_rule_document
 
 from .helpers import COMMITS, WriteTeamConfig
 
@@ -19,77 +32,101 @@ TEAM_URL = "https://example.invalid/team.git"
 
 
 @pytest.fixture
-def rewrite_path_config(path_consumer: Path) -> Callable[..., None]:
-    def rewrite(*, old: str, new: str, append: str = "") -> None:
-        config = path_consumer / ".rulepack.toml"
-        config.write_text(
-            config.read_text(encoding="utf-8").replace(old, new) + append,
-            encoding="utf-8",
-        )
-
-    return rewrite
-
-
-@pytest.fixture
-def fake_sources(tmp_path: Path) -> FakeSourceVcs:
-    return FakeSourceVcs(
-        refs=SourceRefs(branches={"main"}, tags={"v1.0.0", "v1.1.0"}),
-        commits={"v1.0.0": "0" * 40, "v1.1.0": "1" * 40},
-        root=tmp_path,
-    )
-
-
-@pytest.fixture
-def fake_pack_deps(
+def build_path_pack_deps(
     *,
+    project_root: Path,
+    fake_projects: FakeProjectStore,
     fake_sources: FakeSourceVcs,
-    listed_catalog: SourceCatalog,
-) -> PackDeps:
-    return PackDeps(
-        projects=PROJECT_STORE,
-        sources=fake_sources,
-        catalogs=FakeSourceCatalogStore(listed_catalog),
-    )
+) -> Callable[..., PackDeps]:
+    def build(
+        *,
+        packs: dict[str, list[str]],
+        checks: tuple[str, ...] = ("sample-error", "sample-warning"),
+    ) -> PackDeps:
+        catalog = SourceCatalog(
+            root=project_root / "source",
+            manifest=Manifest(
+                packs={name: ManifestPack(checks=ids) for name, ids in packs.items()}
+            ),
+            discovered=SourceChecks(
+                checks={check_id: build_rule_document(check_id) for check_id in checks},
+                test_directories=(),
+            ),
+        )
+        return PackDeps(
+            projects=fake_projects,
+            sources=fake_sources,
+            catalogs=FakeSourceCatalogStore(catalog),
+        )
+
+    return build
 
 
 @pytest.fixture
-def write_team_config(tmp_path: Path) -> WriteTeamConfig:
-    def write(ref: str, *, extra: str = "") -> ResolvedConfig:
-        (tmp_path / ".rulepack.toml").write_text(
-            'packs = ["team/core"]\n\n[sources.team]\n'
-            f'git = "{TEAM_URL}"\nref = "{ref}"\n{extra}',
-            encoding="utf-8",
+def build_path_config(
+    *,
+    project_root: Path,
+    make_config: Callable[..., ResolvedConfig],
+) -> Callable[..., ResolvedConfig]:
+    def build(
+        *,
+        packs: list[str] | None = None,
+        pack_overrides: PackOverrides | None = None,
+    ) -> ResolvedConfig:
+        selected = ["team/python-core"] if packs is None else packs
+        return make_config(
+            values=ProjectConfig(
+                packs=[PackReference.parse(ref) for ref in selected],
+                sources={"team": PathSource(path=project_root / "source")},
+                pack_overrides=pack_overrides or PackOverrides(),
+            )
         )
-        return PROJECT_STORE.resolve_config(start=tmp_path)
+
+    return build
+
+
+@pytest.fixture
+def write_team_config(
+    *,
+    project_root: Path,
+    fake_projects: FakeProjectStore,
+    make_config: Callable[..., ResolvedConfig],
+) -> WriteTeamConfig:
+    def write(
+        *,
+        ref: str,
+        extra_sources: dict[str, GitSource] | None = None,
+        pack_overrides: PackOverrides | None = None,
+    ) -> ResolvedConfig:
+        config = make_config(
+            values=ProjectConfig(
+                packs=[PackReference.parse("team/core")],
+                sources={
+                    "team": GitSource(git=TEAM_URL, ref=ref),
+                    **(extra_sources or {}),
+                },
+                pack_overrides=pack_overrides or PackOverrides(),
+            )
+        )
+        fake_projects.configs[project_root] = config
+        return config
 
     return write
 
 
 @pytest.fixture
-def lock_team(tmp_path: Path) -> Callable[..., None]:
+def lock_team(
+    project_root: Path, fake_projects: FakeProjectStore
+) -> Callable[..., None]:
     def lock(**pins: tuple[str, str]) -> None:
-        PROJECT_STORE.write_lock(
-            tmp_path / "rulepack.lock",
-            Lock(
-                sources={
-                    name: LockEntry(git=TEAM_URL, ref=ref, commit=commit)
-                    for name, (ref, commit) in pins.items()
-                }
-            ),
+        fake_projects.locks[project_root / "rulepack.lock"] = Lock(
+            sources={
+                name: LockEntry(git=TEAM_URL, ref=ref, commit=commit)
+                for name, (ref, commit) in pins.items()
+            }
         )
 
     return lock
-
-
-@pytest.fixture
-def read_project_bytes(tmp_path: Path) -> Callable[[], list[bytes]]:
-    def read() -> list[bytes]:
-        return [
-            path.read_bytes() if path.is_file() else b""
-            for path in (tmp_path / ".rulepack.toml", tmp_path / "rulepack.lock")
-        ]
-
-    return read
 
 
 @pytest.fixture

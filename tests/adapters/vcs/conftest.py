@@ -12,12 +12,18 @@ from unittest.mock import Mock
 import pytest
 
 from rulepack.adapters.runtime import load_settings
+from rulepack.adapters.vcs import GitWorkspaceVcs
 from rulepack.core.models.lint import ChangedSelection, EmptySelection
 from rulepack.core.ports import WorkspaceVcs
 from tests.helpers.integration import init_git_repository, read_head_commit, run_git
 from tests.helpers.pure import find_git_maintenance_locks_to_ignore
 
 from .helpers import StalledGitScripts
+
+
+@pytest.fixture
+def workspace_vcs() -> WorkspaceVcs:
+    return GitWorkspaceVcs()
 
 
 @pytest.fixture

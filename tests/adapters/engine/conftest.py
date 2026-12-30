@@ -249,6 +249,16 @@ def _unset_path(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
+def _time_out_subprocess(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every subprocess time out, reporting no time left as POSIX can."""
+
+    def time_out(command: list[str], **_kwargs: object) -> object:
+        raise subprocess.TimeoutExpired(command, 0)
+
+    monkeypatch.setattr(subprocess, "run", time_out)
+
+
+@pytest.fixture
 def _set_ast_grep_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RULEPACK_AST_GREP_TIMEOUT", "12.5")
 
@@ -264,6 +274,18 @@ def _link_source_sgconfig_outside(tmp_path: Path, source_work: Path) -> None:
     outside.write_text("ruleDirs: [rules]", encoding="utf-8")
     try:
         (source_work / "lint" / "sgconfig.yml").symlink_to(outside)
+    except OSError:
+        pytest.skip(reason="this system cannot create symlinks")
+
+
+@pytest.fixture
+def _link_rule_test_outside(tmp_path: Path, source_work: Path) -> None:
+    outside = tmp_path / "outside-test.yml"
+    outside.write_bytes(
+        (source_work / "lint" / "rule-tests" / "sample-error-test.yml").read_bytes()
+    )
+    try:
+        (source_work / "lint" / "rule-tests" / "linked.yml").symlink_to(outside)
     except OSError:
         pytest.skip(reason="this system cannot create symlinks")
 
