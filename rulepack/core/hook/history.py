@@ -5,8 +5,6 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic import Field
-
 from rulepack.core.models.hook import (
     ProjectScan,
     ReportedCounts,
@@ -38,7 +36,6 @@ def reconcile_session_state(
     min_severity: Severity,
     read_lines: Callable[[Path], list[str]],
 ) -> "ReconciledFindings":
-    """Match findings against the session's history, keeping unscanned files."""
     grouped: dict[str, list[Finding]] = defaultdict(list)
     for finding in sorted(
         findings,
@@ -71,26 +68,17 @@ def reconcile_session_state(
 
 
 class Occurrence(StrictModel):
-    """A matched finding with its source key and prior delivery status."""
-
-    finding: Finding = Field(description="The matched finding.")
-    key: str = Field(description="Source-content key with line number.")
-    reported: bool = Field(description="Whether a matching copy was already reported.")
+    finding: Finding
+    key: str
+    reported: bool
 
 
 class ReconciledFindings(StrictModel):
-    """Matched occurrences and undelivered findings awaiting formatting."""
-
-    unscanned_files: ReportedCounts = Field(
-        description="Reported finding counts for files outside this scan.",
-    )
-    occurrences: dict[str, list[Occurrence]] = Field(
-        description="Ordered occurrences per scanned file path.",
-    )
+    unscanned_files: ReportedCounts
+    occurrences: dict[str, list[Occurrence]]
 
     @property
     def new_findings(self) -> list[Finding]:
-        """Findings not yet delivered in this session."""
         return [
             occurrence.finding
             for path_occurrences in self.occurrences.values()
@@ -102,7 +90,6 @@ class ReconciledFindings(StrictModel):
 def finalize_session_state(
     reconciled: ReconciledFindings, *, omitted: list[Finding]
 ) -> SessionState:
-    """Build the next session state, leaving out new findings in `omitted`."""
     unseen = Counter(item.model_dump_json() for item in omitted)
     next_files = dict(reconciled.unscanned_files)
     for path, path_occurrences in reconciled.occurrences.items():
@@ -140,7 +127,6 @@ def match_occurrences(
     findings: list[Finding],
     previous: dict[str, int],
 ) -> Iterator[Occurrence]:
-    """Match unchanged locations first, then allow remaining copies to shift."""
     lines = read_lines(path)
     remaining: Counter[str] = Counter()
     for key, count in previous.items():
@@ -157,10 +143,7 @@ def match_occurrences(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FindingsReporter:
-    """Format one run's scans and record what was delivered per session.
-
-    `deadline` is the `clock` reading by which the session lock must be taken.
-    """
+    """`deadline` is the `clock` reading by which the session lock must be taken."""
 
     state_store: SessionStateStore
     clock: MonotonicClock
@@ -169,7 +152,6 @@ class FindingsReporter:
     formatter: FindingsFormatter
 
     def report(self, scans: list[ProjectScan], *, projects: ProjectStore) -> list[str]:
-        """The report's lines; history is saved for delivered findings only."""
         if not any(isinstance(item, TrackedScan) for item in scans):
             return self.formatter.format([self._filter(item) for item in scans]).lines
         timeout = max(0.0, self.deadline - self.clock())
@@ -201,6 +183,5 @@ class FindingsReporter:
             return report.lines
 
     def _filter(self, item: ProjectScan) -> ProjectScan:
-        """An untracked scan with only the findings severe enough to report."""
         scan = filter_scan_result(item.scan, min_severity=self.min_severity)
         return ProjectScan(project=item.project, scan=scan)

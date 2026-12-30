@@ -194,7 +194,6 @@ def test_scan_launches_ast_grep_once_for_a_file_when_it_collects_findings(
     target.write_text("print(1)\n", encoding="utf-8")
     run = findings_run.model_copy(update={"selection": ExplicitFiles(files=[target])})
 
-    # The engine logs each command it runs.
     with caplog.at_level(logging.DEBUG, logger="rulepack.adapters.engine"):
         run_lint_scan(run=run, ports=lint_ports)
 

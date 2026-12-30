@@ -176,7 +176,6 @@ def apply_plan(
     nothing: str,
     unchanged: str,
 ) -> None:
-    """Show the plan's messages, then write each change or show it on a dry run."""
     for warning in plan.warnings:
         logger.warning("rulepack: %s", warning)
     for line in plan.notes:

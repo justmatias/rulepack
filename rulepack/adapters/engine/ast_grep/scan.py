@@ -2,8 +2,6 @@ import subprocess
 from pathlib import Path
 from typing import Literal, assert_never
 
-from pydantic import Field
-
 from rulepack.adapters.runtime import batch_paths_for_argv
 from rulepack.core.models.lint import (
     EngineError,
@@ -22,11 +20,9 @@ from .process import describe_exit, locate_tool, run_tool
 
 
 class AstGrepScan(StrictModel):
-    """One ast-grep scan invocation, batched when the file list exceeds OS limits."""
-
-    root: Path = Field(description="Working directory for the ast-grep process.")
-    sgconfig: Path = Field(description="Merged ast-grep configuration file.")
-    target: ScanTarget = Field(description="What to scan.")
+    root: Path
+    sgconfig: Path
+    target: ScanTarget
 
     @staticmethod
     def _merge_batches(
@@ -48,7 +44,6 @@ class AstGrepScan(StrictModel):
     def _parse_batch_files(
         completed: list[subprocess.CompletedProcess[str]],
     ) -> set[Path] | None:
-        """The files of all batches, None when any batch cannot say."""
         files: set[Path] = set()
         for item in completed:
             batch_files = parse_file_inspection(item)
@@ -63,7 +58,6 @@ class AstGrepScan(StrictModel):
         output: Literal["text", "json"] = "text",
         inspect: bool = False,
     ) -> list[subprocess.CompletedProcess[str]]:
-        """One completed process per argv batch."""
         command = [locate_tool("ast-grep"), "scan", "-c", str(self.sgconfig)]
         if inspect:
             command.extend(["--inspect", "entity"])
@@ -85,7 +79,6 @@ class AstGrepScan(StrictModel):
                 assert_never(unreachable)
 
     def run_text(self) -> TextScanResult:
-        """ast-grep's own report, with the applicable files of a targeted scan."""
         inspect = isinstance(self.target, FileListTarget)
         batches = self._run(output="text", inspect=inspect)
         completed = self._merge_batches(batches)
@@ -104,7 +97,6 @@ class AstGrepScan(StrictModel):
         )
 
     def run_json(self) -> JsonScanResult:
-        """The parsed findings, with the applicable files of a targeted scan."""
         inspect = isinstance(self.target, FileListTarget)
         batches = self._run(output="json", inspect=inspect)
         completed = self._merge_batches(batches)

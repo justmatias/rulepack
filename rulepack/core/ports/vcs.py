@@ -12,8 +12,6 @@ DEFAULT_BASE_REFS = ("origin/HEAD", "origin/main", "main")
 
 
 class WorkspaceVcs(Protocol):
-    """Version control of the project being linted."""
-
     @abstractmethod
     def list_changed_files(
         self, *, root: Path, base_ref: str | None = None, uncommitted: bool = False
@@ -47,8 +45,6 @@ class WorkspaceVcs(Protocol):
 
 
 class SourceVcs(Protocol):
-    """Version control of the git pack sources."""
-
     @abstractmethod
     def read_refs(self, url: str) -> SourceRefs:
         """The source's branches and tags, up to date."""
@@ -60,6 +56,4 @@ class SourceVcs(Protocol):
         ...
 
     @abstractmethod
-    def fetch_commit(self, url: str, commit: CommitHash) -> Path:
-        """A folder holding the commit's files."""
-        ...
+    def fetch_commit(self, url: str, commit: CommitHash) -> Path: ...

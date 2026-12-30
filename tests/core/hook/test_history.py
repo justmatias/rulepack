@@ -306,7 +306,6 @@ def test_reporter_delivers_omitted_findings_later_when_two_projects_overflow(
 def test_reporter_holds_one_transaction_when_it_loads_and_saves_history(
     findings_reporter: FindingsReporter, two_project_scans: list[TrackedScan]
 ) -> None:
-    """A second hook must not read history between this one's load and save."""
     store = RecordingStateStore()
     reporter = replace(findings_reporter, state_store=store)
 

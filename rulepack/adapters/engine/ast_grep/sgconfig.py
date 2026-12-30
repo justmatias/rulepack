@@ -60,13 +60,11 @@ class SgconfigModel(BoundaryModel):
 
 
 class RuleTestConfig(SgconfigModel):
-    test_dir: Path = Field(description="A rule test folder.")
+    test_dir: Path
 
 
 class CustomLanguage(SgconfigModel):
-    library_path: Path | dict[str, Path] = Field(
-        description="The tree-sitter parser library path or paths by target triple."
-    )
+    library_path: Path | dict[str, Path]
 
     def resolve_library_path(self, base: Path) -> Self:
         library_path = self.library_path
@@ -79,31 +77,24 @@ class CustomLanguage(SgconfigModel):
 
 
 class Sgconfig(SgconfigModel):
-    """The ast-grep config keys rulepack reads; other keys pass through unchanged."""
-
     rule_directories: list[Path] = Field(
         default_factory=list,
         alias="ruleDirs",
-        description="Folders of checks.",
     )
     util_directories: list[Path] | None = Field(
         default=None,
         alias="utilDirs",
-        description="Folders of utility rules.",
     )
     test_configs: list[RuleTestConfig] | None = Field(
         default=None,
-        description="Where the rule tests live.",
     )
     custom_languages: dict[str, CustomLanguage] | None = Field(
         default=None,
-        description="Languages loaded from parsers.",
     )
 
     def iter_rule_documents(
         self, *, skip_unreadable: bool = False
     ) -> Iterator[tuple[Path, RuleDocument]]:
-        """Each check in the rule folders, with its file."""
         for directory in self.rule_directories:
             for path in list_rule_yaml(directory):
                 try:
@@ -117,7 +108,6 @@ class Sgconfig(SgconfigModel):
         return [entry.test_dir for entry in self.test_configs or []]
 
     def resolve_paths(self, base: Path) -> Self:
-        """A copy whose relative paths start from `base`."""
         update: dict[str, object] = {
             "rule_directories": [base / path for path in self.rule_directories]
         }
@@ -159,11 +149,6 @@ class Sgconfig(SgconfigModel):
     def open_temporary(
         self, *, rule_files: Mapping[str, list[str]]
     ) -> Generator[Path, None, None]:
-        """Yield a temporary copy of this config, then remove it.
-
-        Each `rule_files` entry is written as a rule folder of that name, holding
-        one file per YAML text.
-        """
         with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
             root = Path(directory)
             sgconfig = self
@@ -179,7 +164,6 @@ class Sgconfig(SgconfigModel):
 
     @classmethod
     def read(cls, path: Path) -> Self:
-        """The ast-grep config at `path`, with paths resolved against its folder."""
         with open_ast_grep_yaml(path) as loader:
             data = loader.get_single_data()
         if data is None:
@@ -195,16 +179,11 @@ class Sgconfig(SgconfigModel):
 
 
 class ChecksRoot(StrictModel):
-    sgconfig_path: Path | None = Field(
-        description="The file the sgconfig was read from, if any."
-    )
-    sgconfig: Sgconfig = Field(
-        description="The ast-grep config for the explicit or conventional checks."
-    )
+    sgconfig_path: Path | None
+    sgconfig: Sgconfig
 
     @contextlib.contextmanager
     def open_config(self) -> Generator[Path, None, None]:
-        """Yield the explicit sgconfig file, or a temporary one for a rules/ layout."""
         if self.sgconfig_path is not None:
             yield self.sgconfig_path
             return

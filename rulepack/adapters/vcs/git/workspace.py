@@ -133,7 +133,6 @@ class GitWorkspaceAdapter(WorkspaceVcs):
     def _resolve_diff_base(
         self, *, root: Path, base_ref: str | None, uncommitted: bool
     ) -> str | None:
-        """The commit to compare with, or None before the first commit."""
         if uncommitted:
             return self._find_head(root)
         if base_ref is not None:
@@ -153,7 +152,6 @@ class GitWorkspaceAdapter(WorkspaceVcs):
         return merge_base
 
     def _resolve_default_base(self, root: Path) -> str | None:
-        """The merge base with the default base ref, else HEAD."""
         base_ref = self._find_default_base_ref(root)
         if base_ref is not None and (
             merge_base := self._find_merge_base(root, base_ref)
@@ -162,7 +160,6 @@ class GitWorkspaceAdapter(WorkspaceVcs):
         return self._find_head(root)
 
     def _find_default_base_ref(self, root: Path) -> str | None:
-        """The first of `DEFAULT_BASE_REFS` that exists, probed by one git process."""
         queries = "".join(f"{ref}^{{commit}}\n" for ref in DEFAULT_BASE_REFS)
         completed = self._run_git(
             root, "cat-file", "--batch-check", stdin=queries.encode()
@@ -179,7 +176,6 @@ class GitWorkspaceAdapter(WorkspaceVcs):
         )
 
     def _find_head(self, root: Path) -> str | None:
-        """HEAD, or None before the first commit."""
         return "HEAD" if self._ref_exists(root, "HEAD") else None
 
     def _find_merge_base(self, root: Path, base_ref: str) -> str | None:

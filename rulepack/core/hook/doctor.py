@@ -26,7 +26,6 @@ MATCH_ALL = {"", "*"}
 
 
 def diagnose_project(directory: Path, *, projects: ProjectStore) -> DoctorCheck:
-    """Whether hooks scan anything when the agent works in this directory."""
     subject = "project"
     try:
         config = projects.resolve_config(start=directory)
@@ -95,7 +94,6 @@ def find_registration_problems(
 
 
 def format_duplicate_places(places: list[tuple[str, str]]) -> str:
-    """Join (location, command) pairs, counting the ones that read the same."""
     commands_differ = len({command for _, command in places}) > 1
     labels = Counter(
         f"{location} (`{command}`)" if commands_differ else location
@@ -110,7 +108,6 @@ def format_duplicate_places(places: list[tuple[str, str]]) -> str:
 def find_coverage_problems(
     *, harness: HarnessSetup, hook_files: list[HookFileRead], project: Path, home: Path
 ) -> Iterator[str]:
-    """Rulepack events the harness's files register twice, or leave out."""
     labelled: dict[HookEvent, list[tuple[str, str]]] = {}
     for event, places in collect_places(
         harness=harness, hook_files=hook_files, project=project, home=home
@@ -179,7 +176,6 @@ def diagnose_hook_file(
 def diagnose_hooks(
     *, directory: Path, home: Path, ports: HookSetupPorts
 ) -> list[DoctorCheck]:
-    """Check hook setup for an agent working in `directory`, without running it."""
     project = ports.projects.locate(directory).git_root or directory
     hook_files = [
         parse_hook_file(raw)

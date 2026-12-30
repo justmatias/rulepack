@@ -17,7 +17,6 @@ SAMPLE_WARNING_FIELDS = {
 
 
 def write_target_files(sandbox: Path, *names: str) -> list[str]:
-    """A file matching the sample-warning check for each given name."""
     for name in names:
         path = sandbox / name
         path.parent.mkdir(parents=True, exist_ok=True)

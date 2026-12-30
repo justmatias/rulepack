@@ -18,17 +18,11 @@ from rulepack.core.models.rules import RuleDocument, RuleTestDocument
 
 
 class PreparedScanner(Protocol):
-    """The engine with one set of checks ready to run."""
+    @abstractmethod
+    def scan_text(self, *, root: Path, target: ScanTarget) -> TextScanResult: ...
 
     @abstractmethod
-    def scan_text(self, *, root: Path, target: ScanTarget) -> TextScanResult:
-        """The engine's own report of a scan."""
-        ...
-
-    @abstractmethod
-    def scan_json(self, *, root: Path, target: ScanTarget) -> JsonScanResult:
-        """The findings of a scan."""
-        ...
+    def scan_json(self, *, root: Path, target: ScanTarget) -> JsonScanResult: ...
 
     @abstractmethod
     def inspect(self, *, root: Path, enable_all: bool) -> InspectionOutcome:
@@ -40,18 +34,12 @@ class PreparedScanner(Protocol):
 
 
 class LoadedChecks(Protocol):
-    """A project's own checks, with their configuration read once."""
-
     @property
     @abstractmethod
-    def project_checks(self) -> tuple[tuple[Path, RuleDocument], ...]:
-        """Each check in the project's rule folders, with its file."""
-        ...
+    def project_checks(self) -> tuple[tuple[Path, RuleDocument], ...]: ...
 
     @abstractmethod
-    def inspect_local(self, *, root: Path, enable_all: bool) -> InspectionOutcome:
-        """`PreparedScanner.inspect` with only the project's checks."""
-        ...
+    def inspect_local(self, *, root: Path, enable_all: bool) -> InspectionOutcome: ...
 
     @abstractmethod
     def open_scanner(
@@ -71,13 +59,9 @@ class LoadedChecks(Protocol):
 
 
 class LoadedSourceChecks(Protocol):
-    """A pack source's checks, with their configuration read once."""
-
     @property
     @abstractmethod
-    def checks(self) -> SourceChecks:
-        """The source's checks and rule test folders."""
-        ...
+    def checks(self) -> SourceChecks: ...
 
     @abstractmethod
     def read_rule_test_documents(self) -> Iterator[RuleTestDocument]:
@@ -96,8 +80,6 @@ class LoadedSourceChecks(Protocol):
 
 
 class RuleEngine(Protocol):
-    """What reads checks and runs them."""
-
     @abstractmethod
     def load_project_checks(
         self, *, checks_dir: Path, skip_unreadable: bool
@@ -110,9 +92,7 @@ class RuleEngine(Protocol):
         ...
 
     @abstractmethod
-    def read_user_checks(self, user_rules: Path) -> list[list[RuleDocument]]:
-        """The personal rules under `user_rules`, by file."""
-        ...
+    def read_user_checks(self, user_rules: Path) -> list[list[RuleDocument]]: ...
 
     @abstractmethod
     def discover_source_checks(self, *, root: Path) -> LoadedSourceChecks:

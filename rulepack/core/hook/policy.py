@@ -23,7 +23,6 @@ SEVERITY_RANK: dict[Severity, int] = {
 
 
 def rank_finding_severity(finding: Finding) -> int:
-    """The finding's policy rank; the highest severity ranks first."""
     return SEVERITY_RANK[finding.severity]
 
 
@@ -32,7 +31,6 @@ def meets_severity(finding: Finding, *, min_severity: Severity) -> bool:
 
 
 def filter_scan_result(scan: StepResult, *, min_severity: Severity) -> StepResult:
-    """Only a scan that failed on filtered findings alone becomes successful."""
     match scan:
         case StepFailedFindings(findings=findings):
             return judge_findings([

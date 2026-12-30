@@ -29,7 +29,6 @@ type ReadReport = Callable[[subprocess.CompletedProcess[str]], str]
 
 
 def build_hook_arguments(*, event: str, min_severity: str | None) -> list[str]:
-    """The arguments that follow `rulepack hook`."""
     if min_severity is None:
         return [event]
     return [event, "--min-severity", min_severity]
@@ -41,16 +40,13 @@ def read_stderr_report(result: subprocess.CompletedProcess[str]) -> str:
 
 
 def format_hook_finding(finding: Finding) -> str:
-    """The line a hook prints for a single lint finding."""
     return f"{finding.file}:{finding.line} {finding.rule}: {finding.message}"
 
 
 class ThresholdCase(BaseModel):
-    event: str = Field(description="Hook event name.")
-    min_severity: str | None = Field(
-        default=None, description="Optional --min-severity flag."
-    )
-    severities: set[str] = Field(description="Severities the hook reports.")
+    event: str
+    min_severity: str | None = Field(default=None)
+    severities: set[str]
 
 
 def read_cursor_message(result: subprocess.CompletedProcess[str], field: str) -> str:
@@ -67,11 +63,11 @@ read_cursor_followup = partial(read_cursor_message, field="followup_message")
 
 
 class HarnessCase(BaseModel):
-    edit: dict[str, object] = Field(description="Post-edit payload.")
-    stop: dict[str, object] = Field(description="Stop payload in the same session.")
-    retry: dict[str, object] = Field(description="Fields that mark a stop retry.")
-    read_edit_report: ReadReport = Field(description="Reads the post-edit report.")
-    read_stop_report: ReadReport = Field(description="Reads the stop report.")
+    edit: dict[str, object]
+    stop: dict[str, object]
+    retry: dict[str, object]
+    read_edit_report: ReadReport
+    read_stop_report: ReadReport
 
 
 class AntigravityResponse(BaseModel):

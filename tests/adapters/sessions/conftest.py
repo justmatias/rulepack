@@ -28,7 +28,6 @@ def session_store() -> SqliteSessionStateStore:
 
 @pytest.fixture
 def state_path(tmp_path: Path, session_store: SqliteSessionStateStore) -> Path:
-    """The state file of tmp_path and session `s`, named as releases have named it."""
     identity = json.dumps([str(tmp_path.resolve()), "s"]).encode("utf-8")
     name = f"rulepack-hook-state-{hashlib.sha256(identity).hexdigest()}.json"
     return session_store.locate_state_directory() / name
@@ -38,7 +37,6 @@ def state_path(tmp_path: Path, session_store: SqliteSessionStateStore) -> Path:
 def session_lock_holder(
     session_store: SqliteSessionStateStore,
 ) -> Generator[sqlite3.Connection, None, None]:
-    """Another connection in the middle of writing, as a concurrent hook is."""
     directory = session_store.locate_state_directory()
     directory.mkdir(parents=True)
     with contextlib.closing(
@@ -64,8 +62,6 @@ with SqliteSessionStateStore().transaction(timeout=0) as states:
 def save_state_in_new_process(
     tmp_path: Path,
 ) -> Callable[[], subprocess.CompletedProcess[str]]:
-    """Save one finding for tmp_path and session `s` from another process."""
-
     def save() -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [sys.executable, "-c", SAVE_STATE_SCRIPT, str(tmp_path)],
@@ -86,7 +82,6 @@ def save_state_in_new_process(
 def unusable_lock_reason(
     request: pytest.FixtureRequest, session_store: SqliteSessionStateStore
 ) -> str:
-    """Put a directory or other data where the lock belongs; return the reason."""
     content, reason = request.param
     directory = session_store.locate_state_directory()
     directory.mkdir(parents=True)

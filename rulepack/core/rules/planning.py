@@ -41,7 +41,6 @@ def plan_scanner(
     user_rules: Path | None,
     engine: RuleEngine,
 ) -> tuple[contextlib.AbstractContextManager[PreparedScanner | None], RuleSelection]:
-    """Select the rules and the scanner to open, without opening it yet."""
     needs_temporary_config = bool(config.values.packs) or user_rules is not None
     # With no packs or user rules, ast-grep reads the rule files itself and skips
     # any its `.ignore` lists, so a file only it can skip must not fail here.
@@ -87,12 +86,6 @@ def open_lint_scanner(
     engine: RuleEngine,
     observe_phase: PhaseObserver,
 ) -> Generator[tuple[PreparedScanner | None, RuleSelection], None, None]:
-    """Open a scanner alongside the rule selection used to build it.
-
-    Use the repo's checks when they are the only source. Otherwise add the pack
-    `checks` and any user rules to them until the caller is done. The scanner is
-    None when there are no checks.
-    """
     with contextlib.ExitStack() as stack:
         with observe_phase("merged_config"):
             source, selection = plan_scanner(

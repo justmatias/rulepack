@@ -3,8 +3,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Self
 
-from pydantic import Field
-
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.config import GitSource, ResolvedConfig
 from rulepack.core.models.packs import Lock, LockEntry, SourceUpgrade
@@ -17,12 +15,10 @@ _VERSION_PATTERN = re.compile(r"v?([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?
 
 
 class Version(StrictModel):
-    """A version tag, such as `v1.2.3` or `1.2.3-rc.1`."""
-
-    major: int = Field(description="Major version number.")
-    minor: int = Field(description="Minor version number.")
-    patch: int = Field(description="Patch version number.")
-    is_stable: bool = Field(description="False for a prerelease.")
+    major: int
+    minor: int
+    patch: int
+    is_stable: bool
 
     @property
     def sort_key(self) -> tuple[int, int, int, bool]:
@@ -44,7 +40,6 @@ class Version(StrictModel):
 
     @classmethod
     def find_newest_tag(cls, *, ref: str, tags: set[str]) -> str | None:
-        """The newest stable tag for `ref`, or `None` when `ref` is not a version."""
         current = cls.parse(ref)
         if current is None:
             return None
@@ -60,13 +55,10 @@ class Version(StrictModel):
 
 @dataclass(frozen=True, slots=True)
 class SourceLocker:
-    """Pins a project's git sources in its lock file."""
-
     config: ResolvedConfig
     ports: PackPorts
 
     def lock(self) -> Lock:
-        """Resolve, validate, and write the lock file; return the written lock."""
         previous = self.ports.projects.read_lock(self.config.lock_file)
         lock = Lock()
         for name, source in sorted(self._select_git_sources([]).items()):
@@ -81,7 +73,6 @@ class SourceLocker:
         return lock
 
     def upgrade(self, *, names: list[str], dry_run: bool) -> list[SourceUpgrade]:
-        """Move the named git sources to their newest versions; return the changes."""
         git_sources = self._select_git_sources(names)
         previous = self.ports.projects.read_lock(self.config.lock_file)
         pins = self._resolve_newest_pins(git_sources=git_sources, previous=previous)
@@ -124,7 +115,6 @@ class SourceLocker:
         return upgrades
 
     def _select_git_sources(self, names: list[str]) -> dict[str, GitSource]:
-        """The named git sources, or every git source when none is named."""
         git_sources = {
             name: source
             for name, source in self.config.values.sources.items()
@@ -137,7 +127,6 @@ class SourceLocker:
     def _resolve_newest_pins(
         self, *, git_sources: dict[str, GitSource], previous: Lock
     ) -> dict[str, LockEntry]:
-        """The pin each branch or version source should have after an upgrade."""
         pins: dict[str, LockEntry] = {}
         for name, source in sorted(git_sources.items()):
             refs = self.ports.sources.read_refs(source.git)
@@ -167,7 +156,6 @@ class SourceLocker:
     def _validate_lock(
         self, *, config: ResolvedConfig, lock: Lock, entries: Iterable[LockEntry]
     ) -> None:
-        """Fetch `entries` into the cache and validate selected packs against `lock`."""
         for entry in entries:
             self.ports.sources.fetch_commit(entry.git, entry.commit)
         load_pack_checks(config=config, ports=self.ports, lock=lock)

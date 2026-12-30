@@ -50,13 +50,13 @@ def render_findings(
 
 
 class OtherScope(BaseModel):
-    changed_user_scope: bool = Field(description="Whether the plan is for the user.")
-    shown: str = Field(description="The other scope's file, as warnings show it.")
+    changed_user_scope: bool
+    shown: str
 
 
 class LayoutCase(BaseModel):
-    like: str = Field(description="Text of the file being rewritten.")
-    rendered: str = Field(description="The new document in that layout.")
+    like: str
+    rendered: str
 
 
 LAYOUT_CASES = {
@@ -70,13 +70,13 @@ LAYOUT_CASES = {
 
 
 class CoverageCase(BaseModel):
-    harness: str = Field(description="Harness name doctor prints.")
-    project_path: str = Field(description="Hook file relative to the project.")
-    user_path: str = Field(description="Hook file relative to the home directory.")
-    document: dict[str, object] = Field(description="Registers both events once.")
-    post_edit_event: str = Field(description="Harness event that runs post-edit.")
-    stop_event: str = Field(description="Harness event that runs stop.")
-    hook_set: str = Field(default="", description="Set doctor names before events.")
+    harness: str
+    project_path: str
+    user_path: str
+    document: dict[str, object]
+    post_edit_event: str
+    stop_event: str
+    hook_set: str = Field(default="")
 
 
 COVERAGE_CASES = {
@@ -117,8 +117,8 @@ COVERAGE_CASES = {
 
 
 class PostEditUnderStopCase(BaseModel):
-    command: str = Field(description="Command registered beside stop, under Stop.")
-    reported_missing: bool = Field(description="Whether post-edit counts as missing.")
+    command: str
+    reported_missing: bool
 
 
 POST_EDIT_UNDER_STOP = {
@@ -132,8 +132,8 @@ POST_EDIT_UNDER_STOP = {
 
 
 class BrokenHookCase(BaseModel):
-    document: dict[str, object] = Field(description="A broken Claude Code setup.")
-    failure: str = Field(description="End of the FAIL line, after the file path.")
+    document: dict[str, object]
+    failure: str
 
 
 BROKEN_CLAUDE_HOOKS = {
@@ -171,11 +171,11 @@ BROKEN_CLAUDE_HOOKS = {
 
 
 class InstallCase(BaseModel):
-    project_path: str = Field(description="File install writes in the project.")
-    user_path: str = Field(description="File install writes in the home directory.")
-    installed: dict[str, object] = Field(description="The documented setup.")
-    populated: dict[str, object] = Field(description="Settings without rulepack.")
-    merged: dict[str, object] = Field(description="`populated` after install.")
+    project_path: str
+    user_path: str
+    installed: dict[str, object]
+    populated: dict[str, object]
+    merged: dict[str, object]
 
 
 def render(document: dict[str, object], *, indent: int = 2) -> str:
@@ -183,7 +183,6 @@ def render(document: dict[str, object], *, indent: int = 2) -> str:
 
 
 def make_group_case(*, directory: str, name: str, matcher: str) -> InstallCase:
-    """Claude Code and Codex, which nest handlers in matcher groups."""
     notify = {"hooks": [{"type": "command", "command": "notify"}]}
     format_edit = {"matcher": "Edit", "hooks": [{"type": "command", "command": "fmt"}]}
     post_edit = {
@@ -250,8 +249,8 @@ INSTALL_CASES = {
 
 
 class FileState(BaseModel):
-    before: str | None = Field(description="Content before, None when missing.")
-    after: str = Field(description="Content after install.")
+    before: str | None
+    after: str
 
 
 def make_file_state(*, case: InstallCase, state: str) -> FileState:
@@ -270,8 +269,8 @@ def make_file_state(*, case: InstallCase, state: str) -> FileState:
 
 
 class RemovalCase(BaseModel):
-    before: dict[str, object] = Field(description="Claude Code settings.")
-    after: dict[str, object] = Field(description="`before` after uninstall.")
+    before: dict[str, object]
+    after: dict[str, object]
 
 
 def make_group(*commands: str) -> dict[str, object]:
@@ -312,8 +311,6 @@ def render_checks(checks: list[DoctorCheck]) -> str:
 
 
 class RecordingStateStore(SessionStateStore):
-    """The SQLite store, noting when transactions open, load, save and close."""
-
     def __init__(self) -> None:
         self.events: list[str] = []
         self._store = SqliteSessionStateStore()
@@ -346,8 +343,6 @@ class RecordingTransaction(SessionStateTransaction):
 
 @dataclass(frozen=True, slots=True)
 class RecordingWorkspaceVcs(WorkspaceVcs):
-    """Another VCS's answers, noting each changed-lines call."""
-
     inner: WorkspaceVcs
     asked_files: list[set[str]] = field(default_factory=list)
     time_limits: list[float | None] = field(default_factory=list)

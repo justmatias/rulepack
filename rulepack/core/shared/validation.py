@@ -2,7 +2,6 @@ from pydantic import ValidationError
 
 
 def describe_validation_error(error: ValidationError) -> str:
-    """Each failed field of `error` with its reason, as `path: reason`."""
     reasons = []
     for detail in error.errors(include_url=False):
         *parents, last = detail["loc"] or ("",)

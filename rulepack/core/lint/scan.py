@@ -43,7 +43,6 @@ NO_FILES_TO_SCAN = "no files to scan"
 
 
 def finish_without_scan(run: LintRun, *, step: StepResult) -> LintScanResult:
-    """The result of the run's kind when ast-grep did not scan."""
     match run:
         case TextLintRun():
             return TextLintResult(step=step, selection=run.selection)
@@ -54,7 +53,6 @@ def finish_without_scan(run: LintRun, *, step: StepResult) -> LintScanResult:
 
 
 def to_scan_path(path: Path, *, root: Path) -> Path:
-    """`path` as ast-grep gets it, and as its file inspection reports it."""
     try:
         return path.relative_to(root, walk_up=True)
     except ValueError:
@@ -63,7 +61,6 @@ def to_scan_path(path: Path, *, root: Path) -> Path:
 
 
 def narrow_selection(run: LintRun, applicable: set[Path] | None) -> ScanSelection:
-    """The selected files that a rule applies to, or the selection as it is."""
     selection = run.selection
     match selection:
         case ExplicitFiles(files=files) | ChangedSelection(files=files) if (
@@ -86,7 +83,6 @@ def narrow_selection(run: LintRun, applicable: set[Path] | None) -> ScanSelectio
 def keep_changed_lines(
     *, run: FindingsLintRun, step: StepPassed | StepFailedFindings, vcs: WorkspaceVcs
 ) -> StepPassed | StepFailedFindings:
-    """Drop the findings on unchanged lines, when the run has a base to compare."""
     base = run.changed_lines_base
     if base is None or isinstance(step, StepPassed):
         return step
@@ -104,7 +100,6 @@ def run_findings_step(
     target: ScanTarget,
     vcs: WorkspaceVcs,
 ) -> FindingsLintResult:
-    """Fail on an engine error or on any finding, at every severity."""
     result = scanner.scan_json(root=run.config.root, target=target)
     step: StepResult
     match result:
@@ -156,7 +151,6 @@ def build_scan_target(
 def run_scan_step(
     *, run: LintRun, scanner: PreparedScanner | None, ports: LintPorts
 ) -> LintScanResult:
-    """Scan the run's selection with `scanner`; None means there are no checks."""
     selection = run.selection
     if isinstance(selection, EmptySelection):
         step = StepSkipped(reason=NO_FILES_TO_SCAN)
@@ -180,7 +174,6 @@ def run_scan_step(
 def run_lint_scan(
     *, run: LintRun, ports: LintPorts, user_rules: Path | None = None
 ) -> LintScanResult:
-    """Open a scanner for `run`'s checks and execute its scan step."""
     with ports.observe_phase("packs"):
         checks = load_pack_checks(config=run.config, ports=ports.packs)
     merged = open_lint_scanner(

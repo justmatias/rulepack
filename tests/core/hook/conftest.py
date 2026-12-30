@@ -71,8 +71,6 @@ from .helpers import (
 
 @register_fixture
 class PrintFindingFactory(FindingFactory):
-    """A single-line no-print warning on line 1, columns 1 to 9."""
-
     rule = "no-print"
     message = "Use logging instead of print."
     note = None
@@ -163,7 +161,6 @@ def _commit_violating_target(
     lint_sandbox: Path,
     commit: Callable[..., None],
 ) -> None:
-    """A violation that a working Git would report as pre-existing."""
     commit(lint_sandbox)
 
 
@@ -221,9 +218,6 @@ def _fail_changed_lines(
 def frozen_hook_runner(
     hook_event_ports: HookEventPorts, recording_vcs: RecordingWorkspaceVcs
 ) -> HookRunner:
-    """A post-edit runner that starts later than any real monotonic reading, on a
-    clock stopped at that moment, recording what it asks the VCS.
-    """
     started = 1e9
     ports = replace(
         hook_event_ports,
@@ -240,7 +234,6 @@ def layout_case(request: pytest.FixtureRequest) -> LayoutCase:
 
 @pytest.fixture
 def _write_broken_nested_config(lint_sandbox: Path) -> None:
-    """A project nested in the sandbox, with a config that fails to load."""
     nested = lint_sandbox / "nested"
     nested.mkdir()
     (nested / "clean.py").write_text("value = 1\n", encoding="utf-8")
@@ -251,7 +244,6 @@ def _write_broken_nested_config(lint_sandbox: Path) -> None:
 
 @pytest.fixture
 def two_project_payload(lint_sandbox: Path) -> str:
-    """A patch to the sandbox project, then to the project nested in it."""
     patch = "*** Update File: target.py\n*** Update File: nested/clean.py\n"
     return json.dumps({
         "cwd": str(lint_sandbox),
@@ -263,7 +255,6 @@ def two_project_payload(lint_sandbox: Path) -> str:
 
 @pytest.fixture
 def _write_stop_hook_settings(tmp_path: Path) -> None:
-    """Claude Code settings that register only the stop hook."""
     settings = tmp_path / ".claude/settings.json"
     settings.parent.mkdir()
     settings.write_text(
@@ -273,7 +264,6 @@ def _write_stop_hook_settings(tmp_path: Path) -> None:
 
 @pytest.fixture
 def hook_setup_ports() -> HookSetupPorts:
-    """A machine without rulepack on its PATH."""
     return HookSetupPorts(
         projects=PROJECT_STORE,
         hook_files=FileHookSettingsReader(),
@@ -283,7 +273,6 @@ def hook_setup_ports() -> HookSetupPorts:
 
 @pytest.fixture
 def installed_setup_ports(hook_setup_ports: HookSetupPorts) -> HookSetupPorts:
-    """A machine that has every program but `missing-tool`."""
     return replace(
         hook_setup_ports,
         is_executable_available=lambda name: name != "missing-tool",
@@ -333,7 +322,6 @@ def documented_hook_file(
     user_home: Path,
     write_hook_file: Callable[[Path, object], None],
 ) -> HookFileCase:
-    """Write the documented setup, with or without a byte order mark."""
     base = user_home if documented_case.in_home else git_repository
     path = base / documented_case.path
     write_hook_file(path, documented_case.document)
@@ -366,7 +354,6 @@ def missing_event_line(
     git_repository: Path,
     write_hook_file: Callable[[Path, object], None],
 ) -> str:
-    """Register only one rulepack event; return what doctor says of the other."""
     harness_event = (
         coverage_case.stop_event
         if request.param == "stop"
@@ -409,7 +396,6 @@ def broken_hooks_failure(
     claude_settings_path: Path,
     write_hook_file: Callable[[Path, object], None],
 ) -> str:
-    """Write one broken Claude Code setup; return how doctor's failure reads."""
     case: BrokenHookCase = request.param
     write_hook_file(claude_settings_path, case.document)
     return f"fail Claude Code .claude/settings.json{case.failure}"
@@ -509,7 +495,6 @@ def populated_text(
     harness_setup: HarnessSetup,
     settings_path: Path,
 ) -> str:
-    """Write the harness's settings without rulepack; return the text written."""
     case = INSTALL_CASES[harness_setup.slug]
     text = f"{request.param}{render(case.populated, indent=4)}"
     settings_path.parent.mkdir(parents=True)
@@ -559,7 +544,6 @@ def _write_blank_local_settings(
 def removal_case(
     request: pytest.FixtureRequest, claude_settings_path: Path
 ) -> RemovalCase:
-    """Write the case's Claude Code settings; return the case."""
     case: RemovalCase = request.param
     claude_settings_path.parent.mkdir(parents=True)
     claude_settings_path.write_bytes(render(case.before).encode())
@@ -574,7 +558,6 @@ def other_scope(
     user_home: Path,
     write_hook_file: Callable[[Path, object], None],
 ) -> OtherScope:
-    """Register the hooks in one scope; describe how the other scope sees them."""
     user_holds_hooks: bool = request.param
     base = user_home if user_holds_hooks else git_repository
     write_hook_file(base / ".claude" / "settings.json", make_claude_hooks())
@@ -592,7 +575,6 @@ def unscannable_edit(
     lint_sandbox: Path,
     bare_except_source: str,
 ) -> Path:
-    """An edited violation that no project's hook scans."""
     if request.param == "nested-repository":
         (lint_sandbox / "nested").mkdir()
         run_git(lint_sandbox / "nested", "init", "--quiet")
@@ -628,7 +610,6 @@ def javascript_rule(lint_sandbox: Path) -> Path:
 
 @pytest.fixture
 def _write_javascript_violation(lint_sandbox: Path, javascript_rule: Path) -> None:
-    """A JavaScript finding next to a Python file that only Python rules apply to."""
     javascript_rule.write_text(
         "id: no-console-log\nlanguage: javascript\nseverity: error\n"
         "message: No console.log\nrule:\n  pattern: console.log($A)\n",
@@ -648,7 +629,6 @@ def severity_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
 
 @pytest.fixture
 def make_runner(hook_event_ports: HookEventPorts) -> Callable[..., HookRunner]:
-    """A runner with an infinite start, so its time budget never runs out."""
 
     def make(*, event: HookEvent, min_severity: Severity | None = None) -> HookRunner:
         return HookRunner(
@@ -665,7 +645,6 @@ def make_runner(hook_event_ports: HookEventPorts) -> Callable[..., HookRunner]:
 def two_project_scans(
     *, tmp_path: Path, finding_factory: type[FindingFactory]
 ) -> list[TrackedScan]:
-    """More findings in each of two projects than one report holds."""
     return [
         TrackedScan(
             project=name,

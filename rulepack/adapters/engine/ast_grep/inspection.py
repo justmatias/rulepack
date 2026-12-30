@@ -2,8 +2,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from pydantic import Field
-
 from rulepack.core.models.lint import EngineError, InspectionOutcome
 from rulepack.core.shared import StrictModel
 
@@ -11,16 +9,13 @@ from .process import describe_exit, locate_tool, run_tool
 
 
 class InspectLine(StrictModel):
-    """One `sg: <granularity>|<entity>|<identifier>: key=value,...` trace line."""
-
-    granularity: str = Field(description="`entity` or `summary`.")
-    entity: str = Field(description="`rule`, `file` or `project`.")
-    identifier: str = Field(description="Rule ID or file path; empty in summaries.")
-    fields: dict[str, str] = Field(description="The line's key=value pairs.")
+    granularity: str
+    entity: str
+    identifier: str
+    fields: dict[str, str]
 
 
 def parse_inspect_lines(stderr: str) -> list[InspectLine]:
-    """Parse the `--inspect` trace lines in ast-grep's stderr, skipping the rest."""
     lines = []
     for line in stderr.splitlines():
         if not line.startswith("sg: "):
@@ -39,14 +34,12 @@ def parse_inspect_lines(stderr: str) -> list[InspectLine]:
 
 
 def strip_inspect_lines(stderr: str) -> str:
-    """The stderr diagnostics without the `--inspect` trace lines."""
     return "".join(
         line for line in stderr.splitlines(keepends=True) if not line.startswith("sg: ")
     )
 
 
 def parse_summarized_entities(stderr: str, *, entity: str) -> list[InspectLine] | None:
-    """Parse `--inspect` entities for `entity`, or None when its summary is missing."""
     lines = parse_inspect_lines(stderr)
     if not any(
         line.granularity == "summary" and line.entity == entity for line in lines
@@ -58,7 +51,6 @@ def parse_summarized_entities(stderr: str, *, entity: str) -> list[InspectLine] 
 
 
 def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionOutcome:
-    """Parse `ast-grep scan --inspect entity` stderr into rule severities by ID."""
     if completed.returncode:
         message = strip_inspect_lines(completed.stderr).strip() or describe_exit(
             subcommand="scan", returncode=completed.returncode
@@ -77,11 +69,6 @@ def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionO
 def parse_file_inspection(
     completed: subprocess.CompletedProcess[str],
 ) -> set[Path] | None:
-    """Parse `ast-grep scan --inspect entity` stderr into the files a rule applies to.
-
-    None when the trace cannot say. A scan with findings exits nonzero, so success
-    is the file summary line.
-    """
     try:
         files = parse_summarized_entities(completed.stderr, entity="file")
         if files is None:
@@ -101,11 +88,6 @@ def parse_file_inspection(
 def run_inspection(
     *, root: Path, sgconfig: Path, enable_all: bool
 ) -> InspectionOutcome:
-    """The severity of each rule ast-grep loads from `sgconfig`, by ID.
-
-    ast-grep leaves out rule files its ignore files skip. With `enable_all`,
-    rules set to off are listed too, each as a warning.
-    """
     executable = locate_tool("ast-grep")
     with tempfile.TemporaryDirectory(prefix="rulepack-inspect-") as empty:
         completed = run_tool(

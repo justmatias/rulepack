@@ -16,8 +16,6 @@ logger = logging.getLogger(__name__)
 
 
 class LazyCommandGroup(TyperGroup):
-    """A group that imports a command's module only when that command is needed."""
-
     def list_commands(self, _ctx: object) -> list[str]:
         return list(COMMANDS)
 
@@ -67,7 +65,7 @@ def configure(
         ),
     ] = False,
 ) -> None:
-    """Run a Rulepack command."""
+    pass
 
 
 def main(argv: list[str] | None = None) -> int:

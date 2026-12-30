@@ -10,8 +10,6 @@ from rulepack.core.shared import CommitHash
 
 @dataclass(frozen=True, slots=True)
 class FakeWorkspaceVcs(WorkspaceVcs):
-    """A project whose changed files and lines are given."""
-
     changes: EmptySelection | ChangedSelection
     changed_lines: ChangedLines
 
@@ -28,8 +26,6 @@ class FakeWorkspaceVcs(WorkspaceVcs):
 
 @dataclass(frozen=True, slots=True)
 class FakeSourceVcs(SourceVcs):
-    """Git sources that all have the same refs and files."""
-
     refs: SourceRefs
     commits: dict[str, CommitHash]
     root: Path

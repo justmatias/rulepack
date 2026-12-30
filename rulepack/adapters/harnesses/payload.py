@@ -6,16 +6,11 @@ from rulepack.core.shared import BoundaryModel
 
 
 class ToolInput(BoundaryModel):
-    file_path: Path | None = Field(default=None, description="The edited file.")
-    path: Path | None = Field(
-        default=None, description="The edited file, read when `file_path` is unset."
-    )
-    command: str | None = Field(
-        default=None, description="The patch text when the tool is `apply_patch`."
-    )
+    file_path: Path | None = Field(default=None)
+    path: Path | None = Field(default=None)
+    command: str | None = Field(default=None)
 
     def parse_patch_paths(self) -> list[str]:
-        """The files an apply_patch command adds or updates, after any move."""
         paths: list[str] = []
         updating = False
         for line in (self.command or "").split("\n"):
@@ -40,39 +35,28 @@ class ToolInput(BoundaryModel):
 
 
 class HookPayload(BoundaryModel):
-    """The fields rulepack reads from an agent's hook payload; others are ignored."""
-
     model_config = ConfigDict(coerce_numbers_to_str=True)
 
-    hook_event_name: str | None = Field(default=None, description="Harness event name.")
+    hook_event_name: str | None = Field(default=None)
     cwd: Path | None = None
     workspace_roots: list[Path] = Field(
         default_factory=list,
-        description="Open folders; without `cwd`, the one holding `file_path` is used.",
     )
     file_path: Path | None = Field(
         default=None,
-        description="Edited file, used when `tool_input` names none or `cwd` is unset.",
     )
     tool_name: str | None = None
     tool_input: ToolInput = Field(default_factory=ToolInput)
-    session_id: str = Field(
-        default="", description="Key for the findings already reported."
-    )
-    conversation_id: str = Field(
-        default="", description="Cursor's session key, used when `session_id` is empty."
-    )
+    session_id: str = Field(default="")
+    conversation_id: str = Field(default="")
     stop_hook_active: bool = Field(
         default=False,
-        description="True when a stop hook already continued the agent in this turn.",
     )
     loop_count: int = Field(
         default=0,
-        description="Number of stop-hook follow-ups already run in this turn.",
     )
 
     def is_stop_continuation(self) -> bool:
-        """True when the harness already continued the agent after a stop hook."""
         return self.stop_hook_active or self.loop_count > 0
 
     def resolve_directory(self) -> Path:

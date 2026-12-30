@@ -26,7 +26,6 @@ def run_git(repository: Path, *arguments: str) -> str:
 
 
 def point_origin_head_at(repository: Path, branch: str) -> None:
-    """Record `origin/<branch>` as the remote's default branch, as a clone does."""
     run_git(
         repository,
         "symbolic-ref",
@@ -73,7 +72,6 @@ def write_consumer(repository: Path, source_settings: str) -> None:
 def write_source(
     *, root: Path, packs: dict[str, list[str]], manifest: str = ""
 ) -> None:
-    """A source folder: a packs.toml and the sample checks and tests it lists."""
     (root / "lint" / "rules").mkdir(parents=True, exist_ok=True)
     (root / "lint" / "rule-tests").mkdir(parents=True, exist_ok=True)
     tables = "".join(
@@ -91,7 +89,6 @@ def write_source(
 
 
 def publish_source(work: Path, bare: Path) -> str:
-    """Commit the work folder and push it to a bare repo; return the bare repo's URL."""
     if not (work / ".git").exists():
         init_git_repository(work)
         subprocess.run(
@@ -145,14 +142,12 @@ def write_user_rule(
 
 
 def write_broken_rule(repository: Path) -> None:
-    """Add a rule file that ast-grep cannot parse to the repo's checks."""
     (repository / "lint" / "rules" / "broken.yml").write_text(
         "id: broken\nlanguage: Python\nmessage: No rule\n", encoding="utf-8"
     )
 
 
 def write_local_check_with_pack_id(repository: Path) -> None:
-    """Write a local sample-error rule that never matches."""
     checks = repository / "lint"
     (checks / "rules").mkdir(parents=True)
     (checks / "sgconfig.yml").write_text("ruleDirs: [rules]\n", encoding="utf-8")

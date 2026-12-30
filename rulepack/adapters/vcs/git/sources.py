@@ -41,8 +41,6 @@ REPOSITORY_VARIABLES = frozenset({
 
 
 class GitSourceAdapter(SourceVcs):
-    """Git sources, read from bare clones that each instance refreshes once."""
-
     def __init__(self) -> None:
         self._clones: dict[str, Path] = {}
 
@@ -58,7 +56,6 @@ class GitSourceAdapter(SourceVcs):
         return LockEntry(git=source.git, ref=source.ref, commit=commit)
 
     def fetch_commit(self, url: str, commit: CommitHash) -> Path:
-        """The commit's files in the cache, extracted through a temporary folder."""
         final = self._locate_cache_directory(url) / commit
         if final.is_dir():
             return final
@@ -135,7 +132,6 @@ class GitSourceAdapter(SourceVcs):
 
     @classmethod
     def _fetch_clone(cls, url: str) -> Path:
-        """A blob-less bare clone of the source with every branch and tag, up to date."""
         settings = load_settings()
         clone = cls._locate_cache_directory(url) / "clone.git"
         if not clone.is_dir():
@@ -183,7 +179,6 @@ class GitSourceAdapter(SourceVcs):
     def _list_ref_names(
         cls, clone: Path, namespace: Literal["refs/heads", "refs/tags"]
     ) -> set[str]:
-        """The short names of the refs in `namespace`."""
         listing = cls._run_git(
             "for-each-ref", "--format=%(refname)", namespace, cwd=clone
         )
