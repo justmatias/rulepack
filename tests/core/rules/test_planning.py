@@ -17,20 +17,19 @@ def test_open_scanner_sorts_pack_bodies_by_check_id_when_two_checks_are_selected
     observe_phase: PhaseObserver,
 ) -> None:
     config = make_team_config(packs=["team/python-core"])
-    checks = pack_checks(
-        "sample-warning",
-        "sample-error",
-        pack="team/python-core",
-        bodies={
-            "sample-warning": {"severity": "warning"},
-            "sample-error": {"severity": "error"},
-        },
-    )
     engine, project = build_rule_engine()
 
     with open_lint_scanner(
         config=config,
-        checks=checks,
+        checks=pack_checks(
+            "sample-warning",
+            "sample-error",
+            pack="team/python-core",
+            bodies={
+                "sample-warning": {"severity": "warning"},
+                "sample-error": {"severity": "error"},
+            },
+        ),
         user_rules=None,
         engine=engine,
         observe_phase=observe_phase,
@@ -55,16 +54,15 @@ def test_open_scanner_applies_a_severity_override_when_pack_overrides_set_one(
         packs=["team/python-core"],
         pack_overrides=PackOverrides(severity={"sample-error": "info"}),
     )
-    checks = pack_checks(
-        "sample-error",
-        pack="team/python-core",
-        bodies={"sample-error": {"severity": "error"}},
-    )
     engine, project = build_rule_engine()
 
     with open_lint_scanner(
         config=config,
-        checks=checks,
+        checks=pack_checks(
+            "sample-error",
+            pack="team/python-core",
+            bodies={"sample-error": {"severity": "error"}},
+        ),
         user_rules=None,
         engine=engine,
         observe_phase=observe_phase,
