@@ -3,13 +3,10 @@ from typing import Any
 
 import pytest
 
-from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
 from rulepack.core.errors import LintError
 from rulepack.core.lint import select_scan
 from rulepack.core.lint.selection import ExclusionPattern
 from rulepack.core.models.lint import (
-    ChangedLines,
-    ChangedSelection,
     EmptySelection,
     ExplicitFiles,
     ScanSelection,
@@ -40,31 +37,31 @@ def test_each_mode_selects_only_its_files_when_the_project_is_nested(
     assert list_relative_names(files, nested_project) == expected
 
 
-@pytest.mark.parametrize(
-    "exclude_all", [False, True], ids=["nothing-changed", "all-excluded"]
-)
-def test_changed_selection_is_empty_when_no_changed_file_is_left_to_scan(
-    *,
-    nested_project: Path,
-    exclude_all: bool,
-    empty_vcs: WorkspaceVcs,
+def test_changed_selection_is_empty_when_nothing_changed(
+    nested_project: Path, empty_vcs: WorkspaceVcs
 ) -> None:
-    vcs: WorkspaceVcs = empty_vcs
-    if exclude_all:
-        (nested_project / ".rulepack.toml").write_text(
-            '[scan]\nexclude = ["**"]\n', encoding="utf-8"
-        )
-        vcs = FakeWorkspaceVcs(
-            changes=ChangedSelection(
-                files=[nested_project / "kept.py"], diff_base="HEAD"
-            ),
-            changed_lines=ChangedLines(),
-        )
     config = PROJECT_STORE.resolve_config(start=nested_project)
 
     selection = select_scan(
         config=config,
-        vcs=vcs,
+        vcs=empty_vcs,
+        projects=PROJECT_STORE,
+        changed=True,
+        base_ref="HEAD",
+    )
+
+    assert selection == EmptySelection()
+
+
+@pytest.mark.usefixtures("_change_nested_project", "_exclude_nested_project")
+def test_changed_selection_is_empty_when_every_changed_file_is_excluded(
+    nested_project: Path, nested_changed_vcs: WorkspaceVcs
+) -> None:
+    config = PROJECT_STORE.resolve_config(start=nested_project)
+
+    selection = select_scan(
+        config=config,
+        vcs=nested_changed_vcs,
         projects=PROJECT_STORE,
         changed=True,
         base_ref="HEAD",

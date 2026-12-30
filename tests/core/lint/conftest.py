@@ -98,6 +98,14 @@ def _change_nested_project(nested_project: Path) -> None:
 
 
 @pytest.fixture
+def _exclude_nested_project(nested_project: Path) -> None:
+    """Make nested_project's config exclude every file."""
+    (nested_project / ".rulepack.toml").write_text(
+        '[scan]\nexclude = ["**"]\n', encoding="utf-8"
+    )
+
+
+@pytest.fixture
 def nested_changed_vcs(nested_project: Path) -> WorkspaceVcs:
     """A fake VCS reporting the uncommitted files inside nested_project."""
     return FakeWorkspaceVcs(
