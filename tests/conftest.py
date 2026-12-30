@@ -25,7 +25,6 @@ from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.models.lint import (
     Finding,
     JsonScanFindings,
-    StepPassed,
     TextScanResult,
 )
 from rulepack.core.models.packs import LockEntry, SourceChecks
@@ -398,7 +397,7 @@ def fake_scanner() -> FakePreparedScanner:
 
 @pytest.fixture
 def fake_project(fake_scanner: FakePreparedScanner) -> FakeLoadedChecks:
-    return FakeLoadedChecks(documents=(), loaded={}, scanner=fake_scanner)
+    return FakeLoadedChecks(documents=(), scanner=fake_scanner)
 
 
 @pytest.fixture
@@ -406,7 +405,6 @@ def fake_source() -> FakeLoadedSourceChecks:
     return FakeLoadedSourceChecks(
         discovered=SourceChecks(checks={}, test_directories=()),
         rule_tests=[],
-        tested=StepPassed(),
     )
 
 

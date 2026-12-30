@@ -7,9 +7,6 @@ import pytest
 from rulepack.adapters.storage.fake import FakeSourceCatalogStore
 from rulepack.adapters.vcs.fake import FakeSourceVcs
 from rulepack.core.models.config import (
-    PackReference,
-    PackSource,
-    ProjectConfig,
     ResolvedConfig,
 )
 from rulepack.core.models.packs import Lock, LockEntry, SourceCatalog, SourceRefs
@@ -54,25 +51,6 @@ def fake_pack_ports(
         sources=fake_sources,
         catalogs=FakeSourceCatalogStore(listed_catalog),
     )
-
-
-@pytest.fixture
-def build_config(tmp_path: Path) -> Callable[[PackSource], ResolvedConfig]:
-    """A config that selects team/core from the given source."""
-
-    def build(source: PackSource) -> ResolvedConfig:
-        return ResolvedConfig(
-            root=tmp_path,
-            git_root=None,
-            file=None,
-            lock_file=tmp_path / "rulepack.lock",
-            values=ProjectConfig(
-                packs=[PackReference(source="team", name="core")],
-                sources={"team": source},
-            ),
-        )
-
-    return build
 
 
 @pytest.fixture

@@ -1,6 +1,6 @@
 import contextlib
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from rulepack.core.models.lint import (
@@ -42,22 +42,22 @@ class FakePreparedScanner(PreparedScanner):
 
 @dataclass(frozen=True, slots=True)
 class FakeLoadedChecks(LoadedChecks):
-    """Given project checks, recording what a scanner is opened with."""
+    """Given project checks and the scanner they open.
+
+    Only the methods that tests call are filled in.
+    """
 
     documents: tuple[tuple[Path, RuleDocument], ...]
-    loaded: InspectionOutcome
     scanner: PreparedScanner | None
-    opened_bodies: list[dict[object, object]] = field(default_factory=list)
-    opened_user_groups: list[Sequence[dict[object, object]]] = field(
-        default_factory=list
-    )
 
     @property
     def project_checks(self) -> tuple[tuple[Path, RuleDocument], ...]:
         return self.documents
 
-    def inspect_local(self, *, root: Path, enable_all: bool) -> InspectionOutcome:
-        return self.loaded
+    def inspect_local(
+        self, *, root: Path, enable_all: bool
+    ) -> InspectionOutcome:  # pragma: no cover
+        raise NotImplementedError
 
     def open_scanner(
         self,
@@ -66,18 +66,15 @@ class FakeLoadedChecks(LoadedChecks):
         user_groups: Sequence[Sequence[dict[object, object]]],
         needs_temporary_config: bool,
     ) -> contextlib.AbstractContextManager[PreparedScanner | None]:
-        self.opened_bodies.extend(pack_bodies)
-        self.opened_user_groups.extend(user_groups)
         return contextlib.nullcontext(self.scanner)
 
 
 @dataclass(frozen=True, slots=True)
 class FakeLoadedSourceChecks(LoadedSourceChecks):
-    """A pack source whose checks and rule test results are given."""
+    """A pack source whose checks and rule test documents are given."""
 
     discovered: SourceChecks
     rule_tests: list[RuleTestDocument]
-    tested: StepPassed | StepSkipped | StepFailedError
 
     @property
     def checks(self) -> SourceChecks:
@@ -88,8 +85,8 @@ class FakeLoadedSourceChecks(LoadedSourceChecks):
 
     def run_rule_tests(
         self, *, root: Path
-    ) -> StepPassed | StepSkipped | StepFailedError:
-        return self.tested
+    ) -> StepPassed | StepSkipped | StepFailedError:  # pragma: no cover
+        raise NotImplementedError
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,23 +95,21 @@ class FakeRuleEngine(RuleEngine):
 
     project: LoadedChecks
     source: LoadedSourceChecks
-    user_checks: list[list[RuleDocument]] = field(default_factory=list)
-    local_tests: dict[Path, StepPassed | StepSkipped | StepFailedError] = field(
-        default_factory=dict
-    )
 
     def load_project_checks(
         self, *, checks_dir: Path, skip_unreadable: bool
     ) -> LoadedChecks:
         return self.project
 
-    def read_user_checks(self, user_rules: Path) -> list[list[RuleDocument]]:
-        return self.user_checks
+    def read_user_checks(
+        self, user_rules: Path
+    ) -> list[list[RuleDocument]]:  # pragma: no cover
+        raise NotImplementedError
 
     def discover_source_checks(self, *, root: Path) -> LoadedSourceChecks:
         return self.source
 
     def run_local_rule_tests(
         self, *, root: Path, checks_dir: Path
-    ) -> StepPassed | StepSkipped | StepFailedError:
-        return self.local_tests[checks_dir]
+    ) -> StepPassed | StepSkipped | StepFailedError:  # pragma: no cover
+        raise NotImplementedError

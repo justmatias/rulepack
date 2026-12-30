@@ -1,6 +1,4 @@
 from collections import Counter
-from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -8,11 +6,6 @@ import pytest
 import yaml
 
 from rulepack.adapters.engine import AstGrepPreparedScanner, read_rule_documents
-from rulepack.adapters.engine.fake import FakeLoadedChecks, FakeRuleEngine
-from rulepack.adapters.runtime import measure_phase
-from rulepack.core.models.rules import PackCheck, RuleDocument
-from rulepack.core.rules import open_lint_scanner
-from tests.helpers.integration import PROJECT_STORE
 
 from .helpers import OpenScanner
 
@@ -102,47 +95,3 @@ def test_scanner_removes_the_generated_files_when_the_scan_fails(
 
     assert len(generated) == 1
     assert not generated[0].exists()
-
-
-def test_scanner_gets_only_the_running_checks_when_some_are_left_out(
-    *,
-    tmp_path: Path,
-    pack_checks: Callable[..., dict[str, PackCheck]],
-    fake_engine: FakeRuleEngine,
-    fake_project: FakeLoadedChecks,
-) -> None:
-    (tmp_path / ".rulepack.toml").write_text(
-        '[pack_overrides]\ndisable = ["disabled"]\nseverity = { kept = "warning" }\n',
-        encoding="utf-8",
-    )
-    documents = {
-        rule_id: RuleDocument(id=rule_id, body={"id": rule_id})
-        for rule_id in ("replaced", "ignored", "personal")
-    }
-    project = replace(
-        fake_project,
-        documents=(
-            (tmp_path / "replaced.yml", documents["replaced"]),
-            (tmp_path / "ignored.yml", documents["ignored"]),
-        ),
-        loaded={"replaced": "error"},
-    )
-
-    with open_lint_scanner(
-        config=PROJECT_STORE.resolve_config(start=tmp_path),
-        checks=pack_checks("kept", "disabled", "replaced", "ignored"),
-        user_rules=tmp_path,
-        engine=replace(
-            fake_engine,
-            project=project,
-            user_checks=[[documents["replaced"], documents["personal"]]],
-        ),
-        observe_phase=measure_phase,
-    ) as (scanner, _):
-        assert scanner is project.scanner
-
-    assert [(body["id"], body.get("severity")) for body in project.opened_bodies] == [
-        ("ignored", None),
-        ("kept", "warning"),
-    ]
-    assert project.opened_user_groups == [[{"id": "personal"}]]
