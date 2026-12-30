@@ -151,6 +151,18 @@ def write_broken_rule(repository: Path) -> None:
     )
 
 
+def write_local_check_with_pack_id(repository: Path) -> None:
+    """Write a local sample-error rule that never matches."""
+    checks = repository / "lint"
+    (checks / "rules").mkdir(parents=True)
+    (checks / "sgconfig.yml").write_text("ruleDirs: [rules]\n", encoding="utf-8")
+    (checks / "rules" / "local.yml").write_text(
+        "id: sample-error\nlanguage: Python\nseverity: error\n"
+        "message: Local rule\nrule: {pattern: never_called()}\n",
+        encoding="utf-8",
+    )
+
+
 def add_unlisted_check(source_work: Path) -> None:
     shutil.copy(
         SAMPLE_CHECKS / "rules" / "sample-warning.yml", source_work / "lint" / "rules"
