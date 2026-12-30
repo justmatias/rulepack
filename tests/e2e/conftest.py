@@ -1,7 +1,6 @@
 import io
 import json
 import logging
-import re
 import subprocess
 import sys
 from collections.abc import Callable
@@ -10,38 +9,18 @@ from unittest.mock import Mock
 
 import pytest
 from syrupy.assertion import SnapshotAssertion
-from syrupy.matchers import path_type
 
 from rulepack.adapters.cli import main
 from tests.helpers.integration import write_broken_rule, write_user_rule
 from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
+from tests.helpers.snapshots import scrub_roots
 
 from .helpers import CliProject, RunCommand
 
 
 @pytest.fixture
 def cli_snapshot(snapshot: SnapshotAssertion, tmp_path: Path) -> SnapshotAssertion:
-    raw_roots = {str(tmp_path), str(tmp_path.resolve()), tmp_path.as_posix()}
-    roots = sorted(
-        raw_roots | {json.dumps(root)[1:-1] for root in raw_roots},
-        key=len,
-        reverse=True,
-    )
-    pattern = re.compile(
-        "(" + "|".join(re.escape(root) for root in roots) + r")([^\s:\"'`]*)"
-    )
-
-    def scrub_tmp_paths(data: str, _: object) -> str:
-        return pattern.sub(
-            lambda match: (
-                "<TMP>" + match.group(2).replace("\\\\", "/").replace("\\", "/")
-            ),
-            data,
-        )
-
-    return snapshot.with_defaults(
-        matcher=path_type(types=(str,), replacer=scrub_tmp_paths)
-    )
+    return scrub_roots(snapshot=snapshot, placeholders={tmp_path: "<TMP>"})
 
 
 @pytest.fixture
