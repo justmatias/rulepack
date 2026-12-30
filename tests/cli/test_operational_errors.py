@@ -74,7 +74,6 @@ def test_command_reports_one_line_when_a_setting_is_invalid(
     assert not lock_file.exists()
 
 
-# A real process, so that reading settings while importing would show.
 @pytest.mark.usefixtures("_set_invalid_git_timeout")
 def test_help_works_when_a_setting_is_invalid(repository_root: Path) -> None:
     result = run_command([sys.executable, "-m", "rulepack", "--help"], repository_root)
