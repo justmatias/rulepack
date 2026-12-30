@@ -21,17 +21,14 @@ class FakeHookSettingsReader(HookSettingsReader):
         entries = self._resolved_entries()
         found: list[RawHookFileRead] = []
         for harness in HARNESS_SETUPS:
-            unique: dict[Path, Path] = {}
-            for path in (
-                *(project / name for name in harness.project_files),
-                *(home / name for name in harness.user_files),
-            ):
-                unique.setdefault(path.resolve(), path)
+            paths = harness.list_hook_paths(
+                project=project, home=home, resolve=Path.resolve
+            )
             found.extend(
-                self._to_read(harness=harness, path=path, entry=entries[resolved])
-                for resolved, path in unique.items()
-                if resolved in entries
-                and not isinstance(entries[resolved], IsADirectoryError)
+                self._to_read(harness=harness, path=path, entry=entry)
+                for path in paths
+                if (entry := entries.get(path.resolve())) is not None
+                and not isinstance(entry, IsADirectoryError)
             )
         return found
 
@@ -39,12 +36,9 @@ class FakeHookSettingsReader(HookSettingsReader):
         self, *, harness: HarnessSetup, user_scope: bool, project: Path, home: Path
     ) -> tuple[list[RawHookFileRead], list[RawHookFileRead]]:
         entries = self._resolved_entries()
-        project_paths = [project / name for name in harness.project_files]
-        user_paths = [home / name for name in harness.user_files]
-        chosen, other = (
-            (user_paths, project_paths) if user_scope else (project_paths, user_paths)
+        paths, others = harness.split_scope_paths(
+            user_scope=user_scope, project=project, home=home, resolve=Path.resolve
         )
-        seen = {path.resolve() for path in chosen}
         return (
             [
                 self._to_read(
@@ -52,7 +46,7 @@ class FakeHookSettingsReader(HookSettingsReader):
                     path=path,
                     entry=entries.get(path.resolve(), b""),
                 )
-                for path in chosen
+                for path in paths
             ],
             [
                 self._to_read(
@@ -60,8 +54,7 @@ class FakeHookSettingsReader(HookSettingsReader):
                     path=path,
                     entry=entries.get(path.resolve(), b""),
                 )
-                for path in other
-                if path.resolve() not in seen
+                for path in others
             ],
         )
 

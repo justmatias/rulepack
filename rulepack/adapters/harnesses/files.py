@@ -17,16 +17,11 @@ class FileHookSettingsReader(HookSettingsReader):
     ) -> list[RawHookFileRead]:
         hook_files: list[RawHookFileRead] = []
         for harness in HARNESS_SETUPS:
-            paths, others = self._split_scope_paths(
-                harness=harness, user_scope=False, project=project, home=home
-            )
-            unique: dict[Path, Path] = {}
-            for path in (*paths, *others):
-                # Two names can reach one file, which is then read under the first.
-                unique.setdefault(path.resolve(), path)
             hook_files.extend(
                 self._read_hook_file(harness=harness, path=path)
-                for path in unique.values()
+                for path in harness.list_hook_paths(
+                    project=project, home=home, resolve=Path.resolve
+                )
                 if path.is_file()
             )
         return hook_files
@@ -34,8 +29,8 @@ class FileHookSettingsReader(HookSettingsReader):
     def read_raw_scopes(
         self, *, harness: HarnessSetup, user_scope: bool, project: Path, home: Path
     ) -> tuple[list[RawHookFileRead], list[RawHookFileRead]]:
-        paths, others = self._split_scope_paths(
-            harness=harness, user_scope=user_scope, project=project, home=home
+        paths, others = harness.split_scope_paths(
+            user_scope=user_scope, project=project, home=home, resolve=Path.resolve
         )
         return (
             [self._read_hook_file(harness=harness, path=path) for path in paths],
@@ -51,16 +46,3 @@ class FileHookSettingsReader(HookSettingsReader):
         except OSError as error:
             return UnreadableRawHookFile(harness=harness, path=path, error=error)
         return RawHookFile(harness=harness, path=path, content=content)
-
-    @staticmethod
-    def _split_scope_paths(
-        *, harness: HarnessSetup, user_scope: bool, project: Path, home: Path
-    ) -> tuple[list[Path], list[Path]]:
-        project_paths = [project / name for name in harness.project_files]
-        user_paths = [home / name for name in harness.user_files]
-        paths, others = (
-            (user_paths, project_paths) if user_scope else (project_paths, user_paths)
-        )
-        # A project that is the home directory reaches the same files in both scopes.
-        resolved = {path.resolve() for path in paths}
-        return paths, [path for path in others if path.resolve() not in resolved]
