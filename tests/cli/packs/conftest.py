@@ -22,26 +22,26 @@ from .helpers import (
 
 
 @pytest.fixture
-def publish_tag(
+def publish_tags(
     *,
-    tmp_path: Path,
     source_work: Path,
     source_url: str,  # pylint: disable=unused-argument  # the remote exists first
-) -> Callable[[str], str]:
-    def publish(tag: str) -> str:
-        # Appended, so moving a tag still has a change to commit.
-        with (source_work / "notes.md").open("a", encoding="utf-8") as notes:
-            notes.write(f"{tag}\n")
-        publish_source(source_work, tmp_path / "source.git")
-        run_git(source_work, "tag", "--force", tag)
-        run_git(source_work, "push", "--quiet", "--force", "origin", tag)
-        return read_head_commit(source_work)
+) -> Callable[..., dict[str, str]]:
+
+    def publish(*tags: str) -> dict[str, str]:
+        for tag in tags:
+            run_git(source_work, "commit", "--quiet", "--allow-empty", "-m", tag)
+            run_git(source_work, "tag", "--force", tag)
+        run_git(source_work, "push", "--quiet", "--force", "origin", "main", *tags)
+        commits = run_git(source_work, "rev-parse", *tags).splitlines()
+        return dict(zip(tags, commits, strict=True))
 
     return publish
 
 
 @pytest.fixture
 def set_ref(consumer: Path) -> Callable[[str], None]:
+
     def replace_ref(ref: str) -> None:
         config = consumer / ".rulepack.toml"
         config.write_text(
@@ -58,6 +58,7 @@ def set_ref(consumer: Path) -> Callable[[str], None]:
 def lock_at_ref(
     *, consumer: Path, set_ref: Callable[[str], None], run_rulepack: RunCommand
 ) -> Callable[[str], None]:
+
     def lock(ref: str) -> None:
         set_ref(ref)
         completed = run_rulepack("packs", "lock", working_directory=consumer)
@@ -70,11 +71,10 @@ def lock_at_ref(
 def drifted_config_commit(
     *,
     consumer: Path,
-    publish_tag: Callable[[str], str],
+    publish_tags: Callable[..., dict[str, str]],
     lock_at_ref: Callable[[str], None],
 ) -> str:
-    publish_tag("v1.0.0")
-    locked = publish_tag("v2.0.0")
+    locked = publish_tags("v1.0.0", "v2.0.0")["v2.0.0"]
     lock_at_ref("v2.0.0")
     assert read_pin(consumer)["commit"] == locked
     config_file = consumer / ".rulepack.toml"
@@ -164,6 +164,7 @@ def pin_moving_arguments(request: pytest.FixtureRequest) -> list[str]:
 def run_pin_moving_command(
     *, pin_moving_arguments: list[str], locked_consumer: Path, run_rulepack: RunCommand
 ) -> Callable[[], subprocess.CompletedProcess[str]]:
+
     def run() -> subprocess.CompletedProcess[str]:
         return run_rulepack(
             "packs", *pin_moving_arguments, working_directory=locked_consumer
@@ -180,6 +181,7 @@ def pin_manifest(
     source_work: Path,
     publish_manifest: Callable[[str], str],
 ) -> Callable[[str], str]:
+
     def pin(manifest: str) -> str:
         locked = read_head_commit(source_work)
         commit = publish_manifest(manifest)
