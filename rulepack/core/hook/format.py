@@ -64,7 +64,11 @@ def collect_error_entries(scans: list[ProjectScan]) -> list[ReportEntry]:
             collapse_text(message) or "scan failed" for message in raw_messages
         })
         for message in normalized:
-            prefixed = f"[{entry.project}] {message}" if entry.project else message
+            prefixed = (
+                f"[{entry.project}] {message}"
+                if entry.project and entry.project != "."
+                else message
+            )
             capped = truncate_text(prefixed, limit=MAX_ERROR_CHARS)
             entries.append(
                 ReportEntry(text=capped, truncated=len(capped) < len(prefixed))
