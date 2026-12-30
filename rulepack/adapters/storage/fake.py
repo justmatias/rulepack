@@ -4,6 +4,7 @@ from pathlib import Path
 
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.config import (
+    CONFIG_FILE_NAME,
     LOCK_FILE_NAME,
     ProjectConfig,
     ProjectLocation,
@@ -17,68 +18,32 @@ from rulepack.core.shared import CommitHash
 @dataclass(slots=True)
 class FakeProjectStore(ProjectStore):
     configs: dict[Path, ResolvedConfig | ConfigError] = field(default_factory=dict)
-    locations: dict[Path, ProjectLocation] = field(default_factory=dict)
+    git_roots: set[Path] = field(default_factory=set)
     user_rules: Path | None = None
     files: dict[Path, str] = field(default_factory=dict)
     locks: dict[Path, Lock] = field(default_factory=dict)
 
-    def _find_git_root(self, start: Path) -> Path | None:
-        git_roots = {
-            entry.git_root
-            for entry in (*self.locations.values(), *self.configs.values())
-            if not isinstance(entry, ConfigError) and entry.git_root is not None
-        }
-        return next(
-            (
-                directory
-                for directory in (start, *start.parents)
-                if directory in git_roots
-            ),
-            None,
-        )
-
-    def _search_directories(self, start: Path) -> tuple[Path | None, list[Path]]:
-        git_root = self._find_git_root(start)
-        boundary = git_root or start
-        directories = [
-            directory
-            for directory in (start, *start.parents)
-            if directory.is_relative_to(boundary)
-        ]
-        return git_root, directories
-
     def locate(self, start: Path) -> ProjectLocation:
-        git_root, directories = self._search_directories(start)
-        for directory in directories:
-            if directory in self.locations:
-                return self.locations[directory]
-            entry = self.configs.get(directory)
-            if isinstance(entry, ResolvedConfig):
-                return ProjectLocation(
-                    root=entry.root, config_file=entry.file, git_root=entry.git_root
-                )
-        return ProjectLocation(
-            root=git_root or start, config_file=None, git_root=git_root
+        return ProjectLocation.find(
+            start=start, is_git_root=self._is_git_root, is_file=self._is_file
         )
 
     def resolve_config(self, *, start: Path | None = None) -> ResolvedConfig:
         if start is None:  # pragma: no cover
             raise ValueError("start is required")
-        git_root, directories = self._search_directories(start)
-        for directory in directories:
-            entry = self.configs.get(directory)
-            if isinstance(entry, ConfigError):
-                raise entry
-            if entry is not None:
-                return entry
-        root = git_root or start
-        return ResolvedConfig(
-            root=root,
-            git_root=git_root,
-            file=None,
-            lock_file=root / LOCK_FILE_NAME,
-            values=ProjectConfig(),
-        )
+        location = self.locate(start)
+        if location.config_file is None:
+            return ResolvedConfig(
+                root=location.root,
+                git_root=location.git_root,
+                file=None,
+                lock_file=location.root / LOCK_FILE_NAME,
+                values=ProjectConfig(),
+            )
+        config = self.configs[location.root]
+        if isinstance(config, ConfigError):
+            raise config
+        return config
 
     def find_user_rules(self) -> Path | None:
         return self.user_rules
@@ -112,6 +77,15 @@ class FakeProjectStore(ProjectStore):
         self, *, root: Path, local_checks: bool
     ) -> list[Path]:  # pragma: no cover
         raise NotImplementedError
+
+    def _is_git_root(self, directory: Path) -> bool:
+        return directory in self.git_roots or any(
+            isinstance(config, ResolvedConfig) and config.git_root == directory
+            for config in self.configs.values()
+        )
+
+    def _is_file(self, path: Path) -> bool:
+        return path.name == CONFIG_FILE_NAME and path.parent in self.configs
 
 
 @dataclass(frozen=True, slots=True)

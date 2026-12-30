@@ -16,7 +16,6 @@ from rulepack.core.hook.runner import HOOK_TIMEOUT, HookRunner, resolve_hook_con
 from rulepack.core.lint.scan import NO_FILES_TO_SCAN
 from rulepack.core.models.config import (
     GitSource,
-    ProjectLocation,
     ResolvedConfig,
 )
 from rulepack.core.models.hook import (
@@ -168,9 +167,6 @@ def test_run_reports_finished_findings_once_when_a_later_project_keeps_failing(
 ) -> None:
     nested = project_root / "nested"
     fake_projects.files[nested / "clean.py"] = "value = 1\n"
-    fake_projects.locations[nested] = ProjectLocation(
-        root=nested, config_file=nested / ".rulepack.toml", git_root=project_root
-    )
     fake_projects.configs[nested] = ConfigError("not_a_setting: Extra inputs")
     request = PostEditInput(
         directory=project_root,
@@ -570,9 +566,7 @@ def test_stop_scans_nothing_when_the_repository_has_no_config(
     make_runner: Callable[..., HookRunner],
 ) -> None:
     fake_projects.configs.clear()
-    fake_projects.locations[project_root] = ProjectLocation(
-        root=project_root, config_file=None, git_root=project_root
-    )
+    fake_projects.git_roots.add(project_root)
     request = StopInput(directory=project_root, session_id="s", continuation=False)
 
     scans = list(make_runner(event="stop").scan(request))
