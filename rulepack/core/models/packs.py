@@ -33,7 +33,7 @@ class Manifest(StrictModel):
 
 
 class BuiltPacks(StrictModel):
-    checks: list[PackCheck] = Field()
+    checks: list[PackCheck]
     errors: list[str]
 
     def require_valid(self) -> list[PackCheck]:
@@ -51,9 +51,7 @@ class SourceCatalog(StrictModel):
     root: Path
     manifest: Manifest
     discovered: SourceChecks
-    commit: CommitHash | None = Field(
-        default=None, description="The pinned commit, or None for a path source."
-    )
+    commit: CommitHash | None = Field(default=None)
 
     def expand_references(self, references: list[PackReference]) -> list[PackReference]:
         """The references, with `<source>/*` standing for every pack in the manifest."""
@@ -107,7 +105,7 @@ class SourceCatalog(StrictModel):
 
 
 class LockEntry(GitSource):
-    commit: CommitHash = Field()
+    commit: CommitHash
 
     @property
     def pinned_commit(self) -> str:
@@ -140,7 +138,7 @@ class SourceRefs(StrictModel):
 
 class SourceUpgrade(StrictModel):
     name: str
-    previous: LockEntry | GitSource = Field()
+    previous: LockEntry | GitSource
     current: LockEntry
     previous_config_ref: str | None = Field(default=None)
 

@@ -45,7 +45,7 @@ class GitSource(StrictModel):
 
 
 class PathSource(StrictModel):
-    path: Path = Field()
+    path: Path
 
     @field_serializer("path")
     def serialize_path(
@@ -78,7 +78,7 @@ SourceName = Annotated[str, Field(pattern=SOURCE_NAME_PATTERN)]
 
 class PackReference(StrictModel, frozen=True):
     source: SourceName
-    name: PackName = Field()
+    name: PackName
 
     @classmethod
     def parse(cls, value: str) -> Self:
@@ -136,10 +136,10 @@ class ProjectConfig(StrictModel):
 
 class ResolvedConfig(StrictModel):
     root: Path
-    git_root: Path | None = Field()
-    file: Path | None = Field()
+    git_root: Path | None
+    file: Path | None
     lock_file: Path
-    values: ProjectConfig = Field()
+    values: ProjectConfig
 
     @property
     def checks_dir(self) -> Path:

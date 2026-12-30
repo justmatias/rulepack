@@ -1,12 +1,12 @@
 import string
 
 from hypothesis import strategies as st
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class GeneratedPatch(BaseModel):
     text: str
-    edited_paths: list[str] = Field()
+    edited_paths: list[str]
 
 
 PATHS = st.lists(

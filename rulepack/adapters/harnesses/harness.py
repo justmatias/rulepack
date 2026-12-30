@@ -83,7 +83,7 @@ class Cursor(Harness):
 
 class ToolCall(BoundaryModel):
     name: str
-    args: dict[str, object] = Field()
+    args: dict[str, object]
 
 
 class AntigravityEvent(BoundaryModel):
@@ -120,7 +120,7 @@ class AntigravityEvent(BoundaryModel):
 
 class Antigravity(Harness):
     report_errors = False
-    result: str = Field()
+    result: str
 
     @classmethod
     def parse(cls, data: object, event: HookEvent) -> Self | None:

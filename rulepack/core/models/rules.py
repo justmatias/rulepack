@@ -21,15 +21,15 @@ class RuleTestDocument(BoundaryModel):
 class PackCheck(StrictModel):
     pack: str
     document: RuleDocument
-    commit: CommitHash | None = Field()
+    commit: CommitHash | None
 
 
 class RuleSelection(StrictModel):
     project_checks: list[tuple[Path, RuleDocument]]
-    local_ids: set[str] = Field()
+    local_ids: set[str]
     checks: dict[str, PackCheck]
-    exclusions: dict[str, str] = Field()
-    user_checks: list[list[RuleDocument]] = Field()
+    exclusions: dict[str, str]
+    user_checks: list[list[RuleDocument]]
     overrides: PackOverrides
 
     @property
@@ -74,7 +74,7 @@ class RuleSelection(StrictModel):
 
 class RuleIdentity(StrictModel):
     id: str
-    origin: str = Field()
+    origin: str
     commit: CommitHash | None = Field(default=None)
 
 

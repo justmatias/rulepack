@@ -64,7 +64,7 @@ class RuleTestConfig(SgconfigModel):
 
 
 class CustomLanguage(SgconfigModel):
-    library_path: Path | dict[str, Path] = Field()
+    library_path: Path | dict[str, Path]
 
     def resolve_library_path(self, base: Path) -> Self:
         library_path = self.library_path
@@ -184,7 +184,7 @@ class Sgconfig(SgconfigModel):
 
 
 class ChecksRoot(StrictModel):
-    sgconfig_path: Path | None = Field()
+    sgconfig_path: Path | None
     sgconfig: Sgconfig
 
     @contextlib.contextmanager

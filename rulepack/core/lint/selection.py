@@ -24,7 +24,7 @@ class ExclusionPattern(StrictModel):
     pattern: str = Field(
         description="wcmatch glob pattern relative to the config root."
     )
-    directories_only: bool = Field()
+    directories_only: bool
 
     def hides(self, relative: PurePath) -> bool:
         # A full scan skips a matching directory with everything in it, so each

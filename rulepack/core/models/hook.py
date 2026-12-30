@@ -39,19 +39,17 @@ class HookRunOutcome(StrictModel):
 class HarnessSetup(StrictModel):
     name: str
     slug: str
-    project_files: tuple[str, ...] = Field()
-    user_files: tuple[str, ...] = Field()
+    project_files: tuple[str, ...]
+    user_files: tuple[str, ...]
     events: dict[HookEvent, str]
-    edit_tools: tuple[str, ...] = Field()
+    edit_tools: tuple[str, ...]
     matcher: str
     named_sets: bool = Field(
         default=False,
     )
-    manual_check: str = Field()
+    manual_check: str
     flat_events: dict[HookEvent, dict[str, str]] = Field(
         default_factory=dict,
-        description="Hook events registered as a bare handler instead of a matcher"
-        " group, with the fields it carries beside its command and matcher.",
     )
     new_file_fields: dict[str, int] = Field(default_factory=dict)
 
@@ -149,7 +147,7 @@ HookEntry = FlatHandler | MatcherGroup
 
 
 class RulepackCommand(StrictModel):
-    executable: str = Field()
+    executable: str
     event: str
 
 
@@ -157,7 +155,7 @@ class HookRegistration(StrictModel):
     harness_event: str
     matcher: str | None
     command: str
-    hook_set: str | None = Field()
+    hook_set: str | None
     rulepack: RulepackCommand
 
 
@@ -218,7 +216,7 @@ DoctorStatus = Literal["pass", "fail", "manual"]
 
 
 class DoctorCheck(StrictModel):
-    status: DoctorStatus = Field()
+    status: DoctorStatus
     subject: str
     message: str
 

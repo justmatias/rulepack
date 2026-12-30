@@ -121,7 +121,7 @@ class ExplicitFiles(StrictModel):
 
 class ChangedSelection(StrictModel):
     files: list[Path] = Field(min_length=1)
-    diff_base: str | None = Field()
+    diff_base: str | None
 
 
 type ScanSelection = FullScan | EmptySelection | ExplicitFiles | ChangedSelection
@@ -169,7 +169,7 @@ type LintRun = TextLintRun | FindingsLintRun
 
 class BaseLintResult(StrictModel):
     step: StepResult
-    selection: ScanSelection = Field()
+    selection: ScanSelection
 
 
 class TextLintResult(BaseLintResult):

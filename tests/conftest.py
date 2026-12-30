@@ -320,29 +320,59 @@ def escaping_symlink_commit(
     return read_head_commit(source_work)
 
 
-@pytest.fixture
-def fresh_repository(tmp_path: Path) -> Path:
-    repository = tmp_path / "fresh"
+@pytest.fixture(scope="session")
+def fresh_repository_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    repository = tmp_path_factory.mktemp("fresh-template") / "repository"
     repository.mkdir()
-    return init_git_repository(repository)
+    with pytest.MonkeyPatch.context() as environment:
+        environment.setenv("GIT_CONFIG_GLOBAL", devnull)
+        return init_git_repository(repository)
 
 
 @pytest.fixture
-def feature_repository(tmp_path: Path) -> Path:
-    repository = tmp_path / "feature"
+def fresh_repository(tmp_path: Path, fresh_repository_template: Path) -> Path:
+    return shutil.copytree(
+        fresh_repository_template,
+        tmp_path / "fresh",
+        ignore=find_git_maintenance_locks_to_ignore,
+    )
+
+
+@pytest.fixture(scope="session")
+def feature_repository_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    repository = tmp_path_factory.mktemp("feature-template") / "repository"
     repository.mkdir()
     for name in ("a.py", "b.py", "notes.txt"):
         (repository / name).write_text("x = 1\n", encoding="utf-8")
-    init_git_repository(repository)
-    run_git(repository, "checkout", "--quiet", "-b", "feature")
-    return repository
+    with pytest.MonkeyPatch.context() as environment:
+        environment.setenv("GIT_CONFIG_GLOBAL", devnull)
+        init_git_repository(repository)
+        run_git(repository, "checkout", "--quiet", "-b", "feature")
+        return repository
 
 
 @pytest.fixture
-def consumer(tmp_path: Path, source_url: str) -> Path:
-    repository = tmp_path / "consumer"
+def feature_repository(tmp_path: Path, feature_repository_template: Path) -> Path:
+    return shutil.copytree(
+        feature_repository_template,
+        tmp_path / "feature",
+        ignore=find_git_maintenance_locks_to_ignore,
+    )
+
+
+@pytest.fixture
+def consumer(
+    *, tmp_path: Path, source_url: str, fresh_repository_template: Path
+) -> Path:
+    repository = shutil.copytree(
+        fresh_repository_template,
+        tmp_path / "consumer",
+        ignore=find_git_maintenance_locks_to_ignore,
+    )
     write_consumer(repository, f'git = "{source_url}"\nref = "main"\n')
-    return init_git_repository(repository)
+    run_git(repository, "add", "--all")
+    run_git(repository, "commit", "--amend", "--quiet", "-m", "initial")
+    return repository
 
 
 @pytest.fixture
@@ -515,6 +545,7 @@ def publish_manifest(
     source_work: Path,
     source_url: str,  # pylint: disable=unused-argument  # the remote exists first
 ) -> Callable[[str], str]:
+
     def publish(manifest: str) -> str:
         write_source(root=source_work, packs={}, manifest=manifest)
         publish_source(source_work, tmp_path / "source.git")
@@ -631,6 +662,7 @@ def _stub_silent_rule_test_crash(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def pack_checks() -> Callable[..., dict[str, PackCheck]]:
+
     def build(*check_ids: str) -> dict[str, PackCheck]:
         return {
             check_id: PackCheck(
@@ -646,6 +678,7 @@ def pack_checks() -> Callable[..., dict[str, PackCheck]]:
 
 @pytest.fixture
 def write_hook_file() -> Callable[[Path, object], None]:
+
     def write(path: Path, document: object) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         text = document if isinstance(document, str) else json.dumps(document)
@@ -710,6 +743,7 @@ def _add_unlisted_check(source_work: Path) -> None:
 
 @pytest.fixture
 def write_rule(git_repository: Path) -> Callable[..., None]:
+
     def write(content: str, name: str = "sample.yml") -> None:
         rules = git_repository / "lint" / "rules"
         rules.mkdir(parents=True, exist_ok=True)

@@ -5,8 +5,6 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic import Field
-
 from rulepack.core.models.hook import (
     ProjectScan,
     ReportedCounts,
@@ -76,8 +74,8 @@ class Occurrence(StrictModel):
 
 
 class ReconciledFindings(StrictModel):
-    unscanned_files: ReportedCounts = Field()
-    occurrences: dict[str, list[Occurrence]] = Field()
+    unscanned_files: ReportedCounts
+    occurrences: dict[str, list[Occurrence]]
 
     @property
     def new_findings(self) -> list[Finding]:

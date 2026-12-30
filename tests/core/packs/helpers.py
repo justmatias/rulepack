@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from rulepack.core.models.config import ResolvedConfig
 
@@ -16,13 +16,13 @@ COMMITS = {
 
 
 class UnbuildablePack(BaseModel):
-    manifest: str = Field()
+    manifest: str
     error: str
 
 
 class UpgradeCase(BaseModel):
     configured_ref: str
-    locked_ref: str | None = Field()
+    locked_ref: str | None
     tags: set[str]
     new_ref: str
     new_commit: str
