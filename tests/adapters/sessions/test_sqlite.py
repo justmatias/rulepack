@@ -21,20 +21,36 @@ from .conftest import SessionStateFactory
         pytest.param(b'{"files": {"a.py": {"key:1": 0}}}', id="invalid-count"),
     ],
 )
-def test_load_returns_empty_until_saved_when_the_state_file_is_missing_or_invalid(
+def test_load_returns_empty_when_the_state_file_is_missing_or_invalid(
+    *,
+    tmp_path: Path,
+    session_store: SqliteSessionStateStore,
+    state_path: Path,
+    content: bytes | None,
+) -> None:
+    if content is None:
+        assert not state_path.exists()
+    else:
+        state_path.parent.mkdir(parents=True)
+        state_path.write_bytes(content)
+        assert state_path.is_file()
+
+    with session_store.transaction(timeout=0) as states:
+        assert states.load(root=tmp_path, session="s") == SessionState()
+
+
+def test_save_replaces_the_state_file_when_it_is_invalid(
     *,
     tmp_path: Path,
     session_store: SqliteSessionStateStore,
     session_state_factory: type[SessionStateFactory],
     state_path: Path,
-    content: bytes | None,
 ) -> None:
     state_path.parent.mkdir(parents=True)
-    if content is not None:
-        state_path.write_bytes(content)
+    state_path.write_bytes(b"{not-valid-json")
+    assert state_path.is_file()
 
     with session_store.transaction(timeout=0) as states:
-        assert states.load(root=tmp_path, session="s") == SessionState()
         state = session_state_factory.build()
         states.save(root=tmp_path, session="s", state=state)
         assert states.load(root=tmp_path, session="s") == state
@@ -68,6 +84,7 @@ def test_load_keeps_history_when_the_file_has_edited_files(
     state_path.write_text(
         '{"files":{"a.py":{"key:1":1}},"edited_files":["a.py"]}', encoding="utf-8"
     )
+    assert state_path.is_file()
 
     with session_store.transaction(timeout=0) as states:
         assert states.load(root=tmp_path, session="s").files == {"a.py": {"key:1": 1}}
@@ -149,7 +166,10 @@ def test_transaction_raises_when_the_lock_file_is_unusable(
 
 @pytest.mark.usefixtures("_block_shared_temp_lock")
 def test_transaction_opens_when_a_shared_temp_lock_is_blocked(
-    session_store: SqliteSessionStateStore,
+    session_store: SqliteSessionStateStore, tmp_path: Path
 ) -> None:
+    assert (tmp_path / session_store.LOCK_NAME).is_dir()
+    assert not session_store.locate_state_directory().exists()
+
     with session_store.transaction(timeout=0):
         assert session_store.locate_state_directory().is_dir()
