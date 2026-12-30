@@ -1,9 +1,11 @@
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
+
+from rulepack.core.shared import BoundaryModel
 
 
-class ToolInput(BaseModel):
+class ToolInput(BoundaryModel):
     file_path: Path | None = Field(default=None)
     path: Path | None = Field(
         default=None, description="The edited file, read when `file_path` is unset."
@@ -36,7 +38,7 @@ class ToolInput(BaseModel):
         return paths
 
 
-class HookPayload(BaseModel):
+class HookPayload(BoundaryModel):
     """The fields rulepack reads from an agent's hook payload; others are ignored."""
 
     model_config = ConfigDict(coerce_numbers_to_str=True)

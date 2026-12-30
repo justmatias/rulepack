@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from typing import ClassVar, Self
 
-from pydantic import BaseModel, Field, StrictBool
+from pydantic import Field, StrictBool
 
 from rulepack.core.models.hook import (
     ANTIGRAVITY_SETUP,
@@ -13,7 +13,7 @@ from rulepack.core.models.hook import (
     PostEditInput,
     StopInput,
 )
-from rulepack.core.shared import StrictModel
+from rulepack.core.shared import BoundaryModel, StrictModel
 
 from .payload import HookPayload
 
@@ -81,14 +81,14 @@ class Cursor(Harness):
         return HookResult(stdout=json.dumps({field: text}))
 
 
-class ToolCall(BaseModel):
+class ToolCall(BoundaryModel):
     name: str
     args: dict[str, object] = Field(
         description="Tool arguments; `Path` names the edited file."
     )
 
 
-class AntigravityEvent(BaseModel):
+class AntigravityEvent(BoundaryModel):
     name: str = Field(alias=EVENT_NAME_KEY)
     conversation: str = Field(
         default="",

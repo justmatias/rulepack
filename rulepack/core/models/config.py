@@ -74,11 +74,13 @@ PackSource = Annotated[
 
 
 PACK_NAME_PATTERN = r"^[^/]+$"
+SOURCE_NAME_PATTERN = r"^[^/]+$"
 PackName = Annotated[str, Field(pattern=PACK_NAME_PATTERN)]
+SourceName = Annotated[str, Field(pattern=SOURCE_NAME_PATTERN)]
 
 
 class PackReference(StrictModel, frozen=True):
-    source: str = Field(pattern=r"^[^/]*$")
+    source: SourceName
     name: PackName = Field(
         description="Pack name in the source's packs.toml, or `*` for all."
     )
@@ -121,7 +123,7 @@ class ProjectConfig(StrictModel):
         default_factory=list,
         description="The selected packs, from `sources`; `<source>/*` selects all.",
     )
-    sources: dict[str, PackSource] = Field(default_factory=dict)
+    sources: dict[SourceName, PackSource] = Field(default_factory=dict)
     pack_overrides: PackOverrides = Field(
         default_factory=PackOverrides,
     )

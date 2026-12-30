@@ -63,7 +63,7 @@ class FullRootTarget(StrictModel):
 
 
 class FileListTarget(StrictModel):
-    files: list[str] = Field(min_length=1)
+    files: list[str] = Field(min_length=1, description="Paths to scan from the root.")
 
 
 type ScanTarget = FullRootTarget | FileListTarget

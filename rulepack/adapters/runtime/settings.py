@@ -1,8 +1,8 @@
 from functools import cache
 
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import Field, ValidationError, model_validator
 
-from rulepack.core.shared import describe_validation_error
+from rulepack.core.shared import BoundaryModel, describe_validation_error
 
 from .environment import read_environment
 
@@ -11,7 +11,7 @@ class SettingsError(ValueError):
     pass
 
 
-class RuntimeSettings(BaseModel):
+class RuntimeSettings(BoundaryModel):
     RULEPACK_TIMING_ENABLED: bool = False
     RULEPACK_GIT_TIMEOUT: float = Field(
         default=60.0,
