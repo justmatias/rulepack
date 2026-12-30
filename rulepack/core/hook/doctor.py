@@ -15,11 +15,7 @@ from rulepack.core.models.hook import (
 )
 from rulepack.core.ports import HookSetupDeps, ProjectStore
 
-from .hook_files import (
-    collect_places,
-    format_hook_location,
-    parse_hook_file,
-)
+from .hook_files import collect_places, parse_hook_file
 
 HOOKS_GUIDE = "https://rulepack.vercel.app/agent-hooks/"
 MATCH_ALL = {"", "*"}
@@ -106,12 +102,10 @@ def format_duplicate_places(places: list[tuple[str, str]]) -> str:
 
 
 def find_coverage_problems(
-    *, harness: HarnessSetup, hook_files: list[HookFileRead], project: Path, home: Path
+    *, harness: HarnessSetup, hook_files: list[HookFileRead]
 ) -> Iterator[str]:
     labelled: dict[HookEvent, list[tuple[str, str]]] = {}
-    for event, places in collect_places(
-        harness=harness, hook_files=hook_files, project=project, home=home
-    ).items():
+    for event, places in collect_places(harness=harness, hook_files=hook_files).items():
         labelled[event] = []
         for location, registration in places:
             hook_set = registration.hook_set
@@ -145,19 +139,18 @@ def find_coverage_problems(
 
 
 def diagnose_hook_file(
-    *, hook_file: HookFileRead, project: Path, home: Path, deps: HookSetupDeps
+    *, hook_file: HookFileRead, deps: HookSetupDeps
 ) -> Iterator[DoctorCheck]:
     harness = hook_file.harness
-    location = format_hook_location(path=hook_file.path, project=project, home=home)
     if isinstance(hook_file, UnreadableHookFile):
         yield DoctorCheck(
             status="fail",
-            subject=f"{harness.name} {location}",
+            subject=f"{harness.name} {hook_file.location}",
             message=f"Cannot read hooks: {hook_file.error}",
         )
         return
     for registration in hook_file.registrations:
-        subject = f"{harness.name} {location} {registration.harness_event}"
+        subject = f"{harness.name} {hook_file.location} {registration.harness_event}"
         problems = list(
             find_registration_problems(
                 harness=harness, registration=registration, deps=deps
@@ -178,16 +171,12 @@ def diagnose_hooks(
 ) -> list[DoctorCheck]:
     project = deps.projects.locate(directory).git_root or directory
     hook_files = [
-        parse_hook_file(raw)
+        parse_hook_file(raw=raw, project=project, home=home)
         for raw in deps.hook_files.discover_raw_hook_files(project=project, home=home)
     ]
     checks = [diagnose_project(directory, projects=deps.projects)]
     for hook_file in hook_files:
-        checks.extend(
-            diagnose_hook_file(
-                hook_file=hook_file, project=project, home=home, deps=deps
-            )
-        )
+        checks.extend(diagnose_hook_file(hook_file=hook_file, deps=deps))
     harnesses = {
         hook_file.harness.name: hook_file.harness
         for hook_file in hook_files
@@ -206,9 +195,7 @@ def diagnose_hooks(
     checks.extend(
         DoctorCheck(status="manual", subject=harness.name, message=problem)
         for harness in harnesses.values()
-        for problem in find_coverage_problems(
-            harness=harness, hook_files=hook_files, project=project, home=home
-        )
+        for problem in find_coverage_problems(harness=harness, hook_files=hook_files)
     )
     checks.extend(
         DoctorCheck(status="manual", subject=harness.name, message=harness.manual_check)
