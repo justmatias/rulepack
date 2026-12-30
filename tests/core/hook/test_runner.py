@@ -13,6 +13,7 @@ from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
 from rulepack.core.errors import ConfigError, DeadlineExceededError, LintError
 from rulepack.core.hook import run_hook_event
 from rulepack.core.hook.runner import HOOK_TIMEOUT, HookRunner, resolve_hook_config
+from rulepack.core.lint.scan import NO_FILES_TO_SCAN
 from rulepack.core.models.config import (
     GitSource,
     ProjectLocation,
@@ -34,6 +35,7 @@ from rulepack.core.models.lint import (
     Finding,
     JsonScanFindings,
     StepPassed,
+    StepSkipped,
     judge_findings,
 )
 from rulepack.core.ports import HookEventDeps, LintDeps
@@ -89,7 +91,10 @@ def test_post_edit_reports_nothing_when_no_rule_applies_to_the_edited_file(
     runner = make_runner(event="post-edit", deps=deps)
     request = PostEditInput(directory=project_root, paths=[notes], session_id="")
 
-    assert not runner.report(list(runner.scan(request)))
+    scans = list(runner.scan(request))
+
+    assert [item.scan for item in scans] == [StepSkipped(reason=NO_FILES_TO_SCAN)]
+    assert not runner.report(scans)
 
 
 @pytest.mark.usefixtures("_fail_changed_lines")
