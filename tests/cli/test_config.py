@@ -139,6 +139,9 @@ def test_config_reports_locked_severity_when_a_pack_rule_is_overridden(
             "reason": None,
         }
     ]
+    text = run_rulepack("config", "--rules", working_directory=locked_consumer)
+    assert text.returncode == 0, text.stderr
+    assert f"sample-error [team/python-core@{commit}]  warning" in text.stdout
     _, report = scan(locked_consumer)
     assert [finding["severity"] for finding in report["scan"]["findings"]] == [
         "warning"
