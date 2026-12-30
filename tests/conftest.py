@@ -23,6 +23,7 @@ from tests.helpers.integration import (
     PROJECT_STORE,
     SAMPLE_REPOSITORY,
     add_unlisted_check,
+    copy_git_template,
     init_git_repository,
     make_git_repository,
     publish_source,
@@ -34,7 +35,6 @@ from tests.helpers.integration import (
     write_source,
     write_user_rule,
 )
-from tests.helpers.pure import find_git_maintenance_locks_to_ignore
 
 SAMPLE_PACKS = {"python-core": ["sample-error"]}
 
@@ -128,11 +128,7 @@ def lint_sandbox_path(tmp_path: Path) -> Path:
 def _copy_lint_sandbox(
     committed_lint_repository: Path, lint_sandbox_path: Path
 ) -> None:
-    shutil.copytree(
-        committed_lint_repository,
-        lint_sandbox_path,
-        ignore=find_git_maintenance_locks_to_ignore,
-    )
+    copy_git_template(template=committed_lint_repository, destination=lint_sandbox_path)
 
 
 @pytest.fixture
@@ -249,7 +245,10 @@ def _write_invalid_pack_manifest(source_work: Path, bad_pack_name: str) -> None:
 
 @pytest.fixture
 def source_url(source_work: Path, published_source_template: Path) -> str:
-    shutil.copytree(published_source_template / "source" / ".git", source_work / ".git")
+    copy_git_template(
+        template=published_source_template / "source" / ".git",
+        destination=source_work / ".git",
+    )
     bare = shutil.copytree(
         published_source_template / "source.git", source_work.with_suffix(".git")
     )
@@ -267,10 +266,8 @@ def fresh_repository_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture
 def fresh_repository(tmp_path: Path, fresh_repository_template: Path) -> Path:
-    return shutil.copytree(
-        fresh_repository_template,
-        tmp_path / "fresh",
-        ignore=find_git_maintenance_locks_to_ignore,
+    return copy_git_template(
+        template=fresh_repository_template, destination=tmp_path / "fresh"
     )
 
 
@@ -278,10 +275,8 @@ def fresh_repository(tmp_path: Path, fresh_repository_template: Path) -> Path:
 def consumer(
     *, tmp_path: Path, source_url: str, fresh_repository_template: Path
 ) -> Path:
-    repository = shutil.copytree(
-        fresh_repository_template,
-        tmp_path / "consumer",
-        ignore=find_git_maintenance_locks_to_ignore,
+    repository = copy_git_template(
+        template=fresh_repository_template, destination=tmp_path / "consumer"
     )
     write_consumer(repository, f'git = "{source_url}"\nref = "main"\n')
     run_git(repository, "add", "--all")

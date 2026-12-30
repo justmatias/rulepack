@@ -15,8 +15,12 @@ from rulepack.adapters.runtime import load_settings
 from rulepack.adapters.vcs import GitWorkspaceVcs
 from rulepack.core.models.lint import ChangedSelection, EmptySelection
 from rulepack.core.ports import WorkspaceVcs
-from tests.helpers.integration import init_git_repository, read_head_commit, run_git
-from tests.helpers.pure import find_git_maintenance_locks_to_ignore
+from tests.helpers.integration import (
+    copy_git_template,
+    init_git_repository,
+    read_head_commit,
+    run_git,
+)
 
 from .helpers import StalledGitScripts
 
@@ -59,10 +63,8 @@ def feature_repository_template(tmp_path_factory: pytest.TempPathFactory) -> Pat
 
 @pytest.fixture
 def feature_repository(tmp_path: Path, feature_repository_template: Path) -> Path:
-    return shutil.copytree(
-        feature_repository_template,
-        tmp_path / "feature",
-        ignore=find_git_maintenance_locks_to_ignore,
+    return copy_git_template(
+        template=feature_repository_template, destination=tmp_path / "feature"
     )
 
 

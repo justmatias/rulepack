@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.adapters.storage import FilesystemProjectStore
+from tests.helpers.pure import find_git_maintenance_locks_to_ignore
 
 PROJECT_STORE = FilesystemProjectStore()
 SAMPLE_REPOSITORY = Path(__file__).resolve().parents[1] / "fixtures"
@@ -48,6 +49,13 @@ def point_origin_head_at(repository: Path, branch: str) -> None:
 def make_git_repository(repository: Path) -> Path:
     (repository / ".git").mkdir(parents=True)
     return repository
+
+
+def copy_git_template(*, template: Path, destination: Path) -> Path:
+    """Copy a repository built once per session into a test's own directory."""
+    return shutil.copytree(
+        template, destination, ignore=find_git_maintenance_locks_to_ignore
+    )
 
 
 def init_git_repository(repository: Path) -> Path:
