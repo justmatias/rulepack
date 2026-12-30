@@ -6,22 +6,23 @@ import pytest
 import yaml
 
 from rulepack.adapters.engine import AstGrepPreparedScanner, read_rule_documents
+from tests.helpers.integration import write_local_check_with_pack_id
 
 from .helpers import OpenScanner
 
 
-@pytest.mark.usefixtures("_write_local_check_with_pack_id")
 def test_scanner_reads_each_rule_file_once_when_packs_and_user_rules_are_set(
-    *, locked_consumer: Path, user_rules: Path, open_scanner: OpenScanner
+    *, path_consumer: Path, user_rules: Path, open_scanner: OpenScanner
 ) -> None:
-    project_rule = (locked_consumer / "lint" / "rules" / "local.yml").resolve()
+    write_local_check_with_pack_id(path_consumer)
+    project_rule = (path_consumer / "lint" / "rules" / "local.yml").resolve()
     read = MagicMock(wraps=read_rule_documents)
 
     with (
         patch("rulepack.adapters.engine.ast_grep.sgconfig.read_rule_documents", read),
         patch("rulepack.adapters.engine.ast_grep.engine.read_rule_documents", read),
         patch("rulepack.adapters.engine.ast_grep.discovery.read_rule_documents", read),
-        open_scanner(locked_consumer, user_rules=user_rules),
+        open_scanner(path_consumer, user_rules=user_rules),
     ):
         reads = Counter(Path(call.args[0]).resolve() for call in read.call_args_list)
 
