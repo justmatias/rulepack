@@ -1,8 +1,7 @@
 from pathlib import Path
 
-import pytest
-
 from rulepack.adapters.harnesses import write_settings_file
+from tests.helpers.integration import symlink_or_skip
 
 
 def test_write_keeps_line_endings_when_text_has_crlf(tmp_path: Path) -> None:
@@ -20,10 +19,7 @@ def test_write_keeps_the_link_when_the_settings_file_is_a_symlink(
     target = tmp_path / "dotfiles.json"
     target.write_text("old", encoding="utf-8")
     link = tmp_path / "settings.json"
-    try:
-        link.symlink_to(target)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    symlink_or_skip(link=link, target=target)
 
     write_settings_file(path=link, text="new")
 

@@ -2,12 +2,25 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import pytest
+import yaml
+
 from rulepack.adapters.storage import FilesystemProjectStore
+from tests.helpers.pure import find_git_maintenance_locks_to_ignore
 
 PROJECT_STORE = FilesystemProjectStore()
 SAMPLE_REPOSITORY = Path(__file__).resolve().parents[1] / "fixtures"
 SAMPLE_CHECKS = SAMPLE_REPOSITORY / "lint"
 SAMPLE_ERROR = SAMPLE_REPOSITORY / "invalid" / "sample_error.py"
+
+
+def symlink_or_skip(
+    *, link: Path, target: Path | str, target_is_directory: bool = False
+) -> None:
+    try:
+        link.symlink_to(target, target_is_directory=target_is_directory)
+    except OSError as error:
+        pytest.skip(f"Cannot create symlinks: {error}")
 
 
 def run_command(command: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -37,6 +50,13 @@ def point_origin_head_at(repository: Path, branch: str) -> None:
 def make_git_repository(repository: Path) -> Path:
     (repository / ".git").mkdir(parents=True)
     return repository
+
+
+def copy_git_template(*, template: Path, destination: Path) -> Path:
+    """Copy a repository built once per session into a test's own directory."""
+    return shutil.copytree(
+        template, destination, ignore=find_git_maintenance_locks_to_ignore
+    )
 
 
 def init_git_repository(repository: Path) -> Path:
@@ -127,17 +147,13 @@ def write_user_rule(
     rules = user_home / ".config" / "rulepack" / "lint" / "rules"
     rules.mkdir(parents=True, exist_ok=True)
     sample = (SAMPLE_CHECKS / "rules" / "sample-error.yml").read_text(encoding="utf-8")
-    lines = []
-    for line in sample.splitlines():
-        if line.startswith("message:"):
-            lines.append("message: Personal rule finding")
-        elif line.startswith("severity:"):
-            lines.append(f"severity: {severity}")
-        else:
-            lines.append(line)
-    rule = "\n".join(lines)
+    rule = yaml.safe_load(sample) | {
+        "id": rule_id,
+        "message": "Personal rule finding",
+        "severity": severity,
+    }
     (rules / f"{rule_id}.yml").write_text(
-        rule.replace("id: sample-error", f"id: {rule_id}"), encoding="utf-8"
+        yaml.safe_dump(rule, sort_keys=False), encoding="utf-8"
     )
 
 

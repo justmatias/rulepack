@@ -9,6 +9,7 @@ from rulepack.core.models.packs import SourceCatalog
 from rulepack.core.ports import SourceCatalogStore
 from tests.helpers.integration import (
     publish_source,
+    symlink_or_skip,
     write_source,
 )
 
@@ -46,20 +47,14 @@ def _hide_git_directories(monkeypatch: pytest.MonkeyPatch) -> None:
 def _link_manifest_outside(tmp_path: Path, source_work: Path) -> None:
     manifest = source_work / "packs.toml"
     outside = manifest.rename(tmp_path / "outside-packs.toml")
-    try:
-        manifest.symlink_to(outside)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    symlink_or_skip(link=manifest, target=outside)
 
 
 @pytest.fixture
 def _link_manifest_to_itself(source_work: Path) -> None:
     manifest = source_work / "packs.toml"
     manifest.unlink()
-    try:
-        manifest.symlink_to(manifest)
-    except OSError:
-        pytest.skip(reason="this system cannot create symlinks")
+    symlink_or_skip(link=manifest, target=manifest)
 
 
 @pytest.fixture
@@ -193,10 +188,7 @@ def link_to_outside(
     def create(relative_path: str) -> Path:
         link = git_repository / relative_path
         link.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            link.symlink_to(outside_target)
-        except OSError:
-            pytest.skip(reason="this system cannot create symlinks")
+        symlink_or_skip(link=link, target=outside_target)
         return link
 
     return create
