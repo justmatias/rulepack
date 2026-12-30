@@ -1,4 +1,15 @@
-from .helpers import PackProject, PackSource, UnbuildablePack
+from unittest.mock import MagicMock
+
+import pytest
+
+from tests.e2e.helpers import assert_operational_error
+
+from .helpers import (
+    PackProject,
+    PackSource,
+    UnbuildablePack,
+    assert_lock_read_once,
+)
 
 REPAIRED_MANIFEST = '[packs.python-core]\nchecks = ["sample-error"]\n'
 
@@ -110,6 +121,21 @@ def test_upgrade_reports_ref_move_when_source_has_no_pin(
     assert pack_consumer_project.read_pin()["ref"] == "v2.0.0"
 
 
+@pytest.mark.usefixtures("_install_read_text_spy")
+def test_reads_lock_once_when_previewing_pack_changes(
+    pack_consumer_project: PackProject, read_text_spy: MagicMock
+) -> None:
+    lock_file = pack_consumer_project.write_text("rulepack.lock", "[sources]\n")
+    before = lock_file.read_bytes()
+    assert before.decode().splitlines() == ["[sources]"]
+
+    completed = pack_consumer_project.run("packs", "upgrade", "--dry-run")
+
+    assert completed.returncode == 0, completed.stderr
+    assert lock_file.read_bytes() == before
+    assert_lock_read_once(lock_file, read_text_spy)
+
+
 def test_upgrade_saves_nothing_when_the_new_commit_cannot_build_a_selected_pack(
     *,
     locked_pack_project: PackProject,
@@ -122,9 +148,7 @@ def test_upgrade_saves_nothing_when_the_new_commit_cannot_build_a_selected_pack(
 
     completed = locked_pack_project.run("packs", *pin_moving_arguments)
 
-    assert completed.returncode == 2
-    assert unbuildable_pack.error in completed.stderr
-    assert not completed.stdout
+    assert_operational_error(completed, unbuildable_pack.error)
     assert locked_pack_project.read_files(".rulepack.toml", "rulepack.lock") == before
 
 

@@ -57,11 +57,14 @@ def test_filter_returns_relative_keys_when_the_project_root_is_a_symlink(
     assert normalize_file_key(resolved, root=config.root) == "untracked.py"
 
 
-def test_read_source_lines_returns_lines_or_empty_when_file_exists_or_is_missing(
+def test_read_source_lines_returns_utf8_lines_when_file_exists(
     tmp_path: Path,
 ) -> None:
     existing = tmp_path / "sample.py"
     existing.write_text("first\nsecond\n", encoding="utf-8")
 
     assert PROJECT_STORE.read_source_lines(existing) == ["first", "second"]
+
+
+def test_read_source_lines_returns_empty_when_file_is_missing(tmp_path: Path) -> None:
     assert PROJECT_STORE.read_source_lines(tmp_path / "missing.py") == []

@@ -15,6 +15,7 @@ def test_update_config_refs_keeps_comments_when_moving_a_ref(
         '[sources.team]\ngit = "https://example.invalid/team.git"\n'
     )
     config_file = write_config(f'{prefix}{source}ref = "v1.0.0"  # pinned\n')
+    assert 'ref = "v1.0.0"' in config_file.read_text(encoding="utf-8")
 
     PROJECT_STORE.update_config_refs(
         config=PROJECT_STORE.resolve_config(start=git_repository),
