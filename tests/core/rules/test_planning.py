@@ -3,57 +3,74 @@ from pathlib import Path
 
 from rulepack.adapters.engine.fake import FakeLoadedChecks, FakeRuleEngine
 from rulepack.core.models.config import PackOverrides, ResolvedConfig
-from rulepack.core.models.rules import PackCheck, RuleDocument
+from rulepack.core.models.rules import PackCheck
 from rulepack.core.ports import PhaseObserver
 from rulepack.core.rules import open_lint_scanner
 from tests.helpers.pure import build_rule_document
 
 
-def test_open_scanner_sorts_pack_bodies_and_applies_overrides_when_two_checks_are_selected(
+def test_open_scanner_sorts_pack_bodies_by_check_id_when_two_checks_are_selected(
     *,
     make_team_config: Callable[..., ResolvedConfig],
+    pack_checks: Callable[..., dict[str, PackCheck]],
     build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
     observe_phase: PhaseObserver,
 ) -> None:
-    config = make_team_config(
-        pack="team/python-core",
-        pack_overrides=PackOverrides(severity={"sample-error": "info"}),
-    )
-    checks = {
-        "sample-warning": PackCheck(
-            pack="team/python-core",
-            document=RuleDocument(
-                id="sample-warning",
-                body={"id": "sample-warning", "severity": "warning"},
-            ),
-            commit=None,
-        ),
-        "sample-error": PackCheck(
-            pack="team/python-core",
-            document=RuleDocument(
-                id="sample-error",
-                body={"id": "sample-error", "severity": "error"},
-            ),
-            commit=None,
-        ),
-    }
+    config = make_team_config(packs=["team/python-core"])
     engine, project = build_rule_engine()
 
     with open_lint_scanner(
-        engine=engine,
         config=config,
-        checks=checks,
+        checks=pack_checks(
+            "sample-warning",
+            "sample-error",
+            pack="team/python-core",
+            bodies={
+                "sample-warning": {"severity": "warning"},
+                "sample-error": {"severity": "error"},
+            },
+        ),
         user_rules=None,
+        engine=engine,
         observe_phase=observe_phase,
     ):
         pass
 
     [call] = project.opened_calls
-    assert call.needs_temporary_config
     assert [(body["id"], body["severity"]) for body in call.pack_bodies] == [
-        ("sample-error", "info"),
+        ("sample-error", "error"),
         ("sample-warning", "warning"),
     ]
+
+
+def test_open_scanner_applies_a_severity_override_when_pack_overrides_set_one(
+    *,
+    make_team_config: Callable[..., ResolvedConfig],
+    pack_checks: Callable[..., dict[str, PackCheck]],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
+) -> None:
+    config = make_team_config(
+        packs=["team/python-core"],
+        pack_overrides=PackOverrides(severity={"sample-error": "info"}),
+    )
+    engine, project = build_rule_engine()
+
+    with open_lint_scanner(
+        config=config,
+        checks=pack_checks(
+            "sample-error",
+            pack="team/python-core",
+            bodies={"sample-error": {"severity": "error"}},
+        ),
+        user_rules=None,
+        engine=engine,
+        observe_phase=observe_phase,
+    ):
+        pass
+
+    [call] = project.opened_calls
+    assert call.pack_bodies == [{"id": "sample-error", "severity": "info"}]
 
 
 def test_open_scanner_passes_empty_pack_bodies_when_all_pack_checks_are_disabled(
@@ -127,3 +144,114 @@ def test_open_scanner_requests_temporary_config_when_only_user_rules_are_set(
     [call] = project.opened_calls
     assert call.needs_temporary_config
     assert call.user_groups == [[personal.body]]
+
+
+def test_open_scanner_runs_the_pack_check_when_a_user_rule_shares_its_id(
+    *,
+    fake_home: Path,
+    make_team_config: Callable[..., ResolvedConfig],
+    pack_checks: Callable[..., dict[str, PackCheck]],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
+) -> None:
+    config = make_team_config()
+    engine, project = build_rule_engine(
+        user_checks=[
+            [build_rule_document("personal-error")],
+            [build_rule_document("sample-error")],
+        ]
+    )
+
+    with open_lint_scanner(
+        config=config,
+        checks=pack_checks("sample-error"),
+        user_rules=fake_home / ".config" / "rulepack" / "lint" / "rules",
+        engine=engine,
+        observe_phase=observe_phase,
+    ):
+        pass
+
+    [call] = project.opened_calls
+    assert [body["id"] for body in call.pack_bodies] == ["sample-error"]
+    assert [[body["id"] for body in group] for group in call.user_groups] == [
+        ["personal-error"]
+    ]
+
+
+def test_open_scanner_runs_the_pack_check_only_when_colliding_local_check_is_ignored(
+    *,
+    make_team_config: Callable[..., ResolvedConfig],
+    pack_checks: Callable[..., dict[str, PackCheck]],
+    build_local_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
+) -> None:
+    config = make_team_config()
+    ignored_engine, ignored_project = build_local_rule_engine(local_severities={})
+    loaded_engine, loaded_project = build_local_rule_engine(
+        local_severities={"sample-error": "error"},
+    )
+
+    with open_lint_scanner(
+        config=config,
+        checks=pack_checks("sample-error"),
+        user_rules=None,
+        engine=ignored_engine,
+        observe_phase=observe_phase,
+    ):
+        pass
+    with open_lint_scanner(
+        config=config,
+        checks=pack_checks("sample-error"),
+        user_rules=None,
+        engine=loaded_engine,
+        observe_phase=observe_phase,
+    ):
+        pass
+
+    assert [body["id"] for body in ignored_project.opened_calls[0].pack_bodies] == [
+        "sample-error"
+    ]
+    assert loaded_project.opened_calls[0].pack_bodies == []
+
+
+def test_open_scanner_runs_the_personal_rule_only_when_colliding_local_check_is_ignored(
+    *,
+    fake_home: Path,
+    make_config: Callable[..., ResolvedConfig],
+    build_local_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
+) -> None:
+    user_rules = fake_home / ".config" / "rulepack" / "lint" / "rules"
+    ignored_engine, ignored_project = build_local_rule_engine(
+        check_id="personal-error",
+        local_severities={},
+        user_checks=[[build_rule_document("personal-error")]],
+    )
+    loaded_engine, loaded_project = build_local_rule_engine(
+        check_id="personal-error",
+        local_severities={"personal-error": "error"},
+        user_checks=[[build_rule_document("personal-error")]],
+    )
+
+    with open_lint_scanner(
+        config=make_config(),
+        checks={},
+        user_rules=user_rules,
+        engine=ignored_engine,
+        observe_phase=observe_phase,
+    ):
+        pass
+    with open_lint_scanner(
+        config=make_config(),
+        checks={},
+        user_rules=user_rules,
+        engine=loaded_engine,
+        observe_phase=observe_phase,
+    ):
+        pass
+
+    assert [
+        [body["id"] for body in group]
+        for group in ignored_project.opened_calls[0].user_groups
+    ] == [["personal-error"]]
+    assert loaded_project.opened_calls[0].user_groups == []

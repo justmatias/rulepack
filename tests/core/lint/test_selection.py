@@ -114,17 +114,33 @@ def test_changed_selection_fails_when_the_project_has_no_git(
         select_scan(config=config, vcs=fake_vcs, projects=projects, changed=True)
 
 
-def test_exclusion_strips_trailing_spaces_when_preceded_by_an_even_backslash_run() -> (
-    None
-):
-    even = ExclusionPattern.parse(r"vendor\\ ")
-    odd = ExclusionPattern.parse(r"vendor\\\ ")
+@pytest.mark.parametrize(
+    ("line", "pattern"),
+    [
+        pytest.param(r"vendor\\ ", r"**/vendor\\", id="even-backslashes"),
+        pytest.param(r"vendor\\\ ", r"**/vendor\\\ ", id="odd-backslashes"),
+    ],
+)
+def test_exclusion_parse_keeps_a_trailing_space_when_it_is_escaped(
+    *, line: str, pattern: str
+) -> None:
+    assert ExclusionPattern.parse(line) == ExclusionPattern(
+        pattern=pattern, directories_only=False
+    )
 
-    assert even == ExclusionPattern(pattern=r"**/vendor\\", directories_only=False)
-    assert odd == ExclusionPattern(pattern=r"**/vendor\\\ ", directories_only=False)
-    assert even is not None
-    assert odd is not None
-    assert even.hides(PurePosixPath("vendor\\/a.py"))
-    assert not even.hides(PurePosixPath("vendor\\ /a.py"))
-    assert odd.hides(PurePosixPath("vendor\\ /a.py"))
-    assert not odd.hides(PurePosixPath("vendor\\/a.py"))
+
+@pytest.mark.parametrize(
+    ("pattern", "path", "hidden"),
+    [
+        pytest.param(r"**/vendor\\", "vendor\\/a.py", True, id="backslash"),
+        pytest.param(r"**/vendor\\", "vendor\\ /a.py", False, id="backslash-space"),
+        pytest.param(r"**/vendor\\\ ", "vendor\\ /a.py", True, id="space"),
+        pytest.param(r"**/vendor\\\ ", "vendor\\/a.py", False, id="space-missing"),
+    ],
+)
+def test_exclusion_hides_the_path_when_the_pattern_matches_it(
+    *, pattern: str, path: str, hidden: bool
+) -> None:
+    exclusion = ExclusionPattern(pattern=pattern, directories_only=False)
+
+    assert exclusion.hides(PurePosixPath(path)) is hidden
