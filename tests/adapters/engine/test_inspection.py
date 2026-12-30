@@ -64,12 +64,12 @@ from rulepack.core.models.lint import EngineError
 )
 def test_run_inspection_returns_severities_or_an_engine_error_when_ast_grep_exits(
     *,
-    patch_inspection_run: Callable[[subprocess.CompletedProcess[str]], None],
+    patch_run_tool: Callable[[str, subprocess.CompletedProcess[str]], None],
     tmp_path: Path,
     process: subprocess.CompletedProcess[str],
     expected: dict[str, str] | EngineError,
 ) -> None:
-    patch_inspection_run(process)
+    patch_run_tool("inspection", process)
 
     outcome = run_inspection(
         root=tmp_path, sgconfig=tmp_path / "sgconfig.yml", enable_all=False

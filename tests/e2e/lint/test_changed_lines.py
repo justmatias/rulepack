@@ -1,7 +1,7 @@
 import pytest
 from syrupy.assertion import SnapshotAssertion
 
-from tests.e2e.helpers import CliProject
+from tests.e2e.helpers import CliProject, assert_operational_error
 
 from .helpers import list_locations
 
@@ -12,11 +12,12 @@ CHANGED_LINES = ("--changed", "--changed-lines")
 def test_changed_lines_reports_every_kind_of_change_when_the_branch_has_them(
     lint_project: CliProject,
 ) -> None:
-    _, full = lint_project.lint("--changed")
+    full_exit_code, full = lint_project.lint("--changed")
 
     exit_code, report = lint_project.lint(*CHANGED_LINES)
 
     new_findings = [("added.py", 1), ("legacy.py", 5), ("legacy.py", 6)]
+    assert full_exit_code == 1
     assert list_locations(full) == sorted([*new_findings, ("legacy.py", 2)])
     assert exit_code == 1
     assert list_locations(report) == new_findings
@@ -48,5 +49,4 @@ def test_lint_fails_when_changed_lines_is_given_without_changed(
 ) -> None:
     completed = lint_project.run("lint", "--changed-lines")
 
-    assert completed.returncode == 2
-    assert "--changed-lines needs --changed" in completed.stderr
+    assert_operational_error(completed, "--changed-lines needs --changed")
