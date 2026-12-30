@@ -22,22 +22,20 @@ from .helpers import (
 
 
 @pytest.fixture
-def publish_tag(
+def publish_tags(
     *,
-    tmp_path: Path,
     source_work: Path,
     source_url: str,  # pylint: disable=unused-argument  # the remote exists first
-) -> Callable[[str], str]:
-    """Publish a new source commit under a new or moved tag; return the commit."""
+) -> Callable[..., dict[str, str]]:
+    """Publish one empty commit per tag in a single push; return commits by tag."""
 
-    def publish(tag: str) -> str:
-        # Appended, so moving a tag still has a change to commit.
-        with (source_work / "notes.md").open("a", encoding="utf-8") as notes:
-            notes.write(f"{tag}\n")
-        publish_source(source_work, tmp_path / "source.git")
-        run_git(source_work, "tag", "--force", tag)
-        run_git(source_work, "push", "--quiet", "--force", "origin", tag)
-        return read_head_commit(source_work)
+    def publish(*tags: str) -> dict[str, str]:
+        for tag in tags:
+            run_git(source_work, "commit", "--quiet", "--allow-empty", "-m", tag)
+            run_git(source_work, "tag", "--force", tag)
+        run_git(source_work, "push", "--quiet", "--force", "origin", "main", *tags)
+        commits = run_git(source_work, "rev-parse", *tags).splitlines()
+        return dict(zip(tags, commits, strict=True))
 
     return publish
 
@@ -76,12 +74,11 @@ def lock_at_ref(
 def drifted_config_commit(
     *,
     consumer: Path,
-    publish_tag: Callable[[str], str],
+    publish_tags: Callable[..., dict[str, str]],
     lock_at_ref: Callable[[str], None],
 ) -> str:
     """Lock team at v2.0.0, then restore its config ref to v1.0.0; return the commit."""
-    publish_tag("v1.0.0")
-    locked = publish_tag("v2.0.0")
+    locked = publish_tags("v1.0.0", "v2.0.0")["v2.0.0"]
     lock_at_ref("v2.0.0")
     assert read_pin(consumer)["commit"] == locked
     config_file = consumer / ".rulepack.toml"
