@@ -89,12 +89,12 @@ def test_hook_lists_events_when_short_help_is_requested(
         (
             ("--version",),
             [],
-            ("rulepack.injections", "dishka", *CONCRETE_ADAPTER_PREFIXES),
+            ("rulepack.injections", *CONCRETE_ADAPTER_PREFIXES),
         ),
         (
             ("--help",),
             [],
-            ("rulepack.injections", "dishka", *CONCRETE_ADAPTER_PREFIXES),
+            ("rulepack.injections", *CONCRETE_ADAPTER_PREFIXES),
         ),
         (
             ("test", "--help"),

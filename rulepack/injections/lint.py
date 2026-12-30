@@ -1,18 +1,19 @@
 # Imports are local to each factory, so a command loads only what it uses.
 # pylint: disable=import-outside-toplevel
 
-from dishka import Provider, Scope
+from rulepack.core.ports import LintPorts
 
-from rulepack.core.ports import LintPorts, PackPorts, RuleEngine, WorkspaceVcs
+from .engine import build_rule_engine
+from .storage import build_pack_ports
+from .vcs import build_workspace_vcs
 
 
-def provide_lint_ports(
-    *, packs: PackPorts, vcs: WorkspaceVcs, engine: RuleEngine
-) -> LintPorts:
+def build_lint_ports() -> LintPorts:
     from rulepack.adapters.runtime import measure_phase
 
-    return LintPorts(packs=packs, vcs=vcs, engine=engine, observe_phase=measure_phase)
-
-
-lint_provider = Provider(scope=Scope.APP)
-lint_provider.provide(provide_lint_ports)
+    return LintPorts(
+        packs=build_pack_ports(),
+        vcs=build_workspace_vcs(),
+        engine=build_rule_engine(),
+        observe_phase=measure_phase,
+    )

@@ -35,7 +35,7 @@ flowchart TD
     harnesses["adapters/harnesses"]
   end
 
-  injections["injections (dishka, lazy per-domain providers)"]
+  injections["injections (lazy per-domain builder functions)"]
 
   subgraph core["Pure core hexagon (rulepack/core)"]
     direction TB
@@ -107,19 +107,20 @@ through the [ports](rulepack/core/ports/):
   nested frozen dataclasses (`PackPorts`, `LintPorts`, `HookEventPorts`,
   `HookSetupPorts`) pass cohesive port sets into core workflows.
 
-[injections](rulepack/injections/) is the composition root:
-[`container.py`](rulepack/injections/container.py) registers per-domain dishka
-providers ([`engine.py`](rulepack/injections/engine.py),
+[injections](rulepack/injections/) is the composition root: plain builder
+functions, grouped by domain in
+[`engine.py`](rulepack/injections/engine.py),
 [`vcs.py`](rulepack/injections/vcs.py),
 [`storage.py`](rulepack/injections/storage.py),
-[`lint.py`](rulepack/injections/lint.py),
-[`hook.py`](rulepack/injections/hook.py)), and each provider imports its
-concrete adapter inside its factory function so a command loads only the
-adapters it uses. A CLI command builds a container, resolves the port or bundle
-it needs and passes it down, so core never sees dishka or the container. Import
-contracts let only `injections` import the driven adapters (`engine`, `vcs`,
-`storage`, `sessions`), only `adapters/cli` import `injections`, and only
-`injections` import `dishka`. [adapters/harnesses](rulepack/adapters/harnesses/)
+[`lint.py`](rulepack/injections/lint.py) and
+[`hook.py`](rulepack/injections/hook.py). Each builder imports its concrete
+adapter inside the function, so a command loads only the adapters it uses. A
+CLI command calls the builder for the port or bundle it needs and passes the
+result down, so core never sees how it was built. Each call builds a new
+instance, so a command that needs one adapter twice takes it from the bundle
+it already holds. Import contracts let only `injections` import the driven
+adapters (`engine`, `vcs`, `storage`, `sessions`) and only `adapters/cli`
+import `injections`. [adapters/harnesses](rulepack/adapters/harnesses/)
 is imported by `adapters/cli` for payload/response codecs and settings file
 writes, and by [`injections/hook.py`](rulepack/injections/hook.py) for
 `FileHookSettingsReader`.

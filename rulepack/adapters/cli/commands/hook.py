@@ -24,9 +24,8 @@ from rulepack.core.models.hook import (
     SettingsChange,
     SettingsPlan,
 )
-from rulepack.core.ports import HookEventPorts, HookSetupPorts
 from rulepack.core.shared import Severity
-from rulepack.injections import build_container
+from rulepack.injections import build_hook_event_ports, build_hook_setup_ports
 
 # Intra-package import within adapters/cli (absolute import is a deep import).
 # ast-grep-ignore: no-parent-relative-import
@@ -94,7 +93,7 @@ def deliver(
         report_errors=harness.report_errors,
         min_severity=min_severity,
         started=started,
-        ports=build_container().get(HookEventPorts),
+        ports=build_hook_event_ports(),
     )
     for warning in outcome.warnings:
         logger.warning("%s", warning)
@@ -131,7 +130,7 @@ def doctor() -> None:
     checks = diagnose_hooks(
         directory=Path.cwd(),
         home=Path.home(),
-        ports=build_container().get(HookSetupPorts),
+        ports=build_hook_setup_ports(),
     )
     for check in checks:
         write_output(f"{CHECK_LABELS[check.status]} {check.subject}: {check.message}\n")
@@ -220,7 +219,7 @@ def install(
         user_scope=user_scope,
         directory=Path.cwd(),
         home=Path.home(),
-        ports=build_container().get(HookSetupPorts),
+        ports=build_hook_setup_ports(),
     )
     apply_plan(
         plan=plan,
@@ -247,7 +246,7 @@ def uninstall(
         user_scope=user_scope,
         directory=Path.cwd(),
         home=Path.home(),
-        ports=build_container().get(HookSetupPorts),
+        ports=build_hook_setup_ports(),
     )
     apply_plan(
         plan=plan,
