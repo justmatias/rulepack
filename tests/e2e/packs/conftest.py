@@ -3,10 +3,10 @@ from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
-from tests.core.packs import UnbuildablePack
 from tests.e2e.helpers import CliProject, RunCommand
+from tests.helpers.integration import redirect_git_url
 
-from .helpers import CREDENTIAL_URL, PackProject, PackSource
+from .helpers import CREDENTIAL_URL, PackProject, PackSource, UnbuildablePack
 
 
 @pytest.fixture
@@ -24,23 +24,23 @@ def source_project(source_work: Path, run_rulepack: RunCommand) -> CliProject:
 
 
 @pytest.fixture
-def consumer_project(consumer: Path, run_rulepack: RunCommand) -> PackProject:
+def pack_consumer_project(consumer: Path, run_rulepack: RunCommand) -> PackProject:
     return PackProject(root=consumer, run_rulepack=run_rulepack)
 
 
 @pytest.fixture
-def locked_project(locked_consumer: Path, run_rulepack: RunCommand) -> PackProject:
+def locked_pack_project(locked_consumer: Path, run_rulepack: RunCommand) -> PackProject:
     return PackProject(root=locked_consumer, run_rulepack=run_rulepack)
 
 
 @pytest.fixture
 def drifted_config_commit(
-    consumer_project: PackProject, pack_source: PackSource
+    pack_consumer_project: PackProject, pack_source: PackSource
 ) -> str:
     locked = pack_source.publish_tags("v1.0.0", "v2.0.0")["v2.0.0"]
-    consumer_project.lock_at_ref("v2.0.0")
-    assert consumer_project.read_pin()["commit"] == locked
-    consumer_project.replace_text(
+    pack_consumer_project.lock_at_ref("v2.0.0")
+    assert pack_consumer_project.read_pin()["commit"] == locked
+    pack_consumer_project.replace_text(
         relative=".rulepack.toml", old='ref = "v2.0.0"', new='ref = "v1.0.0"'
     )
     return locked
@@ -82,9 +82,9 @@ def toml_field(toml_input: Path) -> str:
 
 @pytest.fixture
 def _redirect_credential_url(source_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
-    monkeypatch.setenv("GIT_CONFIG_KEY_0", f"url.{source_url}.insteadOf")
-    monkeypatch.setenv("GIT_CONFIG_VALUE_0", CREDENTIAL_URL)
+    redirect_git_url(
+        monkeypatch=monkeypatch, url=source_url, replacement=CREDENTIAL_URL
+    )
 
 
 @pytest.fixture

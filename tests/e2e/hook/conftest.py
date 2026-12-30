@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from tests.e2e.helpers import RunCommand
+from tests.helpers.integration import run_command
 from tests.helpers.pure import make_claude_hooks
 
 from .helpers import (
@@ -52,13 +53,10 @@ def hook_project(
         **payload: object,
     ) -> subprocess.CompletedProcess[str]:
         arguments = build_hook_arguments(event=event, min_severity=min_severity)
-        return subprocess.run(
-            [sys.executable, "-m", "rulepack", "hook", *arguments],
+        return run_command(
+            command=[sys.executable, "-m", "rulepack", "hook", *arguments],
             cwd=tmp_path,
             input=json.dumps({"cwd": str(repository), **payload}),
-            capture_output=True,
-            text=True,
-            check=False,
         )
 
     return HookProject(
@@ -212,14 +210,16 @@ def harness_arguments(request: pytest.FixtureRequest) -> list[str]:
 
 
 @pytest.fixture
-def _write_broken_claude_settings(claude_settings_path: Path) -> None:
-    claude_settings_path.parent.mkdir(parents=True)
-    claude_settings_path.write_bytes(b"{not json")
+def _write_broken_claude_settings(
+    claude_settings_path: Path, write_hook_file: Callable[[Path, object], None]
+) -> None:
+    write_hook_file(claude_settings_path, "{not json")
 
 
 @pytest.fixture
-def populated_settings_text(claude_settings_path: Path) -> str:
+def populated_settings_text(
+    claude_settings_path: Path, write_hook_file: Callable[[Path, object], None]
+) -> str:
     text = '{\n    "model": "opus",\n    "env": {}\n}\n'
-    claude_settings_path.parent.mkdir(parents=True)
-    claude_settings_path.write_bytes(text.encode())
+    write_hook_file(claude_settings_path, text)
     return text

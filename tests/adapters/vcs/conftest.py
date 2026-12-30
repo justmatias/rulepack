@@ -19,6 +19,7 @@ from tests.helpers.integration import (
     copy_git_template,
     init_git_repository,
     read_head_commit,
+    redirect_git_url,
     run_git,
 )
 
@@ -211,9 +212,7 @@ def rewrite_url_to_source(
     source_url: str, monkeypatch: pytest.MonkeyPatch
 ) -> Callable[[str], None]:
     def rewrite(url: str) -> None:
-        monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
-        monkeypatch.setenv("GIT_CONFIG_KEY_0", f"url.{source_url}.insteadOf")
-        monkeypatch.setenv("GIT_CONFIG_VALUE_0", url)
+        redirect_git_url(monkeypatch=monkeypatch, url=source_url, replacement=url)
 
     return rewrite
 
