@@ -4,13 +4,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from rulepack.adapters.harnesses import (
-    Antigravity,
-    Cursor,
-    HookPayload,
-    select_harness,
-)
-from rulepack.core.models.hook import HookResult, PostEditInput, StopInput
+from rulepack.adapters.harnesses import Cursor, HookPayload, select_harness
+from rulepack.core.models.hook import HookEvent, HookResult, PostEditInput, StopInput
 from tests.helpers.integration import symlink_or_skip
 
 from .helpers import antigravity_event
@@ -110,7 +105,7 @@ def test_rejects_payload_when_antigravity_continuation_is_a_string() -> None:
         select_harness(raw, "stop")
 
 
-def test_antigravity_preserves_result_when_reported_edit_has_findings(
+def test_antigravity_reads_the_edit_when_the_tool_reports_a_result(
     tmp_path: Path,
 ) -> None:
     raw = antigravity_event(
@@ -120,139 +115,130 @@ def test_antigravity_preserves_result_when_reported_edit_has_findings(
         result="Saved",
     )
 
-    harness = select_harness(raw, "post-edit")
+    request = select_harness(raw, "post-edit").request
 
-    assert isinstance(harness, Antigravity)
-    request = harness.request
-    assert isinstance(request, PostEditInput)
-    assert request.directory == tmp_path.resolve()
-    assert request.session_id == "conversation"
-    assert request.paths == [(tmp_path / "target.py").resolve()]
-    assert harness.write("finding") == HookResult(
-        stdout=json.dumps({"overwriteResult": "Saved\n\nfinding"}) + "\n"
+    assert request == PostEditInput(
+        directory=tmp_path.resolve(),
+        session_id="conversation",
+        paths=[(tmp_path / "target.py").resolve()],
     )
 
 
-def test_antigravity_stop_is_a_continuation_when_continuation_is_active(
-    tmp_path: Path,
+@pytest.mark.parametrize("active", [True, False], ids=["active", "inactive"])
+def test_antigravity_reads_the_continuation_when_stopping(
+    *, tmp_path: Path, active: bool
 ) -> None:
     raw = antigravity_event(
         event="Stop",
         cwd=str(tmp_path),
         conversationId="conversation",
-        continuationActive=True,
+        continuationActive=active,
     )
 
-    harness = select_harness(raw, "stop")
+    request = select_harness(raw, "stop").request
 
-    assert isinstance(harness, Antigravity)
-    request = harness.request
-    assert isinstance(request, StopInput)
-    assert request.directory == tmp_path.resolve()
-    assert request.session_id == "conversation"
-    assert request.continuation
-    assert harness.write("finding") == HookResult(
-        stdout=json.dumps({"decision": "continue", "reason": "finding"}) + "\n"
+    assert request == StopInput(
+        directory=tmp_path.resolve(), session_id="conversation", continuation=active
     )
 
 
-def test_antigravity_stop_is_not_a_continuation_when_it_is_inactive(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    ("payload", "matched"),
+    [
+        pytest.param({"hook_event_name": "afterFileEdit"}, True, id="known-event"),
+        pytest.param({"conversation_id": "conversation"}, True, id="conversation"),
+        pytest.param({"hook_event_name": "other"}, False, id="other-event"),
+    ],
+)
+def test_cursor_matches_when_the_payload_has_an_event_or_conversation(
+    *, payload: dict[str, str], matched: bool
 ) -> None:
-    raw = antigravity_event(
-        event="Stop",
-        cwd=str(tmp_path),
-        conversationId="conversation",
-        continuationActive=False,
-    )
-
-    harness = select_harness(raw, "stop")
-
-    assert isinstance(harness, Antigravity)
-    request = harness.request
-    assert isinstance(request, StopInput)
-    assert not request.continuation
+    assert Cursor.matches(HookPayload.model_validate(payload)) is matched
 
 
-def test_cursor_matches_only_known_events_and_conversations_when_payload_has_one() -> (
-    None
-):
-    assert Cursor.matches(HookPayload(hook_event_name="afterFileEdit"))
-    assert Cursor.matches(HookPayload(conversation_id="conversation"))
-    assert not Cursor.matches(HookPayload(hook_event_name="other"))
-
-
-def test_cursor_ignores_paths_when_event_is_after_file_edit(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("hook_event_name", "session_id", "paths"),
+    [
+        pytest.param("postToolUse", "conversation", ["target.py"], id="post-tool-use"),
+        pytest.param("afterFileEdit", "", [], id="after-file-edit"),
+    ],
+)
+def test_cursor_reads_the_edit_when_the_session_id_is_absent(
+    *, tmp_path: Path, hook_event_name: str, session_id: str, paths: list[str]
+) -> None:
     raw = json.dumps({
         "cwd": str(tmp_path),
-        "hook_event_name": "afterFileEdit",
+        "hook_event_name": hook_event_name,
         "tool_input": {"path": "target.py"},
         "conversation_id": "conversation",
     })
 
-    harness = select_harness(raw, "post-edit")
+    request = select_harness(raw, "post-edit").request
 
-    assert isinstance(harness, Cursor)
-    request = harness.request
-    assert isinstance(request, PostEditInput)
-    assert request.paths == []
-    assert harness.write("finding") == HookResult(
-        stdout=json.dumps({"additional_context": "finding"})
+    assert request == PostEditInput(
+        directory=tmp_path,
+        session_id=session_id,
+        paths=[(tmp_path / path).resolve() for path in paths],
     )
 
 
-def test_cursor_stop_falls_back_to_conversation_id_when_event_name_is_absent(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    ("payload", "continuation"),
+    [
+        pytest.param({}, False, id="no-event-name"),
+        pytest.param(
+            {"hook_event_name": "stop", "loop_count": 1}, True, id="loop-count"
+        ),
+    ],
+)
+def test_cursor_reads_the_continuation_when_stopping(
+    *, tmp_path: Path, payload: dict[str, object], continuation: bool
 ) -> None:
     raw = json.dumps({
         "cwd": str(tmp_path),
         "conversation_id": "conversation",
+        **payload,
     })
 
-    harness = select_harness(raw, "stop")
+    request = select_harness(raw, "stop").request
 
-    assert isinstance(harness, Cursor)
-    request = harness.request
-    assert isinstance(request, StopInput)
-    assert request.session_id == "conversation"
-    assert not request.continuation
-    assert harness.write("finding") == HookResult(
-        stdout=json.dumps({"followup_message": "finding"})
+    assert request == StopInput(
+        directory=tmp_path, session_id="conversation", continuation=continuation
     )
 
 
-def test_cursor_uses_conversation_id_and_tool_path_when_session_id_is_absent(
-    tmp_path: Path,
+@pytest.mark.parametrize(
+    ("raw", "event", "response"),
+    [
+        pytest.param(
+            antigravity_event(cwd=".", result="Saved"),
+            "post-edit",
+            json.dumps({"overwriteResult": "Saved\n\nfinding"}) + "\n",
+            id="antigravity-post-edit",
+        ),
+        pytest.param(
+            antigravity_event(event="Stop", cwd="."),
+            "stop",
+            json.dumps({"decision": "continue", "reason": "finding"}) + "\n",
+            id="antigravity-stop",
+        ),
+        pytest.param(
+            json.dumps({"cwd": ".", "conversation_id": "conversation"}),
+            "post-edit",
+            json.dumps({"additional_context": "finding"}),
+            id="cursor-post-edit",
+        ),
+        pytest.param(
+            json.dumps({"cwd": ".", "conversation_id": "conversation"}),
+            "stop",
+            json.dumps({"followup_message": "finding"}),
+            id="cursor-stop",
+        ),
+    ],
+)
+def test_write_uses_the_harness_response_shape_when_reporting(
+    *, raw: str, event: HookEvent, response: str
 ) -> None:
-    raw = json.dumps({
-        "cwd": str(tmp_path),
-        "hook_event_name": "postToolUse",
-        "tool_input": {"path": "target.py"},
-        "conversation_id": "conversation",
-    })
+    harness = select_harness(raw, event)
 
-    harness = select_harness(raw, "post-edit")
-
-    assert isinstance(harness, Cursor)
-    request = harness.request
-    assert isinstance(request, PostEditInput)
-    assert request.session_id == "conversation"
-    assert request.paths == [(tmp_path / "target.py").resolve()]
-
-
-def test_cursor_stop_is_a_continuation_when_loop_count_is_set(
-    tmp_path: Path,
-) -> None:
-    raw = json.dumps({
-        "cwd": str(tmp_path),
-        "hook_event_name": "stop",
-        "conversation_id": "conversation",
-        "loop_count": 1,
-    })
-
-    harness = select_harness(raw, "stop")
-
-    assert isinstance(harness, Cursor)
-    request = harness.request
-    assert isinstance(request, StopInput)
-    assert request.continuation
+    assert harness.write("finding") == HookResult(stdout=response)
