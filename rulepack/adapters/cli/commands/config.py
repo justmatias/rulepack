@@ -9,7 +9,11 @@ from rulepack.core.models.rules import RuleDescription
 from rulepack.core.packs import load_pack_checks
 from rulepack.core.ports import PackPorts, RuleEngine
 from rulepack.core.rules import describe_rules
-from rulepack.injections import build_pack_ports, build_rule_engine
+from rulepack.injections import (
+    build_pack_ports,
+    build_project_store,
+    build_rule_engine,
+)
 
 # Intra-package import within adapters/cli (absolute import is a deep import).
 # ast-grep-ignore: no-parent-relative-import
@@ -36,13 +40,12 @@ def describe_project_rules(
 
 def describe(*, rules: Rules = False, json_output: ConfigJsonOutput = False) -> None:
     """Print the resolved project config (.rulepack.toml)."""
-    ports = build_pack_ports()
-    config = ports.projects.resolve_config()
+    config = build_project_store().resolve_config()
     description = ConfigDescription.from_config(config)
     described_rules = (
         describe_project_rules(
             config=config,
-            ports=ports,
+            ports=build_pack_ports(),
             engine=build_rule_engine(),
         )
         if rules

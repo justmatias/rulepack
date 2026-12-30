@@ -107,6 +107,16 @@ def test_hook_lists_events_when_short_help_is_requested(
             (*HOOK_PREFIXES, "sqlite3"),
         ),
         (
+            ("config",),
+            ["rulepack.adapters.cli.commands.config"],
+            (
+                "rulepack.adapters.engine",
+                "rulepack.adapters.vcs",
+                *HOOK_PREFIXES,
+                "sqlite3",
+            ),
+        ),
+        (
             ("init",),
             ["rulepack.adapters.cli.commands.init"],
             (
@@ -122,7 +132,7 @@ def test_hook_lists_events_when_short_help_is_requested(
             ("rulepack.adapters.vcs", *HOOK_PREFIXES, "sqlite3"),
         ),
     ],
-    ids=["version", "help", "command-help", "lint", "init", "test"],
+    ids=["version", "help", "command-help", "lint", "config", "init", "test"],
 )
 def test_cli_imports_only_needed_command_and_adapters_when_invoked(
     *,

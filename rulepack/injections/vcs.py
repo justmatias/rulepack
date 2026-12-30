@@ -1,4 +1,4 @@
-# Imports are local to each factory, so a command loads only what it uses.
+# Imports are local to each builder, so a command loads only what it uses.
 # pylint: disable=import-outside-toplevel
 
 from rulepack.core.ports import SourceVcs, WorkspaceVcs

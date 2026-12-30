@@ -117,8 +117,7 @@ functions, grouped by domain in
 adapter inside the function, so a command loads only the adapters it uses. A
 CLI command calls the builder for the port or bundle it needs and passes the
 result down, so core never sees how it was built. Each call builds a new
-instance, so a command that needs one adapter twice takes it from the bundle
-it already holds. Import contracts let only `injections` import the driven
+instance, so an adapter that keeps state is passed along, not built twice. Import contracts let only `injections` import the driven
 adapters (`engine`, `vcs`, `storage`, `sessions`) and only `adapters/cli`
 import `injections`. [adapters/harnesses](rulepack/adapters/harnesses/)
 is imported by `adapters/cli` for payload/response codecs and settings file
