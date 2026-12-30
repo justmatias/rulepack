@@ -84,22 +84,16 @@ def test_install_warns_when_the_user_scope_registers_the_event(
 def test_install_writes_nothing_when_dry_run(
     *,
     run_install_claude: RunCommand,
-    claude_settings_path: Path,
     git_repository: Path,
     user_home: Path,
-    snapshot: SnapshotAssertion,
+    cli_snapshot: SnapshotAssertion,
 ) -> None:
     project = run_install_claude("--dry-run")
     user = run_install_claude("--dry-run", "--global")
 
     assert (project.returncode, user.returncode) == (0, 0)
-    assert project.stdout.replace(
-        str(claude_settings_path), "<CLAUDE_SETTINGS>"
-    ) == snapshot(name="project")
-    user_settings_path = user_home / ".claude" / "settings.json"
-    assert user.stdout.replace(
-        str(user_settings_path), "<USER_CLAUDE_SETTINGS>"
-    ) == snapshot(name="user")
+    assert project.stdout == cli_snapshot(name="project")
+    assert user.stdout == cli_snapshot(name="user")
     assert [path.name for path in git_repository.iterdir()] == [".git"]
     assert not user_home.exists()
 

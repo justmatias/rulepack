@@ -1,7 +1,7 @@
 # serializer version: 1
 # name: test_install_writes_nothing_when_dry_run[project]
   '''
-  Would write <CLAUDE_SETTINGS>:
+  Would write <TMP>/repository/.claude/settings.json:
   --- .claude/settings.json
   +++ .claude/settings.json
   @@ -0,0 +1,25 @@
@@ -37,7 +37,7 @@
 # ---
 # name: test_install_writes_nothing_when_dry_run[user]
   '''
-  Would write <USER_CLAUDE_SETTINGS>:
+  Would write <TMP>/home/.claude/settings.json:
   --- ~/.claude/settings.json
   +++ ~/.claude/settings.json
   @@ -0,0 +1,25 @@

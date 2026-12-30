@@ -109,7 +109,7 @@ def test_list_aligns_packs_and_separates_sources_when_multiple_exist(
     path_consumer: Path,
     source_work: Path,
     run_rulepack: RunCommand,
-    snapshot: SnapshotAssertion,
+    cli_snapshot: SnapshotAssertion,
 ) -> None:
     (source_work / "packs.toml").write_text(
         '[packs.python-core]\nchecks = ["sample-error"]\n\n'
@@ -126,7 +126,7 @@ def test_list_aligns_packs_and_separates_sources_when_multiple_exist(
     completed = run_rulepack("packs", "list", working_directory=path_consumer)
 
     assert completed.returncode == 0, completed.stderr
-    assert completed.stdout.replace(str(source_work), "<SOURCE_ROOT>") == snapshot
+    assert completed.stdout == cli_snapshot
 
 
 @pytest.mark.usefixtures("_write_tag_object_to_lock")

@@ -1,11 +1,11 @@
 # serializer version: 1
 # name: test_list_aligns_packs_and_separates_sources_when_multiple_exist
   '''
-  extra: <SOURCE_ROOT>
+  extra: <TMP>/source
     extra/empty:       (no checks)
     extra/python-core: sample-error
   
-  team: <SOURCE_ROOT>
+  team: <TMP>/source
     team/empty:       (no checks)
     team/python-core: sample-error
   
