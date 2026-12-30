@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.e2e.helpers import CliProject
+from tests.e2e.helpers import CliProject, assert_operational_error, parse_findings
 from tests.helpers.integration import run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
@@ -39,7 +39,7 @@ def test_scan_fails_when_file_is_invalid(
 
     assert exit_code == 1
     assert not report["scan"]["ok"]
-    assert {finding["rule"] for finding in report["scan"]["findings"]} == {
+    assert {finding.rule for finding in parse_findings(report["scan"])} == {
         "sample-error"
     }
 
@@ -61,7 +61,7 @@ def test_scan_fails_when_file_has_a_warning(
     exit_code, report = lint_project.lint(*scan_arguments)
 
     assert (exit_code, report["scan"]["ok"]) == (1, False)
-    assert [finding["rule"] for finding in report["scan"]["findings"]] == [
+    assert [finding.rule for finding in parse_findings(report["scan"])] == [
         "sample-warning"
     ]
 
@@ -78,7 +78,8 @@ def test_full_scan_passes_when_the_only_matching_rule_is_off(
 
     exit_code, report = lint_project.lint()
 
-    assert (exit_code, report["scan"]["findings"]) == (0, [])
+    assert exit_code == 0
+    assert parse_findings(report["scan"]) == []
 
 
 def test_full_scan_prints_the_warning_when_terminal_encoding_is_ascii(
@@ -101,9 +102,12 @@ def test_scan_still_reports_namesake_when_root_file_is_excluded(
         ".rulepack.toml", f'scan.exclude = ["/{sample_error_file.name}"]\n'
     )
 
-    _, report = lint_project.lint()
+    exit_code, report = lint_project.lint()
 
-    files = {Path(finding["file"]).as_posix() for finding in report["scan"]["findings"]}
+    assert exit_code == 1
+    files = {
+        Path(finding.file).as_posix() for finding in parse_findings(report["scan"])
+    }
     assert "invalid/sample_error.py" in files
     assert "sample_error.py" not in files
 
@@ -117,15 +121,15 @@ def test_scan_is_skipped_when_repo_has_no_local_checks(
     assert report["scan"]["skipped"] == "no local checks in lint/"
 
 
-@pytest.mark.usefixtures("_write_malformed_checks_dir_sgconfig")
 def test_command_fails_with_config_error_when_checks_dir_sgconfig_is_malformed(
     lint_project: CliProject,
 ) -> None:
+    lint_project.write_text("lint/sgconfig.yml", "ruleDirs: rules\n")
+
     completed = lint_project.run("lint")
 
-    assert completed.returncode == 2, completed.stderr
     sgconfig = lint_project.root / "lint" / "sgconfig.yml"
-    assert f"rulepack: {sgconfig}: " in completed.stderr
+    assert_operational_error(completed, f"rulepack: {sgconfig}: ")
 
 
 @pytest.mark.usefixtures("_write_broken_rule")
