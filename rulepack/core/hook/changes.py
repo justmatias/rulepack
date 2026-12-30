@@ -61,7 +61,7 @@ def read_scopes(
     home: Path,
     ports: HookSetupPorts,
 ) -> ScopeReading:
-    """Read the project's and the user's hook files."""
+    """Both scopes' hook files under the project root, and the chosen scope's errors."""
     project = ports.projects.locate(directory).git_root or directory
     raw_chosen, raw_other = ports.hook_files.read_raw_scopes(
         harness=harness, user_scope=user_scope, project=project, home=home
