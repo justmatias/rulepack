@@ -1,8 +1,7 @@
-import tempfile
 from pathlib import Path
 
 import pytest
-from hypothesis import example, given
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
 from rulepack.core.errors import ConfigError
@@ -30,19 +29,19 @@ def test_lock_reads_back_what_it_wrote_when_names_and_urls_are_not_ascii(
 TOML_TEXTS = st.text(st.characters(categories=["Cc"]) | st.sampled_from('a."\\'))
 
 
+@settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 @given(text=TOML_TEXTS)
 @example(text="\x7f")
 def test_lock_reads_back_what_it_wrote_when_values_hold_control_characters(
-    text: str,
+    tmp_path: Path, text: str
 ) -> None:
     entry = LockEntry(git=f"g{text}", ref=f"r{text}", commit="0" * 40)
     lock = Lock(sources={f"n{text}": entry})
+    path = tmp_path / "rulepack.lock"
 
-    with tempfile.TemporaryDirectory() as directory:
-        path = Path(directory) / "rulepack.lock"
-        PROJECT_STORE.write_lock(path, lock)
+    PROJECT_STORE.write_lock(path, lock)
 
-        assert PROJECT_STORE.read_lock(path) == lock
+    assert PROJECT_STORE.read_lock(path) == lock
 
 
 def test_lock_keeps_its_committed_format_when_names_need_quoting(
