@@ -1,4 +1,6 @@
 import contextlib
+import hashlib
+import json
 import sqlite3
 import subprocess
 import sys
@@ -22,6 +24,14 @@ class SessionStateFactory(ModelFactory[SessionState]):
 @pytest.fixture
 def session_store() -> SqliteSessionStateStore:
     return SqliteSessionStateStore()
+
+
+@pytest.fixture
+def state_path(tmp_path: Path, session_store: SqliteSessionStateStore) -> Path:
+    """The state file of tmp_path and session `s`, named as releases have named it."""
+    identity = json.dumps([str(tmp_path.resolve()), "s"]).encode("utf-8")
+    name = f"rulepack-hook-state-{hashlib.sha256(identity).hexdigest()}.json"
+    return session_store.locate_state_directory() / name
 
 
 @pytest.fixture
