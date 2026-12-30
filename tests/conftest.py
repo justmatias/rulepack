@@ -333,31 +333,61 @@ def escaping_symlink_commit(
     return read_head_commit(source_work)
 
 
-@pytest.fixture
-def fresh_repository(tmp_path: Path) -> Path:
-    repository = tmp_path / "fresh"
+@pytest.fixture(scope="session")
+def fresh_repository_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    repository = tmp_path_factory.mktemp("fresh-template") / "repository"
     repository.mkdir()
-    return init_git_repository(repository)
+    with pytest.MonkeyPatch.context() as environment:
+        environment.setenv("GIT_CONFIG_GLOBAL", devnull)
+        return init_git_repository(repository)
 
 
 @pytest.fixture
-def feature_repository(tmp_path: Path) -> Path:
-    """A real git repo with a.py, b.py and notes.txt on main, checked out on feature."""
-    repository = tmp_path / "feature"
+def fresh_repository(tmp_path: Path, fresh_repository_template: Path) -> Path:
+    return shutil.copytree(
+        fresh_repository_template,
+        tmp_path / "fresh",
+        ignore=find_git_maintenance_locks_to_ignore,
+    )
+
+
+@pytest.fixture(scope="session")
+def feature_repository_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    repository = tmp_path_factory.mktemp("feature-template") / "repository"
     repository.mkdir()
     for name in ("a.py", "b.py", "notes.txt"):
         (repository / name).write_text("x = 1\n", encoding="utf-8")
-    init_git_repository(repository)
-    run_git(repository, "checkout", "--quiet", "-b", "feature")
-    return repository
+    with pytest.MonkeyPatch.context() as environment:
+        environment.setenv("GIT_CONFIG_GLOBAL", devnull)
+        init_git_repository(repository)
+        run_git(repository, "checkout", "--quiet", "-b", "feature")
+        return repository
 
 
 @pytest.fixture
-def consumer(tmp_path: Path, source_url: str) -> Path:
+def feature_repository(tmp_path: Path, feature_repository_template: Path) -> Path:
+    """A real git repo with a.py, b.py and notes.txt on main, checked out on feature."""
+    return shutil.copytree(
+        feature_repository_template,
+        tmp_path / "feature",
+        ignore=find_git_maintenance_locks_to_ignore,
+    )
+
+
+@pytest.fixture
+def consumer(
+    *, tmp_path: Path, source_url: str, fresh_repository_template: Path
+) -> Path:
     """A git repo with a bare except, selecting team/python-core from a git source."""
-    repository = tmp_path / "consumer"
+    repository = shutil.copytree(
+        fresh_repository_template,
+        tmp_path / "consumer",
+        ignore=find_git_maintenance_locks_to_ignore,
+    )
     write_consumer(repository, f'git = "{source_url}"\nref = "main"\n')
-    return init_git_repository(repository)
+    run_git(repository, "add", "--all")
+    run_git(repository, "commit", "--amend", "--quiet", "-m", "initial")
+    return repository
 
 
 @pytest.fixture
