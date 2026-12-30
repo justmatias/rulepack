@@ -1,0 +1,27 @@
+id: require-strict-model
+valid:
+  - |
+    class Item(StrictModel):
+        name: str
+  - |
+    class Payload(BoundaryModel):
+        name: str
+  - |
+    class Item(Base):
+        name: str
+  - |
+    class Item:
+        name: str
+  - |
+    class Item(StrictModel, Mixin):
+        name: str
+invalid:
+  - |
+    class Item(BaseModel):
+        name: str
+  - |
+    class Item(pydantic.BaseModel):
+        name: str
+  - |
+    class Item(Mixin, BaseModel):
+        name: str

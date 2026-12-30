@@ -4,12 +4,12 @@ from collections.abc import Callable, Generator, Iterator, Mapping
 from pathlib import Path
 from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import ConfigDict, Field, ValidationError
 from pydantic.alias_generators import to_camel
 
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.rules import RuleDocument, RuleTestDocument
-from rulepack.core.shared import StrictModel, describe_validation_error
+from rulepack.core.shared import BoundaryModel, StrictModel, describe_validation_error
 
 from .yaml import YamlReadError, dump_yaml, open_ast_grep_yaml
 
@@ -53,7 +53,7 @@ def list_rule_yaml(directory: Path) -> list[Path]:
     )
 
 
-class SgconfigModel(BaseModel):
+class SgconfigModel(BoundaryModel):
     model_config = ConfigDict(
         extra="allow", validate_by_name=True, alias_generator=to_camel
     )

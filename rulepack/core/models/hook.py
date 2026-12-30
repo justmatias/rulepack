@@ -1,10 +1,10 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, InstanceOf, PositiveInt
+from pydantic import Field, InstanceOf, PositiveInt
 
 from rulepack.core.models.lint import Finding, StepResult
-from rulepack.core.shared import StrictModel
+from rulepack.core.shared import BoundaryModel, StrictModel
 
 HookEvent = Literal["post-edit", "stop"]
 
@@ -144,7 +144,7 @@ HARNESS_SETUPS = (
 )
 
 
-class HookHandler(BaseModel):
+class HookHandler(BoundaryModel):
     type: str = Field(default="command", description="Only command hooks run.")
     command: str | None = Field(
         default=None, description="Shell command; None when the handler has none."
@@ -165,7 +165,7 @@ class FlatHandler(HookHandler):
         return [command] if (command := self.shell_command) else []
 
 
-class MatcherGroup(BaseModel):
+class MatcherGroup(BoundaryModel):
     """A matcher with nested handlers, which alone run commands."""
 
     matcher: str | None = Field(description="Tool matcher, None to match every tool.")
@@ -305,7 +305,7 @@ class FindingsReport(StrictModel):
 ReportedCounts = dict[str, dict[str, PositiveInt]]
 
 
-class SessionState(BaseModel):
+class SessionState(BoundaryModel):
     """Reported finding counts per scanned file for one project and session."""
 
     files: ReportedCounts = Field(
