@@ -53,7 +53,6 @@ def finish_without_scan(run: LintRun, *, step: StepResult) -> LintScanResult:
 
 
 def to_scan_path(path: Path, *, root: Path) -> Path:
-    """`path` as ast-grep gets it, and as its file inspection reports it."""
     try:
         return path.relative_to(root, walk_up=True)
     except ValueError:
@@ -153,7 +152,6 @@ def build_scan_target(
 def run_scan_step(
     *, run: LintRun, scanner: PreparedScanner | None, ports: LintPorts
 ) -> LintScanResult:
-    """Scan the run's selection with `scanner`; None means there are no checks."""
     selection = run.selection
     if isinstance(selection, EmptySelection):
         step = StepSkipped(reason=NO_FILES_TO_SCAN)

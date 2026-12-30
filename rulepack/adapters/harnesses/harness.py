@@ -83,9 +83,7 @@ class Cursor(Harness):
 
 class ToolCall(BoundaryModel):
     name: str
-    args: dict[str, object] = Field(
-        description="Tool arguments; `Path` names the edited file."
-    )
+    args: dict[str, object] = Field()
 
 
 class AntigravityEvent(BoundaryModel):
@@ -98,23 +96,17 @@ class AntigravityEvent(BoundaryModel):
     workspaces: list[Path] = Field(
         default_factory=list,
         alias="workspacePaths",
-        description="Without `cwd`, the folder holding the edit, else the first one.",
     )
     tool: ToolCall | None = Field(
         default=None,
         alias="toolCall",
-        description="The tool call; None when the event has none.",
     )
     continuation: StrictBool = Field(
         default=False,
         alias="continuationActive",
     )
-    error: str = Field(
-        default="", description="The tool's error, empty when it succeeded."
-    )
-    result: str | None = Field(
-        default=None, description="The tool's output, if the event carries one."
-    )
+    error: str = Field(default="")
+    result: str | None = Field(default=None)
 
     @property
     def edited_path(self) -> Path | None:
@@ -128,9 +120,7 @@ class AntigravityEvent(BoundaryModel):
 
 class Antigravity(Harness):
     report_errors = False
-    result: str = Field(
-        description="Original tool output; empty when the event has none."
-    )
+    result: str = Field()
 
     @classmethod
     def parse(cls, data: object, event: HookEvent) -> Self | None:

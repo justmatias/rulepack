@@ -60,7 +60,6 @@ def findings_run(lint_sandbox: Path) -> FindingsLintRun:
 def file_on_another_drive(
     *, tmp_path: Path, bare_except_source: str, monkeypatch: pytest.MonkeyPatch
 ) -> Path:
-    """Simulate Windows drive boundaries without requiring a second volume."""
     target = (tmp_path / "other drive.py").resolve()
     target.write_text(bare_except_source, encoding="utf-8")
     relative_to = Path.relative_to

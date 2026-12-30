@@ -23,7 +23,7 @@ class StreamPosition(BoundaryModel):
 
 class StreamRange(BoundaryModel):
     start: StreamPosition
-    end: StreamPosition = Field(description="Where the match ends, exclusive.")
+    end: StreamPosition
 
 
 class StreamMatch(BoundaryModel):
@@ -67,7 +67,6 @@ def accepts_scan_exit(returncode: int, *, has_findings: bool) -> bool:
 
 
 def parse_json_stream(completed: subprocess.CompletedProcess[str]) -> ScanOutcome:
-    """The `--json=stream` matches, or an error for an unusable scan."""
     # Not splitlines(): JSON strings may hold U+2028 and other line breaks unescaped.
     lines = [line for line in completed.stdout.split("\n") if line.strip()]
     diagnostics = [line for line in completed.stderr.splitlines() if line.strip()]

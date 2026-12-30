@@ -24,8 +24,6 @@ MAX_ERROR_CHARS = 240
 
 
 class ReportEntry(StrictModel):
-    """One report line; on its own, an engine error."""
-
     text: str
     truncated: bool
 

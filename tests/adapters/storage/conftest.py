@@ -114,7 +114,6 @@ def change_catalog_key(
 def _write_unstorable_metadata(
     request: pytest.FixtureRequest, source_work: Path
 ) -> None:
-    """Add metadata to the source's rule that JSON cannot hold as YAML read it."""
     rule = source_work / "lint" / "rules" / "sample-error.yml"
     with rule.open("a", encoding="utf-8") as stream:
         stream.write(f"metadata: {request.param}\n")

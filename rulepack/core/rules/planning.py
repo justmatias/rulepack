@@ -86,12 +86,6 @@ def open_lint_scanner(
     engine: RuleEngine,
     observe_phase: PhaseObserver,
 ) -> Generator[tuple[PreparedScanner | None, RuleSelection], None, None]:
-    """Open a scanner alongside the rule selection used to build it.
-
-    Use the repo's checks when they are the only source. Otherwise add the pack
-    `checks` and any user rules to them until the caller is done. The scanner is
-    None when there are no checks.
-    """
     with contextlib.ExitStack() as stack:
         with observe_phase("merged_config"):
             source, selection = plan_scanner(

@@ -17,7 +17,7 @@ class HookResult(StrictModel):
 
 class SessionInput(StrictModel):
     directory: Path
-    session_id: str = Field(description="History key, empty for an anonymous scan.")
+    session_id: str
 
 
 class PostEditInput(SessionInput):
@@ -33,39 +33,27 @@ type HookInput = PostEditInput | StopInput
 
 class HookRunOutcome(StrictModel):
     warnings: list[str] = Field(default_factory=list)
-    lines: list[str] = Field(
-        default_factory=list, description="Report lines; empty for nothing to say."
-    )
+    lines: list[str] = Field(default_factory=list)
 
 
 class HarnessSetup(StrictModel):
     name: str
-    slug: str = Field(description="Value of `--harness` that selects it.")
-    project_files: tuple[str, ...] = Field(
-        description="Hook files relative to the project root."
-    )
-    user_files: tuple[str, ...] = Field(
-        description="Hook files relative to the home directory."
-    )
+    slug: str
+    project_files: tuple[str, ...] = Field()
+    user_files: tuple[str, ...] = Field()
     events: dict[HookEvent, str]
-    edit_tools: tuple[str, ...] = Field(
-        description="Tool names the post-edit matcher must select."
-    )
+    edit_tools: tuple[str, ...] = Field()
     matcher: str
     named_sets: bool = Field(
         default=False,
     )
-    manual_check: str = Field(
-        description="A step that static configuration cannot verify."
-    )
+    manual_check: str = Field()
     flat_events: dict[HookEvent, dict[str, str]] = Field(
         default_factory=dict,
         description="Hook events registered as a bare handler instead of a matcher"
         " group, with the fields it carries beside its command and matcher.",
     )
-    new_file_fields: dict[str, int] = Field(
-        default_factory=dict, description="Fields only a new hook file starts with."
-    )
+    new_file_fields: dict[str, int] = Field(default_factory=dict)
 
 
 CLAUDE_SETUP = HarnessSetup(
@@ -134,10 +122,8 @@ HARNESS_SETUPS = (
 
 
 class HookHandler(BoundaryModel):
-    type: str = Field(default="command", description="Only command hooks run.")
-    command: str | None = Field(
-        default=None, description="Shell command; None when the handler has none."
-    )
+    type: str = Field(default="command")
+    command: str | None = Field(default=None)
 
     @property
     def shell_command(self) -> str | None:
@@ -145,16 +131,14 @@ class HookHandler(BoundaryModel):
 
 
 class FlatHandler(HookHandler):
-    matcher: str | None = Field(description="Tool matcher, None to match every tool.")
+    matcher: str | None
 
     def list_commands(self) -> list[str]:
         return [command] if (command := self.shell_command) else []
 
 
 class MatcherGroup(BoundaryModel):
-    """A matcher with nested handlers, which alone run commands."""
-
-    matcher: str | None = Field(description="Tool matcher, None to match every tool.")
+    matcher: str | None
     hooks: list[HookHandler]
 
     def list_commands(self) -> list[str]:
@@ -165,26 +149,22 @@ HookEntry = FlatHandler | MatcherGroup
 
 
 class RulepackCommand(StrictModel):
-    executable: str = Field(
-        description="Program the shell starts to run rulepack, never run."
-    )
-    event: str = Field(description="Word after `rulepack hook`, empty when missing.")
+    executable: str = Field()
+    event: str
 
 
 class HookRegistration(StrictModel):
     harness_event: str
-    matcher: str | None = Field(description="Tool matcher, None to match every tool.")
+    matcher: str | None
     command: str
-    hook_set: str | None = Field(
-        description="Named hook set holding it, None when the file has no sets."
-    )
+    hook_set: str | None = Field()
     rulepack: RulepackCommand
 
 
 class HookFile(StrictModel):
     harness: HarnessSetup
     path: Path
-    text: str = Field(description="File content, empty when missing.")
+    text: str
     document: dict[str, object]
     registrations: list[HookRegistration]
 
@@ -192,7 +172,7 @@ class HookFile(StrictModel):
 class RawHookFile(StrictModel):
     harness: HarnessSetup
     path: Path
-    content: bytes = Field(description="File content, empty when missing.")
+    content: bytes
 
 
 class UnreadableRawHookFile(StrictModel):
@@ -214,7 +194,7 @@ HookFileRead = HookFile | UnreadableHookFile
 class SettingsChange(StrictModel):
     path: Path
     location: str
-    before: str = Field(description="Current content, empty when missing.")
+    before: str
     after: str
     commands: list[str]
 
@@ -223,9 +203,7 @@ class PlanReport(StrictModel):
     locations: list[str]
     notes: list[str]
     warnings: list[str]
-    manual_entry: str = Field(
-        default="", description="JSON to add by hand, empty when none."
-    )
+    manual_entry: str = Field(default="")
 
 
 class SettingsPlan(PlanReport):
@@ -240,9 +218,7 @@ DoctorStatus = Literal["pass", "fail", "manual"]
 
 
 class DoctorCheck(StrictModel):
-    status: DoctorStatus = Field(
-        description="pass and fail are verified; manual needs the user to confirm."
-    )
+    status: DoctorStatus = Field()
     subject: str
     message: str
 
@@ -256,7 +232,6 @@ class SessionScope(StrictModel):
 class ProjectScan(StrictModel):
     project: str = Field(
         default="",
-        description="Project label relative to the workspace; empty for one project.",
     )
     scan: StepResult
 
@@ -266,12 +241,9 @@ class TrackedScan(ProjectScan):
 
 
 class FindingsReport(StrictModel):
-    lines: list[str] = Field(
-        default_factory=list, description="Report lines; empty for clean scans."
-    )
+    lines: list[str] = Field(default_factory=list)
     omitted: dict[str, list[Finding]] = Field(
         default_factory=dict,
-        description="Findings left out of the report, keyed by project label.",
     )
 
 

@@ -218,9 +218,6 @@ def _fail_changed_lines(
 def frozen_hook_runner(
     hook_event_ports: HookEventPorts, recording_vcs: RecordingWorkspaceVcs
 ) -> HookRunner:
-    """A post-edit runner that starts later than any real monotonic reading, on a
-    clock stopped at that moment, recording what it asks the VCS.
-    """
     started = 1e9
     ports = replace(
         hook_event_ports,
@@ -632,7 +629,6 @@ def severity_findings(finding_factory: type[FindingFactory]) -> list[Finding]:
 
 @pytest.fixture
 def make_runner(hook_event_ports: HookEventPorts) -> Callable[..., HookRunner]:
-    """A runner with an infinite start, so its time budget never runs out."""
 
     def make(*, event: HookEvent, min_severity: Severity | None = None) -> HookRunner:
         return HookRunner(

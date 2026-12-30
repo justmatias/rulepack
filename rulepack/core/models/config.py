@@ -34,7 +34,6 @@ class GitSource(StrictModel):
 
     @property
     def pinned_commit(self) -> str | None:
-        """None: only a lock entry pins a commit."""
         return None
 
     @field_validator("git", "ref")
@@ -46,9 +45,7 @@ class GitSource(StrictModel):
 
 
 class PathSource(StrictModel):
-    path: Path = Field(
-        description="Source folder; relative paths start at the config root."
-    )
+    path: Path = Field()
 
     @field_serializer("path")
     def serialize_path(
@@ -81,9 +78,7 @@ SourceName = Annotated[str, Field(pattern=SOURCE_NAME_PATTERN)]
 
 class PackReference(StrictModel, frozen=True):
     source: SourceName
-    name: PackName = Field(
-        description="Pack name in the source's packs.toml, or `*` for all."
-    )
+    name: PackName = Field()
 
     @classmethod
     def parse(cls, value: str) -> Self:
@@ -121,7 +116,6 @@ class PackOverrides(StrictModel):
 class ProjectConfig(StrictModel):
     packs: list[PackReference] = Field(
         default_factory=list,
-        description="The selected packs, from `sources`; `<source>/*` selects all.",
     )
     sources: dict[SourceName, PackSource] = Field(default_factory=dict)
     pack_overrides: PackOverrides = Field(
@@ -141,19 +135,11 @@ class ProjectConfig(StrictModel):
 
 
 class ResolvedConfig(StrictModel):
-    """The merged config. Every path value is absolute."""
-
-    root: Path = Field(description="Folder of the config, else Git root or start.")
-    git_root: Path | None = Field(
-        description="Git root at or above the start folder; None outside a repo."
-    )
-    file: Path | None = Field(
-        description="Config file that was read; None when there is none."
-    )
+    root: Path
+    git_root: Path | None = Field()
+    file: Path | None = Field()
     lock_file: Path
-    values: ProjectConfig = Field(
-        description="Resolved settings, or the defaults without a config file."
-    )
+    values: ProjectConfig = Field()
 
     @property
     def checks_dir(self) -> Path:
@@ -161,13 +147,13 @@ class ResolvedConfig(StrictModel):
 
 
 class ProjectLocation(StrictModel):
-    root: Path = Field(description="Folder of the config, else Git root or start.")
-    config_file: Path | None = Field(description="Nearest config inside the Git root.")
-    git_root: Path | None = Field(description="Git root above the start folder.")
+    root: Path
+    config_file: Path | None
+    git_root: Path | None
 
 
 class ConfigDescription(StrictModel):
-    file: str | None = Field(description="Config file in use; None when there is none.")
+    file: str | None
     root: str
     settings: dict[str, object]
 

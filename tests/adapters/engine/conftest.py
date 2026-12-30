@@ -40,10 +40,6 @@ def stream_match_json() -> Callable[[str], str]:
 def invalid_stream_match(
     request: pytest.FixtureRequest, stream_match_json: Callable[[str], str]
 ) -> tuple[subprocess.CompletedProcess[str], str]:
-    """A scan whose one stream match has a bad field, and the reason to report.
-
-    A value of `...` removes the field.
-    """
     path, value, reason = request.param
     match = json.loads(stream_match_json("no-print"))
     *parents, field = path.split(".")

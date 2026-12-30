@@ -2,8 +2,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from pydantic import Field
-
 from rulepack.core.models.lint import EngineError, InspectionOutcome
 from rulepack.core.shared import StrictModel
 
@@ -11,11 +9,9 @@ from .process import describe_exit, locate_tool, run_tool
 
 
 class InspectLine(StrictModel):
-    """One `sg: <granularity>|<entity>|<identifier>: key=value,...` trace line."""
-
-    granularity: str = Field(description="`entity` or `summary`.")
-    entity: str = Field(description="`rule`, `file` or `project`.")
-    identifier: str = Field(description="Rule ID or file path; empty in summaries.")
+    granularity: str
+    entity: str
+    identifier: str
     fields: dict[str, str]
 
 
@@ -73,11 +69,6 @@ def parse_inspection(completed: subprocess.CompletedProcess[str]) -> InspectionO
 def parse_file_inspection(
     completed: subprocess.CompletedProcess[str],
 ) -> set[Path] | None:
-    """Parse `ast-grep scan --inspect entity` stderr into the files a rule applies to.
-
-    None when the trace cannot say. A scan with findings exits nonzero, so success
-    is the file summary line.
-    """
     try:
         files = parse_summarized_entities(completed.stderr, entity="file")
         if files is None:
@@ -97,11 +88,6 @@ def parse_file_inspection(
 def run_inspection(
     *, root: Path, sgconfig: Path, enable_all: bool
 ) -> InspectionOutcome:
-    """The severity of each rule ast-grep loads from `sgconfig`, by ID.
-
-    ast-grep leaves out rule files its ignore files skip. With `enable_all`,
-    rules set to off are listed too, each as a warning.
-    """
     executable = locate_tool("ast-grep")
     with tempfile.TemporaryDirectory(prefix="rulepack-inspect-") as empty:
         completed = run_tool(

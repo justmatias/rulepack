@@ -7,12 +7,8 @@ from rulepack.core.shared import BoundaryModel
 
 class ToolInput(BoundaryModel):
     file_path: Path | None = Field(default=None)
-    path: Path | None = Field(
-        default=None, description="The edited file, read when `file_path` is unset."
-    )
-    command: str | None = Field(
-        default=None, description="The patch text when the tool is `apply_patch`."
-    )
+    path: Path | None = Field(default=None)
+    command: str | None = Field(default=None)
 
     def parse_patch_paths(self) -> list[str]:
         paths: list[str] = []
@@ -39,29 +35,22 @@ class ToolInput(BoundaryModel):
 
 
 class HookPayload(BoundaryModel):
-    """The fields rulepack reads from an agent's hook payload; others are ignored."""
-
     model_config = ConfigDict(coerce_numbers_to_str=True)
 
     hook_event_name: str | None = Field(default=None)
     cwd: Path | None = None
     workspace_roots: list[Path] = Field(
         default_factory=list,
-        description="Open folders; without `cwd`, the one holding `file_path` is used.",
     )
     file_path: Path | None = Field(
         default=None,
-        description="Edited file, used when `tool_input` names none or `cwd` is unset.",
     )
     tool_name: str | None = None
     tool_input: ToolInput = Field(default_factory=ToolInput)
     session_id: str = Field(default="")
-    conversation_id: str = Field(
-        default="", description="Cursor's session key, used when `session_id` is empty."
-    )
+    conversation_id: str = Field(default="")
     stop_hook_active: bool = Field(
         default=False,
-        description="True when a stop hook already continued the agent in this turn.",
     )
     loop_count: int = Field(
         default=0,

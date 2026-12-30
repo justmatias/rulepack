@@ -44,7 +44,6 @@ class FileHookSettingsReader(HookSettingsReader):
 
     @staticmethod
     def _read_hook_file(*, harness: HarnessSetup, path: Path) -> RawHookFileRead:
-        """One hook file, empty when missing, or the reason it cannot be read."""
         try:
             content = b""
             with contextlib.suppress(FileNotFoundError):

@@ -64,9 +64,7 @@ class RuleTestConfig(SgconfigModel):
 
 
 class CustomLanguage(SgconfigModel):
-    library_path: Path | dict[str, Path] = Field(
-        description="The tree-sitter parser library path or paths by target triple."
-    )
+    library_path: Path | dict[str, Path] = Field()
 
     def resolve_library_path(self, base: Path) -> Self:
         library_path = self.library_path
@@ -79,8 +77,6 @@ class CustomLanguage(SgconfigModel):
 
 
 class Sgconfig(SgconfigModel):
-    """The ast-grep config keys rulepack reads; other keys pass through unchanged."""
-
     rule_directories: list[Path] = Field(
         default_factory=list,
         alias="ruleDirs",
@@ -188,9 +184,7 @@ class Sgconfig(SgconfigModel):
 
 
 class ChecksRoot(StrictModel):
-    sgconfig_path: Path | None = Field(
-        description="The file the sgconfig was read from, if any."
-    )
+    sgconfig_path: Path | None = Field()
     sgconfig: Sgconfig
 
     @contextlib.contextmanager

@@ -20,14 +20,10 @@ class Finding(StrictModel):
     end_column: int = Field(
         ge=1, description="One-based exclusive end column, in code points."
     )
-    note: str | None = Field(
-        default=None, description="The rule author's note, flattened and capped."
-    )
+    note: str | None = Field(default=None)
 
 
 class EngineError(StrictModel):
-    """ast-grep could not finish the scan, so its findings are not the full set."""
-
     messages: list[str]
 
 
@@ -38,7 +34,6 @@ class JsonScanFindings(StrictModel):
     findings: list[Finding]
     files: set[Path] | None = Field(
         default=None,
-        description="Files at least one rule applies to; None when ast-grep cannot say.",
     )
 
 
@@ -46,12 +41,11 @@ type JsonScanResult = JsonScanFindings | EngineError
 
 
 class TextScanResult(StrictModel):
-    ok: bool = Field(description="Whether the scan exited cleanly with no stdout.")
+    ok: bool
     stdout: str
     stderr: str
     files: set[Path] | None = Field(
         default=None,
-        description="Files at least one rule applies to; None when ast-grep cannot say.",
     )
 
 
@@ -63,7 +57,7 @@ class FullRootTarget(StrictModel):
 
 
 class FileListTarget(StrictModel):
-    files: list[str] = Field(min_length=1, description="Paths to scan from the root.")
+    files: list[str] = Field(min_length=1)
 
 
 type ScanTarget = FullRootTarget | FileListTarget
@@ -104,7 +98,6 @@ def judge_findings(findings: list[Finding]) -> StepPassed | StepFailedFindings:
 
 
 def list_findings(step: StepResult) -> list[Finding]:
-    """The step's findings; only a step that failed on findings has any."""
     match step:
         case StepFailedFindings(findings=findings):
             return findings
@@ -128,18 +121,13 @@ class ExplicitFiles(StrictModel):
 
 class ChangedSelection(StrictModel):
     files: list[Path] = Field(min_length=1)
-    diff_base: str | None = Field(
-        description=(
-            "The commit the files were compared with; None before the first commit."
-        )
-    )
+    diff_base: str | None = Field()
 
 
 type ScanSelection = FullScan | EmptySelection | ExplicitFiles | ChangedSelection
 
 
 def list_selected_files(selection: ScanSelection) -> list[Path]:
-    """The files the selection names; a full scan names none."""
     match selection:
         case ExplicitFiles(files=files) | ChangedSelection(files=files):
             return files
@@ -163,7 +151,6 @@ class BaseLintRun(StrictModel):
     config: ResolvedConfig
     selection: ScanSelection = Field(
         default_factory=FullScan,
-        description="The files to scan; by default, all of them.",
     )
 
 
@@ -174,9 +161,6 @@ class TextLintRun(BaseLintRun):
 class FindingsLintRun(BaseLintRun):
     changed_lines_base: str | None = Field(
         default=None,
-        description=(
-            "Keep only findings on lines changed since this commit; None keeps all."
-        ),
     )
 
 
@@ -185,15 +169,11 @@ type LintRun = TextLintRun | FindingsLintRun
 
 class BaseLintResult(StrictModel):
     step: StepResult
-    selection: ScanSelection = Field(
-        description="The files a rule applied to, or the full-scan marker."
-    )
+    selection: ScanSelection = Field()
 
 
 class TextLintResult(BaseLintResult):
-    report: TextScanResult | None = Field(
-        default=None, description="ast-grep's own report, when there is one to print."
-    )
+    report: TextScanResult | None = Field(default=None)
 
 
 class FindingsLintResult(BaseLintResult):
@@ -206,11 +186,9 @@ type LintScanResult = TextLintResult | FindingsLintResult
 class ChangedLines(StrictModel):
     untracked: set[str] = Field(
         default_factory=set,
-        description="Normalized relative paths of untracked files (all lines changed).",
     )
     ranges: dict[str, list[tuple[int, int]]] = Field(
         default_factory=dict,
-        description="Normalized relative path to inclusive (start, end) changed line ranges.",
     )
 
     def touches(self, finding: Finding, *, root: Path) -> bool:

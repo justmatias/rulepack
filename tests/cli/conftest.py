@@ -242,5 +242,4 @@ def repository_with_shared_id(shared_id_repository: Path) -> Path:
 
 @pytest.fixture
 def _set_instant_ast_grep_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A limit no ast-grep process can finish within."""
     monkeypatch.setenv("RULEPACK_AST_GREP_TIMEOUT", "0.000001")

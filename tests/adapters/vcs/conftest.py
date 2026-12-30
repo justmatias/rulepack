@@ -203,7 +203,6 @@ def _fail_git_naming_the_url(
 def _rewrite_credential_url_to_source(
     credential_url: str, rewrite_url_to_source: Callable[[str], None]
 ) -> None:
-    """Resolve the credential URL to the local source, so nothing connects."""
     rewrite_url_to_source(credential_url)
 
 

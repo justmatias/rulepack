@@ -24,12 +24,9 @@ from rulepack.core.shared import format_relative_posix
 
 
 class ParsedEntry(HookHandler):
-    matcher: str | None = Field(
-        default=None, description="Tool matcher, None to match every tool."
-    )
+    matcher: str | None = Field(default=None)
     hooks: list[HookHandler] | None = Field(
         default=None,
-        description="Nested handlers; None when the entry is itself a handler.",
     )
 
     def to_hook_entry(self) -> HookEntry:
@@ -117,7 +114,6 @@ def select_tables(
 def list_registrations(
     *, harness: HarnessSetup, document: dict[str, object]
 ) -> list[HookRegistration]:
-    """The rulepack hooks in a parsed hook file; raises ValueError on a bad shape."""
     return [
         HookRegistration(
             harness_event=event,

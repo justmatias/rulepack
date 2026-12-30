@@ -23,7 +23,6 @@ SEVERITY_RANK: dict[Severity, int] = {
 
 
 def rank_finding_severity(finding: Finding) -> int:
-    """The finding's policy rank; the highest severity ranks first."""
     return SEVERITY_RANK[finding.severity]
 
 

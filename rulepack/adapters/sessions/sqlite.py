@@ -21,8 +21,6 @@ from rulepack.core.ports import SessionStateStore, SessionStateTransaction
 
 @dataclass(frozen=True, slots=True)
 class SqliteSessionStateTransaction(SessionStateTransaction):
-    """One JSON file per project and session in `directory`."""
-
     STATE_FILE_PREFIX: ClassVar = "rulepack-hook-state-"
     MAX_STATE_FILES: ClassVar = 128
 
@@ -56,8 +54,6 @@ class SqliteSessionStateTransaction(SessionStateTransaction):
 
 
 class SqliteSessionStateStore(SessionStateStore):
-    """State files guarded by SQLite's cross-process writer lock."""
-
     LOCK_NAME = "rulepack-hook.lock"
 
     @staticmethod

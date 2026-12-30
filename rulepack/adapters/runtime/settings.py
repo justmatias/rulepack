@@ -17,13 +17,11 @@ class RuntimeSettings(BoundaryModel):
         default=60.0,
         gt=0,
         allow_inf_nan=False,
-        description="Seconds before a network git command times out.",
     )
     RULEPACK_AST_GREP_TIMEOUT: float = Field(
         default=300.0,
         gt=0,
         allow_inf_nan=False,
-        description="Seconds before an ast-grep command times out.",
     )
 
     @model_validator(mode="before")

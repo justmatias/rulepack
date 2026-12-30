@@ -41,8 +41,6 @@ REPOSITORY_VARIABLES = frozenset({
 
 
 class GitSourceAdapter(SourceVcs):
-    """Git sources, read from bare clones that each instance refreshes once."""
-
     def __init__(self) -> None:
         self._clones: dict[str, Path] = {}
 
@@ -134,7 +132,6 @@ class GitSourceAdapter(SourceVcs):
 
     @classmethod
     def _fetch_clone(cls, url: str) -> Path:
-        """A blob-less bare clone of the source with every branch and tag, up to date."""
         settings = load_settings()
         clone = cls._locate_cache_directory(url) / "clone.git"
         if not clone.is_dir():

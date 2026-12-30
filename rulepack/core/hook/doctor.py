@@ -108,7 +108,6 @@ def format_duplicate_places(places: list[tuple[str, str]]) -> str:
 def find_coverage_problems(
     *, harness: HarnessSetup, hook_files: list[HookFileRead], project: Path, home: Path
 ) -> Iterator[str]:
-    """Rulepack events the harness's files register twice, or leave out."""
     labelled: dict[HookEvent, list[tuple[str, str]]] = {}
     for event, places in collect_places(
         harness=harness, hook_files=hook_files, project=project, home=home

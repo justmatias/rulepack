@@ -40,7 +40,6 @@ class Version(StrictModel):
 
     @classmethod
     def find_newest_tag(cls, *, ref: str, tags: set[str]) -> str | None:
-        """The newest stable tag for `ref`, or `None` when `ref` is not a version."""
         current = cls.parse(ref)
         if current is None:
             return None
@@ -157,7 +156,6 @@ class SourceLocker:
     def _validate_lock(
         self, *, config: ResolvedConfig, lock: Lock, entries: Iterable[LockEntry]
     ) -> None:
-        """Fetch `entries` into the cache and validate selected packs against `lock`."""
         for entry in entries:
             self.ports.sources.fetch_commit(entry.git, entry.commit)
         load_pack_checks(config=config, ports=self.ports, lock=lock)

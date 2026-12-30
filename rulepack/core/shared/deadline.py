@@ -20,7 +20,6 @@ _ACTIVE_DEADLINE: ContextVar[Deadline | None] = ContextVar("deadline", default=N
 def apply_deadline(
     deadline: float, *, clock: MonotonicClock
 ) -> Generator[None, None, None]:
-    """Cap every subprocess started inside the block at a monotonic `deadline`."""
     token = _ACTIVE_DEADLINE.set(Deadline(at=deadline, clock=clock))
     try:
         yield

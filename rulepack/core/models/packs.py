@@ -17,9 +17,7 @@ class ManifestPack(StrictModel):
 
 class Manifest(StrictModel):
     packs: dict[PackName, ManifestPack] = Field(default_factory=dict)
-    private: list[str] = Field(
-        default_factory=list, description="IDs of checks that no pack ships on purpose."
-    )
+    private: list[str] = Field(default_factory=list)
 
     @field_validator("packs")
     @classmethod
@@ -35,9 +33,7 @@ class Manifest(StrictModel):
 
 
 class BuiltPacks(StrictModel):
-    checks: list[PackCheck] = Field(
-        description="The checks of the packs that built, in reference then pack order."
-    )
+    checks: list[PackCheck] = Field()
     errors: list[str]
 
     def require_valid(self) -> list[PackCheck]:
@@ -111,9 +107,7 @@ class SourceCatalog(StrictModel):
 
 
 class LockEntry(GitSource):
-    commit: CommitHash = Field(
-        description="Full ID of the commit the ref is pinned to.",
-    )
+    commit: CommitHash = Field()
 
     @property
     def pinned_commit(self) -> str:
@@ -146,13 +140,9 @@ class SourceRefs(StrictModel):
 
 class SourceUpgrade(StrictModel):
     name: str
-    previous: LockEntry | GitSource = Field(
-        description="Old lock entry, or the config's source if unlocked."
-    )
+    previous: LockEntry | GitSource = Field()
     current: LockEntry
-    previous_config_ref: str | None = Field(
-        default=None, description="Old configured ref, if the config changed."
-    )
+    previous_config_ref: str | None = Field(default=None)
 
 
 class GitSourceDescription(StrictModel):

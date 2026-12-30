@@ -71,17 +71,13 @@ def reconcile_session_state(
 
 class Occurrence(StrictModel):
     finding: Finding
-    key: str = Field(description="Source-content key with line number.")
+    key: str
     reported: bool
 
 
 class ReconciledFindings(StrictModel):
-    unscanned_files: ReportedCounts = Field(
-        description="Reported finding counts for files outside this scan.",
-    )
-    occurrences: dict[str, list[Occurrence]] = Field(
-        description="Ordered occurrences per scanned file path.",
-    )
+    unscanned_files: ReportedCounts = Field()
+    occurrences: dict[str, list[Occurrence]] = Field()
 
     @property
     def new_findings(self) -> list[Finding]:
@@ -162,7 +158,6 @@ class FindingsReporter:
     formatter: FindingsFormatter
 
     def report(self, scans: list[ProjectScan], *, projects: ProjectStore) -> list[str]:
-        """The report's lines; history is saved for delivered findings only."""
         if not any(isinstance(item, TrackedScan) for item in scans):
             return self.formatter.format([self._filter(item) for item in scans]).lines
         timeout = max(0.0, self.deadline - self.clock())

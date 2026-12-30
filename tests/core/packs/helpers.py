@@ -16,17 +16,13 @@ COMMITS = {
 
 
 class UnbuildablePack(BaseModel):
-    manifest: str = Field(
-        description="A packs.toml whose pack python-core the source cannot build."
-    )
-    error: str = Field(description="The error every command gives for that pack.")
+    manifest: str = Field()
+    error: str
 
 
 class UpgradeCase(BaseModel):
-    configured_ref: str = Field(description="The ref in the config before.")
-    locked_ref: str | None = Field(
-        description="The ref the lock pins; None if unlocked."
-    )
-    tags: set[str] = Field(description="The source's tags; `main` is its branch.")
-    new_ref: str = Field(description="The ref in the config and lock after.")
-    new_commit: str = Field(description="The commit the lock pins after.")
+    configured_ref: str
+    locked_ref: str | None = Field()
+    tags: set[str]
+    new_ref: str
+    new_commit: str

@@ -13,39 +13,23 @@ class RuleDocument(StrictModel):
 
 
 class RuleTestDocument(BoundaryModel):
-    """The keys of a rule test document that rulepack reads."""
-
     id: str
-    valid: list[str] | None = Field(
-        default=None, description="Code the rule must not match."
-    )
-    invalid: list[str] | None = Field(
-        default=None, description="Code the rule must match."
-    )
+    valid: list[str] | None = Field(default=None)
+    invalid: list[str] | None = Field(default=None)
 
 
 class PackCheck(StrictModel):
     pack: str
     document: RuleDocument
-    commit: CommitHash | None = Field(
-        description="The pinned commit, or None for a path source."
-    )
+    commit: CommitHash | None = Field()
 
 
 class RuleSelection(StrictModel):
     project_checks: list[tuple[Path, RuleDocument]]
-    local_ids: set[str] = Field(
-        description="The IDs of project checks that ast-grep loads, which take "
-        "precedence over pack and personal rules."
-    )
+    local_ids: set[str] = Field()
     checks: dict[str, PackCheck]
-    exclusions: dict[str, str] = Field(
-        description="Why each pack check that does not run is left out, by ID."
-    )
-    user_checks: list[list[RuleDocument]] = Field(
-        description="The personal rules that run, by file. A rule whose ID a "
-        "loaded project check or a selected pack check uses is left out."
-    )
+    exclusions: dict[str, str] = Field()
+    user_checks: list[list[RuleDocument]] = Field()
     overrides: PackOverrides
 
     @property
@@ -90,23 +74,17 @@ class RuleSelection(StrictModel):
 
 class RuleIdentity(StrictModel):
     id: str
-    origin: str = Field(
-        description="Rule file of a project check, else `<source>/<pack>`."
-    )
-    commit: CommitHash | None = Field(
-        default=None, description="The pack's pinned commit; None without one."
-    )
+    origin: str = Field()
+    commit: CommitHash | None = Field(default=None)
 
 
 class ActiveRule(RuleIdentity):
     severity: str
-    reason: None = Field(default=None, description="Always None for an active rule.")
+    reason: None = Field(default=None)
 
 
 class InactiveRule(RuleIdentity):
-    severity: None = Field(
-        default=None, description="Always None for an inactive rule."
-    )
+    severity: None = Field(default=None)
     reason: str
 
 

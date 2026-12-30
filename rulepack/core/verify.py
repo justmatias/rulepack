@@ -23,7 +23,6 @@ def run_local_rule_tests(
 def find_missing_examples(
     *, cases: Iterable[RuleTestDocument], exported: set[str]
 ) -> list[str]:
-    """Each exported check and side that no document in the rule tests covers."""
     covered: dict[str, set[str]] = {check: set() for check in exported}
     for case in cases:
         if case.id in covered:
@@ -41,7 +40,6 @@ def find_missing_examples(
 def check_source_packs(
     *, root: Path, catalogs: SourceCatalogStore, engine: RuleEngine
 ) -> StepPassed | StepFailedError:
-    """Load the repo's own packs.toml the way a consumer would, and report problems."""
     manifest = catalogs.read_manifest(root)
     source = engine.discover_source_checks(root=root)
     catalog = SourceCatalog(root=root, manifest=manifest, discovered=source.checks)

@@ -20,8 +20,6 @@ from .process import describe_exit, locate_tool, run_tool
 
 
 class AstGrepScan(StrictModel):
-    """One ast-grep scan invocation, batched when the file list exceeds OS limits."""
-
     root: Path
     sgconfig: Path
     target: ScanTarget
@@ -81,7 +79,6 @@ class AstGrepScan(StrictModel):
                 assert_never(unreachable)
 
     def run_text(self) -> TextScanResult:
-        """ast-grep's own report, with the applicable files of a targeted scan."""
         inspect = isinstance(self.target, FileListTarget)
         batches = self._run(output="text", inspect=inspect)
         completed = self._merge_batches(batches)

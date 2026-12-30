@@ -27,9 +27,7 @@ StepJsonOutput = Annotated[
 
 class StepReport(StrictModel):
     ok: bool
-    skipped: str | None = Field(
-        default=None, description="Why the step did not run; None when it ran."
-    )
+    skipped: str | None = Field(default=None)
     findings: list[str | Finding] = Field(
         default_factory=list,
     )
@@ -65,7 +63,6 @@ def log_step_messages(result: StepResult) -> None:
 def report_results(
     *, command: str, results: dict[str, StepResult], json_output: bool
 ) -> bool:
-    """Log each step's outcome; True when every step passed or was skipped."""
     succeeded = True
     for name, result in results.items():
         match result:

@@ -15,7 +15,6 @@ AST_GREP_TEST_FAILURE_EXIT = 4
 
 
 def run_rule_tests(*, sgconfig: Path, root: Path) -> list[str] | EngineError:
-    """Run ast-grep rule tests without snapshot assertions."""
     command = [
         locate_tool("ast-grep"),
         "test",

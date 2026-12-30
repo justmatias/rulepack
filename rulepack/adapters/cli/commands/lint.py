@@ -64,7 +64,6 @@ PersonalRules = Annotated[
 
 
 def format_finding(finding: Finding) -> str:
-    """One line in the shape of ast-grep's `--report-style short`."""
     message = collapse_text(finding.message)
     return (
         f"{finding.file}:{finding.line}:{finding.column}: "

@@ -5,10 +5,8 @@ from pydantic import BaseModel, Field
 
 
 class GeneratedPatch(BaseModel):
-    text: str = Field(description="An apply_patch command.")
-    edited_paths: list[str] = Field(
-        description="The files it adds or updates, after any move, in order."
-    )
+    text: str
+    edited_paths: list[str] = Field()
 
 
 PATHS = st.lists(

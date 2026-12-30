@@ -287,7 +287,6 @@ def credential_consumer(
 
 @pytest.fixture
 def unbuildable_pack() -> UnbuildablePack:
-    """One fault is enough here: core tests cover each way a pack fails to build."""
     return UnbuildablePack(
         manifest='[packs.renamed]\nchecks = ["sample-error"]\n',
         error="source 'team' has no pack 'python-core'",
