@@ -2,7 +2,7 @@ import json
 import re
 from pathlib import Path
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import Field, TypeAdapter, ValidationError
 
 from rulepack.core.models.hook import (
     BlockedPlan,
@@ -17,7 +17,7 @@ from rulepack.core.models.hook import (
     UnreadableHookFile,
 )
 from rulepack.core.ports import HookSetupPorts
-from rulepack.core.shared import describe_validation_error
+from rulepack.core.shared import StrictModel, describe_validation_error
 
 from .hook_files import (
     HOOK_FILE,
@@ -46,21 +46,32 @@ def render_settings(*, document: dict[str, object], like: str) -> str:
     return text.replace("\n", "\r\n") if "\r\n" in like else text
 
 
+class ScopeReading(StrictModel):
+    project: Path = Field(description="Project root the hook files belong to.")
+    chosen: list[HookFileRead] = Field(description="Hook files of the chosen scope.")
+    other: list[HookFileRead] = Field(description="Hook files of the other scope.")
+    errors: list[str] = Field(description="Why chosen files could not be read.")
+
+
 def read_scopes(
     *,
     harness: HarnessSetup,
     user_scope: bool,
-    project: Path,
+    directory: Path,
     home: Path,
     ports: HookSetupPorts,
-) -> tuple[list[HookFileRead], list[HookFileRead]]:
-    """The hook files of the chosen scope, then those of the other scope."""
-    chosen, other = ports.hook_files.read_raw_scopes(
+) -> ScopeReading:
+    """Read the project's and the user's hook files."""
+    project = ports.projects.locate(directory).git_root or directory
+    raw_chosen, raw_other = ports.hook_files.read_raw_scopes(
         harness=harness, user_scope=user_scope, project=project, home=home
     )
-    return (
-        [parse_hook_file(raw) for raw in chosen],
-        [parse_hook_file(raw) for raw in other],
+    chosen = [parse_hook_file(raw) for raw in raw_chosen]
+    return ScopeReading(
+        project=project,
+        chosen=chosen,
+        other=[parse_hook_file(raw) for raw in raw_other],
+        errors=describe_errors(hook_files=chosen, project=project, home=home),
     )
 
 
@@ -140,15 +151,14 @@ def plan_install(
     ports: HookSetupPorts,
 ) -> SettingsPlan | BlockedPlan:
     """What installing would change in the project's or the user's settings."""
-    project = ports.projects.locate(directory).git_root or directory
-    chosen, other = read_scopes(
+    scopes = read_scopes(
         harness=harness,
         user_scope=user_scope,
-        project=project,
+        directory=directory,
         home=home,
         ports=ports,
     )
-    errors = describe_errors(hook_files=chosen, project=project, home=home)
+    project, chosen = scopes.project, scopes.chosen
     places = collect_places(
         harness=harness, hook_files=chosen, project=project, home=home
     )
@@ -162,7 +172,7 @@ def plan_install(
         if found
     ]
     warnings = describe_duplicates(
-        harness=harness, hook_files=other, project=project, home=home
+        harness=harness, hook_files=scopes.other, project=project, home=home
     )
     manual_entry = (
         render_settings(
@@ -171,12 +181,12 @@ def plan_install(
         if missing
         else ""
     )
-    if errors:
+    if scopes.errors:
         return BlockedPlan(
             locations=[location],
             notes=present,
             warnings=warnings,
-            error="\n".join(errors),
+            error="\n".join(scopes.errors),
             manual_entry=manual_entry,
         )
     return SettingsPlan(
@@ -336,28 +346,27 @@ def plan_uninstall(
     ports: HookSetupPorts,
 ) -> SettingsPlan | BlockedPlan:
     """What uninstalling would change in the project's or the user's settings."""
-    project = ports.projects.locate(directory).git_root or directory
-    chosen, other = read_scopes(
+    scopes = read_scopes(
         harness=harness,
         user_scope=user_scope,
-        project=project,
+        directory=directory,
         home=home,
         ports=ports,
     )
-    errors = describe_errors(hook_files=chosen, project=project, home=home)
+    project, chosen = scopes.project, scopes.chosen
     locations = [
         format_hook_location(path=hook_file.path, project=project, home=home)
         for hook_file in chosen
     ]
     warnings = describe_remaining(
-        harness=harness, hook_files=other, project=project, home=home
+        harness=harness, hook_files=scopes.other, project=project, home=home
     )
-    if errors:
+    if scopes.errors:
         return BlockedPlan(
             locations=locations,
             notes=[],
             warnings=warnings,
-            error="\n".join(errors),
+            error="\n".join(scopes.errors),
         )
     readable = [hook_file for hook_file in chosen if isinstance(hook_file, HookFile)]
     return SettingsPlan(
