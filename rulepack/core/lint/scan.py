@@ -53,6 +53,15 @@ def finish_without_scan(run: LintRun, *, step: StepResult) -> LintScanResult:
             assert_never(unreachable)
 
 
+def to_scan_path(path: Path, *, root: Path) -> Path:
+    """`path` as ast-grep gets it, and as its file inspection reports it."""
+    try:
+        return path.relative_to(root, walk_up=True)
+    except ValueError:
+        # A file on a different Windows drive has no relative path.
+        return path
+
+
 def narrow_selection(run: LintRun, applicable: set[Path] | None) -> ScanSelection:
     """The selected files that a rule applies to, or the selection as it is."""
     selection = run.selection
@@ -63,7 +72,7 @@ def narrow_selection(run: LintRun, applicable: set[Path] | None) -> ScanSelectio
             kept = [
                 path
                 for path in files
-                if path.relative_to(run.config.root, walk_up=True) in applicable
+                if to_scan_path(path, root=run.config.root) in applicable
             ]
             if not kept:
                 return EmptySelection()
@@ -138,9 +147,7 @@ def build_scan_target(
             return FullRootTarget(excludes=("/.git", *config.values.scan.exclude))
         case ExplicitFiles(files=files) | ChangedSelection(files=files):
             return FileListTarget(
-                files=[
-                    str(path.relative_to(config.root, walk_up=True)) for path in files
-                ]
+                files=[str(to_scan_path(path, root=config.root)) for path in files]
             )
         case _ as unreachable:
             assert_never(unreachable)
