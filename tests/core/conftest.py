@@ -1,22 +1,107 @@
+import subprocess
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
 import pytest
 
-from rulepack.core.models.lint import StepFailedError, StepPassed
+from rulepack.adapters.engine.fake import (
+    FakeLoadedChecks,
+    FakeLoadedSourceChecks,
+    FakePreparedScanner,
+    FakeRuleEngine,
+)
+from rulepack.adapters.runtime import measure_phase
+from rulepack.core.models.lint import (
+    JsonScanFindings,
+    StepFailedError,
+    StepPassed,
+    TextScanResult,
+)
 from rulepack.core.models.packs import (
     Manifest,
     ManifestPack,
     SourceCatalog,
     SourceChecks,
 )
-from rulepack.core.ports import RuleEngine, SourceCatalogStore
+from rulepack.core.models.rules import PackCheck
+from rulepack.core.ports import (
+    LintDeps,
+    PackDeps,
+    RuleEngine,
+    SourceCatalogStore,
+    WorkspaceVcs,
+)
 from rulepack.core.verify import check_source_packs
 from tests.helpers.integration import write_source
 from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST, build_rule_document
 
 from .helpers import mark_unlisted_check_private
+
+
+@pytest.fixture
+def lint_deps(
+    *, pack_deps: PackDeps, workspace_vcs: WorkspaceVcs, rule_engine: RuleEngine
+) -> LintDeps:
+    return LintDeps(
+        packs=pack_deps,
+        vcs=workspace_vcs,
+        engine=rule_engine,
+        observe_phase=measure_phase,
+    )
+
+
+@pytest.fixture
+def fake_scanner() -> FakePreparedScanner:
+    return FakePreparedScanner(
+        text=TextScanResult(ok=True, stdout="", stderr=""),
+        json=JsonScanFindings(findings=[]),
+        severities={},
+    )
+
+
+@pytest.fixture
+def fake_project(fake_scanner: FakePreparedScanner) -> FakeLoadedChecks:
+    return FakeLoadedChecks(documents=(), scanner=fake_scanner)
+
+
+@pytest.fixture
+def fake_source() -> FakeLoadedSourceChecks:
+    return FakeLoadedSourceChecks(
+        discovered=SourceChecks(checks={}, test_directories=()),
+        rule_tests=[],
+    )
+
+
+@pytest.fixture
+def fake_engine(
+    fake_project: FakeLoadedChecks, fake_source: FakeLoadedSourceChecks
+) -> FakeRuleEngine:
+    return FakeRuleEngine(project=fake_project, source=fake_source)
+
+
+@pytest.fixture
+def _stub_silent_rule_test_crash(monkeypatch: pytest.MonkeyPatch) -> None:
+    completed = subprocess.CompletedProcess(["ast-grep"], 3221225781, "", "")
+    monkeypatch.setattr(
+        "rulepack.adapters.engine.ast_grep.rule_tests.run_tool", lambda **_: completed
+    )
+
+
+@pytest.fixture
+def pack_checks() -> Callable[..., dict[str, PackCheck]]:
+
+    def build(*check_ids: str) -> dict[str, PackCheck]:
+        return {
+            check_id: PackCheck(
+                pack="team/core",
+                document=build_rule_document(check_id),
+                commit=None,
+            )
+            for check_id in check_ids
+        }
+
+    return build
 
 
 @pytest.fixture

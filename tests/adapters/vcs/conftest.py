@@ -4,6 +4,7 @@ import subprocess
 import sys
 import threading
 from collections.abc import Callable, Generator
+from os import devnull
 from pathlib import Path
 from typing import IO, Any
 from unittest.mock import Mock
@@ -13,9 +14,50 @@ import pytest
 from rulepack.adapters.runtime import load_settings
 from rulepack.core.models.lint import ChangedSelection, EmptySelection
 from rulepack.core.ports import WorkspaceVcs
-from tests.helpers.integration import run_git
+from tests.helpers.integration import init_git_repository, read_head_commit, run_git
+from tests.helpers.pure import find_git_maintenance_locks_to_ignore
 
 from .helpers import StalledGitScripts
+
+
+@pytest.fixture
+def escaping_symlink_commit(
+    *,
+    source_url: str,  # pylint: disable=unused-argument  # the source is published first
+    source_work: Path,
+) -> str:
+    target = source_work / "link-target"
+    target.write_bytes(b"../outside")
+    blob = run_git(source_work, "hash-object", "-w", target.name).strip()
+    target.unlink()
+    # Written to the index directly, so no OS symlink privilege is needed.
+    entry = f"120000,{blob},escape"
+    run_git(source_work, "update-index", "--add", "--cacheinfo", entry)
+    run_git(source_work, "commit", "--quiet", "-m", "add an escaping symlink")
+    run_git(source_work, "push", "--quiet", "origin", "main")
+    return read_head_commit(source_work)
+
+
+@pytest.fixture(scope="session")
+def feature_repository_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    repository = tmp_path_factory.mktemp("feature-template") / "repository"
+    repository.mkdir()
+    for name in ("a.py", "b.py", "notes.txt"):
+        (repository / name).write_text("x = 1\n", encoding="utf-8")
+    with pytest.MonkeyPatch.context() as environment:
+        environment.setenv("GIT_CONFIG_GLOBAL", devnull)
+        init_git_repository(repository)
+        run_git(repository, "checkout", "--quiet", "-b", "feature")
+        return repository
+
+
+@pytest.fixture
+def feature_repository(tmp_path: Path, feature_repository_template: Path) -> Path:
+    return shutil.copytree(
+        feature_repository_template,
+        tmp_path / "feature",
+        ignore=find_git_maintenance_locks_to_ignore,
+    )
 
 
 @pytest.fixture

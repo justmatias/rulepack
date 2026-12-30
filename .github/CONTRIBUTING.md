@@ -41,13 +41,15 @@ Coding agents should also read [AGENTS.md](../AGENTS.md) for the rules a check c
 
 4. Open the pull request and fill in the template.
 
-The test suite is organized in four tiers: domain tests against `rulepack/core/`
-(using fake adapters where ports replace tools) in `tests/core/`, adapter
-integration tests in `tests/adapters/`, lean CLI boundary tests in `tests/cli/`,
-and installed-wheel smoke tests in `tests/wheel/`.
-`mise run test` runs the first three tiers with coverage; `mise run test:fast`
+The test suite is organized in three tiers: domain tests against `rulepack/core/`
+(using fake adapters where ports replace tools) in `tests/core/`, adapter tests
+in `tests/adapters/` (with co-located Hypothesis property tests marked
+`@pytest.mark.property`), and end-to-end CLI tests in `tests/e2e/` (including
+installed-wheel smoke tests in `tests/e2e/wheel/`).
+`mise run test` runs the checkout tests with coverage; `mise run test:fast`
 runs them in parallel (up to 8 workers) without coverage while iterating locally. Run
-`uv run pytest -m slow` to run `tests/wheel/`, which builds the wheel and tests
+`uv run pytest -m property` to run only the property-based tests, and
+`uv run pytest -m slow` to run `tests/e2e/wheel/`, which builds the wheel and tests
 the installed CLI in a clean consumer project. CI runs this check on Ubuntu with
 Python 3.12 and on Windows, on pull requests and pushes to `main`. The
 `versioning` job waits for it before creating a release tag.
