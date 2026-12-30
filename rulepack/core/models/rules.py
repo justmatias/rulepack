@@ -1,10 +1,10 @@
 from pathlib import Path
 from typing import Self
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from rulepack.core.models.config import PackOverrides
-from rulepack.core.shared import CommitHash, StrictModel
+from rulepack.core.shared import BoundaryModel, CommitHash, StrictModel
 
 
 class RuleDocument(StrictModel):
@@ -12,7 +12,7 @@ class RuleDocument(StrictModel):
     body: dict[object, object] = Field(description="The original YAML mapping.")
 
 
-class RuleTestDocument(BaseModel):
+class RuleTestDocument(BoundaryModel):
     """The keys of a rule test document that rulepack reads."""
 
     id: str = Field(description="The tested rule ID.")
