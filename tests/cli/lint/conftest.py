@@ -12,11 +12,6 @@ from .helpers import write_target_files
 
 
 @pytest.fixture
-def _set_ascii_terminal_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PYTHONIOENCODING", "ascii")
-
-
-@pytest.fixture
 def sample_warning_file(sample_repository: Path) -> Path:
     return sample_repository / "invalid" / "sample_warning.py"
 

@@ -1,12 +1,11 @@
 import json
 import shutil
-import sys
 from pathlib import Path
 
 import pytest
 
 from tests.cli.helpers import RunCommand, RunScan
-from tests.helpers.integration import run_command, run_git
+from tests.helpers.integration import run_git
 
 from .helpers import SAMPLE_WARNING_FIELDS
 
@@ -83,14 +82,17 @@ def test_full_scan_passes_when_the_only_matching_rule_is_off(
     assert (exit_code, report["scan"]["findings"]) == (0, [])
 
 
-@pytest.mark.usefixtures("_set_ascii_terminal_encoding")
 def test_full_scan_prints_the_warning_when_terminal_encoding_is_ascii(
+    *,
     lint_sandbox: Path,
     sample_warning_file: Path,
+    run_rulepack: RunCommand,
 ) -> None:
     shutil.copy(sample_warning_file, lint_sandbox / "valid" / "greeting.py")
 
-    completed = run_command([sys.executable, "-m", "rulepack", "lint"], lint_sandbox)
+    completed = run_rulepack(
+        "lint", working_directory=lint_sandbox, stdout_encoding="ascii"
+    )
 
     assert completed.returncode == 1, completed.stderr
     assert "warning[sample-warning]" in completed.stdout
