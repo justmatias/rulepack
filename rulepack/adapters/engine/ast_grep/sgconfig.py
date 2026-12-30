@@ -149,11 +149,6 @@ class Sgconfig(SgconfigModel):
     def open_temporary(
         self, *, rule_files: Mapping[str, list[str]]
     ) -> Generator[Path, None, None]:
-        """Yield a temporary copy of this config, then remove it.
-
-        Each `rule_files` entry is written as a rule folder of that name, holding
-        one file per YAML text.
-        """
         with tempfile.TemporaryDirectory(prefix="rulepack-") as directory:
             root = Path(directory)
             sgconfig = self

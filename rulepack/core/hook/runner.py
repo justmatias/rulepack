@@ -73,9 +73,7 @@ def group_paths_by_project(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class HookRunner:
-    """One hook call's scans.
-
-    `started` is the monotonic start shared by all project scans. `min_severity`
+    """`started` is the monotonic start shared by all project scans. `min_severity`
     is the --min-severity flag; unset uses the event's default.
     """
 
@@ -238,7 +236,6 @@ def run_hook_event(
     started: float,
     ports: HookEventPorts,
 ) -> HookRunOutcome:
-    """Scan for one hook call, keeping finished scans when a later one fails."""
     runner = HookRunner(
         started=started,
         min_severity=min_severity,

@@ -39,10 +39,6 @@ class ExclusionPattern(StrictModel):
 
     @classmethod
     def parse(cls, exclusion: str) -> Self | None:
-        """Translate one gitignore-style exclusion to a wcmatch pattern.
-
-        Returns None when ast-grep can never match the pattern.
-        """
         # Trailing spaces do not count, unless escaped by an odd run of backslashes.
         exclusion = re.sub(r"((?:^|[^\\])(?:\\\\)*) +\Z", r"\1", exclusion)
 
@@ -100,9 +96,7 @@ def select_scan(
     base_ref: str | None = None,
     uncommitted: bool = False,
 ) -> ScanSelection:
-    """The files to scan: `files`, the changed files, or every file.
-
-    `base_ref` and `uncommitted` apply only to changed files; `uncommitted`
+    """`base_ref` and `uncommitted` apply only to changed files; `uncommitted`
     leaves out committed changes.
     """
     if files is not None:

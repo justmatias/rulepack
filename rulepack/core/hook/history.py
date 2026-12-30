@@ -127,7 +127,6 @@ def match_occurrences(
     findings: list[Finding],
     previous: dict[str, int],
 ) -> Iterator[Occurrence]:
-    """Match unchanged locations first, then allow remaining copies to shift."""
     lines = read_lines(path)
     remaining: Counter[str] = Counter()
     for key, count in previous.items():
@@ -144,10 +143,7 @@ def match_occurrences(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FindingsReporter:
-    """Format one run's scans and record what was delivered per session.
-
-    `deadline` is the `clock` reading by which the session lock must be taken.
-    """
+    """`deadline` is the `clock` reading by which the session lock must be taken."""
 
     state_store: SessionStateStore
     clock: MonotonicClock

@@ -30,7 +30,6 @@ def _delete_file_during_stat(
     aged_files: list[Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Another process removes the oldest file as it is first looked at."""
     stat = Path.stat
     vanishing = aged_files[0]
     looked_at: set[Path] = set()

@@ -24,7 +24,7 @@ LOCK_FILE_NAME = "rulepack.lock"
 class ScanSettings(StrictModel):
     exclude: list[str] = Field(
         default_factory=list,
-        description="Globs every scan skips, matched from the config root.",
+        description="Matched from the config root.",
     )
 
 

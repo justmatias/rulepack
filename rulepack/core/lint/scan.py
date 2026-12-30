@@ -100,7 +100,6 @@ def run_findings_step(
     target: ScanTarget,
     vcs: WorkspaceVcs,
 ) -> FindingsLintResult:
-    """Fail on an engine error or on any finding, at every severity."""
     result = scanner.scan_json(root=run.config.root, target=target)
     step: StepResult
     match result:

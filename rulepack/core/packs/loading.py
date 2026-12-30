@@ -13,10 +13,8 @@ def load_pack_checks(
     ports: PackPorts,
     lock: Lock | None = None,
 ) -> dict[str, PackCheck]:
-    """Every check of the selected packs, by ID, validated as one set.
-
-    Takes the pins in `lock`, or in the lock file by default. Fetches a locked commit
-    the cache does not hold, and refuses a pack the source cannot build.
+    """Fetches a locked commit the cache does not hold, and refuses a pack the
+    source cannot build.
     """
     by_source: dict[str, list[PackReference]] = {}
     for reference in dict.fromkeys(config.values.packs):
@@ -48,7 +46,6 @@ def load_pack_checks(
 def collect_pack_checks(
     checks: list[PackCheck], overrides: PackOverrides
 ) -> dict[str, PackCheck]:
-    """Every pack check by id; one id in two packs is an error."""
     by_id: dict[str, PackCheck] = {}
     for check in checks:
         check_id = check.document.id

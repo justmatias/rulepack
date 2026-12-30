@@ -99,10 +99,6 @@ def rank_finding(pair: tuple[str, Finding]) -> tuple[int, str, str, int, int, st
 
 
 def collect_finding_entries(scans: list[ProjectScan]) -> list[FindingEntry]:
-    """One entry per finding, by severity, then path and line.
-
-    Only the first finding of each rule and message carries the message.
-    """
     findings = [
         (entry.project, finding)
         for entry in scans

@@ -16,7 +16,6 @@ def locate_cache_root() -> Path:
 
 
 def write_text_atomically(*, path: Path, text: str) -> None:
-    """Write through a temporary file and a rename; unchanged text is not rewritten."""
     existing_file = path.is_file()
     if existing_file and path.read_bytes() == text.encode("utf-8"):
         return

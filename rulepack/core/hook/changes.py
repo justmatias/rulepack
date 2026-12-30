@@ -35,7 +35,6 @@ ENTRY_DICTS = TypeAdapter(list[dict[str, object]])
 
 
 def render_settings(*, document: dict[str, object], like: str) -> str:
-    """Keep the original JSON byte order mark, indentation and line endings."""
     prefix = "﻿" if like.startswith("﻿") else ""
     like = like.removeprefix(prefix)
     indented = re.search(r"^[ \t]+(?=\S)", like, re.MULTILINE)

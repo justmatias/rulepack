@@ -54,7 +54,6 @@ class SourceCatalog(StrictModel):
     commit: CommitHash | None = Field(default=None)
 
     def expand_references(self, references: list[PackReference]) -> list[PackReference]:
-        """The references, with `<source>/*` standing for every pack in the manifest."""
         return list(
             dict.fromkeys(
                 expanded
@@ -93,7 +92,6 @@ class SourceCatalog(StrictModel):
         return list(checks.values())
 
     def build_packs(self, *, references: list[PackReference]) -> BuiltPacks:
-        """Build each referenced pack, collecting the error of each one that fails."""
         checks: list[PackCheck] = []
         errors: list[str] = []
         for reference in self.expand_references(references):
@@ -119,7 +117,6 @@ class Lock(StrictModel):
     sources: dict[str, LockEntry] = Field(default_factory=dict)
 
     def pin_for(self, name: str, source: GitSource) -> LockEntry:
-        """The pin for `name`, valid only for the source's current git URL and ref."""
         entry = self.sources.get(name)
         if entry is None:
             raise ConfigError(f"source {name!r} is not in the lock; {LOCK_COMMAND}")

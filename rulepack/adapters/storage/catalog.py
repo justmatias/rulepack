@@ -37,9 +37,6 @@ class FilesystemCatalogStore(SourceCatalogStore):
     def load_git_catalog(
         self, *, root: Path, url: str, commit: CommitHash
     ) -> SourceCatalog:
-        """A missing or damaged cache entry is rebuilt, and the cache never fails
-        the caller.
-        """
         path = self._locate_catalog_path(url=url, commit=commit)
         with contextlib.suppress(OSError, ValueError):
             cached = SourceCatalog.model_validate_json(path.read_bytes())
