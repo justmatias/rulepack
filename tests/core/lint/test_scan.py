@@ -37,7 +37,6 @@ from rulepack.core.models.lint import (
 )
 from rulepack.core.ports import LintDeps
 from tests.conftest import FindingFactory
-from tests.helpers.pure import build_rule_document
 
 from .helpers import BuildJsonEngine
 
@@ -60,8 +59,7 @@ def test_lint_reports_a_failed_scan_when_ast_grep_is_missing(
         deps=replace(fake_lint_deps, engine=engine),
     ).step
 
-    assert isinstance(result, StepFailedError)
-    assert "'ast-grep' was not found" in result.messages[0]
+    assert result == StepFailedError(messages=["'ast-grep' was not found"])
 
 
 def test_scan_passes_when_it_found_nothing(
@@ -167,24 +165,16 @@ def test_scan_target_climbs_out_of_the_root_when_a_file_is_outside_it(
     assert target == FileListTarget(files=[str(Path("..", "outside.py"))])
 
 
-# pylint: disable-next=too-many-arguments  # fixtures plus caplog
 def test_scan_says_so_when_the_repo_check_replaces_a_pack_check(
     *,
-    project_root: Path,
     make_team_config: Callable[..., ResolvedConfig],
-    fake_engine: FakeRuleEngine,
-    fake_scanner: FakePreparedScanner,
+    build_local_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
     fake_lint_deps: LintDeps,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     config = make_team_config()
-    local_doc = build_rule_document("sample-error")
-    project = FakeLoadedChecks(
-        documents=((project_root / "lint" / "rules" / "local.yml", local_doc),),
-        local_severities={"sample-error": "error"},
-        scanner=fake_scanner,
-    )
-    deps = replace(fake_lint_deps, engine=replace(fake_engine, project=project))
+    engine, _ = build_local_rule_engine(local_severities={"sample-error": "error"})
+    deps = replace(fake_lint_deps, engine=engine)
 
     with caplog.at_level(logging.INFO):
         result = run_lint_scan(run=TextLintRun(config=config), deps=deps)
@@ -193,7 +183,7 @@ def test_scan_says_so_when_the_repo_check_replaces_a_pack_check(
     assert "the repo's check sample-error replaces the pack check" in caplog.text
 
 
-def test_changed_lines_scan_finds_nothing_when_nothing_changed(
+def test_scan_is_skipped_when_the_selection_is_empty(
     *,
     findings_run: FindingsLintRun,
     fake_lint_deps: LintDeps,
@@ -208,7 +198,6 @@ def test_changed_lines_scan_finds_nothing_when_nothing_changed(
 
     result = run_lint_scan(run=run, deps=fake_lint_deps)
 
-    assert list_findings(result.step) == []
     assert result.step == StepSkipped(reason="no files to scan")
 
 
