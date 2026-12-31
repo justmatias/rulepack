@@ -1,6 +1,8 @@
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from rulepack.adapters.engine.fake import FakeLoadedChecks, FakeRuleEngine
 from rulepack.core.models.config import PackOverrides, ResolvedConfig
 from rulepack.core.models.rules import PackCheck
@@ -73,21 +75,29 @@ def test_open_scanner_applies_a_severity_override_when_pack_overrides_set_one(
     assert call.pack_bodies == [{"id": "sample-error", "severity": "info"}]
 
 
-def test_open_scanner_passes_empty_pack_bodies_when_all_pack_checks_are_disabled(
+@pytest.mark.parametrize(
+    ("overrides", "body"),
+    [
+        pytest.param(PackOverrides(disable=["sample-error"]), {}, id="disabled"),
+        pytest.param(PackOverrides(), {"severity": "off"}, id="severity-off"),
+    ],
+)
+# pylint: disable-next=too-many-arguments  # parametrized cases plus fixtures
+def test_open_scanner_passes_empty_pack_bodies_when_no_pack_check_can_run(
     *,
+    overrides: PackOverrides,
+    body: dict[object, object],
     make_team_config: Callable[..., ResolvedConfig],
     pack_checks: Callable[..., dict[str, PackCheck]],
     build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
     observe_phase: PhaseObserver,
 ) -> None:
-    config = make_team_config(
-        pack_overrides=PackOverrides(disable=["sample-error"]),
-    )
+    config = make_team_config(pack_overrides=overrides)
     engine, project = build_rule_engine()
 
     with open_lint_scanner(
         config=config,
-        checks=pack_checks("sample-error"),
+        checks=pack_checks("sample-error", bodies={"sample-error": body}),
         user_rules=None,
         engine=engine,
         observe_phase=observe_phase,

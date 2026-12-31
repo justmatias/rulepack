@@ -257,3 +257,28 @@ def test_describe_rules_returns_empty_when_the_project_has_no_scanner(
         )
         == []
     )
+
+
+def test_describe_rules_reports_a_pack_rule_inactive_when_its_severity_is_off(
+    *,
+    make_config: Callable[..., ResolvedConfig],
+    pack_checks: Callable[..., dict[str, PackCheck]],
+    build_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
+) -> None:
+    engine, _ = build_rule_engine()
+
+    [rule] = describe_rules(
+        config=make_config(),
+        checks=pack_checks(
+            "sample-error", bodies={"sample-error": {"severity": "off"}}
+        ),
+        engine=engine,
+        observe_phase=observe_phase,
+    )
+
+    assert (rule.origin, rule.severity, rule.reason) == (
+        "team/core",
+        None,
+        "disabled by severity: off",
+    )
