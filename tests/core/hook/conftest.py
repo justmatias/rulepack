@@ -243,6 +243,22 @@ def findings_reporter(
     )
 
 
+@pytest.fixture(params=["config-file", "personal-rules"])
+def _use_project_outside_git(
+    *,
+    request: pytest.FixtureRequest,
+    project_root: Path,
+    fake_home: Path,
+    fake_projects: FakeProjectStore,
+    make_config: Callable[..., ResolvedConfig],
+) -> None:
+    if request.param == "config-file":
+        fake_projects.configs[project_root] = make_config(git_root=None)
+        return
+    fake_projects.configs.clear()
+    fake_projects.user_rules = fake_home / ".config" / "rulepack" / "lint" / "rules"
+
+
 @pytest.fixture
 def violating_target(project_root: Path) -> Path:
     return project_root / "target.py"

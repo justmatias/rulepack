@@ -1,6 +1,7 @@
 import contextlib
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import assert_never
 
@@ -32,7 +33,7 @@ from rulepack.core.models.lint import (
     StepSkipped,
     list_selected_files,
 )
-from rulepack.core.ports import HookEventDeps, LintDeps, ProjectStore
+from rulepack.core.ports import HookEventDeps, ProjectStore
 from rulepack.core.shared import (
     Severity,
     apply_deadline,
@@ -42,40 +43,40 @@ from rulepack.core.shared import (
 
 from .format import POST_EDIT_CHAR_BUDGET, STOP_CHAR_BUDGET, FindingsFormatter
 from .history import FindingsReporter
-from .policy import DEFAULT_MIN_SEVERITY
+from .policy import DEFAULT_MIN_SEVERITY, list_scanning_events
 
 # Below Antigravity and Cursor defaults (~30s); Claude Code and Codex default to 600s.
 HOOK_TIMEOUT = 10.0
 HOOK_ERRORS = (*OPERATIONAL_ERRORS, RuntimeError, ValueError)
 
 
-def resolve_hook_config(start: Path, *, deps: LintDeps) -> ResolvedConfig | None:
-    projects = deps.packs.projects
-    with deps.observe_phase("config"):
-        config = projects.resolve_config(start=start)
-    if config.file or projects.find_user_rules():
-        return config
-    return None
-
-
 def group_paths_by_project(
-    *, directory: Path, paths: list[Path], projects: ProjectStore
+    *,
+    directory: Path,
+    paths: list[Path],
+    projects: ProjectStore,
+    user_rules: Path | None,
 ) -> dict[Path, list[Path]]:
     workspace = projects.locate(directory).git_root or directory
     grouped: dict[Path, list[Path]] = {}
-    user_rules = projects.find_user_rules()
     for path in paths:
         if not path.is_relative_to(workspace):
             continue
         project = projects.locate(path.parent)
         if project.git_root is None:
             project = projects.locate(directory)
-        if project.config_file or user_rules:
+        events = list_scanning_events(
+            config_file=project.config_file,
+            git_root=project.git_root,
+            user_rules=user_rules,
+        )
+        if "post-edit" in events:
             grouped.setdefault(project.root, []).append(path)
     return grouped
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
+# No slots: `cached_property` stores its value in the instance dictionary.
+@dataclass(frozen=True, kw_only=True)
 class HookRunner:
     """`started` is the monotonic start shared by all project scans. `min_severity`
     is the --min-severity flag; unset uses the event's default.
@@ -85,6 +86,10 @@ class HookRunner:
     event: HookEvent
     deps: HookEventDeps
     min_severity: Severity | None = None
+
+    @cached_property
+    def user_rules(self) -> Path | None:
+        return self.deps.lint.packs.projects.find_user_rules()
 
     def scan(self, payload: HookInput) -> Iterator[ProjectScan]:
         match payload:
@@ -101,7 +106,7 @@ class HookRunner:
 
     def report(self, pending: list[ProjectScan]) -> list[str]:
         command = "rulepack lint --json"
-        if self.deps.lint.packs.projects.find_user_rules():
+        if self.user_rules:
             command += " --personal-rules"
         if self.event == "stop":
             command += " --changed"
@@ -150,7 +155,7 @@ class HookRunner:
             result = run_lint_scan(
                 run=run,
                 deps=self.deps.lint,
-                user_rules=self.deps.lint.packs.projects.find_user_rules(),
+                user_rules=self.user_rules,
             )
             scan = result.step
             scanned_files = {
@@ -187,8 +192,14 @@ class HookRunner:
         directory: Path,
         session: str,
     ) -> ProjectScan:
-        config = resolve_hook_config(directory, deps=self.deps.lint)
-        if config is None or (config.git_root is None and config.file is None):
+        with self.deps.lint.observe_phase("config"):
+            config = self.deps.lint.packs.projects.resolve_config(start=directory)
+        events = list_scanning_events(
+            config_file=config.file,
+            git_root=config.git_root,
+            user_rules=self.user_rules,
+        )
+        if "stop" not in events:
             return ProjectScan(scan=StepPassed())
         return self._scan_files(
             config=config,
@@ -203,11 +214,15 @@ class HookRunner:
         directory = payload.directory
         projects = self.deps.lint.packs.projects
         grouped = group_paths_by_project(
-            directory=directory, paths=payload.paths, projects=projects
+            directory=directory,
+            paths=payload.paths,
+            projects=projects,
+            user_rules=self.user_rules,
         )
         for root, paths in sorted(grouped.items()):
-            config = resolve_hook_config(root, deps=self.deps.lint)
-            if not config or not (
+            with self.deps.lint.observe_phase("config"):
+                config = projects.resolve_config(start=root)
+            if not (
                 files := select_files(config=config, paths=paths, projects=projects)
             ):
                 continue

@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import assert_never
 
 from rulepack.core.models.hook import HookEvent
@@ -19,6 +20,17 @@ DEFAULT_MIN_SEVERITY: dict[HookEvent, Severity] = {
 SEVERITY_RANK: dict[Severity, int] = {
     severity: rank for rank, severity in enumerate(SEVERITY_ORDER)
 }
+
+
+def list_scanning_events(
+    *, config_file: Path | None, git_root: Path | None, user_rules: Path | None
+) -> frozenset[HookEvent]:
+    if config_file is None and user_rules is None:
+        return frozenset()
+    # Stop scans what differs from HEAD, so it needs a repository.
+    if git_root is None:
+        return frozenset({"post-edit"})
+    return frozenset({"post-edit", "stop"})
 
 
 def rank_finding_severity(finding: Finding) -> int:

@@ -253,6 +253,22 @@ def test_doctor_passes_project_when_only_personal_rules_exist(
     assert f"pass project: Hooks scan with {rules}." in report
 
 
+@pytest.mark.usefixtures("_write_claude_hooks", "_use_project_outside_git")
+def test_doctor_asks_to_check_stop_when_the_project_is_outside_git(
+    diagnose: Callable[[], list[DoctorCheck]],
+) -> None:
+    report = render_checks(diagnose())
+
+    assert "manual project: Not a Git repository, so stop does not scan." in report
+
+
+@pytest.mark.usefixtures("_write_claude_hooks")
+def test_doctor_says_nothing_about_git_when_the_project_is_in_a_repository(
+    diagnose: Callable[[], list[DoctorCheck]],
+) -> None:
+    assert "Not a Git repository" not in render_checks(diagnose())
+
+
 @pytest.mark.usefixtures("_write_claude_hooks")
 def test_doctor_fails_when_project_config_is_invalid(
     *,

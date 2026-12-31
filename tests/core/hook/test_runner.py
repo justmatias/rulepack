@@ -12,7 +12,7 @@ from rulepack.adapters.storage.fake import FakeProjectStore
 from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
 from rulepack.core.errors import ConfigError, DeadlineExceededError, LintError
 from rulepack.core.hook import run_hook_event
-from rulepack.core.hook.runner import HOOK_TIMEOUT, HookRunner, resolve_hook_config
+from rulepack.core.hook.runner import HOOK_TIMEOUT, HookRunner
 from rulepack.core.lint.scan import NO_FILES_TO_SCAN
 from rulepack.core.models.config import (
     GitSource,
@@ -20,6 +20,7 @@ from rulepack.core.models.config import (
 )
 from rulepack.core.models.hook import (
     HookEvent,
+    HookRunOutcome,
     PostEditInput,
     ProjectScan,
     SessionState,
@@ -37,7 +38,7 @@ from rulepack.core.models.lint import (
     StepSkipped,
     judge_findings,
 )
-from rulepack.core.ports import HookEventDeps, LintDeps
+from rulepack.core.ports import HookEventDeps
 from rulepack.core.shared import Severity
 from tests.conftest import FindingFactory
 
@@ -410,20 +411,6 @@ def test_report_names_the_retrieval_command_when_findings_are_omitted(
     assert f"`{command}`" in report[-1]
 
 
-def test_hook_config_resolves_when_only_personal_rules_exist(
-    *,
-    project_root: Path,
-    fake_home: Path,
-    fake_projects: FakeProjectStore,
-    fake_lint_deps: LintDeps,
-) -> None:
-    fake_projects.configs.clear()
-    assert resolve_hook_config(project_root, deps=fake_lint_deps) is None
-    fake_projects.user_rules = fake_home / ".config" / "rulepack" / "lint" / "rules"
-
-    assert resolve_hook_config(project_root, deps=fake_lint_deps) is not None
-
-
 def test_run_repeats_findings_when_the_session_has_no_id(
     *, project_root: Path, violating_target: Path, violating_deps: HookEventDeps
 ) -> None:
@@ -529,3 +516,19 @@ def test_stop_scans_nothing_when_the_repository_has_no_config(
     scans = list(make_runner(event="stop").scan(request))
 
     assert scans == [ProjectScan(scan=StepPassed())]
+
+
+@pytest.mark.usefixtures("_use_project_outside_git")
+def test_stop_stays_silent_when_the_project_is_outside_git(
+    *, project_root: Path, violating_deps: HookEventDeps
+) -> None:
+    outcome = run_hook_event(
+        request=StopInput(directory=project_root, session_id="", continuation=False),
+        event="stop",
+        report_errors=True,
+        min_severity=None,
+        started=math.inf,
+        deps=violating_deps,
+    )
+
+    assert outcome == HookRunOutcome()

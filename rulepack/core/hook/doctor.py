@@ -16,31 +16,47 @@ from rulepack.core.models.hook import (
 from rulepack.core.ports import HookSetupDeps, ProjectStore
 
 from .hook_files import collect_places, parse_hook_file
+from .policy import list_scanning_events
 
 HOOKS_GUIDE = "https://rulepack.vercel.app/agent-hooks/"
 MATCH_ALL = {"", "*"}
 
 
-def diagnose_project(directory: Path, *, projects: ProjectStore) -> DoctorCheck:
+def diagnose_project(
+    directory: Path, *, projects: ProjectStore
+) -> Iterator[DoctorCheck]:
     subject = "project"
     try:
         config = projects.resolve_config(start=directory)
     except ConfigError as error:
-        return DoctorCheck(status="fail", subject=subject, message=str(error))
+        yield DoctorCheck(status="fail", subject=subject, message=str(error))
+        return
     user_rules = projects.find_user_rules()
-    if config.file is None and user_rules is None:
-        return DoctorCheck(
+    events = list_scanning_events(
+        config_file=config.file, git_root=config.git_root, user_rules=user_rules
+    )
+    if not events:
+        yield DoctorCheck(
             status="fail",
             subject=subject,
             message="No .rulepack.toml or personal rules, so hooks exit without"
             " scanning. Run `rulepack init`.",
         )
+        return
     sources = [str(path) for path in (config.file, user_rules) if path is not None]
-    return DoctorCheck(
+    yield DoctorCheck(
         status="pass",
         subject=subject,
         message="Hooks scan with " + " and ".join(sources) + ".",
     )
+    if "stop" not in events:
+        yield DoctorCheck(
+            status="manual",
+            subject=subject,
+            message="Not a Git repository, so stop does not scan. Post-edit leaves"
+            " warnings to stop by default; `rulepack hook post-edit --min-severity"
+            " warning` reports them.",
+        )
 
 
 def find_matcher_problem(
@@ -174,7 +190,7 @@ def diagnose_hooks(
         parse_hook_file(raw=raw, project=project, home=home)
         for raw in deps.hook_files.discover_raw_hook_files(project=project, home=home)
     ]
-    checks = [diagnose_project(directory, projects=deps.projects)]
+    checks = list(diagnose_project(directory, projects=deps.projects))
     for hook_file in hook_files:
         checks.extend(diagnose_hook_file(hook_file=hook_file, deps=deps))
     harnesses = {
