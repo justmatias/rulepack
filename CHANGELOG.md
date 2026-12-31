@@ -2,6 +2,149 @@
 
 <!-- version list -->
 
+## v0.59.3 (2026-12-31)
+
+### Bug Fixes
+
+- **hook**: Skip the stop scan outside a Git repository
+  ([#945](https://github.com/justmatias/rulepack/pull/945),
+  [`9cf81d7`](https://github.com/justmatias/rulepack/commit/9cf81d7dfe50010b9e63b7acbe10991c0cbcc6ba))
+
+### Refactoring
+
+- **core**: Give the rule engine one fact about added rules
+  ([#941](https://github.com/justmatias/rulepack/pull/941),
+  [`a161e77`](https://github.com/justmatias/rulepack/commit/a161e7777206aad19fe06a893611ec5dd3ff924f))
+
+- **core**: Label each hook file once when it is parsed
+  ([#936](https://github.com/justmatias/rulepack/pull/936),
+  [`57949d1`](https://github.com/justmatias/rulepack/commit/57949d1ebccc15b6024417159bdb0255d1d59587))
+
+- **core**: Move the hook file scope split onto HarnessSetup
+  ([#934](https://github.com/justmatias/rulepack/pull/934),
+  [`695b534`](https://github.com/justmatias/rulepack/commit/695b5343438f9cf08dd31c273fa114779d71cb44))
+
+- **core**: Share project and hook file lookup with test fakes
+  ([#934](https://github.com/justmatias/rulepack/pull/934),
+  [`695b534`](https://github.com/justmatias/rulepack/commit/695b5343438f9cf08dd31c273fa114779d71cb44))
+
+- **core**: Share the config search between both project stores
+  ([#934](https://github.com/justmatias/rulepack/pull/934),
+  [`695b534`](https://github.com/justmatias/rulepack/commit/695b5343438f9cf08dd31c273fa114779d71cb44))
+
+- **hook**: Inline the config lookup in the hook runner
+  ([#945](https://github.com/justmatias/rulepack/pull/945),
+  [`9cf81d7`](https://github.com/justmatias/rulepack/commit/9cf81d7dfe50010b9e63b7acbe10991c0cbcc6ba))
+
+- **hook**: Narrow scan results and reuse lint's line filter
+  ([#942](https://github.com/justmatias/rulepack/pull/942),
+  [`bb1b99b`](https://github.com/justmatias/rulepack/commit/bb1b99b0913b803ca7f358ac3bd5a611b181e51d))
+
+- **hook**: Reuse lint's changed-line filter
+  ([#942](https://github.com/justmatias/rulepack/pull/942),
+  [`bb1b99b`](https://github.com/justmatias/rulepack/commit/bb1b99b0913b803ca7f358ac3bd5a611b181e51d))
+
+- **lint**: Give each scan mode its own step type
+  ([#942](https://github.com/justmatias/rulepack/pull/942),
+  [`bb1b99b`](https://github.com/justmatias/rulepack/commit/bb1b99b0913b803ca7f358ac3bd5a611b181e51d))
+
+### Testing
+
+- Assert specific outcomes where checks were too loose
+  ([#929](https://github.com/justmatias/rulepack/pull/929),
+  [`d4850ce`](https://github.com/justmatias/rulepack/commit/d4850ce2e5cc3dbddee70bdcd9b878f7029b6d77))
+
+- Assert state before and after in vcs and session tests
+  ([#940](https://github.com/justmatias/rulepack/pull/940),
+  [`bde3a27`](https://github.com/justmatias/rulepack/commit/bde3a270b86a34fd142a5d5c405d2697f40adc5e))
+
+- Build personal rules from parsed YAML ([#931](https://github.com/justmatias/rulepack/pull/931),
+  [`8686f0c`](https://github.com/justmatias/rulepack/commit/8686f0cadc3bdfdaec543b6ad889647bae55a5de))
+
+- Check one outcome per test ([#937](https://github.com/justmatias/rulepack/pull/937),
+  [`b4c0541`](https://github.com/justmatias/rulepack/commit/b4c0541835e27716aabab425f9c27cdf72c703f4))
+
+- Check one outcome per test ([#940](https://github.com/justmatias/rulepack/pull/940),
+  [`bde3a27`](https://github.com/justmatias/rulepack/commit/bde3a270b86a34fd142a5d5c405d2697f40adc5e))
+
+- Check one outcome per test ([#939](https://github.com/justmatias/rulepack/pull/939),
+  [`6112b7a`](https://github.com/justmatias/rulepack/commit/6112b7aee38a8feee554126c6a9b003ee08e5d35))
+
+- Copy git templates through one helper ([#931](https://github.com/justmatias/rulepack/pull/931),
+  [`8686f0c`](https://github.com/justmatias/rulepack/commit/8686f0cadc3bdfdaec543b6ad889647bae55a5de))
+
+- Move sgconfig cases to the engine tests and share scan setup
+  ([#938](https://github.com/justmatias/rulepack/pull/938),
+  [`b35b4a2`](https://github.com/justmatias/rulepack/commit/b35b4a21608e02194f842401bc290ccb79904b97))
+
+- Move TOML schema cases from e2e to the storage tests
+  ([#939](https://github.com/justmatias/rulepack/pull/939),
+  [`6112b7a`](https://github.com/justmatias/rulepack/commit/6112b7aee38a8feee554126c6a9b003ee08e5d35))
+
+- Share the git redirect, hook file and command setup
+  ([#932](https://github.com/justmatias/rulepack/pull/932),
+  [`75a992e`](https://github.com/justmatias/rulepack/commit/75a992e05aedfbad30a6b711bd6d918c1a780d4b))
+
+- Share the symlink, git template and user rule setup
+  ([#931](https://github.com/justmatias/rulepack/pull/931),
+  [`8686f0c`](https://github.com/justmatias/rulepack/commit/8686f0cadc3bdfdaec543b6ad889647bae55a5de))
+
+- Share the symlink-or-skip setup ([#931](https://github.com/justmatias/rulepack/pull/931),
+  [`8686f0c`](https://github.com/justmatias/rulepack/commit/8686f0cadc3bdfdaec543b6ad889647bae55a5de))
+
+- Snapshot hook doctor reports and pin lint finding locations
+  ([#930](https://github.com/justmatias/rulepack/pull/930),
+  [`5c4f097`](https://github.com/justmatias/rulepack/commit/5c4f097f8d4ebf15370d19e06d19137f3ee8a4fc))
+
+- Unify e2e tiers, mark property tests and scope fixtures
+  ([#925](https://github.com/justmatias/rulepack/pull/925),
+  [`2cd5622`](https://github.com/justmatias/rulepack/commit/2cd562277864f0573c4bfd9512e3b8016ecb0f94))
+
+- **core**: Align fake adapters with real contracts and address review
+  ([#928](https://github.com/justmatias/rulepack/pull/928),
+  [`315a173`](https://github.com/justmatias/rulepack/commit/315a173ef8857b17aae913393b957142180ecb79))
+
+- **core**: Inline pack_checks in planning tests to satisfy pylint
+  ([#937](https://github.com/justmatias/rulepack/pull/937),
+  [`b4c0541`](https://github.com/justmatias/rulepack/commit/b4c0541835e27716aabab425f9c27cdf72c703f4))
+
+- **core**: Migrate core tests to co-located fake adapters
+  ([#928](https://github.com/justmatias/rulepack/pull/928),
+  [`315a173`](https://github.com/justmatias/rulepack/commit/315a173ef8857b17aae913393b957142180ecb79))
+
+- **core**: Share catalog setup and split multi-purpose tests
+  ([#937](https://github.com/justmatias/rulepack/pull/937),
+  [`b4c0541`](https://github.com/justmatias/rulepack/commit/b4c0541835e27716aabab425f9c27cdf72c703f4))
+
+- **e2e**: Adopt syrupy cli_snapshot for golden CLI outputs
+  ([#927](https://github.com/justmatias/rulepack/pull/927),
+  [`4eb8c52`](https://github.com/justmatias/rulepack/commit/4eb8c522673c1d68ba9ae4b93241293639b33800))
+
+- **e2e**: Cover config rules, hook outputs and keep uv.lock rev 3
+  ([#927](https://github.com/justmatias/rulepack/pull/927),
+  [`4eb8c52`](https://github.com/justmatias/rulepack/commit/4eb8c522673c1d68ba9ae4b93241293639b33800))
+
+- **e2e**: Extend cli_snapshot to doctor, uninstall, config and lint
+  ([#927](https://github.com/justmatias/rulepack/pull/927),
+  [`4eb8c52`](https://github.com/justmatias/rulepack/commit/4eb8c522673c1d68ba9ae4b93241293639b33800))
+
+- **e2e**: Roll out CliProject and HookProject across remaining suites
+  ([#925](https://github.com/justmatias/rulepack/pull/925),
+  [`2cd5622`](https://github.com/justmatias/rulepack/commit/2cd562277864f0573c4bfd9512e3b8016ecb0f94))
+
+- **hook**: Share report and runner setup and split two-action tests
+  ([#935](https://github.com/justmatias/rulepack/pull/935),
+  [`0ddcfc3`](https://github.com/justmatias/rulepack/commit/0ddcfc3370f6087cf463311fa2bcf7e3614ddca2))
+
+- **packs**: Use CliProject and PackSource helpers in e2e tests
+  ([#925](https://github.com/justmatias/rulepack/pull/925),
+  [`2cd5622`](https://github.com/justmatias/rulepack/commit/2cd562277864f0573c4bfd9512e3b8016ecb0f94))
+
+- **wheel**: Focus installed-wheel smoke tests on packaging
+  ([#925](https://github.com/justmatias/rulepack/pull/925),
+  [`2cd5622`](https://github.com/justmatias/rulepack/commit/2cd562277864f0573c4bfd9512e3b8016ecb0f94))
+
+
 ## v0.59.2 (2026-12-30)
 
 ### Build System
