@@ -186,17 +186,14 @@ class HookRunner:
             ),
         )
 
-    def _resolve_config(self, start: Path) -> ResolvedConfig:
-        with self.deps.lint.observe_phase("config"):
-            return self.deps.lint.packs.projects.resolve_config(start=start)
-
     def _scan_changed_files(
         self,
         *,
         directory: Path,
         session: str,
     ) -> ProjectScan:
-        config = self._resolve_config(directory)
+        with self.deps.lint.observe_phase("config"):
+            config = self.deps.lint.packs.projects.resolve_config(start=directory)
         events = list_scanning_events(
             config_file=config.file,
             git_root=config.git_root,
@@ -223,7 +220,8 @@ class HookRunner:
             user_rules=self.user_rules,
         )
         for root, paths in sorted(grouped.items()):
-            config = self._resolve_config(root)
+            with self.deps.lint.observe_phase("config"):
+                config = projects.resolve_config(start=root)
             if not (
                 files := select_files(config=config, paths=paths, projects=projects)
             ):
