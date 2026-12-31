@@ -1,6 +1,9 @@
+from pathlib import Path
+
 import pytest
 
-from rulepack.core.hook.policy import filter_scan_result
+from rulepack.core.hook.policy import filter_scan_result, list_scanning_events
+from rulepack.core.models.hook import HookEvent
 from rulepack.core.models.lint import (
     FindingsStepResult,
     StepFailedError,
@@ -55,3 +58,28 @@ def test_filter_passes_the_scan_when_no_finding_meets_the_threshold(
     )
 
     assert filter_scan_result(scan, min_severity="error") == StepPassed()
+
+
+@pytest.mark.parametrize(
+    ("config_file", "git_root", "user_rules", "events"),
+    [
+        (None, None, None, set()),
+        (None, Path("repo"), None, set()),
+        (Path(".rulepack.toml"), None, None, {"post-edit"}),
+        (None, None, Path("rules"), {"post-edit"}),
+        (Path(".rulepack.toml"), Path("repo"), None, {"post-edit", "stop"}),
+        (None, Path("repo"), Path("rules"), {"post-edit", "stop"}),
+    ],
+)
+def test_scanning_events_follow_the_rules_and_repository_when_listed(
+    *,
+    config_file: Path | None,
+    git_root: Path | None,
+    user_rules: Path | None,
+    events: set[HookEvent],
+) -> None:
+    result = list_scanning_events(
+        config_file=config_file, git_root=git_root, user_rules=user_rules
+    )
+
+    assert result == events

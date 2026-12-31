@@ -12,7 +12,7 @@ Waiting for CI or human review to catch a violated [check](/learn/checks-and-tes
 An **agent hook** runs rulepack inside a coding agent's lifecycle so the agent fixes violations before you see the diff:
 
 - [`rulepack hook post-edit`](/reference/#agent-hooks) scans the files the agent just edited. By default it reports `error` findings and defers `warning` findings to `stop`.
-- [`rulepack hook stop`](/reference/#agent-hooks) scans the files with uncommitted changes, including untracked ones, when the agent finishes its turn. By default it reports `error` and `warning` findings.
+- [`rulepack hook stop`](/reference/#agent-hooks) scans the files with uncommitted changes, including untracked ones, when the agent finishes its turn. By default it reports `error` and `warning` findings. Outside a Git repository it does not scan.
 
 Engine errors (including malformed ast-grep output) are always reported. Pass `--min-severity hint` to include `info` and `hint` findings.
 
@@ -35,7 +35,7 @@ Standalone [`rulepack lint`](/reference/#rulepack-lint), pre-commit, and CI do n
 - Attribution compares against `HEAD`, so lines already uncommitted when the session started are included.
 - A renamed file counts as a new file.
 - An edit that causes a finding on an untouched line (such as an unused import after a deletion) is omitted by hooks, though `rulepack lint` still reports it.
-- Outside Git, before the first commit, or on Git timeout, attribution falls back to all findings in the scanned files.
+- Outside Git (where only `post-edit` scans), before the first commit, or on Git timeout, attribution falls back to all findings in the scanned files.
 - Histories hold up to 256 files and 256 findings per file across the 128 most recent sessions, stored in `$XDG_CACHE_HOME/rulepack/hook/`.
 
 </details>
@@ -50,10 +50,11 @@ Personal rules are excluded from `rulepack lint`, pre-commit, and CI by default;
 
 Run [`rulepack hook doctor`](/reference/#commands) from your project root to verify `.rulepack.toml` / personal rules, hook JSON syntax, `PATH` resolution, event names, and tool matchers across Claude Code, Codex, Cursor, and Antigravity.
 
-It also reads each harness's project and user hook files together, and prints `CHECK` in two cases:
+It also reads each harness's project and user hook files together, and prints `CHECK` in three cases:
 
 - `post-edit` or `stop` is registered more than once. The message names each place.
 - Only one of `post-edit` and `stop` is registered. The message names the missing one.
+- The project is outside a Git repository, so `stop` does not scan. `post-edit` leaves `warning` findings to `stop` by default; `rulepack hook post-edit --min-severity warning` reports them.
 
 These are not failures and do not change the exit code. Keep the setup if you meant it.
 
