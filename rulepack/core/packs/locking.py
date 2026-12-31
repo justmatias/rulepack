@@ -60,12 +60,11 @@ class SourceLocker:
 
     def lock(self) -> Lock:
         previous = self.deps.projects.read_lock(self.config.lock_file)
-        lock = Lock()
-        for name, source in sorted(self._select_git_sources([]).items()):
-            entry = previous.sources.get(name)
-            if entry is None or not entry.matches(source):
-                entry = self.deps.sources.pin(source)
-            lock.sources[name] = entry
+        lock = Lock(
+            sources=self._build_lock_entries(
+                git_sources=self._select_git_sources([]), previous=previous
+            )
+        )
         self._validate_lock(
             config=self.config, lock=lock, entries=lock.sources.values()
         )
@@ -73,9 +72,15 @@ class SourceLocker:
         return lock
 
     def upgrade(self, *, names: list[str], dry_run: bool) -> list[SourceUpgrade]:
-        git_sources = self._select_git_sources(names)
+        moving = self._select_git_sources(names)
+        git_sources = self._select_git_sources([])
         previous = self.deps.projects.read_lock(self.config.lock_file)
-        pins = self._resolve_newest_pins(git_sources=git_sources, previous=previous)
+        pins = self._resolve_newest_pins(git_sources=moving, previous=previous)
+        staying = {
+            name: source for name, source in git_sources.items() if name not in moving
+        }
+        kept = self._build_lock_entries(git_sources=staying, previous=previous)
+        lock = Lock(sources=kept | pins)
         # A ref can move in the config while the lock already pins the new one.
         moved_refs = {
             name: entry.ref
@@ -84,10 +89,10 @@ class SourceLocker:
         }
         changed = {
             name: entry
-            for name, entry in pins.items()
+            for name, entry in lock.sources.items()
             if previous.sources.get(name) != entry
         }
-        lock = Lock(sources=previous.sources | changed)
+        removed = previous.sources.keys() - lock.sources.keys()
         self._validate_lock(
             config=self._build_config_with_refs(moved_refs),
             lock=lock,
@@ -96,13 +101,13 @@ class SourceLocker:
         upgrades = [
             SourceUpgrade(
                 name=name,
-                previous=previous.sources.get(name, git_sources[name]),
-                current=pins[name],
+                previous=previous.sources.get(name) or git_sources[name],
+                current=lock.sources.get(name),
                 previous_config_ref=(
                     git_sources[name].ref if name in moved_refs else None
                 ),
             )
-            for name in sorted(changed.keys() | moved_refs.keys())
+            for name in sorted(changed.keys() | moved_refs.keys() | removed)
         ]
         if dry_run:
             return upgrades
@@ -110,7 +115,7 @@ class SourceLocker:
         # every change.
         if moved_refs:
             self.deps.projects.update_config_refs(config=self.config, refs=moved_refs)
-        if changed:
+        if lock != previous:
             self.deps.projects.write_lock(self.config.lock_file, lock)
         return upgrades
 
@@ -124,27 +129,37 @@ class SourceLocker:
             raise ConfigError(f"no git source named {', '.join(unknown)}")
         return {name: git_sources[name] for name in names or git_sources}
 
+    def _build_lock_entries(
+        self, *, git_sources: dict[str, GitSource], previous: Lock
+    ) -> dict[str, LockEntry]:
+        entries: dict[str, LockEntry] = {}
+        for name, source in sorted(git_sources.items()):
+            entry = previous.sources.get(name)
+            if entry is None or not entry.matches(source):
+                entry = self.deps.sources.pin(source)
+            entries[name] = entry
+        return entries
+
     def _resolve_newest_pins(
         self, *, git_sources: dict[str, GitSource], previous: Lock
     ) -> dict[str, LockEntry]:
-        pins: dict[str, LockEntry] = {}
+        branch_pins: dict[str, LockEntry] = {}
+        tagged_sources: dict[str, GitSource] = {}
         for name, source in sorted(git_sources.items()):
             refs = self.deps.sources.read_refs(source.git)
             # git prefers a tag over a branch of the same name.
             if source.ref in refs.branches - refs.tags:
-                pins[name] = self.deps.sources.pin(source)
+                branch_pins[name] = self.deps.sources.pin(source)
                 continue
             newest = Version.find_newest_tag(ref=source.ref, tags=refs.tags)
-            if newest is None:
-                continue
-            upgraded = source.model_copy(update={"ref": newest})
-            locked = previous.sources.get(name)
-            # A tag keeps its locked commit, even if the tag has moved since.
-            if locked is not None and locked.matches(upgraded):
-                pins[name] = locked
-            else:
-                pins[name] = self.deps.sources.pin(upgraded)
-        return pins
+            # A commit or any other tag has no newer version to move to.
+            tagged_sources[name] = source.model_copy(
+                update={"ref": newest or source.ref}
+            )
+        # A tag keeps its locked commit, even if the tag has moved since.
+        return branch_pins | self._build_lock_entries(
+            git_sources=tagged_sources, previous=previous
+        )
 
     def _build_config_with_refs(self, refs: dict[str, str]) -> ResolvedConfig:
         sources = self.config.values.sources.copy()

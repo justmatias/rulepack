@@ -40,6 +40,23 @@ def test_upgrade_says_nothing_to_upgrade_when_the_locked_ref_cannot_move(
     assert locked_pack_project.read_files(".rulepack.toml", "rulepack.lock") == before
 
 
+def test_upgrade_drops_a_source_when_it_is_no_longer_configured(
+    locked_pack_project: PackProject, pack_source: PackSource
+) -> None:
+    with_one_source = locked_pack_project.read_files("rulepack.lock")
+    config = locked_pack_project.read_text(".rulepack.toml")
+    locked_pack_project.append_git_sources(url=pack_source.url, refs={"two": "main"})
+    assert locked_pack_project.run("packs", "lock").returncode == 0
+    locked_pack_project.write_text(".rulepack.toml", config)
+    assert "[sources.two]" in locked_pack_project.read_text("rulepack.lock")
+
+    completed = locked_pack_project.run("packs", "upgrade")
+
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout == f"- two: main ({pack_source.head}) -> removed\n"
+    assert locked_pack_project.read_files("rulepack.lock") == with_one_source
+
+
 def test_upgrade_moves_to_the_newest_stable_version_when_ref_is_a_version(
     pack_consumer_project: PackProject, pack_source: PackSource
 ) -> None:
