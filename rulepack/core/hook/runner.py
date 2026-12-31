@@ -99,7 +99,7 @@ class HookRunner:
             case _ as unreachable:
                 assert_never(unreachable)
 
-    def report(self, pending: list[ProjectScan]) -> list[str]:
+    def report(self, pending: list[ProjectScan]) -> HookRunOutcome:
         command = "rulepack lint --json"
         if self.deps.lint.packs.projects.find_user_rules():
             command += " --personal-rules"
@@ -257,8 +257,8 @@ def run_hook_event(
     if not scans:
         return HookRunOutcome(warnings=warnings)
     try:
-        lines = runner.report(scans)
+        outcome = runner.report(scans)
     except HOOK_ERRORS as error:
         warnings.append(f"rulepack hook: report unavailable: {error}")
         return HookRunOutcome(warnings=warnings)
-    return HookRunOutcome(warnings=warnings, lines=lines)
+    return HookRunOutcome(warnings=warnings + outcome.warnings, lines=outcome.lines)

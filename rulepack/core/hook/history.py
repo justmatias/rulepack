@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from rulepack.core.models.hook import (
+    HookRunOutcome,
     ProjectScan,
     ReportedCounts,
     SessionScope,
@@ -13,7 +14,11 @@ from rulepack.core.models.hook import (
     TrackedScan,
 )
 from rulepack.core.models.lint import Finding, judge_findings, list_findings
-from rulepack.core.ports import ProjectStore, SessionStateStore
+from rulepack.core.ports import (
+    ProjectStore,
+    SessionStateStore,
+    SessionStateTransaction,
+)
 from rulepack.core.shared import (
     MonotonicClock,
     Severity,
@@ -151,9 +156,12 @@ class FindingsReporter:
     deadline: float
     formatter: FindingsFormatter
 
-    def report(self, scans: list[ProjectScan], *, projects: ProjectStore) -> list[str]:
+    def report(
+        self, scans: list[ProjectScan], *, projects: ProjectStore
+    ) -> HookRunOutcome:
         if not any(isinstance(item, TrackedScan) for item in scans):
-            return self.formatter.format([self._filter(item) for item in scans]).lines
+            report = self.formatter.format([self._filter(item) for item in scans])
+            return HookRunOutcome(lines=report.lines)
         timeout = max(0.0, self.deadline - self.clock())
         with self.state_store.transaction(timeout=timeout) as states:
             visible: list[ProjectScan] = []
@@ -173,14 +181,33 @@ class FindingsReporter:
                 scan = judge_findings(reconciled.new_findings)
                 visible.append(ProjectScan(project=item.project, scan=scan))
             report = self.formatter.format(visible)
-            for project, scope, reconciled in histories:
-                omitted = report.omitted.get(project, [])
-                states.save(
-                    root=scope.root,
-                    session=scope.session,
-                    state=finalize_session_state(reconciled, omitted=omitted),
+            warnings = self._save_histories(
+                histories=histories, omitted=report.omitted, states=states
+            )
+            return HookRunOutcome(warnings=warnings, lines=report.lines)
+
+    @staticmethod
+    def _save_histories(
+        *,
+        histories: list[tuple[str, SessionScope, ReconciledFindings]],
+        omitted: dict[str, list[Finding]],
+        states: SessionStateTransaction,
+    ) -> list[str]:
+        """Save each project's history and return a warning for each that fails.
+
+        One failure must not drop the report: the histories already saved would
+        suppress findings nobody has seen.
+        """
+        warnings: list[str] = []
+        for project, scope, reconciled in histories:
+            state = finalize_session_state(reconciled, omitted=omitted.get(project, []))
+            try:
+                states.save(root=scope.root, session=scope.session, state=state)
+            except OSError as error:
+                warnings.append(
+                    f"rulepack hook: history not saved for {scope.root}: {error}"
                 )
-            return report.lines
+        return warnings
 
     def _filter(self, item: ProjectScan) -> ProjectScan:
         scan = filter_scan_result(item.scan, min_severity=self.min_severity)
