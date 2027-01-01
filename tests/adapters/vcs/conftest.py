@@ -113,20 +113,15 @@ def _shrink_argv_budget(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture
-def git_process_past_its_deadline() -> Mock:
-    def run(command: list[str], **kwargs: object) -> subprocess.CompletedProcess[bytes]:
-        if kwargs["timeout"] == 0:
-            raise subprocess.TimeoutExpired(command, 0)
-        return subprocess.CompletedProcess(command, 0, b"", b"")
-
-    return Mock(side_effect=run)
+def instant_git_process() -> Mock:
+    return Mock(return_value=subprocess.CompletedProcess(["git"], 0, b"", b""))
 
 
 @pytest.fixture
-def _stub_git_process_past_its_deadline(
-    monkeypatch: pytest.MonkeyPatch, git_process_past_its_deadline: Mock
+def _stub_instant_git_process(
+    monkeypatch: pytest.MonkeyPatch, instant_git_process: Mock
 ) -> None:
-    monkeypatch.setattr(subprocess, "run", git_process_past_its_deadline)
+    monkeypatch.setattr(subprocess, "run", instant_git_process)
 
 
 @pytest.fixture

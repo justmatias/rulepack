@@ -211,16 +211,20 @@ def test_read_changed_lines_fails_when_git_cannot_start(
 
 def test_read_changed_lines_times_out_when_git_outlives_the_deadline(
     *,
-    fresh_repository: Path,
+    tmp_path: Path,
+    install_stalled_git: Callable[[], list[float]],
     workspace_vcs: WorkspaceVcs,
     frozen_clock: Callable[[], float],
 ) -> None:
-    # Time is left, so git starts, and no git process finishes in a microsecond.
+    timeouts = install_stalled_git()
+
     with (
-        apply_deadline(100.000001, clock=frozen_clock),
+        apply_deadline(103.0, clock=frozen_clock),
         pytest.raises(DeadlineExceededError),
     ):
-        workspace_vcs.read_changed_lines(root=fresh_repository, files={"a.py"})
+        workspace_vcs.read_changed_lines(root=tmp_path, files={"a.py"})
+
+    assert timeouts == [3.0]
 
 
 @pytest.mark.usefixtures("_delete_committed_blob")
@@ -261,9 +265,9 @@ def test_read_changed_lines_merges_batches_when_paths_exceed_one_command(
     )
 
 
-@pytest.mark.usefixtures("_stub_git_process_past_its_deadline", "_shrink_argv_budget")
+@pytest.mark.usefixtures("_stub_instant_git_process", "_shrink_argv_budget")
 def test_read_changed_lines_times_out_when_the_deadline_passes_between_batches(
-    *, tmp_path: Path, git_process_past_its_deadline: Mock, workspace_vcs: WorkspaceVcs
+    *, tmp_path: Path, instant_git_process: Mock, workspace_vcs: WorkspaceVcs
 ) -> None:
     clock = iter((100.0, 100.25, 101.0)).__next__
 
@@ -272,9 +276,10 @@ def test_read_changed_lines_times_out_when_the_deadline_passes_between_batches(
             root=tmp_path, files={"first_long_name.py", "second_long_name.py"}
         )
 
-    assert [
-        call.kwargs["timeout"] for call in git_process_past_its_deadline.call_args_list
-    ] == [0.5, 0.25, 0.0]
+    assert [call.kwargs["timeout"] for call in instant_git_process.call_args_list] == [
+        0.5,
+        0.25,
+    ]
 
 
 def test_read_changed_lines_counts_committed_lines_when_the_base_is_older(
