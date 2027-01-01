@@ -20,6 +20,9 @@ def run_git_process(
     """
     command = ["git", *arguments]
     timeout = limit_timeout(timeout)
+    if timeout == 0:
+        # subprocess.run accepts a git that exits before it first checks the time.
+        raise subprocess.TimeoutExpired(command, timeout)
     with (
         tempfile.TemporaryFile() as stdout_file,
         tempfile.TemporaryFile() as stderr_file,
