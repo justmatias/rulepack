@@ -5,6 +5,7 @@ import pytest
 from rulepack.adapters.storage.fake import FakeProjectStore
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.config import GitSource, PackOverrides
+from rulepack.core.models.packs import SourceUpgrade
 from rulepack.core.packs import SourceLocker
 from rulepack.core.ports import PackDeps
 
@@ -228,3 +229,123 @@ def test_upgrade_saves_nothing_when_an_overridden_check_disappears(
 
     assert fake_projects.read_lock(config.lock_file) == lock_before
     assert fake_projects.resolve_config(start=config.root) == config
+
+
+def test_upgrade_drops_a_source_when_it_is_no_longer_configured(
+    *,
+    fake_projects: FakeProjectStore,
+    write_team_config: WriteTeamConfig,
+    lock_team: Callable[..., None],
+    upgrade_deps: Callable[[set[str]], PackDeps],
+) -> None:
+    config = write_team_config(ref="main")
+    lock_team(team=("main", COMMITS["main"]), removed=("main", OLD))
+    assert "removed" in fake_projects.read_lock(config.lock_file).sources
+
+    SourceLocker(config=config, deps=upgrade_deps(set())).upgrade(
+        names=[], dry_run=False
+    )
+
+    assert list(fake_projects.read_lock(config.lock_file).sources) == ["team"]
+
+
+def test_upgrade_only_reports_a_removed_source_when_dry_run(
+    *,
+    fake_projects: FakeProjectStore,
+    write_team_config: WriteTeamConfig,
+    lock_team: Callable[..., None],
+    upgrade_deps: Callable[[set[str]], PackDeps],
+) -> None:
+    config = write_team_config(ref="main")
+    lock_team(team=("main", COMMITS["main"]), removed=("main", OLD))
+    lock_before = fake_projects.read_lock(config.lock_file)
+
+    changes = SourceLocker(config=config, deps=upgrade_deps(set())).upgrade(
+        names=[], dry_run=True
+    )
+
+    assert changes == [
+        SourceUpgrade(
+            name="removed", previous=lock_before.sources["removed"], current=None
+        )
+    ]
+    assert fake_projects.read_lock(config.lock_file) == lock_before
+
+
+@pytest.mark.parametrize(
+    ("ref", "tags"),
+    [
+        pytest.param(OLD, set(), id="commit"),
+        pytest.param("release-1", {"release-1", "v2.0.0"}, id="not-a-version-tag"),
+    ],
+)
+def test_upgrade_pins_the_ref_when_it_is_unlocked_and_cannot_move(
+    *,
+    ref: str,
+    tags: set[str],
+    fake_projects: FakeProjectStore,
+    write_team_config: WriteTeamConfig,
+    upgrade_deps: Callable[[set[str]], PackDeps],
+) -> None:
+    config = write_team_config(ref=ref)
+    assert fake_projects.read_lock(config.lock_file).sources == {}
+
+    SourceLocker(config=config, deps=upgrade_deps(tags)).upgrade(
+        names=[], dry_run=False
+    )
+
+    entry = fake_projects.read_lock(config.lock_file).sources["team"]
+    assert (entry.ref, entry.commit) == (ref, COMMITS[ref])
+
+
+def test_upgrade_syncs_the_unnamed_sources_when_given_a_name(
+    *,
+    fake_projects: FakeProjectStore,
+    write_team_config: WriteTeamConfig,
+    lock_team: Callable[..., None],
+    upgrade_deps: Callable[[set[str]], PackDeps],
+) -> None:
+    config = write_team_config(
+        ref="main",
+        extra_sources={
+            "matching": GitSource(git=TEAM_URL, ref="main"),
+            "unlocked": GitSource(git=TEAM_URL, ref="main"),
+        },
+    )
+    lock_team(team=("main", OLD), matching=("main", OLD), removed=("main", OLD))
+    assert set(fake_projects.read_lock(config.lock_file).sources) == {
+        "team",
+        "matching",
+        "removed",
+    }
+
+    SourceLocker(config=config, deps=upgrade_deps(set())).upgrade(
+        names=["team"], dry_run=False
+    )
+
+    pins = fake_projects.read_lock(config.lock_file).sources
+    assert {name: entry.commit for name, entry in pins.items()} == {
+        "matching": OLD,
+        "team": COMMITS["main"],
+        "unlocked": COMMITS["main"],
+    }
+
+
+def test_lock_keeps_only_configured_pins_when_they_match(
+    *,
+    fake_projects: FakeProjectStore,
+    write_team_config: WriteTeamConfig,
+    lock_team: Callable[..., None],
+    upgrade_deps: Callable[[set[str]], PackDeps],
+) -> None:
+    config = write_team_config(ref="main")
+    lock_team(team=("main", OLD), removed=("main", OLD))
+    assert set(fake_projects.read_lock(config.lock_file).sources) == {
+        "team",
+        "removed",
+    }
+
+    SourceLocker(config=config, deps=upgrade_deps(set())).lock()
+
+    pins = fake_projects.read_lock(config.lock_file).sources
+    assert {name: entry.commit for name, entry in pins.items()} == {"team": OLD}

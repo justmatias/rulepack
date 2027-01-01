@@ -136,7 +136,7 @@ class SourceRefs(StrictModel):
 class SourceUpgrade(StrictModel):
     name: str
     previous: LockEntry | GitSource
-    current: LockEntry
+    current: LockEntry | None
     previous_config_ref: str | None = Field(default=None)
 
 
