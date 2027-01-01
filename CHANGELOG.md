@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.59.6 (2027-01-01)
+
+### Bug Fixes
+
+- **vcs**: Time out before starting git when no time is left
+  ([#949](https://github.com/justmatias/rulepack/pull/949),
+  [`789d165`](https://github.com/justmatias/rulepack/commit/789d165b52d2b536e55cda7f7c070fa747ab3011))
+
+
 ## v0.59.5 (2027-01-01)
 
 ### Bug Fixes
