@@ -1,4 +1,3 @@
-import stat
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -26,17 +25,17 @@ def test_cache_root_defaults_to_home_when_xdg_cache_home_is_unusable(
 
 @pytest.mark.usefixtures("_patch_rename_to_fail")
 def test_atomic_write_preserves_original_when_replacement_fails(
-    tmp_path: Path,
+    existing_target: Path,
 ) -> None:
-    target = tmp_path / "config.toml"
-    target.write_bytes(b"original")
-    assert target.read_bytes() == b"original"
+    mode = existing_target.stat().st_mode
+    assert existing_target.read_bytes() == b"original"
 
     with pytest.raises(PermissionError, match="rename denied"):
-        write_text_atomically(path=target, text="updated")
+        write_text_atomically(path=existing_target, text="updated")
 
-    assert target.read_bytes() == b"original"
-    assert list(tmp_path.iterdir()) == [target]
+    assert existing_target.read_bytes() == b"original"
+    assert existing_target.stat().st_mode == mode
+    assert list(existing_target.parent.iterdir()) == [existing_target]
 
 
 @pytest.mark.usefixtures("_patch_rename_to_fail")
@@ -49,28 +48,16 @@ def test_atomic_write_leaves_no_file_when_creating_one_fails(tmp_path: Path) -> 
     assert not list(tmp_path.iterdir())
 
 
-def test_atomic_write_keeps_the_mode_when_the_target_is_read_only(
-    read_only_target: Path,
+def test_atomic_write_keeps_the_mode_when_the_target_exists(
+    existing_target: Path,
 ) -> None:
-    assert read_only_target.read_bytes() == b"original"
+    mode = existing_target.stat().st_mode
+    assert existing_target.read_bytes() == b"original"
 
-    write_text_atomically(path=read_only_target, text="updated")
+    write_text_atomically(path=existing_target, text="updated")
 
-    assert read_only_target.read_bytes() == b"updated"
-    assert not read_only_target.stat().st_mode & stat.S_IWRITE
-
-
-@pytest.mark.usefixtures("_patch_rename_to_fail")
-def test_atomic_write_restores_read_only_mode_when_replacement_fails(
-    read_only_target: Path,
-) -> None:
-    assert not read_only_target.stat().st_mode & stat.S_IWRITE
-
-    with pytest.raises(PermissionError, match="rename denied"):
-        write_text_atomically(path=read_only_target, text="updated")
-
-    assert read_only_target.read_bytes() == b"original"
-    assert not read_only_target.stat().st_mode & stat.S_IWRITE
+    assert existing_target.read_bytes() == b"updated"
+    assert existing_target.stat().st_mode == mode
 
 
 @pytest.mark.usefixtures("_patch_chmod_to_fail")

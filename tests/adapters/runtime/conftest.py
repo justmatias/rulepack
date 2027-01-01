@@ -70,11 +70,13 @@ def _set_git_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RULEPACK_GIT_TIMEOUT", "12.5")
 
 
-@pytest.fixture
-def read_only_target(tmp_path: Path) -> Iterator[Path]:
-    target = tmp_path / "readonly.toml"
+@pytest.fixture(
+    params=[stat.S_IREAD | stat.S_IWRITE, stat.S_IREAD], ids=["writable", "read-only"]
+)
+def existing_target(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Path]:
+    target = tmp_path / "config.toml"
     target.write_bytes(b"original")
-    target.chmod(stat.S_IREAD)
+    target.chmod(request.param)
     yield target
     # Windows cannot delete a read-only file.
     target.chmod(stat.S_IREAD | stat.S_IWRITE)
