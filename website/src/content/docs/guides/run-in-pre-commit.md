@@ -16,7 +16,7 @@ default_stages: [pre-commit]
 
 repos:
   - repo: https://github.com/justmatias/rulepack
-    rev: v0.59.3
+    rev: v0.59.4
     hooks:
       - id: rulepack-lint
 ```
