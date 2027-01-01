@@ -11,6 +11,7 @@ from rulepack.core.models.rules import (
     PackCheck,
     RuleDescription,
     RuleIdentity,
+    find_off_reason,
 )
 from rulepack.core.ports import PhaseObserver, RuleEngine
 from rulepack.core.shared import format_relative_posix
@@ -24,10 +25,6 @@ class RuleCandidate(RuleIdentity):
     off_reason: str | None = Field(
         description="Why the rule is already inactive; None when it may run."
     )
-
-
-def find_off_reason(body: dict[object, object]) -> str | None:
-    return "disabled by severity: off" if body.get("severity") == "off" else None
 
 
 def settle_rule(
@@ -80,8 +77,7 @@ def describe_rules(
             id=check_id,
             origin=check.pack,
             commit=check.commit,
-            off_reason=selection.exclusions.get(check_id)
-            or find_off_reason(selection.build_pack_check_body(check_id)),
+            off_reason=selection.exclusions.get(check_id),
         )
         for check_id, check in selection.checks.items()
     )

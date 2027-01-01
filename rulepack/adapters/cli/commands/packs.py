@@ -56,6 +56,11 @@ def print_sources(described: dict[str, SourceDescription]) -> None:
 
 
 def render_pin_heading(change: SourceUpgrade) -> str:
+    if change.current is None:
+        return (
+            f"{change.name}: {change.previous.ref} "
+            f"({change.previous.pinned_commit}) -> removed"
+        )
     if change.previous == change.current:
         return (
             f"{change.name}: {change.previous_config_ref} -> {change.current.ref} "

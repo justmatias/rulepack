@@ -2,6 +2,28 @@
 
 <!-- version list -->
 
+## v0.59.5 (2027-01-01)
+
+### Bug Fixes
+
+- **packs**: Make upgrade write the lock that packs lock would
+  ([#947](https://github.com/justmatias/rulepack/pull/947),
+  [`f0c5268`](https://github.com/justmatias/rulepack/commit/f0c5268d99c90d275c4ed09f639135c52b55bf55))
+
+
+## v0.59.4 (2027-01-01)
+
+### Bug Fixes
+
+- **hook**: Deliver findings when a session history save fails
+  ([#944](https://github.com/justmatias/rulepack/pull/944),
+  [`be4ea02`](https://github.com/justmatias/rulepack/commit/be4ea025b9b388a9307190bef46ac79c0a071b3b))
+
+- **rules**: Run the personal rule when the pack check with its ID is off
+  ([#946](https://github.com/justmatias/rulepack/pull/946),
+  [`299f09a`](https://github.com/justmatias/rulepack/commit/299f09af982a955196a88123285d53a2488a909d))
+
+
 ## v0.59.3 (2026-12-31)
 
 ### Bug Fixes

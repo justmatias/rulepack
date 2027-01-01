@@ -1,7 +1,9 @@
+from pathlib import Path
+
 import pytest
 
 from tests.e2e.helpers import CliProject
-from tests.helpers.integration import run_git
+from tests.helpers.integration import run_git, write_user_rule
 
 from .helpers import write_target_files
 
@@ -108,3 +110,15 @@ def rule_selection_case(
 ) -> tuple[str, set[tuple[str, str]]]:
     case: tuple[str, set[tuple[str, str]]] = request.param
     return case
+
+
+@pytest.fixture
+def _turn_off_pack_check(source_work: Path) -> None:
+    check = source_work / "lint" / "rules" / "sample-error.yml"
+    body = check.read_text(encoding="utf-8")
+    check.write_text(body.replace("severity: error", "severity: off"), encoding="utf-8")
+
+
+@pytest.fixture
+def _write_rival_personal_rule(user_home: Path) -> None:
+    write_user_rule(user_home=user_home, rule_id="sample-error")

@@ -38,7 +38,10 @@ class SessionStateTransaction(Protocol):
 
     @abstractmethod
     def save(self, *, root: Path, session: str, state: SessionState) -> None:
-        """Replace that history; an empty one is removed."""
+        """Replace that history; an empty one is removed.
+
+        Raises `OSError` when it cannot be written.
+        """
         ...
 
 

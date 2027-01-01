@@ -39,7 +39,7 @@ The **lock** (`rulepack.lock`, next to `.rulepack.toml`) records each Git source
 
 - [`rulepack lint`](/reference/#rulepack-lint) never writes `rulepack.lock`; it fails if a selected Git source is missing or out of sync.
 - [`rulepack packs lock`](/reference/#commands) resolves new or changed refs while keeping matching pins intact.
-- [`rulepack packs upgrade`](/reference/#commands) moves branch sources to their newest commit and version-tag sources to the newest stable tag, and reports each changed pin or configured ref, even when the lock already matches. When a tag moves, it also updates `ref` in `.rulepack.toml` ([Upgrading sources](/reference/#upgrading-sources)).
+- [`rulepack packs upgrade`](/reference/#commands) moves branch sources to their newest commit and version-tag sources to the newest stable tag, and reports each changed or removed pin and configured ref, even when the lock already matches. It also pins the other sources that `packs lock` would and drops removed ones. When a tag moves, it also updates `ref` in `.rulepack.toml` ([Upgrading sources](/reference/#upgrading-sources)).
 
 Before saving any selection or lockfile, rulepack validates all selected packs together: if two packs define the same check ID or an [override](/learn/scanning-and-overrides/#override) references a missing check, neither file changes.
 

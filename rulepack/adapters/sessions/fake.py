@@ -11,6 +11,7 @@ from rulepack.core.ports import SessionStateStore, SessionStateTransaction
 class FakeSessionStateTransaction(SessionStateTransaction):
     states: dict[tuple[Path, str], SessionState]
     events: list[str]
+    save_errors: dict[Path, OSError]
 
     def load(self, *, root: Path, session: str) -> SessionState:
         self.events.append("load")
@@ -19,6 +20,8 @@ class FakeSessionStateTransaction(SessionStateTransaction):
 
     def save(self, *, root: Path, session: str, state: SessionState) -> None:
         self.events.append("save")
+        if error := self.save_errors.get(root):
+            raise error
         key = (root, session)
         if not state.files:
             self.states.pop(key, None)
@@ -30,6 +33,7 @@ class FakeSessionStateTransaction(SessionStateTransaction):
 class FakeSessionStateStore(SessionStateStore):
     states: dict[tuple[Path, str], SessionState] = field(default_factory=dict)
     events: list[str] = field(default_factory=list)
+    save_errors: dict[Path, OSError] = field(default_factory=dict)
 
     @contextlib.contextmanager
     def transaction(
@@ -37,6 +41,10 @@ class FakeSessionStateStore(SessionStateStore):
     ) -> Generator[FakeSessionStateTransaction, None, None]:
         self.events.append("open")
         try:
-            yield FakeSessionStateTransaction(states=self.states, events=self.events)
+            yield FakeSessionStateTransaction(
+                states=self.states,
+                events=self.events,
+                save_errors=self.save_errors,
+            )
         finally:
             self.events.append("close")
