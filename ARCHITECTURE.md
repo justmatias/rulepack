@@ -190,11 +190,11 @@ uv run rulepack lint --json rulepack/adapters/cli/application.py
    The [parser](rulepack/adapters/engine/ast_grep/findings.py) returns findings or an engine
    error. [run_findings_step](rulepack/core/lint/scan.py) returns a
    failed step if there is an error or even one finding, regardless of severity.
-4. [report_results](rulepack/adapters/cli/report.py) logs the step's status and, with
-   `--json`, writes the step under `scan` on stdout. A clean scan has `ok: true`,
-   `skipped: null` and `findings: []`.
+4. [report_step](rulepack/adapters/cli/report.py) logs the step's status and its error
+   messages or, with `--json`, writes the messages in the step under `scan` on stdout.
+   A clean scan has `ok: true`, `skipped: null` and `findings: []`.
    The command returns 0 for success, 1 for a failed step and 2 for errors
-   such as invalid configuration.
+   such as invalid configuration or a missing ast-grep.
 
 Lint's [selection](rulepack/core/lint/selection.py) module owns the files a scan
 reads, and asks [WorkspaceVcs](rulepack/core/ports/vcs.py) which files changed.

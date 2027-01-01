@@ -55,6 +55,19 @@ def test_rulepack_test_fails_when_local_examples_are_inverted_and_passes_when_fi
     assert passed.returncode == 0, passed.stderr
 
 
+def test_rulepack_test_prints_the_messages_only_in_the_json_when_it_is_requested(
+    tmp_project: CliProject,
+) -> None:
+    test_file = write_local_rule_and_nested_test(tmp_project.root)
+    test_file.write_text(INVERTED_SAMPLE_ERROR_TEST, encoding="utf-8")
+
+    completed = tmp_project.run("test", "--json")
+
+    assert completed.returncode == 1
+    assert "sample-error" in completed.stdout
+    assert completed.stderr == "test: rule-tests FAILED\n"
+
+
 def test_rulepack_test_exits_two_when_config_is_invalid(
     tmp_project: CliProject,
 ) -> None:

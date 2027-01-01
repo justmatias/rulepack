@@ -27,6 +27,17 @@ def test_source_lint_fails_when_a_check_is_in_no_pack(
     ]
 
 
+@pytest.mark.usefixtures("_add_unlisted_check")
+def test_validate_prints_the_messages_only_in_the_json_when_it_is_requested(
+    source_project: CliProject,
+) -> None:
+    completed = source_project.run("packs", "validate", "--json")
+
+    assert completed.returncode == 1
+    assert "check 'sample-warning' is in no pack" in completed.stdout
+    assert completed.stderr == "packs validate: packs FAILED\n"
+
+
 def test_validate_reports_json_when_yaml_is_malformed(
     source_project: CliProject,
 ) -> None:

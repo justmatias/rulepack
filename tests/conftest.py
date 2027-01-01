@@ -30,7 +30,6 @@ from tests.helpers.integration import (
     make_git_repository,
     publish_source,
     run_git,
-    write_broken_rule,
     write_config_file,
     write_consumer,
     write_local_check_with_pack_id,
@@ -394,27 +393,6 @@ def _make_ast_grep_unlaunchable(
             f"rulepack.adapters.engine.ast_grep.{module}.locate_tool",
             lambda _name: str(unlaunchable),
         )
-
-
-@pytest.fixture(
-    params=["broken.yml", "'ast-grep' was not found"],
-    ids=["broken-rule", "missing-ast-grep"],
-)
-def ast_grep_error(request: pytest.FixtureRequest) -> str:
-    return request.param
-
-
-@pytest.fixture
-def _cause_ast_grep_error(
-    *,
-    request: pytest.FixtureRequest,
-    ast_grep_error: str,
-    repository_with_shared_id: Path,
-) -> None:
-    if ast_grep_error == "broken.yml":
-        write_broken_rule(repository_with_shared_id)
-    else:
-        request.getfixturevalue("_hide_ast_grep")
 
 
 @pytest.fixture

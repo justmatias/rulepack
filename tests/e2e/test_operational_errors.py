@@ -40,6 +40,21 @@ def test_inspection_reports_the_timeout_when_ast_grep_outlives_it(
     assert_operational_error(result, "ast-grep scan timed out after 1e-06s")
 
 
+@pytest.mark.usefixtures("_write_violating_target", "_hide_ast_grep")
+@pytest.mark.parametrize(
+    "flags",
+    [(), ("--json",), ("--changed", "--changed-lines")],
+    ids=["text", "json", "changed-lines"],
+)
+def test_lint_reports_the_error_once_when_ast_grep_is_missing(
+    flags: tuple[str, ...], lint_project: CliProject
+) -> None:
+    result = lint_project.run("lint", *flags)
+
+    assert_operational_error(result, "rulepack: 'ast-grep' was not found")
+    assert result.stderr.count("was not found") == 1
+
+
 @pytest.mark.usefixtures("_hide_git")
 def test_lint_identifies_git_when_changed_files_cannot_be_listed(
     lint_project: CliProject,
@@ -116,3 +131,15 @@ def test_hook_stays_fail_open_when_ast_grep_cannot_launch(
     assert result.stdout == ""
     assert "rulepack hook: scan incomplete:" in result.stderr
     assert "unlaunchable-ast-grep" in result.stderr
+
+
+@pytest.mark.usefixtures(
+    "_write_violating_target", "_feed_post_edit_payload", "_hide_ast_grep"
+)
+def test_hook_warns_once_and_exits_zero_when_ast_grep_is_missing(
+    lint_project: CliProject,
+) -> None:
+    result = lint_project.run("hook", "post-edit")
+
+    assert (result.returncode, result.stdout) == (0, "")
+    assert result.stderr == "rulepack hook: scan incomplete: 'ast-grep' was not found\n"

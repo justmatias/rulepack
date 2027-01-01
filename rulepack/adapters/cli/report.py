@@ -49,36 +49,25 @@ def build_step_report(step: StepResult) -> StepReport:
             assert_never(unreachable)
 
 
-def log_step_messages(result: StepResult) -> None:
-    match result:
+def report_step(
+    *, command: str, name: str, step: StepResult, json_output: bool
+) -> None:
+    """Report how a command's step ended, and exit 1 if it failed."""
+    if json_output:
+        write_json_output({name: build_step_report(step).model_dump()})
+    match step:
+        case StepPassed():
+            logger.info("%s: %s OK", command, name)
+            return
+        case StepSkipped(reason=reason):
+            logger.info("%s: %s skipped (%s)", command, name, reason)
+            return
         case StepFailedError(messages=messages):
-            for message in messages:
-                logger.error("%s", message)
-        case StepPassed() | StepSkipped() | StepFailedFindings() | StepFailedReport():
+            if not json_output:
+                logger.error("%s", "\n".join(messages))
+        case StepFailedFindings() | StepFailedReport():
             pass
         case _ as unreachable:
             assert_never(unreachable)
-
-
-def report_results(
-    *, command: str, results: dict[str, StepResult], json_output: bool
-) -> bool:
-    succeeded = True
-    for name, result in results.items():
-        match result:
-            case StepSkipped(reason=reason):
-                logger.info("%s: %s skipped (%s)", command, name, reason)
-            case StepPassed():
-                logger.info("%s: %s OK", command, name)
-            case StepFailedFindings() | StepFailedError() | StepFailedReport():
-                logger.error("%s: %s FAILED", command, name)
-                succeeded = False
-            case _ as unreachable:
-                assert_never(unreachable)
-    if json_output:
-        serialized = {
-            name: build_step_report(result).model_dump()
-            for name, result in results.items()
-        }
-        write_json_output(serialized)
-    return succeeded
+    logger.error("%s: %s FAILED", command, name)
+    raise typer.Exit(1)

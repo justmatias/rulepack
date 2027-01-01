@@ -88,7 +88,7 @@ class StepFailedReport(StrictModel):
     pass
 
 
-type TextStepResult = StepPassed | StepSkipped | StepFailedError | StepFailedReport
+type TextStepResult = StepPassed | StepSkipped | StepFailedReport
 type FindingsStepResult = (
     StepPassed | StepSkipped | StepFailedFindings | StepFailedError
 )

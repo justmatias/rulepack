@@ -2,7 +2,6 @@ import logging
 from pathlib import Path
 from typing import assert_never, overload
 
-from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.models.config import CHECKS_DIR_NAME, ResolvedConfig
 from rulepack.core.models.lint import (
     ChangedSelection,
@@ -43,9 +42,7 @@ logger = logging.getLogger(__name__)
 NO_FILES_TO_SCAN = "no files to scan"
 
 
-def finish_without_scan(
-    run: LintRun, *, step: StepSkipped | StepFailedError
-) -> LintScanResult:
+def finish_without_scan(run: LintRun, *, step: StepSkipped) -> LintScanResult:
     match run:
         case TextLintRun():
             return TextLintResult(step=step, selection=run.selection)
@@ -202,9 +199,4 @@ def run_lint_scan(
         for check_id in sorted(selection.local_ids & selection.checks.keys()):
             logger.info("lint: the repo's check %s replaces the pack check", check_id)
         logger.info("lint: running scan")
-        try:
-            return run_scan_step(run=run, scanner=scanner, deps=deps)
-        except ToolNotFoundError as error:
-            logger.error("lint: scan: %s", error)
-            step = StepFailedError(messages=[str(error)])
-            return finish_without_scan(run, step=step)
+        return run_scan_step(run=run, scanner=scanner, deps=deps)
