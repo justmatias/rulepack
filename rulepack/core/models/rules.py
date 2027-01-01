@@ -24,6 +24,10 @@ class PackCheck(StrictModel):
     commit: CommitHash | None
 
 
+def find_off_reason(body: dict[object, object]) -> str | None:
+    return "disabled by severity: off" if body.get("severity") == "off" else None
+
+
 class RuleSelection(StrictModel):
     project_checks: list[tuple[Path, RuleDocument]]
     local_ids: set[str]
@@ -47,7 +51,16 @@ class RuleSelection(StrictModel):
         overrides: PackOverrides,
     ) -> Self:
         """Apply precedence: project checks, then selected pack checks, then personal rules."""
+        # An override can only turn a check on: it cannot set "off".
+        off_checks = {
+            check_id: reason
+            for check_id, check in checks.items()
+            if check_id not in overrides.severity
+            and (reason := find_off_reason(check.document.body))
+        }
+        # Later entries win when a check is excluded for more than one reason.
         exclusions = {
+            **off_checks,
             **dict.fromkeys(overrides.disable, "disabled by pack_overrides.disable"),
             **dict.fromkeys(local_ids & checks.keys(), "replaced by a project rule"),
         }

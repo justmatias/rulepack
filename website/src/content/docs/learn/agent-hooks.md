@@ -42,7 +42,7 @@ Standalone [`rulepack lint`](/reference/#rulepack-lint), pre-commit, and CI do n
 
 ## Personal rule
 
-A **personal rule** is an ast-grep check placed in `~/.config/rulepack/lint/rules/`. Hooks scan with personal rules alongside repo checks and selected packs, even in repos without a `.rulepack.toml`. Project rules with the same `id` take precedence.
+A **personal rule** is an ast-grep check placed in `~/.config/rulepack/lint/rules/`. Hooks scan with personal rules alongside repo checks and selected packs, even in repos without a `.rulepack.toml`. Project rules with the same `id` take precedence. So do selected pack checks, unless disabled or set to `severity: off`.
 
 Personal rules are excluded from `rulepack lint`, pre-commit, and CI by default; pass `--personal-rules` to include them on demand.
 
