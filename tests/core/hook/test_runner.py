@@ -69,7 +69,7 @@ def test_post_edit_reports_a_finding_when_an_edited_file_breaks_a_rule(
         directory=project_root, paths=[violating_target], session_id=""
     )
 
-    report = runner.report(list(runner.scan(request)))
+    report = runner.report(list(runner.scan(request))).lines
 
     assert any("sample-error" in line for line in report)
 
@@ -90,7 +90,7 @@ def test_post_edit_reports_nothing_when_no_rule_applies_to_the_edited_file(
     scans = list(runner.scan(request))
 
     assert [item.scan for item in scans] == [StepSkipped(reason=NO_FILES_TO_SCAN)]
-    assert not runner.report(scans)
+    assert not runner.report(scans).lines
 
 
 @pytest.mark.usefixtures("_fail_changed_lines")
@@ -101,7 +101,7 @@ def test_post_edit_keeps_every_finding_when_git_cannot_answer(
         directory=project_root, paths=[violating_target], session_id=""
     )
 
-    report = frozen_hook_runner.report(list(frozen_hook_runner.scan(request)))
+    report = frozen_hook_runner.report(list(frozen_hook_runner.scan(request))).lines
 
     assert any("sample-error" in line for line in report)
 
@@ -191,6 +191,46 @@ def test_run_reports_finished_findings_once_when_a_later_project_keeps_failing(
         assert "not_a_setting" in warning
 
 
+def test_run_repeats_only_the_unsaved_finding_when_a_history_cannot_be_saved(
+    *,
+    project_root: Path,
+    fake_state_store: FakeSessionStateStore,
+    two_project_edit: Callable[..., tuple[HookEventDeps, PostEditInput]],
+) -> None:
+    deps, request = two_project_edit(session_id="s")
+    subproject = project_root / "sub"
+    fake_state_store.save_errors[subproject] = PermissionError("denied")
+    run = partial(
+        run_hook_event,
+        request=request,
+        event="post-edit",
+        report_errors=True,
+        min_severity=None,
+        started=math.inf,
+        deps=deps,
+    )
+    assert not fake_state_store.states
+
+    first = run()
+
+    assert [line.partition(" sample-error")[0] for line in first.lines] == [
+        "app.py:3",
+        "sub/app.py:3",
+    ]
+    assert first.warnings == [
+        f"rulepack hook: history not saved for {subproject}: denied"
+    ]
+    assert list(fake_state_store.states) == [(project_root, "s")]
+    fake_state_store.save_errors.clear()
+
+    repeated = run()
+
+    assert [line.partition(" sample-error")[0] for line in repeated.lines] == [
+        "sub/app.py:3"
+    ]
+    assert not repeated.warnings
+
+
 def test_run_reports_ast_grep_timeout_when_engine_scan_times_out(
     *,
     project_root: Path,
@@ -236,7 +276,7 @@ def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
         deps=replace(violating_deps, lint=replace(violating_deps.lint, vcs=workspace)),
     )
     request = StopInput(directory=project_root, session_id="", continuation=False)
-    touched = runner.report(list(runner.scan(request)))
+    touched = runner.report(list(runner.scan(request))).lines
     assert any("sample-error" in line for line in touched)
     workspace = FakeWorkspaceVcs(
         changes=ChangedSelection(files=[violating_target], diff_base=None),
@@ -245,7 +285,7 @@ def test_stop_drops_a_finding_when_the_vcs_reports_no_changed_line(
     lint = replace(violating_deps.lint, vcs=workspace)
     runner = replace(runner, deps=replace(violating_deps, lint=lint))
 
-    report = runner.report(list(runner.scan(request)))
+    report = runner.report(list(runner.scan(request))).lines
 
     assert not report
 
@@ -275,7 +315,7 @@ def test_post_edit_scans_only_the_edited_file_when_another_file_breaks_a_rule(
     fake_projects.files[edited] = "value = 1\n"
     request = PostEditInput(directory=project_root, paths=[edited], session_id="")
 
-    assert not post_edit_runner.report(list(post_edit_runner.scan(request)))
+    assert not post_edit_runner.report(list(post_edit_runner.scan(request))).lines
     assert fake_scanner.scanned_targets == [FileListTarget(files=["edited.py"])]
 
 
@@ -287,7 +327,7 @@ def test_post_edit_labels_each_project_when_a_patch_edits_two_of_them(
     deps, request = two_project_edit()
     runner = make_runner(event="post-edit", deps=deps)
 
-    report = runner.report(list(runner.scan(request)))
+    report = runner.report(list(runner.scan(request))).lines
 
     assert [line.partition(" sample-error")[0] for line in report] == [
         "app.py:3",
@@ -373,7 +413,7 @@ def test_report_keeps_the_event_threshold_when_severities_are_mixed(
 ) -> None:
     runner = make_runner(event=event, min_severity=min_severity)
 
-    report = runner.report([ProjectScan(scan=judge_findings(severity_findings))])
+    report = runner.report([ProjectScan(scan=judge_findings(severity_findings))]).lines
 
     assert [line.split()[1].rstrip(":") for line in report] == shown
 
@@ -404,9 +444,11 @@ def test_report_names_the_retrieval_command_when_findings_are_omitted(
         finding_factory.build(line=line, severity="error") for line in range(1, 200)
     ]
 
-    report = make_runner(event=event).report([
-        ProjectScan(scan=judge_findings(findings))
-    ])
+    report = (
+        make_runner(event=event)
+        .report([ProjectScan(scan=judge_findings(findings))])
+        .lines
+    )
 
     assert f"`{command}`" in report[-1]
 
@@ -475,7 +517,7 @@ def test_post_edit_reports_both_projects_when_one_has_an_engine_error(
     )
     runner = make_runner(event="post-edit", deps=deps)
 
-    report = runner.report(list(runner.scan(request)))
+    report = runner.report(list(runner.scan(request))).lines
 
     assert any("broken.yml" in line for line in report)
     assert any(line.startswith("app.py:3 sample-error") for line in report)
@@ -498,7 +540,7 @@ def test_post_edit_scans_from_the_working_directory_when_there_is_no_repository(
         directory=project_root, paths=[violating_target], session_id=""
     )
 
-    report = runner.report(list(runner.scan(request)))
+    report = runner.report(list(runner.scan(request))).lines
 
     assert any("sample-error" in line for line in report)
 

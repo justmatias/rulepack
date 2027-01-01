@@ -231,12 +231,12 @@ def test_reporter_reports_a_finding_once_when_the_session_repeats_it(
     with fake_state_store.transaction(timeout=0) as states:
         assert not states.load(root=project_root, session="s").files
 
-    first = findings_reporter.report([scan], projects=fake_projects)
+    first = findings_reporter.report([scan], projects=fake_projects).lines
 
     assert first
     with fake_state_store.transaction(timeout=0) as states:
         assert states.load(root=project_root, session="s").files
-    assert not findings_reporter.report([scan], projects=fake_projects)
+    assert not findings_reporter.report([scan], projects=fake_projects).lines
 
     clean = TrackedScan(
         scan=judge_findings([]),
@@ -244,7 +244,7 @@ def test_reporter_reports_a_finding_once_when_the_session_repeats_it(
             session="s", root=project_root, scanned_files={base_finding.file}
         ),
     )
-    assert not findings_reporter.report([clean], projects=fake_projects)
+    assert not findings_reporter.report([clean], projects=fake_projects).lines
     with fake_state_store.transaction(timeout=0) as states:
         assert not states.load(root=project_root, session="s").files
 
@@ -272,10 +272,10 @@ def test_reporter_delivers_omitted_findings_later_when_two_projects_overflow(
 ) -> None:
     *first, first_footer = findings_reporter.report(
         list(two_project_scans), projects=fake_projects
-    )
+    ).lines
     *second, second_footer = findings_reporter.report(
         list(two_project_scans), projects=fake_projects
-    )
+    ).lines
 
     assert not set(first) & set(second)
     omitted_first = int(first_footer.split()[1])
