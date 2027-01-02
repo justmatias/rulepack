@@ -16,17 +16,34 @@ def locate_cache_root() -> Path:
 
 
 def write_text_atomically(*, path: Path, text: str) -> None:
-    existing_file = path.is_file()
-    if existing_file and path.read_bytes() == text.encode("utf-8"):
-        return
-    temporary = path.with_name(f".{uuid4().hex}.tmp")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    # Writes through a symlink. Path.resolve raises on a loop on Python 3.12.
+    target = Path(os.path.realpath(path))
+    mode = None
+    if target.is_file():
+        if target.read_bytes() == text.encode("utf-8"):
+            return
+        mode = target.stat().st_mode
+    temporary = target.with_name(f".{uuid4().hex}.tmp")
+    # A rewrite stays private until it takes the target's mode.
+    descriptor = os.open(
+        temporary,
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+        0o666 if mode is None else 0o600,
+    )
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as pending:
             pending.write(text)
-        if existing_file:
-            shutil.copymode(path, temporary)
-        temporary.replace(path)
+        if mode is not None:
+            shutil.copymode(target, temporary)
+            # Only Windows needs this; POSIX refuses it for another user's file.
+            with contextlib.suppress(OSError):
+                target.chmod(mode | stat.S_IWRITE)
+        temporary.replace(target)
+    except BaseException:
+        if mode is not None:
+            with contextlib.suppress(OSError):
+                target.chmod(mode)
+        raise
     finally:
         if temporary.exists():
             # A copied read-only mode can prevent cleanup on Windows.

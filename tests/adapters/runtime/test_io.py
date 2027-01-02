@@ -1,4 +1,5 @@
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -8,6 +9,7 @@ from rulepack.adapters.runtime import (
     prune_oldest_files,
     write_text_atomically,
 )
+from tests.helpers.integration import symlink_or_skip
 
 
 def test_cache_root_uses_xdg_cache_home_when_absolute(cache_home: Path) -> None:
@@ -23,17 +25,101 @@ def test_cache_root_defaults_to_home_when_xdg_cache_home_is_unusable(
 
 @pytest.mark.usefixtures("_patch_rename_to_fail")
 def test_atomic_write_preserves_original_when_replacement_fails(
+    existing_target: Path,
+) -> None:
+    mode = existing_target.stat().st_mode
+    assert existing_target.read_bytes() == b"original"
+
+    with pytest.raises(PermissionError, match="rename denied"):
+        write_text_atomically(path=existing_target, text="updated")
+
+    assert existing_target.read_bytes() == b"original"
+    assert existing_target.stat().st_mode == mode
+    assert list(existing_target.parent.iterdir()) == [existing_target]
+
+
+@pytest.mark.usefixtures("_patch_rename_to_fail")
+def test_atomic_write_leaves_no_file_when_creating_one_fails(tmp_path: Path) -> None:
+    assert not list(tmp_path.iterdir())
+
+    with pytest.raises(PermissionError, match="rename denied"):
+        write_text_atomically(path=tmp_path / "new.toml", text="created")
+
+    assert not list(tmp_path.iterdir())
+
+
+def test_atomic_write_keeps_the_mode_when_the_target_exists(
+    existing_target: Path,
+) -> None:
+    mode = existing_target.stat().st_mode
+    assert existing_target.read_bytes() == b"original"
+
+    write_text_atomically(path=existing_target, text="updated")
+
+    assert existing_target.read_bytes() == b"updated"
+    assert existing_target.stat().st_mode == mode
+
+
+@pytest.mark.usefixtures("_patch_chmod_to_fail")
+def test_atomic_write_replaces_the_target_when_chmod_is_refused(
     tmp_path: Path,
 ) -> None:
-    target = tmp_path / "config.toml"
+    target = tmp_path / "shared.toml"
     target.write_bytes(b"original")
     assert target.read_bytes() == b"original"
 
-    with pytest.raises(PermissionError, match="rename denied"):
-        write_text_atomically(path=target, text="updated")
+    write_text_atomically(path=target, text="updated")
 
-    assert target.read_bytes() == b"original"
-    assert list(tmp_path.iterdir()) == [target]
+    assert target.read_bytes() == b"updated"
+
+
+def test_atomic_write_applies_the_umask_when_the_file_is_new(tmp_path: Path) -> None:
+    reference = tmp_path / "reference.toml"
+    reference.write_bytes(b"reference")
+    target = tmp_path / "new.toml"
+    assert not target.exists()
+
+    write_text_atomically(path=target, text="created")
+
+    assert target.stat().st_mode == reference.stat().st_mode
+
+
+def test_atomic_write_stays_private_when_rewriting_a_file(
+    tmp_path: Path, open_spy: Mock
+) -> None:
+    target = tmp_path / "settings.json"
+    target.write_bytes(b"original")
+    open_spy.assert_not_called()
+
+    write_text_atomically(path=target, text="updated")
+
+    assert open_spy.call_args.args[2] == 0o600
+
+
+def test_atomic_write_keeps_the_link_when_the_target_is_a_symlink(
+    tmp_path: Path,
+) -> None:
+    real_target = tmp_path / "real.toml"
+    real_target.write_bytes(b"original")
+    link = tmp_path / "link.toml"
+    symlink_or_skip(link=link, target=real_target)
+    assert link.read_bytes() == b"original"
+
+    write_text_atomically(path=link, text="updated")
+
+    assert link.is_symlink()
+    assert real_target.read_bytes() == b"updated"
+
+
+def test_atomic_write_succeeds_when_the_symlink_loops(tmp_path: Path) -> None:
+    first, second = tmp_path / "first.toml", tmp_path / "second.toml"
+    symlink_or_skip(link=first, target=second)
+    symlink_or_skip(link=second, target=first)
+    assert not first.exists()
+
+    write_text_atomically(path=first, text="updated")
+
+    assert first.read_bytes() == b"updated"
 
 
 def test_prune_oldest_files_keeps_newest_when_limit_exceeded(
