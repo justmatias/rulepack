@@ -2,6 +2,25 @@
 
 <!-- version list -->
 
+## v0.59.7 (2027-01-02)
+
+### Bug Fixes
+
+- **cli**: Report each failure once and exit 2 without ast-grep
+  ([#950](https://github.com/justmatias/rulepack/pull/950),
+  [`87ba003`](https://github.com/justmatias/rulepack/commit/87ba0035c2f08c20bc23391cd6d9d0cb306c40a2))
+
+- **hook**: Name the Git command when a hook runs out of time
+  ([#952](https://github.com/justmatias/rulepack/pull/952),
+  [`658665c`](https://github.com/justmatias/rulepack/commit/658665c6897d5f253ede62f2fc34fec4793c32aa))
+
+### Testing
+
+- **lint**: Cover text runs without a scan and engine errors
+  ([#951](https://github.com/justmatias/rulepack/pull/951),
+  [`99547ac`](https://github.com/justmatias/rulepack/commit/99547ac6791473a9456cce6b5def206f240e027b))
+
+
 ## v0.59.6 (2027-01-01)
 
 ### Bug Fixes
