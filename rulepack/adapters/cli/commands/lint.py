@@ -5,12 +5,17 @@ from typing import Annotated, assert_never
 import typer
 
 from rulepack.adapters.runtime import measure_phase
-from rulepack.core.lint import run_lint_scan, select_scan
+from rulepack.core.lint import (
+    run_lint_scan,
+    select_changed_files,
+    select_files,
+)
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import (
     Finding,
     FindingsLintResult,
     FindingsLintRun,
+    FullScan,
     LintRun,
     ScanSelection,
     TextLintResult,
@@ -18,7 +23,7 @@ from rulepack.core.models.lint import (
     find_diff_base,
     list_findings,
 )
-from rulepack.core.ports import DEFAULT_BASE_REFS
+from rulepack.core.ports import DEFAULT_BASE_REFS, LintDeps
 from rulepack.core.shared import collapse_text
 from rulepack.injections import build_lint_deps
 
@@ -79,6 +84,24 @@ def write_findings(findings: list[Finding]) -> None:
     write_output("".join(format_finding(finding) for finding in ordered))
 
 
+def select_scan(
+    *,
+    config: ResolvedConfig,
+    deps: LintDeps,
+    files: list[Path] | None,
+    changed: bool,
+    base_ref: str | None,
+) -> ScanSelection:
+    projects = deps.packs.projects
+    if files is not None:
+        return select_files(config=config, paths=files, projects=projects)
+    if changed:
+        return select_changed_files(
+            config=config, base_ref=base_ref, vcs=deps.vcs, projects=projects
+        )
+    return FullScan()
+
+
 def build_lint_run(
     *,
     config: ResolvedConfig,
@@ -126,8 +149,7 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
         config=config,
         selection=select_scan(
             config=config,
-            vcs=deps.vcs,
-            projects=packs.projects,
+            deps=deps,
             files=files,
             changed=changed,
             base_ref=base_ref,

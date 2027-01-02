@@ -157,6 +157,16 @@ def test_lint_changed_reports_earlier_branch_commit_when_hooks_omit_it(
     assert "current.py" in result.stdout
 
 
+def test_lint_changed_fails_when_the_repository_has_no_default_branch(
+    lint_project: CliProject,
+) -> None:
+    run_git(lint_project.root, "branch", "--move", "trunk")
+
+    result = lint_project.run("lint", "--changed")
+
+    assert_operational_error(result, "pass --base-ref")
+
+
 def test_lint_changed_fails_when_a_pack_is_unlocked_and_the_tree_is_clean(
     consumer_project: CliProject,
 ) -> None:

@@ -1,41 +1,62 @@
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
-from typing import Any
 
 import pytest
 
 from rulepack.adapters.storage.fake import FakeProjectStore
 from rulepack.core.errors import LintError
-from rulepack.core.lint import select_scan
+from rulepack.core.lint import select_changed_files, select_files
 from rulepack.core.lint.selection import ExclusionPattern
 from rulepack.core.models.config import ProjectConfig, ResolvedConfig, ScanSettings
 from rulepack.core.models.lint import (
+    ChangedSelection,
     EmptySelection,
     ExplicitFiles,
-    ScanSelection,
     list_selected_files,
 )
 from rulepack.core.ports import WorkspaceVcs
 from tests.helpers.pure import list_relative_names
 
 
-def test_each_mode_selects_only_its_files_when_the_project_is_nested(
+@pytest.mark.parametrize(
+    ("names", "expected"),
+    [(["kept.py", "missing.py", "notes.txt"], ["kept.py", "notes.txt"]), ([], [])],
+    ids=["one-missing", "none"],
+)
+def test_explicit_selection_keeps_the_files_that_exist_when_one_is_missing(
     *,
     nested_project: Path,
     nested_projects: FakeProjectStore,
-    scan_selection_case: tuple[dict[str, Any], type[ScanSelection], list[str]],
-    nested_changed_vcs: WorkspaceVcs,
+    names: list[str],
+    expected: list[str],
 ) -> None:
-    arguments, kind, expected = scan_selection_case
-    config = nested_projects.resolve_config(start=nested_project)
-
-    selection = select_scan(
-        config=config, vcs=nested_changed_vcs, projects=nested_projects, **arguments
+    selection = select_files(
+        config=nested_projects.resolve_config(start=nested_project),
+        paths=[nested_project / name for name in names],
+        projects=nested_projects,
     )
 
-    assert isinstance(selection, kind)
     files = list_selected_files(selection)
     assert list_relative_names(files, nested_project) == expected
+
+
+def test_changed_selection_lists_the_changed_files_when_the_project_is_nested(
+    *,
+    nested_project: Path,
+    nested_projects: FakeProjectStore,
+    nested_changed_vcs: WorkspaceVcs,
+) -> None:
+    selection = select_changed_files(
+        config=nested_projects.resolve_config(start=nested_project),
+        base_ref="HEAD",
+        vcs=nested_changed_vcs,
+        projects=nested_projects,
+    )
+
+    assert selection == ChangedSelection(
+        files=[nested_project / "notes.txt", nested_project / "untracked.py"],
+        diff_base="HEAD",
+    )
 
 
 def test_changed_selection_is_empty_when_nothing_changed(
@@ -43,12 +64,8 @@ def test_changed_selection_is_empty_when_nothing_changed(
 ) -> None:
     config = nested_projects.resolve_config(start=nested_project)
 
-    selection = select_scan(
-        config=config,
-        vcs=fake_vcs,
-        projects=nested_projects,
-        changed=True,
-        base_ref="HEAD",
+    selection = select_changed_files(
+        config=config, base_ref="HEAD", vcs=fake_vcs, projects=nested_projects
     )
 
     assert selection == EmptySelection()
@@ -68,34 +85,25 @@ def test_changed_selection_is_empty_when_every_changed_file_is_excluded(
         values=ProjectConfig(scan=ScanSettings(exclude=["**"])),
     )
 
-    selection = select_scan(
+    selection = select_changed_files(
         config=config,
+        base_ref="HEAD",
         vcs=nested_changed_vcs,
         projects=nested_projects,
-        changed=True,
-        base_ref="HEAD",
     )
 
     assert selection == EmptySelection()
 
 
 def test_explicit_selection_works_when_the_project_has_no_git(
-    *,
-    project_root: Path,
-    make_config: Callable[..., ResolvedConfig],
-    fake_vcs: WorkspaceVcs,
+    *, project_root: Path, make_config: Callable[..., ResolvedConfig]
 ) -> None:
     plain = project_root / "plain"
     config = make_config(root=plain, git_root=None)
     projects = FakeProjectStore(configs={plain: config}, files={plain / "a.py": ""})
     assert config.git_root is None
 
-    selection = select_scan(
-        config=config,
-        vcs=fake_vcs,
-        projects=projects,
-        files=[plain / "a.py"],
-    )
+    selection = select_files(config=config, paths=[plain / "a.py"], projects=projects)
 
     assert selection == ExplicitFiles(files=[plain / "a.py"])
 
@@ -111,7 +119,9 @@ def test_changed_selection_fails_when_the_project_has_no_git(
     projects = FakeProjectStore(configs={plain: config})
 
     with pytest.raises(LintError, match="needs a git repository"):
-        select_scan(config=config, vcs=fake_vcs, projects=projects, changed=True)
+        select_changed_files(
+            config=config, base_ref=None, vcs=fake_vcs, projects=projects
+        )
 
 
 @pytest.mark.parametrize(

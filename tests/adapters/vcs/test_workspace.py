@@ -92,23 +92,40 @@ def test_fails_when_the_folder_is_not_a_git_repository(
 
 
 @pytest.mark.usefixtures("_commit_unrelated_history")
-def test_fails_when_explicit_base_ref_has_no_merge_base(
-    feature_repository: Path, workspace_vcs: WorkspaceVcs
+@pytest.mark.parametrize("base_ref", [None, "main"], ids=["default", "explicit"])
+def test_fails_when_the_base_ref_has_no_merge_base(
+    *, feature_repository: Path, workspace_vcs: WorkspaceVcs, base_ref: str | None
 ) -> None:
     with pytest.raises(LintError, match="no merge base between 'main'"):
-        workspace_vcs.list_changed_files(root=feature_repository, base_ref="main")
+        workspace_vcs.list_changed_files(root=feature_repository, base_ref=base_ref)
 
 
-@pytest.mark.usefixtures("_commit_unrelated_history")
-def test_compares_against_head_when_default_base_ref_has_no_merge_base(
-    feature_repository: Path, workspace_vcs: WorkspaceVcs
+@pytest.mark.parametrize("default_ref", ["heads/master", "remotes/origin/master"])
+def test_lists_committed_changes_when_the_default_branch_is_master(
+    *,
+    feature_repository: Path,
+    commit: Callable[..., None],
+    workspace_vcs: WorkspaceVcs,
+    default_ref: str,
 ) -> None:
-    (feature_repository / "b.py").write_text("x = 3\n", encoding="utf-8")
+    run_git(feature_repository, "update-ref", f"refs/{default_ref}", "main")
+    run_git(feature_repository, "branch", "--quiet", "-D", "main")
+    (feature_repository / "a.py").write_text("x = 2\n", encoding="utf-8")
+    commit(feature_repository)
 
     changed = workspace_vcs.list_changed_files(root=feature_repository)
 
     assert isinstance(changed, ChangedSelection)
-    assert list_relative_names(changed.files, feature_repository) == ["b.py"]
+    assert list_relative_names(changed.files, feature_repository) == ["a.py"]
+
+
+def test_fails_when_no_default_base_ref_exists(
+    feature_repository: Path, workspace_vcs: WorkspaceVcs
+) -> None:
+    run_git(feature_repository, "branch", "--quiet", "-D", "main")
+
+    with pytest.raises(LintError, match=r"none of origin/HEAD, .* exists"):
+        workspace_vcs.list_changed_files(root=feature_repository)
 
 
 def test_lists_committed_changes_when_the_explicit_base_starts_with_a_dash(
@@ -155,15 +172,13 @@ def test_changed_files_times_out_when_deadline_has_expired(
         workspace_vcs.list_changed_files(root=feature_repository)
 
 
-def test_lists_an_untracked_file_named_head_when_uncommitted(
+def test_lists_an_untracked_file_named_head_when_the_base_is_head(
     feature_repository: Path, workspace_vcs: WorkspaceVcs
 ) -> None:
     (feature_repository / "HEAD").touch()
     (feature_repository / "a.py").write_text("x = 2\n", encoding="utf-8")
 
-    changed = workspace_vcs.list_changed_files(
-        root=feature_repository, uncommitted=True
-    )
+    changed = workspace_vcs.list_changed_files(root=feature_repository, base_ref="HEAD")
 
     assert isinstance(changed, ChangedSelection)
     assert changed.files == sorted((
@@ -175,7 +190,7 @@ def test_lists_an_untracked_file_named_head_when_uncommitted(
 def test_lists_each_uncommitted_file_when_the_root_is_in_a_subfolder(
     nested_project: Path, workspace_vcs: WorkspaceVcs
 ) -> None:
-    changed = workspace_vcs.list_changed_files(root=nested_project, uncommitted=True)
+    changed = workspace_vcs.list_changed_files(root=nested_project, base_ref="HEAD")
 
     assert isinstance(changed, ChangedSelection)
     assert list_relative_names(changed.files, nested_project) == [
@@ -194,7 +209,7 @@ def test_lists_staged_and_untracked_files_when_there_is_no_commit(
         (tmp_path / name).write_text("x = 1\n", encoding="utf-8")
     run_git(tmp_path, "add", "staged.py")
 
-    changed = workspace_vcs.list_changed_files(root=tmp_path, uncommitted=True)
+    changed = workspace_vcs.list_changed_files(root=tmp_path, base_ref="HEAD")
 
     assert isinstance(changed, ChangedSelection)
     assert changed.diff_base is None

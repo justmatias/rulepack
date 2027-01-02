@@ -8,25 +8,23 @@ from rulepack.core.models.packs import LockEntry, SourceRefs
 from rulepack.core.shared import CommitHash
 
 # origin/HEAD names the remote's default branch when the clone recorded it.
-DEFAULT_BASE_REFS = ("origin/HEAD", "origin/main", "main")
+DEFAULT_BASE_REFS = ("origin/HEAD", "origin/main", "main", "origin/master", "master")
 
 
 class WorkspaceVcs(Protocol):
     @abstractmethod
     def list_changed_files(
-        self, *, root: Path, base_ref: str | None = None, uncommitted: bool = False
+        self, *, root: Path, base_ref: str | None = None
     ) -> EmptySelection | ChangedSelection:
         """Changed files under `root`, and the commit they were compared with.
 
-        Committed changes since the merge base with the base ref, uncommitted
-        changes, and untracked files. Without an explicit base, the base is the
-        first of `DEFAULT_BASE_REFS` that exists. If it has no merge base,
-        compare against HEAD (or include staged files before the first commit).
-        An explicit base must resolve. With `uncommitted`, no base ref is
-        compared: only uncommitted changes and untracked files are listed.
+        Committed changes since the merge base with `base_ref`, uncommitted
+        changes, and untracked files. Without `base_ref`, the base is the first
+        of `DEFAULT_BASE_REFS` that exists. Before the first commit there is
+        nothing to compare with, and staged and untracked files are listed.
 
         Raises `LintError` when version control fails or runs out of time, and
-        when an explicit base does not resolve.
+        when the base does not exist or has no merge base with HEAD.
         """
         ...
 

@@ -14,7 +14,7 @@ class FakeWorkspaceVcs(WorkspaceVcs):
     changed_lines: ChangedLines
 
     def list_changed_files(
-        self, *, root: Path, base_ref: str | None = None, uncommitted: bool = False
+        self, *, root: Path, base_ref: str | None = None
     ) -> EmptySelection | ChangedSelection:
         return self.changes
 

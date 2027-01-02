@@ -16,11 +16,9 @@ HUNK_HEADER_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 class GitWorkspaceVcs(WorkspaceVcs):
     def list_changed_files(
-        self, *, root: Path, base_ref: str | None = None, uncommitted: bool = False
+        self, *, root: Path, base_ref: str | None = None
     ) -> EmptySelection | ChangedSelection:
-        diff_base = self._resolve_diff_base(
-            root=root, base_ref=base_ref, uncommitted=uncommitted
-        )
+        diff_base = self._find_diff_base(root, base_ref)
         names = self._read_git_paths(
             root,
             "diff",
@@ -128,34 +126,32 @@ class GitWorkspaceVcs(WorkspaceVcs):
         unescaped, _ = codecs.escape_decode(path[1:-1].encode())
         return unescaped.decode("utf-8", errors="replace")
 
-    def _resolve_diff_base(
-        self, *, root: Path, base_ref: str | None, uncommitted: bool
-    ) -> str | None:
-        if uncommitted:
-            return self._find_head(root)
-        if base_ref is not None:
-            return self._resolve_explicit_base(root, base_ref)
-        return self._resolve_default_base(root)
-
-    def _resolve_explicit_base(self, root: Path, base_ref: str) -> str:
+    def _find_diff_base(self, root: Path, base_ref: str | None) -> str | None:
+        """The merge base of `base_ref` and HEAD, or None before the first commit."""
+        if base_ref is None:
+            base_ref = self._find_default_base_ref(root)
+        if base_ref is not None and (
+            merge_base := self._find_merge_base(root, base_ref)
+        ):
+            return merge_base
+        if not self._ref_exists(root, "HEAD"):
+            return None
+        if base_ref is None:
+            raise LintError(
+                f"no default base ref: none of {', '.join(DEFAULT_BASE_REFS)} exists. "
+                "Fetch the default branch first "
+                "(CI: actions/checkout with fetch-depth: 0) or pass --base-ref."
+            )
         if not self._ref_exists(root, base_ref):
             raise LintError(
                 f"base ref {base_ref!r} does not exist. Fetch it first "
                 "(CI: actions/checkout with fetch-depth: 0)."
             )
-        if (merge_base := self._find_merge_base(root, base_ref)) is None:
-            raise LintError(
-                f"no merge base between {base_ref!r} and HEAD (shallow clone?)."
-            )
-        return merge_base
-
-    def _resolve_default_base(self, root: Path) -> str | None:
-        base_ref = self._find_default_base_ref(root)
-        if base_ref is not None and (
-            merge_base := self._find_merge_base(root, base_ref)
-        ):
-            return merge_base
-        return self._find_head(root)
+        raise LintError(
+            f"no merge base between {base_ref!r} and HEAD. Fetch the full history "
+            "first (CI: actions/checkout with fetch-depth: 0) or pass another "
+            "--base-ref."
+        )
 
     def _find_default_base_ref(self, root: Path) -> str | None:
         queries = "".join(f"{ref}^{{commit}}\n" for ref in DEFAULT_BASE_REFS)
@@ -172,9 +168,6 @@ class GitWorkspaceVcs(WorkspaceVcs):
             ),
             None,
         )
-
-    def _find_head(self, root: Path) -> str | None:
-        return "HEAD" if self._ref_exists(root, "HEAD") else None
 
     def _find_merge_base(self, root: Path, base_ref: str) -> str | None:
         completed = self._run_git(root, "merge-base", "--", base_ref, "HEAD")
