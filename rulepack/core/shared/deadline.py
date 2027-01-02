@@ -3,6 +3,7 @@ import math
 from collections.abc import Callable, Generator
 from contextvars import ContextVar
 from dataclasses import dataclass
+from typing import overload
 
 type MonotonicClock = Callable[[], float]
 
@@ -25,6 +26,14 @@ def apply_deadline(
         yield
     finally:
         _ACTIVE_DEADLINE.reset(token)
+
+
+@overload
+def limit_timeout(timeout: float) -> float: ...
+
+
+@overload
+def limit_timeout(timeout: None) -> float | None: ...
 
 
 def limit_timeout(timeout: float | None) -> float | None:

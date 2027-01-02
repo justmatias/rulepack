@@ -2,7 +2,10 @@ import contextlib
 import os
 import re
 import signal
+import sqlite3
+import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -32,7 +35,10 @@ def test_read_refs_keeps_the_other_clone_when_a_parallel_run_finished_first(
     [clone] = cache_directory.glob("*/clone.git")
     assert read_head_commit(clone) == read_head_commit(source_work)
     assert (clone / "winner-marker").is_file()
-    assert list(clone.parent.iterdir()) == [clone]
+    assert {path.name for path in clone.parent.iterdir()} == {
+        clone.name,
+        GitSourceVcs.LOCK_NAME,
+    }
 
 
 @pytest.mark.usefixtures("_patch_rename_to_fail")
@@ -45,7 +51,9 @@ def test_read_refs_leaves_nothing_behind_when_the_rename_fails(
         source_vcs.read_refs(source_url)
 
     assert cache_directory.is_dir()
-    assert not list(cache_directory.glob("*/*"))
+    assert [path.name for path in cache_directory.glob("*/*")] == [
+        GitSourceVcs.LOCK_NAME
+    ]
 
 
 @pytest.mark.usefixtures("_change_to_source_parent")
@@ -112,7 +120,9 @@ def test_read_refs_times_out_when_clone_stalls(
     assert message.startswith("failed to run git clone ")
     assert f" for {source_url}: timed out" in message
     assert timeouts[0] == pytest.approx(0.05)
-    assert not list(cache_directory.glob("*/*"))
+    assert [path.name for path in cache_directory.glob("*/*")] == [
+        GitSourceVcs.LOCK_NAME
+    ]
 
 
 def test_read_refs_times_out_at_the_deadline_when_it_comes_before_the_git_timeout(
@@ -133,7 +143,9 @@ def test_read_refs_times_out_at_the_deadline_when_it_comes_before_the_git_timeou
         source_vcs.read_refs(source_url)
 
     assert timeouts[0] == pytest.approx(0.01)
-    assert not list(cache_directory.glob("*/*"))
+    assert [path.name for path in cache_directory.glob("*/*")] == [
+        GitSourceVcs.LOCK_NAME
+    ]
 
 
 def test_read_refs_times_out_when_fetch_stalls(
@@ -217,7 +229,10 @@ def test_fetch_commit_fails_and_caches_nothing_when_a_symlink_escapes(
     assert source_url in message
     assert escaping_symlink_commit in message
     [source_cache] = cache_directory.iterdir()
-    assert [path.name for path in source_cache.iterdir()] == ["clone.git"]
+    assert sorted(path.name for path in source_cache.iterdir()) == sorted([
+        "clone.git",
+        GitSourceVcs.LOCK_NAME,
+    ])
 
 
 @pytest.mark.usefixtures("_hide_git")
@@ -309,3 +324,157 @@ def test_read_refs_uses_the_cached_clone_when_the_vcs_is_reused(
     assert source_vcs.read_refs(source_url) == before
     assert "later" not in before.branches
     assert "later" in GitSourceVcs().read_refs(source_url).branches
+
+
+def test_read_refs_times_out_when_another_connection_holds_the_fetch_lock(
+    *,
+    source_url: str,
+    fetch_lock_holder: sqlite3.Connection,
+    shorten_git_timeout: Callable[[], None],
+) -> None:
+    assert fetch_lock_holder.in_transaction
+    shorten_git_timeout()
+
+    with pytest.raises(
+        ConfigError,
+        match=r"timed out waiting for the fetch lock .*database is locked",
+    ) as error_info:
+        GitSourceVcs().read_refs(source_url)
+
+    assert source_url in str(error_info.value)
+
+
+def test_read_refs_times_out_at_the_deadline_when_waiting_for_the_fetch_lock(
+    *,
+    source_url: str,
+    fetch_lock_holder: sqlite3.Connection,
+    frozen_clock: Callable[[], float],
+) -> None:
+    assert fetch_lock_holder.in_transaction
+
+    with (
+        apply_deadline(frozen_clock(), clock=frozen_clock),
+        pytest.raises(
+            ConfigError,
+            match=r"timed out waiting for the fetch lock .*database is locked",
+        ),
+    ):
+        GitSourceVcs().read_refs(source_url)
+
+
+def test_read_refs_waits_for_the_fetch_lock_when_it_is_released(
+    *,
+    source_url: str,
+    fetch_lock_holder: sqlite3.Connection,
+    lock_attempt_event: threading.Event,
+) -> None:
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(GitSourceVcs().read_refs, source_url)
+        assert lock_attempt_event.wait(timeout=10)
+        assert not future.done()
+        fetch_lock_holder.rollback()
+        refs = future.result(timeout=30)
+
+    assert "main" in refs.branches
+
+
+def test_read_refs_succeeds_when_several_runs_fetch_the_same_clone(
+    *, source_url: str, source_work: Path, source_vcs: SourceVcs
+) -> None:
+    source_vcs.read_refs(source_url)
+    run_git(source_work, "push", "--quiet", "origin", "HEAD:refs/heads/parallel")
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        results = list(
+            executor.map(lambda _: GitSourceVcs().read_refs(source_url), range(4))
+        )
+
+    assert all("parallel" in refs.branches for refs in results)
+
+
+def test_read_refs_releases_the_fetch_lock_when_fetch_fails(
+    *,
+    source_url: str,
+    source_work: Path,
+    cache_directory: Path,
+    source_vcs: SourceVcs,
+) -> None:
+    source_vcs.read_refs(source_url)
+    [clone] = cache_directory.glob("*/clone.git")
+    bare = source_work.with_suffix(".git")
+    bare.rename(bare.with_name("moved.git"))
+
+    with pytest.raises(ConfigError, match="git fetch"):
+        GitSourceVcs().read_refs(source_url)
+
+    with contextlib.closing(
+        sqlite3.connect(clone.parent / GitSourceVcs.LOCK_NAME, timeout=0)
+    ) as lock:
+        lock.execute("BEGIN IMMEDIATE")
+
+
+@pytest.mark.usefixtures("_trace_git")
+# pylint: disable-next=too-many-arguments  # fixtures for a concurrent fetch race
+def test_fetch_commit_skips_fetch_when_another_run_fetched_while_it_waited(
+    *,
+    source_url: str,
+    source_work: Path,
+    cache_directory: Path,
+    fetch_lock_holder: sqlite3.Connection,
+    lock_attempt_event: threading.Event,
+    git_trace: Path,
+) -> None:
+    run_git(source_work, "commit", "--allow-empty", "--quiet", "-m", "later")
+    commit = read_head_commit(source_work)
+    run_git(source_work, "push", "--quiet", "origin", "main")
+    [clone] = cache_directory.glob("*/clone.git")
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(GitSourceVcs().fetch_commit, source_url, commit)
+        assert lock_attempt_event.wait(timeout=10)
+        run_git(
+            clone,
+            "fetch",
+            "--quiet",
+            "origin",
+            "+refs/heads/*:refs/heads/*",
+            "+refs/tags/*:refs/tags/*",
+        )
+        assert not future.done()
+        fetch_lock_holder.rollback()
+        result = future.result(timeout=30)
+
+    assert result == clone.parent / commit
+    assert (result / "packs.toml").is_file()
+    trace = git_trace.read_text(encoding="utf-8")
+    assert "archive" in trace
+    assert "--prune" not in trace
+
+
+def test_fetch_commit_reuses_extracted_commit_when_extracted_while_it_waited(
+    *,
+    source_url: str,
+    source_work: Path,
+    cache_directory: Path,
+    fetch_lock_holder: sqlite3.Connection,
+    lock_attempt_event: threading.Event,
+) -> None:
+    run_git(source_work, "commit", "--allow-empty", "--quiet", "-m", "later")
+    commit = read_head_commit(source_work)
+    run_git(source_work, "push", "--quiet", "origin", "main")
+    [clone] = cache_directory.glob("*/clone.git")
+    final = clone.parent / commit
+    bare = source_work.with_suffix(".git")
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(GitSourceVcs().fetch_commit, source_url, commit)
+        assert lock_attempt_event.wait(timeout=10)
+        final.mkdir()
+        (final / "winner-marker").write_text("done", encoding="utf-8")
+        bare.rename(bare.with_name("moved.git"))
+        assert not future.done()
+        fetch_lock_holder.rollback()
+        result = future.result(timeout=30)
+
+    assert result == final
+    assert (final / "winner-marker").is_file()
