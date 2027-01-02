@@ -5,6 +5,8 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from pydantic import Field
+
 from rulepack.core.models.hook import (
     HookRunOutcome,
     ProjectScan,
@@ -53,66 +55,51 @@ def reconcile_session_state(
         for path, counts in state.files.items()
         if path not in scope.scanned_files
     }
-    occurrences: dict[str, list[Occurrence]] = defaultdict(list)
-    for path, matches in sorted(grouped.items()):
-        for occurrence in match_occurrences(
-            path=scope.root / path,
-            read_lines=read_lines,
+    tracked = [
+        finding
+        for path, matches in sorted(grouped.items())
+        for finding in track_findings(
+            path=path,
+            lines=read_lines(scope.root / path),
             findings=matches,
             previous=state.files.get(path, {}),
-        ):
-            if occurrence.reported or meets_severity(
-                occurrence.finding, min_severity=min_severity
-            ):
-                occurrences[path].append(occurrence)
-
-    return ReconciledFindings(
-        unscanned_files=unscanned_files,
-        occurrences=occurrences,
-    )
+        )
+        if finding.reported or meets_severity(finding, min_severity=min_severity)
+    ]
+    return ReconciledFindings(unscanned_files=unscanned_files, findings=tracked)
 
 
-class Occurrence(StrictModel):
-    finding: Finding
-    key: str
-    reported: bool
+class TrackedFinding(Finding):
+    path: str = Field(description="Its file, as the history names it.")
+    key: str = Field(description="What the history counts it under.")
+    reported: bool = Field(description="Whether an earlier report showed it.")
 
 
 class ReconciledFindings(StrictModel):
     unscanned_files: ReportedCounts
-    occurrences: dict[str, list[Occurrence]]
+    findings: list[TrackedFinding]
 
     @property
     def new_findings(self) -> list[Finding]:
-        return [
-            occurrence.finding
-            for path_occurrences in self.occurrences.values()
-            for occurrence in path_occurrences
-            if not occurrence.reported
-        ]
+        return [finding for finding in self.findings if not finding.reported]
 
 
 def finalize_session_state(
-    reconciled: ReconciledFindings, *, omitted: list[Finding]
+    reconciled: ReconciledFindings, *, shown: list[TrackedFinding]
 ) -> SessionState:
-    unseen = Counter(item.model_dump_json() for item in omitted)
+    grouped: dict[str, dict[tuple[str, str], Counter[str]]] = defaultdict(
+        lambda: defaultdict(Counter)
+    )
+    reported = [finding for finding in reconciled.findings if finding.reported]
+    for finding in (*reported, *shown):
+        grouped[finding.path][build_group_key(finding)][finding.key] += 1
     next_files = dict(reconciled.unscanned_files)
-    for path, path_occurrences in reconciled.occurrences.items():
-        updated: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
-        for occurrence in path_occurrences:
-            if not occurrence.reported:
-                identity = occurrence.finding.model_dump_json()
-                if unseen[identity]:
-                    unseen[identity] -= 1
-                    continue
-            group = build_group_key(occurrence.finding)
-            updated[group][occurrence.key] += 1
-        if updated:
-            next_files[path] = {
-                key: count
-                for group in list(updated.values())[-MAX_DISPLAY_GROUPS_PER_FILE:]
-                for key, count in group.items()
-            }
+    for path, groups in sorted(grouped.items()):
+        next_files[path] = {
+            key: count
+            for group in list(groups.values())[-MAX_DISPLAY_GROUPS_PER_FILE:]
+            for key, count in group.items()
+        }
     return SessionState(files=dict(list(next_files.items())[-MAX_TRACKED_FILES:]))
 
 
@@ -125,14 +112,9 @@ def compute_finding_key(finding: Finding, lines: list[str]) -> str:
     return hashlib.blake2s(json.dumps(identity).encode(), digest_size=16).hexdigest()
 
 
-def match_occurrences(
-    *,
-    path: Path,
-    read_lines: Callable[[Path], list[str]],
-    findings: list[Finding],
-    previous: dict[str, int],
-) -> Iterator[Occurrence]:
-    lines = read_lines(path)
+def track_findings(
+    *, path: str, lines: list[str], findings: list[Finding], previous: dict[str, int]
+) -> Iterator[TrackedFinding]:
     remaining: Counter[str] = Counter()
     for key, count in previous.items():
         remaining[key.partition(":")[0]] += count
@@ -142,7 +124,9 @@ def match_occurrences(
     ]
     for key, finding in sorted(matches, key=lambda item: item[0] not in previous):
         identity = key.partition(":")[0]
-        yield Occurrence(finding=finding, key=key, reported=remaining[identity] > 0)
+        yield TrackedFinding(
+            **finding.model_dump(), path=path, key=key, reported=remaining[identity] > 0
+        )
         remaining[identity] -= 1
 
 
@@ -182,7 +166,7 @@ class FindingsReporter:
                 visible.append(ProjectScan(project=item.project, scan=scan))
             report = self.formatter.format(visible)
             warnings = self._save_histories(
-                histories=histories, omitted=report.omitted, states=states
+                histories=histories, shown=report.shown, states=states
             )
             return HookRunOutcome(warnings=warnings, lines=report.lines)
 
@@ -190,7 +174,7 @@ class FindingsReporter:
     def _save_histories(
         *,
         histories: list[tuple[str, SessionScope, ReconciledFindings]],
-        omitted: dict[str, list[Finding]],
+        shown: dict[str, list[Finding]],
         states: SessionStateTransaction,
     ) -> list[str]:
         """Save each project's history and return a warning for each that fails.
@@ -200,7 +184,14 @@ class FindingsReporter:
         """
         warnings: list[str] = []
         for project, scope, reconciled in histories:
-            state = finalize_session_state(reconciled, omitted=omitted.get(project, []))
+            state = finalize_session_state(
+                reconciled,
+                shown=[
+                    finding
+                    for finding in shown.get(project, [])
+                    if isinstance(finding, TrackedFinding)
+                ],
+            )
             try:
                 states.save(root=scope.root, session=scope.session, state=state)
             except OSError as error:

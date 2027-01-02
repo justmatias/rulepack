@@ -114,6 +114,14 @@ def collect_finding_entries(scans: list[ProjectScan]) -> list[FindingEntry]:
     return entries
 
 
+def group_findings(entries: list[ReportEntry]) -> dict[str, list[Finding]]:
+    findings: dict[str, list[Finding]] = defaultdict(list)
+    for entry in entries:
+        if isinstance(entry, FindingEntry):
+            findings[entry.project].append(entry.finding)
+    return dict(findings)
+
+
 class FindingsFormatter(StrictModel):
     char_budget: int
     retrieval_command: str
@@ -124,7 +132,7 @@ class FindingsFormatter(StrictModel):
         lines = [entry.text for entry in entries]
         truncated = any(entry.truncated for entry in entries)
         if not truncated and len("\n".join(lines)) <= self.char_budget:
-            return FindingsReport(lines=lines)
+            return FindingsReport(lines=lines, shown=group_findings(entries))
 
         shown = 0
         length = 0
@@ -135,13 +143,9 @@ class FindingsFormatter(StrictModel):
                 break
             shown += 1
 
-        omitted: dict[str, list[Finding]] = defaultdict(list)
-        for entry in entries[shown:]:
-            if isinstance(entry, FindingEntry):
-                omitted[entry.project].append(entry.finding)
         return FindingsReport(
             lines=[*lines[:shown], self._format_footer(len(entries) - shown)],
-            omitted=dict(omitted),
+            shown=group_findings(entries[:shown]),
         )
 
     def _format_footer(self, omitted: int) -> str:

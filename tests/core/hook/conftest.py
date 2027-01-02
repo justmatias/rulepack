@@ -25,8 +25,6 @@ from rulepack.core.hook.history import (
     MAX_DISPLAY_GROUPS_PER_FILE,
     MAX_TRACKED_FILES,
     FindingsReporter,
-    finalize_session_state,
-    reconcile_session_state,
 )
 from rulepack.core.hook.runner import HookRunner
 from rulepack.core.models.config import (
@@ -75,6 +73,7 @@ from .helpers import (
     POST_EDIT_UNDER_STOP,
     REMOVAL_CASES,
     RETRIEVAL_COMMAND,
+    UNLIMITED_BUDGET,
     BrokenHookCase,
     CoverageCase,
     FileState,
@@ -104,19 +103,19 @@ def tight_budget(request: pytest.FixtureRequest) -> int:
 
 @pytest.fixture
 def scan_session(
-    project_root: Path, fake_projects: FakeProjectStore
+    *,
+    project_root: Path,
+    fake_projects: FakeProjectStore,
+    fake_state_store: FakeSessionStateStore,
+    findings_reporter: FindingsReporter,
 ) -> Callable[..., SessionScan]:
-    current = SessionState()
-
     def run(
         *,
         findings: list[Finding],
         files: set[str] | None = None,
-        omitted: list[Finding] | None = None,
+        budget: int = UNLIMITED_BUDGET,
         min_severity: Severity = "hint",
-        state: SessionState | None = None,
     ) -> SessionScan:
-        nonlocal current
         scope = SessionScope(
             session="s",
             root=project_root,
@@ -127,17 +126,31 @@ def scan_session(
                 for finding in findings
             },
         )
-        result = reconcile_session_state(
-            state=state if state is not None else current,
-            findings=findings,
-            scope=scope,
+        reporter = replace(
+            findings_reporter,
             min_severity=min_severity,
-            read_lines=fake_projects.read_source_lines,
+            formatter=FindingsFormatter(
+                char_budget=budget, retrieval_command=RETRIEVAL_COMMAND
+            ),
         )
-        current = finalize_session_state(result, omitted=omitted or [])
-        return SessionScan(new_findings=result.new_findings, state=current)
+        scan = TrackedScan(scan=judge_findings(findings), scope=scope)
+        outcome = reporter.report([scan], projects=fake_projects)
+        state = fake_state_store.states.get((project_root, "s"), SessionState())
+        return SessionScan(lines=outcome.lines, state=state)
 
     return run
+
+
+@pytest.fixture
+def _change_each_source_once_it_is_read(monkeypatch: pytest.MonkeyPatch) -> None:
+    read_source_lines = FakeProjectStore.read_source_lines
+
+    def read_then_change(projects: FakeProjectStore, path: Path) -> list[str]:
+        lines = read_source_lines(projects, path)
+        projects.files[path] = "changed()\n"
+        return lines
+
+    monkeypatch.setattr(FakeProjectStore, "read_source_lines", read_then_change)
 
 
 @pytest.fixture

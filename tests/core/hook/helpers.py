@@ -33,9 +33,12 @@ from tests.helpers.pure import (
 RETRIEVAL_COMMAND = "rulepack lint --json"
 
 
+UNLIMITED_BUDGET = 1_000_000
+
+
 @dataclass(frozen=True, slots=True)
 class SessionScan:
-    new_findings: list[Finding]
+    lines: list[str]
     state: SessionState
 
 
@@ -61,6 +64,16 @@ def render_findings(
         char_budget=budget,
         retrieval_command=command,
     ).format(scans)
+
+
+def list_lines(*findings: Finding) -> list[str]:
+    return render_findings(findings=list(findings), budget=UNLIMITED_BUDGET).lines
+
+
+def measure_budget(*, findings: list[Finding], shown: int) -> int:
+    """The budget that fits the first `shown` lines and the footer for the rest."""
+    footer = render_findings(findings=findings[shown:], budget=0).lines[-1]
+    return len("\n".join([*list_lines(*findings)[:shown], footer]))
 
 
 class OtherScope(BaseModel):
