@@ -265,14 +265,14 @@ validation, previous-pin diffs and
 3. `HookRunner.report` chooses the budget and recovery command.
    [FindingsReporter.report](rulepack/core/hook/history.py) takes one lock across the
    `TrackedScan`s, which carry a `SessionScope`, within the hook's deadline. It
-   reduces each of those to new occurrences using history matching in the same module,
+   reduces each of those to new findings using history matching in the same module,
    and filters the rest with the [severity policy](rulepack/core/hook/policy.py).
    The [session store](rulepack/adapters/sessions/sqlite.py) keeps the lock and
    histories in the user's cache folder, never in the shared
    temp directory, where one account's lock would block another's.
 4. [FindingsFormatter.format](rulepack/core/hook/format.py) fits one line per error
-   and finding into the report. The reporter uses
-   the omitted occurrences to exclude unseen findings before saving history
+   and finding into the report, and returns the findings it showed. Each still
+   carries its history key, so the reporter adds them to the history and saves it
    atomically under the lock. `run_hook_event` returns the lines and warnings,
    and the harness's `write` turns the lines into a `HookResult`, which holds the
    output and exit code the CLI prints.

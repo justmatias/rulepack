@@ -25,7 +25,7 @@ def test_prints_the_message_once_when_a_rule_repeats(
         "src/service.py:2 no-print",
         "src/service.py:7 no-print",
     ]
-    assert report.omitted == {}
+    assert report.shown == {"": findings}
 
 
 def test_prints_each_message_when_a_rule_has_distinct_messages(
@@ -56,7 +56,7 @@ def test_keeps_every_line_when_the_report_exactly_fits(
     report = render_findings(findings=findings, budget=len("\n".join(lines)))
 
     assert report.lines == lines
-    assert report.omitted == {}
+    assert report.shown == {"": findings}
 
 
 def test_keeps_a_line_when_it_exactly_fits_beside_the_omission_footer(
@@ -73,7 +73,7 @@ def test_keeps_a_line_when_it_exactly_fits_beside_the_omission_footer(
     report = render_findings(findings=findings, budget=len("\n".join(lines)))
 
     assert report.lines == lines
-    assert report.omitted == {"": findings[2:]}
+    assert report.shown == {"": findings[:2]}
 
 
 def test_stays_within_budget_when_many_engine_errors_are_long() -> None:
@@ -83,7 +83,7 @@ def test_stays_within_budget_when_many_engine_errors_are_long() -> None:
 
     assert len("\n".join(report.lines)) <= POST_EDIT_CHAR_BUDGET
     assert "18 more omitted." in report.lines[-1]
-    assert report.omitted == {}
+    assert report.shown == {}
 
 
 def test_omits_the_message_when_a_finding_has_none(
@@ -215,10 +215,7 @@ def test_recovery_names_each_project_root_when_a_project_is_omitted(
     ]
     report = render_findings(scans=scans, budget=130)
     assert report.lines[0].startswith("api/")
-    assert report.omitted == {
-        "web": list_findings(scans[1].scan),
-        "worker": list_findings(scans[2].scan),
-    }
+    assert report.shown == {"api": list_findings(scans[0].scan)}
     assert "`rulepack lint --json` at each project root." in report.lines[-1]
 
 
@@ -290,7 +287,7 @@ def test_stops_at_the_first_line_that_does_not_fit_when_over_budget(
         "src/service.py:1 no-print: Use logging instead of print.",
         "... 2 more omitted. Run `rulepack lint --json` at each project root.",
     ]
-    assert report.omitted == {"": findings[1:]}
+    assert report.shown == {"": findings[:1]}
 
 
 def test_omits_every_finding_when_an_engine_error_does_not_fit(
@@ -301,7 +298,7 @@ def test_omits_every_finding_when_an_engine_error_does_not_fit(
 
     assert report.lines[0] == "a"
     assert "2 more omitted." in report.lines[-1]
-    assert report.omitted == {"": findings}
+    assert report.shown == {}
 
 
 def test_prints_only_the_footer_when_the_first_line_exceeds_the_budget(
@@ -313,7 +310,7 @@ def test_prints_only_the_footer_when_the_first_line_exceeds_the_budget(
     assert report.lines == [
         "... 1 more omitted. Run `rulepack lint --json` at each project root."
     ]
-    assert report.omitted == {"": findings}
+    assert report.shown == {}
 
 
 def test_report_stays_within_budget_when_lines_are_omitted(

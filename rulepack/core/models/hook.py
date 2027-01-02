@@ -272,9 +272,9 @@ class TrackedScan(ProjectScan):
 
 
 class FindingsReport(StrictModel):
-    lines: list[str] = Field(default_factory=list)
-    omitted: dict[str, list[Finding]] = Field(
-        default_factory=dict,
+    lines: list[str]
+    shown: dict[str, list[Finding]] = Field(
+        description="The findings the lines show, by project."
     )
 
 

@@ -1,6 +1,8 @@
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from rulepack.adapters.sessions.fake import FakeSessionStateStore
 from rulepack.adapters.storage.fake import FakeProjectStore
 from rulepack.core.hook.history import (
@@ -11,20 +13,20 @@ from rulepack.core.hook.history import (
 from rulepack.core.models.hook import SessionScope, TrackedScan
 from rulepack.core.models.lint import Finding, judge_findings
 
-from .helpers import SessionScan
+from .helpers import SessionScan, list_lines, measure_budget
 
 
-def test_reconcile_emits_only_new_findings_when_the_set_changes(
+def test_report_shows_only_new_findings_when_the_set_changes(
     scan_session: Callable[..., SessionScan], three_findings: list[Finding]
 ) -> None:
     a, b, c = three_findings
-    assert scan_session(findings=[a, b]).new_findings == [a, b]
-    assert scan_session(findings=[a, b, c]).new_findings == [c]
-    assert scan_session(findings=[a, c]).new_findings == []
-    assert scan_session(findings=[a, b, c]).new_findings == [b]
+    assert scan_session(findings=[a, b]).lines == list_lines(a, b)
+    assert scan_session(findings=[a, b, c]).lines == list_lines(c)
+    assert scan_session(findings=[a, c]).lines == []
+    assert scan_session(findings=[a, b, c]).lines == list_lines(b)
 
 
-def test_reconcile_reports_earlier_match_when_inserted(
+def test_report_shows_an_earlier_match_when_it_is_inserted(
     *,
     project_root: Path,
     fake_projects: FakeProjectStore,
@@ -34,11 +36,11 @@ def test_reconcile_reports_earlier_match_when_inserted(
     fake_projects.files[project_root / "a.py"] = "first()\nsecond()\n"
     first = base_finding.model_copy(update={"file": "a.py"})
     second = first.model_copy(update={"line": 2, "end_line": 2})
-    assert scan_session(findings=[second]).new_findings == [second]
-    assert scan_session(findings=[first, second]).new_findings == [first]
+    assert scan_session(findings=[second]).lines == list_lines(second)
+    assert scan_session(findings=[first, second]).lines == list_lines(first)
 
 
-def test_reconcile_distinguishes_matches_when_one_changes_on_the_same_line(
+def test_report_shows_one_match_when_one_of_two_on_a_line_changes(
     *,
     project_root: Path,
     fake_projects: FakeProjectStore,
@@ -51,12 +53,12 @@ def test_reconcile_distinguishes_matches_when_one_changes_on_the_same_line(
         update={"file": "a.py", "column": 1, "end_line": 1, "end_column": 4}
     )
     second = first.model_copy(update={"column": 6, "end_column": 9})
-    assert scan_session(findings=[first, second]).new_findings == [first, second]
+    assert scan_session(findings=[first, second]).lines == list_lines(first, second)
     fake_projects.files[source] = "b(); a()"
-    assert scan_session(findings=[first, second]).new_findings == [first]
+    assert scan_session(findings=[first, second]).lines == list_lines(first)
 
 
-def test_reconcile_suppresses_finding_when_text_after_its_end_changes(
+def test_report_is_empty_when_only_the_text_after_a_finding_changes(
     *,
     project_root: Path,
     fake_projects: FakeProjectStore,
@@ -68,53 +70,53 @@ def test_reconcile_suppresses_finding_when_text_after_its_end_changes(
     finding = base_finding.model_copy(
         update={"file": "a.py", "column": 6, "end_column": 9}
     )
-    assert scan_session(findings=[finding]).new_findings == [finding]
+    assert scan_session(findings=[finding]).lines == list_lines(finding)
     fake_projects.files[source] = "a(); b(); d()"
-    assert scan_session(findings=[finding]).new_findings == []
+    assert scan_session(findings=[finding]).lines == []
 
 
-def test_reconcile_suppresses_finding_when_lines_shift(
+def test_report_is_empty_when_a_finding_only_shifts_lines(
     scan_session: Callable[..., SessionScan], base_finding: Finding
 ) -> None:
-    assert scan_session(findings=[base_finding]).new_findings == [base_finding]
+    assert scan_session(findings=[base_finding]).lines == list_lines(base_finding)
     shifted = base_finding.model_copy(update={"line": 15})
-    assert scan_session(findings=[shifted]).new_findings == []
+    assert scan_session(findings=[shifted]).lines == []
 
 
-def test_reconcile_tracks_identical_occurrences_when_ten_findings_persist_across_eight_edits(
+def test_report_tracks_identical_findings_when_ten_persist_across_eight_edits(
     scan_session: Callable[..., SessionScan], base_finding: Finding
 ) -> None:
     ten = [base_finding.model_copy(update={"line": index}) for index in range(1, 11)]
-    assert scan_session(findings=ten).new_findings == ten
+    assert scan_session(findings=ten).lines == list_lines(*ten)
     for _ in range(7):
-        assert scan_session(findings=ten).new_findings == []
-    assert scan_session(findings=ten[:4] + ten[5:]).new_findings == []
-    assert scan_session(findings=ten).new_findings == [ten[4]]
+        assert scan_session(findings=ten).lines == []
+    assert scan_session(findings=ten[:4] + ten[5:]).lines == []
+    assert scan_session(findings=ten).lines == list_lines(ten[4])
 
 
-def test_reconcile_preserves_unscanned_files_when_scan_is_partial(
+def test_history_keeps_unscanned_files_when_the_scan_is_partial(
     scan_session: Callable[..., SessionScan],
     two_file_findings: tuple[Finding, Finding],
 ) -> None:
     a, b = two_file_findings
-    assert scan_session(findings=[a], files={"a.py"}).new_findings == [a]
-    assert scan_session(findings=[b], files={"b.py"}).new_findings == [b]
+    assert scan_session(findings=[a], files={"a.py"}).lines == list_lines(a)
+    assert scan_session(findings=[b], files={"b.py"}).lines == list_lines(b)
     assert scan_session(findings=[], files={"b.py"}).state.files.keys() == {"a.py"}
-    assert scan_session(findings=[a, b]).new_findings == [b]
+    assert scan_session(findings=[a, b]).lines == list_lines(b)
 
 
-def test_reconcile_keeps_one_group_when_messages_differ_only_in_spacing(
+def test_history_keeps_one_group_when_messages_differ_only_in_spacing(
     scan_session: Callable[..., SessionScan], base_finding: Finding
 ) -> None:
     findings = [
         base_finding.model_copy(update={"line": line, "message": "warn" + " " * line})
         for line in range(1, MAX_DISPLAY_GROUPS_PER_FILE + 2)
     ]
-    assert len(scan_session(findings=findings).new_findings) == len(findings)
-    assert scan_session(findings=findings).new_findings == []
+    assert len(scan_session(findings=findings).lines) == len(findings)
+    assert scan_session(findings=findings).lines == []
 
 
-def test_finalize_bounds_display_groups_per_file_when_limit_is_exceeded(
+def test_history_bounds_the_groups_per_file_when_the_limit_is_exceeded(
     *,
     scan_session: Callable[..., SessionScan],
     excess_file_findings: list[Finding],
@@ -124,7 +126,7 @@ def test_finalize_bounds_display_groups_per_file_when_limit_is_exceeded(
     assert len(scan.state.files["big.py"]) == MAX_DISPLAY_GROUPS_PER_FILE
 
 
-def test_finalize_bounds_tracked_files_when_limit_is_exceeded(
+def test_history_bounds_the_tracked_files_when_the_limit_is_exceeded(
     *,
     scan_session: Callable[..., SessionScan],
     excess_session_findings: list[Finding],
@@ -134,7 +136,7 @@ def test_finalize_bounds_tracked_files_when_limit_is_exceeded(
     assert len(scan.state.files) == MAX_TRACKED_FILES
 
 
-def test_finalize_retains_reported_copy_when_identical_new_copy_is_omitted(
+def test_history_keeps_the_reported_copy_when_an_identical_new_one_is_omitted(
     scan_session: Callable[..., SessionScan], base_finding: Finding
 ) -> None:
     path = base_finding.file
@@ -142,16 +144,17 @@ def test_finalize_retains_reported_copy_when_identical_new_copy_is_omitted(
     initial = scan_session(findings=[base_finding])
     assert list(initial.state.files[path].values()) == [1]
 
-    with_duplicate = scan_session(findings=copies, omitted=[base_finding])
-    assert with_duplicate.new_findings == [base_finding]
+    with_duplicate = scan_session(findings=copies, budget=0)
+    assert "1 more omitted" in with_duplicate.lines[0]
     assert list(with_duplicate.state.files[path].values()) == [1]
 
     shown = scan_session(findings=copies)
-    assert shown.new_findings == [base_finding]
+    assert shown.lines == list_lines(base_finding)
     assert list(shown.state.files[path].values()) == [2]
 
 
-def test_finalize_preserves_original_key_when_source_changes_before_saving(
+@pytest.mark.usefixtures("_change_each_source_once_it_is_read")
+def test_history_keeps_the_scanned_text_when_the_source_changes_before_saving(
     *,
     project_root: Path,
     fake_projects: FakeProjectStore,
@@ -163,55 +166,58 @@ def test_finalize_preserves_original_key_when_source_changes_before_saving(
     finding = base_finding.model_copy(
         update={"file": "a.py", "line": 1, "column": 1, "end_line": 1, "end_column": 8}
     )
-    reconciled = scan_session(findings=[finding])
-    assert reconciled.new_findings == [finding]
-    fake_projects.files[source] = "changed()\n"
+    assert scan_session(findings=[finding]).lines == list_lines(finding)
+    assert fake_projects.files[source] == "changed()\n"
 
-    assert scan_session(findings=[finding], state=reconciled.state).new_findings == [
-        finding
-    ]
     fake_projects.files[source] = "first()\n"
-    assert scan_session(findings=[finding], state=reconciled.state).new_findings == []
+    assert scan_session(findings=[finding]).lines == []
 
 
-def test_finalize_preserves_shifted_line_when_new_finding_is_omitted(
+def test_history_keeps_the_shifted_line_when_a_new_finding_is_omitted(
     scan_session: Callable[..., SessionScan], base_finding: Finding
 ) -> None:
     shifted = base_finding.model_copy(update={"line": 15})
     extra = base_finding.model_copy(update={"line": 20, "rule": "rule-extra"})
-    initial = scan_session(findings=[base_finding])
-    assert initial.new_findings == [base_finding]
+    assert scan_session(findings=[base_finding]).lines == list_lines(base_finding)
 
-    reconciled = scan_session(findings=[shifted, extra], omitted=[extra])
-    assert reconciled.new_findings == [extra]
-    stored_keys = list(reconciled.state.files[base_finding.file])
-    assert len(stored_keys) == 1
-    assert stored_keys[0].endswith(":15")
-    assert scan_session(findings=[shifted, extra]).new_findings == [extra]
+    scan = scan_session(findings=[shifted, extra], budget=0)
+
+    [stored_key] = scan.state.files[base_finding.file]
+    assert stored_key.endswith(":15")
+    assert scan_session(findings=[shifted, extra]).lines == list_lines(extra)
 
 
-def test_finalize_applies_capacity_limits_when_omitted_findings_are_excluded(
+def test_history_counts_only_shown_findings_when_the_limit_is_exceeded(
     scan_session: Callable[..., SessionScan],
     excess_file_findings: list[Finding],
 ) -> None:
-    omitted = excess_file_findings[MAX_DISPLAY_GROUPS_PER_FILE:]
-    reconciled = scan_session(findings=excess_file_findings, omitted=omitted)
-    assert reconciled.new_findings == excess_file_findings
-    stored = reconciled.state.files["big.py"]
-    assert len(stored) == MAX_DISPLAY_GROUPS_PER_FILE
-    assert scan_session(findings=excess_file_findings).new_findings == omitted
+    budget = measure_budget(
+        findings=excess_file_findings, shown=MAX_DISPLAY_GROUPS_PER_FILE
+    )
+    scan = scan_session(findings=excess_file_findings, budget=budget)
+    assert len(scan.lines) == MAX_DISPLAY_GROUPS_PER_FILE + 1
+    assert len(scan.state.files["big.py"]) == MAX_DISPLAY_GROUPS_PER_FILE
+
+    later = scan_session(findings=excess_file_findings)
+
+    assert later.lines == list_lines(
+        *excess_file_findings[MAX_DISPLAY_GROUPS_PER_FILE:]
+    )
 
 
-def test_finalize_keeps_delivered_findings_when_one_of_their_rule_is_omitted(
+def test_history_keeps_the_shown_finding_when_another_of_its_rule_is_omitted(
     scan_session: Callable[..., SessionScan], base_finding: Finding
 ) -> None:
-    second = base_finding.model_copy(update={"line": 2})
-    first = scan_session(findings=[base_finding, second], omitted=[second])
-    assert first.new_findings == [base_finding, second]
+    # The omission footer is shorter than a line with this path.
+    first = base_finding.model_copy(update={"file": "nested/" * 20 + "a.py"})
+    second = first.model_copy(update={"line": 2})
+    budget = measure_budget(findings=[first, second], shown=1)
+    scan = scan_session(findings=[first, second], budget=budget)
+    assert scan.lines[:-1] == list_lines(first)
 
-    later = scan_session(findings=[base_finding, second])
+    later = scan_session(findings=[first, second])
 
-    assert later.new_findings == [second]
+    assert later.lines == list_lines(second)
 
 
 def test_reporter_reports_a_finding_once_when_the_session_repeats_it(
@@ -249,17 +255,16 @@ def test_reporter_reports_a_finding_once_when_the_session_repeats_it(
         assert not states.load(root=project_root, session="s").files
 
 
-def test_reconcile_records_a_filtered_finding_only_when_it_was_already_reported(
+def test_history_keeps_a_filtered_finding_only_when_it_was_already_reported(
     *, scan_session: Callable[..., SessionScan], base_finding: Finding
 ) -> None:
     never_reported = scan_session(findings=[base_finding], min_severity="error")
-    assert never_reported.new_findings == []
+    assert never_reported.lines == []
     assert never_reported.state.files == {}
 
     reported = scan_session(findings=[base_finding]).state
-    filtered = scan_session(
-        findings=[base_finding], min_severity="error", state=reported
-    ).state
+    assert reported.files
+    filtered = scan_session(findings=[base_finding], min_severity="error").state
 
     assert filtered == reported
 
