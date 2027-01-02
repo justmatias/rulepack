@@ -20,7 +20,7 @@ invalid:
   - "from rulepack.injections.lint import build_lint_deps"
   - "from rulepack.adapters.engine.ast_grep.sgconfig import read_rule_documents"
   - "from rulepack.adapters.engine.ast_grep import discovery"
-  - "from rulepack.adapters.vcs.git.process import run_git_process"
+  - "from rulepack.adapters.runtime.process import run_process"
   - "from rulepack.core.ports.engine import RuleEngine"
   - "from rulepack.core.shared.paths import format_relative_posix"
   - "import rulepack.adapters.runtime.io"

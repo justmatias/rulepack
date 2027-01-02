@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.core.errors import DeadlineExceededError, LintError
+from rulepack.core.errors import LintError
 from rulepack.core.models.lint import ChangedSelection, EmptySelection
 from rulepack.core.ports import WorkspaceVcs
 from rulepack.core.shared import apply_deadline
@@ -148,7 +148,10 @@ def test_compares_against_the_remote_default_branch_when_origin_head_is_set(
 def test_changed_files_times_out_when_deadline_has_expired(
     feature_repository: Path, workspace_vcs: WorkspaceVcs
 ) -> None:
-    with apply_deadline(0, clock=lambda: 1), pytest.raises(DeadlineExceededError):
+    with (
+        apply_deadline(0, clock=lambda: 1),
+        pytest.raises(LintError, match="timed out before it started"),
+    ):
         workspace_vcs.list_changed_files(root=feature_repository)
 
 

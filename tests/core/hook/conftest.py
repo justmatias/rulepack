@@ -18,7 +18,7 @@ from rulepack.adapters.harnesses.fake import FakeHookSettingsReader
 from rulepack.adapters.sessions.fake import FakeSessionStateStore
 from rulepack.adapters.storage.fake import FakeProjectStore
 from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
-from rulepack.core.errors import DeadlineExceededError, LintError
+from rulepack.core.errors import LintError
 from rulepack.core.hook import diagnose_hooks, plan_install, plan_uninstall
 from rulepack.core.hook.format import STOP_CHAR_BUDGET, FindingsFormatter
 from rulepack.core.hook.history import (
@@ -389,17 +389,9 @@ def recording_vcs(fake_vcs: WorkspaceVcs) -> RecordingWorkspaceVcs:
     return RecordingWorkspaceVcs(inner=fake_vcs)
 
 
-@pytest.fixture(
-    params=[
-        LintError("git diff failed"),
-        DeadlineExceededError("git diff timed out"),
-    ],
-    ids=["git-fails", "timeout"],
-)
-def _fail_changed_lines(
-    request: pytest.FixtureRequest, recording_vcs: RecordingWorkspaceVcs
-) -> None:
-    recording_vcs.errors.append(request.param)
+@pytest.fixture
+def _fail_changed_lines(recording_vcs: RecordingWorkspaceVcs) -> None:
+    recording_vcs.errors.append(LintError("git diff failed"))
 
 
 @pytest.fixture

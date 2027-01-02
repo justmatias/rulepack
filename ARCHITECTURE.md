@@ -16,7 +16,7 @@
 | Each agent's hook payload, response and settings files | [adapters/harnesses](rulepack/adapters/harnesses/) |
 | The history of findings reported in a session, and its lock | [adapters/sessions](rulepack/adapters/sessions/) |
 | Shared errors, models, path/text helpers and deadlines | [core](rulepack/core/) |
-| Process environment, runtime settings, filesystem containment (`resolve_inside` in `paths.py`), cache root discovery and atomic I/O (`io.py`), argv batching and timing | [adapters/runtime](rulepack/adapters/runtime/) |
+| Process environment, runtime settings, filesystem containment (`resolve_inside` in `paths.py`), cache root discovery and atomic I/O (`io.py`), argv batching, running Git and ast-grep within the time limit (`process.py`) and timing | [adapters/runtime](rulepack/adapters/runtime/) |
 | What rulepack asks of version control | [core/ports](rulepack/core/ports/vcs.py) |
 | What rulepack asks of the rule engine | [core/ports](rulepack/core/ports/engine.py) |
 | What rulepack asks of the file system | [core/ports](rulepack/core/ports/storage.py) |

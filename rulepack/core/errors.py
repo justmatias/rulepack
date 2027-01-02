@@ -10,15 +10,7 @@ class LintError(OperationalError):
     pass
 
 
-class ToolNotFoundError(OperationalError):
-    pass
-
-
 class SessionLockError(OperationalError):
-    pass
-
-
-class DeadlineExceededError(Exception):
     pass
 
 

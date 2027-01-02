@@ -1,7 +1,6 @@
-from .git import GitSourceVcs, GitWorkspaceVcs, run_git_process
+from .git import GitSourceVcs, GitWorkspaceVcs
 
 __all__ = [
     "GitSourceVcs",
     "GitWorkspaceVcs",
-    "run_git_process",
 ]

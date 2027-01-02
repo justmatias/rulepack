@@ -14,7 +14,7 @@ from rulepack.adapters.engine import AstGrepEngine
 from rulepack.adapters.runtime import load_settings
 from rulepack.adapters.storage import FilesystemCatalogStore
 from rulepack.adapters.vcs import GitSourceVcs
-from rulepack.core.errors import ToolNotFoundError
+from rulepack.core.errors import LintError
 from rulepack.core.models.lint import Finding
 from rulepack.core.models.packs import LockEntry
 from rulepack.core.packs import SourceLocker
@@ -100,7 +100,7 @@ def _patch_rename_to_fail(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture
 def _hide_ast_grep(monkeypatch: pytest.MonkeyPatch) -> None:
     def raise_not_found(name: str) -> str:
-        raise ToolNotFoundError(f"'{name}' was not found")
+        raise LintError(f"'{name}' was not found")
 
     for module in ("inspection", "rule_tests", "scan"):
         monkeypatch.setattr(
