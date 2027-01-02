@@ -11,6 +11,7 @@ from rulepack.adapters.engine.fake import (
     FakeRuleEngine,
 )
 from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
+from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.lint import run_lint_scan
 from rulepack.core.lint.scan import build_scan_target
 from rulepack.core.models.config import ResolvedConfig
@@ -38,6 +39,32 @@ from rulepack.core.ports import LintDeps
 from tests.conftest import FindingFactory
 
 from .helpers import BuildJsonEngine
+
+
+def test_lint_raises_the_engine_error_when_ast_grep_is_missing(
+    *,
+    make_config: Callable[..., ResolvedConfig],
+    fake_engine: FakeRuleEngine,
+    fake_project: FakeLoadedChecks,
+    fake_scanner: FakePreparedScanner,
+    fake_lint_deps: LintDeps,
+) -> None:
+    error = ToolNotFoundError("'ast-grep' was not found")
+    project = replace(fake_project, scanner=replace(fake_scanner, scan_error=error))
+    deps = replace(fake_lint_deps, engine=replace(fake_engine, project=project))
+
+    with pytest.raises(ToolNotFoundError, match="'ast-grep' was not found"):
+        run_lint_scan(run=TextLintRun(config=make_config()), deps=deps)
+
+
+def test_text_scan_is_skipped_when_the_selection_is_empty(
+    *, make_config: Callable[..., ResolvedConfig], fake_lint_deps: LintDeps
+) -> None:
+    run = TextLintRun(config=make_config(), selection=EmptySelection())
+
+    result = run_lint_scan(run=run, deps=fake_lint_deps)
+
+    assert result.step == StepSkipped(reason="no files to scan")
 
 
 def test_scan_passes_when_it_found_nothing(
