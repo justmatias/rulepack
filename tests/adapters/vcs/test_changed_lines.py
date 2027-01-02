@@ -5,7 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from rulepack.adapters.vcs import GitWorkspaceVcs
-from rulepack.core.errors import DeadlineExceededError, LintError
+from rulepack.core.errors import LintError
 from rulepack.core.models.lint import ChangedLines
 from rulepack.core.ports import WorkspaceVcs
 from rulepack.core.shared import apply_deadline
@@ -63,7 +63,10 @@ def test_read_changed_lines_times_out_when_the_deadline_has_passed(
 ) -> None:
     tracked_file.write_text("a = 10\nb = 2\nc = 3\n", encoding="utf-8")
 
-    with pytest.raises(DeadlineExceededError), apply_deadline(0, clock=lambda: 1):
+    with (
+        apply_deadline(0, clock=lambda: 1),
+        pytest.raises(LintError, match=r"^failed to run git .*: timed out before"),
+    ):
         workspace_vcs.read_changed_lines(root=fresh_repository, files={"tracked.py"})
 
 
@@ -220,7 +223,7 @@ def test_read_changed_lines_times_out_when_git_outlives_the_deadline(
 
     with (
         apply_deadline(103.0, clock=frozen_clock),
-        pytest.raises(DeadlineExceededError),
+        pytest.raises(LintError, match=r"^failed to run git .*: timed out after 3s$"),
     ):
         workspace_vcs.read_changed_lines(root=tmp_path, files={"a.py"})
 
@@ -271,7 +274,10 @@ def test_read_changed_lines_times_out_when_the_deadline_passes_between_batches(
 ) -> None:
     clock = iter((100.0, 100.25, 101.0)).__next__
 
-    with pytest.raises(DeadlineExceededError), apply_deadline(100.5, clock=clock):
+    with (
+        apply_deadline(100.5, clock=clock),
+        pytest.raises(LintError, match="timed out before it started"),
+    ):
         workspace_vcs.read_changed_lines(
             root=tmp_path, files={"first_long_name.py", "second_long_name.py"}
         )

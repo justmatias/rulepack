@@ -6,7 +6,7 @@ note: |
   Helpers left beside an adapter hide what belongs to it. A function that only
   the adapter uses becomes a method, a static one if it needs no state. A
   function that several adapters share goes in its own module, as
-  `run_git_process` does. The rule finds adapters by class name (ending in
+  `run_process` does. The rule finds adapters by class name (ending in
   Vcs, Store, Reader or Engine), so an adapter named another way evades it.
 files:
   - 'rulepack/adapters/**/*.py'

@@ -18,6 +18,8 @@ from rulepack.core.models.rules import RuleDocument, RuleTestDocument
 
 
 class PreparedScanner(Protocol):
+    """Every method raises `LintError` when the engine cannot run or runs out of time."""
+
     @abstractmethod
     def scan_text(self, *, root: Path, target: ScanTarget) -> TextScanResult: ...
 
@@ -43,6 +45,8 @@ class LoadedChecks(Protocol):
         """The severity of each project check the engine loads, by ID.
 
         Checks set to off are always listed.
+
+        Raises `LintError` when the engine cannot run or runs out of time.
         """
         ...
 
@@ -78,7 +82,7 @@ class LoadedSourceChecks(Protocol):
     ) -> StepPassed | StepSkipped | StepFailedError:
         """Run the source's rule tests.
 
-        Raises `LintError` when the engine cannot run them.
+        Raises `LintError` when the engine cannot run them or runs out of time.
         """
         ...
 
@@ -110,6 +114,6 @@ class RuleEngine(Protocol):
     ) -> StepPassed | StepSkipped | StepFailedError:
         """Run the rule tests in `checks_dir`.
 
-        Raises `LintError` when the engine cannot run them.
+        Raises `LintError` when the engine cannot run them or runs out of time.
         """
         ...

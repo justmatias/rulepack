@@ -109,8 +109,8 @@ def test_read_refs_times_out_when_clone_stalls(
         source_vcs.read_refs(source_url)
 
     message = str(error_info.value)
-    assert message.startswith("git clone ")
-    assert f"failed for {source_url}:" in message
+    assert message.startswith("failed to run git clone ")
+    assert f" for {source_url}: timed out" in message
     assert timeouts[0] == pytest.approx(0.05)
     assert not list(cache_directory.glob("*/*"))
 
@@ -151,8 +151,8 @@ def test_read_refs_times_out_when_fetch_stalls(
         GitSourceVcs().read_refs(source_url)
 
     message = str(error_info.value)
-    assert message.startswith("git fetch ")
-    assert f"failed for {source_url}:" in message
+    assert message.startswith("failed to run git fetch ")
+    assert f" for {source_url}: timed out" in message
     assert timeouts[0] == pytest.approx(0.05)
 
 
@@ -195,8 +195,8 @@ def test_fetch_commit_times_out_when_archive_stalls(
         source_vcs.fetch_commit(source_url, commit)
 
     message = str(error_info.value)
-    assert message.startswith("git archive ")
-    assert f"failed for {source_url}:" in message
+    assert message.startswith("failed to run git archive ")
+    assert f" for {source_url}: timed out" in message
     assert timeouts[0] == pytest.approx(0.05)
     assert not commit_directory.exists()
 

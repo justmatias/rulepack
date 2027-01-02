@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.adapters.engine import locate_tool, run_tool
+from rulepack.core.errors import LintError
 from rulepack.core.shared import apply_deadline
 
 
@@ -47,11 +48,21 @@ def test_run_tool_passes_only_the_base_prefix_when_path_is_unset(
     assert completed.stdout.strip() == sys.base_prefix
 
 
+def test_run_tool_normalizes_the_output_when_it_has_crlf_or_invalid_utf8(
+    tmp_path: Path,
+) -> None:
+    script = r"import sys; sys.stdout.buffer.write(b'a\r\n\xff')"
+
+    completed = run_tool(command=[sys.executable, "-c", script], root=tmp_path)
+
+    assert completed.stdout == "a\n\ufffd"
+
+
 @pytest.mark.usefixtures("_set_ast_grep_timeout", "_time_out_subprocess")
-def test_run_tool_raises_timeout_error_when_the_tool_outlives_the_setting(
+def test_run_tool_fails_when_the_tool_outlives_the_setting(
     print_path_command: list[str], tmp_path: Path
 ) -> None:
-    with pytest.raises(TimeoutError, match=r"^ast-grep -c timed out after 12.5s$"):
+    with pytest.raises(LintError, match=r"^ast-grep -c timed out after 12.5s$"):
         run_tool(command=print_path_command, root=tmp_path)
 
 
@@ -61,7 +72,7 @@ def test_run_tool_shortens_the_timeout_when_a_deadline_is_active(
 ) -> None:
     with (
         apply_deadline(103.0, clock=frozen_clock),
-        pytest.raises(TimeoutError, match=r"^ast-grep -c timed out after 3s$"),
+        pytest.raises(LintError, match=r"^ast-grep -c timed out after 3s$"),
     ):
         run_tool(command=print_path_command, root=tmp_path)
 
@@ -72,5 +83,5 @@ def test_run_tool_names_the_tool_when_it_cannot_be_launched(
     unlaunchable = tmp_path / "unlaunchable-ast-grep"
     unlaunchable.mkdir()
 
-    with pytest.raises(OSError, match=r"^failed to run '.*unlaunchable-ast-grep': "):
+    with pytest.raises(LintError, match=r"^failed to run '.*unlaunchable-ast-grep': "):
         run_tool(command=[str(unlaunchable), "scan"], root=tmp_path)

@@ -5,13 +5,11 @@ import subprocess
 from collections import defaultdict
 from pathlib import Path
 
-from rulepack.adapters.runtime import batch_paths_for_argv
-from rulepack.core.errors import DeadlineExceededError, LintError
+from rulepack.adapters.runtime import batch_paths_for_argv, run_process
+from rulepack.core.errors import LintError
 from rulepack.core.models.lint import ChangedLines, ChangedSelection, EmptySelection
 from rulepack.core.ports import DEFAULT_BASE_REFS, WorkspaceVcs
 from rulepack.core.shared import normalize_file_key
-
-from .process import run_git_process
 
 HUNK_HEADER_PATTERN = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
@@ -211,9 +209,7 @@ class GitWorkspaceVcs(WorkspaceVcs):
         root: Path, *arguments: str, stdin: bytes | None = None
     ) -> subprocess.CompletedProcess[bytes]:
         try:
-            return run_git_process(*arguments, cwd=root, stdin=stdin)
-        except subprocess.TimeoutExpired as error:
-            raise DeadlineExceededError(str(error)) from error
+            return run_process(command=["git", *arguments], cwd=root, stdin=stdin)
         except OSError as error:
             raise LintError(
                 f"failed to run git {' '.join(arguments)}: {error}"

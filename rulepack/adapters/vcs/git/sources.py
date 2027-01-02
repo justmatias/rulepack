@@ -1,24 +1,22 @@
 import hashlib
 import io
-import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
-from typing import Literal, cast
+from typing import Literal
 
 from rulepack.adapters.runtime import (
     copy_environment_without,
     load_settings,
     locate_cache_root,
     move_into_place,
+    run_process,
 )
 from rulepack.core.errors import ConfigError
 from rulepack.core.models.config import GitSource
 from rulepack.core.models.packs import LockEntry, SourceRefs
 from rulepack.core.ports import SourceVcs
-from rulepack.core.shared import CommitHash, limit_timeout, redact_credentials
-
-from .process import run_git_process
+from rulepack.core.shared import CommitHash, redact_credentials
 
 # Git hooks export these, and they override `cwd`: a source command would run on the
 # user's repository. This is `git rev-parse --local-env-vars` without
@@ -106,21 +104,14 @@ class GitSourceVcs(SourceVcs):
         timeout: float | None = None,
         source: str | None = None,
     ) -> bytes:
-        effective_timeout = limit_timeout(timeout)
         target = f" for {source}" if source is not None else ""
         try:
-            completed = run_git_process(
-                *arguments,
+            completed = run_process(
+                command=["git", *arguments],
                 cwd=cwd,
-                timeout=effective_timeout,
+                timeout=timeout,
                 env=copy_environment_without(REPOSITORY_VARIABLES),
             )
-        except subprocess.TimeoutExpired as error:
-            message = (
-                f"git {' '.join(arguments)} failed{target}: "
-                f"timed out after {cast(float, effective_timeout):g}s"
-            )
-            raise ConfigError(redact_credentials(message)) from error
         except OSError as error:
             message = f"failed to run git {' '.join(arguments)}{target}: {error}"
             raise ConfigError(redact_credentials(message)) from error

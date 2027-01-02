@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.adapters.engine.fake import FakeLoadedChecks, FakeRuleEngine
-from rulepack.core.errors import ConfigError, ToolNotFoundError
+from rulepack.core.errors import ConfigError, LintError
 from rulepack.core.models.config import (
     PackOverrides,
     ProjectConfig,
@@ -227,10 +227,10 @@ def test_describe_rules_raises_the_engine_error_when_ast_grep_is_missing(
     observe_phase: PhaseObserver,
 ) -> None:
     engine, _ = build_local_rule_engine(
-        local_severities=ToolNotFoundError("'ast-grep' was not found")
+        local_severities=LintError("'ast-grep' was not found")
     )
 
-    with pytest.raises(ToolNotFoundError, match="'ast-grep' was not found"):
+    with pytest.raises(LintError, match="'ast-grep' was not found"):
         describe_rules(
             config=make_config(),
             checks=pack_checks("sample-error"),

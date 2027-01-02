@@ -5,7 +5,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import assert_never
 
-from rulepack.core.errors import OPERATIONAL_ERRORS, DeadlineExceededError, LintError
+from rulepack.core.errors import OPERATIONAL_ERRORS, LintError
 from rulepack.core.lint import (
     keep_changed_lines,
     run_lint_scan,
@@ -136,7 +136,7 @@ class HookRunner:
         deadline = self.started + HOOK_TIMEOUT
         remaining = deadline - self.deps.clock()
         if remaining <= 0:
-            raise DeadlineExceededError("timed out (time budget exhausted)")
+            raise TimeoutError("timed out (time budget exhausted)")
         with apply_deadline(deadline, clock=self.deps.clock):
             selection = (
                 select_scan(
@@ -167,7 +167,7 @@ class HookRunner:
                     return ProjectScan(project=project, scan=scan)
                 case StepPassed() | StepFailedFindings():
                     # Keep the findings on uncommitted changes, or all when Git can't say.
-                    with contextlib.suppress(LintError, DeadlineExceededError):
+                    with contextlib.suppress(LintError):
                         scan = keep_changed_lines(
                             root=config.root,
                             base="HEAD",
@@ -262,10 +262,6 @@ def run_hook_event(
             item
             for item in runner.scan(request)
             if report_errors or not isinstance(item.scan, StepFailedError)
-        )
-    except DeadlineExceededError:
-        warnings.append(
-            "rulepack hook: scan incomplete: timed out (time budget exhausted)"
         )
     except HOOK_ERRORS as error:
         warnings.append(f"rulepack hook: scan incomplete: {error}")

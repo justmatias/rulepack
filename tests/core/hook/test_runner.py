@@ -10,7 +10,7 @@ from rulepack.adapters.engine.fake import FakePreparedScanner
 from rulepack.adapters.sessions.fake import FakeSessionStateStore
 from rulepack.adapters.storage.fake import FakeProjectStore
 from rulepack.adapters.vcs.fake import FakeWorkspaceVcs
-from rulepack.core.errors import ConfigError, DeadlineExceededError, LintError
+from rulepack.core.errors import ConfigError, LintError
 from rulepack.core.hook import run_hook_event
 from rulepack.core.hook.runner import HOOK_TIMEOUT, HookRunner
 from rulepack.core.lint.scan import NO_FILES_TO_SCAN
@@ -53,7 +53,7 @@ def test_lint_does_not_start_when_the_time_budget_is_already_spent(
     runner = make_runner(event="stop", started=-math.inf)
     request = StopInput(directory=project_root, session_id="", continuation=False)
 
-    with pytest.raises(DeadlineExceededError, match="time budget exhausted"):
+    with pytest.raises(TimeoutError, match="time budget exhausted"):
         list(runner.scan(request))
 
 

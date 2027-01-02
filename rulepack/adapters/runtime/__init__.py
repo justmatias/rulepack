@@ -11,6 +11,7 @@ from .io import (
     write_text_atomically,
 )
 from .paths import resolve_inside
+from .process import run_process
 from .settings import RuntimeSettings, SettingsError, load_settings
 from .timing import TIMING_PREFIX, measure_phase
 
@@ -29,5 +30,6 @@ __all__ = [
     "prune_oldest_files",
     "read_environment",
     "resolve_inside",
+    "run_process",
     "write_text_atomically",
 ]

@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from rulepack.adapters.engine import run_rule_tests
-from rulepack.core.errors import LintError, ToolNotFoundError
+from rulepack.core.errors import LintError
 from rulepack.core.models.lint import EngineError, StepFailedError, StepSkipped
 from rulepack.core.ports import RuleEngine
 from tests.helpers.pure import INVERTED_SAMPLE_ERROR_TEST
@@ -134,7 +134,7 @@ def test_source_rule_tests_fail_when_ast_grep_is_missing(
 ) -> None:
     source = rule_engine.discover_source_checks(root=source_work)
 
-    with pytest.raises(ToolNotFoundError, match="'ast-grep' was not found"):
+    with pytest.raises(LintError, match="'ast-grep' was not found"):
         source.run_rule_tests(root=source_work)
 
 

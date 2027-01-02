@@ -25,9 +25,8 @@ class WorkspaceVcs(Protocol):
         An explicit base must resolve. With `uncommitted`, no base ref is
         compared: only uncommitted changes and untracked files are listed.
 
-        Raises `LintError` when version control fails, including an explicit
-        base that does not resolve, and `DeadlineExceededError` when it times
-        out.
+        Raises `LintError` when version control fails or runs out of time, and
+        when an explicit base does not resolve.
         """
         ...
 
@@ -37,9 +36,8 @@ class WorkspaceVcs(Protocol):
     ) -> ChangedLines:
         """The changed line ranges of `files` since `base`, and untracked files.
 
-        Raises `LintError` when version control fails, including outside a
-        repository and before the first commit, and `DeadlineExceededError`
-        when it times out.
+        Raises `LintError` when version control fails or runs out of time,
+        including outside a repository and before the first commit.
         """
         ...
 
