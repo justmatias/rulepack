@@ -98,7 +98,7 @@ def run_findings_step(
     target: ScanTarget,
     vcs: WorkspaceVcs,
 ) -> FindingsLintResult:
-    result = scanner.scan_json(root=run.config.root, target=target)
+    result = scanner.scan_json(target)
     step: FindingsStepResult
     match result:
         case EngineError(messages=messages):
@@ -122,7 +122,7 @@ def run_findings_step(
 def run_text_step(
     *, run: TextLintRun, scanner: PreparedScanner, target: ScanTarget
 ) -> TextLintResult:
-    report = scanner.scan_text(root=run.config.root, target=target)
+    report = scanner.scan_text(target)
     selection = narrow_selection(run, report.files)
     step: TextStepResult
     if report.ok and report.files == set():

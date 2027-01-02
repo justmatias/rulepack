@@ -2,7 +2,6 @@ from .ast_grep import (
     INVALID_STREAM_MESSAGE,
     AstGrepEngine,
     AstGrepPreparedScanner,
-    AstGrepScan,
     ChecksRoot,
     Sgconfig,
     dump_yaml,
@@ -11,7 +10,6 @@ from .ast_grep import (
     parse_stream_finding,
     read_rule_documents,
     read_rule_test_documents,
-    run_inspection,
     run_rule_tests,
     run_tool,
 )
@@ -20,7 +18,6 @@ __all__ = [
     "INVALID_STREAM_MESSAGE",
     "AstGrepEngine",
     "AstGrepPreparedScanner",
-    "AstGrepScan",
     "ChecksRoot",
     "Sgconfig",
     "dump_yaml",
@@ -29,7 +26,6 @@ __all__ = [
     "parse_stream_finding",
     "read_rule_documents",
     "read_rule_test_documents",
-    "run_inspection",
     "run_rule_tests",
     "run_tool",
 ]

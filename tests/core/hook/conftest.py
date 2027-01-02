@@ -278,7 +278,7 @@ def build_hook_deps(
         *,
         json_result: JsonScanResult | None = None,
         scan_error: Exception | None = None,
-        projects_by_dir: dict[Path, JsonScanResult] | None = None,
+        projects_by_root: dict[Path, JsonScanResult] | None = None,
         vcs: WorkspaceVcs | None = None,
         changed_lines: ChangedLines | None = None,
         changes: EmptySelection | ChangedSelection | None = None,
@@ -289,14 +289,14 @@ def build_hook_deps(
             json=json_result if json_result is not None else fake_scanner.json,
             scan_error=scan_error,
         )
-        by_dir = {
-            directory: replace(fake_project, scanner=replace(fake_scanner, json=result))
-            for directory, result in (projects_by_dir or {}).items()
+        by_root = {
+            root: replace(fake_project, scanner=replace(fake_scanner, json=result))
+            for root, result in (projects_by_root or {}).items()
         }
         engine = replace(
             fake_engine,
             project=replace(fake_project, scanner=scanner),
-            projects_by_dir=by_dir,
+            projects_by_root=by_root,
         )
         resolved_vcs: WorkspaceVcs = (
             vcs
@@ -368,11 +368,9 @@ def two_project_edit(
     ) -> tuple[HookEventDeps, PostEditInput]:
         scan = JsonScanFindings(findings=[finding], files={Path("app.py")})
         deps = build_hook_deps(
-            projects_by_dir={
-                project_root / "lint": scan,
-                subproject / "lint": (
-                    subproject_scan if subproject_scan is not None else scan
-                ),
+            projects_by_root={
+                project_root: scan,
+                subproject: (subproject_scan if subproject_scan is not None else scan),
             },
             changed_lines=ChangedLines(untracked={"app.py"}),
         )

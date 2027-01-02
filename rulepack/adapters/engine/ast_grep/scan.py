@@ -1,4 +1,5 @@
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, assert_never
 
@@ -7,22 +8,27 @@ from rulepack.core.models.lint import (
     EngineError,
     FileListTarget,
     FullRootTarget,
+    InspectionOutcome,
     JsonScanFindings,
     JsonScanResult,
     ScanTarget,
     TextScanResult,
 )
-from rulepack.core.shared import StrictModel
+from rulepack.core.ports import PreparedScanner
 
 from .findings import accepts_scan_exit, parse_json_stream
-from .inspection import parse_file_inspection, strip_inspect_lines
+from .inspection import (
+    parse_file_inspection,
+    run_inspection,
+    strip_inspect_lines,
+)
 from .process import describe_exit, locate_tool, run_tool
 
 
-class AstGrepScan(StrictModel):
+@dataclass(frozen=True, slots=True)
+class AstGrepPreparedScanner(PreparedScanner):
     root: Path
     sgconfig: Path
-    target: ScanTarget
 
     @staticmethod
     def _merge_batches(
@@ -53,17 +59,14 @@ class AstGrepScan(StrictModel):
         return files
 
     def _run(
-        self,
-        *,
-        output: Literal["text", "json"] = "text",
-        inspect: bool = False,
+        self, *, target: ScanTarget, output: Literal["text", "json"], inspect: bool
     ) -> list[subprocess.CompletedProcess[str]]:
         command = [locate_tool("ast-grep"), "scan", "-c", str(self.sgconfig)]
         if inspect:
             command.extend(["--inspect", "entity"])
         if output == "json":
             command.append("--json=stream")
-        match self.target:
+        match target:
             case FullRootTarget(excludes=excludes):
                 command.extend(["--no-ignore", "hidden"])
                 for glob in excludes:
@@ -78,9 +81,9 @@ class AstGrepScan(StrictModel):
             case _ as unreachable:
                 assert_never(unreachable)
 
-    def run_text(self) -> TextScanResult:
-        inspect = isinstance(self.target, FileListTarget)
-        batches = self._run(output="text", inspect=inspect)
+    def scan_text(self, target: ScanTarget) -> TextScanResult:
+        inspect = isinstance(target, FileListTarget)
+        batches = self._run(target=target, output="text", inspect=inspect)
         completed = self._merge_batches(batches)
         stderr = strip_inspect_lines(completed.stderr)
         has_output = bool(completed.stdout.strip())
@@ -96,9 +99,9 @@ class AstGrepScan(StrictModel):
             files=self._parse_batch_files(batches) if inspect else None,
         )
 
-    def run_json(self) -> JsonScanResult:
-        inspect = isinstance(self.target, FileListTarget)
-        batches = self._run(output="json", inspect=inspect)
+    def scan_json(self, target: ScanTarget) -> JsonScanResult:
+        inspect = isinstance(target, FileListTarget)
+        batches = self._run(target=target, output="json", inspect=inspect)
         completed = self._merge_batches(batches)
         outcome = parse_json_stream(
             subprocess.CompletedProcess(
@@ -116,3 +119,6 @@ class AstGrepScan(StrictModel):
                 return JsonScanFindings(findings=outcome, files=files)
             case _ as unreachable:
                 assert_never(unreachable)
+
+    def inspect(self) -> InspectionOutcome:
+        return run_inspection(root=self.root, sgconfig=self.sgconfig, enable_all=False)

@@ -57,7 +57,7 @@ def describe_rules(
         observe_phase=observe_phase,
     )
     with scanner_context as (scanner, selection):
-        severities = scanner.inspect(root=config.root) if scanner is not None else {}
+        severities = scanner.inspect() if scanner is not None else {}
     if isinstance(severities, EngineError):
         raise ConfigError("\n".join(severities.messages))
     candidates = [

@@ -142,10 +142,6 @@ class ResolvedConfig(StrictModel):
     lock_file: Path
     values: ProjectConfig
 
-    @property
-    def checks_dir(self) -> Path:
-        return self.root / CHECKS_DIR_NAME
-
 
 class ProjectLocation(StrictModel):
     root: Path

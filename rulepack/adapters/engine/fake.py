@@ -36,19 +36,19 @@ class FakePreparedScanner(PreparedScanner):
     scan_error: Exception | None = None
     scanned_targets: list[ScanTarget] = field(default_factory=list)
 
-    def scan_text(self, *, root: Path, target: ScanTarget) -> TextScanResult:
+    def scan_text(self, target: ScanTarget) -> TextScanResult:
         self.scanned_targets.append(target)
         if self.scan_error is not None:
             raise self.scan_error
         return self.text
 
-    def scan_json(self, *, root: Path, target: ScanTarget) -> JsonScanResult:
+    def scan_json(self, target: ScanTarget) -> JsonScanResult:
         self.scanned_targets.append(target)
         if self.scan_error is not None:
             raise self.scan_error
         return self.json
 
-    def inspect(self, *, root: Path) -> InspectionOutcome:
+    def inspect(self) -> InspectionOutcome:
         return self.severities
 
 
@@ -63,7 +63,7 @@ class FakeLoadedChecks(LoadedChecks):
     def project_checks(self) -> tuple[tuple[Path, RuleDocument], ...]:
         return self.documents
 
-    def inspect_local(self, *, root: Path) -> InspectionOutcome:
+    def inspect_local(self) -> InspectionOutcome:
         if isinstance(self.local_severities, Exception):
             raise self.local_severities
         return self.local_severities
@@ -98,9 +98,7 @@ class FakeLoadedSourceChecks(LoadedSourceChecks):
     def read_rule_test_documents(self) -> Iterator[RuleTestDocument]:
         return iter(self.rule_tests)
 
-    def run_rule_tests(
-        self, *, root: Path
-    ) -> StepPassed | StepSkipped | StepFailedError:
+    def run_rule_tests(self) -> StepPassed | StepSkipped | StepFailedError:
         return self.rule_test_result
 
 
@@ -112,14 +110,12 @@ class FakeRuleEngine(RuleEngine):
     local_rule_test_result: StepPassed | StepSkipped | StepFailedError = field(
         default_factory=StepPassed
     )
-    projects_by_dir: Mapping[Path, LoadedChecks] = field(default_factory=dict)
+    projects_by_root: Mapping[Path, LoadedChecks] = field(default_factory=dict)
     loaded_adds_rules: list[bool] = field(default_factory=list)
 
-    def load_project_checks(
-        self, *, checks_dir: Path, adds_rules: bool
-    ) -> LoadedChecks:
+    def load_project_checks(self, *, root: Path, adds_rules: bool) -> LoadedChecks:
         self.loaded_adds_rules.append(adds_rules)
-        return self.projects_by_dir.get(checks_dir, self.project)
+        return self.projects_by_root.get(root, self.project)
 
     def read_user_checks(self, user_rules: Path) -> list[list[RuleDocument]]:
         return self.user_checks
@@ -128,6 +124,6 @@ class FakeRuleEngine(RuleEngine):
         return self.source
 
     def run_local_rule_tests(
-        self, *, root: Path, checks_dir: Path
+        self, *, root: Path
     ) -> StepPassed | StepSkipped | StepFailedError:
         return self.local_rule_test_result

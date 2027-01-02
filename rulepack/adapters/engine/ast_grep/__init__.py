@@ -1,11 +1,10 @@
 # Its parent package re-exports the same names, one level at a time.
 # pylint: disable=duplicate-code
-from .engine import AstGrepEngine, AstGrepPreparedScanner
+from .engine import AstGrepEngine
 from .findings import INVALID_STREAM_MESSAGE, parse_stream_finding
-from .inspection import run_inspection
 from .process import locate_tool, run_tool
 from .rule_tests import run_rule_tests
-from .scan import AstGrepScan
+from .scan import AstGrepPreparedScanner
 from .sgconfig import (
     ChecksRoot,
     Sgconfig,
@@ -18,7 +17,6 @@ __all__ = [
     "INVALID_STREAM_MESSAGE",
     "AstGrepEngine",
     "AstGrepPreparedScanner",
-    "AstGrepScan",
     "ChecksRoot",
     "Sgconfig",
     "dump_yaml",
@@ -27,7 +25,6 @@ __all__ = [
     "parse_stream_finding",
     "read_rule_documents",
     "read_rule_test_documents",
-    "run_inspection",
     "run_rule_tests",
     "run_tool",
 ]
