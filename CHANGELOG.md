@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v0.59.8 (2027-01-02)
+
+### Bug Fixes
+
+- **lint**: Fail when --changed has no base to compare with
+  ([#954](https://github.com/justmatias/rulepack/pull/954),
+  [`ee81784`](https://github.com/justmatias/rulepack/commit/ee81784895034f21181e3d575c6a14f6187c3990))
+
+
 ## v0.59.7 (2027-01-02)
 
 ### Bug Fixes
