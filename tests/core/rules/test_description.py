@@ -4,13 +4,13 @@ from pathlib import Path
 import pytest
 
 from rulepack.adapters.engine.fake import FakeLoadedChecks, FakeRuleEngine
-from rulepack.core.errors import ConfigError, OperationalError, ToolNotFoundError
+from rulepack.core.errors import ConfigError, ToolNotFoundError
 from rulepack.core.models.config import (
     PackOverrides,
     ProjectConfig,
     ResolvedConfig,
 )
-from rulepack.core.models.lint import EngineError, InspectionOutcome
+from rulepack.core.models.lint import EngineError
 from rulepack.core.models.rules import PackCheck, RuleDocument
 from rulepack.core.ports import PhaseObserver
 from rulepack.core.rules import describe_rules
@@ -198,40 +198,39 @@ def test_describe_rules_reports_the_pack_rule_active_when_the_project_rule_is_ig
     ]
 
 
-@pytest.mark.parametrize(
-    ("inspection_failure", "error_type", "pattern"),
-    [
-        pytest.param(
-            EngineError(messages=["broken.yml: missing rule"]),
-            ConfigError,
-            "broken.yml",
-            id="broken-rule",
-        ),
-        pytest.param(
-            ToolNotFoundError("'ast-grep' was not found"),
-            ToolNotFoundError,
-            "'ast-grep' was not found",
-            id="missing-ast-grep",
-        ),
-    ],
-)
-# pylint: disable-next=too-many-arguments  # parametrized cases plus fixtures
-def test_describe_rules_fails_on_the_ast_grep_error_when_a_local_rule_shares_its_id(
+def test_describe_rules_fails_on_the_broken_rule_when_a_local_rule_shares_its_id(
     *,
     make_config: Callable[..., ResolvedConfig],
     pack_checks: Callable[..., dict[str, PackCheck]],
     build_local_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
     observe_phase: PhaseObserver,
-    inspection_failure: InspectionOutcome | Exception,
-    error_type: type[OperationalError],
-    pattern: str,
 ) -> None:
+    broken = EngineError(messages=["broken.yml: missing rule"])
     engine, _ = build_local_rule_engine(
-        local_severities=inspection_failure,
-        scanner_severities=inspection_failure,
+        local_severities=broken, scanner_severities=broken
     )
 
-    with pytest.raises(error_type, match=pattern):
+    with pytest.raises(ConfigError, match="missing rule"):
+        describe_rules(
+            config=make_config(),
+            checks=pack_checks("sample-error"),
+            engine=engine,
+            observe_phase=observe_phase,
+        )
+
+
+def test_describe_rules_raises_the_engine_error_when_ast_grep_is_missing(
+    *,
+    make_config: Callable[..., ResolvedConfig],
+    pack_checks: Callable[..., dict[str, PackCheck]],
+    build_local_rule_engine: Callable[..., tuple[FakeRuleEngine, FakeLoadedChecks]],
+    observe_phase: PhaseObserver,
+) -> None:
+    engine, _ = build_local_rule_engine(
+        local_severities=ToolNotFoundError("'ast-grep' was not found")
+    )
+
+    with pytest.raises(ToolNotFoundError, match="'ast-grep' was not found"):
         describe_rules(
             config=make_config(),
             checks=pack_checks("sample-error"),

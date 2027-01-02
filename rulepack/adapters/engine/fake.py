@@ -32,7 +32,7 @@ class OpenedScannerCall:
 class FakePreparedScanner(PreparedScanner):
     text: TextScanResult
     json: JsonScanResult
-    severities: InspectionOutcome | Exception
+    severities: InspectionOutcome
     scan_error: Exception | None = None
     scanned_targets: list[ScanTarget] = field(default_factory=list)
 
@@ -49,8 +49,6 @@ class FakePreparedScanner(PreparedScanner):
         return self.json
 
     def inspect(self, *, root: Path) -> InspectionOutcome:
-        if isinstance(self.severities, Exception):
-            raise self.severities
         return self.severities
 
 

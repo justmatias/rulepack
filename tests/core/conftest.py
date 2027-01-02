@@ -218,14 +218,14 @@ def build_rule_engine(
         *,
         documents: tuple[tuple[Path, RuleDocument], ...] = (),
         local_severities: InspectionOutcome | Exception | None = None,
-        scanner_severities: InspectionOutcome | Exception | None = None,
+        scanner_severities: InspectionOutcome | None = None,
         user_checks: list[list[RuleDocument]] | None = None,
         has_scanner: bool = True,
     ) -> tuple[FakeRuleEngine, FakeLoadedChecks]:
         resolved_local: InspectionOutcome | Exception = (
             {} if local_severities is None else local_severities
         )
-        resolved_scanner: InspectionOutcome | Exception = (
+        resolved_scanner: InspectionOutcome = (
             {} if scanner_severities is None else scanner_severities
         )
         scanner = (
@@ -258,7 +258,7 @@ def build_local_rule_engine(
         *,
         check_id: str = "sample-error",
         local_severities: InspectionOutcome | Exception | None = None,
-        scanner_severities: InspectionOutcome | Exception | None = None,
+        scanner_severities: InspectionOutcome | None = None,
         user_checks: list[list[RuleDocument]] | None = None,
     ) -> tuple[FakeRuleEngine, FakeLoadedChecks]:
         return build_rule_engine(
