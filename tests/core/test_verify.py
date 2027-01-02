@@ -31,21 +31,21 @@ def test_run_local_rule_tests_returns_the_engine_result_when_invoked(
 ) -> None:
     config = make_config()
     engine = replace(fake_engine, local_rule_test_result=outcome)
-    calls: list[tuple[Path, Path]] = []
+    roots: list[Path] = []
     run_rule_tests = FakeRuleEngine.run_local_rule_tests
 
     def record(
-        self: FakeRuleEngine, *, root: Path, checks_dir: Path
+        self: FakeRuleEngine, *, root: Path
     ) -> StepPassed | StepSkipped | StepFailedError:
-        calls.append((root, checks_dir))
-        return run_rule_tests(self, root=root, checks_dir=checks_dir)
+        roots.append(root)
+        return run_rule_tests(self, root=root)
 
     monkeypatch.setattr(FakeRuleEngine, "run_local_rule_tests", record)
 
     result = run_local_rule_tests(config=config, engine=engine)
 
     assert result == outcome
-    assert calls == [(config.root, config.checks_dir)]
+    assert roots == [config.root]
 
 
 @pytest.mark.parametrize(

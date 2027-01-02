@@ -13,7 +13,6 @@ def test_config_uses_defaults_when_file_is_missing(git_repository: Path) -> None
 
     assert config.file is None
     assert config.root == git_repository
-    assert config.checks_dir == git_repository / "lint"
 
 
 def test_pyproject_table_is_ignored_when_no_rulepack_toml(
@@ -76,7 +75,7 @@ def test_config_is_found_when_started_from_a_subfolder(git_repository: Path) -> 
     config = PROJECT_STORE.resolve_config(start=subfolder)
 
     assert config.file == git_repository / ".rulepack.toml"
-    assert config.checks_dir == git_repository / "lint"
+    assert config.root == git_repository
 
 
 def test_config_is_not_found_when_it_is_above_the_git_root(

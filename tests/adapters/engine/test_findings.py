@@ -3,22 +3,23 @@ from collections.abc import Callable
 
 from rulepack.adapters.engine import (
     INVALID_STREAM_MESSAGE,
-    AstGrepScan,
     parse_stream_finding,
 )
-from rulepack.core.models.lint import EngineError, Finding
+from rulepack.core.models.lint import EngineError, FileListTarget, Finding
+from rulepack.core.ports import PreparedScanner
 
 
 def test_json_stream_names_the_field_when_a_match_is_invalid(
     *,
     patch_batched_run: Callable[..., list[list[str]]],
     invalid_stream_match: tuple[subprocess.CompletedProcess[str], str],
-    single_file_scan: AstGrepScan,
+    scanner: PreparedScanner,
+    single_file_target: FileListTarget,
 ) -> None:
     completed, reason = invalid_stream_match
     patch_batched_run(completed)
 
-    result = single_file_scan.run_json()
+    result = scanner.scan_json(single_file_target)
 
     assert result == EngineError(messages=[f"{INVALID_STREAM_MESSAGE}: {reason}"])
 

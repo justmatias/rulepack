@@ -14,7 +14,7 @@ from rulepack.core.ports import (
 
 
 def find_loaded_local_ids(
-    *, local: LoadedChecks, root: Path, local_ids: set[str], rival_ids: set[str]
+    *, local: LoadedChecks, local_ids: set[str], rival_ids: set[str]
 ) -> set[str]:
     """The local IDs whose rule files ast-grep loads, not the ones it ignores.
 
@@ -23,7 +23,7 @@ def find_loaded_local_ids(
     """
     if not local_ids & rival_ids:
         return local_ids
-    loaded = local.inspect_local(root=root)
+    loaded = local.inspect_local()
     # The scan meets the same error and reports it.
     if isinstance(loaded, EngineError):
         return local_ids
@@ -38,14 +38,13 @@ def plan_scanner(
     engine: RuleEngine,
 ) -> tuple[contextlib.AbstractContextManager[PreparedScanner | None], RuleSelection]:
     local = engine.load_project_checks(
-        checks_dir=config.checks_dir,
+        root=config.root,
         adds_rules=bool(config.values.packs) or user_rules is not None,
     )
     project_checks = list(local.project_checks)
     user_checks = engine.read_user_checks(user_rules) if user_rules is not None else []
     local_ids = find_loaded_local_ids(
         local=local,
-        root=config.root,
         local_ids={document.id for _, document in project_checks},
         rival_ids=checks.keys()
         | {document.id for documents in user_checks for document in documents},

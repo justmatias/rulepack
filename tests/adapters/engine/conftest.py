@@ -7,13 +7,16 @@ from pathlib import Path
 
 import pytest
 
-from rulepack.adapters.engine import INVALID_STREAM_MESSAGE, AstGrepScan, Sgconfig
+from rulepack.adapters.engine import (
+    INVALID_STREAM_MESSAGE,
+    AstGrepPreparedScanner,
+    Sgconfig,
+)
 from rulepack.adapters.runtime import measure_phase
 from rulepack.core.models.lint import (
     FileListTarget,
     FullRootTarget,
     JsonScanFindings,
-    ScanTarget,
 )
 from rulepack.core.packs import load_pack_checks
 from rulepack.core.ports import (
@@ -93,8 +96,13 @@ def _nest_rule_test_folders(source_work: Path) -> None:
 
 
 @pytest.fixture
-def long_file_selection() -> list[str]:
-    return ["a" * 10_000, "b" * 10_000, "c" * 10_000]
+def batched_target() -> FileListTarget:
+    return FileListTarget(files=["a" * 10_000, "b" * 10_000, "c" * 10_000])
+
+
+@pytest.fixture
+def single_file_target() -> FileListTarget:
+    return FileListTarget(files=["a.py"])
 
 
 @pytest.fixture
@@ -160,35 +168,15 @@ def patch_batched_run(
 
 
 @pytest.fixture
-def batched_scan(tmp_path: Path, long_file_selection: list[str]) -> AstGrepScan:
-    return AstGrepScan(
-        root=tmp_path,
-        sgconfig=tmp_path / "sgconfig.yml",
-        target=FileListTarget(files=long_file_selection),
-    )
+def scanner(tmp_path: Path) -> PreparedScanner:
+    return AstGrepPreparedScanner(root=tmp_path, sgconfig=tmp_path / "sgconfig.yml")
 
 
 @pytest.fixture
-def single_file_scan(tmp_path: Path) -> AstGrepScan:
-    return AstGrepScan(
-        root=tmp_path,
-        sgconfig=tmp_path / "sgconfig.yml",
-        target=FileListTarget(files=["a.py"]),
+def inspection_scanner(inspection_root: Path) -> PreparedScanner:
+    return AstGrepPreparedScanner(
+        root=inspection_root, sgconfig=inspection_root / "sgconfig.yml"
     )
-
-
-@pytest.fixture
-def inspection_scan(
-    inspection_root: Path,
-) -> Callable[[ScanTarget], AstGrepScan]:
-    def build(target: ScanTarget) -> AstGrepScan:
-        return AstGrepScan(
-            root=inspection_root,
-            sgconfig=inspection_root / "sgconfig.yml",
-            target=target,
-        )
-
-    return build
 
 
 @pytest.fixture
@@ -223,7 +211,7 @@ def scan_rules(
     def scan(project: Path) -> set[str]:
         with open_project_scanner(project) as scanner:
             assert scanner is not None
-            result = scanner.scan_json(root=project, target=FullRootTarget(excludes=()))
+            result = scanner.scan_json(FullRootTarget(excludes=()))
         assert isinstance(result, JsonScanFindings)
         return {finding.rule for finding in result.findings}
 
@@ -391,8 +379,8 @@ def many_long_javascript_files(inspection_root: Path) -> list[str]:
 
 @pytest.fixture
 def _ignore_rule_files(tmp_path: Path) -> None:
-    rules = tmp_path / "rules"
-    rules.mkdir()
+    rules = tmp_path / "lint" / "rules"
+    rules.mkdir(parents=True)
     (rules / ".ignore").write_text("ignored*.yml\n", encoding="utf-8")
     (rules / "ignored-invalid.yml").write_text("id: [unclosed\n", encoding="utf-8")
     (rules / "ignored-encoding.yml").write_bytes(b"\xff")
@@ -402,6 +390,13 @@ def _ignore_rule_files(tmp_path: Path) -> None:
     )
 
 
+@pytest.fixture
+def project_without_checks(tmp_path: Path) -> Path:
+    project = tmp_path / "without-checks"
+    project.mkdir()
+    return project
+
+
 @pytest.fixture(params=["1e3", "0o12"])
 def number_like_text(request: pytest.FixtureRequest) -> str:
     return request.param
@@ -409,7 +404,11 @@ def number_like_text(request: pytest.FixtureRequest) -> str:
 
 @pytest.fixture
 def number_like_rules(
-    *, number_like_text: str, source_work: Path, user_home: Path
+    *,
+    number_like_text: str,
+    source_work: Path,
+    project_without_checks: Path,
+    user_home: Path,
 ) -> Path:
     user_rules = user_home / ".config" / "rulepack" / "lint" / "rules"
     user_rules.mkdir(parents=True)
@@ -423,21 +422,26 @@ def number_like_rules(
             f"rule: {{kind: string_content, regex: '{number_like_text}'}}\n",
             encoding="utf-8",
         )
-    (source_work / "target.py").write_text(
+    (project_without_checks / "target.py").write_text(
         f'value = "{number_like_text}"\n', encoding="utf-8"
     )
     return user_rules
 
 
 @pytest.fixture(params=[("on", "on"), ('"0123"', "0123"), ('"false"', "false")])
-def scalar_check_id(request: pytest.FixtureRequest, source_work: Path) -> str:
+def scalar_check_id(
+    *,
+    request: pytest.FixtureRequest,
+    source_work: Path,
+    project_without_checks: Path,
+) -> str:
     yaml_id, check_id = request.param
     check = source_work / "lint" / "rules" / "sample-error.yml"
     check.write_text(
         check.read_text(encoding="utf-8").replace("id: sample-error", f"id: {yaml_id}"),
         encoding="utf-8",
     )
-    (source_work / "target.py").write_bytes(SAMPLE_ERROR.read_bytes())
+    (project_without_checks / "target.py").write_bytes(SAMPLE_ERROR.read_bytes())
     return check_id
 
 
@@ -451,7 +455,7 @@ def read_sgconfig_without_test_directory(
     )
     if request.param == "source":
         return lambda: rule_engine.discover_source_checks(root=source_work)
-    return lambda: rule_engine.load_project_checks(checks_dir=checks, adds_rules=True)
+    return lambda: rule_engine.load_project_checks(root=source_work, adds_rules=True)
 
 
 @pytest.fixture(
@@ -463,5 +467,6 @@ def read_sgconfig_without_test_directory(
 )
 def bad_sgconfig(request: pytest.FixtureRequest, tmp_path: Path) -> str:
     content, reason = request.param
-    (tmp_path / "sgconfig.yml").write_text(content, encoding="utf-8")
+    (tmp_path / "lint").mkdir()
+    (tmp_path / "lint" / "sgconfig.yml").write_text(content, encoding="utf-8")
     return reason

@@ -17,7 +17,7 @@ def run_local_rule_tests(
     *, config: ResolvedConfig, engine: RuleEngine
 ) -> StepPassed | StepSkipped | StepFailedError:
     """Run only the project's local rule tests, never falling back to dependencies."""
-    return engine.run_local_rule_tests(root=config.root, checks_dir=config.checks_dir)
+    return engine.run_local_rule_tests(root=config.root)
 
 
 def find_missing_examples(
@@ -64,7 +64,7 @@ def check_source_packs(
     ]
     if errors:
         return StepFailedError(messages=errors)
-    tested = source.run_rule_tests(root=root)
+    tested = source.run_rule_tests()
     match tested:
         case StepFailedError():
             return tested

@@ -18,16 +18,19 @@ from rulepack.core.models.rules import RuleDocument, RuleTestDocument
 
 
 class PreparedScanner(Protocol):
-    """Every method raises `LintError` when the engine cannot run or runs out of time."""
+    """Runs the engine in the root of the project whose checks it holds.
+
+    Every method raises `LintError` when the engine cannot run or runs out of time.
+    """
 
     @abstractmethod
-    def scan_text(self, *, root: Path, target: ScanTarget) -> TextScanResult: ...
+    def scan_text(self, target: ScanTarget) -> TextScanResult: ...
 
     @abstractmethod
-    def scan_json(self, *, root: Path, target: ScanTarget) -> JsonScanResult: ...
+    def scan_json(self, target: ScanTarget) -> JsonScanResult: ...
 
     @abstractmethod
-    def inspect(self, *, root: Path) -> InspectionOutcome:
+    def inspect(self) -> InspectionOutcome:
         """The severity of each check the engine loads, by ID.
 
         Checks set to off are never listed.
@@ -41,7 +44,7 @@ class LoadedChecks(Protocol):
     def project_checks(self) -> tuple[tuple[Path, RuleDocument], ...]: ...
 
     @abstractmethod
-    def inspect_local(self, *, root: Path) -> InspectionOutcome:
+    def inspect_local(self) -> InspectionOutcome:
         """The severity of each project check the engine loads, by ID.
 
         Checks set to off are always listed.
@@ -77,9 +80,7 @@ class LoadedSourceChecks(Protocol):
         ...
 
     @abstractmethod
-    def run_rule_tests(
-        self, *, root: Path
-    ) -> StepPassed | StepSkipped | StepFailedError:
+    def run_rule_tests(self) -> StepPassed | StepSkipped | StepFailedError:
         """Run the source's rule tests.
 
         Raises `LintError` when the engine cannot run them or runs out of time.
@@ -89,10 +90,8 @@ class LoadedSourceChecks(Protocol):
 
 class RuleEngine(Protocol):
     @abstractmethod
-    def load_project_checks(
-        self, *, checks_dir: Path, adds_rules: bool
-    ) -> LoadedChecks:
-        """The checks `checks_dir` configures, which may be none.
+    def load_project_checks(self, *, root: Path, adds_rules: bool) -> LoadedChecks:
+        """The checks of the project at `root`, which may be none.
 
         `adds_rules` says whether pack checks or personal rules may be added to
         them. Without it, a rule file that cannot be read is left to the engine
@@ -110,9 +109,9 @@ class RuleEngine(Protocol):
 
     @abstractmethod
     def run_local_rule_tests(
-        self, *, root: Path, checks_dir: Path
+        self, *, root: Path
     ) -> StepPassed | StepSkipped | StepFailedError:
-        """Run the rule tests in `checks_dir`.
+        """Run the rule tests of the project at `root`.
 
         Raises `LintError` when the engine cannot run them or runs out of time.
         """

@@ -3,14 +3,12 @@ from collections.abc import Generator, Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from rulepack.core.models.config import CHECKS_DIR_NAME
 from rulepack.core.models.lint import (
     InspectionOutcome,
-    JsonScanResult,
-    ScanTarget,
     StepFailedError,
     StepPassed,
     StepSkipped,
-    TextScanResult,
 )
 from rulepack.core.models.packs import SourceChecks
 from rulepack.core.models.rules import RuleDocument, RuleTestDocument
@@ -28,27 +26,14 @@ from .discovery import (
 )
 from .inspection import run_inspection
 from .rule_tests import run_checks_rule_tests
-from .scan import AstGrepScan
+from .scan import AstGrepPreparedScanner
 from .sgconfig import ChecksRoot, Sgconfig, list_rule_yaml, read_rule_documents
 from .yaml import dump_yaml_all
 
 
 @dataclass(frozen=True, slots=True)
-class AstGrepPreparedScanner(PreparedScanner):
-    sgconfig: Path
-
-    def scan_text(self, *, root: Path, target: ScanTarget) -> TextScanResult:
-        return AstGrepScan(root=root, sgconfig=self.sgconfig, target=target).run_text()
-
-    def scan_json(self, *, root: Path, target: ScanTarget) -> JsonScanResult:
-        return AstGrepScan(root=root, sgconfig=self.sgconfig, target=target).run_json()
-
-    def inspect(self, *, root: Path) -> InspectionOutcome:
-        return run_inspection(root=root, sgconfig=self.sgconfig, enable_all=False)
-
-
-@dataclass(frozen=True, slots=True)
 class AstGrepLoadedChecks(LoadedChecks):
+    root: Path
     checks_root: ChecksRoot | None
     documents: tuple[tuple[Path, RuleDocument], ...]
     adds_rules: bool
@@ -57,11 +42,11 @@ class AstGrepLoadedChecks(LoadedChecks):
     def project_checks(self) -> tuple[tuple[Path, RuleDocument], ...]:
         return self.documents
 
-    def inspect_local(self, *, root: Path) -> InspectionOutcome:
+    def inspect_local(self) -> InspectionOutcome:
         if self.checks_root is None:
             return {}
         with self.checks_root.open_config() as sgconfig:
-            return run_inspection(root=root, sgconfig=sgconfig, enable_all=True)
+            return run_inspection(root=self.root, sgconfig=sgconfig, enable_all=True)
 
     @contextlib.contextmanager
     def open_scanner(
@@ -88,7 +73,7 @@ class AstGrepLoadedChecks(LoadedChecks):
             yield None
             return
         with source as path:
-            yield AstGrepPreparedScanner(sgconfig=path)
+            yield AstGrepPreparedScanner(root=self.root, sgconfig=path)
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,23 +91,22 @@ class AstGrepLoadedSourceChecks(LoadedSourceChecks):
             root=self.root, test_directories=self.discovered.test_directories
         )
 
-    def run_rule_tests(
-        self, *, root: Path
-    ) -> StepPassed | StepSkipped | StepFailedError:
-        return run_checks_rule_tests(checks_root=self.checks_root, root=root)
+    def run_rule_tests(self) -> StepPassed | StepSkipped | StepFailedError:
+        return run_checks_rule_tests(checks_root=self.checks_root, root=self.root)
 
 
 class AstGrepEngine(RuleEngine):
     def load_project_checks(
-        self, *, checks_dir: Path, adds_rules: bool
+        self, *, root: Path, adds_rules: bool
     ) -> AstGrepLoadedChecks:
-        checks_root = ChecksRoot.load(checks_dir=checks_dir)
+        checks_root = ChecksRoot.load(checks_dir=root / CHECKS_DIR_NAME)
         sgconfig = checks_root.sgconfig if checks_root is not None else Sgconfig()
         # With no packs or user rules, ast-grep reads the rule files itself and
         # skips any its `.ignore` lists, so a file only it can skip must not fail
         # here.
         documents = sgconfig.iter_rule_documents(skip_unreadable=not adds_rules)
         return AstGrepLoadedChecks(
+            root=root,
             checks_root=checks_root,
             documents=tuple(documents),
             adds_rules=adds_rules,
@@ -140,8 +124,7 @@ class AstGrepEngine(RuleEngine):
         )
 
     def run_local_rule_tests(
-        self, *, root: Path, checks_dir: Path
+        self, *, root: Path
     ) -> StepPassed | StepSkipped | StepFailedError:
-        return run_checks_rule_tests(
-            checks_root=ChecksRoot.load(checks_dir=checks_dir), root=root
-        )
+        checks_root = ChecksRoot.load(checks_dir=root / CHECKS_DIR_NAME)
+        return run_checks_rule_tests(checks_root=checks_root, root=root)
