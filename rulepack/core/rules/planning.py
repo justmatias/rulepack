@@ -2,7 +2,6 @@ import contextlib
 from collections.abc import Generator
 from pathlib import Path
 
-from rulepack.core.errors import ToolNotFoundError
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import EngineError
 from rulepack.core.models.rules import PackCheck, RuleSelection
@@ -24,11 +23,8 @@ def find_loaded_local_ids(
     """
     if not local_ids & rival_ids:
         return local_ids
-    # On a failure here, the scan meets the same one and reports it.
-    try:
-        loaded = local.inspect_local(root=root)
-    except ToolNotFoundError:
-        return local_ids
+    loaded = local.inspect_local(root=root)
+    # The scan meets the same error and reports it.
     if isinstance(loaded, EngineError):
         return local_ids
     return local_ids & loaded.keys()

@@ -27,7 +27,7 @@ from rulepack.injections import build_lint_deps
 from ..output import write_output, write_to_stream
 
 # ast-grep-ignore: no-parent-relative-import
-from ..report import StepJsonOutput, log_step_messages, report_results
+from ..report import StepJsonOutput, report_step
 
 Changed = Annotated[
     bool,
@@ -148,11 +148,7 @@ def scan(  # pylint: disable=too-many-arguments  # one parameter per CLI option
         case FindingsLintResult(step=step):
             # Without --json, only --changed-lines collects findings.
             if not json_output:
-                log_step_messages(step)
                 write_findings(list_findings(step))
         case _ as unreachable:
             assert_never(unreachable)
-    if not report_results(
-        command="lint", results={"scan": result.step}, json_output=json_output
-    ):
-        raise typer.Exit(1)
+    report_step(command="lint", name="scan", step=result.step, json_output=json_output)

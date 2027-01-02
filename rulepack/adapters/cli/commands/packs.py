@@ -20,7 +20,7 @@ from rulepack.injections import (
 from ..output import write_json_output, write_output
 
 # ast-grep-ignore: no-parent-relative-import
-from ..report import StepJsonOutput, log_step_messages, report_results
+from ..report import StepJsonOutput, report_step
 
 logger = logging.getLogger(__name__)
 
@@ -113,13 +113,9 @@ def validate(*, json_output: StepJsonOutput = False) -> None:
         result = check_source_packs(root=config.root, catalogs=catalogs, engine=engine)
     except OPERATIONAL_ERRORS as error:
         result = StepFailedError(messages=[str(error)])
-    log_step_messages(result)
-    if not report_results(
-        command="packs validate",
-        results={"packs": result},
-        json_output=json_output,
-    ):
-        raise typer.Exit(1)
+    report_step(
+        command="packs validate", name="packs", step=result, json_output=json_output
+    )
 
 
 @app.command()

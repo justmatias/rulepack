@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from tests.e2e.helpers import CliProject, assert_operational_error, parse_findings
-from tests.helpers.integration import run_git
+from tests.helpers.integration import run_git, write_broken_rule
 
 from .helpers import SAMPLE_WARNING_FIELDS
 
@@ -153,13 +153,21 @@ def test_lint_reports_preexisting_finding_when_hooks_omit_it(
     assert locations == ["target.py:3:1", "target.py:8:1"]
 
 
-@pytest.mark.usefixtures("_cause_ast_grep_error")
 def test_scan_reports_the_ast_grep_error_when_a_local_rule_shares_its_id(
-    shared_id_project: CliProject, ast_grep_error: str
+    shared_id_project: CliProject,
 ) -> None:
-    shared_id_project.write_text("edited.py", "print(1)\n")
+    write_broken_rule(shared_id_project.root)
 
     exit_code, report = shared_id_project.lint("--personal-rules")
 
     assert (exit_code, report["scan"]["ok"]) == (1, False)
-    assert any(ast_grep_error in line for line in report["scan"]["findings"])
+    assert any("broken.yml" in line for line in report["scan"]["findings"])
+
+
+@pytest.mark.usefixtures("_hide_ast_grep")
+def test_lint_exits_two_when_ast_grep_is_missing_and_a_local_rule_shares_its_id(
+    shared_id_project: CliProject,
+) -> None:
+    completed = shared_id_project.run("lint", "--json", "--personal-rules")
+
+    assert_operational_error(completed, "'ast-grep' was not found")

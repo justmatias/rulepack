@@ -191,10 +191,5 @@ def shared_id_project(
 
 
 @pytest.fixture
-def repository_with_shared_id(shared_id_repository: Path) -> Path:
-    return shared_id_repository
-
-
-@pytest.fixture
 def _set_instant_ast_grep_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("RULEPACK_AST_GREP_TIMEOUT", "0.000001")
