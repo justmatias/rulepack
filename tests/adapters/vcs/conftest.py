@@ -1,5 +1,6 @@
 import contextlib
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -12,9 +13,9 @@ from unittest.mock import Mock
 import pytest
 
 from rulepack.adapters.runtime import load_settings
-from rulepack.adapters.vcs import GitWorkspaceVcs
+from rulepack.adapters.vcs import GitSourceVcs, GitWorkspaceVcs
 from rulepack.core.models.lint import ChangedSelection, EmptySelection
-from rulepack.core.ports import WorkspaceVcs
+from rulepack.core.ports import SourceVcs, WorkspaceVcs
 from tests.helpers.integration import (
     copy_git_template,
     init_git_repository,
@@ -141,6 +142,35 @@ def _publish_another_clone_first(monkeypatch: pytest.MonkeyPatch) -> None:
         return replace(pending, destination)
 
     monkeypatch.setattr(Path, "replace", publish_after_another_clone)
+
+
+@pytest.fixture
+def fetch_lock_holder(
+    *, source_url: str, cache_directory: Path, source_vcs: SourceVcs
+) -> Generator[sqlite3.Connection, None, None]:
+    source_vcs.read_refs(source_url)
+    [clone] = cache_directory.glob("*/clone.git")
+    with contextlib.closing(
+        sqlite3.connect(clone.parent / GitSourceVcs.LOCK_NAME)
+    ) as holder:
+        holder.execute("BEGIN IMMEDIATE")
+        yield holder
+
+
+@pytest.fixture
+def lock_attempt_event(
+    fetch_lock_holder: sqlite3.Connection,  # pylint: disable=unused-argument  # installed after
+    monkeypatch: pytest.MonkeyPatch,
+) -> threading.Event:
+    real_connect = sqlite3.connect
+    attempted = threading.Event()
+
+    def connect_with_signal(database: Any, **kwargs: Any) -> sqlite3.Connection:
+        attempted.set()
+        return real_connect(database, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", connect_with_signal)
+    return attempted
 
 
 @pytest.fixture
