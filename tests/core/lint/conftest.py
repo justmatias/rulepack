@@ -1,7 +1,6 @@
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 import pytest
 
@@ -16,13 +15,9 @@ from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.lint import (
     ChangedLines,
     ChangedSelection,
-    EmptySelection,
-    ExplicitFiles,
     Finding,
     FindingsLintRun,
-    FullScan,
     JsonScanResult,
-    ScanSelection,
 )
 from rulepack.core.ports import RuleEngine, WorkspaceVcs
 from tests.conftest import FindingFactory
@@ -106,30 +101,3 @@ def nested_changed_vcs(nested_project: Path) -> WorkspaceVcs:
         ),
         changed_lines=ChangedLines(),
     )
-
-
-@pytest.fixture(
-    params=[
-        ({}, FullScan, []),
-        ({"files": []}, EmptySelection, []),
-        (
-            {"files": ["kept.py", "missing.py", "notes.txt"]},
-            ExplicitFiles,
-            ["kept.py", "notes.txt"],
-        ),
-        (
-            {"changed": True, "base_ref": "HEAD"},
-            ChangedSelection,
-            ["notes.txt", "untracked.py"],
-        ),
-    ],
-    ids=["full", "empty", "explicit", "changed"],
-)
-def scan_selection_case(
-    request: pytest.FixtureRequest, nested_project: Path
-) -> tuple[dict[str, Any], type[ScanSelection], list[str]]:
-    arguments, kind, expected = request.param
-    if "files" in arguments:
-        files = [nested_project / name for name in arguments["files"]]
-        arguments = {**arguments, "files": files}
-    return arguments, kind, expected

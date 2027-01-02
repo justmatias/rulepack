@@ -168,10 +168,10 @@ uv run rulepack lint --json rulepack/adapters/cli/application.py
 ```
 
 1. [The lint command](rulepack/adapters/cli/commands/lint.py) parses the flags, calls
-   [resolve_config](rulepack/adapters/storage/project.py) and builds a `LintRun` with
-   [select_scan](rulepack/core/lint/selection.py), which keeps requested paths
-   that exist and are not excluded. An empty selection skips the scan. Omitting
-   file selection entirely requests a full scan.
+   [resolve_config](rulepack/adapters/storage/project.py) and builds a `LintRun`. Its
+   selection comes from [select_files or select_changed_files](rulepack/core/lint/selection.py),
+   which keep the paths that exist and are not excluded. An empty selection skips
+   the scan. With neither files nor `--changed`, the run is a full scan.
 2. [run_lint_scan](rulepack/core/lint/scan.py) loads the selected packs and opens a
    [scanner](rulepack/core/rules/planning.py), which reads the local and personal
    checks through the [RuleEngine port](rulepack/core/ports/engine.py).

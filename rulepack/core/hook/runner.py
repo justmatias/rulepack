@@ -9,8 +9,8 @@ from rulepack.core.errors import OPERATIONAL_ERRORS, LintError
 from rulepack.core.lint import (
     keep_changed_lines,
     run_lint_scan,
+    select_changed_files,
     select_files,
-    select_scan,
 )
 from rulepack.core.models.config import ResolvedConfig
 from rulepack.core.models.hook import (
@@ -109,7 +109,7 @@ class HookRunner:
         if self.user_rules:
             command += " --personal-rules"
         if self.event == "stop":
-            command += " --changed"
+            command += " --changed --base-ref HEAD"
         formatter = FindingsFormatter(
             char_budget=STOP_CHAR_BUDGET
             if self.event == "stop"
@@ -129,7 +129,7 @@ class HookRunner:
         self,
         *,
         config: ResolvedConfig,
-        files: list[Path] | None,
+        files: ExplicitFiles | None,
         session: str,
         project: str = "",
     ) -> ProjectScan:
@@ -139,15 +139,14 @@ class HookRunner:
             raise TimeoutError("timed out (time budget exhausted)")
         with apply_deadline(deadline, clock=self.deps.clock):
             selection = (
-                select_scan(
+                select_changed_files(
                     config=config,
+                    base_ref="HEAD",
                     vcs=self.deps.lint.vcs,
                     projects=self.deps.lint.packs.projects,
-                    changed=True,
-                    uncommitted=True,
                 )
                 if files is None
-                else ExplicitFiles(files=files)
+                else files
             )
             if isinstance(selection, EmptySelection):
                 return ProjectScan(project=project, scan=StepPassed())
@@ -222,9 +221,8 @@ class HookRunner:
         for root, paths in sorted(grouped.items()):
             with self.deps.lint.observe_phase("config"):
                 config = projects.resolve_config(start=root)
-            if not (
-                files := select_files(config=config, paths=paths, projects=projects)
-            ):
+            files = select_files(config=config, paths=paths, projects=projects)
+            if isinstance(files, EmptySelection):
                 continue
             label = ""
             if len(grouped) > 1:

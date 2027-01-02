@@ -332,11 +332,9 @@ class RecordingWorkspaceVcs(WorkspaceVcs):
     errors: list[Exception] = field(default_factory=list)
 
     def list_changed_files(
-        self, *, root: Path, base_ref: str | None = None, uncommitted: bool = False
+        self, *, root: Path, base_ref: str | None = None
     ) -> EmptySelection | ChangedSelection:
-        return self.inner.list_changed_files(
-            root=root, base_ref=base_ref, uncommitted=uncommitted
-        )
+        return self.inner.list_changed_files(root=root, base_ref=base_ref)
 
     def read_changed_lines(
         self, *, root: Path, files: set[str], base: str = "HEAD"

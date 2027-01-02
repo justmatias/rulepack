@@ -11,8 +11,6 @@ from rulepack.core.models.lint import (
     ChangedSelection,
     EmptySelection,
     ExplicitFiles,
-    FullScan,
-    ScanSelection,
 )
 from rulepack.core.ports import ProjectStore, WorkspaceVcs
 from rulepack.core.shared import StrictModel
@@ -70,7 +68,7 @@ def is_excluded(*, path: Path, root: Path, exclusions: list[ExclusionPattern]) -
     return any(exclusion.hides(relative) for exclusion in exclusions)
 
 
-def select_files(
+def list_scannable_files(
     *, config: ResolvedConfig, paths: list[Path], projects: ProjectStore
 ) -> list[Path]:
     exclusions = [
@@ -85,38 +83,31 @@ def select_files(
     )
 
 
-# pylint: disable-next=too-many-arguments  # one parameter per selection option
-def select_scan(
+def select_files(
+    *, config: ResolvedConfig, paths: list[Path], projects: ProjectStore
+) -> EmptySelection | ExplicitFiles:
+    files = list_scannable_files(config=config, paths=paths, projects=projects)
+    return ExplicitFiles(files=files) if files else EmptySelection()
+
+
+def select_changed_files(
     *,
     config: ResolvedConfig,
+    base_ref: str | None,
     vcs: WorkspaceVcs,
     projects: ProjectStore,
-    files: list[Path] | None = None,
-    changed: bool = False,
-    base_ref: str | None = None,
-    uncommitted: bool = False,
-) -> ScanSelection:
-    """`base_ref` and `uncommitted` apply only to changed files; `uncommitted`
-    leaves out committed changes.
-    """
-    if files is not None:
-        selected = select_files(config=config, paths=files, projects=projects)
-        return ExplicitFiles(files=selected) if selected else EmptySelection()
-    if not changed:
-        return FullScan()
+) -> EmptySelection | ChangedSelection:
+    """Without `base_ref`, compare with the default branch."""
     if config.git_root is None:
         raise LintError("--changed needs a git repository")
-    changes = vcs.list_changed_files(
-        root=config.root, base_ref=base_ref, uncommitted=uncommitted
-    )
+    changes = vcs.list_changed_files(root=config.root, base_ref=base_ref)
     match changes:
         case EmptySelection():
             return changes
         case ChangedSelection(files=paths, diff_base=diff_base):
-            if not (
-                selected := select_files(config=config, paths=paths, projects=projects)
-            ):
+            files = list_scannable_files(config=config, paths=paths, projects=projects)
+            if not files:
                 return EmptySelection()
-            return ChangedSelection(files=selected, diff_base=diff_base)
+            return ChangedSelection(files=files, diff_base=diff_base)
         case _ as unreachable:
             assert_never(unreachable)

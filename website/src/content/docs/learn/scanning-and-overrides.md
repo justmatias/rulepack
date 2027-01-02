@@ -12,7 +12,7 @@ A shared [pack](/learn/packs-and-sources/#pack) covers 95% of your codebase, but
 A **scan** runs `ast-grep scan` with your local [checks](/learn/checks-and-tests/#check) and selected packs. Findings fail [`rulepack lint`](/reference/#rulepack-lint) at every enabled severity.
 
 - **Full repo**: `rulepack lint` scans the entire project directory (hidden folders included), respecting `.gitignore` and `[scan].exclude`.
-- **Changed files**: `rulepack lint --changed` scans only files changed against the default branch (`origin/HEAD`, falling back to `origin/main`, then `main`, or `--base-ref REF`).
+- **Changed files**: `rulepack lint --changed` scans only files changed against the default branch (the first of `origin/HEAD`, `origin/main`, `main`, `origin/master` and `master` that exists, or `--base-ref REF`).
 - **Explicit files**: `rulepack lint src/app.py tests/test_app.py` scans specific paths (put `--` before paths starting with `-`).
 
 ### Changed lines

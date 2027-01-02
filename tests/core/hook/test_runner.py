@@ -423,8 +423,12 @@ def test_report_keeps_the_event_threshold_when_severities_are_mixed(
     [
         ("post-edit", False, "rulepack lint --json"),
         ("post-edit", True, "rulepack lint --json --personal-rules"),
-        ("stop", False, "rulepack lint --json --changed"),
-        ("stop", True, "rulepack lint --json --personal-rules --changed"),
+        ("stop", False, "rulepack lint --json --changed --base-ref HEAD"),
+        (
+            "stop",
+            True,
+            "rulepack lint --json --personal-rules --changed --base-ref HEAD",
+        ),
     ],
 )
 # pylint: disable-next=too-many-arguments  # parametrized cases plus fixtures
